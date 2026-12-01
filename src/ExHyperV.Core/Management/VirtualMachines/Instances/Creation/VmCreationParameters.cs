@@ -41,11 +41,15 @@
         public int ProcessorCount { get; set; } = 4;
         /// <summary>启动内存，单位为 MiB（1024² 字节），默认 4096。</summary>
         public long MemoryMiB { get; set; } = 4096;
+        /// <summary>启用动态内存时的最小内存下限，单位为 MiB（1024² 字节）；留空时默认使用不超过启动内存的 2048 MiB（约 2 GB）。</summary>
+        public long? MinimumMemoryMiB { get; set; }
         /// <summary>是否启用动态内存，默认 true。</summary>
         public bool EnableDynamicMemory { get; set; } = true;
 
         /// <summary>是否请求启用安全启动，默认 true，实际适用性取决于代数和隔离模式。</summary>
         public bool EnableSecureBoot { get; set; } = true;
+        /// <summary>安全启动信任模板 GUID；null 表示保留宿主机或 Hyper-V 默认模板，Guid.Empty 无效。</summary>
+        public Guid? SecureBootTemplateId { get; set; }
         /// <summary>是否请求启用虚拟 TPM，默认 true。</summary>
         public bool EnableTpm { get; set; } = true;
         /// <summary>隔离模式标识：Disabled、TrustedLaunch、VBS、SNP、TDX、RME 或 OpenHCL；默认 Disabled。</summary>
@@ -57,6 +61,8 @@
         public int DiskMode { get; set; } = 0; // 0:新建, 1:现有, 2:稍后
         /// <summary>新建虚拟磁盘的容量，单位为 GiB（1024³ 字节），默认 128。</summary>
         public long DiskSizeGiB { get; set; } = 128;
+        /// <summary>新建磁盘时预分配全部容量，默认使用动态扩展。</summary>
+        public bool UseFixedDisk { get; set; }
         /// <summary>新建模式下为磁盘目录，可留空以使用虚拟机目录；已有磁盘模式下为磁盘文件路径。</summary>
         public string VhdPath { get; set; } = string.Empty; // 对应 NewVmNewDiskPath 或 NewVmExistingDiskPath
         /// <summary>使用已有磁盘时，是否基于该磁盘创建差分盘；由调用方明确选择，Core 不根据创建次数改变此选项。</summary>

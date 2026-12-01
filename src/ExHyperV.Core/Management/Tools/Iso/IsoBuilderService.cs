@@ -53,7 +53,8 @@ namespace ExHyperV.Services
             string volumeLabel,
             Action<int>? progressPercent,
             bool forceUdfOnly,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            Action<string, string>? onTemporaryCreated = null, bool allowStaging = true)
         {
             if (sources == null || sources.Count == 0)
                 throw new ArgumentException("至少需要一个 ISO 源目录。", nameof(sources));
@@ -84,7 +85,7 @@ namespace ExHyperV.Services
                             if (target != root) target.Dispose();
                             target = child;
                         }
-                        AddDirectorySafe(target, new DirectoryInfo(source.SourceDirectory), ref fallbackStaging, cancellationToken);
+                        AddDirectorySafe(target, new DirectoryInfo(source.SourceDirectory), ref fallbackStaging, cancellationToken, allowStaging);
                     }
                     finally { if (target != root) target.Dispose(); }
                 }
@@ -97,8 +98,8 @@ namespace ExHyperV.Services
                 using var stream = result.GetInterface(7); // IFileSystemImageResult::get_ImageStream
                 int blockSize = result.GetInt32(10);
                 int totalBlocks = result.GetInt32(9);
-                WriteImageStream(stream.Read, targetIsoPath,
-                    blockSize, totalBlocks, progressPercent, cancellationToken);
+                WriteOwnedImageStream(stream.Read, targetIsoPath,
+                    blockSize, totalBlocks, progressPercent, cancellationToken, onTemporaryCreated);
             }
             finally
             {
@@ -114,7 +115,7 @@ namespace ExHyperV.Services
             NativeComInterface targetDir,
             DirectoryInfo sourceDir,
             ref string? fallbackStaging,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, bool allowStaging)
         {
             VmPurgeFileSafety.EnsureNoReparse(sourceDir.FullName);
             if (!ContainsReparsePoint(sourceDir, cancellationToken))
@@ -123,6 +124,7 @@ namespace ExHyperV.Services
                 return;
             }
 
+            if (!allowStaging) throw new IOException("Unexpected reparse point in the installation workspace.");
             // 仅对包含连接点/重解析点的目录做逐层跳过，避免对整个大目录做二次落盘复制
             FileInfo[] files = sourceDir.GetFiles();
 
@@ -147,7 +149,7 @@ namespace ExHyperV.Services
                 cancellationToken.ThrowIfCancellationRequested();
                 if ((sub.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                 using var child = ImapiImage.OpenOrCreateDirectory(targetDir, sub.Name);
-                AddDirectorySafe(child, sub, ref fallbackStaging, cancellationToken);
+                AddDirectorySafe(child, sub, ref fallbackStaging, cancellationToken, allowStaging);
             }
         }
 
@@ -206,12 +208,17 @@ namespace ExHyperV.Services
         }
 
         internal static void WriteImageStream(
+            Func<byte[], int, int> read, string path, int blockSize, int totalBlocks,
+            Action<int>? progressPercent, CancellationToken cancellationToken)
+            => WriteOwnedImageStream(read, path, blockSize, totalBlocks, progressPercent, cancellationToken, null);
+
+        private static void WriteOwnedImageStream(
             Func<byte[], int, int> read,
             string path,
             int blockSize,
             int totalBlocks,
             Action<int>? progressPercent,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, Action<string, string>? onTemporaryCreated)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
             ArgumentOutOfRangeException.ThrowIfNegative(totalBlocks);
@@ -241,6 +248,7 @@ namespace ExHyperV.Services
                 using (var fs = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     temporaryIdentity = HostDiskResource.Image(fs.SafeFileHandle);
+                    onTemporaryCreated?.Invoke(temporary, temporaryIdentity);
                     byte[] buffer = new byte[chunkSize];
                     while (remaining > 0)
                     {

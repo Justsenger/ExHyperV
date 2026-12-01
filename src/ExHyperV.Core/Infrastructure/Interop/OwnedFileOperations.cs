@@ -22,7 +22,8 @@ internal static class OwnedFileOperations
         catch { handle.Dispose(); throw; }
     }
 
-    internal static void MoveOrDelete(string source, string identity, string? destination, bool replaceExisting = false)
+    internal static void MoveOrDelete(string source, string identity, string? destination, bool replaceExisting = false,
+        bool allowOpenReaders = false)
     {
         VmPurgeFileSafety.EnsureNoReparse(source);
         using var file = CreateFileW(source, 0x10080 /* DELETE | FILE_READ_ATTRIBUTES */, 0,
@@ -40,11 +41,11 @@ internal static class OwnedFileOperations
         else
         {
             VmPurgeFileSafety.EnsureNoReparse(Path.GetDirectoryName(destination)!);
-            informationClass = 3; // FileRenameInfo
+            informationClass = allowOpenReaders ? 22 : 3; // FileRenameInfoEx or FileRenameInfo
             byte[] name = Encoding.Unicode.GetBytes(Path.GetFullPath(destination));
             int lengthOffset = IntPtr.Size * 2;
             info = new byte[lengthOffset + 4 + name.Length + 2];
-            info[0] = replaceExisting ? (byte)1 : (byte)0;
+            info[0] = (byte)((replaceExisting ? 1 : 0) | (allowOpenReaders ? 2 : 0));
             BitConverter.GetBytes(name.Length).CopyTo(info, lengthOffset);
             name.CopyTo(info, lengthOffset + 4);
         }

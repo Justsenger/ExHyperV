@@ -73,6 +73,14 @@ internal static class VmBusinessRuleChecks
                 Verify(VmCreateService.GetCreationError(p) == R.VmPage_InvalidDiskSize, "new disks below 1 GB are rejected");
                 p.DiskMode = 2;
                 Verify(VmCreateService.GetCreationError(p) == null, "no-disk mode ignores new-disk size and directory");
+                p = Valid(); p.SecureBootTemplateId = Guid.Empty;
+                Verify(VmCreateService.GetCreationError(p) != null, "empty secure boot template GUID is rejected");
+                p = Valid(); p.EnableDynamicMemory = true; p.MemoryMiB = 4096; p.MinimumMemoryMiB = 512;
+                Verify(VmCreateService.GetCreationError(p) == null, "dynamic memory minimum within startup is accepted");
+                p.MinimumMemoryMiB = 31;
+                Verify(VmCreateService.GetCreationError(p) == R.VmPage_InvalidMemory, "dynamic memory minimum below 32 MB is rejected");
+                p.MinimumMemoryMiB = 8192;
+                Verify(VmCreateService.GetCreationError(p) != null, "dynamic memory minimum above startup is rejected");
 
                 Verify(VmEditService.GetNameError("  actual name  ") == null, "valid names are not trimmed or otherwise normalized");
                 var rename = await VmEditService.RenameVmAsync(Guid.Empty, "\t");

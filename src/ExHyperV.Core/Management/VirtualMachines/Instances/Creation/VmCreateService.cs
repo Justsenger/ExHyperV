@@ -9,6 +9,7 @@ namespace ExHyperV.Services
     public static partial class VmCreateService
     {
         private const long DefaultDynamicMemoryMaximumMb = 1_048_576;
+        private const long DefaultDynamicMemoryMinimumMb = 2048;
 
         private const string ServiceWql = "SELECT * FROM Msvm_VirtualSystemManagementService";
 
@@ -130,6 +131,7 @@ namespace ExHyperV.Services
             ArgumentNullException.ThrowIfNull(p);
             if (p.Generation is not (1 or 2)) return "虚拟机代数必须是 1 或 2。";
             if (p.SwitchId == Guid.Empty) return "交换机 GUID 不能为全零；不连接时使用 null。";
+            if (p.SecureBootTemplateId == Guid.Empty) return "安全启动模板 GUID 不能为全零；不指定时使用 null。";
             if (VmEditService.GetNameError(p.Name) is string nameError)
                 return nameError;
             if (p.DiskMode is < 0 or > 2)
@@ -161,6 +163,13 @@ namespace ExHyperV.Services
                 return Properties.Resources.VmPage_InvalidCpuCount;
             if (p.MemoryMiB < 32)
                 return Properties.Resources.VmPage_InvalidMemory;
+            if (p.MinimumMemoryMiB is long minMemory)
+            {
+                if (minMemory < 32)
+                    return Properties.Resources.VmPage_InvalidMemory;
+                if (p.EnableDynamicMemory && minMemory > p.MemoryMiB)
+                    return "动态内存下限不能大于启动内存。";
+            }
             if (p.DiskMode == 0 && p.DiskSizeGiB < 1)
                 return Properties.Resources.VmPage_InvalidDiskSize;
             return null;
@@ -168,6 +177,7 @@ namespace ExHyperV.Services
 
         /// <summary>根据一份配置创建并注册一台虚拟机，返回实际 GUID 和名称。</summary>
         /// <param name="p">虚拟机创建参数；新磁盘目录留空时沿用虚拟机目录。</param>
+        /// <param name="progress">可选创建阶段进度接收器，为 null 时不报告中间进度。</param>
         /// <returns>GUID、实际名称和注册状态；失败时返回原始错误、清理错误及保留路径。</returns>
         /// <remarks>每次创建一台虚拟机，成功后处于关机状态。名称或输出路径冲突时自动避让；NameAdjusted、Notice、ActualName、ConfigurationDirectory 和 DiskPath 报告调整结果及实际位置。</remarks>
         /// <instanceentry label="创建虚拟机" category="创建" order="10">
@@ -175,7 +185,9 @@ namespace ExHyperV.Services
         /// <step>调用 <c>CreateVirtualMachineAsync</c>。如需提交前显示校验结果，可先调用 <c>GetCreationError</c>。</step>
         /// <step>读取结果的 GUID、<c>ActualName</c>、<c>ConfigurationDirectory</c> 和 <c>DiskPath</c>。创建成功但发生自动避让时，<c>NameAdjusted</c> 为 true，<c>Notice</c> 提供说明；可选配置问题见 <c>ConfigurationIssues</c>。</step>
         /// </instanceentry>
-        public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p)
+        public static async Task<VmCreationResult> CreateVirtualMachineAsync(
+            VmCreationParameters p,
+            IProgress<VmCreationProgress>? progress = null)
         {
             ArgumentNullException.ThrowIfNull(p);
             p = p.Copy();
@@ -199,6 +211,7 @@ namespace ExHyperV.Services
             string vmHomeFolder;
             try
             {
+                progress?.Report(new(VmCreationStage.ReservingDirectory, 12));
                 (finalVmName, vmHomeFolder) = await ReserveVmDirectoryAsync(p.Name, p.Path, VmNameExistsAsync,
                     p.DiskMode == 0 || (p.DiskMode == 1 && p.CreateDifferencingDisk)
                         ? name => File.Exists(p.GetDiskPath(name)) || Directory.Exists(p.GetDiskPath(name))
@@ -218,6 +231,8 @@ namespace ExHyperV.Services
             string? retainedConfigurationCleanupError = null;
             var configurationIssues = new List<ApiResponse>();
             string? ownedVhdPath = null;
+            InstallDiskReceipt? installDisk = null;
+            string? initialPowerChange = null;
             string? ownedVhdDirectoryPath = null;
             string? unconfirmedVhdPath = null;
             string effectiveVhdPath = p.VhdPath;
@@ -259,6 +274,7 @@ namespace ExHyperV.Services
                 }
 
                 // ── Step 2: DefineSystem 创建 VM ──────────────────
+                progress?.Report(new(VmCreationStage.WritingConfiguration, 28));
                 using var svcForScope = WmiApi.GetVirtualSystemManagementService();
 
                 var vssdResp = await WmiApi.WithFirstAsync(
@@ -326,6 +342,7 @@ namespace ExHyperV.Services
                 {
                     vmObj.Get();
                     vmGuid = vmObj["Name"]?.ToString() ?? "";
+                    initialPowerChange = vmObj["TimeOfLastStateChange"]?.ToString() ?? "";
                 }
 
                 if (!Guid.TryParse(vmGuid, out createdVmId) || createdVmId == Guid.Empty)
@@ -364,16 +381,20 @@ namespace ExHyperV.Services
                 }
 
                 // ── Step 4: 处理器设置 ────────────────────────────
+                progress?.Report(new(VmCreationStage.ApplyingHardware, 46));
                 var procSettings = new VmProcessorSettings { Count = p.ProcessorCount };
                 var procResult = await VmProcessorService.SetVmProcessorAsync(createdVmId, procSettings, [nameof(VmProcessorSettings.Count)]);
                 RequireCreationMutation(procResult);
 
                 // ── Step 5: 内存设置 ──────────────────────────────
+                long dynamicMinimumMiB = p.EnableDynamicMemory
+                    ? Math.Min(p.MemoryMiB, Math.Max(32L, p.MinimumMemoryMiB ?? DefaultDynamicMemoryMinimumMb))
+                    : p.MemoryMiB;
                 var memSettings = new VmMemorySettings
                 {
                     Startup = p.MemoryMiB,
                     DynamicMemoryEnabled = p.EnableDynamicMemory,
-                    Minimum = p.MemoryMiB,
+                    Minimum = dynamicMinimumMiB,
                     Maximum = p.EnableDynamicMemory ? DefaultDynamicMemoryMaximumMb : p.MemoryMiB,
                     Buffer = 20,
                     Weight = 5000
@@ -407,14 +428,21 @@ namespace ExHyperV.Services
                 }
 
                 // ── Step 7: 磁盘 ──────────────────────────────────
+                if (p.DiskMode is 0 or 1) progress?.Report(new(VmCreationStage.CreatingDisk, 64));
                 if (p.DiskMode == 0)
                 {
                     var diskResult = await VmStorageService.AddDriveAsync(
                         createdVmId, new VmStorageAddRequest
                         {
                             ControllerType = p.Generation == 2 ? "SCSI" : "IDE",
-                            PathOrNumber = effectiveVhdPath, IsNew = true, SizeGiB = (int)p.DiskSizeGiB
-                        }, createdPath => ownedVhdPath = createdPath);
+                            PathOrNumber = effectiveVhdPath, IsNew = true, SizeGiB = (int)p.DiskSizeGiB,
+                            VhdType = p.UseFixedDisk ? "Fixed" : "Dynamic"
+                        }, createdPath =>
+                        {
+                            ownedVhdPath = createdPath;
+                            if (!string.IsNullOrWhiteSpace(p.IsoPath))
+                                installDisk = InstallDiskReceipt.TryCapture(createdVmId, p.Generation, createdPath);
+                        });
                     CheckStorageResult(diskResult, createsDisk: true);
                 }
                 else if (p.DiskMode == 1 && !string.IsNullOrEmpty(p.VhdPath))
@@ -438,6 +466,7 @@ namespace ExHyperV.Services
                 // ── Step 8: DVD ───────────────────────────────────
                 if (!string.IsNullOrWhiteSpace(p.IsoPath) && File.Exists(p.IsoPath))
                 {
+                    progress?.Report(new(VmCreationStage.AttachingMedia, 78));
                     string dvdCtrl = p.Generation == 1 ? "IDE" : "SCSI";
                     int dvdCtrlNum = p.Generation == 1 ? 1 : 0;
                     int dvdLoc = p.Generation == 1 ? 0 : 1;
@@ -452,6 +481,8 @@ namespace ExHyperV.Services
                 }
 
                 // ── Step 9: Gen2 安全启动 ─────────────────────────
+                if (p.Generation == 2 || (!string.IsNullOrWhiteSpace(p.IsoPath) && File.Exists(p.IsoPath)))
+                    progress?.Report(new(VmCreationStage.ConfiguringSecurity, 88));
                 if (p.Generation == 2)
                 {
                     string settingsWql = $"SELECT * FROM Msvm_VirtualSystemSettingData " +
@@ -465,6 +496,12 @@ namespace ExHyperV.Services
                             if (!obj.HasProperty("SecureBootEnabled"))
                                 throw new NotSupportedException("宿主未提供安全启动配置属性，无法完成请求的配置。");
                             obj["SecureBootEnabled"] = effectiveSecureBoot;
+                            if (effectiveSecureBoot && p.SecureBootTemplateId is { } templateId)
+                            {
+                                if (!obj.HasProperty("SecureBootTemplateId"))
+                                    throw new NotSupportedException(Properties.Resources.Error_VerNotSupport);
+                                obj["SecureBootTemplateId"] = templateId.ToString("D");
+                            }
                         },
                         submitMethod: "ModifySystemSettings",
                         submitParamName: "SystemSettings",
@@ -495,6 +532,8 @@ namespace ExHyperV.Services
                 {
                     RequestedName = p.Name,
                     ConfigurationDirectory = vmHomeFolder,
+                    NewInstallDisk = configurationIssues.Count == 0 ? installDisk : null,
+                    InitialPowerChange = initialPowerChange,
                     DiskPath = p.DiskMode == 2 ? null : Path.GetFullPath(effectiveVhdPath),
                     ConfigurationIssues = configurationIssues.AsReadOnly()
                 };

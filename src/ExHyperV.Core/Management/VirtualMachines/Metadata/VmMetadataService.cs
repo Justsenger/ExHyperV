@@ -244,10 +244,14 @@ public static partial class VmMetadataService
                     Items: row["HostOnlyItems"] as string[] ?? []));
 
     internal static IReadOnlyDictionary<string, string> ParseItems(IEnumerable<string> items)
+        => ParseItems(items, 4);
+
+    internal static IReadOnlyDictionary<string, string> ParseItems(IEnumerable<string> items, ushort expectedSource)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string item in items)
         {
+            if (expectedSource == 1 && item.Length > 65536) throw new InvalidDataException("Oversized KVP item.");
             using var text = new StringReader(item);
             // WMI 的 CIM XML 会在 VALUE 中返回原始 CR/CRLF；按普通 XML 归一化会改变键和值。
             using var reader = new XmlTextReader(text)
@@ -263,9 +267,10 @@ public static partial class VmMetadataService
                 property => (string?)property.Attribute("NAME") ?? string.Empty,
                 property => property.Element("VALUE")?.Value, StringComparer.OrdinalIgnoreCase);
             if (!properties.TryGetValue("Source", out string? source)
-                || !ushort.TryParse(source, NumberStyles.None, CultureInfo.InvariantCulture, out ushort sourceValue)
-                || sourceValue != 4
-                || !properties.TryGetValue("Name", out string? key) || string.IsNullOrEmpty(key)
+                || !ushort.TryParse(source, NumberStyles.None, CultureInfo.InvariantCulture, out ushort sourceValue))
+                throw new InvalidDataException("Invalid KVP source.");
+            if (expectedSource == 1 && sourceValue != 1) continue;
+            if (sourceValue != expectedSource || !properties.TryGetValue("Name", out string? key) || string.IsNullOrEmpty(key)
                 || !properties.TryGetValue("Data", out string? value) || value is null)
                 throw new InvalidDataException("HostOnlyItems 的键、值或 Source 无效。");
             XmlConvert.VerifyXmlChars(key);

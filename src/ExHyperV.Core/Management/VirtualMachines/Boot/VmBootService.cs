@@ -168,11 +168,17 @@ public static partial class VmBootService
     /// <param name="items">同一虚拟机读取结果中的设备项，按期望优先级排列；新建、重复、跨虚拟机或已失效的设备项会被拒绝。</param>
     /// <returns>写入结果；身份、运行状态或 WMI 拒绝分别返回失败，不改变输入设备列表。</returns>
     public static async Task<ApiResponse> SetBootOrderAsync(Guid vmId, List<BootOrderItem> items)
+        => await WriteBootOrderAsync(vmId, items, null);
+
+    private static async Task<ApiResponse> WriteBootOrderAsync(Guid vmId, List<BootOrderItem> items, string[]? expected)
     {
         var requestedItems = items?.ToArray();
         var validation = ValidateBootOrderItems(vmId, requestedItems);
         if (!validation.Success) return validation;
-        return await Task.Run(async () =>
+        // Snapshot the caller's selection before waiting for the VM-wide settings lock.
+        return expected == null ? await VmSettingsWriteLock.RunAsync(vmId, WriteAsync) : await WriteAsync();
+
+        Task<ApiResponse> WriteAsync() => Task.Run(async () =>
         {
             try
             {
@@ -208,16 +214,24 @@ public static partial class VmBootService
                         catch (Exception ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
                     }
 
-                    var ordered = OrderCurrentBootSources(requestedItems!, currentPaths, currentFw);
+                    // Installation recovery may re-enable a verified network source omitted during Setup.
+                    var restored = expected == null ? [] : requestedItems!.Where(i => i.Kind == BootDeviceKind.Network &&
+                        !currentFw.Contains(i.FwPath) && !currentPaths.Contains(i.Reference)).ToArray();
+                    var ordered = OrderCurrentBootSources(requestedItems!, [.. currentPaths, .. restored.Select(i => (string)i.Reference)],
+                        [.. currentFw, .. restored.Select(i => i.FwPath)]);
                     if (!ordered.HasData)
                         return ApiResponse.Fail(ordered.Error, ordered.Code, ordered.ErrorSource, ordered.Exception, ordered.ErrorKind);
-                    settings["BootSourceOrder"] = ordered.Data;
+                    if (expected != null && !expected.SequenceEqual(currentFw.Select((fw, i) => fw ?? currentPaths[i])))
+                        return ApiResponse.Fail("Boot order changed.", kind: ApiErrorKind.Conflict);
+                    settings["BootSourceOrder"] = expected == null ? ordered.Data : ordered.Data![..requestedItems!.Length];
                 }
                 else
                 {
                     if (settings["BootOrder"] is not ushort[] currentOrder)
                         return ApiResponse.Fail("当前配置未提供启动设备顺序。", kind: ApiErrorKind.Unsupported);
-                    if (requestedItems!.Any(item => item.Reference is not int code || code < 0 || code > ushort.MaxValue || !currentOrder.Contains((ushort)code)))
+                    if (expected != null && !expected.SequenceEqual(currentOrder.Select(code => code.ToString())))
+                        return ApiResponse.Fail("Boot order changed.", kind: ApiErrorKind.Conflict);
+                    if (requestedItems!.Any(item => item.Reference is not int code || code < 0 || code > ushort.MaxValue || (!currentOrder.Contains((ushort)code) && !(expected != null && code == 3))))
                         return ApiResponse.Fail("启动设备已变化，请重新读取启动顺序。", kind: ApiErrorKind.Conflict);
                     settings["BootOrder"] = requestedItems.Select(item => (ushort)(int)item.Reference).ToArray();
                 }

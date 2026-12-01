@@ -14,6 +14,8 @@ public sealed record VmCreationResult(bool Success, Guid? VmId, string? ActualNa
     VmRegistrationState RegistrationState, IReadOnlyList<string> RetainedPaths,
     string? Error = null, string? CleanupError = null)
 {
+    internal InstallDiskReceipt? NewInstallDisk { get; init; }
+    internal string? InitialPowerChange { get; init; }
     /// <summary>调用方请求的原始名称；可与 ActualName 对照。</summary>
     public string? RequestedName { get; init; }
     /// <summary>实际名称是否因名称或输出路径冲突发生调整；这种调整不使创建失败。</summary>

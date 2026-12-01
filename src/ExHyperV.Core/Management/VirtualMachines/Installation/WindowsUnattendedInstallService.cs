@@ -1,0 +1,574 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using ExHyperV.Models;
+using ExHyperV.Tools;
+
+namespace ExHyperV.Services;
+
+/// <summary>从新建回执启动一次 Windows 安装，按虚拟机身份恢复观察并清理双光盘。</summary>
+public static class WindowsUnattendedInstallService
+{
+    private static readonly ConcurrentDictionary<Guid, byte> Observers = new();
+    private static string Gate(Guid vm) => "!windows-install:" + vm.ToString("N");
+
+    /// <summary>按应答文件实际使用的计算机名校验本地管理员名称。</summary>
+    /// <param name="vmId">本轮创建的虚拟机 GUID，用于非 ASCII 计算机名的回退。</param>
+    /// <param name="computerName">拟传给安装入口的计算机名称。</param>
+    /// <param name="administrator">拟创建的本地账户名。</param>
+    /// <returns>通过账户命名、保留名和计算机重名检查时为 true。</returns>
+    public static bool IsValidAdministratorName(Guid vmId, string computerName, string administrator) =>
+        vmId != Guid.Empty && computerName != null && !string.Equals(computerName, administrator, StringComparison.OrdinalIgnoreCase)
+        && UnattendAnswerBuilder.IsValidAccount(administrator, UnattendAnswerBuilder.ComputerName(computerName, vmId));
+
+    /// <summary>重新探测已挂载的系统 ISO，核实新建空盘并提交唯一一次冷启动。</summary>
+    /// <param name="creation">本进程本轮成功的单台新建虚拟机回执，须使用新建 VHDX。</param>
+    /// <param name="isoPath">该虚拟机创建时挂载的 Windows 安装 ISO。</param>
+    /// <param name="generation">向导探测时选择的虚拟机代数。</param>
+    /// <param name="imageIndex">所选安装映像的 INDEX。</param>
+    /// <param name="language">该索引支持的 Windows 语言标签。</param>
+    /// <param name="computerName">期望的计算机名，转换为最多 15 个 ASCII 字节。</param>
+    /// <param name="administrator">新建本地管理员名称。</param>
+    /// <param name="password">本地账户密码。Client 可传空串或 null，Server 和 Server Core 须传非空密码。</param>
+    /// <param name="autoLogon">是否启用一次自动登录。</param>
+    /// <param name="labConfig">是否写入五项安装环境硬件检查选项。</param>
+    /// <param name="bypassNro">是否设置 OOBE 网络要求选项。</param>
+    /// <param name="cancellationToken">取消准备或首启辅助，已提交的启动仅允许重连。</param>
+    /// <returns>已持久化的安装阶段与清理结果。提交前条件失败会抛出异常。</returns>
+    public static async Task<WindowsInstallStatus> StartInstallAsync(VmCreationResult creation, string isoPath,
+        int generation, int imageIndex, string language, string computerName, string administrator, string? password,
+        bool autoLogon, bool labConfig, bool bypassNro, CancellationToken cancellationToken = default)
+    {
+        if (creation?.NewInstallDisk is not { } target || !creation.Success || creation.VmId != target.VmId ||
+            creation.RegistrationState != VmRegistrationState.Registered || creation.ConfigurationIssues.Count != 0 ||
+            creation.DiskPath != target.Path || generation != target.Generation || creation.InitialPowerChange == null)
+            throw new InvalidOperationException("A successful new-disk creation receipt is required.");
+        var vm = target.VmId;
+        var status = await HostResourceLock.RunAsync(Gate(vm), async () =>
+        {
+            var previous = InstallJournal.Load(vm);
+            if (previous != null && (previous.ColdBootStarted || previous.Phase != WindowsInstallPhase.Exited))
+                throw new InvalidOperationException("An installation already exists for this VM.");
+            if (!Path.GetExtension(isoPath).Equals(".iso", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Expected an ISO.");
+            using var source = File.OpenRead(isoPath);
+            var probe = WindowsInstallationMedia.Probe(source, generation, RuntimeInformation.OSArchitecture, cancellationToken);
+            var edition = probe.Editions.SingleOrDefault(e => e.Index == imageIndex);
+            if (!probe.IsSupported || edition is not { IsCompatible: true, RequiresKeyWarning: false })
+                throw new InvalidOperationException(probe.UnsupportedReason ?? "Unsupported edition.");
+            var drives = Data(await VmStorageService.GetVmStorageItemsAsync(vm));
+            var system = InstallDvd.Capture(drives.Single(d => d.DriveType == "DvdDrive"));
+            if (!SamePath(system.Path, isoPath) || system.FileId != HostDiskResource.Image(source.SafeFileHandle))
+                throw new InvalidOperationException("Installation DVD changed.");
+            var disk = drives.Single(d => d.DriveType == "HardDisk");
+            var state = Data(await VmConfigurationState.ReadAsync(vm));
+            if (!state.IsPoweredOff || state.Generation != generation || disk.MediaFileToken != target.FileId)
+                throw new InvalidOperationException("Installation target changed.");
+            var journal = new InstallJournal { RunToken = Guid.NewGuid(), Disk = target, DiskSelection = disk.SelectionToken,
+                System = system, IsServerCore = edition.IsServerCore, AutoLogonEnabled = autoLogon };
+            var xml = UnattendAnswerBuilder.Build(vm, journal.RunToken, edition, generation, computerName,
+                administrator, password, language, autoLogon, labConfig, bypassNro);
+            journal.Save();
+            try
+            {
+                journal.BuildIso(xml);
+                if (HostDiskResource.Image(journal.IsoPath) != journal.IsoId) throw new IOException("Answer ISO changed.");
+                journal.Save();
+                cancellationToken.ThrowIfCancellationRequested();
+                var systemDrive = drives.Single(system.Matches);
+                // BIOS has a single optical boot class. Keep the system DVD in its original
+                // lower IDE position, with the answer device immediately after it.
+                if (generation == 1 && (systemDrive.ControllerType != "IDE" || systemDrive.ControllerNumber != 1 || systemDrive.ControllerLocation != 0))
+                    throw new InvalidOperationException("Unexpected BIOS DVD order.");
+                var slot = generation == 1 ? new VmStorageSlot("IDE", 1, 1)
+                    : VmStorageService.GetBestSlot(2, false, "DvdDrive", drives).Slot ?? throw new InvalidOperationException("No DVD slot.");
+                journal.AttachRequested = true;
+                journal.Save();
+                var attached = await VmStorageService.AddDriveAsync(vm, new VmStorageAddRequest { DriveType = "DvdDrive",
+                    ControllerType = slot.ControllerType, ControllerNumber = slot.ControllerNumber, Location = slot.Location, PathOrNumber = journal.IsoPath });
+                if (!attached.HasData)
+                {
+                    journal.AttachRequested = attached.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired;
+                    throw new InvalidOperationException("Auxiliary DVD attachment failed.");
+                }
+                journal.Answer = await FindAnswer(journal) ?? throw new InvalidOperationException("Auxiliary DVD changed.");
+                journal.AnswerResult = "Pending";
+                journal.Save();
+                using var answerPin = File.OpenRead(journal.IsoPath);
+                if (HostDiskResource.Image(answerPin.SafeFileHandle) != journal.IsoId) throw new IOException("Answer ISO changed.");
+                Stopwatch? bootClock = null;
+                DateTime bootStartUtc = DateTime.UtcNow;
+                await VmStorageService.WithInstallTargetAsync(target, async current =>
+                {
+                    if (current.Count != 3 || !current.Any(system.Matches) || !current.Any(journal.Answer.Matches) ||
+                        !current.Any(d => d.DriveType == "HardDisk" && d.SelectionToken == journal.DiskSelection))
+                        throw new InvalidOperationException("Attachment inventory changed.");
+                    var order = Data(await VmBootService.GetBootOrderAsync(vm));
+                    journal.Boot = VmBootService.PlanInstallBoot(order, target.Path, system.Path, journal.IsoPath);
+                    journal.Save();
+                    if (!(await VmBootService.ApplyInstallBootAsync(vm, order, journal.Boot)).Success)
+                        throw new InvalidOperationException("Boot configuration failed.");
+                    var readback = Data(await VmBootService.GetBootOrderAsync(vm));
+                    var verified = VmBootService.PlanInstallBoot(readback, target.Path, system.Path, journal.IsoPath);
+                    if (!verified.Original.SequenceEqual(journal.Boot.Installed)) throw new InvalidOperationException("Boot order changed.");
+                    // Firmware updates are separate VMMS jobs. Re-read the configuration after that wait.
+                    var latest = Data(await VmStorageService.GetVmStorageItemsAsync(vm));
+                    if (latest.Count != 3 || !latest.Any(system.Matches) || !latest.Any(journal.Answer.Matches) ||
+                        !latest.Any(d => d.DriveType == "HardDisk" && d.MediaFileToken == target.FileId &&
+                            d.SelectionToken == journal.DiskSelection) ||
+                        Data(await VmCheckpointService.GetCheckpointNodesAsync(vm)).Any(n => !n.IsLogicalNode))
+                        throw new InvalidOperationException("VM storage changed during boot configuration.");
+                    var power = Data(await WmiApi.QueryFirstAsync($"SELECT EnabledState, TimeOfLastStateChange FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vm)}",
+                        o => (State: Convert.ToUInt16(o["EnabledState"]), Changed: o["TimeOfLastStateChange"]?.ToString() ?? "")));
+                    if (power.State != 3 || power.Changed != creation.InitialPowerChange) throw new InvalidOperationException("VM has already changed power state.");
+                    cancellationToken.ThrowIfCancellationRequested();
+                    journal.ColdBootStarted = true;
+                    journal.Phase = WindowsInstallPhase.OutcomeUnknown;
+                    journal.Save(); // Write-ahead fence. Recovery has no route back to this power request.
+                    bootStartUtc = DateTime.UtcNow.AddSeconds(-1);
+                    var powerOn = await WmiApi.InvokeAsync($"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vm)}",
+                        "RequestStateChange", p => p["RequestedState"] = (ushort)2);
+                    journal.PowerOnConfirmed = powerOn.Success;
+                    journal.LastError = powerOn.Success ? null : NormalizeInstallError(powerOn.Error);
+                    journal.Phase = powerOn.Success ? Waiting(journal) : WindowsInstallPhase.OutcomeUnknown;
+                    journal.Save();
+                    if (powerOn.Success) bootClock = Stopwatch.StartNew();
+                    return powerOn.Success;
+                });
+                if (journal.PowerOnConfirmed && bootClock != null)
+                {
+                    var (burstBytes, absoluteBytes) = ComputeBootReadThresholds(probe.ElToritoImageBytes, probe.BootWimBytes);
+                    var boot = await AssistFirstBootAsync(journal, bootStartUtc, bootClock, burstBytes, absoluteBytes, cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(boot.FailureReason))
+                    {
+                        journal.LastError = NormalizeInstallError(boot.FailureReason);
+                        journal.Phase = WindowsInstallPhase.OutcomeUnknown;
+                        journal.Save();
+                    }
+                }
+            }
+            catch (Exception error) when (journal.ColdBootStarted)
+            {
+                // Submission is durable even when the power or keyboard call fails. Observe only.
+                if (string.IsNullOrWhiteSpace(journal.LastError))
+                    journal.LastError = NormalizeInstallError(error.Message);
+                journal.Save();
+            }
+            catch (Exception error)
+            {
+                journal.ExitRequested = true;
+                journal.LastError = NormalizeInstallError(error.Message);
+                journal.Phase = WindowsInstallPhase.CleanupPending;
+                journal.Save();
+                await Cleanup(journal);
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(error.Message)
+                        ? "Installation preparation failed. Inspect the saved cleanup status."
+                        : error.Message,
+                    error);
+            }
+            return journal.Status;
+        }, cancellationToken).ConfigureAwait(false);
+        Observe(vm);
+        return status;
+    }
+
+    /// <summary>读取指定虚拟机最近保存的安装状态。</summary>
+    /// <param name="vmId">目标虚拟机 GUID。</param>
+    /// <returns>非秘密状态快照，尚无安装记录时为 null。</returns>
+    public static WindowsInstallStatus? GetStatus(Guid vmId) => InstallJournal.Load(vmId)?.Status;
+
+    /// <summary>恢复持久状态并开始后台观察首次登录，继续已获准的清理。</summary>
+    /// <param name="vmId">具有本地安装记录的虚拟机 GUID。</param>
+    /// <returns>本次重连后的安装状态。</returns>
+    public static async Task<WindowsInstallStatus> AttachOrRecoverAsync(Guid vmId)
+    {
+        var status = await Refresh(vmId, false).ConfigureAwait(false);
+        if (!Terminal(status.Phase)) Observe(vmId);
+        return status;
+    }
+
+    /// <summary>核对来宾就绪状态，并重试剩余介质、临时文件与引导清理。</summary>
+    /// <param name="vmId">目标虚拟机 GUID。</param>
+    /// <returns>逐盘清理状态，尚无就绪标记时继续等待。</returns>
+    public static Task<WindowsInstallStatus> RetryCleanupAsync(Guid vmId) => AttachOrRecoverAsync(vmId);
+
+    /// <summary>结束安装观察，按原始身份清理两张介质并恢复安全引导顺序。</summary>
+    /// <param name="vmId">用户决定退出安装的虚拟机 GUID。</param>
+    /// <returns>退出后的状态或尚待完成的清理。</returns>
+    public static Task<WindowsInstallStatus> ExitInstallAsync(Guid vmId) => Refresh(vmId, true);
+
+    internal static WindowsInstallPhase Waiting(InstallJournal j) => j.AutoLogonEnabled ?
+        WindowsInstallPhase.WaitingForGuest : WindowsInstallPhase.WaitingForFirstManualLogon;
+    private static bool Terminal(WindowsInstallPhase phase) => phase is WindowsInstallPhase.Completed or WindowsInstallPhase.Exited;
+    private static bool SamePath(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+    private static T Data<T>(ApiResponse<T> result) => result.HasData ? result.Data : throw new InvalidOperationException("Hyper-V inventory unavailable.");
+
+    private static async Task<InstallDvd?> FindAnswer(InstallJournal j)
+    {
+        var drives = Data(await VmStorageService.GetVmStorageItemsAsync(j.VmId));
+        var item = drives.SingleOrDefault(d => d.DriveType == "DvdDrive" && d.MediaFileToken == j.IsoId &&
+            d.DiskType == "Virtual" && SamePath(d.PathOrDiskNumber, j.IsoPath));
+        return item == null ? null : InstallDvd.Capture(item);
+    }
+
+    internal sealed record BootStoragePerfSample(string Name, ulong WriteOps, ulong ReadBytes);
+
+    internal static string NormalizePerfPath(string fullPath) =>
+        Path.GetFullPath(fullPath)
+            .Replace('\\', '-')
+            .Replace('/', '-')
+            .Replace('(', '[')
+            .Replace(')', ']');
+
+    internal static bool MatchesPerfPath(string? perfName, string fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(perfName) || string.IsNullOrWhiteSpace(fullPath)) return false;
+        string normalized = NormalizePerfPath(fullPath);
+        return perfName.Equals(normalized, StringComparison.OrdinalIgnoreCase)
+            || perfName.EndsWith(normalized, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static BootStoragePerfSample? MatchSingleStoragePerf(IReadOnlyList<BootStoragePerfSample> samples, string path)
+    {
+        var exact = samples.Where(v => MatchesPerfPath(v.Name, path)).ToArray();
+        if (exact.Length == 1) return exact[0];
+        if (exact.Length > 1) return null;
+        string leaf = Path.GetFileName(path).Replace('(', '[').Replace(')', ']');
+        if (string.IsNullOrEmpty(leaf)) return null;
+        var byLeaf = samples.Where(v => v.Name.Contains(leaf, StringComparison.OrdinalIgnoreCase)).ToArray();
+        return byLeaf.Length == 1 ? byLeaf[0] : null;
+    }
+
+    internal readonly record struct FirstBootOutcome(bool BootConfirmed, string? FailureReason)
+    {
+        public static FirstBootOutcome Confirmed => new(true, null);
+        public static FirstBootOutcome Unverified => new(false, null);
+        public static FirstBootOutcome Failed(string reason) => new(false, reason);
+    }
+
+    internal static (ulong BurstBytes, ulong AbsoluteBytes) ComputeBootReadThresholds(ulong elToritoImageBytes, ulong bootWimBytes)
+    {
+        const ulong MetadataMarginBytes = 1UL * 1024 * 1024;
+        const ulong FallbackElToritoBytes = 3UL * 1024 * 1024;
+        const ulong MaxBurstBytes = 16UL * 1024 * 1024;
+
+        ulong preBootCeiling = (elToritoImageBytes > 0 ? elToritoImageBytes : FallbackElToritoBytes) + MetadataMarginBytes;
+        ulong wimTarget = bootWimBytes > 0 ? bootWimBytes / 32 : 8UL * 1024 * 1024;
+        ulong burstBytes = Math.Clamp(wimTarget, preBootCeiling, MaxBurstBytes);
+        if (bootWimBytes > 0 && bootWimBytes / 2 < burstBytes)
+            burstBytes = Math.Max(preBootCeiling, bootWimBytes / 2);
+        return (burstBytes, preBootCeiling + burstBytes);
+    }
+
+    private static Task<FirstBootOutcome> AssistFirstBootAsync(
+        InstallJournal j, DateTime bootStartUtc, Stopwatch postPowerClock,
+        ulong bootWimBurstBytes, ulong bootWimAbsoluteBytes, CancellationToken cancel)
+    {
+        return AssistFirstBootCoreAsync(
+            j.Disk.Path,
+            j.System.Path,
+            postPowerClock,
+            bootWimBurstBytes,
+            bootWimAbsoluteBytes,
+            async _ =>
+            {
+                var hb = await WmiApi.QueryFirstAsync(
+                    $"SELECT OperationalStatus FROM Msvm_HeartbeatComponent WHERE SystemName = '{j.VmId:D}'",
+                    o => o["OperationalStatus"] as ushort[] ?? []);
+                return hb.HasData ? hb.Data! : [];
+            },
+            async _ =>
+            {
+                var stats = await WmiApi.QueryAsync(
+                    "SELECT Name, WriteOperationsPersec, ReadBytesPersec FROM Win32_PerfRawData_Counters_HyperVVirtualStorageDevice",
+                    o => new BootStoragePerfSample(
+                        o["Name"]?.ToString() ?? "",
+                        Convert.ToUInt64(o["WriteOperationsPersec"] ?? 0UL),
+                        Convert.ToUInt64(o["ReadBytesPersec"] ?? 0UL)),
+                    WmiScope.CimV2);
+                return stats.Data ?? [];
+            },
+            async _ =>
+            {
+                var rt = await WmiApi.QueryFirstAsync(
+                    $"SELECT EnabledState, OnTimeInMilliseconds FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(j.VmId)}",
+                    o => (Running: Convert.ToUInt16(o["EnabledState"]) == 2, Uptime: Convert.ToUInt64(o["OnTimeInMilliseconds"])));
+                return rt.HasData ? rt.Data : null;
+            },
+            (minRecordId, _) => Task.FromResult(HyperVBootEventProbe.TryReadLatestBootFailure(j.VmId, bootStartUtc, minRecordId)),
+            async () => (await VmInputService.SendKeyAsync(j.VmId, 0x20)).Success,
+            async () => (await WmiApi.InvokeAsync(
+                $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(j.VmId)}",
+                "RequestStateChange", p => p["RequestedState"] = (ushort)11)).Success,
+            ms => Task.Delay(ms, cancel),
+            cancel);
+    }
+
+    internal static async Task<FirstBootOutcome> AssistFirstBootCoreAsync(
+        string diskPath,
+        string systemIsoPath,
+        Stopwatch postPowerClock,
+        ulong bootWimReadBurstBytes,
+        ulong bootWimReadAbsoluteBytes,
+        Func<CancellationToken, Task<ushort[]>> readHeartbeat,
+        Func<CancellationToken, Task<IReadOnlyList<BootStoragePerfSample>>> readStoragePerf,
+        Func<CancellationToken, Task<(bool Running, ulong Uptime)?>> readRuntime,
+        Func<ulong, CancellationToken, Task<BootFailureEvent?>> readBootFailure,
+        Func<Task<bool>> sendSpaceKey,
+        Func<Task<bool>> resetVm,
+        Func<int, Task> delayAsync,
+        CancellationToken cancel)
+    {
+        ulong? baselineIsoReadBytes = null;
+        ulong lastEventRecordId = 0;
+        int keysSent = 0;
+        int resetRetries = 0;
+        int consecutiveNotRunning = 0;
+
+        while (!cancel.IsCancellationRequested && postPowerClock.Elapsed < TimeSpan.FromSeconds(25))
+        {
+            var runtime = await readRuntime(cancel);
+            if (runtime == null)
+            {
+                await delayAsync(200);
+                continue;
+            }
+            if (!runtime.Value.Running)
+            {
+                consecutiveNotRunning++;
+                if (consecutiveNotRunning >= 2)
+                    return FirstBootOutcome.Failed("虚拟机在首次启动阶段已停止运行，自动安装无法继续。");
+                await delayAsync(200);
+                continue;
+            }
+            consecutiveNotRunning = 0;
+            var rt = runtime.Value;
+
+            var heartbeat = await readHeartbeat(cancel);
+            if (heartbeat.Contains((ushort)2)) return FirstBootOutcome.Confirmed;
+
+            var perf = await readStoragePerf(cancel);
+            var diskPerf = MatchSingleStoragePerf(perf, diskPath);
+            if (diskPerf is { WriteOps: > 0 }) return FirstBootOutcome.Confirmed;
+
+            var isoPerf = MatchSingleStoragePerf(perf, systemIsoPath);
+            if (isoPerf != null)
+            {
+                if (baselineIsoReadBytes == null || isoPerf.ReadBytes < baselineIsoReadBytes.Value)
+                    baselineIsoReadBytes = isoPerf.ReadBytes;
+                if (isoPerf.ReadBytes >= bootWimReadAbsoluteBytes ||
+                    isoPerf.ReadBytes - baselineIsoReadBytes.Value >= bootWimReadBurstBytes)
+                    return FirstBootOutcome.Confirmed;
+            }
+
+            // 原生 Hyper-V 固件引导失败事件（Event ID 18603）：零图像猜测，直接区分安全启动拦截与引导超时。
+            var bootFail = await readBootFailure(lastEventRecordId, cancel);
+            if (bootFail != null)
+            {
+                lastEventRecordId = bootFail.RecordId;
+                if (bootFail.IsSecureBootViolation)
+                    return FirstBootOutcome.Failed(HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: false));
+                if (resetRetries == 0 && await resetVm())
+                {
+                    resetRetries++;
+                    baselineIsoReadBytes = null;
+                    keysSent = 0;
+                    await delayAsync(250);
+                    continue;
+                }
+                return FirstBootOutcome.Failed(HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: false));
+            }
+
+            if (isoPerf != null)
+            {
+                // 系统 ISO 出现读取即表明固件已加载 cdboot.efi，此时再发空格避免开机黑屏空按。
+                if (isoPerf.ReadBytes > 0 && keysSent < 10)
+                {
+                    await sendSpaceKey();
+                    keysSent++;
+                    await delayAsync(400);
+                }
+                else
+                {
+                    await delayAsync(150);
+                }
+            }
+            else
+            {
+                // 存储性能计数器不可用时降级为运行时长节拍，同时仍保留 Event 18603 与心跳监控。
+                if (rt.Uptime >= 450 && keysSent < 10)
+                {
+                    await sendSpaceKey();
+                    keysSent++;
+                    await delayAsync(500);
+                }
+                else
+                {
+                    await delayAsync(200);
+                }
+            }
+        }
+        return FirstBootOutcome.Unverified;
+    }
+
+    private static void Observe(Guid vm)
+    {
+        if (Observers.TryAdd(vm, 0)) _ = Task.Run(async () =>
+        {
+            try
+            {
+                var elapsed = Stopwatch.StartNew();
+                var observeStartUtc = DateTime.UtcNow;
+                ulong lastBootFailRecordId = 0;
+                int consecutiveOffPolls = 0;
+                while (true)
+                {
+                    bool overdue = elapsed.Elapsed >= TimeSpan.FromHours(2);
+                    await Task.Delay(TimeSpan.FromSeconds(overdue ? 30 : 5));
+                    try
+                    {
+                        string? observedFailure = null;
+                        var current = GetStatus(vm);
+                        if (overdue)
+                        {
+                            if (current?.Phase == WindowsInstallPhase.WaitingForGuest)
+                                observedFailure = "等待系统完成首次配置已超过 2 小时，请连接虚拟机查看当前进度。";
+                        }
+                        else if (current?.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon)
+                        {
+                            var power = await WmiApi.QueryFirstAsync(
+                                $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vm)}",
+                                o => Convert.ToUInt16(o["EnabledState"]));
+                            if (power.HasData)
+                            {
+                                if (power.Data == 3)
+                                {
+                                    consecutiveOffPolls++;
+                                    if (consecutiveOffPolls >= 6)
+                                        observedFailure = "虚拟机已关机，自动安装未能完成。";
+                                }
+                                else
+                                {
+                                    consecutiveOffPolls = 0;
+                                    if (power.Data == 2)
+                                    {
+                                        var bootFail = HyperVBootEventProbe.TryReadLatestBootFailure(vm, observeStartUtc, lastBootFailRecordId);
+                                        if (bootFail != null)
+                                        {
+                                            lastBootFailRecordId = bootFail.RecordId;
+                                            observedFailure = HyperVBootEventProbe.FormatFailureReason(bootFail, afterInstallBoot: true);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        var status = await Refresh(vm, false, observedFailure).ConfigureAwait(false);
+                        if (Terminal(status.Phase)) return;
+                    }
+                    catch (Exception error) when (error is IOException or System.Xml.XmlException or AbandonedMutexException)
+                    {
+                        // Transient read failure. The saved journal remains the authority on the next poll.
+                    }
+                }
+            }
+            catch (Exception) { /* Durable state remains available for an explicit reattach. */ }
+            finally { Observers.TryRemove(vm, out _); }
+        });
+    }
+
+    private static Task<WindowsInstallStatus> Refresh(Guid vm, bool exit, string? observedFailure = null) => HostResourceLock.RunAsync(Gate(vm), async () =>
+    {
+        var journal = InstallJournal.Load(vm) ?? throw new InvalidOperationException("Installation session not found.");
+        var status = await RecoverAsync(journal, exit,
+            async token =>
+            {
+                var kvp = await WmiApi.QueryFirstAsync($"SELECT GuestExchangeItems FROM Msvm_KvpExchangeComponent WHERE SystemName = '{vm:D}'",
+                    o => o["GuestExchangeItems"] as string[] ?? []);
+                return kvp.HasData && GuestReady(kvp.Data!, token);
+            }, j => j.Save(), Cleanup);
+        if (!string.IsNullOrWhiteSpace(observedFailure) && !journal.GuestReady && !journal.ExitRequested &&
+            journal.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon)
+        {
+            journal.LastError = NormalizeInstallError(observedFailure);
+            journal.Phase = WindowsInstallPhase.OutcomeUnknown;
+            journal.Save();
+            return journal.Status;
+        }
+        return status;
+    });
+
+    internal static async Task<WindowsInstallStatus> RecoverAsync(InstallJournal j, bool exit,
+        Func<Guid, Task<bool>> ready, Action<InstallJournal> persist, Func<InstallJournal, Task> cleanup)
+    {
+        if (Terminal(j.Phase)) return j.Status;
+        j.ExitRequested |= exit || !j.ColdBootStarted;
+        if (!j.ExitRequested && !j.GuestReady)
+            j.GuestReady = await ready(j.RunToken);
+        if (j.GuestReady) j.LastError = null;
+        if (j.ExitRequested || j.GuestReady)
+        {
+            j.Phase = WindowsInstallPhase.CleanupPending;
+            persist(j);
+            await cleanup(j);
+        }
+        return j.Status;
+    }
+
+    private static string? NormalizeInstallError(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return null;
+        string cleaned = string.Join(Environment.NewLine,
+            message.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        return cleaned.Length == 0 ? null : cleaned;
+    }
+
+    internal static bool GuestReady(string[] items, Guid token) => items.Length <= 4096 &&
+        VmMetadataService.ParseItems(items, 1).TryGetValue("ExHyperV.UnattendDone", out var value) && value == token.ToString("D");
+
+    private static async Task Cleanup(InstallJournal j)
+    {
+        try
+        {
+            j.EraseSource();
+            if (!j.AttachRequested && j.Answer == null) j.AnswerResult = "Unattached";
+            if (j.AttachRequested && j.Answer == null)
+            {
+                j.Answer = await FindAnswer(j);
+                j.AnswerResult = "Pending";
+                j.Save();
+            }
+            if (j.Answer != null && j.AnswerResult is "Pending" or "EmptySlot" or "Unattached")
+                j.AnswerResult = await VmStorageService.CleanupInstallDvdAsync(j.VmId, j.Answer, true);
+        }
+        catch { j.AnswerResult = "Pending"; }
+        j.Save();
+        try
+        {
+            if (j.SystemResult == "Pending")
+                j.SystemResult = await VmStorageService.CleanupInstallDvdAsync(j.VmId, j.System, false);
+        }
+        catch { j.SystemResult = "Pending"; }
+        j.Save();
+        try
+        {
+            if (!j.IsoDeleted && j.AnswerResult != "Pending")
+            {
+                if (j.IsoId != null && j.IsoTemporaryName is { } name && name == Path.GetFileName(name)
+                    && name.StartsWith(".exhyperv-", StringComparison.Ordinal) && name.EndsWith(".iso.tmp", StringComparison.Ordinal))
+                {
+                    var temp = Path.Combine(j.Workspace, name);
+                    if (File.Exists(temp)) OwnedFileOperations.MoveOrDelete(temp, j.IsoId, null);
+                }
+                j.IsoDeleted = j.IsoId == null || await VmStorageService.DeleteInstallIsoAsync(j.IsoPath, j.IsoId);
+            }
+            if (j.IsoDeleted && j.SystemResult != "Pending" && j.AnswerResult is not ("Pending" or "EmptySlot") &&
+                (j.Boot == null || await VmBootService.RestoreInstallBootAsync(j.VmId, j.Boot)))
+            {
+                j.Phase = j.ExitRequested ? WindowsInstallPhase.Exited : WindowsInstallPhase.Completed;
+            }
+        }
+        catch { j.Phase = WindowsInstallPhase.CleanupPending; }
+        j.Save();
+    }
+}
