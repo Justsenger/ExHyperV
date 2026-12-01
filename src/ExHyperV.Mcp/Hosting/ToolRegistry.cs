@@ -47,14 +47,32 @@ public static class ToolRegistry
             context => context.Services!.GetRequiredService(method.DeclaringType!));
         var protocol = inner.ProtocolTool;
         protocol.Title = L.ToolTitle(name, protocol.Title);
-        protocol.Description = L.ToolDescription(name, protocol.Description);
+        protocol.Description = launch.IsLite
+            ? L.LiteToolDescription(name, protocol.Description)
+            : L.ToolDescription(name, protocol.Description);
         protocol.OutputSchema = JsonSerializer.SerializeToElement(OutputSchema(name));
 
+        HashSet<string>? liteAllowed = launch.IsLite ? LiteAllowedParameters(name) : null;
         var input = JsonNode.Parse(protocol.InputSchema.GetRawText())!.AsObject();
+        if (liteAllowed is not null && input["required"] is JsonArray requiredArray)
+        {
+            for (int i = requiredArray.Count - 1; i >= 0; i--)
+            {
+                string? reqName = requiredArray[i]?.GetValue<string>();
+                if (reqName is null || !liteAllowed.Contains(reqName))
+                    requiredArray.RemoveAt(i);
+            }
+        }
         if (input["properties"] is JsonObject properties)
         {
             foreach (var pair in properties.ToArray())
             {
+                if (liteAllowed is not null && !liteAllowed.Contains(pair.Key))
+                {
+                    properties.Remove(pair.Key);
+                    continue;
+                }
+
                 if (pair.Key == "arguments")
                 {
                     properties["arguments"] = new JsonObject
@@ -69,7 +87,10 @@ public static class ToolRegistry
                 if (pair.Value is JsonObject propObj)
                 {
                     string? fallback = propObj["description"]?.GetValue<string>();
-                    if (L.ParamDescription(name, pair.Key, fallback) is { } localized)
+                    string? localized = launch.IsLite
+                        ? L.LiteParamDescription(name, pair.Key, fallback)
+                        : L.ParamDescription(name, pair.Key, fallback);
+                    if (localized is not null)
                         propObj["description"] = localized;
 
                     if (name == "console_batch" && pair.Key == "steps"
@@ -87,14 +108,18 @@ public static class ToolRegistry
                         }
                     }
                 }
-                else if (L.ParamDescription(name, pair.Key, null) is { } localizedAny)
+                else
                 {
-                    properties[pair.Key] = new JsonObject { ["description"] = localizedAny };
+                    string? localizedAny = launch.IsLite
+                        ? L.LiteParamDescription(name, pair.Key, null)
+                        : L.ParamDescription(name, pair.Key, null);
+                    if (localizedAny is not null)
+                        properties[pair.Key] = new JsonObject { ["description"] = localizedAny };
                 }
             }
         }
 
-        bool journaled = !attribute.ReadOnly && !IsCleanup(name) && !IsInteractiveIo(name) && name != "server_request_release";
+        bool journaled = !launch.IsLite && !attribute.ReadOnly && !IsCleanup(name) && !IsInteractiveIo(name) && name != "server_request_release";
         if (journaled && input["properties"] is JsonObject inputs)
         {
             inputs["requestKey"] = new JsonObject
@@ -115,8 +140,28 @@ public static class ToolRegistry
             "vm_iso_mount_files" or "vm_iso_eject_files" or
             "vm_kvp_read" or "vm_kvp_set" or "vm_kvp_remove" or
             "vm_checkpoint_list" or "vm_checkpoint_create" or "vm_checkpoint_apply" or "vm_checkpoint_delete",
+        "lite" => name is
+            "vm_query" or "vm_power" or
+            "console_connect" or "console_screenshot" or "console_mouse" or "console_click_text" or
+            "console_key" or "console_type" or "console_wait" or "console_rollback" or "console_disconnect",
         "vm-ops" => group != "console",
         _ => true
+    };
+
+    private static HashSet<string>? LiteAllowedParameters(string name) => name switch
+    {
+        "vm_query" => new(["vmIds"], StringComparer.Ordinal),
+        "vm_power" => new(["vmId", "action"], StringComparer.Ordinal),
+        "console_connect" => new(["vmId", "checkpointName", "showMarks"], StringComparer.Ordinal),
+        "console_screenshot" => new(["sessionId", "showMarks", "cropToChanged"], StringComparer.Ordinal),
+        "console_mouse" => new(["sessionId", "action", "x", "y", "button", "toX", "toY", "wheelDelta", "markId"], StringComparer.Ordinal),
+        "console_click_text" => new(["sessionId", "text", "doubleClick", "button"], StringComparer.Ordinal),
+        "console_key" => new(["sessionId", "keys"], StringComparer.Ordinal),
+        "console_type" => new(["sessionId", "text", "submitEnter", "x", "y", "markId"], StringComparer.Ordinal),
+        "console_wait" => new(["sessionId", "timeoutMs", "untilIdle", "untilTextContains"], StringComparer.Ordinal),
+        "console_rollback" => new(["sessionId"], StringComparer.Ordinal),
+        "console_disconnect" => new(["sessionId"], StringComparer.Ordinal),
+        _ => null
     };
 
     private static string Group(string name) => name.StartsWith("core_", StringComparison.Ordinal) || name.StartsWith("server_", StringComparison.Ordinal) ? "core"
@@ -174,10 +219,10 @@ public static class ToolRegistry
         else if (name == "console_batch") data = ShapeWithNullable([("failedStepIndex", "integer"), ("failedError", "string"), ("warning", "string"), ("changedRegion", "object"), ("marks", "array"), ("image", "object")], ("completedSteps", "integer"), ("totalSteps", "integer"), ("results", "array"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
         else if (name == "console_capture_scroll") data = ShapeWithNullable([("image", "object")], ("screensCaptured", "integer"), ("reachedEnd", "boolean"), ("lineCount", "integer"), ("lines", "array"), ("combinedText", "string"), ("session", "object"), ("hasImage", "boolean"));
         else if (name == "console_resize") data = NullableObjectShape(["image"], ("session", "object"), ("accepted", "boolean"), ("applied", "boolean"), ("hasImage", "boolean"));
-        else if (name == "console_mouse") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("warning", "string")], ("accepted", "boolean"), ("action", "string"), ("guestX", "integer"), ("guestY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_mouse") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("warning", "string")], ("accepted", "boolean"), ("action", "string"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
         else if (name == "console_click_text") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("warning", "string")], ("accepted", "boolean"), ("matchedText", "string"), ("matchCount", "integer"), ("selectedOccurrence", "integer"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
         else if (name == "console_key") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("warning", "string")], ("accepted", "boolean"), ("sentCount", "integer"), ("releasedAll", "boolean"), ("syncedLocks", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
-        else if (name == "console_type") data = NullableObjectShape(["image", "changedRegion"], ("accepted", "boolean"), ("method", "string"), ("length", "integer"), ("batchesSent", "integer"), ("submittedEnter", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_type") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("warning", "string")], ("accepted", "boolean"), ("method", "string"), ("length", "integer"), ("batchesSent", "integer"), ("submittedEnter", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
         else if (name == "console_clipboard_get") data = ShapeWithNullable([("text", "string"), ("html", "string"), ("updatedAt", "string")], ("available", "boolean"), ("hasText", "boolean"), ("hasHtml", "boolean"), ("hasImage", "boolean"), ("imageByteLength", "integer"), ("truncated", "boolean"), ("totalLength", "integer"), ("updateCount", "integer"), ("updated", "boolean"));
         else if (name == "console_clipboard_set") data = Shape(("accepted", "boolean"), ("length", "integer"));
         else if (name == "console_audio_capture") data = Shape(("hasAudio", "boolean"), ("hasSound", "boolean"), ("peakDb", "number"), ("rmsDb", "number"), ("durationMs", "integer"), ("requestedDurationMs", "integer"), ("packetCount", "integer"), ("sampleRate", "integer"), ("channels", "integer"), ("wavByteLength", "integer"), ("session", "object"));

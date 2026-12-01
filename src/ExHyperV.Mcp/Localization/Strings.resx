@@ -20,7 +20,7 @@ MCP endpoint: listen URL + /mcp. Set EXHYPERV_MCP_TOKEN (at least 32 chars) befo
 Management actions use the Windows token of the server process. Start HTTP mode manually and press Ctrl+C to stop.
 --lang auto|zh-CN|zh-TW|en selects interface and tool schema language (or set EXHYPERV_MCP_LANG).
 --api-catalog exports the full Core API catalog.
---read-only restricts to read-only operations, --toolsets host,vm,devices,console,utilities selects tool groups, --profile full|computer-use|vm-ops selects a preset.
+--read-only restricts to read-only operations, --toolsets host,vm,devices,console,utilities selects tool groups, --profile full|computer-use|lite|vm-ops selects a preset.
 --allowed-iso-paths &lt;dir1,dir2&gt; restricts host directories readable by temporary ISO delivery (or set EXHYPERV_MCP_ISO_ROOTS).</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
@@ -39,7 +39,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Please provide a value for {0}.</value>
   </data>
   <data name="Err_InvalidProfile" xml:space="preserve">
-    <value>--profile must be full, computer-use, or vm-ops.</value>
+    <value>--profile must be full, computer-use, lite, or vm-ops.</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
     <value>--toolsets accepts comma-separated values from host,vm,devices,console,utilities.</value>
@@ -77,6 +77,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Server_Instructions" xml:space="preserve">
     <value>Manage local Hyper-V through in-process ExHyperV.Core. Every tool returns a unified envelope with success, data, and error. Always query target GUIDs and current state before mutating resources. For GUI Computer Use, prefer console_connect (backend=auto with remote cursor shape tracking), console_batch (with click_text, wait_text, and markId), console_click_text, console_screenshot(showMarks=true, cropToChanged=true), console_wait, console_capture_scroll, and console_rollback. Mouse actions default to the image coordinate space (1:1 pixel-aligned with the latest returned screenshot, also supporting markId, normalized, and guest) and expose session.cursor.shape for ibeam, hand, and wait states. For long or non-ASCII text under RdpEnhanced, prefer clipboard paste or native unicode input. For headless Linux, UEFI, or Windows EMS, prefer console_serial_* tools. Use vm_iso_mount_files and vm_kvp_* for offline file and key-value exchange, and create a checkpoint via checkpointName or vm_checkpoint_create before high-risk changes. Mutating tools accept requestKey for idempotency. On OutcomeUnknown, verify actual state before retrying. Built-in MCP Prompts (computer_use_workflow, safe_system_change, serial_troubleshoot, gpu_pv_setup) provide step-by-step playbooks. Disconnect sessions and release handles when finished.</value>
   </data>
+  <data name="Server_Instructions_Lite" xml:space="preserve">
+    <value>Lite Computer Use mode for local vision-language models. All coordinates use 0 to 1000 normalized space (0,0 top-left, 1000,1000 bottom-right). Workflow: 1) Call vm_query to find vmId, then console_connect(vmId, showMarks=true) to get sessionId and the desktop screenshot. 2) Action tools (console_mouse, console_click_text, console_key, console_type) automatically wait for UI response, mark the last click with a red crosshair, and attach the updated screenshot. 3) Prefer console_click_text for visible text buttons, markId from showMarks=true for icons and buttons, or x and y in 0 to 1000 normalized coordinates. 4) To click an input box and type in one step, pass x and y (or markId) directly to console_type with submitEnter=true. 5) Note Win+R Run dialog accepts at most 259 characters, launch powershell first before typing long commands. Call console_disconnect when done.</value>
+  </data>
   <data name="Res_core_api_Title" xml:space="preserve">
     <value>Core API Reference</value>
   </data>
@@ -101,9 +104,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Prompt_computer_use_workflow_Body" xml:space="preserve">
     <value>Follow this low-latency, high-accuracy workflow when operating {0}:
 1. Query the VM GUID and power state with vm_query, then connect via console_connect(backend="auto", showMarks=true).
-2. To click visible text labels or buttons, prefer console_click_text or click_text and wait_text inside console_batch to chain multi-step transitions in one call.
-3. To click icons, unlabeled controls, or dense UIs, capture with showMarks=true (which labels both text and icons) and click by markId, or use coordinateSpace set to normalized (0 to 1000) or image (1:1 screenshot pixels).
-4. Combine cropToChanged=true with waitForIdleMs for popups and menus, and use console_capture_scroll to read long lists or logs in one turn.
+2. To click visible text labels or buttons, prefer console_click_text or click_text and wait_text inside console_batch to chain multi-step transitions in one call. To click an input box and type in one call, pass x and y (or markId) directly to console_type.
+3. To click icons, unlabeled controls, or dialog buttons, capture with showMarks=true (which labels text, icons, and isolated buttons) and click by markId, or use coordinateSpace set to normalized (0 to 1000) or image (1:1 screenshot pixels).
+4. Combine cropToChanged=true with waitForIdleMs for popups and menus, and use console_capture_scroll to read long lists or logs in one turn. Note that Windows Win+R Run dialog truncates input at 259 characters (open PowerShell or Terminal first for longer scripts), and WinUI 3 apps such as Windows 11 Settings or Notepad briefly show a splash screen before rendering interactive text.
 5. If repeated actions produce no visual change, inspect the returned warning hint, switch to double-click, right-click, or keyboard shortcuts, and check window focus or IME state. Always call console_disconnect when done.</value>
   </data>
   <data name="Prompt_safe_system_change_Desc" xml:space="preserve">
@@ -858,6 +861,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Inp_WheelDeltaRange" xml:space="preserve">
     <value>wheelDelta must be between -12000 and 12000 and cannot be 0.</value>
+  </data>
+  <data name="Inp_TypeBothXYRequired" xml:space="preserve">
+    <value>Provide both x and y coordinates together when clicking before typing, or omit both.</value>
   </data>
   <data name="Inp_OpWheelMove" xml:space="preserve">
     <value>Position pointer before scroll</value>
@@ -1730,13 +1736,16 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Rollback Session Checkpoint and Reconnect</value>
   </data>
   <data name="Tool_console_rollback_Desc" xml:space="preserve">
-    <value>Restore the VM to the session baseline checkpoint (or an explicit checkpointId), then reconnect in place under the same sessionId and return the restored desktop.</value>
+    <value>Restore the VM to the session baseline checkpoint (or an explicit checkpointId), then reconnect in place under the same sessionId (defaulting to backend=auto with fallback to RdpBasic on lock screens) and return the restored desktop.</value>
   </data>
   <data name="Tool_console_rollback_Param_checkpointId" xml:space="preserve">
     <value>Optional checkpoint ID to apply, defaults to the baseline checkpoint bound during console_connect.</value>
   </data>
   <data name="Tool_console_rollback_Param_waitForFirstFrameMs" xml:space="preserve">
     <value>Max wait in ms for first frame after rollback reconnect (0 to 30000), default 8000.</value>
+  </data>
+  <data name="Tool_console_rollback_Param_backend" xml:space="preserve">
+    <value>Console backend after rollback: auto (default, prefers RdpEnhanced with automatic fallback to RdpBasic), RdpBasic, or RdpEnhanced.</value>
   </data>
   <data name="Tool_console_sessions_Title" xml:space="preserve">
     <value>List Active Console and Delivery Sessions</value>
@@ -1847,7 +1856,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Auto-Scroll and Extract Multi-Page Text</value>
   </data>
   <data name="Tool_console_capture_scroll_Desc" xml:space="preserve">
-    <value>Scroll down or up across multiple screens in one call, running offline OCR and deduplicating overlapping lines to read long pages or logs.</value>
+    <value>Scroll down or up across multiple screens in one call, running offline OCR, filtering out stationary sidebars or taskbars, and deduplicating overlapping lines to read long pages or logs.</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_scrollCount" xml:space="preserve">
     <value>Number of scroll steps (1 to 12), default 4.</value>
@@ -1964,7 +1973,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Type Text into VM</value>
   </data>
   <data name="Tool_console_type_Desc" xml:space="preserve">
-    <value>Type text into the guest window via scancode, native RDP unicode events, or clipboard paste (with custom pasteShortcut for Linux terminals), defaulting to auto.</value>
+    <value>Type text into the guest window via scancode, native RDP unicode events, or clipboard paste (with custom pasteShortcut for Linux terminals). Optionally pass x and y or markId to click and focus an input field before typing in a single call. Defaults to auto.</value>
   </data>
   <data name="Tool_console_type_Param_text" xml:space="preserve">
     <value>Text string to type.</value>
@@ -1977,6 +1986,66 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Tool_console_type_Param_pasteShortcut" xml:space="preserve">
     <value>Paste shortcut for clipboard mode, default Ctrl+V (use Ctrl+Shift+V or Shift+Insert in Linux terminals).</value>
+  </data>
+  <data name="Tool_console_type_Param_x" xml:space="preserve">
+    <value>Optional X coordinate to click and focus before typing, omit to type at current focus.</value>
+  </data>
+  <data name="Tool_console_type_Param_y" xml:space="preserve">
+    <value>Optional Y coordinate to click and focus before typing, omit to type at current focus.</value>
+  </data>
+  <data name="Tool_console_type_Param_markId" xml:space="preserve">
+    <value>Optional Set-of-Mark ID to click and focus before typing.</value>
+  </data>
+  <data name="Tool_console_type_Param_coordinateSpace" xml:space="preserve">
+    <value>Coordinate space when x and y are set: image (default, or normalized in lite profile), guest, or normalized (0 to 1000).</value>
+  </data>
+  <data name="Tool_console_type_Param_allowStaleMark" xml:space="preserve">
+    <value>Allow clicking a markId whose screen region changed after capture, default false.</value>
+  </data>
+  <data name="LiteTool_vm_query_Desc" xml:space="preserve">
+    <value>List virtual machines with their vmId, Name, State, and Generation.</value>
+  </data>
+  <data name="LiteTool_vm_power_Desc" xml:space="preserve">
+    <value>Change VM power state: Start, Stop, Restart, Save, Suspend, or TurnOff.</value>
+  </data>
+  <data name="LiteTool_console_connect_Desc" xml:space="preserve">
+    <value>Connect to a VM desktop, return sessionId and the initial screenshot. Set showMarks=true to number clickable elements.</value>
+  </data>
+  <data name="LiteTool_console_screenshot_Desc" xml:space="preserve">
+    <value>Capture the current VM screenshot. Set showMarks=true to overlay numbered markId boxes.</value>
+  </data>
+  <data name="LiteTool_console_mouse_Desc" xml:space="preserve">
+    <value>Click, double_click, drag, wheel, or move using 0 to 1000 normalized coordinates (or markId), and return the updated screenshot.</value>
+  </data>
+  <data name="LiteTool_console_click_text_Desc" xml:space="preserve">
+    <value>Find visible text on screen via OCR, click it, and return the updated screenshot.</value>
+  </data>
+  <data name="LiteTool_console_key_Desc" xml:space="preserve">
+    <value>Send key names or shortcuts (such as ["Win+R"], ["Enter"], ["Alt+F4"]) and return the updated screenshot.</value>
+  </data>
+  <data name="LiteTool_console_type_Desc" xml:space="preserve">
+    <value>Type text (ASCII or Chinese/Unicode) and return the updated screenshot. Optionally pass x and y (0 to 1000) or markId to click the input box first.</value>
+  </data>
+  <data name="LiteTool_console_wait_Desc" xml:space="preserve">
+    <value>Wait until the screen settles or contains target text, then return the screenshot.</value>
+  </data>
+  <data name="LiteTool_console_rollback_Desc" xml:space="preserve">
+    <value>Restore the baseline checkpoint created in console_connect and reconnect.</value>
+  </data>
+  <data name="LiteTool_console_disconnect_Desc" xml:space="preserve">
+    <value>Close the console session when finished.</value>
+  </data>
+  <data name="LiteParam_x" xml:space="preserve">
+    <value>0 to 1000 normalized X coordinate (0 left, 1000 right), omit when using markId.</value>
+  </data>
+  <data name="LiteParam_y" xml:space="preserve">
+    <value>0 to 1000 normalized Y coordinate (0 top, 1000 bottom), omit when using markId.</value>
+  </data>
+  <data name="LiteParam_toX" xml:space="preserve">
+    <value>0 to 1000 normalized destination X for drag.</value>
+  </data>
+  <data name="LiteParam_toY" xml:space="preserve">
+    <value>0 to 1000 normalized destination Y for drag.</value>
   </data>
   <data name="Tool_console_batch_Title" xml:space="preserve">
     <value>Execute Batched Console Actions</value>

@@ -279,6 +279,38 @@ public sealed class ConsoleVisionAndWaitTests
         ConsoleVisualDetector.MergeScrollLines(acc, ["line5", "line6", "{", "  b", "}"]);
         CollectionAssert.AreEqual(new[] { "header", "{", "  a", "}", "line5", "line6", "{", "  b", "}" }, acc);
 
+        // 1b. Stationary sidebar/taskbar filtering removes fixed UI text on subsequent pages while keeping scrolled items,
+        // and wide dialog button detection labels 180x36 isolated UAC-style buttons as kind="button".
+        var p1 = new[]
+        {
+            new ConsoleOcrLine("Sidebar Home", 10, 100, 80, 20, 12, 167, 100, 33, 50, 183, null),
+            new ConsoleOcrLine("Row A", 200, 120, 100, 20, 250, 200, 125, 33, 312, 217, null)
+        };
+        var p2 = new[]
+        {
+            new ConsoleOcrLine("Sidebar Home", 10, 100, 80, 20, 12, 167, 100, 33, 50, 183, null),
+            new ConsoleOcrLine("Row B", 200, 120, 100, 20, 250, 200, 125, 33, 312, 217, null)
+        };
+        CollectionAssert.AreEqual(new[] { "Row B" }, ConsoleVisualDetector.FilterStationaryScrollLines(p2, p1));
+
+        byte[] dialogPixels = new byte[600 * 300 * 4];
+        for (int i = 0; i < dialogPixels.Length; i += 4) { dialogPixels[i] = 32; dialogPixels[i + 1] = 32; dialogPixels[i + 2] = 32; dialogPixels[i + 3] = 255; }
+        for (int y = 200; y < 236; y++)
+        for (int x = 120; x < 300; x++)
+        {
+            int off = (y * 600 + x) * 4;
+            bool edge = x <= 121 || x >= 298 || y <= 201 || y >= 234 || (x is >= 198 and <= 220 && y is >= 210 and <= 226);
+            byte c = edge ? (byte)240 : (byte)80;
+            dialogPixels[off] = c; dialogPixels[off + 1] = c; dialogPixels[off + 2] = c; dialogPixels[off + 3] = 255;
+        }
+        using (var dialogFrame = new ConsoleFrame(600, 300, 600 * 4, dialogPixels, 1))
+        {
+            var emptyOcr = new ConsoleOcrResult("zh-Hans", ["zh-Hans"], 600, 300, 0, 0, 600, 300, 1, "", []);
+            var detectedMarks = ConsoleVisualDetector.BuildMarksFromOcr(emptyOcr, dialogFrame, null, includeIcons: true);
+            Assert.IsTrue(detectedMarks.Any(m => m.Kind == "button" && m.GuestCenterX > 150 && m.GuestCenterX < 270),
+                "漏检 OCR 文字的独立宽矩形弹窗按钮（如 UAC 是/否）应被识别为 kind=button。");
+        }
+
         // 2. End-to-end console_capture_scroll across 3 pages stopping at reachedEnd=true.
         var objects = new ApiObjects();
         int frameSeq = 1;
@@ -322,6 +354,46 @@ public sealed class ConsoleVisionAndWaitTests
         Assert.AreEqual(3, sData.GetProperty("screensCaptured").GetInt32());
         Assert.IsTrue(sData.GetProperty("reachedEnd").GetBoolean());
         Assert.AreEqual("Item 1\nItem 2\nItem 3\nItem 4", sData.GetProperty("combinedText").GetString());
+
+        await suite.Session.Disconnect(sessionId);
+    }
+
+    [TestMethod]
+    public async Task WaitUntilTextDisappearsDoesNotFalseMatchWhenNoFrameIsAvailable()
+    {
+        var objects = new ApiObjects();
+        var fake = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = conn => conn.EmitConnected()
+        };
+        var fakeOcr = new FakeConsoleOcrEngine { NextText = "Ready" };
+        var sessions = new ConsoleSessions(objects, (_, _) => fake);
+        var suite = new ConsoleToolSuite(sessions, fakeOcr);
+
+        var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), waitForFirstFrameMs: 0, includeScreenshot: false));
+        Guid sessionId = conn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        var waitNoFrame = ToolReply.Normalize(await suite.Vision.Wait(
+            sessionId, timeoutMs: 220, untilTextDisappears: "Installing", pollIntervalMs: 100, includeScreenshot: false));
+        Assert.IsFalse(waitNoFrame.IsError == true);
+        var noFrameData = waitNoFrame.StructuredContent!.Value.GetProperty("data");
+        Assert.IsFalse(noFrameData.GetProperty("matched").GetBoolean(), "无可用帧时等待文字消失不能误判为 matched=true。");
+        Assert.IsTrue(noFrameData.GetProperty("timedOut").GetBoolean());
+        Assert.AreEqual(System.Text.Json.JsonValueKind.Null, noFrameData.GetProperty("ocrText").ValueKind);
+
+        var batchNoFrame = ToolReply.Normalize(await suite.Input.Batch(
+            sessionId,
+            [new ConsoleBatchStep { Op = "wait_text", Text = "Installing", Disappear = true, Ms = 220, PollIntervalMs = 100 }],
+            stopOnError: true,
+            includeScreenshot: false));
+        Assert.IsTrue(batchNoFrame.IsError == true, "无可用帧时批处理 wait_text(disappear=true) 不能误判成功。");
+
+        fake.EmitPatternFrame(320, 160, 1);
+        var waitWithFrame = ToolReply.Normalize(await suite.Vision.Wait(
+            sessionId, timeoutMs: 500, untilTextDisappears: "Installing", pollIntervalMs: 100, includeScreenshot: false));
+        Assert.IsFalse(waitWithFrame.IsError == true);
+        Assert.IsTrue(waitWithFrame.StructuredContent!.Value.GetProperty("data").GetProperty("matched").GetBoolean());
+        Assert.AreEqual("Ready", waitWithFrame.StructuredContent!.Value.GetProperty("data").GetProperty("ocrText").GetString());
 
         await suite.Session.Disconnect(sessionId);
     }

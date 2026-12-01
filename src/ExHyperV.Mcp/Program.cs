@@ -138,7 +138,7 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
     var mcp = builder.Services.AddMcpServer(options =>
     {
         options.ServerInfo = new() { Name = "ExHyperV", Version = "2.0.0-Alpha" };
-        options.ServerInstructions = L.Get("Server_Instructions");
+        options.ServerInstructions = L.Get(launch.IsLite ? "Server_Instructions_Lite" : "Server_Instructions");
     }).WithTools(ToolRegistry.Create(launch)).WithResources(CoreResources.Create()).WithPrompts(McpPrompts.Create()).WithTasks(taskStore);
 
     if (launch.Transport == "http") mcp.WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless);

@@ -66,6 +66,30 @@ public sealed class ToolRegistryTests
         Assert.IsFalse(mouseTool.ProtocolTool.InputSchema.GetProperty("properties").TryGetProperty("requestKey", out _));
         var powerTool = allTools.Single(t => t.ProtocolTool.Name == "vm_power");
         Assert.IsTrue(powerTool.ProtocolTool.InputSchema.GetProperty("properties").TryGetProperty("requestKey", out _));
+
+        // Lite profile exposes only 11 core Computer-Use tools with pruned schemas and zero requestKey noise.
+        var liteLaunch = McpLaunchOptions.Parse(["--profile", "lite"]);
+        Assert.IsTrue(liteLaunch.IsLite);
+        var liteTools = ToolRegistry.Create(liteLaunch);
+        string[] expectedLite =
+        [
+            "console_click_text", "console_connect", "console_disconnect", "console_key",
+            "console_mouse", "console_rollback", "console_screenshot", "console_type",
+            "console_wait", "vm_power", "vm_query"
+        ];
+        CollectionAssert.AreEqual(expectedLite, liteTools.Select(t => t.ProtocolTool.Name).ToArray());
+
+        var litePower = liteTools.Single(t => t.ProtocolTool.Name == "vm_power");
+        Assert.IsFalse(litePower.ProtocolTool.InputSchema.GetProperty("properties").TryGetProperty("requestKey", out _), "lite 档位不应注入 requestKey。");
+
+        var liteTypeProps = liteTools.Single(t => t.ProtocolTool.Name == "console_type").ProtocolTool.InputSchema.GetProperty("properties");
+        CollectionAssert.AreEquivalent(
+            new[] { "sessionId", "text", "submitEnter", "x", "y", "markId" },
+            liteTypeProps.EnumerateObject().Select(p => p.Name).ToArray());
+
+        int fullInputSchemaBytes = allTools.Sum(t => t.ProtocolTool.InputSchema.GetRawText().Length + (t.ProtocolTool.Description?.Length ?? 0));
+        int liteInputSchemaBytes = liteTools.Sum(t => t.ProtocolTool.InputSchema.GetRawText().Length + (t.ProtocolTool.Description?.Length ?? 0));
+        Assert.IsTrue(liteInputSchemaBytes < fullInputSchemaBytes / 5, $"lite 档位 Schema 体积 ({liteInputSchemaBytes}) 应显著小于完整档位 ({fullInputSchemaBytes})。");
     }
 
     [TestMethod]

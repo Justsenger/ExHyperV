@@ -234,5 +234,36 @@ public sealed class ConsoleSessionAndLifecycleTests
         Assert.AreNotSame(prevConn, activeConn);
 
         await suite.Session.Disconnect(sessionId);
+
+        // Rolling back from RdpEnhanced to a pre-login lock-screen checkpoint automatically falls back to RdpBasic via backend="auto"!
+        var objects2 = new ApiObjects();
+        bool afterRollback = false;
+        var sessions2 = new ConsoleSessions(objects2, (_, backend) =>
+        {
+            if (backend == ConsoleService.RdpEnhancedBackendId)
+            {
+                return new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: !afterRollback)
+                {
+                    EmitLoginOnConnect = !afterRollback,
+                    OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(1280, 800, frameSeq++); }
+                };
+            }
+            return new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+            {
+                OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(1024, 768, frameSeq++); }
+            };
+        });
+        var suite2 = new ConsoleToolSuite(
+            sessions2,
+            createCheckpoint: (_, name) => Task.FromResult(("cp-lock-1", name ?? "LockBase")),
+            applyCheckpoint: (_, _) => { afterRollback = true; return Task.FromResult("LockBase"); });
+
+        var enhConn = ToolReply.Normalize(await suite2.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpEnhancedBackendId, checkpointName: "LockBase", includeScreenshot: false));
+        Guid enhSessionId = enhConn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+        var rbLock = ToolReply.Normalize(await suite2.Session.Rollback(enhSessionId, includeScreenshot: false));
+        Assert.IsFalse(rbLock.IsError == true);
+        Assert.AreEqual(ConsoleService.RdpBasicBackendId, rbLock.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("backend").GetString(),
+            "回滚到锁屏状态时 console_rollback 默认应通过 auto 自动回落至 RdpBasic。");
+        await suite2.Session.Disconnect(enhSessionId);
     }
 }

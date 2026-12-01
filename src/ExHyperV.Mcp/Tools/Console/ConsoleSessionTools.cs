@@ -21,13 +21,15 @@ public sealed class ConsoleSessionTools
     private readonly Func<Guid, string?, Task<(string CheckpointId, string Name)>> createCheckpoint;
     private readonly Func<Guid, string, Task<string>> applyCheckpoint;
     private readonly Func<Guid, string, Task> deleteCheckpoint;
+    private readonly bool isLite;
 
     public ConsoleSessionTools(
         ConsoleSessions sessions,
         IConsoleOcrEngine ocrEngine,
         VmCheckpointCoordinator checkpoints,
         SerialConsoleSessions serialSessions,
-        TempIsoDeliveries isoDeliveries)
+        TempIsoDeliveries isoDeliveries,
+        McpLaunchOptions launch)
         : this(
             sessions,
             ocrEngine,
@@ -36,7 +38,8 @@ public sealed class ConsoleSessionTools
             checkpoints.ApplyRequiredAsync,
             checkpoints.DeleteOrphanAsync,
             serialSessions,
-            isoDeliveries)
+            isoDeliveries,
+            launch)
     { }
 
     internal ConsoleSessionTools(
@@ -47,7 +50,8 @@ public sealed class ConsoleSessionTools
         Func<Guid, string, Task<string>>? applyCheckpoint = null,
         Func<Guid, string, Task>? deleteCheckpoint = null,
         SerialConsoleSessions? serialSessions = null,
-        TempIsoDeliveries? isoDeliveries = null)
+        TempIsoDeliveries? isoDeliveries = null,
+        McpLaunchOptions? launch = null)
     {
         var defaultCoordinator = createCheckpoint is null || applyCheckpoint is null || deleteCheckpoint is null
             ? new VmCheckpointCoordinator()
@@ -60,6 +64,7 @@ public sealed class ConsoleSessionTools
         this.deleteCheckpoint = deleteCheckpoint ?? defaultCoordinator!.DeleteOrphanAsync;
         this.serialSessions = serialSessions;
         this.isoDeliveries = isoDeliveries;
+        this.isLite = launch?.IsLite == true;
     }
 
     [McpServerTool(Name = "console_connect", Title = "Connect VM Console", Destructive = true, OpenWorld = false)]
@@ -125,6 +130,12 @@ public sealed class ConsoleSessionTools
         var session = outcome.Session;
         if (boundCpId is not null) session.BindCheckpoint(boundCpId, boundCpName);
 
+        if (isLite)
+        {
+            if (imageQuality == 85) imageQuality = 75;
+            if (maxImageWidth == 1280) maxImageWidth = 1024;
+        }
+
         var (image, marks) = includeScreenshot
             ? await session.CaptureAtomicWithMarksAsync(
                 ocrEngine, imageFormat, imageQuality, maxImageWidth, null,
@@ -133,15 +144,15 @@ public sealed class ConsoleSessionTools
 
         var payload = new
         {
-            session = session.Snapshot(),
+            session = ConsoleGeometry.DescribeSession(session.Snapshot(), isLite),
             requestedBackend = outcome.RequestedBackend,
             fallbackUsed = outcome.FallbackUsed,
             fallbackReason = outcome.FallbackReason,
             checkpointId = boundCpId,
             checkpointName = boundCpName,
             hasImage = image is not null,
-            marks,
-            image = ConsoleGeometry.DescribeImage(image)
+            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
+            image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
@@ -193,13 +204,14 @@ public sealed class ConsoleSessionTools
     });
 
     [McpServerTool(Name = "console_rollback", Title = "Rollback Session Checkpoint and Reconnect", Destructive = true, OpenWorld = false)]
-    [Description("Roll the VM back to the baseline checkpoint bound during console_connect (or an explicit checkpointId), then reconnect in place under the same sessionId and return the restored desktop frame.")]
+    [Description("Roll the VM back to the baseline checkpoint bound during console_connect (or an explicit checkpointId), then reconnect in place under the same sessionId (defaulting to backend=auto with fallback to RdpBasic on lock screens) and return the restored desktop frame.")]
     public Task<CallToolResult> Rollback(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
         [Description("Optional checkpointId to restore, omit to use the session baseline checkpoint.")] string? checkpointId = null,
         [Description("Maximum wait time for first frame after rollback in milliseconds (0 to 30000), default 8000.")] int waitForFirstFrameMs = 8000,
         [Description("Attach the restored screenshot after reconnect, default true.")] bool includeScreenshot = true,
         [Description("Overlay numbered Set-of-Mark boxes on the screenshot, default false.")] bool showMarks = false,
+        [Description("Console backend after rollback: auto (default, prefers RdpEnhanced with automatic fallback to RdpBasic), RdpBasic, or RdpEnhanced.")] string backend = "auto",
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
@@ -217,10 +229,12 @@ public sealed class ConsoleSessionTools
         }
 
         string appliedName = await applyCheckpoint(vmId, targetCheckpointId);
-        var reconnected = await sessions.ReconnectAsync(sessionId, null, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
+        var reconnected = await sessions.ReconnectAsync(sessionId, backend, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
+        int quality = isLite ? 75 : 85;
+        int maxWidth = isLite ? 1024 : 1280;
         var (image, marks) = includeScreenshot
             ? await reconnected.CaptureAtomicWithMarksAsync(
-                ocrEngine, "jpeg", 85, 1280, null,
+                ocrEngine, "jpeg", quality, maxWidth, null,
                 showGrid: false, showMarks, includeIcons: true, ocrLanguage: null, showLastClick: false, cancellationToken)
             : (null, null);
 
@@ -229,10 +243,10 @@ public sealed class ConsoleSessionTools
             success = true,
             checkpointId = targetCheckpointId,
             checkpointName = appliedName,
-            session = reconnected.Snapshot(),
+            session = ConsoleGeometry.DescribeSession(reconnected.Snapshot(), isLite),
             hasImage = image is not null,
-            marks,
-            image = ConsoleGeometry.DescribeImage(image)
+            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
+            image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)

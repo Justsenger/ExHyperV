@@ -1,4 +1,5 @@
 using ExHyperV.Mcp.Console;
+using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Tools.Console;
 using ExHyperV.Mcp.Vm;
 using ExHyperV.Tools;
@@ -21,7 +22,8 @@ internal sealed class ConsoleToolSuite
         Func<Guid, string, Task<string>>? applyCheckpoint = null,
         Func<Guid, string, Task>? deleteCheckpoint = null,
         SerialConsoleSessions? serialSessions = null,
-        TempIsoDeliveries? isoDeliveries = null)
+        TempIsoDeliveries? isoDeliveries = null,
+        McpLaunchOptions? launch = null)
     {
         var engine = ocr ?? new FakeConsoleOcrEngine();
         var executor = new ConsoleInputExecutor(engine, sendCad ?? (_ => Task.FromResult(ApiResponse.Ok())));
@@ -35,9 +37,10 @@ internal sealed class ConsoleToolSuite
             applyCheckpoint,
             deleteCheckpoint,
             serialSessions,
-            isoDeliveries);
-        Vision = new ConsoleVisionTools(sessions, engine, executor, noopAdmin, queryHostVmDiagnostic);
-        Input = new ConsoleInputTools(sessions, executor, engine, noopAdmin);
+            isoDeliveries,
+            launch);
+        Vision = new ConsoleVisionTools(sessions, engine, executor, noopAdmin, queryHostVmDiagnostic, launch);
+        Input = new ConsoleInputTools(sessions, executor, engine, noopAdmin, launch);
         Media = new ConsoleMediaTools(sessions, noopAdmin);
     }
 }

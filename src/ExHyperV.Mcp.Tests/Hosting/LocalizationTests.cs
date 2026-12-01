@@ -79,6 +79,24 @@ public sealed class LocalizationTests
             AssertNoForbiddenPunctuation(instructions, $"Server_Instructions ({lang})");
             instructionsByLang[lang] = instructions;
 
+            string liteInstructions = L.Get("Server_Instructions_Lite");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(liteInstructions));
+            AssertNoForbiddenPunctuation(liteInstructions, $"Server_Instructions_Lite ({lang})");
+            var liteTools = ToolRegistry.Create(McpLaunchOptions.Parse(["--profile", "lite"]));
+            Assert.AreEqual(11, liteTools.Count);
+            foreach (var lt in liteTools)
+            {
+                string ltDesc = lt.ProtocolTool.Description ?? string.Empty;
+                AssertNoForbiddenPunctuation(ltDesc, $"Lite {lt.ProtocolTool.Name}.Description ({lang})");
+                if (lang == "en-US")
+                    Assert.IsFalse(cjkRegex.IsMatch(ltDesc), $"Lite {lt.ProtocolTool.Name}.Description in en-US contains CJK: {ltDesc}");
+                foreach (var lp in lt.ProtocolTool.InputSchema.GetProperty("properties").EnumerateObject())
+                {
+                    string lpDesc = lp.Value.GetProperty("description").GetString() ?? string.Empty;
+                    AssertNoForbiddenPunctuation(lpDesc, $"Lite {lt.ProtocolTool.Name}.{lp.Name} ({lang})");
+                }
+            }
+
             var tools = ToolRegistry.Create(new McpLaunchOptions());
             Assert.IsTrue(tools.Count >= 60, $"Expected >= 60 tools, got {tools.Count}");
             var tMap = new Dictionary<string, string>(StringComparer.Ordinal);

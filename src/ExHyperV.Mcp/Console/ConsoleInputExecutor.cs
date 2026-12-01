@@ -311,7 +311,10 @@ public sealed class ConsoleInputExecutor
 
         if (submitEnter)
         {
-            if (text.Length > 0) await Task.Delay(45, cancellationToken);
+            // RDP clipboard uses delayed rendering (CB_FORMAT_DATA_REQUEST round-trip + terminal insertion),
+            // so wait longer than scancode/unicode typing to prevent Enter from arriving before pasted text.
+            int enterDelay = text.Length == 0 ? 0 : (usedMethod == "clipboard" ? 160 : 45);
+            if (enterDelay > 0) await Task.Delay(enterDelay, cancellationToken);
             var enterEvents = ConsoleKeyMap.ParseChord("Enter").Events;
             await EnsureAcceptedWithRetryAsync(session, () => input.SendKeys(enterEvents), L.Get("Inp_OpSubmitEnter"), cancellationToken);
         }
@@ -350,16 +353,25 @@ public sealed class ConsoleInputExecutor
     {
         long deadline = Environment.TickCount64 + timeoutMs;
         long lastCheckedSeq = -1;
+        bool hasCheckedFrame = false;
         while (!session.IsDisconnected)
         {
             long curSeq = session.LastFrameSequence;
-            if (curSeq != lastCheckedSeq || lastCheckedSeq < 0)
+            if (curSeq != lastCheckedSeq || !hasCheckedFrame)
             {
                 var ocr = await session.RecognizeOcrAsync(ocrEngine, null, language, includeWords: false, cancellationToken);
-                lastCheckedSeq = ocr?.FrameSequence ?? curSeq;
-                string fullText = ocr?.FullText ?? string.Empty;
-                bool present = ConsoleVisualDetector.ContainsLiteralText(fullText, literalText, ignoreSpaces);
-                if (disappear ? !present : present) return true;
+                if (ocr is not null)
+                {
+                    hasCheckedFrame = true;
+                    lastCheckedSeq = ocr.FrameSequence;
+                    bool present = ConsoleVisualDetector.ContainsLiteralText(ocr.FullText, literalText, ignoreSpaces);
+                    if (disappear ? !present : present) return true;
+                }
+                else
+                {
+                    hasCheckedFrame = false;
+                    lastCheckedSeq = curSeq;
+                }
             }
 
             long left = deadline - Environment.TickCount64;
@@ -505,7 +517,11 @@ public sealed class ConsoleInputExecutor
                 if (settle is < 40 or > 2000) throw new ArgumentException(L.Get("Geom_SettleRange"));
                 if (minWait is < 0 or > 10000) throw new ArgumentException(L.Get("Vis_MinWaitRange"));
                 if (minArea < 0) throw new ArgumentException(L.Get("Vis_MinAreaNegative"));
-                bool becameIdle = await session.WaitForIdleAsync(session.LastFrameSequence, idleMs, settle, cancellationToken, requireChange: false, minWaitMs: minWait, minChangedArea: minArea);
+                long stepBaseSeq = session.LastFrameSequence;
+                int preChangeWindow = Math.Min(idleMs, Math.Max(450, minWait));
+                if (preChangeWindow > 0)
+                    await session.WaitForFrameAfterAsync(stepBaseSeq, preChangeWindow, cancellationToken, minArea);
+                bool becameIdle = await session.WaitForIdleAsync(stepBaseSeq, idleMs, settle, cancellationToken, requireChange: false, minWaitMs: minWait, minChangedArea: minArea);
                 if (!becameIdle)
                     throw new TimeoutException(L.Format("Inp_WaitIdleTimedOut", idleMs, settle));
                 break;
@@ -571,11 +587,12 @@ public sealed class ConsoleInputExecutor
         bool includeIcons,
         string? ocrLanguage,
         bool showLastClick,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int firstChangeTimeoutMs = 900)
     {
         if (!waitForIdleMs.HasValue && !captureAfterMs.HasValue) return (null, null);
         if (waitForIdleMs is int idleMs and > 0)
-            await session.WaitForIdleAsync(seqBefore, idleMs, settleMs, cancellationToken, requireChange: true, minWaitMs: minWaitMs, minChangedArea: minChangedArea);
+            await session.WaitForIdleAsync(seqBefore, idleMs, settleMs, cancellationToken, requireChange: true, minWaitMs: minWaitMs, minChangedArea: minChangedArea, firstChangeTimeoutMs: firstChangeTimeoutMs);
         else if (captureAfterMs is int delayMs and > 0)
             await Task.Delay(delayMs, cancellationToken);
 

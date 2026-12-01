@@ -20,7 +20,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
 管理操作使用服务器进程的 Windows 权限，HTTP 模式由用户启动并保持运行，Ctrl+C 正常退出。
 --lang auto|zh-CN|zh-TW|en 选择提示与工具描述语言（也可通过 EXHYPERV_MCP_LANG 设置）。
 --api-catalog 导出当前 Core 的完整 API 目录。
---read-only 仅开放只读操作，--toolsets host,vm,devices,console,utilities 选择工具组，--profile full|computer-use|vm-ops 选择精简模式。
+--read-only 仅开放只读操作，--toolsets host,vm,devices,console,utilities 选择工具组，--profile full|computer-use|lite|vm-ops 选择精简模式。
 --allowed-iso-paths &lt;目录1,目录2&gt; 限制临时 ISO 可读取的宿主机目录（也可通过 EXHYPERV_MCP_ISO_ROOTS 设置）。</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
@@ -39,7 +39,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>请为 {0} 填写值。</value>
   </data>
   <data name="Err_InvalidProfile" xml:space="preserve">
-    <value>--profile 请使用 full、computer-use 或 vm-ops。</value>
+    <value>--profile 请使用 full、computer-use、lite 或 vm-ops。</value>
   </data>
   <data name="Err_InvalidToolsets" xml:space="preserve">
     <value>--toolsets 使用 host,vm,devices,console,utilities，可用逗号组合。</value>
@@ -77,6 +77,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Server_Instructions" xml:space="preserve">
     <value>通过进程内 ExHyperV.Core 管理本机 Hyper-V。所有工具统一返回 success、data、error，先查询目标 GUID 与状态再执行修改。桌面操控优先使用 console_connect（默认 backend=auto 且开启远端光标形态感知）、console_batch（含 click_text、wait_text、markId）、console_click_text、console_screenshot(showMarks=true, cropToChanged=true)、console_wait、console_capture_scroll 与 console_rollback。鼠标默认使用 image 坐标空间（与最近返回截图 1:1 像素对齐，也支持 markId、normalized 与 guest），并可通过 session.cursor.shape 感知 ibeam 输入态、hand 链接与 wait 繁忙状态。长文本与中文在 RdpEnhanced 下优先剪贴板粘贴或原生 unicode 键入，无头 Linux/UEFI/EMS 优先用 console_serial_* 串口控制台。文件与键值交换可用 vm_iso_mount_files 与 vm_kvp_*，高风险修改前用 checkpointName 或 vm_checkpoint_create 存档。资源变更工具支持 requestKey 去重，OutcomeUnknown 时先核对实际状态再决策。详细操作剧本可按需读取内置 MCP Prompts（computer_use_workflow、safe_system_change、serial_troubleshoot、gpu_pv_setup），结束后及时断开会话并清理资源。</value>
   </data>
+  <data name="Server_Instructions_Lite" xml:space="preserve">
+    <value>面向本地与轻量多模态模型的极简桌面操控模式。所有坐标统一使用 0 至 1000 归一化空间（左上角 0,0，右下角 1000,1000）。标准流程：1) 先调用 vm_query 获取 vmId，再调用 console_connect(vmId, showMarks=true) 获取 sessionId 与首屏画面。2) 操控工具（console_mouse、console_click_text、console_key、console_type）会自动等待界面响应、绘制上一击红十字准星并直接附带返回最新截图，无需额外调用截屏。3) 点击文字按钮优先用 console_click_text，点击图标与按钮可用 showMarks=true 的 markId 或 0 至 1000 的 x、y 坐标。4) 点击输入框并打字可在 console_type 中直接同时传入 x、y（或 markId）与 text、submitEnter=true 一步完成。5) 注意 Win+R 运行框最多接受 259 个字符，长命令请先启动 powershell 再输入。任务结束后调用 console_disconnect。</value>
+  </data>
   <data name="Res_core_api_Title" xml:space="preserve">
     <value>Core API 手册</value>
   </data>
@@ -101,9 +104,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Prompt_computer_use_workflow_Body" xml:space="preserve">
     <value>操作 {0} 时请遵循以下低延迟高精度工作流：
 1. 先用 vm_query 查出 GUID 与运行状态，再用 console_connect(backend="auto", showMarks=true) 连接。
-2. 需要点击文字按钮时，优先使用 console_click_text 或 console_batch 中的 click_text 与 wait_text，一次调用串联多步跳转。
-3. 需要点击图标、无文字控件或复杂界面时，用 showMarks=true（自动标注文字与图标编号）并直接按 markId 点击，或者将 coordinateSpace 设为 normalized（0 至 1000）或 image（与截图等像素）。
-4. 局部弹窗与菜单确认优先配合 cropToChanged=true 与 waitForIdleMs，长列表或日志优先用 console_capture_scroll 一次读完。
+2. 需要点击文字按钮时，优先使用 console_click_text 或 console_batch 中的 click_text 与 wait_text 一次调用串联多步跳转。点击输入框并打字可在 console_type 中直接传入 x、y（或 markId）一步完成。
+3. 需要点击图标、无文字控件或独立弹窗按钮时，用 showMarks=true（自动标注文字、图标与按钮编号）并直接按 markId 点击，或者将 coordinateSpace 设为 normalized（0 至 1000）或 image（与截图等像素）。
+4. 局部弹窗与菜单确认优先配合 cropToChanged=true 与 waitForIdleMs，长列表或日志优先用 console_capture_scroll 一次读完。注意 Windows 的 Win+R 运行框存在 259 字符上限（执行长脚本请先打开 PowerShell 或终端窗口再输入），且 Windows 11 设置、记事本等 WinUI 3 应用冷启动会短暂显示启动画面后才渲染正文控件。
 5. 连续多次操作画面无变化时请查看返回的 warning 提示，切换双击、右键、快捷键或检查焦点与输入法状态。结束后务必调用 console_disconnect。</value>
   </data>
   <data name="Prompt_safe_system_change_Desc" xml:space="preserve">
@@ -858,6 +861,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Inp_WheelDeltaRange" xml:space="preserve">
     <value>wheel 动作的 wheelDelta 需在 -12000 至 12000 之间且不能为 0。</value>
+  </data>
+  <data name="Inp_TypeBothXYRequired" xml:space="preserve">
+    <value>点打一体模式需同时提供 x 与 y 坐标，或同时省略。</value>
   </data>
   <data name="Inp_OpWheelMove" xml:space="preserve">
     <value>滚轮前定位指针</value>
@@ -1730,13 +1736,16 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>回滚会话检查点并自动原位重连</value>
   </data>
   <data name="Tool_console_rollback_Desc" xml:space="preserve">
-    <value>将控制台关联虚拟机一键回滚到连接时绑定的基准检查点（或显式指定的 checkpointId），随后保持原 sessionId 自动原位重连并返回恢复后的桌面画面。</value>
+    <value>将控制台关联虚拟机一键回滚到连接时绑定的基准检查点（或显式指定的 checkpointId），随后保持原 sessionId 自动原位重连（默认 backend=auto，遇到凭据锁屏自动回落 RdpBasic）并返回恢复后的桌面画面。</value>
   </data>
   <data name="Tool_console_rollback_Param_checkpointId" xml:space="preserve">
     <value>可选指定要回滚的检查点 ID，省略则使用本会话绑定的基准检查点。</value>
   </data>
   <data name="Tool_console_rollback_Param_waitForFirstFrameMs" xml:space="preserve">
     <value>回滚后等待控制台重连首帧的最长毫秒数（0 至 30000），默认 8000。</value>
+  </data>
+  <data name="Tool_console_rollback_Param_backend" xml:space="preserve">
+    <value>回滚后的控制台后端：auto（默认，优先增强会话并在凭据锁屏时自动回落 RdpBasic）、RdpBasic 或 RdpEnhanced。</value>
   </data>
   <data name="Tool_console_sessions_Title" xml:space="preserve">
     <value>列出活动控制台与资源会话</value>
@@ -1847,7 +1856,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>自动滚动并提取长页面全部文字</value>
   </data>
   <data name="Tool_console_capture_scroll_Desc" xml:space="preserve">
-    <value>在单次调用中自动向下或向上滚动多屏，并在每屏运行宿主机离线 OCR 与跨屏行去重，一次读完长设置页、长列表或终端日志，大幅节省多轮截屏与视觉 token。</value>
+    <value>在单次调用中自动向下或向上滚动多屏，在每屏运行宿主机离线 OCR、自动滤除固定侧边栏或任务栏，并执行跨屏行重叠去重，一次读完长设置页、长列表或终端日志。</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_scrollCount" xml:space="preserve">
     <value>滚动次数（1 至 12），默认 4。</value>
@@ -1964,7 +1973,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>向虚拟机输入文本</value>
   </data>
   <data name="Tool_console_type_Desc" xml:space="preserve">
-    <value>向来宾窗口输入文本。支持 scancode 扫描码、unicode 原生 RDP Unicode 按键（增强会话下独立于来宾键盘布局且不污染剪贴板）与 clipboard 剪贴板粘贴（支持自定义 pasteShortcut 适配 Linux 终端），默认 auto 自动选择最佳通道。</value>
+    <value>向来宾窗口输入文本。支持 scancode 扫描码、unicode 原生 RDP Unicode 按键（增强会话下独立于来宾键盘布局且不污染剪贴板）与 clipboard 剪贴板粘贴（支持自定义 pasteShortcut 适配 Linux 终端），可选传入 x 与 y 或 markId 在单次调用中先点击聚焦输入框再打字，默认 auto 自动选择最佳通道。</value>
   </data>
   <data name="Tool_console_type_Param_text" xml:space="preserve">
     <value>要输入的文本内容。</value>
@@ -1977,6 +1986,66 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Tool_console_type_Param_pasteShortcut" xml:space="preserve">
     <value>剪贴板粘贴快捷键，默认 Ctrl+V（Linux 终端可用 Ctrl+Shift+V 或 Shift+Insert）。</value>
+  </data>
+  <data name="Tool_console_type_Param_x" xml:space="preserve">
+    <value>可选在打字前先点击聚焦的横坐标，省略则直接在当前焦点输入。</value>
+  </data>
+  <data name="Tool_console_type_Param_y" xml:space="preserve">
+    <value>可选在打字前先点击聚焦的纵坐标，省略则直接在当前焦点输入。</value>
+  </data>
+  <data name="Tool_console_type_Param_markId" xml:space="preserve">
+    <value>可选在打字前先点击聚焦的界面标注编号 markId。</value>
+  </data>
+  <data name="Tool_console_type_Param_coordinateSpace" xml:space="preserve">
+    <value>设置 x 与 y 时的坐标空间：image（默认，lite 模式下默认 normalized）、guest 或 normalized（0 至 1000）。</value>
+  </data>
+  <data name="Tool_console_type_Param_allowStaleMark" xml:space="preserve">
+    <value>是否允许点击标注后画面区域发生过变化的 markId，默认 false。</value>
+  </data>
+  <data name="LiteTool_vm_query_Desc" xml:space="preserve">
+    <value>查询虚拟机列表及其 vmId、名称、运行状态与代数。</value>
+  </data>
+  <data name="LiteTool_vm_power_Desc" xml:space="preserve">
+    <value>控制虚拟机电源：Start、Stop、Restart、Save、Suspend 或 TurnOff。</value>
+  </data>
+  <data name="LiteTool_console_connect_Desc" xml:space="preserve">
+    <value>连接虚拟机桌面并返回 sessionId 与初始截图，showMarks=true 可叠加可点击元素编号。</value>
+  </data>
+  <data name="LiteTool_console_screenshot_Desc" xml:space="preserve">
+    <value>截取当前虚拟机画面，showMarks=true 可叠加编号框并返回 0 至 1000 坐标。</value>
+  </data>
+  <data name="LiteTool_console_mouse_Desc" xml:space="preserve">
+    <value>使用 0 至 1000 归一化坐标（或 markId）执行单击、双击、拖拽、滚轮或移动，并自动返回最新截图。</value>
+  </data>
+  <data name="LiteTool_console_click_text_Desc" xml:space="preserve">
+    <value>通过离线 OCR 查找画面上的可见文字并直接点击，自动返回最新截图。</value>
+  </data>
+  <data name="LiteTool_console_key_Desc" xml:space="preserve">
+    <value>发送按键或组合快捷键（如 ["Win+R"]、["Enter"]、["Alt+F4"]）并自动返回最新截图。</value>
+  </data>
+  <data name="LiteTool_console_type_Desc" xml:space="preserve">
+    <value>输入中英文文本并自动返回最新截图，可选同时传入 x、y（0 至 1000）或 markId 先点击输入框再打字。</value>
+  </data>
+  <data name="LiteTool_console_wait_Desc" xml:space="preserve">
+    <value>等待画面稳定或出现指定文字后返回最新截图。</value>
+  </data>
+  <data name="LiteTool_console_rollback_Desc" xml:space="preserve">
+    <value>一键回滚到 console_connect 创建的基准检查点并重连返回画面。</value>
+  </data>
+  <data name="LiteTool_console_disconnect_Desc" xml:space="preserve">
+    <value>操作完成后断开控制台会话。</value>
+  </data>
+  <data name="LiteParam_x" xml:space="preserve">
+    <value>0 至 1000 归一化横坐标（0 最左，1000 最右），使用 markId 时省略。</value>
+  </data>
+  <data name="LiteParam_y" xml:space="preserve">
+    <value>0 至 1000 归一化纵坐标（0 最上，1000 最下），使用 markId 时省略。</value>
+  </data>
+  <data name="LiteParam_toX" xml:space="preserve">
+    <value>拖拽终点横坐标（0 至 1000）。</value>
+  </data>
+  <data name="LiteParam_toY" xml:space="preserve">
+    <value>拖拽终点纵坐标（0 至 1000）。</value>
   </data>
   <data name="Tool_console_batch_Title" xml:space="preserve">
     <value>批量执行虚拟机控制台动作序列</value>

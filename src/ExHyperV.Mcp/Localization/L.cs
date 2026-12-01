@@ -139,10 +139,18 @@ internal static class L
     public static string? ToolDescription(string toolName, string? fallback)
         => TryGet($"Tool_{toolName}_Desc") ?? fallback;
 
+    public static string? LiteToolDescription(string toolName, string? fallback)
+        => TryGet($"LiteTool_{toolName}_Desc") ?? ToolDescription(toolName, fallback);
+
     public static string? ParamDescription(string toolName, string paramName, string? fallback)
         => TryGet($"Tool_{toolName}_Param_{paramName}")
             ?? TryGet($"Param_{paramName}")
             ?? fallback;
+
+    public static string? LiteParamDescription(string toolName, string paramName, string? fallback)
+        => TryGet($"LiteTool_{toolName}_Param_{paramName}")
+            ?? TryGet($"LiteParam_{paramName}")
+            ?? ParamDescription(toolName, paramName, fallback);
 
     public static string? BatchStepFieldDescription(string fieldName, string? fallback)
         => TryGet($"BatchStep_{fieldName}") ?? fallback;

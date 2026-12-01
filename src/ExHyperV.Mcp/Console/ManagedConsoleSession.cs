@@ -433,7 +433,8 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         CancellationToken cancellationToken,
         bool requireChange = true,
         int minWaitMs = 0,
-        int minChangedArea = 0)
+        int minChangedArea = 0,
+        int firstChangeTimeoutMs = 0)
     {
         if (IsDisconnected) return false;
         if (maxWaitMs <= 0)
@@ -448,9 +449,12 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
 
         if (requireChange)
         {
+            int initialChangeWindow = firstChangeTimeoutMs > 0
+                ? Math.Clamp(Math.Max(firstChangeTimeoutMs, minWaitMs), 50, maxWaitMs)
+                : maxWaitMs;
             bool sawChange = await WaitUntilAsync(
                 () => HasSignificantChangeSinceLocked(baselineSequence, minChangedArea) || disconnected,
-                maxWaitMs,
+                initialChangeWindow,
                 cancellationToken);
             if (!sawChange || IsDisconnected) return false;
         }

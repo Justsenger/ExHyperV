@@ -17,7 +17,9 @@ public sealed record ConsoleScreenMark(
     int Height,
     int CenterX,
     int CenterY,
-    string Kind = "text");
+    string Kind = "text",
+    int GuestCenterX = 0,
+    int GuestCenterY = 0);
 
 public sealed record ConsoleImageOptions(
     string Format = "jpeg",

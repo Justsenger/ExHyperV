@@ -50,8 +50,12 @@ internal static class ConsoleVisualDetector
         if (includeIcons && frameForIcons is not null && maxIcons > 0)
         {
             var iconBoxes = DetectIconCandidates(frameForIcons, crop, marks, maxIcons);
-            foreach (var box in iconBoxes)
-                marks.Add(CreateMark(nextId++, "icon", "[icon]", box.X, box.Y, box.Width, box.Height, guestW, guestH));
+            foreach (var (box, isWideButton) in iconBoxes)
+            {
+                string kind = isWideButton ? "button" : "icon";
+                string label = isWideButton ? "[button]" : "[icon]";
+                marks.Add(CreateMark(nextId++, kind, label, box.X, box.Y, box.Width, box.Height, guestW, guestH));
+            }
         }
 
         return marks;
@@ -120,14 +124,16 @@ internal static class ConsoleVisualDetector
         int clampedY = Math.Clamp(y, 0, Math.Max(0, guestH - 1));
         int clampedW = Math.Clamp(w, 1, Math.Max(1, guestW - clampedX));
         int clampedH = Math.Clamp(h, 1, Math.Max(1, guestH - clampedY));
+        int guestCx = Math.Clamp((int)Math.Round(clampedX + clampedW / 2.0), 0, Math.Max(0, guestW - 1));
+        int guestCy = Math.Clamp((int)Math.Round(clampedY + clampedH / 2.0), 0, Math.Max(0, guestH - 1));
         return new ConsoleScreenMark(
             id, text, clampedX, clampedY, clampedW, clampedH,
             NormPos(clampedX + clampedW / 2.0, guestW), NormPos(clampedY + clampedH / 2.0, guestH),
-            kind);
+            kind, guestCx, guestCy);
     }
 
-    // Pure C# lightweight cell-gradient connected-component detector for non-text icons, close buttons, toggles, and checkboxes.
-    private static List<ConsoleCropRect> DetectIconCandidates(
+    // Pure C# lightweight cell-gradient connected-component detector for non-text icons, close buttons, toggles, checkboxes, and unlabeled/missed dialog buttons.
+    private static List<(ConsoleCropRect Rect, bool IsWideButton)> DetectIconCandidates(
         ConsoleFrame frame,
         ConsoleCropRect? crop,
         IReadOnlyList<ConsoleScreenMark> existingTextMarks,
@@ -166,14 +172,14 @@ internal static class ConsoleVisualDetector
                     + Math.Abs(pixels[off] - pixels[downOff])
                     + Math.Abs(pixels[off + 1] - pixels[downOff + 1])
                     + Math.Abs(pixels[off + 2] - pixels[downOff + 2]);
-                if (grad >= 135) active[cy * cols + cx] = true;
+                if (grad >= 105) active[cy * cols + cx] = true;
             }
         }
         GC.KeepAlive(frame);
 
         bool[] visited = new bool[cols * rows];
         var queue = new Queue<int>(64);
-        var found = new List<(ConsoleCropRect Rect, double Score)>();
+        var found = new List<(ConsoleCropRect Rect, bool IsWideButton, double Score)>();
 
         for (int idx = 0; idx < active.Length; idx++)
         {
@@ -223,12 +229,12 @@ internal static class ConsoleVisualDetector
             int bw = cellW * cell;
             int bh = cellH * cell;
 
-            // Keep compact UI control sizes (icons, checkboxes, toggle switches, window buttons).
-            if (bw is < 16 or > 84 || bh is < 16 or > 84) continue;
             double aspect = (double)bw / bh;
-            if (aspect is < 0.45 or > 2.6) continue;
+            bool isCompactIcon = bw is >= 16 and <= 84 && bh is >= 16 and <= 84 && aspect is >= 0.45 and <= 2.6;
+            bool isWideButton = !isCompactIcon && bw is > 84 and <= 260 && bh is >= 22 and <= 56 && aspect is > 2.0 and <= 6.8;
+            if (!isCompactIcon && !isWideButton) continue;
 
-            // Isolation check: real UI icons sit on a relatively calm, color-uniform surrounding background,
+            // Isolation check: real UI icons and dialog buttons sit on a calm, color-uniform surrounding background,
             // whereas textured wallpaper photos (rocks, foliage, buildings) have noisy edges and high color variance in the outer halo.
             int haloCells = 0;
             int haloActive = 0;
@@ -250,7 +256,8 @@ internal static class ConsoleVisualDetector
                 sumB2 += pb * pb; sumG2 += pg * pg; sumR2 += pr * pr;
             }
             double haloDensity = haloCells > 0 ? (double)haloActive / haloCells : 0.0;
-            if (haloDensity > 0.14) continue;
+            double maxHaloDensity = isWideButton ? 0.08 : 0.14;
+            if (haloDensity > maxHaloDensity) continue;
             if (haloCells >= 6)
             {
                 double meanB = sumB / haloCells, meanG = sumG / haloCells, meanR = sumR / haloCells;
@@ -258,18 +265,19 @@ internal static class ConsoleVisualDetector
                 double varG = sumG2 / haloCells - meanG * meanG;
                 double varR = sumR2 / haloCells - meanR * meanR;
                 double avgVar = (varB + varG + varR) / 3.0;
-                if (avgVar > 420.0) continue;
+                double maxAvgVar = isWideButton ? 180.0 : 420.0;
+                if (avgVar > maxAvgVar) continue;
             }
 
             double fillRatio = (double)count / (cellW * cellH);
-            if (fillRatio < 0.22) continue;
+            double minFill = isWideButton ? 0.14 : 0.22;
+            if (fillRatio < minFill) continue;
 
             var rect = new ConsoleCropRect(bx, by, bw, bh);
             if (!OverlapsAny(rect, existingTextMarks))
             {
-                // Prefer compact, cleanly isolated UI icons over large irregular regions.
                 double score = fillRatio * (1.0 - haloDensity * 3.0) * Math.Min(count, 24);
-                found.Add((rect, score));
+                found.Add((rect, isWideButton, score));
             }
         }
         GC.KeepAlive(frame);
@@ -277,9 +285,9 @@ internal static class ConsoleVisualDetector
         return found
             .OrderByDescending(item => item.Score)
             .Take(maxIcons)
-            .Select(item => item.Rect)
-            .OrderBy(r => r.Y / 24)
-            .ThenBy(r => r.X)
+            .Select(item => (item.Rect, item.IsWideButton))
+            .OrderBy(r => r.Rect.Y / 24)
+            .ThenBy(r => r.Rect.X)
             .ToList();
     }
 
@@ -336,6 +344,40 @@ internal static class ConsoleVisualDetector
 
         for (int i = overlap; i < nextPage.Count; i++)
             accumulated.Add(nextPage[i]);
+    }
+
+    public static List<string> FilterStationaryScrollLines(
+        IReadOnlyList<ConsoleOcrLine> currentLines,
+        IReadOnlyList<ConsoleOcrLine>? previousLines)
+    {
+        var result = new List<string>(currentLines.Count);
+        foreach (var curr in currentLines)
+        {
+            string trimmed = curr.Text.Trim();
+            if (trimmed.Length == 0) continue;
+
+            if (previousLines is { Count: > 0 })
+            {
+                string normCurr = StripWhitespace(trimmed);
+                bool stationary = false;
+                if (normCurr.Length > 0)
+                {
+                    foreach (var prev in previousLines)
+                    {
+                        if (Math.Abs(curr.CenterY - prev.CenterY) <= 10
+                            && Math.Abs(curr.CenterX - prev.CenterX) <= 10
+                            && string.Equals(normCurr, StripWhitespace(prev.Text), StringComparison.OrdinalIgnoreCase))
+                        {
+                            stationary = true;
+                            break;
+                        }
+                    }
+                }
+                if (stationary) continue;
+            }
+            result.Add(trimmed);
+        }
+        return result;
     }
 
     public static bool ContainsLiteralText(string haystack, string needle, bool ignoreSpaces)

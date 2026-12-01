@@ -18,18 +18,21 @@ public sealed class ConsoleVisionTools
     private readonly ConsoleInputExecutor executor;
     private readonly Action requireAdministrator;
     private readonly Func<Guid, CancellationToken, Task<object?>> queryHostVmDiagnostic;
+    private readonly bool isLite;
 
     public ConsoleVisionTools(
         ConsoleSessions sessions,
         IConsoleOcrEngine ocrEngine,
         ConsoleInputExecutor executor,
-        VmQueryService queryService)
+        VmQueryService queryService,
+        McpLaunchOptions launch)
         : this(
             sessions,
             ocrEngine,
             executor,
             ToolReply.RequireAdministrator,
-            (vmId, ct) => QueryHostDiagnosticCoreAsync(queryService, vmId, ct))
+            (vmId, ct) => QueryHostDiagnosticCoreAsync(queryService, vmId, ct),
+            launch)
     { }
 
     internal ConsoleVisionTools(
@@ -37,13 +40,15 @@ public sealed class ConsoleVisionTools
         IConsoleOcrEngine ocrEngine,
         ConsoleInputExecutor executor,
         Action requireAdministrator,
-        Func<Guid, CancellationToken, Task<object?>>? queryHostVmDiagnostic = null)
+        Func<Guid, CancellationToken, Task<object?>>? queryHostVmDiagnostic = null,
+        McpLaunchOptions? launch = null)
     {
         this.sessions = sessions;
         this.ocrEngine = ocrEngine;
         this.executor = executor;
         this.requireAdministrator = requireAdministrator;
         this.queryHostVmDiagnostic = queryHostVmDiagnostic ?? ((_, _) => Task.FromResult<object?>(null));
+        this.isLite = launch?.IsLite == true;
     }
 
     [McpServerTool(Name = "console_screenshot", Title = "Capture VM Console Screenshot", ReadOnly = true, OpenWorld = false)]
@@ -80,6 +85,11 @@ public sealed class ConsoleVisionTools
         if (minChangedArea < 0) throw new ArgumentException(L.Get("Vis_MinAreaNegative"));
         if (cropPadding is < 0 or > 200) throw new ArgumentException(L.Get("Vis_CropPaddingRange"));
         ConsoleCropRect? explicitCrop = ConsoleGeometry.ParseCrop(cropX, cropY, cropWidth, cropHeight);
+        if (isLite)
+        {
+            if (quality == 85) quality = 75;
+            if (maxWidth == 1280) maxWidth = 1024;
+        }
 
         using var lease = sessions.Use(sessionId);
         var session = (ManagedConsoleSession)lease.Value;
@@ -97,7 +107,7 @@ public sealed class ConsoleVisionTools
             {
                 error = L.Format("Vis_DisconnectedStatus", closed.LastDisconnectCode ?? 0, closed.LastDisconnectError ?? L.Get("Vis_ClosedFallback")),
                 errorKind = "InvalidState",
-                session = closed,
+                session = ConsoleGeometry.DescribeSession(closed, isLite),
                 hostDiagnostic = hostDiag
             }, failed: true);
         }
@@ -107,12 +117,12 @@ public sealed class ConsoleVisionTools
             var unchangedSnap = session.Snapshot();
             return ToolReply.Result(new
             {
-                session = unchangedSnap,
+                session = ConsoleGeometry.DescribeSession(unchangedSnap, isLite),
                 hasImage = false,
                 changed = false,
                 skippedUnchanged = true,
                 changedRegion = (object?)null,
-                marks = (ConsoleScreenMark[]?)null,
+                marks = (object?)null,
                 image = (object?)null
             });
         }
@@ -128,13 +138,13 @@ public sealed class ConsoleVisionTools
         bool changed = image is not null && image.FrameSequence > baseline;
         var payload = new
         {
-            session = snapshot,
+            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
             hasImage = image is not null,
             changed,
             skippedUnchanged = false,
-            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight),
-            marks,
-            image = ConsoleGeometry.DescribeImage(image)
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
+            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
+            image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
@@ -213,10 +223,25 @@ public sealed class ConsoleVisionTools
         if (minChangedArea < 0) throw new ArgumentException(L.Get("Vis_MinAreaNegative"));
         if (pollIntervalMs is < 100 or > 5000) throw new ArgumentException(L.Get("Vis_PollIntervalRange"));
         if (cropPadding is < 0 or > 200) throw new ArgumentException(L.Get("Vis_CropPaddingRange"));
+        if (isLite)
+        {
+            if (imageQuality == 85) imageQuality = 75;
+            if (maxImageWidth == 1280) maxImageWidth = 1024;
+        }
 
         bool hasTextCond = !string.IsNullOrEmpty(untilTextContains) || !string.IsNullOrEmpty(untilTextDisappears);
         if (!untilNonBlank && !untilChanged && !untilIdle && !hasTextCond)
-            throw new ArgumentException(L.Get("Vis_WaitCondRequired"));
+        {
+            if (isLite)
+            {
+                untilIdle = true;
+                if (minWaitMs == 0) minWaitMs = Math.Min(timeoutMs, 800);
+            }
+            else
+            {
+                throw new ArgumentException(L.Get("Vis_WaitCondRequired"));
+            }
+        }
 
         using var lease = sessions.Use(sessionId);
         var session = (ManagedConsoleSession)lease.Value;
@@ -261,18 +286,29 @@ public sealed class ConsoleVisionTools
                 if (curSeq != lastOcrSeq || lastOcrText is null)
                 {
                     var ocr = await session.RecognizeOcrAsync(ocrEngine, null, ocrLanguage, includeWords: false, cancellationToken);
-                    lastOcrText = ocr?.FullText ?? string.Empty;
-                    lastOcrSeq = ocr?.FrameSequence ?? curSeq;
+                    if (ocr is not null)
+                    {
+                        lastOcrText = ocr.FullText;
+                        lastOcrSeq = ocr.FrameSequence;
+                    }
+                    else
+                    {
+                        lastOcrText = null;
+                        lastOcrSeq = curSeq;
+                    }
                 }
-                bool containsOk = string.IsNullOrEmpty(untilTextContains)
-                    || ConsoleVisualDetector.ContainsLiteralText(lastOcrText, untilTextContains, ignoreSpaces);
-                bool disappearsOk = string.IsNullOrEmpty(untilTextDisappears)
-                    || !ConsoleVisualDetector.ContainsLiteralText(lastOcrText, untilTextDisappears, ignoreSpaces);
-                if (containsOk && disappearsOk)
+                if (lastOcrText is not null)
                 {
-                    matched = true;
-                    reason = "matched";
-                    break;
+                    bool containsOk = string.IsNullOrEmpty(untilTextContains)
+                        || ConsoleVisualDetector.ContainsLiteralText(lastOcrText, untilTextContains, ignoreSpaces);
+                    bool disappearsOk = string.IsNullOrEmpty(untilTextDisappears)
+                        || !ConsoleVisualDetector.ContainsLiteralText(lastOcrText, untilTextDisappears, ignoreSpaces);
+                    if (containsOk && disappearsOk)
+                    {
+                        matched = true;
+                        reason = "matched";
+                        break;
+                    }
                 }
 
                 long left = deadline - Environment.TickCount64;
@@ -316,12 +352,12 @@ public sealed class ConsoleVisionTools
             reason,
             ocrText = lastOcrText,
             hostDiagnostic,
-            session = snapshot,
+            session = ConsoleGeometry.DescribeSession(snapshot, isLite),
             hasImage = image is not null,
             changed = image is not null && image.FrameSequence > baseline,
-            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight),
-            marks,
-            image = ConsoleGeometry.DescribeImage(image)
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
+            marks = ConsoleGeometry.DescribeMarks(marks, isLite),
+            image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
@@ -329,7 +365,7 @@ public sealed class ConsoleVisionTools
     });
 
     [McpServerTool(Name = "console_capture_scroll", Title = "Auto-Scroll and Extract Full Page Text", Destructive = true, OpenWorld = false)]
-    [Description("Automatically scroll down or up across multiple screens in one call, running offline host OCR and cross-page line deduplication to read long settings pages, lists, or logs without multi-turn screenshots.")]
+    [Description("Automatically scroll down or up across multiple screens in one call, running offline host OCR, filtering out stationary sidebars or taskbars, and deduplicating overlapping page lines to read long settings pages, lists, or logs without multi-turn screenshots.")]
     public Task<CallToolResult> CaptureScroll(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
         [Description("Number of scroll steps (1 to 12), default 4.")] int scrollCount = 4,
@@ -339,30 +375,34 @@ public sealed class ConsoleVisionTools
         [Description("Settle delay after each scroll in milliseconds (100 to 3000), default 350.")] int settleDelayMs = 350,
         [Description("Optional BCP-47 OCR language tag.")] string? language = null,
         [Description("Attach the final screenshot when scrolling finishes, default true.")] bool includeFinalScreenshot = true,
+        [Description("Optional OCR crop origin X in guest pixels to exclude fixed sidebars or headers. All four crop parameters must be set together or omitted.")] int? cropX = null,
+        [Description("Optional OCR crop origin Y in guest pixels.")] int? cropY = null,
+        [Description("Optional OCR crop width in guest pixels.")] int? cropWidth = null,
+        [Description("Optional OCR crop height in guest pixels.")] int? cropHeight = null,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
         if (scrollCount is < 1 or > 12) throw new ArgumentException(L.Get("Vis_ScrollCountRange"));
         if (wheelDelta == 0) throw new ArgumentException(L.Get("Vis_WheelZero"));
         if (settleDelayMs is < 100 or > 3000) throw new ArgumentException(L.Get("Vis_SettleDelayRange"));
+        ConsoleCropRect? ocrCrop = ConsoleGeometry.ParseCrop(cropX, cropY, cropWidth, cropHeight);
 
         using var lease = sessions.Use(sessionId);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
 
         var mergedLines = new List<string>();
+        IReadOnlyList<ConsoleOcrLine>? prevOcrLines = null;
         int screensCaptured = 0;
         bool reachedEnd = false;
 
         async Task CollectCurrentScreenAsync()
         {
-            var ocr = await session.RecognizeOcrAsync(ocrEngine, null, language, includeWords: false, cancellationToken);
+            var ocr = await session.RecognizeOcrAsync(ocrEngine, ocrCrop, language, includeWords: false, cancellationToken);
             if (ocr is null) return;
             screensCaptured++;
-            var pageLines = ocr.Lines
-                .Select(line => line.Text.Trim())
-                .Where(trimmed => trimmed.Length > 0)
-                .ToList();
+            var pageLines = ConsoleVisualDetector.FilterStationaryScrollLines(ocr.Lines, prevOcrLines);
+            prevOcrLines = ocr.Lines;
             ConsoleVisualDetector.MergeScrollLines(mergedLines, pageLines);
         }
 

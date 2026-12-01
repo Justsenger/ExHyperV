@@ -265,4 +265,61 @@ public sealed class ConsoleInputAndBatchTests
 
         await suite.Session.Disconnect(sessionId);
     }
+
+    [TestMethod]
+    public async Task LiteProfileSupportsNormalizedDefaultAutoScreenshotFastIdleExitAndFlatClickTypeCombo()
+    {
+        var objects = new ApiObjects();
+        int frameSeq = 1;
+        var fake = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: true)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(1280, 800, frameSeq++); }
+        };
+        var fakeOcr = new FakeConsoleOcrEngine
+        {
+            NextLines = [new ConsoleOcrLine("开始", 60, 740, 80, 30, 47, 925, 62, 38, 78, 944, null)]
+        };
+        var liteLaunch = McpLaunchOptions.Parse(["--profile", "lite"]);
+        var suite = new ConsoleToolSuite(new ConsoleSessions(objects, (_, _) => fake), fakeOcr, launch: liteLaunch);
+
+        var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpEnhancedBackendId, showMarks: true));
+        Assert.IsFalse(conn.IsError == true);
+        var connData = conn.StructuredContent!.Value.GetProperty("data");
+        Guid sessionId = connData.GetProperty("session").GetProperty("sessionId").GetGuid();
+        Assert.AreEqual(1024, connData.GetProperty("image").GetProperty("imageWidth").GetInt32(), "lite 档位默认应限宽 1024。");
+        Assert.IsFalse(connData.GetProperty("session").TryGetProperty("audioInputAvailable", out _), "lite 档位 session 应脱水去除无关字段。");
+        Assert.IsFalse(connData.GetProperty("marks")[0].TryGetProperty("width", out _), "lite 档位 marks 应仅保留归一化中心坐标。");
+
+        // 1. Missed click (0 frame change) fast-exits via firstChangeTimeoutMs (~650ms) instead of waiting 2000ms, while still returning auto-screenshot!
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var clickReply = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 500, y: 500));
+        sw.Stop();
+        Assert.IsFalse(clickReply.IsError == true);
+        Assert.IsTrue(sw.ElapsedMilliseconds < 1500, $"无画面变化的点击应快速退出，实际耗时 {sw.ElapsedMilliseconds}ms。");
+        var clickData = clickReply.StructuredContent!.Value.GetProperty("data");
+        Assert.IsTrue(Math.Abs(clickData.GetProperty("guestX").GetInt32() - 640) <= 2, "lite 档位默认应按 0..1000 归一化坐标换算。");
+        Assert.IsTrue(Math.Abs(clickData.GetProperty("guestY").GetInt32() - 400) <= 2);
+        Assert.IsTrue(clickData.GetProperty("hasImage").GetBoolean(), "lite 档位动作后应自动附带最新截图。");
+
+        // 2. Flat Click + Type + Enter combo in a single console_type call!
+        fake.PointerEvents.Clear();
+        fake.KeyBatches.Clear();
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(180);
+            fake.EmitDeltaFrame(1280, 800, frameSeq++, new ConsoleFrameRegion(200, 200, 300, 80));
+        });
+        var comboReply = ToolReply.Normalize(await suite.Input.Type(sessionId, text: "ipconfig", submitEnter: true, x: 250, y: 500));
+        Assert.IsFalse(comboReply.IsError == true);
+        var comboData = comboReply.StructuredContent!.Value.GetProperty("data");
+        Assert.IsTrue(fake.PointerEvents.Any(p => p.Button == ConsolePointerButton.Left && p.Down), "点打一体应先发送左键点击聚焦。");
+        Assert.IsTrue(comboData.GetProperty("submittedEnter").GetBoolean());
+        Assert.IsTrue(Math.Abs(comboData.GetProperty("guestX").GetInt32() - 320) <= 2);
+        Assert.IsTrue(comboData.GetProperty("hasImage").GetBoolean());
+
+        // 3. Passing only x without y fails cleanly with InvalidArgument.
+        Assert.IsTrue(ToolReply.Normalize(await suite.Input.Type(sessionId, text: "abc", x: 100)).IsError);
+
+        await suite.Session.Disconnect(sessionId);
+    }
 }

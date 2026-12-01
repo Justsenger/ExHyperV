@@ -12,6 +12,7 @@ public sealed class McpLaunchOptions
     public bool LoopbackOnly { get; private init; }
     public bool ReadOnly { get; private init; }
     public string Profile { get; private init; } = "full";
+    public bool IsLite => Profile == "lite";
     public string Language { get; private init; } = "auto";
     public IReadOnlySet<string> Toolsets { get; private init; } = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities"], StringComparer.Ordinal);
     public IReadOnlyList<string>? AllowedIsoPaths { get; private init; }
@@ -41,7 +42,7 @@ public sealed class McpLaunchOptions
             else if (name == "--profile")
             {
                 profile = args[index].Trim().ToLowerInvariant();
-                if (profile is not ("full" or "computer-use" or "vm-ops"))
+                if (profile is not ("full" or "computer-use" or "lite" or "vm-ops"))
                     throw new ArgumentException(L.Get("Err_InvalidProfile"));
             }
             else
