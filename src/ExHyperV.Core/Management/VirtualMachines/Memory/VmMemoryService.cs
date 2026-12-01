@@ -150,15 +150,24 @@ public static class VmMemoryService
     /// <param name="state">查询得到的虚拟机电源状态。</param>
     /// <returns>是否允许修改及原因。具体取值和配置组合在提交时校验。</returns>
     public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state)
-        => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null);
+        => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null, vmVersion: null);
 
-    private static VmModificationCondition GetModificationConditionCore(VmMemorySettings settings, string propertyName, VmState state, bool? isIntelHost)
+    /// <summary>结合虚拟机配置版本评估一项内存设置的修改条件。</summary>
+    public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion)
+        => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null, vmVersion: vmVersion);
+
+    private static VmModificationCondition GetModificationConditionCore(VmMemorySettings settings, string propertyName, VmState state, bool? isIntelHost, string? vmVersion = null)
     {
         if (!SupportsSingleMemorySetting(propertyName))
             return VmModificationCondition.Denied("Unknown memory setting.", ApiErrorKind.InvalidArgument, ConditionReasonCode.UnknownSetting);
-        if (settings.SupportedProps is { } props && !props.Contains(MemoryPropertyName(propertyName))
+        string nativeName = MemoryPropertyName(propertyName);
+        if (settings.SupportedProps is { } props && !props.Contains(nativeName)
             && !(propertyName == nameof(VmMemorySettings.BackingPageSize) && props.Contains("HugePagesEnabled")))
-            return VmModificationCondition.MissingOnHost();
+            return VmFeatureDiagnostics.EvaluateMissingProperty(nativeName, isMemory: true, vmVersion);
+
+        var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(nativeName, isMemory: true, vmVersion);
+        if (!versionCondition.CanModify) return versionCondition;
+
         return GetMemoryStateCondition(settings, propertyName, state, isIntelHost);
     }
 
@@ -175,10 +184,12 @@ public static class VmMemoryService
             : HostProcessorPlatformService.GetArchitecture() == Architecture.Arm64;
         if (IsSgxSetting(propertyName) && nonIntel)
         {
-            if (state != VmState.PoweredOff) return VmModificationCondition.PoweredOff(state);
-            return propertyName == nameof(VmMemorySettings.SgxEnabled) && current.SgxEnabled == true
+            bool allowingTurnOff = propertyName == nameof(VmMemorySettings.SgxEnabled) && current.SgxEnabled == true;
+            if (!allowingTurnOff)
+                return VmModificationCondition.RequiresIntel();
+            return state == VmState.PoweredOff
                 ? VmModificationCondition.Allowed
-                : VmModificationCondition.RequiresIntel();
+                : VmModificationCondition.PoweredOff(state);
         }
         if (state == VmState.PoweredOff || propertyName == nameof(VmMemorySettings.Weight)) return VmModificationCondition.Allowed;
         if (propertyName == nameof(VmMemorySettings.Startup)) return current.DynamicMemoryEnabled

@@ -256,6 +256,33 @@ public static async Task ChangeStartupMemoryAsync(Guid vmId, long startupMiB)
 
 <!-- api-example-settings-snapshot:end -->
 
+### 在新建虚拟机中安装 Windows
+
+仅对单台新建虚拟机使用本轮的创建回执。取得回执后保持关机，让 Core 在提交冷启动前核对磁盘和两张光盘。未启用自动登录时，打开控制台并首次登录。向导重新打开后可用虚拟机 GUID 调用 `AttachOrRecoverAsync` 恢复观察。发生换盘冲突时，清理状态保留 `Conflict` 供界面展示。
+
+<!-- api-example-windows-install:start -->
+
+### 在本轮新建的虚拟机上安装 Windows
+
+单台创建成功后保持虚拟机关机。选择兼容映像并启动，重新打开向导时按 GUID 恢复观察。
+
+```csharp
+public static async Task<WindowsInstallStatus?> InstallWindowsAsync(VmCreationResult created, string systemIso,
+    int generation, int index, string user, string password, CancellationToken token)
+{
+    var media = await WindowsInstallationMedia.ProbeAsync(systemIso, generation, token);
+    var edition = media.Editions.SingleOrDefault(e => e.Index == index && e.IsCompatible && !e.RequiresKeyWarning);
+    if (!media.IsSupported || edition == null || edition.Languages.Count == 0) return null;
+    if (created.VmId is not { } vm || !WindowsUnattendedInstallService.IsValidAdministratorName(vm, created.ActualName!, user)
+        || (edition.RequiresPassword && string.IsNullOrEmpty(password))) return null;
+    return await WindowsUnattendedInstallService.StartInstallAsync(created, systemIso, generation, index,
+        edition.Languages[0], created.ActualName!, user, password, autoLogon: false, labConfig: false,
+        bypassNro: false, cancellationToken: token);
+}
+```
+
+<!-- api-example-windows-install:end -->
+
 ### 改配置时的三个常见疑问
 
 1. **怎么提前知道某个按钮该不该灰掉？**
@@ -654,7 +681,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 472e42780b19283f75d58380616ca3c5ab707d23126ad8ceb78f8a60263cd59d -->
+<!-- source-sha256: 2d490e4e1062fe5de4c23f40a08c49623708ba04e04ec04ea82a210bca46f7c1 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -946,9 +973,14 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` VmCreationParameters `](#api-20add229729c5226) | ` ExHyperV.Models ` | 创建虚拟机的输入；调用时复制，并按最终名称解析目录。 |
+| [` VmCreationProgress `](#api-639b24ef9ecffc46) | ` ExHyperV.Models ` | 单台虚拟机创建阶段的实时进度快照。 |
+| [` VmCreationStage `](#api-674b2d86f23fcbe3) | ` ExHyperV.Models ` | 创建虚拟机过程中的阶段标识。 |
 | [` VmCreateService `](#api-68709c8b2fa3259d) | ` ExHyperV.Services ` | 校验创建参数并完成一台虚拟机的配置、存储和网络创建。 |
 | [` VmCreationOptions `](#api-dd7828c0554323b6) | ` ExHyperV.Services ` | 创建前可查询的宿主目录、配置版本、隔离能力和交换机清单；具体选项由调用方决定。 |
 | [` VmCreationResult `](#api-3b4fb39ed87dbfa4) | ` ExHyperV.Services ` | 单台创建结果，分别保留业务完成、真实身份与失败后的资源状态。 |
+| [` WindowsInstallPhase `](#api-6d20b8348ce96001) | ` ExHyperV.Services ` | 无人值守安装的可恢复阶段。 |
+| [` WindowsInstallStatus `](#api-5f4d98083a110739) | ` ExHyperV.Services ` | 可投影到向导的安装状态，不含凭据或应答文件。 |
+| [` WindowsUnattendedInstallService `](#api-43c1a68eb75ff818) | ` ExHyperV.Services ` | 从新建回执启动一次 Windows 安装，按虚拟机身份恢复观察并清理双光盘。 |
 
 **实例 / 删除**
 
@@ -1049,7 +1081,9 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` HostSystemInfoService `](#api-c97822da1d5f0c88) | ` ExHyperV.Services ` | 读取用于显示的宿主系统概况，并在进程内缓存首次查询任务。 |
+| [` HostSystemInfoService.HostMemoryNodeUsage `](#api-32c5526b116474d6) | ` ExHyperV.Services ` | 单个物理 NUMA 节点的实时可用与总物理内存容量（MiB）。 |
 | [` HostSystemInfoService.SystemInfo `](#api-0f0119c09ea17f4b) | ` ExHyperV.Services ` | 宿主基本信息汇总，包含系统名称与构建号、系统位数、处理器型号说明和内存容量文本。 |
+| [` HostSystemInfoService.VmMemoryNodePlacement `](#api-edc64c8331faec15) | ` ExHyperV.Services ` | 运行中虚拟机的首选 NUMA 节点与远端跨节点分配页快照。 |
 | [` HyperVNumaService `](#api-8469acca0f2d44da) | ` ExHyperV.Services ` | 读取和修改宿主 Hyper-V 跨 NUMA 节点分配内存策略。 |
 
 **存储**
@@ -1095,7 +1129,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` HostGpuInfo `](#api-7e834c339070727a) | ` ExHyperV.Models ` | 宿主当前存在的显示适配器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。 |
-| [` HostGpuActivity `](#api-578b881883fc969a) | ` ExHyperV.Services ` | 与同一 PnP 设备精确关联的 GPU 引擎占用率，缺测引擎保留空值。 |
+| [` HostGpuActivity `](#api-578b881883fc969a) | ` ExHyperV.Services ` | 与同一 PnP 设备精确关联的 GPU 引擎占用率与显存用量，缺测引擎或显存指标保留空值。 |
 | [` HostGpuService `](#api-9579b5f504d1fb87) | ` ExHyperV.Services ` | 读取宿主 GPU 及分区能力，并配置宿主 GPU 分配策略。 |
 
 **PCIe**
@@ -1205,6 +1239,9 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` IsoBuilderService `](#api-b3d6436c4464b7b7) | ` ExHyperV.Services ` | 使用 Windows IMAPI 将目录构建为包含 ISO 9660 与 UDF 文件系统的光盘映像。 |
+| [` WindowsInstallEdition `](#api-a18b66a24f537078) | ` ExHyperV.Services ` | 单个可安装 Windows 映像及其对所选虚拟机的适用性。 |
+| [` WindowsInstallMediaProbe `](#api-4f433abeb53356fe) | ` ExHyperV.Services ` | 安装介质的只读探测结果，供创建向导选择安装索引。 |
+| [` WindowsInstallationMedia `](#api-3d68168c62866f27) | ` ExHyperV.Services ` | 从本地 ISO 文件读取 Windows 安装环境与可选版本。 |
 
 **磁盘分区解析**
 
@@ -4771,8 +4808,10 @@ public TimeSpan WindowDuration { get; init; }
 | [` public int GroupProcessorIndex { get; init; } `](#api-b30dad95bdde179f) | 该逻辑处理器在其所属处理器组内的位号。 |
 | [` public float? HostUsagePercent { get; init; } `](#api-cff76b4b5a53daa2) | 宿主机系统与根分区在该逻辑处理器上的占用百分比（0 至 100）。 |
 | [` public int LogicalProcessorIndex { get; init; } `](#api-9c7c4752715cb8bf) | 宿主全局逻辑处理器编号（从 0 开始，与 Hyper-V Hv LP 及 ETW ProcessorIndex 一致）。 |
+| [` public int NumaNode { get; init; } `](#api-194c40cb5149d43b) | 该逻辑处理器所属的宿主 NUMA 节点编号（从 0 开始）。 |
 | [` public int ProcessorGroup { get; init; } `](#api-6dc49a65f49d55a3) | 该逻辑处理器所属的 Windows 处理器组编号。 |
 | [` public PerformanceSampleInfo Sample { get; init; } = new(PerformanceSampleState.NotSampled, default) `](#api-63389589e4823701) | 该逻辑处理器本次采样的有效性、观测时间与问题说明。 |
+| [` public int SocketIndex { get; init; } `](#api-a19d68350b260e00) | 该逻辑处理器所属的物理处理器插槽编号（Socket，从 0 开始）。 |
 | [` public float TotalUsagePercent { get; init; } `](#api-ec501c8b003b6c86) | 该逻辑处理器在采样窗口内的总使用率百分比（0 至 100）。 |
 | [` public float UnattributedGuestUsagePercent { get; init; } `](#api-ad161c40f3668e24) | 无法唯一拆分到单台虚拟机的来宾占用百分比（例如 Classic/Core 多虚拟机共享同一逻辑处理器时）。 |
 | [` public float UnattributedUsagePercent { get; init; } `](#api-950290f00b2c3f5f) | 已测得活动但无法确定属于宿主还是来宾的占比。 |
@@ -4873,6 +4912,24 @@ public int LogicalProcessorIndex { get; init; }
 | 单位与表示 | 从 0 开始的整数索引。 |
 | 修改对应 | 只读。硬件拓扑只读索引，不可写入。 |
 
+<a id="api-194c40cb5149d43b"></a>
+
+##### NUMA 节点编号（属性）
+
+```csharp
+public int NumaNode { get; init; }
+```
+
+该逻辑处理器所属的宿主 NUMA 节点编号（从 0 开始）。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 由宿主 NUMA 拓扑报告的物理 NUMA 节点编号。 |
+| 单位与表示 | 从 0 开始的节点编号。 |
+| 修改对应 | 只读。硬件拓扑只读属性，不可写入。 |
+
 <a id="api-6dc49a65f49d55a3"></a>
 
 ##### 处理器组号（属性）
@@ -4907,6 +4964,24 @@ public PerformanceSampleInfo Sample { get; init; } = new(PerformanceSampleState.
 | --- | --- |
 | 详细含义 | 指示本核心样本是否已完成基线预热且数据有效；仅当 Sample.IsValid 为 true 时数值参与界面展示或统计。 |
 | 修改对应 | 只读。运行时只读采样元数据，不可写入。 |
+
+<a id="api-a19d68350b260e00"></a>
+
+##### 处理器插槽编号（属性）
+
+```csharp
+public int SocketIndex { get; init; }
+```
+
+该逻辑处理器所属的物理处理器插槽编号（Socket，从 0 开始）。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 按系统处理器封装关系识别的物理插槽索引。 |
+| 单位与表示 | 从 0 开始的整数索引。 |
+| 修改对应 | 只读。硬件拓扑只读属性，不可写入。 |
 
 <a id="api-ec501c8b003b6c86"></a>
 
@@ -4985,6 +5060,8 @@ public float UnattributedUsagePercent { get; init; }
 | [` public double SizeGiB { get; init; } `](#api-0610ab0863bf51f6) | 以 GiB 表示的磁盘容量。 |
 | [` public string Status { get; init; } = string.Empty `](#api-3a3337f1422acde5) | 磁盘的主要状态说明，按系统盘、已分配、只读等优先级选取。 |
 | [` public string UniqueId { get; init; } = string.Empty `](#api-3e55cc8acf07c4a9) | 存储系统提供的磁盘标识，用于核对修改目标。 |
+| [` public ulong? UsedBytes { get; init; } `](#api-df1a2cc93087db31) | 物理磁盘上已挂载文件系统卷的合计已用字节数；脱机或无已挂载文件系统卷时为 null。 |
+| [` public IReadOnlyList<string> VolumePaths { get; init; } = [] `](#api-a06335a50e841a6c) | 该物理磁盘上已挂载分区对应的系统访问路径集合。 |
 
 #### 详细说明
 
@@ -5154,6 +5231,40 @@ public string UniqueId { get; init; } = string.Empty;
 | --- | --- |
 | 详细含义 | 存储系统提供的磁盘标识，用于核对修改目标。 |
 
+<a id="api-df1a2cc93087db31"></a>
+
+##### 已用空间（属性）
+
+```csharp
+public ulong? UsedBytes { get; init; }
+```
+
+物理磁盘上已挂载文件系统卷的合计已用字节数；脱机或无已挂载文件系统卷时为 null。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 由该磁盘关联的已挂载文件系统卷计算得到的实际已用空间总和，包含虚拟机映像文件占用的宿主容量。 |
+| 取值与默认 | 单位为字节；null 表示磁盘脱机、未格式化、无可读挂载卷或未取得。 |
+
+<a id="api-a06335a50e841a6c"></a>
+
+##### 挂载卷路径集合（属性）
+
+```csharp
+public IReadOnlyList<string> VolumePaths { get; init; } = [];
+```
+
+该物理磁盘上已挂载分区对应的系统访问路径集合。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 关联到该物理磁盘分区的所有文件系统根路径与挂载点目录（不含卷 GUID 设备路径）。 |
+| 取值与默认 | 如 `C:\`；按路径长度降序或挂载顺序排列，用于归属映像文件路径。 |
+
 <a id="api-7e834c339070727a"></a>
 
 ### `HostGpuInfo` 类
@@ -5180,6 +5291,7 @@ public string UniqueId { get; init; } = string.Empty;
 | [` public string Manu { get; init; } = string.Empty `](#api-be44e243c7ce20c1) | 显示适配器的制造商名称，由 Windows 设备属性或 PCI 厂商信息提供。 |
 | [` public ulong? MemoryBytes { get; set; } `](#api-49d88ae65e6ad164) | GPU 的专用显存容量。 |
 | [` public string Name { get; init; } = string.Empty `](#api-b00e9a6e237303b8) | 宿主显示适配器的设备名称。 |
+| [` public ulong? SharedSystemMemoryBytes { get; set; } `](#api-f41c59a03dd484a7) | DXGI 报告的共享系统显存上限。 |
 | [` public string Vendor { get; init; } = string.Empty `](#api-0bbab15e5270b874) | 板卡厂商名称，优先使用 PCI 子系统厂商信息。 |
 
 #### 详细说明
@@ -5288,6 +5400,23 @@ public string Name { get; init; } = string.Empty;
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 宿主显示适配器的设备名称。 |
+
+<a id="api-f41c59a03dd484a7"></a>
+
+##### 共享系统显存上限（属性）
+
+```csharp
+public ulong? SharedSystemMemoryBytes { get; set; }
+```
+
+DXGI 报告的共享系统显存上限。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | DXGI 适配器允许使用的共享系统内存上限。 |
+| 取值与默认 | 单位为字节；null 表示未取得。UMA 核显通常以此反映可用于图形工作的共享显存容量，不与专用显存相加。 |
 
 <a id="api-0bbab15e5270b874"></a>
 
@@ -5409,6 +5538,7 @@ Hyper-V 二层虚拟交换机的原生端口拓扑类型。
 | [` External = 0 `](#api-82575fe61161e234) | 外部交换机（绑定物理外部端口）。 |
 | [` Internal = 1 `](#api-6cee980fea15bff1) | 内部交换机（无外部端口，有宿主机 vEthernet 内部端口）。 |
 | [` Private = 2 `](#api-64dde09cab977f29) | 专用交换机（无外部端口，也无宿主机内部端口）。 |
+| [` Unknown = 3 `](#api-02bf7f761bab0a2a) | 尚未识别二层端口拓扑。 |
 
 #### 详细说明
 
@@ -5447,6 +5577,16 @@ Private = 2
 ```
 
 专用交换机（无外部端口，也无宿主机内部端口）。
+
+<a id="api-02bf7f761bab0a2a"></a>
+
+##### 未知（枚举值）
+
+```csharp
+Unknown = 3
+```
+
+尚未识别二层端口拓扑。
 
 <a id="api-6307fae9394bbacf"></a>
 
@@ -6454,10 +6594,16 @@ SingleThread = 1
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public Guid? ConnectionId { get; init; } `](#api-f6920d91648966af) | 宿主端口的接口 GUID。 |
+| [` public Guid? DeviceId { get; init; } `](#api-8f189d4a9530b547) | 来宾网卡设备 GUID，宿主端口为空。 |
 | [` public string IpAddress { get; set; } = string.Empty `](#api-d4bc1493450d5098) | 从已取得的地址中选出的端点 IPv4 地址。 |
+| [` public IReadOnlyList<string> IpAddresses { get; init; } = [] `](#api-d9d16beb3066b102) | 此端口上观察到的全部单播地址。 |
+| [` public bool IsConnected { get; init; } `](#api-b2a5f39b348a9ac2) | 是否已接通目标交换机。 |
 | [` public bool IsManagementOs { get; init; } `](#api-214677fc4fbc3b90) | 该端点是否为管理操作系统端口。 |
 | [` public string MacAddress { get; set; } = string.Empty `](#api-dce2f0a6b8e68881) | 交换机端点的 MAC 地址。 |
 | [` public string Name { get; set; } = string.Empty `](#api-391ceb9ea467d698) | 接入交换机的虚拟机名称或宿主管理操作系统名称。 |
+| [` public Guid? SwitchId { get; init; } `](#api-3f4e385d093a497b) | 目标交换机 GUID。 |
+| [` public Guid? VmId { get; init; } `](#api-31effb5de3964dc3) | 来宾虚拟机 GUID，宿主端口为空。 |
 
 #### 详细说明
 
@@ -6466,6 +6612,26 @@ public class SwitchEndpointInfo
 ```
 
 #### 属性说明
+
+<a id="api-f6920d91648966af"></a>
+
+##### 宿主接口标识（属性）
+
+```csharp
+public Guid? ConnectionId { get; init; }
+```
+
+宿主端口的接口 GUID。
+
+<a id="api-8f189d4a9530b547"></a>
+
+##### 来宾网卡标识（属性）
+
+```csharp
+public Guid? DeviceId { get; init; }
+```
+
+来宾网卡设备 GUID，宿主端口为空。
 
 <a id="api-d4bc1493450d5098"></a>
 
@@ -6483,6 +6649,26 @@ public string IpAddress { get; set; } = string.Empty;
 | --- | --- |
 | 详细含义 | 从已取得的地址中选出的端点 IPv4 地址。 |
 | 取值与默认 | IPv4 地址文本，例如 192.168.1.10；未取得时为空字符串。 |
+
+<a id="api-d9d16beb3066b102"></a>
+
+##### 端口单播地址（属性）
+
+```csharp
+public IReadOnlyList<string> IpAddresses { get; init; } = [];
+```
+
+此端口上观察到的全部单播地址。
+
+<a id="api-b2a5f39b348a9ac2"></a>
+
+##### 端口接通状态（属性）
+
+```csharp
+public bool IsConnected { get; init; }
+```
+
+是否已接通目标交换机。
 
 <a id="api-214677fc4fbc3b90"></a>
 
@@ -6526,6 +6712,26 @@ public string Name { get; set; } = string.Empty;
 | --- | --- |
 | 详细含义 | 接入交换机的虚拟机名称或宿主管理操作系统名称。 |
 
+<a id="api-3f4e385d093a497b"></a>
+
+##### 目标交换机标识（属性）
+
+```csharp
+public Guid? SwitchId { get; init; }
+```
+
+目标交换机 GUID。
+
+<a id="api-31effb5de3964dc3"></a>
+
+##### 虚拟机标识（属性）
+
+```csharp
+public Guid? VmId { get; init; }
+```
+
+来宾虚拟机 GUID，宿主端口为空。
+
 <a id="api-920c0d414c414611"></a>
 
 ### `SwitchInfo` 类
@@ -6547,13 +6753,16 @@ public string Name { get; set; } = string.Empty;
 | 成员 | 说明 |
 | --- | --- |
 | [` public bool AllowManagementOS { get; init; } `](#api-f66af83af4474e53) | 宿主是否通过内部端口接入该交换机。 |
+| [` public IReadOnlyList<SwitchUpstreamAdapter> HostPorts { get; init; } = [] `](#api-803e19fae35eff65) | 通过该交换机接入的全部宿主管理接口。 |
 | [` public string Id { get; init; } = string.Empty `](#api-4954dc10325e1ac2) | 虚拟交换机的唯一标识，用于查询和修改交换机。 |
 | [` public SwitchNatEngine NatEngine { get; init; } `](#api-4be007fa2265633e) | 附着在 Internal 交换机宿主端口上的三层 NAT 引擎。 |
+| [` public IReadOnlyList<Guid> NatHostPortIds { get; init; } = [] `](#api-497879efd9a47150) | 已确认承载此 NAT 的宿主管理接口 GUID。 |
 | [` public string? StateError { get; init; } `](#api-62ff4d69c0c5a24f) | 本次查询或识别交换机状态时的错误。 |
 | [` public string? SubnetPrefix { get; init; } `](#api-5372b0e52b62cf8d) | 宿主 NAT 或内部网关对应的 IPv4 子网前缀（例如 172.30.240.0/20 或 192.168.137.0/24）。 |
-| [` public HyperVSwitchKind SwitchKind { get; init; } `](#api-4acf6def29cf148b) | Hyper-V 原生二层交换机骨架类型（External / Internal / Private）。 |
+| [` public HyperVSwitchKind SwitchKind { get; init; } = HyperVSwitchKind.Unknown `](#api-4acf6def29cf148b) | Hyper-V 原生二层交换机骨架类型（External / Internal / Private）。 |
 | [` public string SwitchName { get; init; } = string.Empty `](#api-c60ae6f392da42db) | 虚拟交换机的显示名称。 |
-| [` public SwitchMode SwitchType { get; init; } `](#api-1d4a2ead57e1b5b9) | 按物理上联和宿主 NAT 关系识别的交换机模式。 |
+| [` public SwitchMode SwitchType { get; init; } = SwitchMode.Unknown `](#api-1d4a2ead57e1b5b9) | 按物理上联和宿主 NAT 关系识别的交换机模式。 |
+| [` public IReadOnlyList<SwitchUpstreamAdapter> Uplinks { get; init; } = [] `](#api-9cedc6883dc87fd0) | 按实际二层绑定枚举的全部物理上联。 |
 | [` public SwitchUpstreamAdapter? Upstream { get; init; } `](#api-bbc6b7edd6b75f00) | 交换机使用的宿主上游网卡。 |
 
 #### 详细说明
@@ -6580,6 +6789,16 @@ public bool AllowManagementOS { get; init; }
 | --- | --- |
 | 详细含义 | 宿主是否通过内部端口接入该交换机。 |
 | 取值与默认 | true：已发现宿主端口；false：未发现。 |
+
+<a id="api-803e19fae35eff65"></a>
+
+##### 宿主管理接口（属性）
+
+```csharp
+public IReadOnlyList<SwitchUpstreamAdapter> HostPorts { get; init; } = [];
+```
+
+通过该交换机接入的全部宿主管理接口。
 
 <a id="api-4954dc10325e1ac2"></a>
 
@@ -6614,6 +6833,16 @@ public SwitchNatEngine NatEngine { get; init; }
 | --- | --- |
 | 详细含义 | 附着在内部交换机宿主端口上的三层 NAT 转发引擎类型。 |
 | 取值与默认 | None：未启用 NAT；HcnManaged：系统托管 HCN/HNS；WinNat：Windows 内核 WinNAT；IcsShared：传统 Internet 连接共享。 |
+
+<a id="api-497879efd9a47150"></a>
+
+##### 宿主 NAT 私有接口（属性）
+
+```csharp
+public IReadOnlyList<Guid> NatHostPortIds { get; init; } = [];
+```
+
+已确认承载此 NAT 的宿主管理接口 GUID。无法确定时为空集合。
 
 <a id="api-62ff4d69c0c5a24f"></a>
 
@@ -6654,7 +6883,7 @@ public string? SubnetPrefix { get; init; }
 ##### 二层拓扑类型（属性）
 
 ```csharp
-public HyperVSwitchKind SwitchKind { get; init; }
+public HyperVSwitchKind SwitchKind { get; init; } = HyperVSwitchKind.Unknown;
 ```
 
 Hyper-V 原生二层交换机骨架类型（External / Internal / Private）。
@@ -6687,7 +6916,7 @@ public string SwitchName { get; init; } = string.Empty;
 ##### 交换机类型（属性）
 
 ```csharp
-public SwitchMode SwitchType { get; init; }
+public SwitchMode SwitchType { get; init; } = SwitchMode.Unknown;
 ```
 
 按物理上联和宿主 NAT 关系识别的交换机模式。StateError 非空时表示本次识别未完整成功。
@@ -6697,6 +6926,16 @@ public SwitchMode SwitchType { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 按物理上联和宿主 NAT 关系识别的交换机模式。StateError 非空时表示本次识别未完整成功。 |
+
+<a id="api-9cedc6883dc87fd0"></a>
+
+##### 全部物理上联（属性）
+
+```csharp
+public IReadOnlyList<SwitchUpstreamAdapter> Uplinks { get; init; } = [];
+```
+
+按实际二层绑定枚举的全部物理上联。
 
 <a id="api-bbc6b7edd6b75f00"></a>
 
@@ -6738,6 +6977,7 @@ Hyper-V 交换机的桥接、NAT 和隔离配置模式。
 | [` Bridge = 0 `](#api-c617f86e50342086) | 外部桥接模式，通过宿主物理网卡连接上游。 |
 | [` Isolated = 2 `](#api-050d88a50556b856) | 未连接外部端口且未启用宿主 NAT 共享的内部或专用网络。 |
 | [` NAT = 1 `](#api-7126e5e20379cd04) | 内部交换机配合宿主 L3 NAT（HCN / WinNAT / ICS）共享的模式。 |
+| [` Unknown = 3 `](#api-6c2afea988b79c4f) | 尚未识别交换机连接模式。 |
 
 #### 详细说明
 
@@ -6776,6 +7016,16 @@ NAT = 1
 ```
 
 内部交换机配合宿主 L3 NAT（HCN / WinNAT / ICS）共享的模式。
+
+<a id="api-6c2afea988b79c4f"></a>
+
+##### 未知（枚举值）
+
+```csharp
+Unknown = 3
+```
+
+尚未识别交换机连接模式。
 
 <a id="api-8983f1ecf07dda46"></a>
 
@@ -6879,13 +7129,25 @@ Windows 内核 WinNAT 引擎（MSFT_NetNat）。
 | [` public bool CanBridge { get; } `](#api-4a73c418292a378e) | 是否具备 Hyper-V 外部虚拟交换机二层桥接端口。 |
 | [` public Guid ConnectionId { get; init; } `](#api-629d62da86181cd4) | 宿主网络连接 GUID，供连接及共享接口识别。 |
 | [` public string? ConnectionProfileName { get; init; } `](#api-2a0c3e578d01eb54) | 当前连接网络配置文件名称（例如 Wi-Fi SSID 或蜂窝运营商名称）。 |
+| [` public string? DefaultRouteNextHop { get; init; } `](#api-6df19d7eedb2858e) | 所选默认路由的下一跳，优先 IPv4，其次 IPv6。 |
 | [` public string Description { get; init; } `](#api-1d1862665f1f0b57) | 网卡设备描述。 |
 | [` public string DeviceId { get; init; } `](#api-56d4170ac9f0a1c0) | 宿主网络设备标识。 |
 | [` public string DisplayName { get; } `](#api-9ee78044447f5418) | 设备描述与连接名称组合的显示文本，不用于设备匹配。 |
-| [` public bool HasInternetAccess { get; init; } `](#api-b8a8d15d10520a6f) | 系统当前检测到的 IPv4 或 IPv6 外网连通状态。 |
+| [` public long? EffectiveRouteMetric { get; init; } `](#api-c9504132c83634ba) | 默认路由跃点与同地址族接口跃点之和。 |
+| [` public bool HasApipa { get; } `](#api-2d3b8b3725fc54ad) | 接口是否具有 IPv4 链路本地地址。 |
+| [` public bool? HasDefaultRoute { get; init; } `](#api-be0d825f79c1bd8c) | 是否观察到活动默认路由。 |
+| [` public bool HasInternetAccess { get; init; } `](#api-b8a8d15d10520a6f) | 系统检测到的 IPv4 或 IPv6 外网连通状态，仅在 InternetAccessKnown 为 true 时有意义。 |
+| [` public uint InterfaceIndex { get; init; } `](#api-139a20141e5ef425) | 宿主网络接口当前的索引。 |
+| [` public uint? InterfaceMetric { get; init; } `](#api-8e7e88d9a5ac2d8d) | 显示所选地址族的接口跃点，未取得时为空。 |
+| [` public bool InternetAccessKnown { get; init; } `](#api-0e18b69f18c6e1fe) | 连接配置文件是否报告了互联网连通状态。 |
+| [` public IReadOnlyList<string> Ipv4Addresses { get; init; } = [] `](#api-b44fab97ff496fd1) | 接口的全部 IPv4 单播地址，链路本地地址排在最后。 |
+| [` public IReadOnlyList<string> Ipv6Addresses { get; init; } = [] `](#api-ba5d48153fbd409d) | 接口的全部 IPv6 单播地址。 |
+| [` public bool IsManagementPort { get; init; } `](#api-a39d6cff88b816ac) | 此接口是否为管理操作系统的交换机端口。 |
 | [` public bool IsMetered { get; } `](#api-f3fd7d12a52515e9) | 是否为按流量计费的蜂窝移动连接。 |
+| [` public bool IsPrimaryExit { get; init; } `](#api-ecb0b545b1b564d9) | 是否为宿主优先地址族中有效跃点最低的默认出口。 |
 | [` public ulong? LinkSpeed { get; init; } `](#api-4d8ab56189b5916f) | 网卡当前链路速率（bps，来自 MSFT\_NetAdapter.Speed；未知时为 null）。 |
 | [` public bool LinkUp { get; init; } `](#api-6127b9d4cee1b451) | 查询时物理或隧道链路是否已连接。 |
+| [` public string? MacAddress { get; init; } `](#api-2aeb5d2cef4d1a8e) | 接口的 MAC 地址，未取得时为空。 |
 | [` public AdapterMediaKind MediaKind { get; init; } = AdapterMediaKind.Wired `](#api-ecf25388bf7cd3db) | 适配器底层介质类型。 |
 | [` public string Name { get; init; } `](#api-b5e0b714991bfd8e) | 用户可修改的连接显示名称。 |
 
@@ -6976,6 +7238,16 @@ public string? ConnectionProfileName { get; init; }
 | 详细含义 | Windows 网络连接配置文件名称，例如 Wi-Fi SSID 或蜂窝运营商名称。 |
 | 取值与默认 | 网络配置文件名称文本；无激活配置或未读取到时为 null。 |
 
+<a id="api-6df19d7eedb2858e"></a>
+
+##### 默认路由下一跳（属性）
+
+```csharp
+public string? DefaultRouteNextHop { get; init; }
+```
+
+所选默认路由的下一跳，优先 IPv4，其次 IPv6。
+
 <a id="api-1d1862665f1f0b57"></a>
 
 ##### 说明（record 属性）
@@ -7006,6 +7278,36 @@ public string DisplayName { get; }
 
 设备描述与连接名称组合的显示文本，不用于设备匹配。
 
+<a id="api-c9504132c83634ba"></a>
+
+##### 有效路由跃点（属性）
+
+```csharp
+public long? EffectiveRouteMetric { get; init; }
+```
+
+默认路由跃点与同地址族接口跃点之和。
+
+<a id="api-2d3b8b3725fc54ad"></a>
+
+##### IPv4 链路本地地址状态（属性）
+
+```csharp
+public bool HasApipa { get; }
+```
+
+接口是否具有 IPv4 链路本地地址。
+
+<a id="api-be0d825f79c1bd8c"></a>
+
+##### 默认路由状态（属性）
+
+```csharp
+public bool? HasDefaultRoute { get; init; }
+```
+
+是否观察到活动默认路由。读取失败时为空。
+
 <a id="api-b8a8d15d10520a6f"></a>
 
 ##### 外网连通状态（属性）
@@ -7014,7 +7316,7 @@ public string DisplayName { get; }
 public bool HasInternetAccess { get; init; }
 ```
 
-系统当前检测到的 IPv4 或 IPv6 外网连通状态。
+系统检测到的 IPv4 或 IPv6 外网连通状态，仅在 InternetAccessKnown 为 true 时有意义。
 
 **字段说明**
 
@@ -7022,6 +7324,66 @@ public bool HasInternetAccess { get; init; }
 | --- | --- |
 | 详细含义 | 系统网络连接感知服务检测到的 IPv4 或 IPv6 互联网连通状态。 |
 | 取值与默认 | true：已检测到互联网连通性；false：仅本地网络或未连通。 |
+
+<a id="api-139a20141e5ef425"></a>
+
+##### 接口索引（属性）
+
+```csharp
+public uint InterfaceIndex { get; init; }
+```
+
+宿主网络接口当前的索引。
+
+<a id="api-8e7e88d9a5ac2d8d"></a>
+
+##### 接口跃点（属性）
+
+```csharp
+public uint? InterfaceMetric { get; init; }
+```
+
+显示所选地址族的接口跃点，未取得时为空。
+
+<a id="api-0e18b69f18c6e1fe"></a>
+
+##### 互联网连通状态可用性（属性）
+
+```csharp
+public bool InternetAccessKnown { get; init; }
+```
+
+连接配置文件是否报告了互联网连通状态。
+
+<a id="api-b44fab97ff496fd1"></a>
+
+##### IPv4 单播地址（属性）
+
+```csharp
+public IReadOnlyList<string> Ipv4Addresses { get; init; } = [];
+```
+
+接口的全部 IPv4 单播地址，链路本地地址排在最后。
+
+<a id="api-ba5d48153fbd409d"></a>
+
+##### IPv6 单播地址（属性）
+
+```csharp
+public IReadOnlyList<string> Ipv6Addresses { get; init; } = [];
+```
+
+接口的全部 IPv6 单播地址。
+
+<a id="api-a39d6cff88b816ac"></a>
+
+##### 宿主管理端口（属性）
+
+```csharp
+public bool IsManagementPort { get; init; }
+```
+
+此接口是否为管理操作系统的交换机端口。
 
 <a id="api-f3fd7d12a52515e9"></a>
 
@@ -7039,6 +7401,16 @@ public bool IsMetered { get; }
 | --- | --- |
 | 详细含义 | 指示该适配器是否归类为按流量计费的蜂窝移动连接。 |
 | 取值与默认 | true：蜂窝移动网卡；false：非蜂窝连接。 |
+
+<a id="api-ecb0b545b1b564d9"></a>
+
+##### 主默认出口（属性）
+
+```csharp
+public bool IsPrimaryExit { get; init; }
+```
+
+是否为宿主优先地址族中有效跃点最低的默认出口。
 
 <a id="api-4d8ab56189b5916f"></a>
 
@@ -7067,6 +7439,16 @@ public bool LinkUp { get; init; }
 ```
 
 查询时物理或隧道链路是否已连接。
+
+<a id="api-2aeb5d2cef4d1a8e"></a>
+
+##### 硬件地址（属性）
+
+```csharp
+public string? MacAddress { get; init; }
+```
+
+接口的 MAC 地址，未取得时为空。
 
 <a id="api-ecf25388bf7cd3db"></a>
 
@@ -7392,12 +7774,15 @@ public string VmName { get; init; } = string.Empty;
 | [` public string IsoPath { get; set; } = string.Empty `](#api-451c3a2ff570d2e5) | 要挂载的 ISO 文件路径；空字符串表示不挂载安装介质。 |
 | [` public string IsolationType { get; set; } = "Disabled" `](#api-f6b25db0f3280368) | 隔离模式标识：Disabled、TrustedLaunch、VBS、SNP、TDX、RME 或 OpenHCL；默认 Disabled。 |
 | [` public long MemoryMiB { get; set; } = 4096 `](#api-4281b02bfc9a8ab8) | 启动内存，单位为 MiB（1024&#178; 字节），默认 4096。 |
+| [` public long? MinimumMemoryMiB { get; set; } `](#api-bac4faf2c12a5e87) | 启用动态内存时的最小内存下限，单位为 MiB（1024&#178; 字节）；留空时默认使用不超过启动内存的 2048 MiB（约 2 GB）。 |
 | [` public string Name { get; set; } = "NewVM" `](#api-47b9508292a9b919) | 调用方指定的虚拟机名称，默认 NewVM；名称或目录冲突时自动避让，实际名称和提示随创建结果返回。 |
 | [` public string OpenHclIgvmPath { get; set; } = string.Empty `](#api-24b1854fd7682b20) | OpenHCL 模式使用的 IGVM 文件路径；其他模式可为空。 |
 | [` public string Path { get; set; } = string.Empty `](#api-98f6bdf04b22465a) | 虚拟机配置文件的根目录，服务在其下创建最终虚拟机名称目录。 |
 | [` public int ProcessorCount { get; set; } = 4 `](#api-acf2f392706c19b8) | 虚拟处理器数量，默认 4。 |
+| [` public Guid? SecureBootTemplateId { get; set; } `](#api-4fef9d5409f1469b) | 安全启动信任模板 GUID；null 表示保留宿主机或 Hyper-V 默认模板，Guid.Empty 无效。 |
 | [` public bool StoreNewDisksWithVm { get; set; } `](#api-47f79f6d49e730d2) | 是否将新磁盘放入虚拟机目录下的 Virtual Hard Disks。 |
 | [` public Guid? SwitchId { get; set; } `](#api-c2cf91f153d225d5) | 要连接的虚拟交换机 GUID；null 表示不连接，Guid.Empty 无效。 |
+| [` public bool UseFixedDisk { get; set; } `](#api-127b000e112f89e4) | 新建磁盘时预分配全部容量，默认使用动态扩展。 |
 | [` public string Version { get; set; } = "8.0" `](#api-7751c8354294cf7b) | 请求的 Hyper-V 配置版本字符串，默认 8.0。 |
 | [` public string VhdPath { get; set; } = string.Empty `](#api-40a1364a0769a4d5) | 新建模式下为磁盘目录，可留空以使用虚拟机目录；已有磁盘模式下为磁盘文件路径。 |
 
@@ -7519,6 +7904,16 @@ public long MemoryMiB { get; set; } = 4096;
 
 启动内存，单位为 MiB（1024&#178; 字节），默认 4096。
 
+<a id="api-bac4faf2c12a5e87"></a>
+
+##### 动态内存下限（属性）
+
+```csharp
+public long? MinimumMemoryMiB { get; set; }
+```
+
+启用动态内存时的最小内存下限，单位为 MiB（1024&#178; 字节）；留空时默认使用不超过启动内存的 2048 MiB（约 2 GB）。
+
 <a id="api-47b9508292a9b919"></a>
 
 ##### 名称（属性）
@@ -7559,6 +7954,16 @@ public int ProcessorCount { get; set; } = 4;
 
 虚拟处理器数量，默认 4。
 
+<a id="api-4fef9d5409f1469b"></a>
+
+##### 安全启动模板标识（属性）
+
+```csharp
+public Guid? SecureBootTemplateId { get; set; }
+```
+
+安全启动信任模板 GUID；null 表示保留宿主机或 Hyper-V 默认模板，Guid.Empty 无效。
+
 <a id="api-47f79f6d49e730d2"></a>
 
 ##### 磁盘随虚拟机存放（属性）
@@ -7579,6 +7984,16 @@ public Guid? SwitchId { get; set; }
 
 要连接的虚拟交换机 GUID；null 表示不连接，Guid.Empty 无效。名称只用于显示。
 
+<a id="api-127b000e112f89e4"></a>
+
+##### 固定大小虚拟磁盘（属性）
+
+```csharp
+public bool UseFixedDisk { get; set; }
+```
+
+新建磁盘时预分配全部容量，默认使用动态扩展。
+
 <a id="api-7751c8354294cf7b"></a>
 
 ##### 版本（属性）
@@ -7598,6 +8013,180 @@ public string VhdPath { get; set; } = string.Empty;
 ```
 
 新建模式下为磁盘目录，可留空以使用虚拟机目录；已有磁盘模式下为磁盘文件路径。
+
+<a id="api-639b24ef9ecffc46"></a>
+
+### `VmCreationProgress` record 结构
+
+单台虚拟机创建阶段的实时进度快照。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 结构 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / 实例 / 创建 |
+| 源文件 | ` Management/VirtualMachines/Instances/Creation/VmCreationProgress.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public VmCreationProgress(VmCreationStage Stage, int Percentage) `](#api-6a51418b4e59041d) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public int Percentage { get; init; } `](#api-be4b6a7ca0dffcf4) | 总体进度百分比（0 至 100）。 |
+| [` public VmCreationStage Stage { get; init; } `](#api-ed4ee32937228626) | 当前执行阶段。 |
+
+#### 详细说明
+
+```csharp
+public readonly record struct VmCreationProgress(
+    VmCreationStage Stage,
+    int Percentage)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Stage` | 当前执行阶段。 |
+| `Percentage` | 总体进度百分比（0 至 100）。 |
+
+#### 构造函数说明
+
+<a id="api-6a51418b4e59041d"></a>
+
+##### 创建虚拟机创建进度对象（主构造器）
+
+```csharp
+public VmCreationProgress(VmCreationStage Stage, int Percentage);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `Stage` | 当前执行阶段。 |
+| `Percentage` | 总体进度百分比（0 至 100）。 |
+
+#### 属性说明
+
+<a id="api-be4b6a7ca0dffcf4"></a>
+
+##### 完成百分比（record 属性）
+
+```csharp
+public int Percentage { get; init; }
+```
+
+总体进度百分比（0 至 100）。
+
+<a id="api-ed4ee32937228626"></a>
+
+##### 执行阶段（record 属性）
+
+```csharp
+public VmCreationStage Stage { get; init; }
+```
+
+当前执行阶段。
+
+<a id="api-674b2d86f23fcbe3"></a>
+
+### `VmCreationStage` 枚举
+
+创建虚拟机过程中的阶段标识。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / 实例 / 创建 |
+| 源文件 | ` Management/VirtualMachines/Instances/Creation/VmCreationProgress.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` ApplyingHardware = 2 `](#api-db2476f12a2fbe73) | 应用处理器、内存与虚拟网卡配置。 |
+| [` AttachingMedia = 4 `](#api-a64e7bb5407d5ea5) | 挂载安装光盘镜像。 |
+| [` ConfiguringSecurity = 5 `](#api-8cd84e1c891beca6) | 配置安全启动、虚拟 TPM 与首次引导顺序。 |
+| [` CreatingDisk = 3 `](#api-78ff51ee9b96557a) | 创建或挂接虚拟硬盘。 |
+| [` ReservingDirectory = 0 `](#api-4299b583709cad2d) | 预留或生成虚拟机配置与磁盘目录。 |
+| [` WritingConfiguration = 1 `](#api-036ee1a4795e1d42) | 向 Hyper-V 提交虚拟机定义并写入基础配置。 |
+
+#### 详细说明
+
+```csharp
+public enum VmCreationStage
+```
+
+#### 枚举值说明
+
+<a id="api-db2476f12a2fbe73"></a>
+
+##### ApplyingHardware（枚举值）
+
+```csharp
+ApplyingHardware = 2
+```
+
+应用处理器、内存与虚拟网卡配置。
+
+<a id="api-a64e7bb5407d5ea5"></a>
+
+##### AttachingMedia（枚举值）
+
+```csharp
+AttachingMedia = 4
+```
+
+挂载安装光盘镜像。
+
+<a id="api-8cd84e1c891beca6"></a>
+
+##### ConfiguringSecurity（枚举值）
+
+```csharp
+ConfiguringSecurity = 5
+```
+
+配置安全启动、虚拟 TPM 与首次引导顺序。
+
+<a id="api-78ff51ee9b96557a"></a>
+
+##### CreatingDisk（枚举值）
+
+```csharp
+CreatingDisk = 3
+```
+
+创建或挂接虚拟硬盘。
+
+<a id="api-4299b583709cad2d"></a>
+
+##### ReservingDirectory（枚举值）
+
+```csharp
+ReservingDirectory = 0
+```
+
+预留或生成虚拟机配置与磁盘目录。
+
+<a id="api-036ee1a4795e1d42"></a>
+
+##### WritingConfiguration（枚举值）
+
+```csharp
+WritingConfiguration = 1
+```
+
+向 Hyper-V 提交虚拟机定义并写入基础配置。
 
 <a id="api-e8c98224169e2c6d"></a>
 
@@ -9018,6 +9607,7 @@ Succeeded = 0
 | [` public string Manu { get; set; } `](#api-8bfcd446d3c01f0a) | GPU 芯片商名称，用于厂商分类。 |
 | [` public ulong? MemoryBytes { get; set; } `](#api-fff875313738c476) | 匹配到的宿主 GPU 专用显存容量，单位为字节；null 表示未知，0 是有效容量。 |
 | [` public string Name { get; set; } `](#api-9b4932329b8bfff9) | 宿主 GPU 型号的显示名称。 |
+| [` public ulong? SharedSystemMemoryBytes { get; set; } `](#api-82f5f7edeaa309e1) | 匹配到的宿主 GPU 共享系统显存上限，单位为字节；null 表示未知。 |
 | [` public string Vendor { get; set; } `](#api-ea475ce24867a673) | 板卡制造商的显示名称。 |
 
 #### 详细说明
@@ -9107,6 +9697,16 @@ public string Name { get; set; }
 ```
 
 宿主 GPU 型号的显示名称。
+
+<a id="api-82f5f7edeaa309e1"></a>
+
+##### 共享显存上限（属性）
+
+```csharp
+public ulong? SharedSystemMemoryBytes { get; set; }
+```
+
+匹配到的宿主 GPU 共享系统显存上限，单位为字节；null 表示未知。
 
 <a id="api-ea475ce24867a673"></a>
 
@@ -14082,10 +14682,12 @@ VM 存储清单项：物理磁盘或虚拟磁盘均统一表达。 提供介质�
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public string? BasePath { get; } `](#api-85eaf605123928b9) | 沿差分链向上追溯到的根基盘路径；无法完整追溯根基盘或非差分盘时为空。 |
 | [` public int ControllerLocation { get; set; } `](#api-c2bc67d033829454) | 磁盘在控制器上的槽位编号。 |
 | [` public int ControllerNumber { get; set; } `](#api-b4ba7a82a21ca97c) | 控制器编号。 |
 | [` public string ControllerType { get; set; } `](#api-eb632a38f93b026c) | 控制器类型标识，例如 IDE 或 SCSI。 |
 | [` public string DeviceToken { get; init; } `](#api-d57671d37b442124) | VM、控制器和驱动器的身份摘要；修改介质路径时原样回传，可序列化。 |
+| [` public int? DiffDepth { get; } `](#api-e68b3b0193742343) | 差分链深度；独立磁盘或光驱为 0，一层差分盘为 1，依此类推；无法读取元数据时为空。 |
 | [` public string DiskModel { get; set; } `](#api-83ebea6f08e86fbd) | 物理磁盘型号的显示名称。 |
 | [` public int DiskNumber { get; set; } `](#api-199e7a4545566f31) | 宿主物理磁盘编号，用于物理盘来源。 |
 | [` public double DiskSizeGiB { get; set; } `](#api-3715fa6fea736708) | 物理设备的宿主磁盘容量或文件介质的文件长度，单位 GiB（1024&#179; 字节）；0 也可能表示未读到。 |
@@ -14115,6 +14717,16 @@ public partial class VmStorageAttachment
 ```
 
 #### 属性说明
+
+<a id="api-85eaf605123928b9"></a>
+
+##### 根基盘路径（属性）
+
+```csharp
+public string? BasePath { get; }
+```
+
+沿差分链向上追溯到的根基盘路径；无法完整追溯根基盘或非差分盘时为空。
 
 <a id="api-c2bc67d033829454"></a>
 
@@ -14157,6 +14769,16 @@ public string DeviceToken { get; init; }
 VM、控制器和驱动器的身份摘要；修改介质路径时原样回传，可序列化。
 
 调用约定：不包含当前介质路径，同一驱动器的路径修改仍按本次请求覆盖。不得自行构造；无法识别后端复用完全相同设备身份的重建。移除整个设备仍使用含介质配置的 SelectionToken。
+
+<a id="api-e68b3b0193742343"></a>
+
+##### 差异深度（属性）
+
+```csharp
+public int? DiffDepth { get; }
+```
+
+差分链深度；独立磁盘或光驱为 0，一层差分盘为 1，依此类推；无法读取元数据时为空。
 
 <a id="api-83ebea6f08e86fbd"></a>
 
@@ -21384,7 +22006,7 @@ public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference dis
 
 ### `HostGpuActivity` record 类
 
-与同一 PnP 设备精确关联的 GPU 引擎占用率，缺测引擎保留空值。
+与同一 PnP 设备精确关联的 GPU 引擎占用率与显存用量，缺测引擎或显存指标保留空值。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -21400,21 +22022,33 @@ public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference dis
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec) `](#api-317b1435cf70b08e) |  |
+| [` public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec, ulong? DedicatedMemoryUsedBytes = null, ulong? SharedMemoryUsedBytes = null, ulong? LocalMemoryUsedBytes = null, ulong? CommittedMemoryBytes = null) `](#api-317b1435cf70b08e) |  |
 
 **属性**
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public ulong? CommittedMemoryBytes { get; init; } `](#api-3469dd60fbb4717d) | 该物理适配器当前总提交显存字节数，缺测时为 null。 |
+| [` public ulong? DedicatedMemoryUsedBytes { get; init; } `](#api-d330653983ab4f0e) | 该物理适配器当前已占用的专用显存字节数，缺测时为 null。 |
+| [` public ulong? LocalMemoryUsedBytes { get; init; } `](#api-a4d9ec39175fe63b) | 该物理适配器本地段当前已占用显存字节数，缺测时为 null。 |
 | [` public double? Pct3D { get; init; } `](#api-9a0ba1be68fc1a58) | 最忙 3D 引擎的占用百分比，缺测时为 null。 |
 | [` public double? PctCopy { get; init; } `](#api-6b3c64d3e5efc20e) | 最忙复制引擎的占用百分比，缺测时为 null。 |
 | [` public double? PctDec { get; init; } `](#api-16fb0f392e87624a) | 最忙视频解码引擎的占用百分比，缺测时为 null。 |
 | [` public double? PctEnc { get; init; } `](#api-c6c4cf9b15613b87) | 最忙视频编码引擎的占用百分比，缺测时为 null。 |
+| [` public ulong? SharedMemoryUsedBytes { get; init; } `](#api-270f6f88a4fdfbcc) | 该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。 |
 
 #### 详细说明
 
 ```csharp
-public sealed record HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec)
+public sealed record HostGpuActivity(
+    double? Pct3D,
+    double? PctCopy,
+    double? PctEnc,
+    double? PctDec,
+    ulong? DedicatedMemoryUsedBytes = null,
+    ulong? SharedMemoryUsedBytes = null,
+    ulong? LocalMemoryUsedBytes = null,
+    ulong? CommittedMemoryBytes = null)
 ```
 
 | 参数 | 说明 |
@@ -21423,6 +22057,10 @@ public sealed record HostGpuActivity(double? Pct3D, double? PctCopy, double? Pct
 | `PctCopy` | 最忙复制引擎的占用百分比，缺测时为 null。 |
 | `PctEnc` | 最忙视频编码引擎的占用百分比，缺测时为 null。 |
 | `PctDec` | 最忙视频解码引擎的占用百分比，缺测时为 null。 |
+| `DedicatedMemoryUsedBytes` | 该物理适配器当前已占用的专用显存字节数，缺测时为 null。 |
+| `SharedMemoryUsedBytes` | 该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。 |
+| `LocalMemoryUsedBytes` | 该物理适配器本地段当前已占用显存字节数，缺测时为 null。 |
+| `CommittedMemoryBytes` | 该物理适配器当前总提交显存字节数，缺测时为 null。 |
 
 #### 构造函数说明
 
@@ -21431,7 +22069,7 @@ public sealed record HostGpuActivity(double? Pct3D, double? PctCopy, double? Pct
 ##### 创建宿主 GPU 引擎活动（主构造器）
 
 ```csharp
-public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec);
+public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec, ulong? DedicatedMemoryUsedBytes = null, ulong? SharedMemoryUsedBytes = null, ulong? LocalMemoryUsedBytes = null, ulong? CommittedMemoryBytes = null);
 ```
 
 | 参数 | 说明 |
@@ -21440,8 +22078,42 @@ public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? P
 | `PctCopy` | 最忙复制引擎的占用百分比，缺测时为 null。 |
 | `PctEnc` | 最忙视频编码引擎的占用百分比，缺测时为 null。 |
 | `PctDec` | 最忙视频解码引擎的占用百分比，缺测时为 null。 |
+| `DedicatedMemoryUsedBytes` | 该物理适配器当前已占用的专用显存字节数，缺测时为 null。 |
+| `SharedMemoryUsedBytes` | 该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。 |
+| `LocalMemoryUsedBytes` | 该物理适配器本地段当前已占用显存字节数，缺测时为 null。 |
+| `CommittedMemoryBytes` | 该物理适配器当前总提交显存字节数，缺测时为 null。 |
 
 #### 属性说明
+
+<a id="api-3469dd60fbb4717d"></a>
+
+##### 总提交显存（record 属性）
+
+```csharp
+public ulong? CommittedMemoryBytes { get; init; }
+```
+
+该物理适配器当前总提交显存字节数，缺测时为 null。
+
+<a id="api-d330653983ab4f0e"></a>
+
+##### 专用显存占用（record 属性）
+
+```csharp
+public ulong? DedicatedMemoryUsedBytes { get; init; }
+```
+
+该物理适配器当前已占用的专用显存字节数，缺测时为 null。
+
+<a id="api-a4d9ec39175fe63b"></a>
+
+##### 本地显存占用（record 属性）
+
+```csharp
+public ulong? LocalMemoryUsedBytes { get; init; }
+```
+
+该物理适配器本地段当前已占用显存字节数，缺测时为 null。
 
 <a id="api-9a0ba1be68fc1a58"></a>
 
@@ -21482,6 +22154,16 @@ public double? PctEnc { get; init; }
 ```
 
 最忙视频编码引擎的占用百分比，缺测时为 null。
+
+<a id="api-270f6f88a4fdfbcc"></a>
+
+##### 共享显存占用（record 属性）
+
+```csharp
+public ulong? SharedMemoryUsedBytes { get; init; }
+```
+
+该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。
 
 <a id="api-9579b5f504d1fb87"></a>
 
@@ -21667,11 +22349,19 @@ public static (string? Minimum, string? Maximum, string? Error) ValidateDynamicM
 
 #### 成员概览
 
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public HostNetworkTelemetryService() `](#api-c3c98174d88bd78d) | 建立本机接口与虚拟交换机的独立吞吐采样器。 |
+
 **方法**
 
 | 成员 | 说明 |
 | --- | --- |
 | [` public void Dispose() `](#api-3fd02abf18eed5d0) | 等待正在读取的样本完成，释放本实例的计数器。 |
+| [` public IReadOnlyDictionary<Guid, NetworkThroughputReading> GetAdapterThroughput(IEnumerable<Guid> connectionIds) `](#api-23b07531302417e8) | 用一次接口表快照采集多个端口的收发速率。 |
+| [` public NetworkThroughputReading GetAdapterThroughput(Guid connectionId) `](#api-4446cc77c3948e97) | 读取一个稳定接口 GUID 的收发速率。 |
 | [` public NetworkThroughputReading GetAdapterThroughput(string interfaceDescription) `](#api-9c688502d354b08e) | 按接口描述读取唯一对应的适配器计数器。 |
 | [` public NetworkThroughputReading GetSwitchThroughput(string switchName) `](#api-a2e20db03779adb3) | 按交换机显示名读取唯一对应的背板计数器。 |
 | [` public void Reset() `](#api-f87e6aacc031ae84) | 等待正在读取的样本完成，释放本实例的计数器并重新建立采样基线。 |
@@ -21681,6 +22371,18 @@ public static (string? Minimum, string? Maximum, string? Error) ValidateDynamicM
 ```csharp
 public sealed class HostNetworkTelemetryService : IDisposable
 ```
+
+#### 构造函数说明
+
+<a id="api-c3c98174d88bd78d"></a>
+
+##### 建立网络吞吐采样器（构造器）
+
+```csharp
+public HostNetworkTelemetryService();
+```
+
+建立本机接口与虚拟交换机的独立吞吐采样器。
 
 #### 方法说明
 
@@ -21693,6 +22395,38 @@ public void Dispose();
 ```
 
 等待正在读取的样本完成，释放本实例的计数器。
+
+<a id="api-23b07531302417e8"></a>
+
+##### 批量读取接口吞吐（方法）
+
+```csharp
+public IReadOnlyDictionary<Guid, NetworkThroughputReading> GetAdapterThroughput(IEnumerable<Guid> connectionIds);
+```
+
+用一次接口表快照采集多个端口的收发速率。
+
+| 参数 | 说明 |
+| --- | --- |
+| `connectionIds` | 待观测接口的稳定 GUID 集合。 |
+
+返回：以请求的接口 GUID 为键的状态、观测时间和每秒收发字节数。
+
+<a id="api-4446cc77c3948e97"></a>
+
+##### 按接口 GUID 读取吞吐（方法）
+
+```csharp
+public NetworkThroughputReading GetAdapterThroughput(Guid connectionId);
+```
+
+读取一个稳定接口 GUID 的收发速率。
+
+| 参数 | 说明 |
+| --- | --- |
+| `connectionId` | 宿主接口的连接 GUID。 |
+
+返回：首次有效观测预热，离线或消失时缺测。
 
 <a id="api-9c688502d354b08e"></a>
 
@@ -23430,9 +24164,12 @@ SubmittedAwaitingRestart = 0
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public static Task<string> GetMemoryDisplaySpecAsync() `](#api-4c10fa52b7502aa3) | 读取并汇总宿主物理内存池的统一硬件规格（代际、实际运行频率与有效条数），避免混插场景展示杂乱料号。 |
 | [` public static Task<string> GetProcessorDisplayNameAsync() `](#api-f8fc20b84f1b752a) | 一次读取并格式化宿主物理处理器型号，合并同型号数量并在异构多路时分行展示。 |
 | [` public static Task<SystemInfo> GetSystemInfoAsync() `](#api-c93daf231c3d1b8f) | 一次读取系统名称与构建号、系统位数、处理器型号说明和已安装物理内存容量。 |
 | [` public static (long AvailableMiB, long TotalMiB)? TryReadHostMemoryMiB() `](#api-037129faaee332c5) | 读取宿主可用和总物理内存（MiB），采样失败时返回 null。 |
+| [` public static IReadOnlyList<HostMemoryNodeUsage> TryReadHostMemoryNodes() `](#api-4154f0b3371e32e1) | 按 NUMA 节点读取宿主可用及总物理内存（MiB）；单节点或缺少节点计数器时回退为单节点全体物理内存。 |
+| [` public static IReadOnlyDictionary<string, VmMemoryNodePlacement> TryReadVmMemoryNodePlacements() `](#api-8d652a2874a0f6b6) | 从 Hyper-V VM Vid Partition 计数器读取运行中虚拟机的首选 NUMA 节点与远端页数。 |
 
 #### 详细说明
 
@@ -23441,6 +24178,20 @@ public static class HostSystemInfoService
 ```
 
 #### 静态方法说明
+
+<a id="api-4c10fa52b7502aa3"></a>
+
+##### 内存规格摘要（方法）
+
+```csharp
+public static Task<string> GetMemoryDisplaySpecAsync();
+```
+
+功能归属：管理层面 / 宿主 / 内存。
+
+读取并汇总宿主物理内存池的统一硬件规格（代际、实际运行频率与有效条数），避免混插场景展示杂乱料号。
+
+返回：格式化后的内存规格文本（如 LPDDR5 8448 MT/s 或 DDR5 5600 MT/s (2 根)）；不可用时返回空字符串。
 
 <a id="api-f8fc20b84f1b752a"></a>
 
@@ -23485,6 +24236,124 @@ public static (long AvailableMiB, long TotalMiB)? TryReadHostMemoryMiB();
 读取宿主可用和总物理内存（MiB），采样失败时返回 null。
 
 返回：可用及总物理内存（MiB），读取失败时为 null。
+
+<a id="api-4154f0b3371e32e1"></a>
+
+##### 按 NUMA 节点查询宿主物理内存（方法）
+
+```csharp
+public static IReadOnlyList<HostMemoryNodeUsage> TryReadHostMemoryNodes();
+```
+
+功能归属：管理层面 / 宿主 / 内存。
+
+按 NUMA 节点读取宿主可用及总物理内存（MiB）；单节点或缺少节点计数器时回退为单节点全体物理内存。
+
+返回：按节点编号升序排列的 NUMA 内存列表；无法采集宿主内存时返回空列表。
+
+<a id="api-8d652a2874a0f6b6"></a>
+
+##### 查询虚拟机 NUMA 内存分布（方法）
+
+```csharp
+public static IReadOnlyDictionary<string, VmMemoryNodePlacement> TryReadVmMemoryNodePlacements();
+```
+
+功能归属：管理层面 / 宿主 / 内存。
+
+从 Hyper-V VM Vid Partition 计数器读取运行中虚拟机的首选 NUMA 节点与远端页数。
+
+返回：以虚拟机名称（区分大小写不敏感）为键的节点分布字典；跳过重名或计数器不可用项。
+
+<a id="api-32c5526b116474d6"></a>
+
+### `HostSystemInfoService.HostMemoryNodeUsage` record 类
+
+单个物理 NUMA 节点的实时可用与总物理内存容量（MiB）。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / 内存 |
+| 源文件 | ` Management/Host/System/HostSystemInfoService.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public HostMemoryNodeUsage(int NodeIndex, long AvailableMiB, long TotalMiB) `](#api-8e323c2a4c708773) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public long AvailableMiB { get; init; } `](#api-e35cd01ec6c97a38) | 该节点当前可用物理内存（MiB）。 |
+| [` public int NodeIndex { get; init; } `](#api-434f3f76570e8034) | NUMA 节点编号，从 0 开始。 |
+| [` public long TotalMiB { get; init; } `](#api-ef29259f67c7f2bf) | 该节点物理内存总容量（MiB）。 |
+
+#### 详细说明
+
+```csharp
+public sealed record HostMemoryNodeUsage(int NodeIndex, long AvailableMiB, long TotalMiB)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `NodeIndex` | NUMA 节点编号，从 0 开始。 |
+| `AvailableMiB` | 该节点当前可用物理内存（MiB）。 |
+| `TotalMiB` | 该节点物理内存总容量（MiB）。 |
+
+#### 构造函数说明
+
+<a id="api-8e323c2a4c708773"></a>
+
+##### 创建宿主 NUMA 节点内存对象（主构造器）
+
+```csharp
+public HostMemoryNodeUsage(int NodeIndex, long AvailableMiB, long TotalMiB);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `NodeIndex` | NUMA 节点编号，从 0 开始。 |
+| `AvailableMiB` | 该节点当前可用物理内存（MiB）。 |
+| `TotalMiB` | 该节点物理内存总容量（MiB）。 |
+
+#### 属性说明
+
+<a id="api-e35cd01ec6c97a38"></a>
+
+##### 节点可用内存（record 属性）
+
+```csharp
+public long AvailableMiB { get; init; }
+```
+
+该节点当前可用物理内存（MiB）。
+
+<a id="api-434f3f76570e8034"></a>
+
+##### NUMA 节点编号（record 属性）
+
+```csharp
+public int NodeIndex { get; init; }
+```
+
+NUMA 节点编号，从 0 开始。
+
+<a id="api-ef29259f67c7f2bf"></a>
+
+##### 节点总物理内存（record 属性）
+
+```csharp
+public long TotalMiB { get; init; }
+```
+
+该节点物理内存总容量（MiB）。
 
 <a id="api-0f0119c09ea17f4b"></a>
 
@@ -23602,6 +24471,96 @@ public string OSArchitecture { get; init; }
 功能归属：管理层面 / 宿主 / 基本信息。
 
 操作系统的位数文本，例如 64 位。处理器指令集见 HostProcessorPlatformService.GetArchitecture。
+
+<a id="api-edc64c8331faec15"></a>
+
+### `HostSystemInfoService.VmMemoryNodePlacement` record 类
+
+运行中虚拟机的首选 NUMA 节点与远端跨节点分配页快照。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / 内存 |
+| 源文件 | ` Management/Host/System/HostSystemInfoService.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public VmMemoryNodePlacement(int PreferredNodeIndex, long PhysicalPagesAllocated, long RemotePhysicalPages) `](#api-67bad6801dfc27ba) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public long PhysicalPagesAllocated { get; init; } `](#api-6ef19a241b71c473) | 虚拟机当前已分配物理内存页数（每页通常为 4 KiB）。 |
+| [` public int PreferredNodeIndex { get; init; } `](#api-e0d7a02e290f81b2) | 虚拟机首选本地物理 NUMA 节点编号。 |
+| [` public long RemotePhysicalPages { get; init; } `](#api-7c2c180bcccbacad) | 分配在非首选 NUMA 节点上的跨节点物理内存页数。 |
+
+#### 详细说明
+
+```csharp
+public sealed record VmMemoryNodePlacement(int PreferredNodeIndex, long PhysicalPagesAllocated, long RemotePhysicalPages)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `PreferredNodeIndex` | 虚拟机首选本地物理 NUMA 节点编号。 |
+| `PhysicalPagesAllocated` | 虚拟机当前已分配物理内存页数（每页通常为 4 KiB）。 |
+| `RemotePhysicalPages` | 分配在非首选 NUMA 节点上的跨节点物理内存页数。 |
+
+#### 构造函数说明
+
+<a id="api-67bad6801dfc27ba"></a>
+
+##### 创建虚拟机 NUMA 内存分布对象（主构造器）
+
+```csharp
+public VmMemoryNodePlacement(int PreferredNodeIndex, long PhysicalPagesAllocated, long RemotePhysicalPages);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `PreferredNodeIndex` | 虚拟机首选本地物理 NUMA 节点编号。 |
+| `PhysicalPagesAllocated` | 虚拟机当前已分配物理内存页数（每页通常为 4 KiB）。 |
+| `RemotePhysicalPages` | 分配在非首选 NUMA 节点上的跨节点物理内存页数。 |
+
+#### 属性说明
+
+<a id="api-6ef19a241b71c473"></a>
+
+##### 已分配物理页数（record 属性）
+
+```csharp
+public long PhysicalPagesAllocated { get; init; }
+```
+
+虚拟机当前已分配物理内存页数（每页通常为 4 KiB）。
+
+<a id="api-e0d7a02e290f81b2"></a>
+
+##### 首选 NUMA 节点编号（record 属性）
+
+```csharp
+public int PreferredNodeIndex { get; init; }
+```
+
+虚拟机首选本地物理 NUMA 节点编号。
+
+<a id="api-7c2c180bcccbacad"></a>
+
+##### 跨节点物理页数（record 属性）
+
+```csharp
+public long RemotePhysicalPages { get; init; }
+```
+
+分配在非首选 NUMA 节点上的跨节点物理内存页数。
 
 <a id="api-4d32cc978f36178b"></a>
 
@@ -24962,7 +25921,7 @@ Unknown = 3
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 宿主 / 网络 |
-| 源文件 | ` Management/Host/Network/HyperVSwitchService.Operations.cs ` |
+| 源文件 | ` Management/Host/Network/HyperVSwitchService.Interfaces.cs ` |
 
 #### 成员概览
 
@@ -24976,7 +25935,7 @@ Unknown = 3
 | [` public static Task<List<SwitchUpstreamAdapter>> GetAllUpstreamAdaptersAsync() `](#api-91207784aaf1e10f) | 获取全部可用于虚拟交换机上游的活跃连接适配器（包含物理以太网/Wi-Fi/蜂窝移动及 L3 虚拟隧道适配器）。 |
 | [` public static async Task<List<SwitchUpstreamAdapter>> GetBridgeableAdaptersAsync() `](#api-0bbb050d21026f1b) | 筛选已找到 Hyper-V 外部端口的宿主物理网卡。 |
 | [` public static async Task<List<SwitchEndpointInfo>> GetFullSwitchNetworkStateAsync(string switchName) `](#api-e555b97da5c034ee) | 读取接入指定交换机的宿主和虚拟机网卡。 |
-| [` public static Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync() `](#api-42c59a83cabc1075) | 读取交换机、连接模式和可用物理上游网卡视图。 |
+| [` public static async Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync() `](#api-42c59a83cabc1075) | 读取交换机的二层绑定、宿主管理口、物理接口和活跃的三层隧道。 |
 | [` public static Task UpdateSwitchConfigurationAsync(Guid switchId, SwitchMode mode, SwitchUpstreamAdapter? upstream, bool allowManagementOS) `](#api-a7b99da342b381d5) | 按稳定 GUID 修改交换机端口和 ICS 共享；在宿主网络锁内重新校验配置。 |
 | [` public static Task UpdateSwitchConfigurationAsync(string switchName, SwitchMode mode, SwitchUpstreamAdapter? upstream, bool allowManagementOS) `](#api-e456b7c7d3550d57) | 按唯一名称解析交换机身份，再切换连接模式。 |
 
@@ -25008,7 +25967,7 @@ public static Task CreateSwitchAsync(string name, SwitchMode mode, SwitchUpstrea
 | `mode` | 目标连接模式：桥接、ICS NAT 或隔离。 |
 | `upstream` | 桥接/NAT 使用的当前上游网卡身份；隔离模式可为 null。 |
 
-调用约定：在宿主网络锁内重新读取配置。新建时三种模式均保留宿主连接；NAT 使用 ICS，可能替换既有共享并改变私有侧 IPv4/DNS。明确失败才恢复共享并删除本次新交换机；结果未知时保留现场。CoreOperationException.Result 保留错误类别，Steps 的 ResourceId 提供失败时已确认的新交换机 GUID；成功调用不返回该 GUID，需重新查询。
+调用约定：在宿主网络锁内重新读取配置。新建隔离模式为 Private，桥接与 NAT 模式保留宿主连接；NAT 使用 ICS，可能替换既有共享并改变私有侧 IPv4/DNS。明确失败才恢复共享并删除本次新交换机；结果未知时保留现场。CoreOperationException.Result 保留错误类别，Steps 的 ResourceId 提供失败时已确认的新交换机 GUID；成功调用不返回该 GUID，需重新查询。
 
 <a id="api-531ce12c38ad235d"></a>
 
@@ -25092,21 +26051,21 @@ public static async Task<List<SwitchEndpointInfo>> GetFullSwitchNetworkStateAsyn
 
 返回：已读取的端点列表；部分查询错误会被省略或转为空列表。
 
-调用约定：每个端点返回显示名称、MAC 和一个择优 IPv4 地址。
+调用约定：每个端点返回稳定身份、实际接通状态、MAC 与地址列表。
 
 <a id="api-42c59a83cabc1075"></a>
 
 ##### 虚拟交换机与上游网卡（方法）
 
 ```csharp
-public static Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync();
+public static async Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync();
 ```
 
 功能归属：管理层面 / 宿主 / 网络。
 
-读取交换机、连接模式和可用物理上游网卡视图。
+读取交换机的二层绑定、宿主管理口、物理接口和活跃的三层隧道。
 
-返回：交换机和物理网卡列表；网卡等读取失败可抛出异常，交换机主查询失败当前返回空交换机列表，不能与确实没有交换机区分。逐交换机识别问题见 StateError。
+返回：交换机及上游接口清单。宿主接口或交换机清单读取失败时抛出异常。逐交换机识别问题见 StateError。
 
 <a id="api-a7b99da342b381d5"></a>
 
@@ -28088,7 +29047,7 @@ public static readonly VmQueryField<bool> NumLock;
 | 命名空间 | ` ExHyperV.Services ` |
 | 程序集 | `ExHyperV.Core.dll` |
 | 功能归属 | 管理层面 / 虚拟机 / 引导 |
-| 源文件 | ` Management/VirtualMachines/Boot/VmBootService.Rules.cs ` |
+| 源文件 | ` Management/VirtualMachines/Boot/VmBootService.Installation.cs ` |
 
 #### 成员概览
 
@@ -29408,7 +30367,7 @@ public static Task<ApiResponse> SetLockOnDisconnectAsync(Guid vmId, bool enabled
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p) `](#api-12395abb8ac46080) | 根据一份配置创建并注册一台虚拟机，返回实际 GUID 和名称。 |
+| [` public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p, IProgress<VmCreationProgress>? progress = null) `](#api-4fb4ed6b37b50261) | 根据一份配置创建并注册一台虚拟机，返回实际 GUID 和名称。 |
 | [` public static string? GetCreationError(VmCreationParameters p) `](#api-40bec9581168d915) | 校验一台虚拟机的名称、代数、内存、磁盘和部分隔离选项，不创建资源。 |
 | [` public static async Task<ApiResponse<VmCreationOptions>> GetCreationOptionsAsync() `](#api-cdefab5cc16adfad) | 并行读取创建所需的宿主能力；不代选配置版本、交换机或创建参数。 |
 | [` public static async Task<ApiResponse<VmHostDefaultPaths>> GetHostDefaultPathsAsync() `](#api-8a3eeeadb1c92070) | 读取 Hyper-V 宿主的默认配置目录和虚拟硬盘目录。 |
@@ -29442,12 +30401,12 @@ public static bool SupportsGeneration1 { get; }
 
 #### 静态方法说明
 
-<a id="api-12395abb8ac46080"></a>
+<a id="api-4fb4ed6b37b50261"></a>
 
 ##### 创建虚拟机（方法）
 
 ```csharp
-public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p);
+public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationParameters p, IProgress<VmCreationProgress>? progress = null);
 ```
 
 根据一份配置创建并注册一台虚拟机，返回实际 GUID 和名称。
@@ -29461,6 +30420,7 @@ public static async Task<VmCreationResult> CreateVirtualMachineAsync(VmCreationP
 | 参数 | 说明 |
 | --- | --- |
 | `p` | 虚拟机创建参数；新磁盘目录留空时沿用虚拟机目录。 |
+| `progress` | 可选创建阶段进度接收器，为 null 时不报告中间进度。 |
 
 返回：GUID、实际名称和注册状态；失败时返回原始错误、清理错误及保留路径。
 
@@ -31854,6 +32814,7 @@ GPU 分区的独立可查询字段；可以任意选择其中一项，不要求�
 | [` public static readonly VmQueryField<string> Manu `](#api-3c665de5fd0cb2da) | GPU 芯片商：关联宿主 GPU 的芯片制造商名称。 |
 | [` public static readonly VmQueryField<ulong> MemoryBytes `](#api-b5f1b36203de8525) | 宿主专用显存容量：关联宿主 GPU 的 DXGI 专用显存容量，单位为字节。 |
 | [` public static readonly VmQueryField<string> Name `](#api-00de41d78f54b325) | GPU 名称：当前 GPU 分区关联的宿主 GPU 显示名称。 |
+| [` public static readonly VmQueryField<ulong> SharedSystemMemoryBytes `](#api-45e3c3d92daa86fd) | 宿主共享显存上限：关联宿主 GPU 的 DXGI 共享系统显存上限，单位为字节。 |
 | [` public static readonly VmQueryField<string> Vendor `](#api-8220467136b4cd66) | GPU 板卡商：关联宿主 GPU 的板卡厂商名称。 |
 
 #### 详细说明
@@ -31916,6 +32877,18 @@ public static readonly VmQueryField<string> Name;
 
 当前 GPU 分区关联的宿主 GPU 显示名称。
 
+<a id="api-45e3c3d92daa86fd"></a>
+
+##### 宿主共享显存上限（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> SharedSystemMemoryBytes;
+```
+
+当前 GPU 分区所关联宿主 GPU 的共享系统显存上限；未取得时为 Unavailable。
+
+**取值说明：** 单位为字节；`1073741824` 表示 1 GiB。
+
 <a id="api-8220467136b4cd66"></a>
 
 ##### GPU 板卡商（字段）
@@ -31946,11 +32919,23 @@ GPU 性能的独立可查询字段；可以任意选择其中一项，不要求�
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public static readonly VmQueryField<ulong> AdapterCommittedMemoryBytes `](#api-751e05d851333526) | 单卡 GPU 总提交显存：虚拟机进程在该已分配 GPU 上的总提交显存，单位为字节。 |
+| [` public static readonly VmQueryField<ulong> AdapterDedicatedMemoryUsedBytes `](#api-5415e557e58b4168) | 单卡 GPU 专用显存占用：虚拟机进程在该已分配 GPU 上的专用显存占用，单位为字节。 |
+| [` public static readonly VmQueryField<double> AdapterGpu3d `](#api-34d87afabce13034) | 单卡 GPU 三维引擎使用率：该已分配 GPU 适配器上 3D 引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<double> AdapterGpuCopy `](#api-55efa7cc991c9e9c) | 单卡 GPU 复制引擎使用率：该已分配 GPU 适配器上复制引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<double> AdapterGpuDecode `](#api-0c1533b56ee93984) | 单卡 GPU 解码引擎使用率：该已分配 GPU 适配器上视频解码引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<double> AdapterGpuEncode `](#api-adc865b075188cb4) | 单卡 GPU 编码引擎使用率：该已分配 GPU 适配器上视频编码引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<ulong> AdapterLocalMemoryUsedBytes `](#api-2b4c32ae0adf2489) | 单卡 GPU 本地显存占用：虚拟机进程在该已分配 GPU 上的本地显存占用，单位为字节。 |
+| [` public static readonly VmQueryField<ulong> AdapterSharedMemoryUsedBytes `](#api-9103fc4a766cd44a) | 单卡 GPU 共享显存占用：虚拟机进程在该已分配 GPU 上的共享显存占用，单位为字节。 |
+| [` public static readonly VmQueryField<ulong> CommittedMemoryBytes `](#api-82481b9b99764f98) | GPU 总提交显存：虚拟机进程在宿主上的 GPU 总提交显存，单位为字节。 |
+| [` public static readonly VmQueryField<ulong> DedicatedMemoryUsedBytes `](#api-de0691fcb2d58e12) | GPU 专用显存占用：虚拟机进程在宿主上的 GPU 专用显存占用，单位为字节。 |
 | [` public static readonly VmQueryField<double> Gpu3d `](#api-9c4117780634e25c) | GPU 三维引擎使用率：虚拟机 GPU 三维引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> GpuCopy `](#api-96f2c2efce683a3c) | GPU 复制引擎使用率：虚拟机 GPU 复制引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> GpuDecode `](#api-5ec2720e23b59885) | GPU 解码引擎使用率：虚拟机 GPU 视频解码引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> GpuEncode `](#api-d084df9e88b6802d) | GPU 编码引擎使用率：虚拟机 GPU 视频编码引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<bool> HasGpuEngineInstance `](#api-a7eaefe104d7e211) | 本次是否枚举到归属于虚拟机进程的 GPU 引擎计数器实例。 |
+| [` public static readonly VmQueryField<ulong> LocalMemoryUsedBytes `](#api-407adbd53c1b13cb) | GPU 本地显存占用：虚拟机进程在宿主上的本地显存占用，单位为字节。 |
+| [` public static readonly VmQueryField<ulong> SharedMemoryUsedBytes `](#api-51348443e0acc683) | GPU 共享显存占用：虚拟机进程在宿主上的 GPU 共享系统显存占用，单位为字节。 |
 
 #### 详细说明
 
@@ -31959,6 +32944,130 @@ public static class VmGpuPerformanceFields
 ```
 
 #### 字段与常量说明
+
+<a id="api-751e05d851333526"></a>
+
+##### 单卡 GPU 总提交显存（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> AdapterCommittedMemoryBytes;
+```
+
+按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Total Committed 字节数。
+
+**单位与格式：** B
+
+<a id="api-5415e557e58b4168"></a>
+
+##### 单卡 GPU 专用显存占用（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> AdapterDedicatedMemoryUsedBytes;
+```
+
+按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Dedicated Usage 占用字节数。
+
+**单位与格式：** B
+
+<a id="api-34d87afabce13034"></a>
+
+##### 单卡 GPU 三维引擎使用率（字段）
+
+```csharp
+public static readonly VmQueryField<double> AdapterGpu3d;
+```
+
+按适配器 LUID 归属到当前 GPU 分区条目的 3D 引擎合计使用率，多引擎并行时可超过 100%。
+
+**单位与格式：** %
+
+<a id="api-55efa7cc991c9e9c"></a>
+
+##### 单卡 GPU 复制引擎使用率（字段）
+
+```csharp
+public static readonly VmQueryField<double> AdapterGpuCopy;
+```
+
+按适配器 LUID 归属到当前 GPU 分区条目的复制引擎合计使用率。
+
+**单位与格式：** %
+
+<a id="api-0c1533b56ee93984"></a>
+
+##### 单卡 GPU 解码引擎使用率（字段）
+
+```csharp
+public static readonly VmQueryField<double> AdapterGpuDecode;
+```
+
+按适配器 LUID 归属到当前 GPU 分区条目的视频解码引擎合计使用率。
+
+**单位与格式：** %
+
+<a id="api-adc865b075188cb4"></a>
+
+##### 单卡 GPU 编码引擎使用率（字段）
+
+```csharp
+public static readonly VmQueryField<double> AdapterGpuEncode;
+```
+
+按适配器 LUID 归属到当前 GPU 分区条目的视频编码引擎合计使用率。
+
+**单位与格式：** %
+
+<a id="api-2b4c32ae0adf2489"></a>
+
+##### 单卡 GPU 本地显存占用（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> AdapterLocalMemoryUsedBytes;
+```
+
+按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Local Usage 占用字节数。
+
+**单位与格式：** B
+
+<a id="api-9103fc4a766cd44a"></a>
+
+##### 单卡 GPU 共享显存占用（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> AdapterSharedMemoryUsedBytes;
+```
+
+按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Shared Usage 占用字节数。
+
+**单位与格式：** B
+
+<a id="api-82481b9b99764f98"></a>
+
+##### GPU 总提交显存（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> CommittedMemoryBytes;
+```
+
+虚拟机关联工作进程在宿主 GPU Process Memory Total Committed 中的当前提交字节数。
+
+**单位与格式：** B
+
+**取值说明：** 单位为字节，例如 `1073741824` 表示 1 GiB，`0` 表示当前无已提交显存。
+
+<a id="api-de0691fcb2d58e12"></a>
+
+##### GPU 专用显存占用（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> DedicatedMemoryUsedBytes;
+```
+
+虚拟机关联工作进程在宿主 GPU Process Memory Dedicated Usage 中的当前占用字节数，UMA 核显通常为 0。
+
+**单位与格式：** B
+
+**取值说明：** 单位为字节，例如 `1073741824` 表示 1 GiB，`0` 表示当前无对应显存占用。
 
 <a id="api-9c4117780634e25c"></a>
 
@@ -32024,9 +33133,37 @@ public static readonly VmQueryField<double> GpuEncode;
 public static readonly VmQueryField<bool> HasGpuEngineInstance;
 ```
 
-存在匹配的引擎实例即为 true，即使使用率为 0%；不证明来宾驱动已安装、正常工作或正在执行 GPU 负载。
+存在匹配的引擎实例即为 true，即使使用率为 0%，不证明来宾驱动已安装、正常工作或正在执行 GPU 负载。
 
-**取值说明：** `true`：找到匹配的 GPU 引擎实例；`false`：未找到。
+**取值说明：** `true` 表示找到匹配的 GPU 引擎实例，`false` 表示未找到。
+
+<a id="api-407adbd53c1b13cb"></a>
+
+##### GPU 本地显存占用（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> LocalMemoryUsedBytes;
+```
+
+虚拟机关联工作进程在宿主 GPU Process Memory Local Usage 中的当前占用字节数，在 UMA 核显上反映内核为 GPU 预留或提交的本地段占用。
+
+**单位与格式：** B
+
+**取值说明：** 单位为字节，例如 `1073741824` 表示 1 GiB，`0` 表示当前无对应显存占用。
+
+<a id="api-51348443e0acc683"></a>
+
+##### GPU 共享显存占用（字段）
+
+```csharp
+public static readonly VmQueryField<ulong> SharedMemoryUsedBytes;
+```
+
+虚拟机关联工作进程在宿主 GPU Process Memory Shared Usage 中的当前占用字节数。
+
+**单位与格式：** B
+
+**取值说明：** 单位为字节，例如 `1073741824` 表示 1 GiB，`0` 表示当前无对应显存占用。
 
 <a id="api-f4ea588e1d3931d7"></a>
 
@@ -34365,6 +35502,7 @@ public ValueTask DisposeAsync();
 | 成员 | 说明 |
 | --- | --- |
 | [` public static async Task<ApiResponse> SendCtrlAltDelAsync(Guid vmId) `](#api-4f4575475f490453) | 向指定虚拟机发送 Ctrl+Alt+Del 组合键。 |
+| [` public static Task<ApiResponse> SendKeyAsync(Guid vmId, uint virtualKeyCode) `](#api-3ea189eba96f7d1d) | 通过 Hyper-V 合成键盘发送一次完整按键。 |
 
 #### 详细说明
 
@@ -34393,6 +35531,23 @@ public static async Task<ApiResponse> SendCtrlAltDelAsync(Guid vmId);
 返回：按键请求的执行结果，失败时包含 Hyper-V 返回的原因。
 
 调用约定：通过 Hyper-V 直接发送按键，无需 RDP 连接或窗口焦点。
+
+<a id="api-3ea189eba96f7d1d"></a>
+
+##### 发送一次虚拟按键（方法）
+
+```csharp
+public static Task<ApiResponse> SendKeyAsync(Guid vmId, uint virtualKeyCode);
+```
+
+通过 Hyper-V 合成键盘发送一次完整按键。
+
+| 参数 | 说明 |
+| --- | --- |
+| `vmId` | 目标虚拟机的稳定 GUID。 |
+| `virtualKeyCode` | Windows 虚拟键码，空格为 0x20。 |
+
+返回：单次按键请求的执行结果。
 
 <a id="api-b63adbe1d39ffbae"></a>
 
@@ -40883,17 +42038,22 @@ public async Task UpdateNetworkPerformanceAsync(IEnumerable<VmInstance> vms);
 | 成员 | 说明 |
 | --- | --- |
 | [` public PerformanceSampleInfo? EnginePresenceSample { get; set; } `](#api-39d52b00a8ab05a4) | 本次 GPU 引擎实例检测结果是否有效。 |
+| [` public PerformanceSampleInfo? MemorySample { get; set; } `](#api-c5d89fd439bd2db1) | 本次 GPU 显存占用的采样状态。 |
 | [` public PerformanceSampleInfo? Sample { get; set; } `](#api-9dd0e5f4e0aad5c1) | 本次引擎使用率的采样状态。 |
 
 **字段与常量**
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public ulong CommittedMemoryBytes `](#api-2bbd751d73332927) | GPU 总提交显存，单位为字节。 |
+| [` public ulong DedicatedMemoryUsedBytes `](#api-249546c6df870380) | GPU 专用显存占用，单位为字节。 |
 | [` public double Gpu3d `](#api-23bafb99fd7fce1e) | 3D 引擎占用百分比。 |
 | [` public double GpuCopy `](#api-2a3de2a5b7541246) | 复制引擎占用百分比。 |
 | [` public double GpuDecode `](#api-6754836ac03e983d) | 视频解码引擎占用百分比。 |
 | [` public double GpuEncode `](#api-162e02563b773931) | 视频编码引擎占用百分比。 |
-| [` public bool HasGpuEngineInstance `](#api-3692b9ff08c42f9d) | 本次是否检测到该虚拟机进程的 GPU 引擎实例；使用率为零也可为 true，不证明来宾驱动状态或正在执行负载。 |
+| [` public bool HasGpuEngineInstance `](#api-3692b9ff08c42f9d) | 本次是否检测到该虚拟机进程的 GPU 引擎实例，使用率为零也可为 true，不证明来宾驱动状态或正在执行负载，仅 EnginePresenceSample.IsValid 时有本次结论。 |
+| [` public ulong LocalMemoryUsedBytes `](#api-bbb1eb1a11dc5dd1) | GPU 本地显存占用，单位为字节。 |
+| [` public ulong SharedMemoryUsedBytes `](#api-0019469eb4e9d516) | GPU 共享显存占用，单位为字节。 |
 
 #### 详细说明
 
@@ -40915,6 +42075,16 @@ public PerformanceSampleInfo? EnginePresenceSample { get; set; }
 
 本次 GPU 引擎实例检测结果是否有效。
 
+<a id="api-c5d89fd439bd2db1"></a>
+
+##### GPU 显存采样状态（属性）
+
+```csharp
+public PerformanceSampleInfo? MemorySample { get; set; }
+```
+
+本次 GPU 显存占用的采样状态。
+
 <a id="api-9dd0e5f4e0aad5c1"></a>
 
 ##### 采样状态（属性）
@@ -40926,6 +42096,26 @@ public PerformanceSampleInfo? Sample { get; set; }
 本次引擎使用率的采样状态。
 
 #### 字段与常量说明
+
+<a id="api-2bbd751d73332927"></a>
+
+##### GPU 总提交显存（字段）
+
+```csharp
+public ulong CommittedMemoryBytes;
+```
+
+GPU 总提交显存，单位为字节。
+
+<a id="api-249546c6df870380"></a>
+
+##### GPU 专用显存占用（字段）
+
+```csharp
+public ulong DedicatedMemoryUsedBytes;
+```
+
+GPU 专用显存占用，单位为字节。
 
 <a id="api-23bafb99fd7fce1e"></a>
 
@@ -40975,7 +42165,27 @@ public double GpuEncode;
 public bool HasGpuEngineInstance;
 ```
 
-本次是否检测到该虚拟机进程的 GPU 引擎实例；使用率为零也可为 true，不证明来宾驱动状态或正在执行负载。仅 EnginePresenceSample.IsValid 时有本次结论。
+本次是否检测到该虚拟机进程的 GPU 引擎实例，使用率为零也可为 true，不证明来宾驱动状态或正在执行负载，仅 EnginePresenceSample.IsValid 时有本次结论。
+
+<a id="api-bbb1eb1a11dc5dd1"></a>
+
+##### GPU 本地显存占用（字段）
+
+```csharp
+public ulong LocalMemoryUsedBytes;
+```
+
+GPU 本地显存占用，单位为字节。
+
+<a id="api-0019469eb4e9d516"></a>
+
+##### GPU 共享显存占用（字段）
+
+```csharp
+public ulong SharedMemoryUsedBytes;
+```
+
+GPU 共享显存占用，单位为字节。
 
 <a id="api-71bb74d4d3230055"></a>
 
@@ -43073,10 +44283,12 @@ public string VhdType { get; init; } = "Dynamic";
 | 成员 | 说明 |
 | --- | --- |
 | [` public static readonly VmQueryField<string> AttachmentId `](#api-d0730c38c1a22ea6) | 挂接身份：存储挂接槽位的标识，用于关联本次查询中的设备记录。 |
+| [` public static readonly VmQueryField<string> BasePath `](#api-23508315d3a02fb5) | 根基盘路径：沿直接父盘逐层向上追溯得到的最底层独立磁盘路径。 |
 | [` public static readonly VmQueryField<long> CapacityBytes `](#api-4b1182beb09d2a44) | 磁盘虚拟容量：磁盘向来宾提供的容量，单位为字节；物理直通盘返回对应宿主磁盘容量。 |
 | [` public static readonly VmQueryField<int> ControllerLocation `](#api-ae813c2650489917) | 控制器槽位：设备在所属控制器上的槽位编号，从 0 开始。 |
 | [` public static readonly VmQueryField<int> ControllerNumber `](#api-6dec1c0b93401211) | 控制器编号：同类存储控制器中的编号，从 0 开始。 |
 | [` public static readonly VmQueryField<string> ControllerType `](#api-a9cb687d9fa61d81) | 控制器类型：挂接槽位所属的控制器类型，例如 IDE 或 SCSI。 |
+| [` public static readonly VmQueryField<int> DiffDepth `](#api-4c9e3037139f3b6d) | 差异深度：从当前差异盘向上追溯到基盘的层级数，独立磁盘为 0，首层差分盘为 1。 |
 | [` public static readonly VmQueryField<string> DiskModel `](#api-d9e0b68e39f5d623) | 宿主磁盘型号：物理直通盘对应的宿主磁盘型号。 |
 | [` public static readonly VmQueryField<int> DiskNumber `](#api-ef04025f80055eb9) | 宿主物理磁盘编号：物理直通盘对应的宿主磁盘编号。 |
 | [` public static readonly VmQueryField<string> DiskType `](#api-718dccc22f411245) | 挂接来源类型：槽位的介质来源类型：虚拟磁盘、物理磁盘或空槽位。 |
@@ -43084,6 +44296,7 @@ public string VhdType { get; init; } = "Dynamic";
 | [` public static readonly VmQueryField<long> ErrorCount `](#api-4c186ae3b5f54c19) | 磁盘错误计数：虚拟存储设备累计发生的 IO 错误次数。 |
 | [` public static readonly VmQueryField<long> FileSizeBytes `](#api-4be25331f6b1240c) | 磁盘文件大小：虚拟磁盘映像文件当前的长度，单位为字节。 |
 | [` public static readonly VmQueryField<bool> IsPassthroughStale `](#api-0b703edfa9822c90) | 物理磁盘挂接失效：当前物理磁盘挂接目标是否已从 Hyper-V 物理磁盘清单中消失。 |
+| [` public static readonly VmQueryField<string> ParentPath `](#api-2836704dbea36508) | 父盘路径：差分虚拟磁盘记录的直接上级父盘文件完整路径。 |
 | [` public static readonly VmQueryField<string> Path `](#api-deb0ab5b07658929) | 挂接目标路径：槽位当前挂接的映像文件路径或宿主设备引用。 |
 | [` public static readonly VmQueryField<string> PnpDeviceId `](#api-a620c20cce4cdaff) | 宿主磁盘设备身份：物理直通盘对应的宿主 PnP 设备标识。 |
 | [` public static readonly VmQueryField<long> QueueLength `](#api-fcca8426c35e7e82) | 磁盘队列深度：当前虚拟存储设备的平均 IO 队列长度。 |
@@ -43111,6 +44324,20 @@ public static readonly VmQueryField<string> AttachmentId;
 ```
 
 存储挂接槽位的标识，用于关联本次查询中的设备记录。
+
+<a id="api-23508315d3a02fb5"></a>
+
+##### 根基盘路径（字段）
+
+```csharp
+public static readonly VmQueryField<string> BasePath;
+```
+
+沿差分盘父链逐级追溯到终点后得到的根基盘完整路径。
+
+**适用条件：** 仅适用于类型为 Differencing 且父链完整可读的虚拟磁盘。
+
+**缺测与错误：** 非差分磁盘返回 NotApplicable，父链断裂或存在文件不可读时返回 Unavailable。
 
 <a id="api-4b1182beb09d2a44"></a>
 
@@ -43161,6 +44388,22 @@ public static readonly VmQueryField<string> ControllerType;
 挂接槽位所属的控制器类型。
 
 **取值说明：** `IDE` 或 `SCSI`。
+
+<a id="api-4c9e3037139f3b6d"></a>
+
+##### 差异深度（字段）
+
+```csharp
+public static readonly VmQueryField<int> DiffDepth;
+```
+
+虚拟磁盘在差分继承链中所处的层级深度。
+
+**取值说明：** 非负整数，0 表示独立固定或动态磁盘，1 及以上表示差分盘深度。
+
+**适用条件：** 适用于虚拟磁盘文件。
+
+**缺测与错误：** 光驱与物理磁盘返回 NotApplicable，磁盘缺失或元数据无法读取时返回 Unavailable。
 
 <a id="api-d9e0b68e39f5d623"></a>
 
@@ -43253,6 +44496,20 @@ public static readonly VmQueryField<bool> IsPassthroughStale;
 **适用条件：** 适用于物理直通盘。
 
 **缺测与错误：** 无法读取宿主物理磁盘清单时返回该来源的失败状态。
+
+<a id="api-2836704dbea36508"></a>
+
+##### 父盘路径（字段）
+
+```csharp
+public static readonly VmQueryField<string> ParentPath;
+```
+
+差分虚拟磁盘直接引用的上级父盘文件路径。
+
+**适用条件：** 仅适用于类型为 Differencing 的虚拟磁盘，固定磁盘、动态磁盘与光驱不适用。
+
+**缺测与错误：** 非差分磁盘返回 NotApplicable，磁盘缺失或无法读取元数据时返回 Unavailable。
 
 <a id="api-deb0ab5b07658929"></a>
 
@@ -45187,6 +46444,736 @@ VirtualizationBasedSecurityOptOut = 1
 功能归属：管理层面 / 虚拟机 / 安全。
 
 禁止向来宾提供 VBS。
+
+<a id="api-a18b66a24f537078"></a>
+
+### `WindowsInstallEdition` 类
+
+单个可安装 Windows 映像及其对所选虚拟机的适用性。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 工具 / ISO 构建 |
+| 源文件 | ` Management/Tools/Iso/WindowsInstallationMedia.cs ` |
+
+#### 成员概览
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public string Architecture { get; } `](#api-63b0337ca3e3ef90) | 安装体系结构，使用 x86、amd64、arm64。 |
+| [` public string DisplayName { get; } `](#api-ae5ca633f54437b6) | 映像自己的显示名称。 |
+| [` public string EditionId { get; } `](#api-ce2f2f4c35864646) | Windows 版本标识，如 Professional。 |
+| [` public int Index { get; } `](#api-6b638eaf3e277cdf) | Windows Setup 使用的映像索引，从 1 开始。 |
+| [` public string InstallationType { get; } `](#api-77b6ac4c6f27e2e4) | 安装类型，如 Client、Server Core。 |
+| [` public bool IsCompatible { get; } `](#api-e19f8bd115e81931) | 宿主、虚拟机代数和安装环境是否均支持此映像。 |
+| [` public bool IsLanguageLocked { get; } `](#api-24878811e02111e6) | 单语言 SKU 或该索引最多提供一种语言，向导应锁定语言选择。 |
+| [` public bool IsServerCore { get; } `](#api-bb626438f7accefa) | 安装类型是否为无桌面体验的服务器。 |
+| [` public bool IsSingleLanguage { get; } `](#api-b229a10e6fc0ad94) | 映像是否属于单语言版本。 |
+| [` public IReadOnlyList<string> Languages { get; } `](#api-f6f7234e6def5ee7) | 此索引可选的界面语言。 |
+| [` public bool RequiresKeyWarning { get; } `](#api-2734c316b8c51f88) | 缺少已知的自动密钥策略，调用方应退回普通创建。 |
+| [` public bool RequiresPassword { get; } `](#api-c803c8a9933aeec2) | 服务器安装要求为本地管理员设置非空密码。 |
+| [` public Version Version { get; } `](#api-b08b4cfe8e613411) | WIM 元数据中的主次版本、内部版本和修订号。 |
+
+#### 详细说明
+
+```csharp
+public sealed class WindowsInstallEdition
+```
+
+#### 属性说明
+
+<a id="api-63b0337ca3e3ef90"></a>
+
+##### 映像体系结构（属性）
+
+```csharp
+public string Architecture { get; }
+```
+
+安装体系结构，使用 x86、amd64、arm64。
+
+<a id="api-ae5ca633f54437b6"></a>
+
+##### 映像显示名（属性）
+
+```csharp
+public string DisplayName { get; }
+```
+
+映像自己的显示名称。
+
+<a id="api-ce2f2f4c35864646"></a>
+
+##### 版本标识（属性）
+
+```csharp
+public string EditionId { get; }
+```
+
+Windows 版本标识，如 Professional。
+
+<a id="api-6b638eaf3e277cdf"></a>
+
+##### 映像索引（属性）
+
+```csharp
+public int Index { get; }
+```
+
+Windows Setup 使用的映像索引，从 1 开始。
+
+<a id="api-77b6ac4c6f27e2e4"></a>
+
+##### 安装类型（属性）
+
+```csharp
+public string InstallationType { get; }
+```
+
+安装类型，如 Client、Server Core。
+
+<a id="api-e19f8bd115e81931"></a>
+
+##### 当前目标兼容（属性）
+
+```csharp
+public bool IsCompatible { get; }
+```
+
+宿主、虚拟机代数和安装环境是否均支持此映像。
+
+<a id="api-24878811e02111e6"></a>
+
+##### 语言选择已锁定（属性）
+
+```csharp
+public bool IsLanguageLocked { get; }
+```
+
+单语言 SKU 或该索引最多提供一种语言，向导应锁定语言选择。
+
+<a id="api-bb626438f7accefa"></a>
+
+##### 服务器核心安装（属性）
+
+```csharp
+public bool IsServerCore { get; }
+```
+
+安装类型是否为无桌面体验的服务器。
+
+<a id="api-b229a10e6fc0ad94"></a>
+
+##### 单语言版本（属性）
+
+```csharp
+public bool IsSingleLanguage { get; }
+```
+
+映像是否属于单语言版本。
+
+<a id="api-f6f7234e6def5ee7"></a>
+
+##### 可用语言（属性）
+
+```csharp
+public IReadOnlyList<string> Languages { get; }
+```
+
+此索引可选的界面语言。
+
+<a id="api-2734c316b8c51f88"></a>
+
+##### 需要密钥提示（属性）
+
+```csharp
+public bool RequiresKeyWarning { get; }
+```
+
+缺少已知的自动密钥策略，调用方应退回普通创建。
+
+<a id="api-c803c8a9933aeec2"></a>
+
+##### 本地账户需要密码（属性）
+
+```csharp
+public bool RequiresPassword { get; }
+```
+
+服务器安装要求为本地管理员设置非空密码。
+
+<a id="api-b08b4cfe8e613411"></a>
+
+##### 系统版本（属性）
+
+```csharp
+public Version Version { get; }
+```
+
+WIM 元数据中的主次版本、内部版本和修订号。
+
+<a id="api-4f433abeb53356fe"></a>
+
+### `WindowsInstallMediaProbe` 类
+
+安装介质的只读探测结果，供创建向导选择安装索引。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 工具 / ISO 构建 |
+| 源文件 | ` Management/Tools/Iso/WindowsInstallationMedia.cs ` |
+
+#### 成员概览
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public IReadOnlyList<WindowsInstallEdition> Editions { get; } `](#api-65cb359e2f35d1fa) | 可安装映像列表，保留各索引自己的语言与兼容性。 |
+| [` public bool HasEiCfg { get; } `](#api-bf8a427246e84b40) | sources 目录包含预置的版本配置。 |
+| [` public bool HasEmbeddedAutounattend { get; } `](#api-a1563a7dcb86d733) | 根目录包含预置的应答文件。 |
+| [` public bool HasPidTxt { get; } `](#api-0f2f8701660f6b82) | sources 目录包含预置的产品密钥文件。 |
+| [` public bool IsSupported { get; } `](#api-43b9f3703627e5d1) | 介质至少含一项可用于当前宿主及代数的自动安装选项。 |
+| [` public string? UnsupportedReason { get; } `](#api-3b7e499b96072afa) | 降级原因代码，符合条件时为空。 |
+
+#### 详细说明
+
+```csharp
+public sealed class WindowsInstallMediaProbe
+```
+
+#### 属性说明
+
+<a id="api-65cb359e2f35d1fa"></a>
+
+##### 可安装映像（属性）
+
+```csharp
+public IReadOnlyList<WindowsInstallEdition> Editions { get; }
+```
+
+可安装映像列表，保留各索引自己的语言与兼容性。
+
+<a id="api-bf8a427246e84b40"></a>
+
+##### 预置版本配置（属性）
+
+```csharp
+public bool HasEiCfg { get; }
+```
+
+sources 目录包含预置的版本配置。
+
+<a id="api-a1563a7dcb86d733"></a>
+
+##### 预置应答文件（属性）
+
+```csharp
+public bool HasEmbeddedAutounattend { get; }
+```
+
+根目录包含预置的应答文件。
+
+<a id="api-0f2f8701660f6b82"></a>
+
+##### 预置密钥文件（属性）
+
+```csharp
+public bool HasPidTxt { get; }
+```
+
+sources 目录包含预置的产品密钥文件。
+
+<a id="api-43b9f3703627e5d1"></a>
+
+##### 可用于无人值守安装（属性）
+
+```csharp
+public bool IsSupported { get; }
+```
+
+介质至少含一项可用于当前宿主及代数的自动安装选项。
+
+<a id="api-3b7e499b96072afa"></a>
+
+##### 降级原因（属性）
+
+```csharp
+public string? UnsupportedReason { get; }
+```
+
+降级原因代码，符合条件时为空。
+
+<a id="api-6d20b8348ce96001"></a>
+
+### `WindowsInstallPhase` 枚举
+
+无人值守安装的可恢复阶段。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / 实例 / 创建 |
+| 源文件 | ` Management/VirtualMachines/Installation/InstallJournal.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` CleanupPending = 4 `](#api-d6f0dc465b1c5368) | 正在弹出介质或等待再次清理。 |
+| [` Completed = 5 `](#api-a414908bb938e367) | 来宾已确认，收尾已结束。 |
+| [` Exited = 6 `](#api-784d0423be6181dd) | 安装已退出，收尾已结束。 |
+| [` OutcomeUnknown = 3 `](#api-477533d0b1580f52) | 冷启动或观察结果尚未确认，可重新连接。 |
+| [` Preparing = 0 `](#api-227d6e30ef0967e5) | 正在核验磁盘、准备辅助介质及引导顺序。 |
+| [` WaitingForFirstManualLogon = 2 `](#api-48470980ffd46c0f) | 请打开控制台并使用创建的本地账户首次登录。 |
+| [` WaitingForGuest = 1 `](#api-fec5895eedc1ec2c) | 已提交冷启动，等待来宾的首次登录标记。 |
+
+#### 详细说明
+
+```csharp
+public enum WindowsInstallPhase
+```
+
+#### 枚举值说明
+
+<a id="api-d6f0dc465b1c5368"></a>
+
+##### 等待清理（枚举值）
+
+```csharp
+CleanupPending = 4
+```
+
+正在弹出介质或等待再次清理。
+
+<a id="api-a414908bb938e367"></a>
+
+##### 安装完成（枚举值）
+
+```csharp
+Completed = 5
+```
+
+来宾已确认，收尾已结束。
+
+<a id="api-784d0423be6181dd"></a>
+
+##### 安装已退出（枚举值）
+
+```csharp
+Exited = 6
+```
+
+安装已退出，收尾已结束。
+
+<a id="api-477533d0b1580f52"></a>
+
+##### 结果待核实（枚举值）
+
+```csharp
+OutcomeUnknown = 3
+```
+
+冷启动或观察结果尚未确认，可重新连接。
+
+<a id="api-227d6e30ef0967e5"></a>
+
+##### 准备安装（枚举值）
+
+```csharp
+Preparing = 0
+```
+
+正在核验磁盘、准备辅助介质及引导顺序。
+
+<a id="api-48470980ffd46c0f"></a>
+
+##### 等待首次手动登录（枚举值）
+
+```csharp
+WaitingForFirstManualLogon = 2
+```
+
+请打开控制台并使用创建的本地账户首次登录。
+
+<a id="api-fec5895eedc1ec2c"></a>
+
+##### 等待来宾就绪（枚举值）
+
+```csharp
+WaitingForGuest = 1
+```
+
+已提交冷启动，等待来宾的首次登录标记。
+
+<a id="api-5f4d98083a110739"></a>
+
+### `WindowsInstallStatus` record 类
+
+可投影到向导的安装状态，不含凭据或应答文件。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | record 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / 实例 / 创建 |
+| 源文件 | ` Management/VirtualMachines/Installation/InstallJournal.cs ` |
+
+#### 成员概览
+
+**构造函数**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public WindowsInstallStatus(Guid VmId, WindowsInstallPhase Phase, bool ColdBootStarted, bool PowerOnConfirmed, string SystemDvd, string AnswerDvd, bool AnswerIsoDeleted) `](#api-e1427d12a1c0eb48) |  |
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public string AnswerDvd { get; init; } `](#api-4941d4c72bc94a5c) | 应答盘清理状态，还可为等待关机拆槽的 EmptySlot。 |
+| [` public bool AnswerIsoDeleted { get; init; } `](#api-0e42496c9d6ec448) | 已确认清除自建辅助 ISO。 |
+| [` public bool ColdBootStarted { get; init; } `](#api-3ed63edfa3b2a03f) | 已持久记录唯一冷启动意图，包括原生提交结果未知的情况。 |
+| [` public string? Error { get; } `](#api-3e05520912d6a860) | 最近一次开机、准备或收尾步骤返回的错误说明，无错误时为 null。 |
+| [` public bool IsServerCore { get; } `](#api-9983da999a214f62) | 该会话使用无桌面体验的 Server Core 映像。 |
+| [` public WindowsInstallPhase Phase { get; init; } `](#api-1fb0d8e81182b657) | 当前阶段。 |
+| [` public bool PowerOnConfirmed { get; init; } `](#api-7ebd9914dca6208a) | 已收到冷启动成功回执。 |
+| [` public string SystemDvd { get; init; } `](#api-affe862ace8791cb) | 安装盘清理状态，Pending、Ejected、Detached、Conflict 或 Unattached。 |
+| [` public Guid VmId { get; init; } `](#api-80979de724e80bb9) | 目标虚拟机 GUID。 |
+
+#### 详细说明
+
+```csharp
+public sealed record WindowsInstallStatus(Guid VmId, WindowsInstallPhase Phase, bool ColdBootStarted,
+    bool PowerOnConfirmed, string SystemDvd, string AnswerDvd, bool AnswerIsoDeleted)
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `VmId` | 目标虚拟机 GUID。 |
+| `Phase` | 当前阶段。 |
+| `ColdBootStarted` | 已持久记录唯一冷启动意图，包括原生提交结果未知的情况。 |
+| `PowerOnConfirmed` | 已收到冷启动成功回执。 |
+| `SystemDvd` | 安装盘清理状态，Pending、Ejected、Detached、Conflict 或 Unattached。 |
+| `AnswerDvd` | 应答盘清理状态，还可为等待关机拆槽的 EmptySlot。 |
+| `AnswerIsoDeleted` | 已确认清除自建辅助 ISO。 |
+
+#### 构造函数说明
+
+<a id="api-e1427d12a1c0eb48"></a>
+
+##### 构造安装状态快照（主构造器）
+
+```csharp
+public WindowsInstallStatus(Guid VmId, WindowsInstallPhase Phase, bool ColdBootStarted, bool PowerOnConfirmed, string SystemDvd, string AnswerDvd, bool AnswerIsoDeleted);
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `VmId` | 目标虚拟机 GUID。 |
+| `Phase` | 当前阶段。 |
+| `ColdBootStarted` | 已持久记录唯一冷启动意图，包括原生提交结果未知的情况。 |
+| `PowerOnConfirmed` | 已收到冷启动成功回执。 |
+| `SystemDvd` | 安装盘清理状态，Pending、Ejected、Detached、Conflict 或 Unattached。 |
+| `AnswerDvd` | 应答盘清理状态，还可为等待关机拆槽的 EmptySlot。 |
+| `AnswerIsoDeleted` | 已确认清除自建辅助 ISO。 |
+
+#### 属性说明
+
+<a id="api-4941d4c72bc94a5c"></a>
+
+##### 应答光盘清理结果（record 属性）
+
+```csharp
+public string AnswerDvd { get; init; }
+```
+
+应答盘清理状态，还可为等待关机拆槽的 EmptySlot。
+
+<a id="api-0e42496c9d6ec448"></a>
+
+##### 已删除辅助映像（record 属性）
+
+```csharp
+public bool AnswerIsoDeleted { get; init; }
+```
+
+已确认清除自建辅助 ISO。
+
+<a id="api-3ed63edfa3b2a03f"></a>
+
+##### 已记录启动意图（record 属性）
+
+```csharp
+public bool ColdBootStarted { get; init; }
+```
+
+已持久记录唯一冷启动意图，包括原生提交结果未知的情况。
+
+<a id="api-3e05520912d6a860"></a>
+
+##### 错误说明（属性）
+
+```csharp
+public string? Error { get; }
+```
+
+最近一次开机、准备或收尾步骤返回的错误说明，无错误时为 null。
+
+<a id="api-9983da999a214f62"></a>
+
+##### 服务器核心安装（属性）
+
+```csharp
+public bool IsServerCore { get; }
+```
+
+该会话使用无桌面体验的 Server Core 映像。
+
+<a id="api-1fb0d8e81182b657"></a>
+
+##### 当前阶段（record 属性）
+
+```csharp
+public WindowsInstallPhase Phase { get; init; }
+```
+
+当前阶段。
+
+<a id="api-7ebd9914dca6208a"></a>
+
+##### 已确认开机（record 属性）
+
+```csharp
+public bool PowerOnConfirmed { get; init; }
+```
+
+已收到冷启动成功回执。
+
+<a id="api-affe862ace8791cb"></a>
+
+##### 系统光盘清理结果（record 属性）
+
+```csharp
+public string SystemDvd { get; init; }
+```
+
+安装盘清理状态，Pending、Ejected、Detached、Conflict 或 Unattached。
+
+<a id="api-80979de724e80bb9"></a>
+
+##### 虚拟机标识（record 属性）
+
+```csharp
+public Guid VmId { get; init; }
+```
+
+目标虚拟机 GUID。
+
+<a id="api-3d68168c62866f27"></a>
+
+### `WindowsInstallationMedia` 类
+
+从本地 ISO 文件读取 Windows 安装环境与可选版本。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 工具 / ISO 构建 |
+| 源文件 | ` Management/Tools/Iso/WindowsInstallationMedia.cs ` |
+
+#### 成员概览
+
+**静态方法**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public static Task<WindowsInstallMediaProbe> ProbeAsync(string isoPath, int generation, CancellationToken cancellationToken = default) `](#api-0e1f08b8cf99718e) | 在后台只读打开 ISO 并按当前宿主体系结构和目标代数评估安装资格。 |
+
+#### 详细说明
+
+```csharp
+public static class WindowsInstallationMedia
+```
+
+#### 静态方法说明
+
+<a id="api-0e1f08b8cf99718e"></a>
+
+##### 探测 Windows 安装镜像（方法）
+
+```csharp
+public static Task<WindowsInstallMediaProbe> ProbeAsync(string isoPath, int generation, CancellationToken cancellationToken = default);
+```
+
+在后台只读打开 ISO 并按当前宿主体系结构和目标代数评估安装资格。
+
+| 参数 | 说明 |
+| --- | --- |
+| `isoPath` | 本地系统安装 ISO 文件路径。 |
+| `generation` | 目标 Hyper-V 虚拟机代数，取 1 或 2。 |
+| `cancellationToken` | 取消遍历或读取。 |
+
+返回：介质资格、冲突标志与逐索引版本。无法读取或识别时返回原因代码。
+
+<a id="api-43c1a68eb75ff818"></a>
+
+### `WindowsUnattendedInstallService` 类
+
+从新建回执启动一次 Windows 安装，按虚拟机身份恢复观察并清理双光盘。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 / 实例 / 创建 |
+| 源文件 | ` Management/VirtualMachines/Installation/WindowsUnattendedInstallService.cs ` |
+
+#### 成员概览
+
+**静态方法**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public static async Task<WindowsInstallStatus> AttachOrRecoverAsync(Guid vmId) `](#api-e28f1a382af375b7) | 恢复持久状态并开始后台观察首次登录，继续已获准的清理。 |
+| [` public static Task<WindowsInstallStatus> ExitInstallAsync(Guid vmId) `](#api-b797eaa0793c4943) | 结束安装观察，按原始身份清理两张介质并恢复安全引导顺序。 |
+| [` public static WindowsInstallStatus? GetStatus(Guid vmId) `](#api-0eade2a8216d0bd9) | 读取指定虚拟机最近保存的安装状态。 |
+| [` public static bool IsValidAdministratorName(Guid vmId, string computerName, string administrator) `](#api-06e0105a4f683ca5) | 按应答文件实际使用的计算机名校验本地管理员名称。 |
+| [` public static Task<WindowsInstallStatus> RetryCleanupAsync(Guid vmId) `](#api-f45e0f63462c65e7) | 核对来宾就绪状态，并重试剩余介质、临时文件与引导清理。 |
+| [` public static async Task<WindowsInstallStatus> StartInstallAsync(VmCreationResult creation, string isoPath, int generation, int imageIndex, string language, string computerName, string administrator, string? password, bool autoLogon, bool labConfig, bool bypassNro, CancellationToken cancellationToken = default) `](#api-ad77f56658b12f59) | 重新探测已挂载的系统 ISO，核实新建空盘并提交唯一一次冷启动。 |
+
+#### 详细说明
+
+```csharp
+public static class WindowsUnattendedInstallService
+```
+
+#### 静态方法说明
+
+<a id="api-e28f1a382af375b7"></a>
+
+##### 恢复安装观察（方法）
+
+```csharp
+public static async Task<WindowsInstallStatus> AttachOrRecoverAsync(Guid vmId);
+```
+
+恢复持久状态并开始后台观察首次登录，继续已获准的清理。
+
+| 参数 | 说明 |
+| --- | --- |
+| `vmId` | 具有本地安装记录的虚拟机 GUID。 |
+
+返回：本次重连后的安装状态。
+
+<a id="api-b797eaa0793c4943"></a>
+
+##### 退出安装并清理（方法）
+
+```csharp
+public static Task<WindowsInstallStatus> ExitInstallAsync(Guid vmId);
+```
+
+结束安装观察，按原始身份清理两张介质并恢复安全引导顺序。
+
+| 参数 | 说明 |
+| --- | --- |
+| `vmId` | 用户决定退出安装的虚拟机 GUID。 |
+
+返回：退出后的状态或尚待完成的清理。
+
+<a id="api-0eade2a8216d0bd9"></a>
+
+##### 读取安装状态（方法）
+
+```csharp
+public static WindowsInstallStatus? GetStatus(Guid vmId);
+```
+
+读取指定虚拟机最近保存的安装状态。
+
+| 参数 | 说明 |
+| --- | --- |
+| `vmId` | 目标虚拟机 GUID。 |
+
+返回：非秘密状态快照，尚无安装记录时为 null。
+
+<a id="api-06e0105a4f683ca5"></a>
+
+##### 校验安装账户名（方法）
+
+```csharp
+public static bool IsValidAdministratorName(Guid vmId, string computerName, string administrator);
+```
+
+按应答文件实际使用的计算机名校验本地管理员名称。
+
+| 参数 | 说明 |
+| --- | --- |
+| `vmId` | 本轮创建的虚拟机 GUID，用于非 ASCII 计算机名的回退。 |
+| `computerName` | 拟传给安装入口的计算机名称。 |
+| `administrator` | 拟创建的本地账户名。 |
+
+返回：通过账户命名、保留名和计算机重名检查时为 true。
+
+<a id="api-f45e0f63462c65e7"></a>
+
+##### 重试安装清理（方法）
+
+```csharp
+public static Task<WindowsInstallStatus> RetryCleanupAsync(Guid vmId);
+```
+
+核对来宾就绪状态，并重试剩余介质、临时文件与引导清理。
+
+| 参数 | 说明 |
+| --- | --- |
+| `vmId` | 目标虚拟机 GUID。 |
+
+返回：逐盘清理状态，尚无就绪标记时继续等待。
+
+<a id="api-ad77f56658b12f59"></a>
+
+##### 启动无人值守安装（方法）
+
+```csharp
+public static async Task<WindowsInstallStatus> StartInstallAsync(VmCreationResult creation, string isoPath, int generation, int imageIndex, string language, string computerName, string administrator, string? password, bool autoLogon, bool labConfig, bool bypassNro, CancellationToken cancellationToken = default);
+```
+
+重新探测已挂载的系统 ISO，核实新建空盘并提交唯一一次冷启动。
+
+| 参数 | 说明 |
+| --- | --- |
+| `creation` | 本进程本轮成功的单台新建虚拟机回执，须使用新建 VHDX。 |
+| `isoPath` | 该虚拟机创建时挂载的 Windows 安装 ISO。 |
+| `generation` | 向导探测时选择的虚拟机代数。 |
+| `imageIndex` | 所选安装映像的 INDEX。 |
+| `language` | 该索引支持的 Windows 语言标签。 |
+| `computerName` | 期望的计算机名，转换为最多 15 个 ASCII 字节。 |
+| `administrator` | 新建本地管理员名称。 |
+| `password` | 本地账户密码。Client 可传空串或 null，Server 和 Server Core 须传非空密码。 |
+| `autoLogon` | 是否启用一次自动登录。 |
+| `labConfig` | 是否写入五项安装环境硬件检查选项。 |
+| `bypassNro` | 是否设置 OOBE 网络要求选项。 |
+| `cancellationToken` | 取消准备或首启辅助，已提交的启动仅允许重连。 |
+
+返回：已持久化的安装阶段与清理结果。提交前条件失败会抛出异常。
 
 <a id="api-972639a130eb0cc2"></a>
 

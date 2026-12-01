@@ -12,6 +12,28 @@ internal static partial class ApiCaseRegistry
             foreach (var (generation, running, expected) in new[] { (1, false, true), (1, true, false), (2, false, true), (2, true, true) })
                 c.Equal(expected, c.Call(() => VmBootService.CanChangeBootOrder(generation, running)), $"代数 {generation}，运行={running}");
         }]);
+        add("WindowsInstallationMedia.ProbeAsync()", [c => c.Equal("IsoRequired",
+            c.Call(() => WindowsInstallationMedia.ProbeAsync("image.txt", 2).GetAwaiter().GetResult()).UnsupportedReason, "文件类型")]);
+        add("WindowsUnattendedInstallService.GetStatus()", [c => c.Require(
+            c.Call(() => WindowsUnattendedInstallService.GetStatus(Guid.NewGuid())) == null, "无会话")]);
+        add("WindowsUnattendedInstallService.IsValidAdministratorName()", [c =>
+        {
+            var vm = Guid.NewGuid();
+            c.Require(!c.Call(() => WindowsUnattendedInstallService.IsValidAdministratorName(vm, "User", "user")), "计算机名冲突");
+            c.Require(!c.Call(() => WindowsUnattendedInstallService.IsValidAdministratorName(vm, "ABCDEFGHIJKLMNOP", "ABCDEFGHIJKLMNO")), "截断名称冲突");
+            c.Require(c.Call(() => WindowsUnattendedInstallService.IsValidAdministratorName(vm, "User", "LocalUser")), "可用账户名");
+        }]);
+        add("WindowsUnattendedInstallService.StartInstallAsync()", [c => c.Throws<InvalidOperationException>(() =>
+            c.Call(() => WindowsUnattendedInstallService.StartInstallAsync(new(false, null, null, VmRegistrationState.Unregistered, []),
+                "", 2, 1, "", "", "", "", false, false, false).GetAwaiter().GetResult()), "无创建凭据")]);
+        add("WindowsUnattendedInstallService.AttachOrRecoverAsync()", [c => c.Throws<InvalidOperationException>(() =>
+            c.Call(() => WindowsUnattendedInstallService.AttachOrRecoverAsync(Guid.NewGuid()).GetAwaiter().GetResult()), "无会话")]);
+        add("WindowsUnattendedInstallService.ExitInstallAsync()", [c => c.Throws<InvalidOperationException>(() =>
+            c.Call(() => WindowsUnattendedInstallService.ExitInstallAsync(Guid.NewGuid()).GetAwaiter().GetResult()), "无会话")]);
+        add("WindowsUnattendedInstallService.RetryCleanupAsync()", [c => c.Throws<InvalidOperationException>(() =>
+            c.Call(() => WindowsUnattendedInstallService.RetryCleanupAsync(Guid.NewGuid()).GetAwaiter().GetResult()), "无会话")]);
+        add("VmInputService.SendKeyAsync()", [c => c.Require(c.Call(() =>
+            !VmInputService.SendKeyAsync(Guid.Empty, 0x20).GetAwaiter().GetResult().Success), "空标识")]);
         add("VmConsoleSupportService 控制台能力规则", [c =>
         {
             foreach (var (generation, running, expected) in new[] { (1, false, false), (1, true, false), (2, false, true), (2, true, false) })
@@ -134,7 +156,7 @@ internal static partial class ApiCaseRegistry
             foreach (var mode in Enum.GetValues<SwitchMode>())
             {
                 c.Equal(mode == SwitchMode.Isolated, c.Call(() => SwitchConfigurationRules.IsConfigurationComplete(mode, null)), mode + " 上游缺席");
-                c.Equal(true, c.Call(() => SwitchConfigurationRules.IsConfigurationComplete(mode, wired)), mode + " 已选上游");
+                c.Equal(mode != SwitchMode.Unknown, c.Call(() => SwitchConfigurationRules.IsConfigurationComplete(mode, wired)), mode + " 已选上游");
             }
         }]);
         add("SwitchConfigurationRules.GetAvailableCreationAdapters()", [c =>
@@ -147,6 +169,11 @@ internal static partial class ApiCaseRegistry
         {
             foreach (var mode in Enum.GetValues<SwitchMode>())
             {
+                if (mode == SwitchMode.Unknown)
+                {
+                    c.Throws<ArgumentOutOfRangeException>(() => c.Call(() => SwitchConfigurationRules.GetCreationError("新交换机", mode, spare, [], physical, bridgeable)), "未识别的模式不可创建");
+                    continue;
+                }
                 c.Equal<string?>(null, c.Call(() => SwitchConfigurationRules.GetCreationError("新交换机", mode, spare, [], physical, bridgeable)), mode + " 有效输入");
                 c.Equal(mode == SwitchMode.Isolated, c.Call(() => SwitchConfigurationRules.GetCreationError("新交换机", mode, null, [], physical, bridgeable)) is null, mode + " 缺少上游");
             }

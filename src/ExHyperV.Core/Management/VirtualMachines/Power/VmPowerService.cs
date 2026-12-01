@@ -1,9 +1,11 @@
 using ExHyperV.Tools;
 using ExHyperV.Models;
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace ExHyperV.Services
 {
@@ -15,6 +17,9 @@ namespace ExHyperV.Services
         private static readonly TimeSpan PowerRequestTimeout = TimeSpan.FromMilliseconds(1500);
         private static readonly TimeSpan RequestConfirmedPowerOffWaitTimeout = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan PowerOffWaitTimeout = TimeSpan.FromSeconds(5);
+        private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> VmPowerGates = new();
+        private static readonly Dictionary<Guid, Task<ApiResponse>> InFlightStarts = new();
+        private static readonly Regex SwitchNamePattern = new(@"(?<![A-Za-z0-9_])Name\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <summary>按唯一显示名称定位虚拟机并执行指定电源动作。</summary>
         /// <param name="vmName">目标虚拟机的显示名称；重名时拒绝操作。</param>
@@ -69,9 +74,100 @@ namespace ExHyperV.Services
                 () => StartWithDiagnosticsAsync(vmId, () => HostAzureFeatureSetService.RunTemporarilyDisabledAsync(() => RequestAsync(2))),
                 () => { _ = ApplyStartupAffinityAsync(predicate); });
             CoreDiagnostics.Report("PowerRequested", TraceEventType.Information, details: $"action={action}", vmId: vmId);
-            var result = await ExecuteControlActionAsync(action, backend).ConfigureAwait(false);
+            var result = await ExecuteControlActionForVmAsync(
+                vmId,
+                action,
+                backend,
+                () => GetRuntimeStateAsync(predicate, PowerRequestTimeout)).ConfigureAwait(false);
             CoreDiagnostics.Report("PowerCompleted", TraceEventType.Information, details: $"action={action} success={result.Success}", vmId: vmId);
             return result;
+        }
+
+        internal static async Task<ApiResponse> ExecuteControlActionForVmAsync(
+            Guid vmId,
+            VmPowerAction action,
+            PowerActionBackend backend,
+            Func<Task<VmRuntimeState?>>? readRuntimeState = null)
+        {
+            if (!Enum.IsDefined(action)) return InvalidAction();
+            if (vmId == Guid.Empty)
+                return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+
+            // ForceTurnOff must bypass per-VM gates so a stuck Start/Stop call never blocks emergency worker termination.
+            if (action == VmPowerAction.TurnOff)
+                return await ExecuteControlActionAsync(action, backend).ConfigureAwait(false);
+
+            async Task<ApiResponse> RunGatedAsync()
+            {
+                var gate = VmPowerGates.GetOrAdd(vmId, static _ => new SemaphoreSlim(1, 1));
+                await gate.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    if (action == VmPowerAction.Start && readRuntimeState != null)
+                    {
+                        var runtimeState = await readRuntimeState().ConfigureAwait(false);
+                        if (runtimeState?.EnabledState == 2)
+                            return ApiResponse.Ok();
+                    }
+
+                    return await ExecuteControlActionAsync(action, backend).ConfigureAwait(false);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }
+
+            if (action == VmPowerAction.Start)
+                return await ExecuteCoalescedStartAsync(vmId, RunGatedAsync).ConfigureAwait(false);
+
+            return await RunGatedAsync().ConfigureAwait(false);
+        }
+
+        private static Task<ApiResponse> ExecuteCoalescedStartAsync(Guid vmId, Func<Task<ApiResponse>> runStart)
+        {
+            TaskCompletionSource<ApiResponse>? ownerTcs = null;
+            Task<ApiResponse> sharedTask;
+            lock (InFlightStarts)
+            {
+                if (InFlightStarts.TryGetValue(vmId, out var existing))
+                {
+                    CoreDiagnostics.Report("PowerStartCoalesced", TraceEventType.Information, vmId: vmId);
+                    return existing;
+                }
+
+                ownerTcs = new TaskCompletionSource<ApiResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+                sharedTask = ownerTcs.Task;
+                InFlightStarts[vmId] = sharedTask;
+            }
+
+            return RunAndCompleteCoalescedStartAsync(vmId, ownerTcs, runStart);
+        }
+
+        private static async Task<ApiResponse> RunAndCompleteCoalescedStartAsync(
+            Guid vmId,
+            TaskCompletionSource<ApiResponse> ownerTcs,
+            Func<Task<ApiResponse>> runStart)
+        {
+            try
+            {
+                var result = await runStart().ConfigureAwait(false);
+                ownerTcs.TrySetResult(result);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                ownerTcs.TrySetException(ex);
+                throw;
+            }
+            finally
+            {
+                lock (InFlightStarts)
+                {
+                    if (InFlightStarts.TryGetValue(vmId, out var current) && ReferenceEquals(current, ownerTcs.Task))
+                        InFlightStarts.Remove(vmId);
+                }
+            }
         }
 
         internal static bool TryParseAction(string? action, out VmPowerAction parsed)
@@ -306,24 +402,24 @@ namespace ExHyperV.Services
             var result = await startCore().ConfigureAwait(false);
             if (result.Success) return result;
 
+            result = await TryNormalizeResourceAllocationStartFailureAsync(vmId, result).ConfigureAwait(false);
+
             if (result.DiagnosticCode == CoreErrorCode.InsufficientMemory)
             {
-                long requiredMiB = await TryReadRequiredMemoryMiBAsync(vmId).ConfigureAwait(false);
-                var hostMemory = HostSystemInfoService.TryReadHostMemoryMiB();
-                if (requiredMiB > 0 && hostMemory is { TotalMiB: > 0 } hm)
+                var memory = await TryReadHostMemorySnapshotAsync(vmId).ConfigureAwait(false);
+                if (memory.HasHostMetrics)
                 {
-                    long deficitMiB = Math.Max(0L, requiredMiB - hm.AvailableMiB);
                     return result.WithDiagnostic(
                         CoreErrorCode.InsufficientMemory,
-                        requiredMiB.ToString(CultureInfo.InvariantCulture),
-                        hm.AvailableMiB.ToString(CultureInfo.InvariantCulture),
-                        hm.TotalMiB.ToString(CultureInfo.InvariantCulture),
-                        deficitMiB.ToString(CultureInfo.InvariantCulture));
+                        memory.RequiredMiB.ToString(CultureInfo.InvariantCulture),
+                        memory.AvailableMiB.ToString(CultureInfo.InvariantCulture),
+                        memory.TotalMiB.ToString(CultureInfo.InvariantCulture),
+                        memory.DeficitMiB.ToString(CultureInfo.InvariantCulture));
                 }
 
-                return requiredMiB > 0
-                    ? result.WithDiagnostic(CoreErrorCode.InsufficientMemory, requiredMiB.ToString(CultureInfo.InvariantCulture))
-                    : result;
+                return memory.RequiredMiB > 0
+                    ? result.WithDiagnostic(CoreErrorCode.InsufficientMemory, memory.RequiredMiB.ToString(CultureInfo.InvariantCulture))
+                    : PreserveErrorDiagnostic(result, CoreErrorCode.InsufficientMemory);
             }
 
             if (result.DiagnosticCode == CoreErrorCode.FileNotFound
@@ -356,6 +452,131 @@ namespace ExHyperV.Services
             }
 
             return result;
+        }
+
+        private sealed record HostMemorySnapshot(
+            long RequiredMiB,
+            long AvailableMiB,
+            long TotalMiB,
+            long DeficitMiB,
+            bool HasHostMetrics);
+
+        private static async Task<HostMemorySnapshot> TryReadHostMemorySnapshotAsync(Guid vmId)
+        {
+            long requiredMiB = await TryReadRequiredMemoryMiBAsync(vmId).ConfigureAwait(false);
+            var hostMemory = HostSystemInfoService.TryReadHostMemoryMiB();
+            if (requiredMiB > 0 && hostMemory is { TotalMiB: > 0 } hm)
+            {
+                long deficitMiB = Math.Max(0L, requiredMiB - hm.AvailableMiB);
+                return new HostMemorySnapshot(requiredMiB, hm.AvailableMiB, hm.TotalMiB, deficitMiB, HasHostMetrics: true);
+            }
+
+            return new HostMemorySnapshot(requiredMiB, 0, 0, 0, HasHostMetrics: false);
+        }
+
+        private static async Task<ApiResponse> TryNormalizeResourceAllocationStartFailureAsync(Guid vmId, ApiResponse result)
+        {
+            if (result.DiagnosticCode != CoreErrorCode.VirtualSwitchNotFound
+                && result.Code != 32788
+                && !CoreErrorClassifier.ContainsNoSystemResourcesHr(result.Error, result.Exception))
+            {
+                return result;
+            }
+
+            bool? brokenSwitch = await HasBrokenVirtualSwitchBindingAsync(vmId).ConfigureAwait(false);
+            if (brokenSwitch == true)
+            {
+                return result.DiagnosticCode == CoreErrorCode.VirtualSwitchNotFound
+                    ? result
+                    : PreserveErrorDiagnostic(result, CoreErrorCode.VirtualSwitchNotFound);
+            }
+
+            if (result.DiagnosticCode == CoreErrorCode.VirtualSwitchNotFound && brokenSwitch == false)
+            {
+                if (CoreErrorClassifier.IsMemoryResourceDescription(result.Error, result.Exception)
+                    || await HasConfirmedMemoryShortageAsync(vmId).ConfigureAwait(false))
+                {
+                    return PreserveErrorDiagnostic(result, CoreErrorCode.InsufficientMemory);
+                }
+
+                return PreserveErrorDiagnostic(result, CoreErrorCode.MethodFailed);
+            }
+
+            if (result.DiagnosticCode == CoreErrorCode.MethodFailed
+                && await HasConfirmedMemoryShortageAsync(vmId).ConfigureAwait(false))
+            {
+                return PreserveErrorDiagnostic(result, CoreErrorCode.InsufficientMemory);
+            }
+
+            return result;
+        }
+
+        private static ApiResponse PreserveErrorDiagnostic(ApiResponse result, CoreErrorCode code) =>
+            string.IsNullOrWhiteSpace(result.Error)
+                ? result.WithDiagnostic(code)
+                : result.WithDiagnostic(code, result.Error);
+
+        private static async Task<bool> HasConfirmedMemoryShortageAsync(Guid vmId)
+        {
+            var memory = await TryReadHostMemorySnapshotAsync(vmId).ConfigureAwait(false);
+            return memory.HasHostMetrics && (memory.DeficitMiB > 0 || memory.RequiredMiB > memory.TotalMiB);
+        }
+
+        private static async Task<bool?> HasBrokenVirtualSwitchBindingAsync(Guid vmId)
+        {
+            try
+            {
+                var allocations = await WmiApi.QueryAsync(
+                    $"SELECT HostResource FROM Msvm_EthernetPortAllocationSettingData WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'",
+                    obj => obj["HostResource"] as string[] ?? Array.Empty<string>()).ConfigureAwait(false);
+                if (!allocations.Success)
+                    return null;
+
+                var referencedSwitchIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var hostResources in allocations.Data ?? [])
+                {
+                    foreach (var resourcePath in hostResources)
+                    {
+                        if (TryExtractVirtualSwitchId(resourcePath) is { } switchId)
+                            referencedSwitchIds.Add(switchId);
+                    }
+                }
+
+                if (referencedSwitchIds.Count == 0)
+                    return false;
+
+                var switches = await WmiApi.QueryAsync(
+                    "SELECT Name FROM Msvm_VirtualEthernetSwitch",
+                    obj => obj["Name"]?.ToString()).ConfigureAwait(false);
+                if (!switches.Success)
+                    return null;
+
+                var existingSwitchIds = new HashSet<string>(
+                    (switches.Data ?? []).Where(id => !string.IsNullOrWhiteSpace(id))!,
+                    StringComparer.OrdinalIgnoreCase);
+
+                return referencedSwitchIds.Any(id => !existingSwitchIds.Contains(id));
+            }
+            catch (Exception diagnosticError)
+            {
+                CoreDiagnostics.Report("VirtualSwitchDiagnosisFailed", error: diagnosticError, vmId: vmId);
+                return null;
+            }
+        }
+
+        internal static string? TryExtractVirtualSwitchId(string? resourcePath)
+        {
+            if (string.IsNullOrWhiteSpace(resourcePath)
+                || !resourcePath.Contains("Msvm_VirtualEthernetSwitch", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var match = SwitchNamePattern.Match(resourcePath);
+            if (match.Success && !string.IsNullOrWhiteSpace(match.Groups[1].Value))
+                return match.Groups[1].Value.Trim();
+
+            return null;
         }
 
         private static async Task<ApiResponse?> TryDiagnoseStartMethodFailedAsync(Guid vmId, ApiResponse original)
@@ -401,7 +622,6 @@ namespace ExHyperV.Services
             Guid vmId,
             VmProcessorSettings? prefetchedProc = null)
         {
-            var suspects = new List<string>();
             try
             {
                 var memTask = VmMemoryService.GetVmMemorySettingsAsync(vmId);
@@ -416,29 +636,10 @@ namespace ExHyperV.Services
                 var proc = prefetchedProc ?? ((await procTask!.ConfigureAwait(false)) is { HasData: true } pr ? pr.Data.Values : null);
                 var host = (await hostTask.ConfigureAwait(false)) is { HasData: true } hr ? hr.Data : null;
 
-                // Even Intel hosts without SGX (e.g. 11th+ Gen Core) fail Start with 0xC0350005 when SgxEnabled=true.
-                if (mem?.SgxEnabled == true)
-                    suspects.Add("SGX");
-                if (proc?.ExposeVirtualizationExtensions == true && host is { IsArm64: true })
-                    suspects.Add("NestedVirt");
-                if (proc != null && host is { IsIntel: false } &&
-                    (proc.EnablePerfmonPmu == true || proc.EnablePerfmonLbr == true || proc.EnablePerfmonPebs == true || proc.EnablePerfmonIpt == true))
-                    suspects.Add("IntelPerfmon");
-                if (proc?.HardwareIsolationExtensionsEnabled == true && host is { HardwareIsolationSupported: false })
-                    suspects.Add("HwIsolation");
-                if (host?.IsArm64 == true && proc?.ApicMode is not null and not VmApicMode.Default)
-                    suspects.Add("ApicMode");
-                if (host is { IsArm64: false } && proc?.LpiMode is not null and not LpiMode.Default)
-                    suspects.Add("LpiMode");
-                if (mem?.CxlEnabled == true)
-                    suspects.Add("CXL");
-                if (mem?.BackingPageSize == 2)
-                    suspects.Add("HugePages1Gb");
-                if (mem?.MemoryEncryptionPolicy == 2)
-                    suspects.Add("MemEncryption");
+                return VmFeatureDiagnostics.DetectUnsupportedStartFeatures(proc, mem, host);
             }
             catch (Exception diagnosticError) { CoreDiagnostics.Report("MemoryDiagnosisFailed", error: diagnosticError); }
-            return suspects.ToArray();
+            return Array.Empty<string>();
         }
     }
 }

@@ -6245,6 +6245,72 @@
     "operation": "临时挂接历史磁盘"
   },
   {
+    "id": "T-wininstall-user-1",
+    "api": "WindowsUnattendedInstallService.IsValidAdministratorName()",
+    "group": "管理层面 / 虚拟机 / 实例 / 创建",
+    "name": "校验向导本地账户",
+    "expected": "计算机实际名称及其截断名称均不能作为账户名称",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "校验安装账户"
+  },
+  {
+    "id": "T-wininstall-2",
+    "api": "WindowsUnattendedInstallService.StartInstallAsync()",
+    "group": "管理层面 / 虚拟机 / 实例 / 创建",
+    "name": "传入没有磁盘所有权的创建回执",
+    "expected": "提交前拒绝启动",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "传入没有磁盘所有权的创建回执"
+  },
+  {
+    "id": "T-wininstall-3",
+    "api": "WindowsUnattendedInstallService.GetStatus()",
+    "group": "管理层面 / 虚拟机 / 实例 / 创建",
+    "name": "读取未登记的随机虚拟机",
+    "expected": "返回空状态",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "读取未登记的随机虚拟机"
+  },
+  {
+    "id": "T-wininstall-4",
+    "api": "WindowsUnattendedInstallService.AttachOrRecoverAsync()",
+    "group": "管理层面 / 虚拟机 / 实例 / 创建",
+    "name": "重连未登记的随机虚拟机",
+    "expected": "报告缺少会话",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "重连未登记的随机虚拟机"
+  },
+  {
+    "id": "T-wininstall-5",
+    "api": "WindowsUnattendedInstallService.RetryCleanupAsync()",
+    "group": "管理层面 / 虚拟机 / 实例 / 创建",
+    "name": "请求清理未登记的随机虚拟机",
+    "expected": "报告缺少会话",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "请求清理未登记的随机虚拟机"
+  },
+  {
+    "id": "T-wininstall-6",
+    "api": "WindowsUnattendedInstallService.ExitInstallAsync()",
+    "group": "管理层面 / 虚拟机 / 实例 / 创建",
+    "name": "请求退出未登记的随机虚拟机",
+    "expected": "报告缺少会话",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "请求退出未登记的随机虚拟机"
+  },
+  {
     "id": "F001",
     "api": "VmCreationParameters 默认值",
     "group": "管理层面 / 虚拟机 / 实例 / 创建",
@@ -7086,6 +7152,19 @@
     "recovery": [],
     "order": 1,
     "operation": "读取物理内存"
+  },
+  {
+    "id": "T-1a2b3c4d5e6f0004-1",
+    "api": "HostSystemInfoService.GetMemoryDisplaySpecAsync()",
+    "group": "管理层面 / 宿主 / 查询 / 内存",
+    "name": "读取并汇总宿主物理内存规格摘要",
+    "expected": "返回与当前物理内存 SMBIOS 代际、实际运行频率及有效条数一致的摘要，重复调用复用进程内缓存",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 2,
+    "operation": "获取宿主内存池规格摘要"
   },
   {
     "id": "T-b1e7de3eb3d4ce6d-1",
@@ -9249,6 +9328,17 @@
     "operation": "检查本批次当前的 设备清单、设备结构和已知互斥规则"
   },
   {
+    "id": "T-wininstall-1",
+    "api": "WindowsInstallationMedia.ProbeAsync()",
+    "group": "管理层面 / 工具 / ISO 构建",
+    "name": "无扩展名匹配的路径",
+    "expected": "返回 IsoRequired",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "无扩展名匹配的路径"
+  },
+  {
     "id": "T-458525b357c0a06f-1",
     "api": "IsoBuilderService.BuildUdfIso()",
     "group": "管理层面 / 工具 / ISO 构建",
@@ -9684,6 +9774,17 @@
     ],
     "order": 28,
     "operation": "请求改变桌面尺寸"
+  },
+  {
+    "id": "T-wininstall-7",
+    "api": "VmInputService.SendKeyAsync()",
+    "group": "业务层面 / 控制 / 键盘",
+    "name": "传入空 GUID 和空格键",
+    "expected": "键盘请求被拒绝",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "传入空 GUID 和空格键"
   },
   {
     "id": "api.input-keys",

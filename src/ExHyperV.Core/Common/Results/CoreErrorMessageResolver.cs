@@ -15,12 +15,24 @@ internal static class CoreErrorMessageResolver
             ConditionReasonCode.PoweredOffRequired => R.Cond_PoweredOff,
             ConditionReasonCode.DynamicMemoryRunningStartupLocked => R.Cond_DynRamStartup,
             ConditionReasonCode.HostSettingMissing => R.Cond_HostSettingMissing,
+            ConditionReasonCode.HostOsVersionTooLow => condition.ReasonArgs.Count >= 2
+                ? $"需要 {condition.ReasonArgs[1]}（Build {condition.ReasonArgs[0]}）或更高版本"
+                : R.Cond_HostSettingMissing,
+            ConditionReasonCode.VmConfigVersionTooLow => condition.ReasonArgs.Count >= 2
+                ? $"需要虚拟机配置版本 {condition.ReasonArgs[0]} 及以上（当前 {condition.ReasonArgs[1]}），关机后可升级"
+                : condition.ReasonArgs.Count >= 1
+                    ? $"需要虚拟机配置版本 {condition.ReasonArgs[0]} 及以上，关机后可升级"
+                    : R.Cond_UnsupportedVmVersion,
             ConditionReasonCode.UnsupportedVmVersion => R.Cond_UnsupportedVmVersion,
+            ConditionReasonCode.RequiresGeneration2 => "仅第 2 代虚拟机支持",
+            ConditionReasonCode.RequiresGeneration1 => "仅第 1 代虚拟机支持",
             ConditionReasonCode.RequiresX64 => R.Cond_RequiresX64,
             ConditionReasonCode.RequiresArm64 => R.Cond_RequiresArm64,
             ConditionReasonCode.RequiresIntel => R.Cond_RequiresIntel,
             ConditionReasonCode.RequiresHardwareIsolation => R.Cond_RequiresHardwareIsolation,
+            ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 => "ARM64 宿主机不支持嵌套虚拟化",
             ConditionReasonCode.RequiresPerfmonPmu => R.Cond_RequiresPerfmonPmu,
+            ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff => $"{R.Cond_RequiresPerfmonPmu}，{R.Cond_PoweredOff}",
             ConditionReasonCode.UnknownSetting => R.Cond_UnknownSetting,
             ConditionReasonCode.UnsupportedBackingTypeHybrid => R.Cond_UnsupportedBackingTypeHybrid,
             ConditionReasonCode.UnsupportedTrackingPerNuma => R.Cond_UnsupportedTrackingPerNuma,

@@ -13,21 +13,25 @@ public sealed record VmConfigurationState
     public int Generation { get; }
     /// <summary>当前运行状态，不包含后端状态码。</summary>
     public VmState State { get; }
+    /// <summary>虚拟机配置版本，例如 12.0；读取不到时为空字符串。</summary>
+    public string Version { get; }
     internal ushort StateCode { get; }
 
     /// <summary>创建配置校验使用的状态视图，不读取或修改虚拟机。</summary>
     /// <param name="id">虚拟机的稳定 GUID 文本。</param>
     /// <param name="generation">虚拟机代数。</param>
     /// <param name="state">虚拟机运行状态。</param>
-    public VmConfigurationState(string id, int generation, VmState state)
-        : this(id, generation, VmMapper.ToStateCode(state)) { }
+    /// <param name="version">虚拟机配置版本。</param>
+    public VmConfigurationState(string id, int generation, VmState state, string? version = null)
+        : this(id, generation, VmMapper.ToStateCode(state), version) { }
 
-    internal VmConfigurationState(string id, int generation, ushort stateCode)
+    internal VmConfigurationState(string id, int generation, ushort stateCode, string? version = null)
     {
         Id = id;
         Generation = generation;
         StateCode = stateCode;
         State = VmMapper.MapState(stateCode);
+        Version = version ?? "";
     }
 
     /// <summary>当前是否处于运行或电源切换等活动状态。</summary>
@@ -59,6 +63,7 @@ public sealed record VmConfigurationState
         using var settings = WmiApi.GetVmSettings(vm);
         string subtype = settings?["VirtualSystemSubType"]?.ToString() ?? "";
         int generation = subtype.EndsWith(":1") ? 1 : subtype.EndsWith(":2") ? 2 : 0;
-        return new(vm["Name"]?.ToString() ?? "", generation, Convert.ToUInt16(vm["EnabledState"]));
+        string version = settings?["Version"]?.ToString() ?? "";
+        return new(vm["Name"]?.ToString() ?? "", generation, Convert.ToUInt16(vm["EnabledState"]), version);
     }
 }

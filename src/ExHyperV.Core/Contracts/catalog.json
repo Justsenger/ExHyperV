@@ -485,6 +485,69 @@
     ]
   ],
   "types": {
+    "ExHyperV.Services.WindowsInstallationMedia": {
+      "title": "Windows 安装介质探测",
+      "role": "entry",
+      "path": [
+        "管理层面",
+        "工具",
+        "ISO 构建"
+      ],
+      "group": "utilities"
+    },
+    "ExHyperV.Services.WindowsInstallEdition": {
+      "title": "Windows 安装映像",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "工具",
+        "ISO 构建"
+      ],
+      "group": "utilities"
+    },
+    "ExHyperV.Services.WindowsInstallMediaProbe": {
+      "title": "安装介质探测结果",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "工具",
+        "ISO 构建"
+      ],
+      "group": "utilities"
+    },
+    "ExHyperV.Services.WindowsInstallStatus": {
+      "title": "无人值守安装状态",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "实例",
+        "创建"
+      ],
+      "group": "vm"
+    },
+    "ExHyperV.Services.WindowsInstallPhase": {
+      "title": "无人值守安装阶段",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "实例",
+        "创建"
+      ],
+      "group": "vm"
+    },
+    "ExHyperV.Services.WindowsUnattendedInstallService": {
+      "title": "Windows 无人值守安装",
+      "role": "entry",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "实例",
+        "创建"
+      ],
+      "group": "vm"
+    },
     "ExHyperV.Models.AdapterMediaKind": {
       "title": "宿主网卡底层介质类型",
       "role": "contract",
@@ -1097,6 +1160,28 @@
     },
     "ExHyperV.Models.VmCreationParameters": {
       "title": "虚拟机创建参数",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "实例",
+        "创建"
+      ],
+      "group": "vm"
+    },
+    "ExHyperV.Models.VmCreationProgress": {
+      "title": "虚拟机创建进度",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "实例",
+        "创建"
+      ],
+      "group": "vm"
+    },
+    "ExHyperV.Models.VmCreationStage": {
+      "title": "虚拟机创建阶段",
       "role": "contract",
       "path": [
         "管理层面",
@@ -2325,6 +2410,28 @@
         "宿主",
         "查询",
         "基本信息"
+      ],
+      "group": "host"
+    },
+    "ExHyperV.Services.HostSystemInfoService.HostMemoryNodeUsage": {
+      "title": "宿主 NUMA 节点内存",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "内存"
+      ],
+      "group": "host"
+    },
+    "ExHyperV.Services.HostSystemInfoService.VmMemoryNodePlacement": {
+      "title": "虚拟机 NUMA 内存分布",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "内存"
       ],
       "group": "host"
     },
@@ -4481,6 +4588,569 @@
     }
   },
   "members": {
+    "P:ExHyperV.Services.WindowsInstallEdition.RequiresPassword": {
+      "title": "本地账户需要密码",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.IsLanguageLocked": {
+      "title": "语言选择已锁定",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.IsServerCore": {
+      "title": "服务器核心安装",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.VmCreationParameters.UseFixedDisk": {
+      "title": "固定大小虚拟磁盘",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "M:ExHyperV.Services.WindowsUnattendedInstallService.IsValidAdministratorName(System.Guid,System.String,System.String)": {
+      "title": "校验安装账户名",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.WindowsInstallStatus.#ctor(System.Guid,ExHyperV.Services.WindowsInstallPhase,System.Boolean,System.Boolean,System.String,System.String,System.Boolean)": {
+      "title": "构造安装状态快照",
+      "paths": [["管理层面", "虚拟机", "实例", "创建"]],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.Index": {
+      "title": "映像索引",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.DisplayName": {
+      "title": "映像显示名",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.EditionId": {
+      "title": "版本标识",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.InstallationType": {
+      "title": "安装类型",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.Architecture": {
+      "title": "映像体系结构",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.Version": {
+      "title": "系统版本",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.Languages": {
+      "title": "可用语言",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.IsSingleLanguage": {
+      "title": "单语言版本",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.RequiresKeyWarning": {
+      "title": "需要密钥提示",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.IsServerCore": {
+      "title": "服务器核心安装",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallEdition.IsCompatible": {
+      "title": "当前目标兼容",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallMediaProbe.IsSupported": {
+      "title": "可用于无人值守安装",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallMediaProbe.UnsupportedReason": {
+      "title": "降级原因",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallMediaProbe.HasEmbeddedAutounattend": {
+      "title": "预置应答文件",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallMediaProbe.HasEiCfg": {
+      "title": "预置版本配置",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallMediaProbe.HasPidTxt": {
+      "title": "预置密钥文件",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallMediaProbe.Editions": {
+      "title": "可安装映像",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.VmId": {
+      "title": "虚拟机标识",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.Phase": {
+      "title": "当前阶段",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.ColdBootStarted": {
+      "title": "已记录启动意图",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.PowerOnConfirmed": {
+      "title": "已确认开机",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.SystemDvd": {
+      "title": "系统光盘清理结果",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.AnswerDvd": {
+      "title": "应答光盘清理结果",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.AnswerIsoDeleted": {
+      "title": "已删除辅助映像",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.WindowsInstallStatus.Error": {
+      "title": "错误说明",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.WindowsInstallPhase.Preparing": {
+      "title": "准备安装",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.WindowsInstallPhase.WaitingForGuest": {
+      "title": "等待来宾就绪",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.WindowsInstallPhase.WaitingForFirstManualLogon": {
+      "title": "等待首次手动登录",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.WindowsInstallPhase.OutcomeUnknown": {
+      "title": "结果待核实",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.WindowsInstallPhase.CleanupPending": {
+      "title": "等待清理",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.WindowsInstallPhase.Completed": {
+      "title": "安装完成",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.WindowsInstallPhase.Exited": {
+      "title": "安装已退出",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.WindowsInstallationMedia.ProbeAsync(System.String,System.Int32,System.Threading.CancellationToken)": {
+      "title": "探测 Windows 安装镜像",
+      "paths": [
+        [
+          "管理层面",
+          "工具",
+          "ISO 构建"
+        ]
+      ],
+      "group": "utilities",
+      "readOnly": true,
+      "examples": [
+        "windows-install"
+      ]
+    },
+    "M:ExHyperV.Services.WindowsUnattendedInstallService.StartInstallAsync(ExHyperV.Services.VmCreationResult,System.String,System.Int32,System.Int32,System.String,System.String,System.String,System.String,System.Boolean,System.Boolean,System.Boolean,System.Threading.CancellationToken)": {
+      "title": "启动无人值守安装",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false,
+      "examples": [
+        "windows-install"
+      ]
+    },
+    "M:ExHyperV.Services.WindowsUnattendedInstallService.GetStatus(System.Guid)": {
+      "title": "读取安装状态",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.WindowsUnattendedInstallService.AttachOrRecoverAsync(System.Guid)": {
+      "title": "恢复安装观察",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "M:ExHyperV.Services.WindowsUnattendedInstallService.RetryCleanupAsync(System.Guid)": {
+      "title": "重试安装清理",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "M:ExHyperV.Services.WindowsUnattendedInstallService.ExitInstallAsync(System.Guid)": {
+      "title": "退出安装并清理",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "M:ExHyperV.Services.VmInputService.SendKeyAsync(System.Guid,System.UInt32)": {
+      "title": "发送一次虚拟按键",
+      "paths": [
+        [
+          "业务层面",
+          "控制",
+          "键盘"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
     "C:ExHyperV.Models.GpuBackToPartitions": {
       "title": "创建返回分区选择对象",
       "paths": [
@@ -4685,6 +5355,19 @@
         ]
       ],
       "group": "host",
+      "readOnly": false
+    },
+    "C:ExHyperV.Models.VmCreationProgress": {
+      "title": "创建虚拟机创建进度对象",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
       "readOnly": false
     },
     "C:ExHyperV.Models.VmDiskChainInspection": {
@@ -5102,6 +5785,32 @@
           "宿主",
           "查询",
           "系统产品类型"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "C:ExHyperV.Services.HostSystemInfoService.HostMemoryNodeUsage": {
+      "title": "创建宿主 NUMA 节点内存对象",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
+    "C:ExHyperV.Services.HostSystemInfoService.VmMemoryNodePlacement": {
+      "title": "创建虚拟机 NUMA 内存分布对象",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
         ]
       ],
       "group": "host",
@@ -7420,6 +8129,84 @@
           "虚拟机",
           "修改",
           "处理器"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.VmCreationStage.ApplyingHardware": {
+      "title": "ApplyingHardware",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.VmCreationStage.AttachingMedia": {
+      "title": "AttachingMedia",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.VmCreationStage.ConfiguringSecurity": {
+      "title": "ConfiguringSecurity",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.VmCreationStage.CreatingDisk": {
+      "title": "CreatingDisk",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.VmCreationStage.ReservingDirectory": {
+      "title": "ReservingDirectory",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Models.VmCreationStage.WritingConfiguration": {
+      "title": "WritingConfiguration",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
         ]
       ],
       "group": "vm",
@@ -10894,6 +11681,19 @@
       "group": "devices",
       "readOnly": true
     },
+    "F:ExHyperV.Services.VmGpuFields.SharedSystemMemoryBytes": {
+      "title": "宿主共享显存上限",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "F:ExHyperV.Services.VmGpuFields.MemoryBytes": {
       "title": "宿主专用显存容量",
       "paths": [
@@ -10922,6 +11722,32 @@
     },
     "F:ExHyperV.Services.VmGpuFields.Vendor": {
       "title": "GPU 板卡商",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.CommittedMemoryBytes": {
+      "title": "GPU 总提交显存",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.DedicatedMemoryUsedBytes": {
+      "title": "GPU 专用显存占用",
       "paths": [
         [
           "管理层面",
@@ -10985,8 +11811,138 @@
       "group": "devices",
       "readOnly": true
     },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterGpu3d": {
+      "title": "单卡 GPU 三维引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterGpuCopy": {
+      "title": "单卡 GPU 复制引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterGpuEncode": {
+      "title": "单卡 GPU 编码引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterGpuDecode": {
+      "title": "单卡 GPU 解码引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes": {
+      "title": "单卡 GPU 专用显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes": {
+      "title": "单卡 GPU 共享显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes": {
+      "title": "单卡 GPU 本地显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterCommittedMemoryBytes": {
+      "title": "单卡 GPU 总提交显存",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "F:ExHyperV.Services.VmGpuPerformanceFields.HasGpuEngineInstance": {
       "title": "GPU 引擎实例可见",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.LocalMemoryUsedBytes": {
+      "title": "GPU 本地显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.SharedMemoryUsedBytes": {
+      "title": "GPU 共享显存占用",
       "paths": [
         [
           "管理层面",
@@ -13288,6 +14244,30 @@
       "group": "vm",
       "readOnly": false
     },
+    "F:ExHyperV.Services.VmQueryService.GpuUsageData.CommittedMemoryBytes": {
+      "title": "GPU 总提交显存",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmQueryService.GpuUsageData.DedicatedMemoryUsedBytes": {
+      "title": "GPU 专用显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
     "F:ExHyperV.Services.VmQueryService.GpuUsageData.Gpu3d": {
       "title": "GPU 三维引擎使用率",
       "paths": [
@@ -13338,6 +14318,30 @@
     },
     "F:ExHyperV.Services.VmQueryService.GpuUsageData.HasGpuEngineInstance": {
       "title": "GPU 引擎实例可见",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmQueryService.GpuUsageData.LocalMemoryUsedBytes": {
+      "title": "GPU 本地显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmQueryService.GpuUsageData.SharedMemoryUsedBytes": {
+      "title": "GPU 共享显存占用",
       "paths": [
         [
           "管理层面",
@@ -13810,6 +14814,19 @@
       "group": "vm",
       "readOnly": true
     },
+    "F:ExHyperV.Services.VmStorageFields.BasePath": {
+      "title": "根基盘路径",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "存储"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
     "F:ExHyperV.Services.VmStorageFields.CapacityBytes": {
       "title": "磁盘虚拟容量",
       "paths": [
@@ -13851,6 +14868,19 @@
     },
     "F:ExHyperV.Services.VmStorageFields.ControllerType": {
       "title": "控制器类型",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "存储"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmStorageFields.DiffDepth": {
+      "title": "差异深度",
       "paths": [
         [
           "管理层面",
@@ -13942,6 +14972,19 @@
     },
     "F:ExHyperV.Services.VmStorageFields.IsPassthroughStale": {
       "title": "物理磁盘挂接失效",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "存储"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmStorageFields.ParentPath": {
+      "title": "父盘路径",
       "paths": [
         [
           "管理层面",
@@ -16540,6 +17583,19 @@
       "group": "host",
       "readOnly": true
     },
+    "M:ExHyperV.Services.HostSystemInfoService.GetMemoryDisplaySpecAsync": {
+      "title": "内存规格摘要",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
     "M:ExHyperV.Services.HostSystemInfoService.GetProcessorDisplayNameAsync": {
       "title": "处理器显示型号",
       "paths": [
@@ -16561,6 +17617,32 @@
           "宿主",
           "查询",
           "基本信息"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostSystemInfoService.TryReadHostMemoryNodes": {
+      "title": "按 NUMA 节点查询宿主物理内存",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostSystemInfoService.TryReadVmMemoryNodePlacements": {
+      "title": "查询虚拟机 NUMA 内存分布",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
         ]
       ],
       "group": "host",
@@ -17762,7 +18844,7 @@
       "group": "console",
       "readOnly": false
     },
-    "M:ExHyperV.Services.VmCreateService.CreateVirtualMachineAsync(ExHyperV.Models.VmCreationParameters)": {
+    "M:ExHyperV.Services.VmCreateService.CreateVirtualMachineAsync(ExHyperV.Models.VmCreationParameters,System.IProgress{ExHyperV.Models.VmCreationProgress})": {
       "title": "创建虚拟机",
       "paths": [
         [
@@ -22154,6 +23236,32 @@
       "group": "host",
       "readOnly": true
     },
+    "P:ExHyperV.Models.HostCpuThreadSnapshot.NumaNode": {
+      "title": "NUMA 节点编号",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "处理器"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.HostCpuThreadSnapshot.SocketIndex": {
+      "title": "处理器插槽编号",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "处理器"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.HostCpuThreadSnapshot.ProcessorGroup": {
       "title": "处理器组号",
       "paths": [
@@ -22336,6 +23444,32 @@
       "group": "host",
       "readOnly": true
     },
+    "P:ExHyperV.Models.HostDiskInfo.UsedBytes": {
+      "title": "已用空间",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "存储"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.HostDiskInfo.VolumePaths": {
+      "title": "挂载卷路径集合",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "存储"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.HostDiskInfo.UniqueId": {
       "title": "唯一标识",
       "paths": [
@@ -22390,6 +23524,19 @@
     },
     "P:ExHyperV.Models.HostGpuInfo.Manu": {
       "title": "制造商",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.HostGpuInfo.SharedSystemMemoryBytes": {
+      "title": "共享系统显存上限",
       "paths": [
         [
           "管理层面",
@@ -22848,6 +23995,344 @@
       "group": "host",
       "readOnly": true
     },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.InterfaceIndex": {
+      "title": "接口索引",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.InterfaceMetric": {
+      "title": "接口跃点",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.HasDefaultRoute": {
+      "title": "默认路由状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.DefaultRouteNextHop": {
+      "title": "默认路由下一跳",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.EffectiveRouteMetric": {
+      "title": "有效路由跃点",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.IsPrimaryExit": {
+      "title": "主默认出口",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.IsManagementPort": {
+      "title": "宿主管理端口",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.Ipv4Addresses": {
+      "title": "IPv4 单播地址",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.Ipv6Addresses": {
+      "title": "IPv6 单播地址",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.HasApipa": {
+      "title": "IPv4 链路本地地址状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.MacAddress": {
+      "title": "硬件地址",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchUpstreamAdapter.InternetAccessKnown": {
+      "title": "互联网连通状态可用性",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchInfo.Uplinks": {
+      "title": "全部物理上联",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchInfo.NatHostPortIds": {
+      "title": "宿主 NAT 私有接口",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchInfo.HostPorts": {
+      "title": "宿主管理接口",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchEndpointInfo.VmId": {
+      "title": "虚拟机标识",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchEndpointInfo.DeviceId": {
+      "title": "来宾网卡标识",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchEndpointInfo.ConnectionId": {
+      "title": "宿主接口标识",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchEndpointInfo.SwitchId": {
+      "title": "目标交换机标识",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchEndpointInfo.IpAddresses": {
+      "title": "端口单播地址",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.SwitchEndpointInfo.IsConnected": {
+      "title": "端口接通状态",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.SwitchMode.Unknown": {
+      "title": "未知",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.HyperVSwitchKind.Unknown": {
+      "title": "未知",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostNetworkTelemetryService.#ctor": {
+      "title": "建立网络吞吐采样器",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostNetworkTelemetryService.GetAdapterThroughput(System.Guid)": {
+      "title": "按接口 GUID 读取吞吐",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.HostNetworkTelemetryService.GetAdapterThroughput(System.Collections.Generic.IEnumerable{System.Guid})": {
+      "title": "批量读取接口吞吐",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.SwitchInfo.Upstream": {
       "title": "上游网卡",
       "paths": [
@@ -23238,6 +24723,19 @@
       "group": "vm",
       "readOnly": false
     },
+    "P:ExHyperV.Models.VmCreationParameters.MinimumMemoryMiB": {
+      "title": "动态内存下限",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
     "P:ExHyperV.Models.VmCreationParameters.Name": {
       "title": "名称",
       "paths": [
@@ -23290,6 +24788,19 @@
       "group": "vm",
       "readOnly": false
     },
+    "P:ExHyperV.Models.VmCreationParameters.SecureBootTemplateId": {
+      "title": "安全启动模板标识",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
     "P:ExHyperV.Models.VmCreationParameters.StoreNewDisksWithVm": {
       "title": "磁盘随虚拟机存放",
       "paths": [
@@ -23331,6 +24842,32 @@
     },
     "P:ExHyperV.Models.VmCreationParameters.VhdPath": {
       "title": "虚拟磁盘路径",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "P:ExHyperV.Models.VmCreationProgress.Percentage": {
+      "title": "完成百分比",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
+    "P:ExHyperV.Models.VmCreationProgress.Stage": {
+      "title": "执行阶段",
       "paths": [
         [
           "管理层面",
@@ -24215,6 +25752,19 @@
     },
     "P:ExHyperV.Models.VmGpuAssignment.Manu": {
       "title": "制造商",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
+    "P:ExHyperV.Models.VmGpuAssignment.SharedSystemMemoryBytes": {
+      "title": "共享显存上限",
       "paths": [
         [
           "管理层面",
@@ -26984,6 +28534,19 @@
       "group": "devices",
       "readOnly": false
     },
+    "P:ExHyperV.Models.VmStorageAttachment.BasePath": {
+      "title": "根基盘路径",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "存储"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.VmStorageAttachment.ControllerLocation": {
       "title": "控制器槽位",
       "paths": [
@@ -27035,6 +28598,19 @@
       ],
       "group": "vm",
       "readOnly": false
+    },
+    "P:ExHyperV.Models.VmStorageAttachment.DiffDepth": {
+      "title": "差异深度",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "存储"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
     },
     "P:ExHyperV.Models.VmStorageAttachment.DiskModel": {
       "title": "宿主磁盘型号",
@@ -29305,6 +30881,136 @@
     },
     "P:ExHyperV.Services.HostGpuActivity.PctDec": {
       "title": "视频解码引擎占用",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostSystemInfoService.HostMemoryNodeUsage.NodeIndex": {
+      "title": "NUMA 节点编号",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostSystemInfoService.HostMemoryNodeUsage.AvailableMiB": {
+      "title": "节点可用内存",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostSystemInfoService.HostMemoryNodeUsage.TotalMiB": {
+      "title": "节点总物理内存",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostSystemInfoService.VmMemoryNodePlacement.PreferredNodeIndex": {
+      "title": "首选 NUMA 节点编号",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostSystemInfoService.VmMemoryNodePlacement.PhysicalPagesAllocated": {
+      "title": "已分配物理页数",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostSystemInfoService.VmMemoryNodePlacement.RemotePhysicalPages": {
+      "title": "跨节点物理页数",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "内存"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuActivity.DedicatedMemoryUsedBytes": {
+      "title": "专用显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuActivity.SharedMemoryUsedBytes": {
+      "title": "共享显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuActivity.LocalMemoryUsedBytes": {
+      "title": "本地显存占用",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuActivity.CommittedMemoryBytes": {
+      "title": "总提交显存",
       "paths": [
         [
           "管理层面",
@@ -33617,6 +35323,18 @@
       "group": "vm",
       "readOnly": true
     },
+    "P:ExHyperV.Services.VmQueryService.GpuUsageData.MemorySample": {
+      "title": "GPU 显存采样状态",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
     "P:ExHyperV.Services.VmQueryService.GpuUsageData.Sample": {
       "title": "采样状态",
       "paths": [
@@ -36363,6 +38081,27 @@
       "area": "查询",
       "category": "内存",
       "label": "查询宿主物理内存"
+    },
+    {
+      "owner": "HostSystemInfoService",
+      "member": "GetMemoryDisplaySpecAsync",
+      "area": "查询",
+      "category": "内存",
+      "label": "内存规格摘要"
+    },
+    {
+      "owner": "HostSystemInfoService",
+      "member": "TryReadHostMemoryNodes",
+      "area": "查询",
+      "category": "内存",
+      "label": "按 NUMA 节点查询宿主物理内存"
+    },
+    {
+      "owner": "HostSystemInfoService",
+      "member": "TryReadVmMemoryNodePlacements",
+      "area": "查询",
+      "category": "内存",
+      "label": "查询虚拟机 NUMA 内存分布"
     }
   ],
   "hostHelpers": [

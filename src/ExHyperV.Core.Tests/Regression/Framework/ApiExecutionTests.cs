@@ -81,6 +81,16 @@ public sealed class ApiExecutionTests
     }
 
     [TestMethod]
+    public void ThumbnailFitBoundsNeverUpscalesPastGuestResolution()
+    {
+        Assert.AreEqual((1024, 768), ExHyperV.Services.VmScreenshotSource.FitBoundsToGuestResolution(1024, 768, 1920, 1440));
+        Assert.AreEqual((1024, 768), ExHyperV.Services.VmScreenshotSource.FitBoundsToGuestResolution(1024, 768, 1280, 960));
+        Assert.AreEqual((1920, 1080), ExHyperV.Services.VmScreenshotSource.FitBoundsToGuestResolution(1920, 1080, 1920, 1440));
+        Assert.AreEqual((1920, 1080), ExHyperV.Services.VmScreenshotSource.FitBoundsToGuestResolution(3840, 2160, 1920, 1440));
+        Assert.AreEqual((400, 225), ExHyperV.Services.VmScreenshotSource.FitBoundsToGuestResolution(1920, 1080, 400, 300));
+    }
+
+    [TestMethod]
     public async Task ProgressSnapshotSurvivesAReaderHoldingThePreviousFile()
     {
         await InDirectory(async directory =>

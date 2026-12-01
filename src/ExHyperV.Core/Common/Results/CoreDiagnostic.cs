@@ -15,8 +15,16 @@ public enum ConditionReasonCode
     DynamicMemoryRunningStartupLocked,
     /// <summary>当前宿主系统或硬件未提供此设置属性。</summary>
     HostSettingMissing,
+    /// <summary>当前宿主 Windows 版本过低，未提供此功能。</summary>
+    HostOsVersionTooLow,
+    /// <summary>当前虚拟机配置版本过低，升级配置版本后可用。</summary>
+    VmConfigVersionTooLow,
     /// <summary>当前虚拟机配置版本不支持此功能。</summary>
     UnsupportedVmVersion,
+    /// <summary>仅第 2 代虚拟机支持。</summary>
+    RequiresGeneration2,
+    /// <summary>仅第 1 代虚拟机支持。</summary>
+    RequiresGeneration1,
     /// <summary>仅支持 x64 处理器架构。</summary>
     RequiresX64,
     /// <summary>仅支持 ARM64 处理器架构。</summary>
@@ -25,8 +33,12 @@ public enum ConditionReasonCode
     RequiresIntel,
     /// <summary>宿主硬件不支持硬件隔离扩展。</summary>
     RequiresHardwareIsolation,
+    /// <summary>ARM64 宿主机不支持嵌套虚拟化。</summary>
+    NestedVirtualizationUnsupportedOnArm64,
     /// <summary>需要先开启硬件性能计数器（PMU）。</summary>
     RequiresPerfmonPmu,
+    /// <summary>需要先开启硬件性能计数器（PMU），且需关机后修改。</summary>
+    RequiresPerfmonPmuAndPoweredOff,
     /// <summary>未知或不支持的设置成员。</summary>
     UnknownSetting,
     /// <summary>暂不支持全局写入混合后备方式。</summary>
@@ -127,6 +139,79 @@ public static class CoreErrorClassifier
     private const int ElementNotFoundHr = unchecked((int)0x80070490);
     private const int InvalidArgHr = unchecked((int)0x80070057);
     private static readonly Regex HexCodePattern = new(@"0[xX]([0-9A-Fa-f]{8})", RegexOptions.Compiled);
+    private static readonly Regex RamTokenPattern = new(@"\bRAM\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly string[] MemoryResourceKeywords = ["memory", "内存", "paging file", "页面文件"];
+    private static readonly string[] VirtualSwitchResourceKeywords =
+    [
+        "以太网交换机", "虚拟交换机", "虚拟网络",
+        "Ethernet switch", "virtual switch", "virtual network",
+        "network adapter", "网络适配器", "switch", "交换机"
+    ];
+
+    internal static bool ContainsNoSystemResourcesHr(string? description, Exception? exception = null)
+    {
+        var seen = new HashSet<int>();
+        if (!string.IsNullOrWhiteSpace(description))
+            CollectHexCodes(description, seen);
+        for (var cur = exception; cur != null; cur = cur.InnerException)
+        {
+            seen.Add(cur.HResult);
+            if (!string.IsNullOrWhiteSpace(cur.Message))
+                CollectHexCodes(cur.Message, seen);
+        }
+        return seen.Contains(NoSystemResourcesHr);
+    }
+
+    internal static bool IsMemoryResourceDescription(string? description, Exception? exception = null) =>
+        MatchesDiagnosticText(description, exception, IsMemoryResourceText);
+
+    internal static bool IsVirtualSwitchResourceDescription(string? description, Exception? exception = null) =>
+        MatchesDiagnosticText(description, exception, IsVirtualSwitchResourceText);
+
+    private static bool IsMemoryResourceText(string text) =>
+        RamTokenPattern.IsMatch(text) || ContainsAnyKeyword(text, MemoryResourceKeywords);
+
+    private static bool IsVirtualSwitchResourceText(string text) =>
+        ContainsAnyKeyword(text, VirtualSwitchResourceKeywords);
+
+    private static bool MatchesDiagnosticText(string? description, Exception? exception, Func<string, bool> predicate)
+    {
+        if (!string.IsNullOrWhiteSpace(description) && predicate(description))
+            return true;
+        for (var cur = exception; cur != null; cur = cur.InnerException)
+        {
+            if (!string.IsNullOrWhiteSpace(cur.Message) && predicate(cur.Message))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool ContainsAnyKeyword(string text, string[] keywords)
+    {
+        foreach (string keyword in keywords)
+        {
+            if (text.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static CoreErrorCode ClassifyResourceAllocationFailure(
+        string? description,
+        Exception? exception,
+        int wmiCode,
+        ApiErrorSource source)
+    {
+        if (IsMemoryResourceDescription(description, exception))
+            return CoreErrorCode.InsufficientMemory;
+        if (IsVirtualSwitchResourceDescription(description, exception))
+            return CoreErrorCode.VirtualSwitchNotFound;
+        if (source == ApiErrorSource.Wmi && wmiCode == 32778)
+            return CoreErrorCode.InsufficientMemory;
+        if (source == ApiErrorSource.Wmi && wmiCode == 32788)
+            return CoreErrorCode.MethodFailed;
+        return CoreErrorCode.None;
+    }
 
     /// <summary>判断底层错误码或异常链是否属于 Hyper-V / WMI 服务正在停止或暂时不可达。</summary>
     /// <param name="code">底层错误码或 HRESULT。</param>
@@ -182,7 +267,7 @@ public static class CoreErrorClassifier
                 case 32778:
                     return CoreErrorCode.InsufficientMemory;
                 case 32788:
-                    return CoreErrorCode.VirtualSwitchNotFound;
+                    return ClassifyResourceAllocationFailure(description, exception, code, source);
                 case 32779:
                     return CoreErrorCode.FileNotFound;
                 case 32774:
@@ -240,10 +325,9 @@ public static class CoreErrorClassifier
             return CoreErrorCode.InsufficientMemory;
         if (seen.Contains(NoSystemResourcesHr))
         {
-            if (source == ApiErrorSource.Wmi && wmiCode == 32788)
-                return CoreErrorCode.VirtualSwitchNotFound;
-            if (source == ApiErrorSource.Wmi && wmiCode == 32778)
-                return CoreErrorCode.InsufficientMemory;
+            var resourceCode = ClassifyResourceAllocationFailure(description, exception, wmiCode, source);
+            if (resourceCode != CoreErrorCode.None)
+                return resourceCode;
         }
         if (seen.Contains(VhdChainBrokenHr))
             return CoreErrorCode.DifferencingParentNotFound;

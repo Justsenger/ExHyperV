@@ -120,6 +120,14 @@ public static partial class VmProcessorService
                 after ??= "";
             }
             if (Equals(before, after)) continue;
+            bool allowingTurnOffNestedVirt = property.Name == nameof(VmProcessorSettings.ExposeVirtualizationExtensions)
+                && before is true
+                && after is not true;
+            if (allowingTurnOffNestedVirt)
+            {
+                if (state != VmState.PoweredOff) return VmModificationCondition.PoweredOff(state).ToResponse();
+                continue;
+            }
             var condition = GetProcessorCondition(property.Name, state, host);
             if (!condition.CanModify) return condition.ToResponse();
         }
@@ -155,46 +163,65 @@ public static partial class VmProcessorService
     /// <remarks>使用传入的配置视图，不查询宿主。实际修改会重新读取配置并检查完整请求。</remarks>
     public static VmModificationCondition GetModificationCondition(VmProcessorSettings settings, string propertyName,
         VmState state, HostCapabilities host)
+        => GetModificationCondition(settings, propertyName, state, host, vmVersion: null);
+
+    /// <summary>结合虚拟机配置版本评估一项处理器设置的修改条件。</summary>
+    public static VmModificationCondition GetModificationCondition(VmProcessorSettings settings, string propertyName,
+        VmState state, HostCapabilities host, string? vmVersion)
     {
         if (!ProcessorProperties.TryGetValue(propertyName, out var mapping))
             return VmModificationCondition.Denied("Unknown processor setting.", ApiErrorKind.InvalidArgument, ConditionReasonCode.UnknownSetting);
         if (!settings.SupportedProps.Contains(mapping.NativeName))
-            return VmModificationCondition.MissingOnHost();
-        var condition = GetProcessorCondition(propertyName, state, host);
-        if (!condition.CanModify) return condition;
-        var requested = new VmProcessorSettings
+            return VmFeatureDiagnostics.EvaluateMissingProperty(mapping.NativeName, isMemory: false, vmVersion);
+
+        var versionCondition = VmFeatureDiagnostics.EvaluateVmVersionRequirement(mapping.NativeName, isMemory: false, vmVersion);
+        if (!versionCondition.CanModify) return versionCondition;
+
+        // 硬件与架构硬阻断优先于电源状态，避免引导用户关机后才发现硬件不支持。
+        bool allowingTurnOffUnsupported = propertyName == nameof(VmProcessorSettings.ExposeVirtualizationExtensions)
+            && settings.ExposeVirtualizationExtensions == true;
+        if (!allowingTurnOffUnsupported)
         {
-            EnablePerfmonPmu = settings.EnablePerfmonPmu,
-            EnablePerfmonPebs = settings.EnablePerfmonPebs,
-            EnablePerfmonIpt = settings.EnablePerfmonIpt
-        };
-        switch (propertyName)
-        {
-            case nameof(VmProcessorSettings.EnablePerfmonPmu): requested.EnablePerfmonPmu = settings.EnablePerfmonPmu != true; break;
-            case nameof(VmProcessorSettings.EnablePerfmonPebs): requested.EnablePerfmonPebs = settings.EnablePerfmonPebs != true; break;
-            case nameof(VmProcessorSettings.EnablePerfmonIpt): requested.EnablePerfmonIpt = settings.EnablePerfmonIpt != true; break;
-            default: return condition;
+            var platformCondition = VmFeatureDiagnostics.EvaluateProcessorPlatform(mapping.NativeName, host);
+            if (!platformCondition.CanModify) return platformCondition;
         }
-        return GetPerfmonCondition(settings, requested);
+
+        // 检查前置开关依赖（如 PEBS / IPT 依赖 PMU），若同时未关机则合并提示。
+        bool needsPowerOff = state != VmState.PoweredOff && !IsRuntimeSetting(propertyName);
+        if (propertyName is nameof(VmProcessorSettings.EnablePerfmonPmu)
+            or nameof(VmProcessorSettings.EnablePerfmonPebs)
+            or nameof(VmProcessorSettings.EnablePerfmonIpt))
+        {
+            var requested = new VmProcessorSettings
+            {
+                EnablePerfmonPmu = settings.EnablePerfmonPmu,
+                EnablePerfmonPebs = settings.EnablePerfmonPebs,
+                EnablePerfmonIpt = settings.EnablePerfmonIpt
+            };
+            switch (propertyName)
+            {
+                case nameof(VmProcessorSettings.EnablePerfmonPmu): requested.EnablePerfmonPmu = settings.EnablePerfmonPmu != true; break;
+                case nameof(VmProcessorSettings.EnablePerfmonPebs): requested.EnablePerfmonPebs = settings.EnablePerfmonPebs != true; break;
+                case nameof(VmProcessorSettings.EnablePerfmonIpt): requested.EnablePerfmonIpt = settings.EnablePerfmonIpt != true; break;
+            }
+            var perfmonCondition = GetPerfmonCondition(settings, requested);
+            if (!perfmonCondition.CanModify)
+                return needsPowerOff ? VmModificationCondition.RequiresPerfmonPmuAndPoweredOff() : perfmonCondition;
+        }
+
+        return needsPowerOff ? VmModificationCondition.PoweredOff(state) : VmModificationCondition.Allowed;
     }
 
     private static VmModificationCondition GetProcessorCondition(string propertyName, VmState state, HostCapabilities host)
     {
+        if (ProcessorProperties.TryGetValue(propertyName, out var mapping))
+        {
+            var platform = VmFeatureDiagnostics.EvaluateProcessorPlatform(mapping.NativeName, host);
+            if (!platform.CanModify) return platform;
+        }
         if (state != VmState.PoweredOff && !IsRuntimeSetting(propertyName))
             return VmModificationCondition.PoweredOff(state);
-        return propertyName switch
-        {
-            nameof(VmProcessorSettings.CompatibilityForMigrationEnabled) or
-            nameof(VmProcessorSettings.CompatibilityForMigrationMode) or
-            nameof(VmProcessorSettings.CompatibilityForOlderOperatingSystemsEnabled) or
-            nameof(VmProcessorSettings.CpuBrandString) or nameof(VmProcessorSettings.ApicMode) or
-            nameof(VmProcessorSettings.AllowAcountMcount) => host.IsX64 ? VmModificationCondition.Allowed : VmModificationCondition.RequiresX64(),
-            nameof(VmProcessorSettings.LpiMode) => host.IsArm64 ? VmModificationCondition.Allowed : VmModificationCondition.RequiresArm64(),
-            nameof(VmProcessorSettings.EnablePerfmonPmu) or nameof(VmProcessorSettings.EnablePerfmonLbr) or
-            nameof(VmProcessorSettings.EnablePerfmonPebs) or nameof(VmProcessorSettings.EnablePerfmonIpt) => host.IsIntel ? VmModificationCondition.Allowed : VmModificationCondition.RequiresIntel(),
-            nameof(VmProcessorSettings.HardwareIsolationExtensionsEnabled) or nameof(VmProcessorSettings.MaxHwIsolatedGuests) => host.HardwareIsolationSupported ? VmModificationCondition.Allowed : VmModificationCondition.RequiresHardwareIsolation(),
-            _ => VmModificationCondition.Allowed
-        };
+        return VmModificationCondition.Allowed;
     }
 
     private static VmModificationCondition GetPerfmonCondition(VmProcessorSettings current, VmProcessorSettings requested)

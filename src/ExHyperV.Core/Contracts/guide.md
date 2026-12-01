@@ -116,6 +116,14 @@ using ExHyperV.Services;
 
 <!-- api-example-settings-snapshot:end -->
 
+### 在新建虚拟机中安装 Windows
+
+仅对单台新建虚拟机使用本轮的创建回执。取得回执后保持关机，让 Core 在提交冷启动前核对磁盘和两张光盘。未启用自动登录时，打开控制台并首次登录。向导重新打开后可用虚拟机 GUID 调用 `AttachOrRecoverAsync` 恢复观察。发生换盘冲突时，清理状态保留 `Conflict` 供界面展示。
+
+<!-- api-example-windows-install:start -->
+
+<!-- api-example-windows-install:end -->
+
 ### 改配置时的三个常见疑问
 
 1. **怎么提前知道某个按钮该不该灰掉？**

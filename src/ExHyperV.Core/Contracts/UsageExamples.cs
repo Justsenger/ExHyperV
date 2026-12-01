@@ -6,6 +6,23 @@ namespace ExHyperV.Documentation;
 // 这些示例都会参与编译检查，确保文档里的代码与当前 Core API 一致。
 public static class UsageExamples
 {
+    // example:windows-install:start
+    // title: 在本轮新建的虚拟机上安装 Windows
+    // description: 单台创建成功后保持虚拟机关机。选择兼容映像并启动，重新打开向导时按 GUID 恢复观察。
+    public static async Task<WindowsInstallStatus?> InstallWindowsAsync(VmCreationResult created, string systemIso,
+        int generation, int index, string user, string password, CancellationToken token)
+    {
+        var media = await WindowsInstallationMedia.ProbeAsync(systemIso, generation, token);
+        var edition = media.Editions.SingleOrDefault(e => e.Index == index && e.IsCompatible && !e.RequiresKeyWarning);
+        if (!media.IsSupported || edition == null || edition.Languages.Count == 0) return null;
+        if (created.VmId is not { } vm || !WindowsUnattendedInstallService.IsValidAdministratorName(vm, created.ActualName!, user)
+            || (edition.RequiresPassword && string.IsNullOrEmpty(password))) return null;
+        return await WindowsUnattendedInstallService.StartInstallAsync(created, systemIso, generation, index,
+            edition.Languages[0], created.ActualName!, user, password, autoLogon: false, labConfig: false,
+            bypassNro: false, cancellationToken: token);
+    }
+    // example:windows-install:end
+
     // example:settings-snapshot:start
     // title: 先读后改：调整启动内存
     // description: 先读取当前内存配置，确认成功取到值之后，只把改过的 Startup 字段提交回去，避免误改其他配置。

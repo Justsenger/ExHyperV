@@ -18,6 +18,28 @@ public sealed record VmModificationCondition
     public ConditionReasonCode ReasonCode { get; }
     /// <summary>配合 ReasonCode 使用的可选参数。</summary>
     public IReadOnlyList<string> ReasonArgs { get; }
+    /// <summary>是否属于宿主硬件、架构、代数或宿主系统版本导致的硬不支持（无法仅靠关机或改配置解除）。</summary>
+    public bool IsHardUnsupported => !CanModify && ReasonCode switch
+    {
+        ConditionReasonCode.PoweredOffRequired or
+        ConditionReasonCode.DynamicMemoryRunningStartupLocked or
+        ConditionReasonCode.VmConfigVersionTooLow or
+        ConditionReasonCode.RequiresPerfmonPmu or
+        ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff => false,
+        ConditionReasonCode.HostSettingMissing or
+        ConditionReasonCode.HostOsVersionTooLow or
+        ConditionReasonCode.RequiresGeneration2 or
+        ConditionReasonCode.RequiresGeneration1 or
+        ConditionReasonCode.RequiresX64 or
+        ConditionReasonCode.RequiresArm64 or
+        ConditionReasonCode.RequiresIntel or
+        ConditionReasonCode.RequiresHardwareIsolation or
+        ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 or
+        ConditionReasonCode.UnknownSetting or
+        ConditionReasonCode.UnsupportedBackingTypeHybrid or
+        ConditionReasonCode.UnsupportedTrackingPerNuma => true,
+        _ => ErrorKind == ApiErrorKind.Unsupported
+    };
 
     private VmModificationCondition(
         bool allowed,
@@ -46,6 +68,25 @@ public sealed record VmModificationCondition
     internal static VmModificationCondition MissingOnHost()
         => Denied("Not provided on this host.", ApiErrorKind.Unsupported, ConditionReasonCode.HostSettingMissing);
 
+    internal static VmModificationCondition HostOsVersionTooLow(int minBuild, string osDisplayName)
+        => Denied($"Requires {osDisplayName} (Build {minBuild}) or later.", ApiErrorKind.Unsupported,
+            ConditionReasonCode.HostOsVersionTooLow, minBuild.ToString(System.Globalization.CultureInfo.InvariantCulture), osDisplayName);
+
+    internal static VmModificationCondition VmConfigVersionTooLow(string minVersion, string? currentVersion = null)
+        => Denied(
+            string.IsNullOrWhiteSpace(currentVersion)
+                ? $"Requires VM configuration version {minVersion} or later."
+                : $"Requires VM configuration version {minVersion} or later (current {currentVersion}).",
+            ApiErrorKind.Unsupported,
+            ConditionReasonCode.VmConfigVersionTooLow,
+            string.IsNullOrWhiteSpace(currentVersion) ? [minVersion] : [minVersion, currentVersion]);
+
+    internal static VmModificationCondition RequiresGeneration2()
+        => Denied("Requires a Generation 2 virtual machine.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresGeneration2);
+
+    internal static VmModificationCondition RequiresGeneration1()
+        => Denied("Requires a Generation 1 virtual machine.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresGeneration1);
+
     internal static VmModificationCondition RequiresX64()
         => Denied("Requires an x64 processor.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresX64);
 
@@ -58,8 +99,14 @@ public sealed record VmModificationCondition
     internal static VmModificationCondition RequiresHardwareIsolation()
         => Denied("Host lacks hardware isolation support.", ApiErrorKind.Unsupported, ConditionReasonCode.RequiresHardwareIsolation);
 
+    internal static VmModificationCondition NestedVirtualizationUnsupportedOnArm64()
+        => Denied("Nested virtualization is not supported on ARM64 hosts.", ApiErrorKind.Unsupported, ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64);
+
     internal static VmModificationCondition RequiresPerfmonPmu()
         => Denied(Properties.Resources.Cpu_PerfmonPmuRequired, ApiErrorKind.InvalidArgument, ConditionReasonCode.RequiresPerfmonPmu);
+
+    internal static VmModificationCondition RequiresPerfmonPmuAndPoweredOff()
+        => new(false, Properties.Resources.Cpu_PerfmonPmuRequired, ApiErrorKind.InvalidState, VmState.PoweredOff, ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff);
 
     internal static VmModificationCondition PoweredOff(
         VmState state,

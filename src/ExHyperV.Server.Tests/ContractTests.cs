@@ -19,6 +19,22 @@ public sealed class ContractTests
     }
 
     [TestMethod]
+    public void NetworkInventoryPreservesNestedPortAddressesRoutesAndErrors()
+    {
+        var port = new ExHyperV.Models.SwitchUpstreamAdapter(Guid.NewGuid(), "device", "adapter", "vEthernet", true)
+        {
+            InterfaceMetric = 15, EffectiveRouteMetric = 5015, Ipv4Addresses = ["192.168.5.110", "169.254.9.1"]
+        };
+        var sw = new ExHyperV.Models.SwitchInfo { Id = Guid.NewGuid().ToString(), StateError = "partial", HostPorts = [port], Uplinks = [port] };
+        var codec = new ApiCodec(new ApiCatalog(), new ApiObjects());
+        var json = JsonSerializer.SerializeToElement(codec.Pack((new[] { sw }, new[] { port }))).GetProperty("Item1")[0];
+        Assert.AreEqual("partial", json.GetProperty("StateError").GetString());
+        Assert.AreEqual(2, json.GetProperty("HostPorts")[0].GetProperty("Ipv4Addresses").GetArrayLength());
+        Assert.AreEqual(port.ConnectionId, json.GetProperty("Uplinks")[0].GetProperty("ConnectionId").GetGuid());
+        Assert.AreEqual(5015, json.GetProperty("HostPorts")[0].GetProperty("EffectiveRouteMetric").GetInt32());
+    }
+
+    [TestMethod]
     public void GenericApiCannotBypassDomainOrReadonlyPolicy()
     {
         var catalog = new ApiCatalog();

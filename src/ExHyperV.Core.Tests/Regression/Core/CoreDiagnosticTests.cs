@@ -323,4 +323,154 @@ public class CoreDiagnosticTests
         Assert.AreEqual(CpuCoreType.Unknown, HyperVCpuMonitorService.GetCoreType(-1));
         Assert.AreEqual(CpuCoreType.Unknown, HyperVCpuMonitorService.GetCoreType(int.MaxValue));
     }
+
+    [TestMethod]
+    public void Classifier_DoesNotMisclassifyRamOrGenericResourceAllocationFailuresAsMissingSwitch()
+    {
+        var zhRam = ApiResponse.Fail(
+            "\"test\"无法分配 3584 MB 的 RAM: Insufficient system resources exist to complete the requested service. (0x800705AA)。",
+            32788,
+            ApiErrorSource.Wmi,
+            kind: ApiErrorKind.OperationFailed);
+        Assert.AreEqual(CoreErrorCode.InsufficientMemory, zhRam.DiagnosticCode);
+
+        var enRamWithGenericCode = ApiResponse.Fail(
+            "\"test\" unable to allocate 3584 MB of RAM: Insufficient system resources exist to complete the requested service. (0x800705AA)",
+            32768,
+            ApiErrorSource.Wmi,
+            kind: ApiErrorKind.OperationFailed);
+        Assert.AreEqual(CoreErrorCode.InsufficientMemory, enRamWithGenericCode.DiagnosticCode);
+
+        var wordBoundaryParam = ApiResponse.Fail(
+            "Invalid parameter value while allocating device resource (0x800705AA)",
+            32788,
+            ApiErrorSource.Wmi,
+            kind: ApiErrorKind.OperationFailed);
+        Assert.AreEqual(CoreErrorCode.MethodFailed, wordBoundaryParam.DiagnosticCode);
+
+        var genericMmio = ApiResponse.Fail(
+            "\"test\"无法分配 PCI/MMIO 资源: Insufficient system resources exist to complete the requested service. (0x800705AA)",
+            32788,
+            ApiErrorSource.Wmi,
+            kind: ApiErrorKind.OperationFailed);
+        Assert.AreEqual(CoreErrorCode.MethodFailed, genericMmio.DiagnosticCode);
+
+        var empty32788 = ApiResponse.Fail("", 32788, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed);
+        Assert.AreEqual(CoreErrorCode.MethodFailed, empty32788.DiagnosticCode);
+
+        var switchMissingWithoutHr = ApiResponse.Fail(
+            "Failed to allocate virtual switch port resource.",
+            32788,
+            ApiErrorSource.Wmi,
+            kind: ApiErrorKind.OperationFailed);
+        Assert.AreEqual(CoreErrorCode.VirtualSwitchNotFound, switchMissingWithoutHr.DiagnosticCode);
+    }
+
+    [TestMethod]
+    public void VmPowerService_TryExtractVirtualSwitchId_ParsesSwitchReferencesSafely()
+    {
+        Assert.AreEqual(
+            "C08CB7B8-9B3C-408E-8E30-5E16A3AEB444",
+            VmPowerService.TryExtractVirtualSwitchId(
+                @"\\HOST\root\virtualization\v2:Msvm_VirtualEthernetSwitch.CreationClassName=""Msvm_VirtualEthernetSwitch"",Name=""C08CB7B8-9B3C-408E-8E30-5E16A3AEB444"""));
+        Assert.AreEqual(
+            "11111111-2222-3333-4444-555555555555",
+            VmPowerService.TryExtractVirtualSwitchId(
+                @"Msvm_VirtualEthernetSwitch.Name=""11111111-2222-3333-4444-555555555555"",CreationClassName=""Msvm_VirtualEthernetSwitch"""));
+        Assert.IsNull(VmPowerService.TryExtractVirtualSwitchId(
+            @"\\HOST\root\virtualization\v2:Msvm_ComputerSystem.CreationClassName=""Msvm_ComputerSystem"",Name=""HOST"""));
+        Assert.IsNull(VmPowerService.TryExtractVirtualSwitchId(""));
+        Assert.IsNull(VmPowerService.TryExtractVirtualSwitchId(null));
+    }
+
+    [TestMethod]
+    public async Task VmPowerService_CoalescesConcurrentStartsAndAllowsBypassForTurnOff()
+    {
+        var vmId = Guid.NewGuid();
+        int startInvocations = 0;
+        var firstStartEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstStart = new TaskCompletionSource<ApiResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var coalescedBackend = new VmPowerService.PowerActionBackend(
+            _ => Task.FromResult(ApiResponse.Ok()),
+            () => Task.FromResult(ApiResponse.Ok()),
+            () =>
+            {
+                Interlocked.Increment(ref startInvocations);
+                firstStartEntered.TrySetResult();
+                return releaseFirstStart.Task;
+            },
+            () => { });
+
+        var start1 = VmPowerService.ExecuteControlActionForVmAsync(
+            vmId,
+            VmPowerAction.Start,
+            coalescedBackend,
+            () => Task.FromResult<VmPowerService.VmRuntimeState?>(new VmPowerService.VmRuntimeState(3, 0)));
+        await firstStartEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var start2 = VmPowerService.ExecuteControlActionForVmAsync(
+            vmId,
+            VmPowerAction.Start,
+            coalescedBackend,
+            () => Task.FromResult<VmPowerService.VmRuntimeState?>(new VmPowerService.VmRuntimeState(3, 0)));
+
+        releaseFirstStart.SetResult(ApiResponse.Fail("transient failure"));
+        var results = await Task.WhenAll(start1, start2);
+
+        Assert.AreEqual(1, startInvocations);
+        Assert.IsFalse(results[0].Success);
+        Assert.IsFalse(results[1].Success);
+
+        // Once the failed Start completes, a subsequent Start must run fresh rather than returning the stale failure.
+        var freshBackend = new VmPowerService.PowerActionBackend(
+            _ => Task.FromResult(ApiResponse.Ok()),
+            () => Task.FromResult(ApiResponse.Ok()),
+            () =>
+            {
+                Interlocked.Increment(ref startInvocations);
+                return Task.FromResult(ApiResponse.Ok());
+            },
+            () => { });
+        var retry = await VmPowerService.ExecuteControlActionForVmAsync(
+            vmId,
+            VmPowerAction.Start,
+            freshBackend,
+            () => Task.FromResult<VmPowerService.VmRuntimeState?>(new VmPowerService.VmRuntimeState(3, 0)));
+        Assert.IsTrue(retry.Success);
+        Assert.AreEqual(2, startInvocations);
+
+        // If runtime state is already Running (EnabledState == 2), Start short-circuits without invoking WMI Start.
+        var alreadyRunning = await VmPowerService.ExecuteControlActionForVmAsync(
+            vmId,
+            VmPowerAction.Start,
+            freshBackend,
+            () => Task.FromResult<VmPowerService.VmRuntimeState?>(new VmPowerService.VmRuntimeState(2, 1234)));
+        Assert.IsTrue(alreadyRunning.Success);
+        Assert.AreEqual(2, startInvocations);
+
+        // TurnOff must not wait behind a blocked non-TurnOff action on the same VM gate.
+        var stopEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStop = new TaskCompletionSource<ApiResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var turnOffBackend = new VmPowerService.PowerActionBackend(
+            _ =>
+            {
+                stopEntered.TrySetResult();
+                return releaseStop.Task;
+            },
+            () => Task.FromResult(ApiResponse.Ok()),
+            () => Task.FromResult(ApiResponse.Ok()),
+            () => { });
+
+        var stopTask = VmPowerService.ExecuteControlActionForVmAsync(vmId, VmPowerAction.Stop, turnOffBackend);
+        await stopEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var turnOffTask = VmPowerService.ExecuteControlActionForVmAsync(vmId, VmPowerAction.TurnOff, turnOffBackend);
+        var turnOffResult = await turnOffTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsTrue(turnOffResult.Success);
+        Assert.IsFalse(stopTask.IsCompleted);
+
+        releaseStop.SetResult(ApiResponse.Ok());
+        Assert.IsTrue((await stopTask).Success);
+    }
 }
