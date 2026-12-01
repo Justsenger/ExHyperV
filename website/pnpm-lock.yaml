@@ -14,9 +14,6 @@ importers:
       astro:
         specifier: 7.4.2
         version: 7.4.2(yaml@2.9.1)
-      hw-profiler:
-        specifier: file:vendor\hw-profiler-0.1.0.tgz
-        version: file:vendor/hw-profiler-0.1.0.tgz
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -748,10 +745,6 @@ packages:
 
   http-cache-semantics@4.3.0:
     resolution: {integrity: sha512-M5t5LlJpS1UHMjvwRQVdFHvPISGeLAxNcrWuJkeGh0KxsqCHZ1O3NXZU/8x7cD0BDcGW8kapxMKTvwlqrNkHkA==}
-
-  hw-profiler@file:vendor/hw-profiler-0.1.0.tgz:
-    resolution: {integrity: sha512-d4vVOA8alR8bBcDDdgZxvPRjoTxqep95nJ72iJrP2cfkYDN8JpW4zAqUiiWuaMOvgp5zkPefZR0sp35fmr3thw==, tarball: file:vendor/hw-profiler-0.1.0.tgz}
-    version: 0.1.0
 
   iron-webcrypto@1.2.1:
     resolution: {integrity: sha512-feOM6FaSr6rEABp/eDfVseKyTMDt+KGpeB35SkVn9Tyn0CqvVsY3EwI0v5i8nMHyJnzCIQf7nsy3p41TPkJZhg==}
@@ -1937,8 +1930,6 @@ snapshots:
   html-void-elements@3.0.0: {}
 
   http-cache-semantics@4.3.0: {}
-
-  hw-profiler@file:vendor/hw-profiler-0.1.0.tgz: {}
 
   iron-webcrypto@1.2.1: {}
 

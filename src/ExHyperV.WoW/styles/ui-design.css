@@ -1836,7 +1836,11 @@ button.vm-badge:hover {
   background: var(--DividerStrokeColorDefaultBrush);
   flex-shrink: 0;
 }
-.subnav-btn:hover {
+.subnav-btn:disabled {
+  opacity: .45;
+  cursor: default;
+}
+.subnav-btn:hover:not(:disabled) {
   background: var(--SubtleFillColorTertiaryBrush);
 }
 .subnav-btn.selected {
@@ -5256,6 +5260,28 @@ button.vm-badge:hover {
   border: 1px solid var(--CardStrokeColorDefaultBrush);
   border-radius: 8px;
   overflow: hidden;
+}
+
+.usb-picker-card.is-selected {
+  border-color: rgba(var(--VmAccentRgb), 0.45);
+}
+
+.usb-picker-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.usb-picker-choice > input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--VmAccentBrush);
+}
+
+.usb-picker-choice .tc-head-icon-box {
+  width: 38px;
+  height: 38px;
+  font-size: 17px;
 }
 
 .dev-b-card.is-disabled > .dev-b-head {

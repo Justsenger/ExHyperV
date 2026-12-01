@@ -1175,6 +1175,7 @@ export function initUiDesignWorkbench() {
       }
     },
     onModeSwitched: (nextMode) => {
+      renderPageTabs();
       if (nextMode === 'demo') {
         activeVms = structuredClone(VM_ITEMS);
         state.selectedVmId = activeVms[0]?.id || 'vm-test';
@@ -1230,6 +1231,7 @@ export function initUiDesignWorkbench() {
         showNotice('已切回演示模式', 'info');
       } else {
         syncTelemetryTarget();
+        if (state.navTarget === 'vm') renderActiveWorkspace();
         showNotice(`已连接到宿主机 ${serverAdapter.state.serverUrl}`, 'success');
       }
     }
@@ -4934,12 +4936,12 @@ export function initUiDesignWorkbench() {
         const iconHtml = item.glyph
           ? `<span class="fi ${item.fluent ? 'fi-fluent' : ''} subnav-icon">${item.glyph}</span>`
           : '';
-        return `${dividerHtml}<button class="subnav-btn ${selected ? 'selected' : ''}" data-subnav-id="${id}">${iconHtml}<span>${getLocalizedLabel(item)}</span></button>`;
+        return `${dividerHtml}<button class="subnav-btn ${selected ? 'selected' : ''}" data-subnav-id="${id}"${item.extension ? ' disabled' : ''}>${iconHtml}<span>${getLocalizedLabel(item)}</span></button>`;
       })
       .join('');
     subnav.querySelectorAll('[data-subnav-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        onSelect(btn.getAttribute('data-subnav-id'));
+        if (!btn.disabled) onSelect(btn.getAttribute('data-subnav-id'));
       });
     });
   }
@@ -5057,6 +5059,237 @@ export function initUiDesignWorkbench() {
     });
   }
 
+  function renderExtensionDevice(host, tool, renderToken, initialList = null) {
+    const vm = getVm();
+    const vmId = vm.id;
+    const demo = serverAdapter.state.mode === 'demo';
+    const origin = serverAdapter.client.baseUrl;
+    const current = () => settingsRenderToken === renderToken && getVm()?.id === vmId && state.showExtensionEntries
+      && state.navTarget === 'vm' && (demo ? serverAdapter.state.mode === 'demo' : serverAdapter.isLive && serverAdapter.client.baseUrl === origin)
+      && (tool === 'display'
+        ? state.activeTabKey === 'advanced' && state.advancedSubKey === 'console' && state.consoleSubTab === 'external'
+        : state.activeTabKey === 'devices' && state.deviceSubKey === tool);
+    const tr = (zh, en) => state.uiLang === 'en' ? en : zh;
+    const content = document.createElement('div');
+    content.style.padding = '4px 24px 24px';
+    const grid = document.createElement('div');
+    grid.className = 'isa-grid-2x2';
+    content.append(grid);
+    host.replaceChildren(content);
+
+    function addRow(label, value) {
+      const card = document.createElement('div');
+      card.className = 'isa-card uniform-1row span-2';
+      const row = document.createElement('div');
+      row.className = 'isa-card-row';
+      const name = document.createElement('span');
+      name.className = 'setting-label-title';
+      name.textContent = label;
+      if (typeof value === 'string') {
+        const text = document.createElement('span');
+        text.className = 'app-settings-about-kv-val';
+        text.textContent = value;
+        value = text;
+      }
+      row.append(name, value);
+      card.append(row);
+      grid.append(card);
+    }
+    const status = value => addRow(tr('状态', 'Status'), value);
+    function renderDisplay(list) {
+      const modes = list.items.map(item => {
+        const match = /^(\d+)x(\d+)@(\d+)$/.exec(item.label);
+        if (!match) throw new Error(tr('无效显示模式', 'Invalid display mode'));
+        return { ...item, size: match[1] + ' × ' + match[2], hz: Number(match[3]) };
+      });
+      const active = modes.find(m => m.active);
+      if (!active) throw new Error(tr('虚拟机尚未报告当前模式', 'Current display mode unavailable'));
+      function selector(label, values, selected, choose) {
+        const element = document.createElement('select');
+        element.className = 'isa-select';
+        element.setAttribute('aria-label', label);
+        for (const value of values) element.add(new Option(value, value));
+        element.value = selected;
+        element.disabled = !list.canChange;
+        element.onchange = () => load('apply', choose(element.value));
+        addRow(label, element);
+      }
+      selector(tr('分辨率','Resolution'), [...new Set(modes.map(m => m.size))], active.size,
+        size => modes.filter(m => m.size === size).sort((a,b) => Math.abs(a.hz-active.hz)-Math.abs(b.hz-active.hz))[0]);
+      const available = modes.filter(m => m.size === active.size);
+      selector(tr('刷新率','Refresh rate'), available.map(m => m.hz+' Hz'), active.hz+' Hz',
+        value => available.find(m => m.hz+' Hz' === value));
+    }
+    const camera = tool === 'camera';
+    const keyForVm = `${tool}:${vmId}`;
+    function demoList() {
+      state.demoDeviceAssignments ??= new Map();
+      return { canChange: !!vm.running && vm.deviceGrants?.includes(tool) === true, items: [{ id: 'example', label: camera ? tr('示例视频.mp4','Example.mp4') : tr('示例 USB 设备','Example USB device'),
+        active: !!state.demoDeviceAssignments.get(keyForVm) }] };
+    }
+    let pickingUsb = false;
+    function renderUsb(list) {
+      const button = (text, click) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'isa-btn';
+        el.textContent = text;
+        el.onclick = click;
+        return el;
+      };
+      const switchPage = picking => { pickingUsb = picking; load(); };
+      if (!pickingUsb) {
+        for (const item of list.items.filter(item => item.active)) {
+          const release = button(tr('归还', 'Return'), () => load('return', item));
+          release.disabled = !list.canChange;
+          addRow(item.label, release);
+        }
+        const add = button('', () => switchPage(true));
+        add.className = 'dev-add-card-row span-2';
+        add.classList.toggle('is-empty', !list.items.some(item => item.active));
+        add.innerHTML = '<span class="dev-add-card-left"><span class="dev-add-card-badge fi">&#xE710;</span><span class="dev-add-card-title"></span></span>';
+        add.querySelector('.dev-add-card-title').textContent = tr('添加 USB 设备', 'Add USB device');
+        add.disabled = !list.canChange;
+        grid.append(add);
+        return;
+      }
+      const selected = new Set();
+      const back = button(tr('返回', 'Back'), () => switchPage(false));
+      const add = button(tr('添加', 'Add'), () => { pickingUsb = false; load('assign', [...selected]); });
+      add.disabled = true;
+      const actions = document.createElement('div');
+      actions.className = 'span-2';
+      actions.append(back, add);
+      grid.append(actions);
+      const available = list.items.filter(item => !item.active);
+      if (!available.length) status(tr('没有可添加的 USB 设备', 'No USB devices available to add'));
+      for (const item of available) {
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.setAttribute('aria-label', item.label);
+        check.disabled = !list.canChange;
+        const card = document.createElement('div');
+        card.className = 'dev-b-card usb-picker-card span-2';
+        card.classList.toggle('is-disabled', check.disabled);
+        const row = document.createElement('label');
+        row.className = 'dev-b-head';
+        row.innerHTML = '<span class="usb-picker-choice"><span class="tc-head-icon-box fi">&#xECF0;</span></span><span class="dev-b-identity"><span class="dev-b-title"></span></span><span class="dev-b-actions"><span class="dev-picker-tag"></span></span>';
+        row.querySelector('.usb-picker-choice').prepend(check);
+        row.querySelector('.dev-b-title').textContent = item.label;
+        row.querySelector('.dev-picker-tag').textContent = tr('可分配', 'Available');
+        check.onchange = () => {
+          if (check.checked) selected.add(item); else selected.delete(item);
+          card.classList.toggle('is-selected', check.checked);
+          add.disabled = !selected.size;
+        };
+        card.append(row);
+        grid.append(card);
+      }
+    }
+    function renderDevices(list) {
+      if (!camera) { renderUsb(list); return; }
+      if (!list.items.length) status(tr('此虚拟机没有可用视频源', 'No video sources available'));
+      for (const item of list.items) {
+        const action = item.active ? 'stop' : 'start';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'isa-btn';
+        btn.textContent = item.active ? tr('停止','Stop') : tr('开始','Start');
+        btn.setAttribute('aria-label', `${btn.textContent} ${item.label}`);
+        btn.disabled = !list.canChange;
+        btn.onclick = () => load(action, item);
+        addRow(item.label, btn);
+      }
+    }
+    let busy = false;
+    async function load(action, item) {
+      if (busy || !current()) return;
+      busy = true;
+      grid.replaceChildren();
+      status(tr('正在读取…', 'Loading…'));
+      try {
+        if (tool === 'display') {
+          let list, rejected = false;
+          try { list = action ? await serverAdapter.client.changeConsoleDevice(vmId, tool, action, item.id) : await serverAdapter.client.consoleDevices(vmId, tool); }
+          catch (error) {
+            if (!action || !current()) throw error;
+            rejected = true;
+            list = await serverAdapter.client.consoleDevices(vmId, tool);
+          }
+          if (!current()) return;
+          grid.replaceChildren();
+          renderDisplay(list);
+          if (rejected) grid.append(document.createTextNode(tr('虚拟机未应用所选模式','The VM did not apply the selected mode')));
+        } else {
+          let list;
+          let deviceError;
+          if (tool === 'usb' && action) {
+            try {
+              for (const device of (action === 'assign' ? item : [item])) {
+                if (!current()) return;
+                if (demo) state.demoDeviceAssignments.set(keyForVm, action === 'assign');
+                else await serverAdapter.client.changeConsoleDevice(vmId, tool, action, device.id);
+              }
+            } catch (error) { deviceError = error; }
+            if (!current()) return;
+            list = demo ? demoList() : await serverAdapter.client.consoleDevices(vmId, tool);
+          } else if (demo) {
+            if (action) state.demoDeviceAssignments.set(keyForVm, !item.active);
+            list = demoList();
+          } else {
+            list = action ? await serverAdapter.client.changeConsoleDevice(vmId, tool, action, item.id)
+              : await serverAdapter.client.consoleDevices(vmId, tool);
+          }
+          if (!current()) return;
+          grid.replaceChildren();
+          renderDevices(list);
+          if (deviceError) status(deviceError.message || tr('USB 操作失败', 'USB operation failed'));
+        }
+      } catch (error) {
+        if (!current()) return;
+        grid.replaceChildren();
+        if (tool === 'display') {
+          addRow(tr('分辨率','Resolution'), error.message || tr('暂时无法读取','Unavailable'));
+          addRow(tr('刷新率','Refresh rate'), '—');
+        } else status(error.message || tr('暂时无法读取设备状态','Device status unavailable'));
+      } finally { busy = false; }
+    }
+    if (initialList) renderDevices(initialList);
+    else load();
+  }
+
+  function checkDeviceNavigation(subnav, host, vm, renderToken, item) {
+    const button = subnav.querySelector(`[data-subnav-id="${item.key}"]`);
+    const demo = serverAdapter.state.mode === 'demo';
+    const origin = serverAdapter.client.baseUrl;
+    const current = () => renderToken === settingsRenderToken && button.isConnected && state.navTarget === 'vm'
+      && state.activeTabKey === 'devices' && state.showExtensionEntries && getVm()?.id === vm.id
+      && (demo ? serverAdapter.state.mode === 'demo' : serverAdapter.isLive && serverAdapter.client.baseUrl === origin);
+    let opened = false;
+    async function check() {
+      if (!current()) return;
+      let list;
+      try {
+        list = demo ? { canChange: vm.deviceGrants?.includes(item.key) === true } : await serverAdapter.client.consoleDevices(vm.id, item.key, AbortSignal.timeout(5000));
+      } catch { /* An unconfirmed grant leaves the entry disabled. */ }
+      if (!current()) return;
+      button.disabled = list?.canChange !== true;
+      if (state.deviceSubKey === item.key) {
+        if (button.disabled) {
+          state.deviceSubKey = 'pcie';
+          renderSettingsArea();
+          return;
+        }
+        if (!opened) {
+          opened = true;
+          renderExtensionDevice(host, item.key, renderToken, demo ? null : list);
+        }
+      }
+      if (!demo) window.setTimeout(check, 10000);
+    }
+    check();
+  }
+
   function renderSettingsArea() {
     const settingsArea = document.getElementById('vmSettingsArea');
     const subnav = document.getElementById('vmSettingsSubnav');
@@ -5110,7 +5343,8 @@ export function initUiDesignWorkbench() {
     } else if (key === 'checkpoints') {
       renderCheckpointsTab(host, renderToken);
     } else if (key === 'devices' || key === 'advanced') {
-      const items = MERGED_SUBNAV_GROUPS[key] || [];
+      const showDevices = state.showExtensionEntries && (serverAdapter.state.mode === 'demo' || serverAdapter.isLive);
+      const items = MERGED_SUBNAV_GROUPS[key].filter(item => !item.extension || showDevices);
       const subProp = key === 'devices' ? 'deviceSubKey' : 'advancedSubKey';
       const activeSubKey = items.some((it) => it.key === state[subProp]) ? state[subProp] : items[0]?.key;
       state[subProp] = activeSubKey;
@@ -5121,6 +5355,12 @@ export function initUiDesignWorkbench() {
       });
       const renderFn = viewRenderers[activeSubKey];
       if (renderFn) renderFn(host, renderToken);
+      else host.replaceChildren();
+      const vm = getVm();
+      if (vm && !vm._empty) {
+        for (const item of items.filter(item => item.extension))
+          checkDeviceNavigation(subnav, host, vm, renderToken, item);
+      }
     }
 
     bindSettingsHostControls(host);
@@ -8007,7 +8247,9 @@ export function initUiDesignWorkbench() {
           ? '已关闭「启用控制台」，开启控制台后才可使用增强会话'
           : '';
     const enhancedLocked = Boolean(enhancedBlockedReason);
-    const consoleSubTab = state.consoleSubTab === 'enhanced' ? 'enhanced' : 'basic';
+    const showExternal = state.showExtensionEntries && (serverAdapter.state.mode === 'demo' || serverAdapter.isLive);
+    if (!showExternal && state.consoleSubTab === 'external') state.consoleSubTab = 'basic';
+    const consoleSubTab = state.consoleSubTab;
     const resPresets = [
       '默认',
       '3840 x 2160',
@@ -8148,14 +8390,20 @@ export function initUiDesignWorkbench() {
             <span class="fi" style="font-size:13.5px;">&#xE839;</span>
             <span>增强会话</span>
           </button>
+          ${showExternal ? `
+          <button class="st-pivot-btn ${consoleSubTab === 'external' ? 'active' : ''}" data-console-subtab="external" type="button" role="tab"
+            aria-selected="${consoleSubTab === 'external'}">
+            <span class="fi" style="font-size:13.5px;">&#xE9D9;</span>
+            <span>${state.uiLang === 'en' ? 'Extreme session' : '极致会话'}</span>
+          </button>` : ''}
         </div>
-        ${consoleSubTab === 'enhanced' ? enhancedBodyHtml : basicBodyHtml}
+        ${consoleSubTab === 'external' ? '<div class="isa-grid-2x2" data-external-display></div>' : consoleSubTab === 'enhanced' ? enhancedBodyHtml : basicBodyHtml}
       </div>
     `;
 
     host.querySelectorAll('[data-console-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextSub = btn.getAttribute('data-console-subtab') === 'enhanced' ? 'enhanced' : 'basic';
+        const nextSub = btn.dataset.consoleSubtab;
         if (state.consoleSubTab === nextSub) return;
         state.consoleSubTab = nextSub;
         host.scrollTop = 0;
@@ -8163,6 +8411,38 @@ export function initUiDesignWorkbench() {
       });
     });
 
+    if (consoleSubTab === 'external') {
+      const grid = host.querySelector('[data-external-display]');
+      if (serverAdapter.isLive) {
+        renderExtensionDevice(grid, 'display', settingsRenderToken);
+        return;
+      }
+      const en = state.uiLang === 'en';
+      state.demoDisplayPreferences ??= new Map();
+      const prefs = state.demoDisplayPreferences.get(vm.id) ?? { refresh: '60 Hz', transport: 'Auto' };
+      state.demoDisplayPreferences.set(vm.id, prefs);
+      function addChoice(label, key, choices) {
+        const card = document.createElement('div');
+        card.className = 'isa-card uniform-1row span-2';
+        const row = document.createElement('label');
+        row.className = 'isa-card-row';
+        const title = document.createElement('span');
+        title.className = 'setting-label-title';
+        title.textContent = label;
+        const select = document.createElement('select');
+        select.className = 'isa-select';
+        for (const [value, text] of choices) select.add(new Option(text, value));
+        select.value = prefs[key];
+        select.disabled = !vm.running;
+        select.onchange = () => { prefs[key] = select.value; };
+        row.append(title, select);
+        card.append(row);
+        grid.append(card);
+      }
+      addChoice(en ? 'Refresh rate' : '刷新率', 'refresh', [['60 Hz', '60 Hz'], ['144 Hz', '144 Hz']]);
+      addChoice(en ? 'Transport mode' : '传输模式', 'transport', [['Auto', en ? 'Auto' : '自动'], ['CPU', 'CPU'], ['GPU', 'GPU']]);
+      return;
+    }
     if (consoleSubTab !== 'basic') return;
 
     const resCombo = host.querySelector('#consoleResCombo');
@@ -11699,7 +11979,8 @@ export function initUiDesignWorkbench() {
   });
 
   document.getElementById('vmPowerMainBtn')?.addEventListener('click', toggleVmPower);
-  document.getElementById('vmConnectBtn')?.addEventListener('click', async () => {
+  document.getElementById('vmConnectBtn')?.addEventListener('click', () => openVmConsole(preferredConsoleMode()));
+  async function openVmConsole(mode) {
     const vm = getVm();
     if (!vm || vm._empty) return;
     let liveConn = null;
@@ -11731,7 +12012,7 @@ export function initUiDesignWorkbench() {
         accentHex: state.accentHex,
         serverMode: liveConn ? 'live' : 'demo',
         serverUrl: liveConn?.serverUrl || '',
-        mode: preferredConsoleMode(),
+        mode,
         wsTicket: '',
         availableVms: activeVms.map((item) => ({
           id: item.id,
@@ -11743,8 +12024,9 @@ export function initUiDesignWorkbench() {
       });
       return;
     }
-    loadConsoleCtrl().then((ctrl) => ctrl.open());
-  });
+    const ctrl = await loadConsoleCtrl();
+    ctrl.openTab({ ...vm, mode, serverMode: serverAdapter.state.mode }, state.advSettingsByVm[vm.id] || state.advSettings);
+  }
   document.getElementById('vmPowerDropBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const flyout = document.getElementById('vmPowerFlyout');
@@ -11908,8 +12190,8 @@ export function initUiDesignWorkbench() {
         </button>
       </div>`;
 
-    const switchHtml = (id, on, disabled = false) => `
-      <div class="winui-switch ${on ? 'on' : ''} ${disabled ? 'disabled' : ''}" id="${id}" role="switch" aria-checked="${on}" tabindex="${disabled ? -1 : 0}">
+    const switchHtml = (id, on, disabled = false, label = '') => `
+      <div class="winui-switch ${on ? 'on' : ''} ${disabled ? 'disabled' : ''}" id="${id}" role="switch" ${label ? `aria-label="${label}"` : ''} aria-checked="${on}" tabindex="${disabled ? -1 : 0}">
         <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
       </div>`;
 
@@ -11930,7 +12212,7 @@ export function initUiDesignWorkbench() {
       <div class="isa-pill-track" id="settingsDefaultConsoleSeg" style="min-width:196px;flex-shrink:0;" role="radiogroup" aria-label="默认控制台会话">
         <button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'RdpBasic' ? 'active' : ''}" data-console-val="RdpBasic">基本会话</button>
         <button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'RdpEnhanced' ? 'active' : ''}" data-console-val="RdpEnhanced">增强会话</button>
-        ${(state.showExtensionEntries || state.defaultConsoleMode === 'External') ? `<button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'External' ? 'active' : ''}" data-console-val="External">超强会话</button>` : ''}
+        ${(state.showExtensionEntries || state.defaultConsoleMode === 'External') ? `<button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'External' ? 'active' : ''}" data-console-val="External">极致会话</button>` : ''}
       </div>`;
 
     const defaultPowerCtrl = `
@@ -12031,9 +12313,24 @@ export function initUiDesignWorkbench() {
         ${rowCard('启动虚拟机后自动打开控制台', '在列表或总览中启动虚拟机并成功后，自动打开控制台连接窗口', c.switchHtml('settingsAutoConsoleSwitch', state.autoOpenConsole))}
         ${rowCard('默认控制台会话', '点击连接或自动打开控制台时默认使用的会话模式', c.defaultConsoleCtrl)}`;
     } else if (state.appSettingsSub === 'extensions') {
+      const extension = serverAdapter.isLive
+        ? serverAdapter.client.serverInfo?.extensionSummary?.find(item => item.backendId === 'External')
+        : null;
+      const hostStates = ['无法查询', '尚未确认', '无法连接扩展服务', '访问被拒绝', '未安装', '版本不兼容', '已就绪'];
+      const demo = serverAdapter.state.mode === 'demo';
+      const hostStatus = demo ? '已就绪' : serverAdapter.isLive
+        ? hostStates[extension?.host?.rawCode] ?? '无法查询'
+        : '未连接宿主机';
+      const licenseStates = ['无法查询', '尚未确认', '无法连接', '未获授权', '缺少授权', '版本不兼容', '已激活'];
+      const statusRow = (label, value) => `<div class="isa-card-row">
+        <span class="setting-label-title">${label}</span><span class="app-settings-about-kv-val">${value}</span>
+      </div>`;
       bodyHtml = `
-        ${rowCard('显示扩展功能入口', '在控制台与设置等界面中显示超强会话等扩展功能入口，关闭后将隐藏对应入口，可随时再次开启', c.switchHtml('settingsShowExtensionsSwitch', state.showExtensionEntries))}
-        ${rowCard('外部扩展状态', '以只读方式查看宿主机组件、授权及目标虚拟机组件的当前状态', '<span id="consoleExtensionSummary">宿主组件、授权、目标虚拟机组件与传输路径尚未证实</span>')}`;
+        ${rowCard('显示功能', '统一显示或隐藏扩展的视频输出、视频输入、双向音频、交互控制和 USB 直通入口', c.switchHtml('settingsShowExtensionsSwitch', state.showExtensionEntries, false, '显示功能'))}
+        <section class="isa-card" aria-label="扩展宿主状态">
+          ${statusRow('宿主组件', hostStatus)}
+          ${statusRow('授权状态', demo ? '已激活' : licenseStates[extension?.authorization?.rawCode] ?? '无法查询')}
+        </section>`;
     } else if (state.appSettingsSub === 'diagnostics') {
       bodyHtml = `
         ${rowCard('运行日志', '记录应用与 Core 的操作元数据及异常，本地滚动保存最多 12 MiB', c.switchHtml('settingsLoggingSwitch', state.loggingEnabled))}
@@ -12150,19 +12447,6 @@ export function initUiDesignWorkbench() {
       });
     });
 
-    const summary = root.querySelector('#consoleExtensionSummary');
-    if (summary && serverAdapter.isLive && serverAdapter.client.serverInfo?.consoleProtocolVersions?.includes(2) && getVm()?.id) {
-      serverAdapter.client.consoleBackends(getVm().id).then(({ backends }) => {
-        const ext = backends.find(item => item.extension)?.extension;
-        if (!ext) return;
-        const states = ['未知', '尚未证实', '不可达', '未获授权', '未安装', '版本不兼容', '已就绪'];
-        const rows = [['宿主组件', ext.host], ['授权', ext.authorization], ['目标虚拟机组件', ext.guest], ['当前传输路径', ext.transport]];
-        const parts = rows.map(([label, stage]) => label + '：' + (states[stage?.rawCode] || '未知'));
-        if (ext.transportKind === 1 || ext.transportKind === 2) parts.push(ext.transportKind === 1 ? 'CPU 共享' : 'GPU 共享');
-        if (/^[a-z0-9-]{1,32}$/i.test(ext.diagnosticId || '')) parts.push(ext.diagnosticId);
-        summary.textContent = parts.join(' / ');
-      }).catch(() => { summary.textContent = '状态不可达'; });
-    }
     root.querySelectorAll('#settingsDefaultConsoleSeg [data-console-val]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.defaultConsoleMode = btn.getAttribute('data-console-val') || 'RdpBasic';
@@ -12228,6 +12512,8 @@ export function initUiDesignWorkbench() {
     bindToggle('settingsAutoConsoleSwitch', () => state.autoOpenConsole, (v) => { state.autoOpenConsole = v; });
     bindToggle('settingsShowExtensionsSwitch', () => state.showExtensionEntries, (v) => {
       state.showExtensionEntries = v;
+      renderPageTabs();
+      if (state.activeTabKey === 'devices' || state.activeTabKey === 'advanced') renderActiveWorkspace();
       try { localStorage.setItem('exhyperv.extensions.showEntries', v ? '1' : '0'); } catch {}
       if (!v && state.defaultConsoleMode === 'External') {
         state.defaultConsoleMode = 'RdpBasic';
@@ -13227,4 +13513,8 @@ export function initUiDesignWorkbench() {
       applyHostCandidatePayload(previewPayload);
     }
   } catch {}
+  if (location.hash === '#settings/extensions') {
+    state.appSettingsSub = 'extensions';
+    switchNavigationTarget('settings');
+  }
 }

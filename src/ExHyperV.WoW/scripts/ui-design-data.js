@@ -20,7 +20,9 @@ export const MERGED_SUBNAV_GROUPS = {
     { key: 'network', title: '网卡', titleEn: 'Adapter', titleEnShort: 'NIC', glyph: '\uE774', file: 'Settings/VmNetworkSettingsView.cs' },
     { key: 'serial', title: '串口', titleEn: 'Serial', titleEnShort: 'COM', glyph: '\uF6A3', fluent: true, file: 'Settings/VmSerialPortSettingsView.cs' },
     { key: 'vtpm', title: 'vTPM', titleEn: 'vTPM', titleEnShort: 'TPM', glyph: '\uEAD1', fluent: true, file: 'Settings/VmSecuritySettingsView.cs' },
-    { key: 'pcie', title: 'PCIe', titleEn: 'PCIe', titleEnShort: 'PCIe', glyph: '\uF0F5', fluent: true, file: 'Settings/VmPcieSettingsView.cs' }
+    { key: 'pcie', title: 'PCIe', titleEn: 'PCIe', titleEnShort: 'PCIe', glyph: '\uF0F5', fluent: true, file: 'Settings/VmPcieSettingsView.cs' },
+    { key: 'camera', title: '摄像头', titleEn: 'Camera', glyph: '\uE714', extension: true, file: 'Settings/VmDeviceOperationsView.cs' },
+    { key: 'usb', title: 'USB', titleEn: 'USB', glyph: '\uECF0', extension: true, file: 'Settings/VmDeviceOperationsView.Usb.cs' }
   ],
   advanced: [
     { key: 'power', title: '电源', titleEn: 'Power', titleEnShort: 'Power', file: 'Settings/VmAdvancedSettingsView.cs' },
@@ -213,6 +215,7 @@ export function networkItemsToVmAdapters(list = [], prevList = []) {
 export const VM_ITEMS = [
   {
     id: 'vm-test',
+    deviceGrants: ['camera', 'usb'],
     name: 'test',
     osImage: '/ui-design/os/Windows.svg',
     running: false,
@@ -302,6 +305,7 @@ export const VM_ITEMS = [
   },
   {
     id: 'vm-win11-arm64',
+    deviceGrants: ['usb'],
     name: 'Windows11-ARM64',
     osImage: '/ui-design/os/Windows.svg',
     running: false,

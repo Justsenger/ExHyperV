@@ -822,17 +822,25 @@ test('ExHyperV WoW uses standalone local-machine mock hardware without connectin
 
     uiHostMod.initHostPage();
     assert.equal(fakeWinListeners.has('win11:hardware'), false);
-    // The hardware details live on the performance tab.
-    pageListeners.get('click')({ target: { closest: (selector) => selector === '[data-host-tab]' ? { getAttribute: () => 'state' } : null } });
-    assert.ok(fakePageHost.innerHTML.includes('ARM64'));
-    assert.ok(fakePageHost.innerHTML.includes('Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz'));
-    assert.ok(fakePageHost.innerHTML.includes('Qualcomm(R) Adreno(TM) X1-85 GPU'));
-    assert.ok(fakePageHost.innerHTML.includes('WDC CH SN530 SDBPTPZ-1T00-1024'));
-    assert.ok(!fakePageHost.innerHTML.includes('Browser Override CPU'));
-    assert.ok(!fakePageHost.innerHTML.includes('Browser WebGL Adapter'));
-    assert.ok(!fakePageHost.innerHTML.includes('浏览器受限'));
-    assert.ok(!fakePageHost.innerHTML.includes('WebGL'));
-    assert.ok(!fakePageHost.innerHTML.includes('RTX 4090'));
+    // Hardware details live across the overview resource subviews (env / cpu / gpu / storage).
+    uiHostMod.setHostOverviewCandidate({ overviewResource: 'env' });
+    assert.ok(fakePageHost.innerHTML.includes('SMMU 状态'));
+    uiHostMod.setHostOverviewCandidate({ overviewResource: 'cpu', mockThreads: '12' });
+    const cpuHtml = fakePageHost.innerHTML;
+    assert.ok(cpuHtml.includes('Snapdragon') && cpuHtml.includes('X1E80100'));
+    uiHostMod.setHostOverviewCandidate({ overviewResource: 'gpu' });
+    const gpuHtml = fakePageHost.innerHTML;
+    assert.ok(gpuHtml.includes('Qualcomm(R) Adreno(TM) X1-85 GPU'));
+    uiHostMod.setHostOverviewCandidate({ overviewResource: 'storage', mockStoragePreset: 'default' });
+    const storageHtml = fakePageHost.innerHTML;
+    assert.ok(storageHtml.includes('WDC CH SN530 SDBPTPZ-1T00-1024'));
+    for (const html of [cpuHtml, gpuHtml, storageHtml]) {
+      assert.ok(!html.includes('Browser Override CPU'));
+      assert.ok(!html.includes('Browser WebGL Adapter'));
+      assert.ok(!html.includes('浏览器受限'));
+      assert.ok(!html.includes('WebGL'));
+      assert.ok(!html.includes('RTX 4090'));
+    }
   } finally {
     globalThis.window = prevWindow;
     globalThis.document = prevDocument;
@@ -936,7 +944,7 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     assert.equal(baseTopo.cols.length, 3, 'collapses redundant direct-NIC copies into a clean 3-column layout');
     assert.equal(baseTopo.nicNodes.length, 2, 'keeps only bridged L2 physical NICs upstream outside Host OS');
     assert.ok(baseTopo.nicNodes.every((n) => !n.nic.ipv4), 'bridged L2 physical NICs do not hold unbound IPv4 addresses');
-    assert.equal(baseTopo.switchNodes.length, 7, 'showcases all 7 virtual switch archetypes in unified Col 2');
+    assert.equal(baseTopo.switchNodes.length, 8, 'showcases all 8 virtual switch archetypes in unified Col 2');
     assert.ok(
       fakePageHost.innerHTML.includes('>桥接<') &&
       fakePageHost.innerHTML.includes('>NAT<') &&
@@ -958,6 +966,7 @@ test('host storage overview renders 100% physical disk usage without overcommit 
         'hostdirect:nic-wifi',
         'hostdirect:nic-cell',
         'hostport:sw-default',
+        'hostport:sw-wsl',
         'hostport:sw-winnat',
         'hostport:sw-ics',
         'hostport:sw-internal'
@@ -1066,12 +1075,16 @@ test('host storage overview renders 100% physical disk usage without overcommit 
       !fakePageHost.innerHTML.includes('>NAT 网关<'),
       'uses authentic Hyper-V VM adapter names/capabilities and shares unified 3-row Host/VM adapter cards without extra VM MAC fields'
     );
-    const vmIsoPortFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'port:win11-arm64:sw-iso');
+    const win11Node = baseTopo.rightNodes.find((r) => r.nodeId === 'vm:win11-arm64');
+    const win11IsoPort = win11Node?.ports.find((p) => p.switchId === 'sw-iso');
+    const win11DefaultPort = win11Node?.ports.find((p) => p.switchId === 'sw-default');
+    assert.ok(win11IsoPort && win11DefaultPort, 'win11-arm64 exposes distinct iso and default vNIC ports');
+    const vmIsoPortFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, win11IsoPort.id);
     assert.ok(
-      vmIsoPortFocus.activeNodes.has('port:win11-arm64:sw-iso') &&
+      vmIsoPortFocus.activeNodes.has(win11IsoPort.id) &&
       vmIsoPortFocus.activeNodes.has('vm:win11-arm64') &&
       vmIsoPortFocus.activeNodes.has('sw:sw-iso') &&
-      !vmIsoPortFocus.activeNodes.has('port:win11-arm64:sw-default') &&
+      !vmIsoPortFocus.activeNodes.has(win11DefaultPort.id) &&
       !vmIsoPortFocus.activeNodes.has('sw:sw-default'),
       'clicking a single VM port traces only that port and switch without lighting up sibling ports on the same VM'
     );

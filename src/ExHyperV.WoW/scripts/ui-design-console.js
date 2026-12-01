@@ -100,7 +100,7 @@ export function createConsoleController({
   const scaleLabel = document.getElementById('consoleScaleLabel');
   const scaleFlyout = document.getElementById('consoleScaleFlyout');
 
-  const modeNames = { basic: '基本会话', enhanced: '增强会话', external: '超强会话' };
+  const modeNames = { basic: '基本会话', enhanced: '增强会话', external: '极致会话' };
   const accessStatus = document.getElementById('consoleAccessStatus');
   const takeControl = document.getElementById('consoleTakeControl');
   const displayModes = document.getElementById('consoleDisplayModes');
@@ -250,10 +250,12 @@ export function createConsoleController({
 
   function resolveSessionConsoleFeatures(session) {
     const adv = session?.adv || {};
+    const external = session?.mode === 'external';
+    const allowed = direction => session.liveMode ? session.rights?.includes(direction) === true : !session.watchOnly;
     return {
       clipboard: adv.consoleClipboard !== false,
-      audioOutput: adv.consoleAudioOutput !== false,
-      audioInput: adv.consoleAudioInput !== false
+      audioOutput: external ? allowed('AudioOutput') : adv.consoleAudioOutput !== false,
+      audioInput: external ? allowed('AudioInput') : adv.consoleAudioInput !== false
     };
   }
 
@@ -401,20 +403,30 @@ export function createConsoleController({
     stopSessionMicHardware(session);
   }
 
+  function canControlMicrophone(session) {
+    if (session.watchOnly) return false;
+    if (session.mode === 'external' && session.liveMode) return session.control?.hasControl === true;
+    return session.control?.hasControl !== false;
+  }
+
   async function startSessionMicrophone(session) {
     if (!session || session.micStarting) return;
     const features = resolveSessionConsoleFeatures(session);
     if (
       session.connState !== 'connected' ||
-      session.mode !== 'enhanced' ||
+      session.mode === 'basic' ||
       !features.audioInput ||
-      session.control?.hasControl === false
+      !canControlMicrophone(session)
     ) {
       showToast('当前会话尚未就绪或未在宿主启用麦克风输入', 'warning');
       return;
     }
-    const format = session.capabilities?.audioInputFormat;
     session.micEnabled = true;
+    if (!session.liveMode) {
+      render();
+      return;
+    }
+    const format = session.capabilities?.audioInputFormat;
     if (!session.capabilities?.audioInputAvailable || !format) {
       render();
       showToast('宿主麦克风已开启，等待虚拟机打开录音通道');
@@ -443,7 +455,7 @@ export function createConsoleController({
         session.ws !== ws ||
         session.connectToken !== token ||
         session.connState !== 'connected' ||
-        !session.capabilities?.audioInputAvailable
+        !session.capabilities?.audioInputAvailable || !canControlMicrophone(session)
       ) {
         stream.getTracks().forEach((t) => t.stop());
         session.micStarting = false;
@@ -822,7 +834,8 @@ export function createConsoleController({
           return;
         }
 
-        if ((targetMode === 'external' || session.watchOnly) && conn?.protocol !== 2)
+        const demoDisplay = !conn && session.vm.serverMode === 'demo' && !session.liveMode;
+        if (((targetMode === 'external' && !demoDisplay) || session.watchOnly) && conn?.protocol !== 2)
           throw new Error(targetMode === 'external' ? '宿主扩展不可达（EXT-001），请在宿主桌面端查看扩展状态' : '此连接无法授权仅观看会话');
         if (!conn || conn.mode !== 'live' || !conn.serverUrl) {
           session.liveMode = false;
@@ -856,8 +869,8 @@ export function createConsoleController({
           ? effectiveSessionScale(session, width)
           : 100;
         session._lastSentDesktopScale = scale;
-        const features = resolveSessionConsoleFeatures(session);
         session.rights = conn.rights;
+        const features = resolveSessionConsoleFeatures(session);
         session.protocol = conn.protocol === 2 ? 2 : 1;
         session.control = null;
         session.inputSequence = 0;
@@ -1267,11 +1280,11 @@ export function createConsoleController({
     const audioOutBlocked = !connected || !isEnhanced || !features.audioOutput;
     if (audioBtn) {
       audioBtn.disabled = audioOutBlocked;
-      audioBtn.classList.toggle('is-checked', !audioOutBlocked && isMuted);
+      audioBtn.classList.toggle('is-checked', !audioOutBlocked && !isMuted);
       audioBtn.title = !isEnhanced
-        ? '仅增强会话支持音频输出'
+        ? '基本会话不提供声音输出'
         : !features.audioOutput
-          ? '已在「高级 -> 控制台」关闭声音输出'
+          ? (external ? '当前会话无法播放虚拟机声音' : '已在「高级 -> 控制台」关闭声音输出')
           : !connected
             ? '等待连接就绪'
             : isMuted
@@ -1280,7 +1293,7 @@ export function createConsoleController({
     }
     if (audioIcon) audioIcon.innerHTML = isMuted ? '&#xEB4B;' : '&#xEB43;';
 
-    const micReady = connected && (!control || control.hasControl) && isEnhanced && features.audioInput;
+    const micReady = connected && canControlMicrophone(session) && isEnhanced && features.audioInput;
     const micActive = Boolean(session.micEnabled);
     const guestMicChannelOpen = Boolean(caps?.audioInputAvailable && caps?.audioInputFormat);
     if (micBtn) {
@@ -1288,9 +1301,9 @@ export function createConsoleController({
       micBtn.disabled = !micReady;
       micBtn.classList.toggle('is-recording', micReady && micActive);
       micBtn.title = !isEnhanced
-        ? '仅增强会话支持麦克风输入'
+        ? '基本会话不提供麦克风输入'
         : !features.audioInput
-          ? '已在「高级 -> 控制台」关闭麦克风输入'
+          ? (external ? '当前会话无法使用宿主麦克风' : '已在「高级 -> 控制台」关闭麦克风输入')
           : !micReady
             ? '等待连接或控制权就绪'
             : !micActive

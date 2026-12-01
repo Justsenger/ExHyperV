@@ -35,7 +35,7 @@ for (const record of records) {
   assert(!/data-edition|class="edition-options"|data-architecture-(?:choice|static|preview|tags)="arm32"|href="\/[^"\s]*[?&](?:amp;)?edition=/i.test(html), `Unsupported architecture or edition UI on ${record.codename}`);
   const panels = record.architectures?.length ? record.architectures : ['default'];
   assert(html.includes('data-os-preview'), `Missing system preview: ${record.codename}`);
-  assert.equal((html.match(/<img\b/g) || []).length, panels.length, `Missing architecture-specific images: ${record.codename}`);
+  assert.equal((html.match(/<img\b[^>]*\sclass="system-image"/g) || []).length, panels.length, `Missing architecture-specific images: ${record.codename}`);
   assert.equal((html.match(/data-image-sources/g) || []).length, panels.length, `Missing image sources rows: ${record.codename}`);
   assert(!html.includes('class="version-description"'), `Descriptions must stay empty: ${record.codename}`);
   for (const architecture of panels) {

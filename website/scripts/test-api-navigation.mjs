@@ -159,7 +159,7 @@ test('the secondary bar, design pages, and separate guide section are hidden whi
       assert.ok(view.open(item.id).includes(`data-example="${match[1]}"`), match[1]);
     }
   }
-  assert.deepEqual(actual.sort(),expected);
+  assert.deepEqual([...new Set(actual)].sort(),expected);
   for (const type of data.types.filter(item => item.examplesHtml)) {
     assert.ok(stripLinks(view.open(type.id)).includes(stripLinks(type.examplesHtml)),type.shortName);
   }

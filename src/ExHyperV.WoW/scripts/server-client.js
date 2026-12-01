@@ -167,7 +167,7 @@ export function createServerClient() {
     } catch {}
   }
 
-  async function requestJson(url, method = 'GET', body = undefined, extraHeaders = {}, overrideBaseUrl = null) {
+  async function requestJson(url, method = 'GET', body = undefined, extraHeaders = {}, overrideBaseUrl = null, signal) {
     const root = overrideBaseUrl || baseUrl;
     if (!root) throw new Error('尚未连接到 ExHyperV.Server');
     const hint = getBrowserConnectionHint(root);
@@ -177,7 +177,7 @@ export function createServerClient() {
     if (token && !overrideBaseUrl) {
       headers.Authorization = `Bearer ${token}`;
     }
-    const init = { method, headers };
+    const init = { method, headers, signal };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
@@ -444,6 +444,9 @@ export function createServerClient() {
     getProp,
     setProp,
     consoleBackends: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/backends`, 'GET'),
+    consoleDevices: (vm, kind, signal) => requestJson(`/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}`, 'GET', undefined, {}, null, signal),
+    changeConsoleDevice: (vm, kind, action, id) => requestJson(
+      `/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}/${action}`, 'POST', { id }),
     issueWsTicket,
     openWebSocket,
     clearStoredSession

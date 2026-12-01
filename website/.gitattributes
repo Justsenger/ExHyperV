@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve the byte digest recorded in the Windows source import receipt.
+/docs/reviewed-windows-sources-2026-10-24.json text eol=lf
