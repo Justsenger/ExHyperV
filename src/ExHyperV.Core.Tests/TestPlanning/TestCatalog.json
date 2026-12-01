@@ -1343,6 +1343,22 @@
     "operation": "比较虚拟机当前高 MMIO 空间与主机分配计划要求"
   },
   {
+    "id": "T-2c55647038102cc3-1",
+    "api": "VmConsoleSupportService.GetEnhancedFeaturesAsync()",
+    "group": "管理层面 / 虚拟机 / 查询 / 控制台",
+    "name": "读取新虚拟机的增强会话默认偏好",
+    "expected": "未设置自定义键时剪贴板、声音输出和麦克风均已启用",
+    "requirements": [
+      "hyperv",
+      "vm"
+    ],
+    "recovery": [
+      "结束后清理本轮创建的临时虚拟机。"
+    ],
+    "order": 0,
+    "operation": "读取新虚拟机的增强会话默认偏好"
+  },
+  {
     "id": "T-b33dbfe0df3044d5-1",
     "api": "VmConsoleSupportService.GetConsoleStateAsync()",
     "group": "管理层面 / 虚拟机 / 查询 / 控制台",
@@ -4122,6 +4138,17 @@
     "order": 0
   },
   {
+    "id": "T-78952db85ff0aab9-1",
+    "api": "VmGpuService.InspectLinuxGpuPvBundleAsync()",
+    "group": "管理层面 / 虚拟机 / 修改 / GPU",
+    "name": "检查有效与校验失败的离线 GPU-PV 包",
+    "expected": "返回有效包的架构、版本和内核数，拒绝校验和损坏的包",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "检查有效与校验失败的离线 GPU-PV 包"
+  },
+  {
     "id": "T-0f3fa40d86861ea2-1",
     "api": "GpuDeploymentSession.RequestCancellation()",
     "group": "管理层面 / 虚拟机 / 修改 / GPU",
@@ -5554,6 +5581,22 @@
     "recovery": [],
     "order": 10013,
     "operation": "验证 VmMmioService.GetModificationCondition"
+  },
+  {
+    "id": "T-c1867c5c82486042-1",
+    "api": "VmConsoleSupportService.SetEnhancedFeaturesAsync()",
+    "group": "管理层面 / 虚拟机 / 修改 / 控制台",
+    "name": "切换并恢复临时虚拟机增强会话偏好",
+    "expected": "两组互补的偏好分别持久化，恢复全部启用后移除自定义键",
+    "requirements": [
+      "hyperv",
+      "vm"
+    ],
+    "recovery": [
+      "结束后清理本轮创建的临时虚拟机。"
+    ],
+    "order": 0,
+    "operation": "切换并恢复临时虚拟机增强会话偏好"
   },
   {
     "id": "T-d5048bdd0da6a284-1",
@@ -7533,6 +7576,32 @@
     "order": 10
   },
   {
+    "id": "T-f6306c9218567d90-1",
+    "api": "HostPowerPlanService.GetPowerPlanSubgroups()",
+    "group": "管理层面 / 宿主 / 查询 / 电源",
+    "name": "枚举可见设置与隐藏设置",
+    "expected": "空 GUID 返回空集，活动计划返回非空子组，包含隐藏项时覆盖全部可见设置",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 0,
+    "operation": "枚举可见设置与隐藏设置"
+  },
+  {
+    "id": "T-c319399afda80912-1",
+    "api": "HostPowerPlanService.HasBattery()",
+    "group": "管理层面 / 宿主 / 查询 / 电源",
+    "name": "核对系统电池状态",
+    "expected": "与 Windows 电池标志一致，无电池和未知状态返回 false",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 0,
+    "operation": "核对系统电池状态"
+  },
+  {
     "id": "T-0d0751d7762c8633-1",
     "api": "HostPowerPlanService.GetActivePowerPlanId()",
     "group": "管理层面 / 宿主 / 查询 / 电源",
@@ -8468,6 +8537,22 @@
     ],
     "order": 66,
     "operation": "写入宿主引导配置中的 Hyper-V 调度器选择"
+  },
+  {
+    "id": "T-c70999b0ff27ae65-1",
+    "api": "HostPowerPlanService.SetPowerSettingValue()",
+    "group": "管理层面 / 宿主 / 修改 / 电源",
+    "name": "验证 AC/DC 独立写入与标识边界",
+    "expected": "无效标识报告对应参数，临时计划的 AC 和 DC 值分别更新，活动计划保持原值",
+    "requirements": [
+      "windows",
+      "hostwrite"
+    ],
+    "recovery": [
+      "仅写入测试创建的非活动电源计划副本，完成后删除该副本。"
+    ],
+    "order": 0,
+    "operation": "验证 AC/DC 独立写入与标识边界"
   },
   {
     "id": "T-8a6806d53be998d9-1",
@@ -9640,6 +9725,32 @@
     ],
     "order": 0,
     "operation": "从当前连接取图"
+  },
+  {
+    "id": "T-7d1642e1b8d984ce-1",
+    "api": "IConsoleDisplayModes.GetModes()",
+    "group": "业务层面 / 视频",
+    "name": "读取扩展公布的显示模式",
+    "expected": "模式标识、尺寸及刷新率与测试端公布的值一致",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 0,
+    "operation": "读取扩展公布的显示模式"
+  },
+  {
+    "id": "T-dec58807d0502bbd-1",
+    "api": "IConsoleDisplayModes.SetMode()",
+    "group": "业务层面 / 视频",
+    "name": "请求已公布和未知的模式",
+    "expected": "拒绝未连接或未知模式，连接后接受已知标识并返回确认模式",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 0,
+    "operation": "请求已公布和未知的模式"
   },
   {
     "id": "T-e5049e309fda705d-1",

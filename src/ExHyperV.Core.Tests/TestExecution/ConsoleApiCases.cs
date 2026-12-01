@@ -15,6 +15,11 @@ internal static class ConsoleApiCases
     internal static bool IsLive(CatalogTest p) => p.Id is "T-3ffa317c0bdfecc8-1" or "T-d3b8251b0e40130c-1" or "api.video-capture-live" || p.Api is "VmScreenshotSource.CaptureAsync()" or "VmInputService.SendCtrlAltDelAsync()";
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
+        if (p.Api is "IConsoleDisplayModes.GetModes()" or "IConsoleDisplayModes.SetMode()")
+        {
+            await PowerAndDisplayChecks.CheckModesAsync(c, p.Api == "IConsoleDisplayModes.SetMode()");
+            return;
+        }
         if (IsLive(p)) { await LiveAsync(p, c); return; }
         c.Evidence.Add("受控传输边界：核对 Core 接受、拒绝、编码、事件与资源释放契约。");
         var backend = new ConsoleConnectionChecks.FakeBackend();

@@ -123,7 +123,12 @@ public sealed class ContractTests
     {
         var catalog = new ApiCatalog();
         foreach (var type in new[] { typeof(ExHyperV.Services.VmMemoryService), typeof(ExHyperV.Services.VmProcessorService) })
-            Assert.IsTrue(catalog.IsReadOnly(type.GetMethod("GetModificationCondition")!));
+        {
+            var overloads = type.GetMethods().Where(m => m.Name == "GetModificationCondition").ToArray();
+            Assert.IsNotEmpty(overloads);
+            foreach (var method in overloads)
+                Assert.IsTrue(catalog.IsReadOnly(method));
+        }
         Assert.IsTrue(catalog.IsReadOnly(typeof(ExHyperV.Services.VmCreateService).GetMethod("GetCreationOptionsAsync")!));
         Assert.IsFalse(catalog.IsReadOnly(typeof(ExHyperV.Services.VmMemoryService).GetMethod("SetVmMemorySettingsAsync")!));
         Assert.IsFalse(catalog.IsReadOnly(typeof(ExHyperV.Services.VmProcessorService).GetMethod("SetVmProcessorAsync")!));

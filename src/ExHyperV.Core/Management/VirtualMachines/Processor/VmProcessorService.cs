@@ -166,6 +166,12 @@ public static partial class VmProcessorService
         => GetModificationCondition(settings, propertyName, state, host, vmVersion: null);
 
     /// <summary>结合虚拟机配置版本评估一项处理器设置的修改条件。</summary>
+    /// <param name="settings">已读取的配置或当前编辑草稿，保留查询返回的支持信息。</param>
+    /// <param name="propertyName">要修改的处理器设置成员名。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <param name="host">查询得到的宿主处理器能力。</param>
+    /// <param name="vmVersion">查询得到的虚拟机配置版本，未知时传 null。</param>
+    /// <returns>是否允许修改及原因。开关按切换到相反值评估，其他设置检查状态和平台条件。</returns>
     public static VmModificationCondition GetModificationCondition(VmProcessorSettings settings, string propertyName,
         VmState state, HostCapabilities host, string? vmVersion)
     {

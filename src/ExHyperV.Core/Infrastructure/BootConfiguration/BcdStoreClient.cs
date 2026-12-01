@@ -150,7 +150,7 @@ internal static class BcdStoreClient
                 input["Integer"] = value;
                 submitted = true;
                 using var output = current.InvokeMethod("SetIntegerElement", input, null);
-                RequireSuccess(output, "SetIntegerElement");
+                RequireSuccess(output?["ReturnValue"], "SetIntegerElement");
                 return ApiResponse.Ok();
             }
             catch (Exception ex) { return Failure("写入 BCD 配置项失败", ex, submitted); }
@@ -164,17 +164,72 @@ internal static class BcdStoreClient
         using var input = target.GetMethodParameters(method);
         foreach (var (name, value) in values) input[name] = value;
         ManagementBaseObject? output = target.InvokeMethod(method, input, null);
-        try { RequireSuccess(output, method); return output!; }
+        try { RequireSuccess(output?["ReturnValue"], method); return output!; }
         catch { output?.Dispose(); throw; }
     }
 
-    private static void RequireSuccess(ManagementBaseObject? output, string method)
+    private static void RequireSuccess(object? returnValue, string method)
     {
-        if (output?["ReturnValue"] is not bool success)
+        if (returnValue is not bool success)
             throw new ProviderFailureException($"BCD Provider 的 {method} 未返回布尔结果。");
         if (!success)
-            throw new ProviderFailureException($"BCD Provider 的 {method} 返回失败，未提供具体原生错误。请核对调用权限及 BCD 存储状态。", definitiveFailure: true);
+        {
+            if (method == "OpenStore") DiagnoseSystemStoreOpenFailure();
+            throw new ProviderFailureException($"WMI 的 {method} 只返回了失败，未提供具体原因。", definitiveFailure: true);
+        }
     }
+
+    // bcd.dll 的日志回调在进程内共享。串行注册，只收集本次打开操作所在的线程。
+    private static readonly object BcdLogLock = new();
+    [ThreadStatic] private static List<string>? openErrors;
+    private const int BcdLogError = 4;
+    private static readonly BcdLogCallback LogCallback = (level, message) =>
+    {
+        if (level == BcdLogError && !string.IsNullOrWhiteSpace(message))
+            openErrors?.Add(message);
+    };
+
+    private static void DiagnoseSystemStoreOpenFailure()
+    {
+        lock (BcdLogLock)
+        {
+            bool registered = false;
+            try
+            {
+                openErrors = [];
+                registered = BcdSetLogging(BcdLogError, LogCallback) >= 0;
+                if (!registered) return;
+                int status = BcdOpenSystemStore(out nint store);
+                if (status >= 0)
+                    BcdCloseStore(store);
+                else if (openErrors.Count != 0)
+                    throw new Win32Exception(RtlNtStatusToDosError(status),
+                        $"Windows BCD（0x{status:X8}）：{string.Join(Environment.NewLine, openErrors)}");
+            }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
+            finally
+            {
+                openErrors = null;
+                if (registered) BcdSetLogging(0, null);
+            }
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, CharSet = CharSet.Unicode)]
+    private delegate void BcdLogCallback(int level, [MarshalAs(UnmanagedType.LPWStr)] string message);
+
+    [DllImport("bcd.dll", ExactSpelling = true)]
+    private static extern int BcdSetLogging(int level, BcdLogCallback? callback);
+
+    [DllImport("bcd.dll", ExactSpelling = true)]
+    private static extern int BcdOpenSystemStore(out nint store);
+
+    [DllImport("bcd.dll", ExactSpelling = true)]
+    private static extern int BcdCloseStore(nint store);
+
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    private static extern int RtlNtStatusToDosError(int status);
 
     private static ManagementBaseObject RequiredObject(ManagementBaseObject output, string property)
         => output[property] as ManagementBaseObject

@@ -25,6 +25,7 @@ internal static class VmPlatformApiCases
         "VmConfigurationState.ReadAsync()" or "VmSecurityService.GetSecuritySettingsAsync()" or "VmSecurityService.GetSecureBootTemplatesAsync()"
         or "VmSecurityService.SetSecureBootTemplateAsync()" or "VmConsoleSupportService.GetConsoleStateAsync()"
         or "VmConsoleSupportService.IsConsoleSupportEnabledAsync()" or "VmConsoleSupportService.IsEnhancedSessionAvailableAsync()"
+        or "VmConsoleSupportService.GetEnhancedFeaturesAsync()" or "VmConsoleSupportService.SetEnhancedFeaturesAsync()"
         or "VmConsoleSupportService.SetConsoleSupportAsync()" or "VmPowerService.GetBatteryStateAsync()"
         or "VmPowerService.SetBatteryEnabledAsync()" or "VmCheckpointService.GetCheckpointsEnabledAsync()" or "VmBootService.GetBootNumLockAsync()";
 
@@ -129,6 +130,24 @@ internal static class VmPlatformApiCases
                 VmSettingsApiCases.EqualRaw(c, native["TpmEnabled"], security.Data!.TpmEnabled, "TPM");
                 VmSettingsApiCases.EqualRaw(c, native["EncryptStateAndVmMigrationTraffic"], security.Data!.EncryptEnabled, "状态加密");
                 VmSettingsApiCases.EqualRaw(c, native["ShieldingRequested"], security.Data!.Shielded, "屏蔽"); break;
+            case "VmConsoleSupportService.GetEnhancedFeaturesAsync()":
+                var defaults = await c.CallAsync(() => VmConsoleSupportService.GetEnhancedFeaturesAsync(vm.Id));
+                c.Require(defaults.HasData, defaults.Error);
+                c.Equal(new VmConsoleFeatures(true, true, true), defaults.Data, "新虚拟机的增强会话默认值");
+                break;
+            case "VmConsoleSupportService.SetEnhancedFeaturesAsync()":
+                foreach (var expected in new[] { new VmConsoleFeatures(false, true, false), new(true, false, true), new(true, true, true) })
+                {
+                    var saved = await c.CallAsync(() => VmConsoleSupportService.SetEnhancedFeaturesAsync(vm.Id,
+                        expected.Clipboard, expected.AudioOutput, expected.AudioInput));
+                    VmSettingsApiCases.Success(c, saved);
+                    var metadata = await VmMetadataService.ReadAsync(vm.Id);
+                    c.Require(metadata.HasData, metadata.Error);
+                    c.Equal(expected, VmMetadataService.ParseConsoleFeatures(metadata.Data), "已持久化的三项偏好");
+                    c.Equal(expected != new VmConsoleFeatures(true, true, true),
+                        metadata.Data!.ContainsKey(VmMetadataService.ConsoleFeaturesKey), "恢复默认值后移除自定义键");
+                }
+                break;
             case "VmConsoleSupportService.GetConsoleStateAsync()":
                 var console = await c.CallAsync(() => VmConsoleSupportService.GetConsoleStateAsync(vm.Id));
                 c.Require(console.HasData, "控制台状态：" + console.Error); c.Equal(vm.Id, console.Data!.VmId, "控制台身份");

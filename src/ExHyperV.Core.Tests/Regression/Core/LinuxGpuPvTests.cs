@@ -32,7 +32,7 @@ public sealed class LinuxGpuPvTests
         return data;
     }
 
-    private static string BuildBundleZip(
+    internal static string BuildBundleZip(
         string outputZipPath,
         string arch = "x86_64",
         string version = "v0.1.1",

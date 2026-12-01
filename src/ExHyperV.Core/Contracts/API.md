@@ -681,7 +681,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 2d490e4e1062fe5de4c23f40a08c49623708ba04e04ec04ea82a210bca46f7c1 -->
+<!-- source-sha256: 6764a82311f4c0df49c76e345e3bffcd455e40ffe071238af715380a8fc98ff5 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -698,6 +698,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | [` VmInstance `](#api-bcb2ffa2f3865a82) | ` ExHyperV.Models ` | 虚拟机清单及详情的可变模型；包含配置、查询时的状态和可独立刷新的性能样本。 |
 | [` VmState `](#api-add6eece8fedcd7e) | ` ExHyperV.Models ` | 虚拟机当前的运行状态；不包含后端状态码。 |
 | [` VmConfigurationState `](#api-4c35b7ba174517dd) | ` ExHyperV.Services ` | 一次设置操作需要的当前 VM 状态；无后台任务或进程级会话。 |
+| [` VmFeatureDiagnostics `](#api-f0d3c30afabb2deb) | ` ExHyperV.Services ` | 虚拟机特性兼容性诊断模块。 |
 | [` VmInventorySnapshot `](#api-b63adbe1d39ffbae) | ` ExHyperV.Services ` | 一次虚拟机清单视图，包含虚拟机及未完整取得的可选信息。 |
 | [` VmQueryCollection `](#api-697b0c9b00903189) | ` ExHyperV.Services ` | 字段所属的记录集合；虚拟机级字段与设备级字段分开，避免将设备属性误当全局开关。 |
 | [` VmQueryCollectionResult `](#api-f21b0baf9fec63bd) | ` ExHyperV.Services ` | 一个子对象集合的查询结果；Available 且 Rows 为空才表示确认没有对象。 |
@@ -732,6 +733,9 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | --- | --- | --- |
 | ` ExHyperV.ConsoleFeatures ` | 控制台增强会话功能偏好 | JSON 对象，记录 Clipboard、AudioOutput 和 AudioInput 布尔开关。 |
 | ` ExHyperV.CpuAffinity ` | CPU 亲和性配置 | JSON 文本，记录所选处理器、使用的后端、宿主及处理器拓扑标识。 |
+| ` ExHyperV.External.KeyboardMouse ` | 桌面极致会话键鼠输入 | 旧版偏好键，保留用于识别已有配置。当前桌面控制台根据实时键鼠授权和控制权决定能否输入。 |
+| ` ExHyperV.External.Microphone ` | 桌面极致会话麦克风输入 | 旧版偏好键，保留用于识别已有配置。当前桌面控制台每次连接时默认关闭麦克风，持有控制权且获准后可用工具栏按钮开启。 |
+| ` ExHyperV.External.Playback ` | 桌面极致会话声音输出 | 控制台喇叭按钮实时切换并保存。On 表示播放，Off 表示静音。缺省沿用已有增强会话声音输出偏好作为初始状态。播放仍需当前会话授权。 |
 | ` ExHyperV.GpuDrivers ` | GPU 驱动版本记录 | JSON 字典，键为规范化宿主显卡实例 ID，值为最近一次由工具成功部署到来宾系统的驱动版本。 |
 | ` ExHyperV.OSType ` | 操作系统分类 | 操作系统类型名称，例如 Linux，用于界面识别和图标显示。 |
 
@@ -11766,6 +11770,7 @@ public void Restore(VmMmioSettings other);
 | --- | --- |
 | [` public bool CanModify { get; } `](#api-82cb37b1009ac600) | 是否通过已知的修改条件检查。 |
 | [` public ApiErrorKind ErrorKind { get; } `](#api-af7394e853469c13) | 失败类别；允许时为 None。 |
+| [` public bool IsHardUnsupported { get; } `](#api-23fbc5b7ebba3d89) | 是否属于宿主硬件、架构、代数或宿主系统版本导致的硬不支持（无法仅靠关机或改配置解除）。 |
 | [` public string Reason { get; } `](#api-016c25c56a01ebff) | 不允许修改的原因；允许时为空字符串。 |
 | [` public IReadOnlyList<string> ReasonArgs { get; } `](#api-5301e39f0c5c3430) | 配合 ReasonCode 使用的可选参数。 |
 | [` public ConditionReasonCode ReasonCode { get; } `](#api-74f584e48f85c8d8) | 语言无关的前置条件原因码。 |
@@ -11800,6 +11805,16 @@ public ApiErrorKind ErrorKind { get; }
 ```
 
 失败类别；允许时为 None。
+
+<a id="api-23fbc5b7ebba3d89"></a>
+
+##### 是否受硬件或系统限制（属性）
+
+```csharp
+public bool IsHardUnsupported { get; }
+```
+
+是否属于宿主硬件、架构、代数或宿主系统版本导致的硬不支持（无法仅靠关机或改配置解除）。
 
 <a id="api-016c25c56a01ebff"></a>
 
@@ -26918,6 +26933,12 @@ ConsoleDisplayModeResult SetMode(string id);
 
 #### 成员概览
 
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` bool SupportsRelativePointer { get; } `](#api-56a1897f88a25502) | 指示当前连接是否支持原生相对鼠标位移输入（增强会话且协商支持 RDP 相对指针时为 true）。 |
+
 **方法**
 
 | 成员 | 说明 |
@@ -26928,6 +26949,8 @@ ConsoleDisplayModeResult SetMode(string id);
 | [` bool SendKeys(IReadOnlyList<ConsoleKeyEvent> events) `](#api-639a7aa82964b0c0) | 一次提交整组按键事件，按顺序发送。 |
 | [` bool SendPause() `](#api-0a7414405be7d2d5) | 发送 Pause 键所需的特殊扫描码序列。 |
 | [` bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0) `](#api-34b94c2751265ca5) | 发送一次鼠标移动、按下、释放或垂直滚轮输入。 |
+| [` bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0) `](#api-23b96dbf432fe5c4) | 发送一次相对鼠标位移、按键或垂直滚轮输入。 |
+| [` bool SendUnicodeKey(ushort unicodeCode, bool down) `](#api-28c2c9a5838aab9d) | 发送一个 Unicode UTF-16 字符按键的按下或释放事件，独立于来宾键盘布局。 |
 | [` bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags) `](#api-b63d7c0166496c27) | 让来宾的键盘锁定状态与调用方提供的状态一致。 |
 
 #### 详细说明
@@ -26941,6 +26964,20 @@ public partial interface IConsoleInput
 
 
 bool 返回值表示请求是否已进入发送队列。 未连接、参数无效或队列无法接收时通常返回 false；SendKeys 的集合为 null 时抛出异常。
+
+#### 属性说明
+
+<a id="api-56a1897f88a25502"></a>
+
+##### 相对鼠标输入支持状态（属性）
+
+```csharp
+bool SupportsRelativePointer { get; }
+```
+
+功能归属：业务层面 / 控制 / 鼠标。
+
+指示当前连接是否支持原生相对鼠标位移输入（增强会话且协商支持 RDP 相对指针时为 true）。
 
 #### 方法说明
 
@@ -27109,6 +27146,49 @@ public static class PointerExample
     }
 }
 ```
+
+<a id="api-23b96dbf432fe5c4"></a>
+
+##### 发送相对鼠标事件（方法）
+
+```csharp
+bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0);
+```
+
+功能归属：业务层面 / 控制 / 鼠标。
+
+发送一次相对鼠标位移、按键或垂直滚轮输入。
+
+| 参数 | 说明 |
+| --- | --- |
+| `dx` | 水平相对位移增量（有符号像素值）。 |
+| `dy` | 垂直相对位移增量（有符号像素值）。 |
+| `button` | 本次按下或释放的一个按键；移动和滚轮使用 None。 |
+| `down` | true 为按下，false 为释放；button 为 None 时必须为 false。 |
+| `wheel` | 垂直滚轮增量，-255～255；非零时 button 必须为 None，down 为 false。 |
+
+返回：Core 接受输入时为 true；连接不支持相对鼠标或参数不合法时为 false。
+
+<a id="api-28c2c9a5838aab9d"></a>
+
+##### 发送 Unicode 按键（方法）
+
+```csharp
+bool SendUnicodeKey(ushort unicodeCode, bool down);
+```
+
+功能归属：业务层面 / 控制 / 键盘。
+
+发送一个 Unicode UTF-16 字符按键的按下或释放事件，独立于来宾键盘布局。
+
+| 参数 | 说明 |
+| --- | --- |
+| `unicodeCode` | 非零 UTF-16 编码单元（1 至 65535）。 |
+| `down` | true 表示按下，false 表示释放。 |
+
+返回：Core 接受输入时为 true。基本会话、来宾不支持 Unicode 输入、参数无效或队列暂不能接收时为 false。
+
+调用约定：仅增强会话且协商支持 RDP Unicode 输入时可用。适合非美式键盘布局或剪贴板不可用时直接输入字符。
 
 <a id="api-b63d7c0166496c27"></a>
 
@@ -29723,7 +29803,7 @@ public static Task<ApiResponse> SetCheckpointsEnabledAsync(Guid vmId, bool enabl
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public VmConfigurationState(string id, int generation, VmState state) `](#api-d30a365c6d366958) | 创建配置校验使用的状态视图，不读取或修改虚拟机。 |
+| [` public VmConfigurationState(string id, int generation, VmState state, string? version = null) `](#api-509b8346954881ab) | 创建配置校验使用的状态视图，不读取或修改虚拟机。 |
 
 **属性**
 
@@ -29734,6 +29814,7 @@ public static Task<ApiResponse> SetCheckpointsEnabledAsync(Guid vmId, bool enabl
 | [` public bool IsPoweredOff { get; } `](#api-55ae5e04f9771f42) | Hyper-V 状态码为 3，表示完全关机。 |
 | [` public bool IsRunning { get; } `](#api-2fff23693534699e) | 当前是否处于运行或电源切换等活动状态。 |
 | [` public VmState State { get; } `](#api-4d7b8ca99b9a3df0) | 当前运行状态，不包含后端状态码。 |
+| [` public string Version { get; } `](#api-6ddaa9c90b988fba) | 虚拟机配置版本，例如 12.0；读取不到时为空字符串。 |
 
 **静态方法**
 
@@ -29750,12 +29831,12 @@ public sealed record VmConfigurationState
 
 #### 构造函数说明
 
-<a id="api-d30a365c6d366958"></a>
+<a id="api-509b8346954881ab"></a>
 
 ##### 创建虚拟机配置状态对象（构造器）
 
 ```csharp
-public VmConfigurationState(string id, int generation, VmState state);
+public VmConfigurationState(string id, int generation, VmState state, string? version = null);
 ```
 
 创建配置校验使用的状态视图，不读取或修改虚拟机。
@@ -29765,6 +29846,7 @@ public VmConfigurationState(string id, int generation, VmState state);
 | `id` | 虚拟机的稳定 GUID 文本。 |
 | `generation` | 虚拟机代数。 |
 | `state` | 虚拟机运行状态。 |
+| `version` | 虚拟机配置版本。 |
 
 #### 属性说明
 
@@ -29817,6 +29899,16 @@ public VmState State { get; }
 ```
 
 当前运行状态，不包含后端状态码。
+
+<a id="api-6ddaa9c90b988fba"></a>
+
+##### 虚拟机配置版本（属性）
+
+```csharp
+public string Version { get; }
+```
+
+虚拟机配置版本，例如 12.0；读取不到时为空字符串。
 
 #### 静态方法说明
 
@@ -32715,6 +32807,26 @@ Keep = 0
 ```
 
 保留源目录和文件。
+
+<a id="api-f0d3c30afabb2deb"></a>
+
+### `VmFeatureDiagnostics` 类
+
+虚拟机特性兼容性诊断模块。 统一收口“设置开关可用性诊断”与“虚拟机开机失败嫌疑项排查”，共用同一份 WMI 版本基线与宿主硬件能力规则。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Services ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 虚拟机 |
+| 源文件 | ` Management/VirtualMachines/Diagnostics/VmFeatureDiagnostics.cs ` |
+
+#### 详细说明
+
+```csharp
+public static class VmFeatureDiagnostics
+```
 
 <a id="api-caecf293ecf60a94"></a>
 
@@ -36672,6 +36784,7 @@ public static readonly VmQueryField<uint> Weight;
 | 成员 | 说明 |
 | --- | --- |
 | [` public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state) `](#api-cd386fd61a002db9) | 评估一项内存设置的修改条件。 |
+| [` public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion) `](#api-cee8ccfdaa359284) | 结合虚拟机配置版本评估一项内存设置的修改条件。 |
 | [` public static async Task<ApiResponse<VmSettingsSnapshot<VmMemorySettings>>> GetVmMemorySettingsAsync(Guid vmId) `](#api-2dcebf0d06274822) | 读取虚拟机内存配置及当前主机可提供的高级内存属性。 |
 | [` public static async Task<ApiResponse> SetVmMemorySettingsAsync(Guid vmId, VmMemorySettings newSettings, IReadOnlyCollection<string> changedProperties) `](#api-4e1cb21ca1774e64) | 只应用明确选择的内存字段，并处理必要的页对齐、动态内存和 vNUMA 联动。 |
 
@@ -36700,6 +36813,27 @@ public static VmModificationCondition GetModificationCondition(VmMemorySettings 
 | `settings` | 查询得到的内存配置。 |
 | `propertyName` | 要修改的内存设置成员名。 |
 | `state` | 查询得到的虚拟机电源状态。 |
+
+返回：是否允许修改及原因。具体取值和配置组合在提交时校验。
+
+<a id="api-cee8ccfdaa359284"></a>
+
+##### 按虚拟机配置版本评估修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion);
+```
+
+功能归属：管理层面 / 虚拟机 / 内存。
+
+结合虚拟机配置版本评估一项内存设置的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `settings` | 查询得到的内存配置。 |
+| `propertyName` | 要修改的内存设置成员名。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+| `vmVersion` | 查询得到的虚拟机配置版本，未知时传 null。 |
 
 返回：是否允许修改及原因。具体取值和配置组合在提交时校验。
 
@@ -36862,6 +36996,9 @@ public static readonly VmQueryField<string> Value;
 | --- | --- |
 | [` public const string ConsoleFeaturesKey = "ExHyperV.ConsoleFeatures" `](#api-8142e690bcb60b6e) | 控制台增强会话功能偏好的键名；保存剪贴板共享、声音输出和麦克风输入开关的 JSON 对象，不暴露给来宾。 |
 | [` public const string CpuAffinityKey = "ExHyperV.CpuAffinity" `](#api-31eda3684731eb6a) | 处理器亲和性的键名。 |
+| [` public const string ExternalKeyboardMouseKey = "ExHyperV.External.KeyboardMouse" `](#api-ca8bfbe4ffebddf7) | 桌面极致会话的键鼠输入偏好。 |
+| [` public const string ExternalMicrophoneKey = "ExHyperV.External.Microphone" `](#api-1bb95b21ffc727cb) | 桌面极致会话的麦克风输入偏好。 |
+| [` public const string ExternalPlaybackKey = "ExHyperV.External.Playback" `](#api-e70635d160ba5259) | 桌面极致会话的声音输出偏好。 |
 | [` public const string GpuDriversKey = "ExHyperV.GpuDrivers" `](#api-b42f7452c19f4a62) | 已部署显卡驱动版本的键名；保存以规范化宿主显卡实例 ID 为键、已写入来宾的驱动版本为值的 JSON 字典。 |
 | [` public const string OsTypeKey = "ExHyperV.OSType" `](#api-840af435315cad08) | 操作系统分类的键名；值与 OsImages 使用的分类名称一致。 |
 
@@ -36996,6 +37133,42 @@ public const string CpuAffinityKey = "ExHyperV.CpuAffinity";
 功能归属：管理层面 / 虚拟机 / 自定义数据。
 
 处理器亲和性的键名。新保存使用 Version=2 的 JSON，包含 Backend、LogicalProcessors、HostFingerprint 和 TopologyFingerprint；后两项为宿主 UUID 和编号拓扑的摘要。旧数组与版本 1 记录保留可读，但非空旧选择需要重新保存。空集合表示不限制。
+
+<a id="api-ca8bfbe4ffebddf7"></a>
+
+##### 极致会话键鼠输入偏好键（字段）
+
+```csharp
+public const string ExternalKeyboardMouseKey = "ExHyperV.External.KeyboardMouse";
+```
+
+功能归属：管理层面 / 虚拟机 / 自定义数据。
+
+桌面极致会话的键鼠输入偏好。
+
+<a id="api-1bb95b21ffc727cb"></a>
+
+##### 极致会话麦克风输入偏好键（字段）
+
+```csharp
+public const string ExternalMicrophoneKey = "ExHyperV.External.Microphone";
+```
+
+功能归属：管理层面 / 虚拟机 / 自定义数据。
+
+桌面极致会话的麦克风输入偏好。
+
+<a id="api-e70635d160ba5259"></a>
+
+##### 极致会话声音输出偏好键（字段）
+
+```csharp
+public const string ExternalPlaybackKey = "ExHyperV.External.Playback";
+```
+
+功能归属：管理层面 / 虚拟机 / 自定义数据。
+
+桌面极致会话的声音输出偏好。
 
 <a id="api-b42f7452c19f4a62"></a>
 
@@ -40617,6 +40790,7 @@ public static readonly VmQueryField<double> UsagePercent;
 | [` public static async Task<ApiResponse<HostCapabilities>> GetHostCapabilitiesAsync() `](#api-4bba2c7324aef3f9) | 查询宿主处理器架构和硬件隔离能力。 |
 | [` public static async Task<int?> GetHostMaxVirtualCpuCountAsync(Guid vmId) `](#api-9245e38da2de39b1) | 读取宿主报告的虚拟处理器上限并应用代数限制。 |
 | [` public static VmModificationCondition GetModificationCondition(VmProcessorSettings settings, string propertyName, VmState state, HostCapabilities host) `](#api-454fcb1f6077d615) | 评估一项处理器设置的修改条件。 |
+| [` public static VmModificationCondition GetModificationCondition(VmProcessorSettings settings, string propertyName, VmState state, HostCapabilities host, string? vmVersion) `](#api-87fca3861f22225a) | 结合虚拟机配置版本评估一项处理器设置的修改条件。 |
 | [` public static Task<ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>> GetVmProcessorAsync(Guid vmId) `](#api-07efb27da397e312) | 读取虚拟机的处理器配置。 |
 | [` public static async Task<ApiResponse<VmSettingsSnapshot<VmProcessorSettings>>> GetVmProcessorAsync(Guid vmId, bool includePreviewSettings) `](#api-cf4b1b860682d278) | 读取虚拟机的处理器配置，可选择临时启用宿主预览功能开关以读回隐藏频率设置。 |
 | [` public static async Task<ApiResponse> SetVmProcessorAsync(Guid vmId, VmProcessorSettings newSettings, IReadOnlyCollection<string> changedProperties) `](#api-b0226efc49c61356) | 修改选中的处理器设置。 |
@@ -40737,6 +40911,28 @@ public static VmModificationCondition GetModificationCondition(VmProcessorSettin
 返回：是否允许修改及原因。开关按切换到相反值评估，其他设置检查状态和平台条件。
 
 调用约定：使用传入的配置视图，不查询宿主。实际修改会重新读取配置并检查完整请求。
+
+<a id="api-87fca3861f22225a"></a>
+
+##### 按虚拟机配置版本评估修改条件（方法）
+
+```csharp
+public static VmModificationCondition GetModificationCondition(VmProcessorSettings settings, string propertyName, VmState state, HostCapabilities host, string? vmVersion);
+```
+
+功能归属：管理层面 / 虚拟机 / 处理器。
+
+结合虚拟机配置版本评估一项处理器设置的修改条件。
+
+| 参数 | 说明 |
+| --- | --- |
+| `settings` | 已读取的配置或当前编辑草稿，保留查询返回的支持信息。 |
+| `propertyName` | 要修改的处理器设置成员名。 |
+| `state` | 查询得到的虚拟机电源状态。 |
+| `host` | 查询得到的宿主处理器能力。 |
+| `vmVersion` | 查询得到的虚拟机配置版本，未知时传 null。 |
+
+返回：是否允许修改及原因。开关按切换到相反值评估，其他设置检查状态和平台条件。
 
 <a id="api-07efb27da397e312"></a>
 
@@ -48042,18 +48238,24 @@ public override string ToString();
 | 成员 | 说明 |
 | --- | --- |
 | [` DynamicMemoryRunningStartupLocked = 2 `](#api-9d67e2b08a47ead6) | 开启动态内存时，启动内存仅在关机后可修改。 |
+| [` HostOsVersionTooLow = 4 `](#api-bce5a5a24ac1b36a) | 当前宿主 Windows 版本过低，未提供此功能。 |
 | [` HostSettingMissing = 3 `](#api-810ebcae6aed77cb) | 当前宿主系统或硬件未提供此设置属性。 |
+| [` NestedVirtualizationUnsupportedOnArm64 = 13 `](#api-9a88ae388a091e6d) | ARM64 宿主机不支持嵌套虚拟化。 |
 | [` None = 0 `](#api-ff0428d064feb7d4) | 无限制，允许修改。 |
 | [` PoweredOffRequired = 1 `](#api-efa66364ed32bb4a) | 需要先关闭虚拟机后修改。 |
-| [` RequiresArm64 = 6 `](#api-34faa9d87b213b38) | 仅支持 ARM64 处理器架构。 |
-| [` RequiresHardwareIsolation = 8 `](#api-8c0a4fc6e8603885) | 宿主硬件不支持硬件隔离扩展。 |
-| [` RequiresIntel = 7 `](#api-475b1d078b1e0b55) | 仅支持 Intel 处理器。 |
-| [` RequiresPerfmonPmu = 9 `](#api-3b36b688017cb206) | 需要先开启硬件性能计数器（PMU）。 |
-| [` RequiresX64 = 5 `](#api-0d38feac504e01be) | 仅支持 x64 处理器架构。 |
-| [` UnknownSetting = 10 `](#api-2925b6dfae9f3d11) | 未知或不支持的设置成员。 |
-| [` UnsupportedBackingTypeHybrid = 11 `](#api-71a4999fa730d607) | 暂不支持全局写入混合后备方式。 |
-| [` UnsupportedTrackingPerNuma = 12 `](#api-51604a3389792352) | 暂不支持按 NUMA 节点配置内存访问跟踪。 |
-| [` UnsupportedVmVersion = 4 `](#api-47ec12824fa61f66) | 当前虚拟机配置版本不支持此功能。 |
+| [` RequiresArm64 = 10 `](#api-34faa9d87b213b38) | 仅支持 ARM64 处理器架构。 |
+| [` RequiresGeneration1 = 8 `](#api-c6a198311f228093) | 仅第 1 代虚拟机支持。 |
+| [` RequiresGeneration2 = 7 `](#api-896d58c683c7565e) | 仅第 2 代虚拟机支持。 |
+| [` RequiresHardwareIsolation = 12 `](#api-8c0a4fc6e8603885) | 宿主硬件不支持硬件隔离扩展。 |
+| [` RequiresIntel = 11 `](#api-475b1d078b1e0b55) | 仅支持 Intel 处理器。 |
+| [` RequiresPerfmonPmu = 14 `](#api-3b36b688017cb206) | 需要先开启硬件性能计数器（PMU）。 |
+| [` RequiresPerfmonPmuAndPoweredOff = 15 `](#api-5ece43a124ec8d81) | 需要先开启硬件性能计数器（PMU），且需关机后修改。 |
+| [` RequiresX64 = 9 `](#api-0d38feac504e01be) | 仅支持 x64 处理器架构。 |
+| [` UnknownSetting = 16 `](#api-2925b6dfae9f3d11) | 未知或不支持的设置成员。 |
+| [` UnsupportedBackingTypeHybrid = 17 `](#api-71a4999fa730d607) | 暂不支持全局写入混合后备方式。 |
+| [` UnsupportedTrackingPerNuma = 18 `](#api-51604a3389792352) | 暂不支持按 NUMA 节点配置内存访问跟踪。 |
+| [` UnsupportedVmVersion = 6 `](#api-47ec12824fa61f66) | 当前虚拟机配置版本不支持此功能。 |
+| [` VmConfigVersionTooLow = 5 `](#api-08c69784dbec6190) | 当前虚拟机配置版本过低，升级配置版本后可用。 |
 
 #### 详细说明
 
@@ -48073,6 +48275,16 @@ DynamicMemoryRunningStartupLocked = 2
 
 开启动态内存时，启动内存仅在关机后可修改。
 
+<a id="api-bce5a5a24ac1b36a"></a>
+
+##### 当前宿主 Windows 版本过低，未提供此功能（枚举值）
+
+```csharp
+HostOsVersionTooLow = 4
+```
+
+当前宿主 Windows 版本过低，未提供此功能。
+
 <a id="api-810ebcae6aed77cb"></a>
 
 ##### HostSettingMissing（枚举值）
@@ -48082,6 +48294,16 @@ HostSettingMissing = 3
 ```
 
 当前宿主系统或硬件未提供此设置属性。
+
+<a id="api-9a88ae388a091e6d"></a>
+
+##### ARM64 宿主机不支持嵌套虚拟化（枚举值）
+
+```csharp
+NestedVirtualizationUnsupportedOnArm64 = 13
+```
+
+ARM64 宿主机不支持嵌套虚拟化。
 
 <a id="api-ff0428d064feb7d4"></a>
 
@@ -48108,17 +48330,37 @@ PoweredOffRequired = 1
 ##### RequiresArm64（枚举值）
 
 ```csharp
-RequiresArm64 = 6
+RequiresArm64 = 10
 ```
 
 仅支持 ARM64 处理器架构。
+
+<a id="api-c6a198311f228093"></a>
+
+##### 仅第 1 代虚拟机支持（枚举值）
+
+```csharp
+RequiresGeneration1 = 8
+```
+
+仅第 1 代虚拟机支持。
+
+<a id="api-896d58c683c7565e"></a>
+
+##### 仅第 2 代虚拟机支持（枚举值）
+
+```csharp
+RequiresGeneration2 = 7
+```
+
+仅第 2 代虚拟机支持。
 
 <a id="api-8c0a4fc6e8603885"></a>
 
 ##### RequiresHardwareIsolation（枚举值）
 
 ```csharp
-RequiresHardwareIsolation = 8
+RequiresHardwareIsolation = 12
 ```
 
 宿主硬件不支持硬件隔离扩展。
@@ -48128,7 +48370,7 @@ RequiresHardwareIsolation = 8
 ##### RequiresIntel（枚举值）
 
 ```csharp
-RequiresIntel = 7
+RequiresIntel = 11
 ```
 
 仅支持 Intel 处理器。
@@ -48138,17 +48380,27 @@ RequiresIntel = 7
 ##### RequiresPerfmonPmu（枚举值）
 
 ```csharp
-RequiresPerfmonPmu = 9
+RequiresPerfmonPmu = 14
 ```
 
 需要先开启硬件性能计数器（PMU）。
+
+<a id="api-5ece43a124ec8d81"></a>
+
+##### 需要先开启硬件性能计数器（PMU），且需关机后修改（枚举值）
+
+```csharp
+RequiresPerfmonPmuAndPoweredOff = 15
+```
+
+需要先开启硬件性能计数器（PMU），且需关机后修改。
 
 <a id="api-0d38feac504e01be"></a>
 
 ##### RequiresX64（枚举值）
 
 ```csharp
-RequiresX64 = 5
+RequiresX64 = 9
 ```
 
 仅支持 x64 处理器架构。
@@ -48158,7 +48410,7 @@ RequiresX64 = 5
 ##### UnknownSetting（枚举值）
 
 ```csharp
-UnknownSetting = 10
+UnknownSetting = 16
 ```
 
 未知或不支持的设置成员。
@@ -48168,7 +48420,7 @@ UnknownSetting = 10
 ##### UnsupportedBackingTypeHybrid（枚举值）
 
 ```csharp
-UnsupportedBackingTypeHybrid = 11
+UnsupportedBackingTypeHybrid = 17
 ```
 
 暂不支持全局写入混合后备方式。
@@ -48178,7 +48430,7 @@ UnsupportedBackingTypeHybrid = 11
 ##### UnsupportedTrackingPerNuma（枚举值）
 
 ```csharp
-UnsupportedTrackingPerNuma = 12
+UnsupportedTrackingPerNuma = 18
 ```
 
 暂不支持按 NUMA 节点配置内存访问跟踪。
@@ -48188,10 +48440,20 @@ UnsupportedTrackingPerNuma = 12
 ##### UnsupportedVmVersion（枚举值）
 
 ```csharp
-UnsupportedVmVersion = 4
+UnsupportedVmVersion = 6
 ```
 
 当前虚拟机配置版本不支持此功能。
+
+<a id="api-08c69784dbec6190"></a>
+
+##### 当前虚拟机配置版本过低，升级配置版本后可用（枚举值）
+
+```csharp
+VmConfigVersionTooLow = 5
+```
+
+当前虚拟机配置版本过低，升级配置版本后可用。
 
 <a id="api-aa68340cabbf71cd"></a>
 

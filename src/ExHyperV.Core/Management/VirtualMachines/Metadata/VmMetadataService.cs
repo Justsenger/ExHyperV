@@ -40,6 +40,18 @@ public static partial class VmMetadataService
     /// <metadatakey purpose="控制台增强会话功能偏好">JSON 对象，记录 Clipboard、AudioOutput 和 AudioInput 布尔开关。</metadatakey>
     public const string ConsoleFeaturesKey = "ExHyperV.ConsoleFeatures";
 
+    /// <summary>桌面极致会话的声音输出偏好。</summary>
+    /// <metadatakey purpose="桌面极致会话声音输出">控制台喇叭按钮实时切换并保存。On 表示播放，Off 表示静音。缺省沿用已有增强会话声音输出偏好作为初始状态。播放仍需当前会话授权。</metadatakey>
+    public const string ExternalPlaybackKey = "ExHyperV.External.Playback";
+
+    /// <summary>桌面极致会话的麦克风输入偏好。</summary>
+    /// <metadatakey purpose="桌面极致会话麦克风输入">旧版偏好键，保留用于识别已有配置。当前桌面控制台每次连接时默认关闭麦克风，持有控制权且获准后可用工具栏按钮开启。</metadatakey>
+    public const string ExternalMicrophoneKey = "ExHyperV.External.Microphone";
+
+    /// <summary>桌面极致会话的键鼠输入偏好。</summary>
+    /// <metadatakey purpose="桌面极致会话键鼠输入">旧版偏好键，保留用于识别已有配置。当前桌面控制台根据实时键鼠授权和控制权决定能否输入。</metadatakey>
+    public const string ExternalKeyboardMouseKey = "ExHyperV.External.KeyboardMouse";
+
     internal const string ComponentId = "2A34B1C2-FD73-4043-8A5B-DD2159BC743F";
     private const string ComponentClass = "Msvm_KvpExchangeComponentSettingData";
     private const string ItemClass = "Msvm_KvpExchangeDataItem";
@@ -55,14 +67,24 @@ public static partial class VmMetadataService
 
         var settings = await WmiApi.QueryFirstAsync(
             $"SELECT InstanceID FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemIdentifier = '{vmId:D}' AND VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'",
-            row => row.Path.Path).ConfigureAwait(false);
-        if (!settings.HasData || string.IsNullOrWhiteSpace(settings.Data))
+            row => (Id: row["InstanceID"] as string, Path: row.Path.Path)).ConfigureAwait(false);
+        if (!settings.HasData || string.IsNullOrWhiteSpace(settings.Data.Id))
             return ApiResponse<IReadOnlyDictionary<string, string>>.Fail(
                 settings.Success ? "找不到虚拟机的当前配置。" : settings.Error, settings.Code, settings.ErrorSource, settings.Exception, settings.ErrorKind);
 
+        // Match the realized configuration just as the bulk metadata reader does. A
+        // general association query makes VMMS enumerate unrelated VM resources.
+        string key = WmiApi.Escape(settings.Data.Id + "\\" + ComponentId);
         var components = await WmiApi.QueryAsync(
-            $"ASSOCIATORS OF {{{settings.Data}}} WHERE ResultClass = {ComponentClass}",
+            $"SELECT HostOnlyItems FROM {ComponentClass} WHERE InstanceID = '{key}'",
             row => row["HostOnlyItems"] as string[] ?? []).ConfigureAwait(false);
+        if (components.HasData && components.Data.Count == 0)
+        {
+            // Other provider versions may use a different component instance key.
+            components = await WmiApi.QueryAsync(
+                $"ASSOCIATORS OF {{{settings.Data.Path}}} WHERE AssocClass = Msvm_VirtualSystemSettingDataComponent ResultClass = {ComponentClass} Role = GroupComponent ResultRole = PartComponent",
+                row => row["HostOnlyItems"] as string[] ?? []).ConfigureAwait(false);
+        }
         if (!components.HasData || components.Data.Count != 1)
             return ApiResponse<IReadOnlyDictionary<string, string>>.Fail(
                 components.Success ? "未找到唯一的虚拟机 KVP 配置。" : components.Error, components.Code, components.ErrorSource, components.Exception, components.ErrorKind);

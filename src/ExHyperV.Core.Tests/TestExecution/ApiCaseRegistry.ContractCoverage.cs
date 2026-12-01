@@ -16,6 +16,13 @@ internal static partial class ApiCaseRegistry
             }
         }
 
+        Register(PowerAndDisplayChecks.RunAsync, exclusive: false, hostResources: true,
+            "HostPowerPlanService.HasBattery()", "HostPowerPlanService.GetPowerPlanSubgroups()");
+        Register(PowerAndDisplayChecks.RunAsync, exclusive: false, hostResources: false,
+            "VmGpuService.InspectLinuxGpuPvBundleAsync()");
+        Register(PowerAndDisplayChecks.RunAsync, exclusive: true, hostResources: true,
+            "HostPowerPlanService.SetPowerSettingValue()");
+
         Register(HostTelemetryContractCases.RunAsync, exclusive: false, hostResources: true,
             "HostDeviceTelemetryService.Read()",
             "HostDeviceTelemetryService.ReadAdapterAddresses()",

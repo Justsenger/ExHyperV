@@ -153,6 +153,11 @@ public static class VmMemoryService
         => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null, vmVersion: null);
 
     /// <summary>结合虚拟机配置版本评估一项内存设置的修改条件。</summary>
+    /// <param name="settings">查询得到的内存配置。</param>
+    /// <param name="propertyName">要修改的内存设置成员名。</param>
+    /// <param name="state">查询得到的虚拟机电源状态。</param>
+    /// <param name="vmVersion">查询得到的虚拟机配置版本，未知时传 null。</param>
+    /// <returns>是否允许修改及原因。具体取值和配置组合在提交时校验。</returns>
     public static VmModificationCondition GetModificationCondition(VmMemorySettings settings, string propertyName, VmState state, string? vmVersion)
         => GetModificationConditionCore(settings, propertyName, state, isIntelHost: null, vmVersion: vmVersion);
 

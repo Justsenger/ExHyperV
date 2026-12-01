@@ -96,6 +96,26 @@ public sealed class WriteBoundaryTests
             new Dictionary<string, string> { [VmMetadataService.ConsoleFeaturesKey] = "{\"Clipboard\":false,\"AudioInput\":false}" }));
     }
 
+    [TestMethod, DataRow(false), DataRow(true)]
+    public async Task EnhancedFeaturesPreserveMetadataAccessErrors(bool write)
+    {
+        var id = Guid.NewGuid();
+        using var hook = WmiApi.UseQuerySource((_, _) =>
+            new(new(ApiErrorKind.AccessDenied, 5, ApiErrorSource.Wmi, "denied")));
+        if (write)
+        {
+            var result = await VmConsoleSupportService.SetEnhancedFeaturesAsync(id, false, true, false);
+            Assert.AreEqual((false, ApiErrorKind.AccessDenied, 5, ApiErrorSource.Wmi),
+                (result.Success, result.ErrorKind, result.Code, result.ErrorSource));
+        }
+        else
+        {
+            var result = await VmConsoleSupportService.GetEnhancedFeaturesAsync(id);
+            Assert.AreEqual((false, ApiErrorKind.AccessDenied, 5, ApiErrorSource.Wmi),
+                (result.Success, result.ErrorKind, result.Code, result.ErrorSource));
+        }
+    }
+
     [TestMethod]
     public async Task NetworkAndGpuMetadataUseTheVmWriteLockBeforeReading()
     {

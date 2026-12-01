@@ -2932,6 +2932,16 @@
       ],
       "group": "vm"
     },
+    "ExHyperV.Services.VmFeatureDiagnostics": {
+      "title": "虚拟机特性兼容性诊断",
+      "role": "entry",
+      "path": [
+        "管理层面",
+        "虚拟机",
+        "查询"
+      ],
+      "group": "vm"
+    },
     "ExHyperV.Services.VmConfigurationState": {
       "title": "虚拟机配置状态",
       "role": "entry",
@@ -12734,6 +12744,24 @@
       "group": "vm",
       "readOnly": false
     },
+    "F:ExHyperV.Services.VmMetadataService.ExternalPlaybackKey": {
+      "title": "极致会话声音输出偏好键",
+      "paths": [["管理层面", "虚拟机", "修改", "自定义数据"]],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.VmMetadataService.ExternalMicrophoneKey": {
+      "title": "极致会话麦克风输入偏好键",
+      "paths": [["管理层面", "虚拟机", "修改", "自定义数据"]],
+      "group": "vm",
+      "readOnly": false
+    },
+    "F:ExHyperV.Services.VmMetadataService.ExternalKeyboardMouseKey": {
+      "title": "极致会话键鼠输入偏好键",
+      "paths": [["管理层面", "虚拟机", "修改", "自定义数据"]],
+      "group": "vm",
+      "readOnly": false
+    },
     "F:ExHyperV.Services.VmMetadataService.CpuAffinityKey": {
       "title": "处理器亲和性键",
       "paths": [
@@ -15428,6 +15456,72 @@
     },
     "F:ExHyperV.Tools.ConditionReasonCode.HostSettingMissing": {
       "title": "HostSettingMissing",
+      "paths": [
+        [
+          "管理层面",
+          "共用类型"
+        ]
+      ],
+      "group": "core",
+      "readOnly": false
+    },
+    "F:ExHyperV.Tools.ConditionReasonCode.HostOsVersionTooLow": {
+      "title": "当前宿主 Windows 版本过低，未提供此功能",
+      "paths": [
+        [
+          "管理层面",
+          "共用类型"
+        ]
+      ],
+      "group": "core",
+      "readOnly": false
+    },
+    "F:ExHyperV.Tools.ConditionReasonCode.VmConfigVersionTooLow": {
+      "title": "当前虚拟机配置版本过低，升级配置版本后可用",
+      "paths": [
+        [
+          "管理层面",
+          "共用类型"
+        ]
+      ],
+      "group": "core",
+      "readOnly": false
+    },
+    "F:ExHyperV.Tools.ConditionReasonCode.RequiresGeneration2": {
+      "title": "仅第 2 代虚拟机支持",
+      "paths": [
+        [
+          "管理层面",
+          "共用类型"
+        ]
+      ],
+      "group": "core",
+      "readOnly": false
+    },
+    "F:ExHyperV.Tools.ConditionReasonCode.RequiresGeneration1": {
+      "title": "仅第 1 代虚拟机支持",
+      "paths": [
+        [
+          "管理层面",
+          "共用类型"
+        ]
+      ],
+      "group": "core",
+      "readOnly": false
+    },
+    "F:ExHyperV.Tools.ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64": {
+      "title": "ARM64 宿主机不支持嵌套虚拟化",
+      "paths": [
+        [
+          "管理层面",
+          "共用类型"
+        ]
+      ],
+      "group": "core",
+      "readOnly": false
+    },
+    "F:ExHyperV.Tools.ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff": {
+      "title": "需要先开启硬件性能计数器（PMU），且需关机后修改",
       "paths": [
         [
           "管理层面",
@@ -18157,6 +18251,18 @@
       "group": "console",
       "readOnly": false
     },
+    "M:ExHyperV.Services.IConsoleInput.SendUnicodeKey(System.UInt16,System.Boolean)": {
+      "title": "发送 Unicode 按键",
+      "paths": [
+        [
+          "业务层面",
+          "控制",
+          "键盘"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
     "M:ExHyperV.Services.IConsoleInput.SendKey(System.UInt16,System.Boolean,System.Boolean)": {
       "title": "发送按键事件",
       "paths": [
@@ -18188,6 +18294,30 @@
           "业务层面",
           "控制",
           "键盘"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "M:ExHyperV.Services.IConsoleInput.SendRelativePointer(System.Int16,System.Int16,ExHyperV.Services.ConsolePointerButton,System.Boolean,System.Int16)": {
+      "title": "发送相对鼠标事件",
+      "paths": [
+        [
+          "业务层面",
+          "控制",
+          "鼠标"
+        ]
+      ],
+      "group": "console",
+      "readOnly": false
+    },
+    "P:ExHyperV.Services.IConsoleInput.SupportsRelativePointer": {
+      "title": "相对鼠标输入支持状态",
+      "paths": [
+        [
+          "业务层面",
+          "控制",
+          "鼠标"
         ]
       ],
       "group": "console",
@@ -18704,7 +18834,7 @@
       "group": "vm",
       "readOnly": false
     },
-    "M:ExHyperV.Services.VmConfigurationState.#ctor(System.String,System.Int32,ExHyperV.Models.VmState)": {
+    "M:ExHyperV.Services.VmConfigurationState.#ctor(System.String,System.Int32,ExHyperV.Models.VmState,System.String)": {
       "title": "创建虚拟机配置状态对象",
       "paths": [
         [
@@ -19516,6 +19646,19 @@
       "group": "vm",
       "readOnly": true
     },
+    "M:ExHyperV.Services.VmMemoryService.GetModificationCondition(ExHyperV.Models.VmMemorySettings,System.String,ExHyperV.Models.VmState,System.String)": {
+      "title": "按虚拟机配置版本评估修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "内存"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
     "M:ExHyperV.Services.VmMemoryService.GetModificationCondition(ExHyperV.Models.VmMemorySettings,System.String,ExHyperV.Models.VmState)": {
       "title": "评估修改条件",
       "paths": [
@@ -20228,6 +20371,19 @@
           "管理层面",
           "虚拟机",
           "查询",
+          "处理器"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.VmProcessorService.GetModificationCondition(ExHyperV.Models.VmProcessorSettings,System.String,ExHyperV.Models.VmState,ExHyperV.Services.VmProcessorService.HostCapabilities,System.String)": {
+      "title": "按虚拟机配置版本评估修改条件",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
           "处理器"
         ]
       ],
@@ -26998,6 +27154,19 @@
       "group": "vm",
       "readOnly": false
     },
+    "P:ExHyperV.Models.VmModificationCondition.IsHardUnsupported": {
+      "title": "是否受硬件或系统限制",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "处理器"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": false
+    },
     "P:ExHyperV.Models.VmModificationCondition.CanModify": {
       "title": "允许修改",
       "paths": [
@@ -32345,6 +32514,18 @@
     },
     "P:ExHyperV.Services.VmConfigurationState.IsRunning": {
       "title": "活动状态",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.VmConfigurationState.Version": {
+      "title": "虚拟机配置版本",
       "paths": [
         [
           "管理层面",
