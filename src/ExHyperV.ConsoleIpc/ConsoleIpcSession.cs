@@ -16,7 +16,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private readonly int role;
     private readonly ConsoleConnectionOptions options;
     private readonly IpcAccess access;
-    private readonly Action<ConsoleControlState> controlChanged;
+    private readonly Action<ConsoleControlState?> controlChanged;
     // Server applies the opening viewer's revocation token at that viewer's final send gate.
     // The dedicated service connection supplies grants for the shared source itself.
     private CancellationToken SessionGrant => role == 1 ? access.Revoked : default;
@@ -36,7 +36,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private volatile ConsoleConnectionState state;
 
     internal ConsoleIpcSession(ConsoleIpcDiscovery discovery, int role, ConsoleConnectionOptions options, IpcAccess access,
-        Action<ConsoleControlState> controlChanged)
+        Action<ConsoleControlState?> controlChanged)
     {
         this.discovery = discovery;
         this.role = role;
@@ -57,6 +57,18 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     public IConsoleAudioOutput? AudioOutput => options.RedirectAudioOutput && Has(ConsoleCapabilities.AudioOutput) ? this : null;
     private bool Has(ConsoleCapabilities flag) => capabilities.HasFlag(flag);
     public event Action? Connected;
+    internal event Action? InputReadinessChanged;
+    internal bool AllowsDesktopInput(ConsoleCapabilities capability, ulong generation)
+    {
+        lock (gate) return role == 1 && pipe is { Closed: false } && control.CanView &&
+            control.Generation == generation && CanWrite(capability);
+    }
+
+    internal bool CanAcceptInput
+    {
+        get { lock (gate) return CanWrite(ConsoleCapabilities.Input) &&
+            ((pipe!.Features & ConsoleIpcWire.DirectInput) == 0 || directInput?.Generation == control.Generation); }
+    }
     public event Action? LoginCompleted;
     public event Action<ConsoleDisconnectInfo>? Disconnected;
     public event Action<ConsoleFrame>? FrameReceived;
@@ -86,9 +98,11 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         {
             using var negotiation = CancellationTokenSource.CreateLinkedTokenSource(opening.Token, access.Revoked);
             negotiation.CancelAfter(options.ConnectTimeout);
-            channel = await ConsoleIpcChannel.Open(discovery, role, true, Push, negotiation.Token).ConfigureAwait(false);
+            channel = await ConsoleIpcChannel.Open(discovery, role, true, Push, negotiation.Token,
+                11 | ConsoleIpcWire.DirectCpuFrames | ConsoleIpcWire.DirectInput | ConsoleIpcWire.DirectMicrophone |
+                ConsoleIpcWire.DirectSpeakers | ConsoleIpcWire.DirectGpuSignals | ConsoleIpcWire.DirectGpuLease).ConfigureAwait(false);
             if (channel.Instance != access.Instance) throw new IpcFailure(IpcFailure.Denied);
-            if (access.Snapshot.TransportKind == ConsoleTransportKind.GpuShared && (channel.Features & 2) == 0)
+            if (access.Snapshot.TransportKind == ConsoleTransportKind.GpuShared && (channel.Features & (2ul | ConsoleIpcWire.DirectGpuLease)) == 0)
                 throw new IpcFailure(IpcFailure.Incompatible);
             using var opened = await channel.Call(IpcMessage.OpenSession, 0, w =>
             {
@@ -126,11 +140,18 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             if (channel != null) try { await channel.Completion.ConfigureAwait(false); } catch (IpcFailure) { }
             lock (gate)
             {
-                end = remoteEnd ?? (SessionGrant.IsCancellationRequested ? new(IpcFailure.Denied, "EXT-403") : stopping ? new(0, null) : end);
+                if (remoteEnd != null) end = remoteEnd;
+                else if (SessionGrant.IsCancellationRequested)
+                    end = access.ControlCompletion?.IsCompleted == true ? new(IpcFailure.Unavailable, "EXT-001") :
+                        new(IpcFailure.Denied, "EXT-403");
+                else if (stopping) end = new(0, null);
                 stopping = true;
                 state = ConsoleConnectionState.Disconnected;
                 pipe = null;
                 foreach (var delivery in deliveries.Values.ToArray()) delivery.Dispose();
+                StopDirectCpu();
+                StopDirectSpeakers();
+                CloseDirectUploads();
                 ring?.Dispose();
                 latest?.Dispose();
                 latest = null;
@@ -138,6 +159,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 inputAvailable = outputAvailable = false;
             }
             done.TrySetResult();
+            controlChanged(null);
             Raise(Disconnected, end);
         }
     }
@@ -191,9 +213,51 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private void Push(IpcPacket packet)
     {
         using var r = new IpcReader(packet.Body);
+        if (packet.Type == IpcMessage.DirectUploadAttach)
+        {
+            bool changed;
+            lock (gate)
+            {
+                if (packet.Session == 0 || packet.Session != session) throw new IpcFailure(IpcFailure.Incompatible);
+                bool before = CanAcceptInput;
+                AttachDirectUpload(r);
+                changed = before != CanAcceptInput;
+            }
+            if (changed) Raise(InputReadinessChanged);
+            return;
+        }
         lock (gate)
         {
             if (packet.Session == 0 || packet.Session != session) throw new IpcFailure(IpcFailure.Incompatible);
+            if (packet.Type == IpcMessage.SpeakerRingAttach) { AttachDirectSpeakers(r); return; }
+            if (packet.Type == IpcMessage.GpuLeaseAttach) { AttachGpuLease(r); return; }
+            if (packet.Type == IpcMessage.GpuDeliveryUnavailable)
+            {
+                ulong id = r.ReadUInt64();
+                if ((pipe!.Features & ConsoleIpcWire.DirectGpuLease) == 0 || id == 0 || r.BaseStream.Position != r.BaseStream.Length)
+                    throw new IpcFailure(IpcFailure.Incompatible);
+                if (deliveries.TryGetValue(id, out var unavailable)) unavailable.MarkUnavailable();
+                return;
+            }
+            if (packet.Type == IpcMessage.GpuSignalStreamAttach)
+            {
+                if ((pipe!.Features & (2 | ConsoleIpcWire.DirectGpuSignals)) != (2 | ConsoleIpcWire.DirectGpuSignals))
+                    throw new IpcFailure(IpcFailure.Incompatible);
+                Attach(packet.Type, r);
+                return;
+            }
+            if (packet.Type == IpcMessage.GpuFrameReady && (pipe!.Features & (ConsoleIpcWire.DirectGpuSignals | ConsoleIpcWire.DirectGpuLease)) != 0)
+                throw new IpcFailure(IpcFailure.Incompatible);
+            if (packet.Type == IpcMessage.AudioOutput && (pipe!.Features & ConsoleIpcWire.DirectSpeakers) != 0)
+                throw new IpcFailure(IpcFailure.Incompatible);
+            if (packet.Type == IpcMessage.CpuDirectAttach)
+            {
+                if ((pipe!.Features & ConsoleIpcWire.DirectCpuFrames) == 0) throw new IpcFailure(IpcFailure.Incompatible);
+                AttachDirectCpu(r);
+                return;
+            }
+            if ((packet.Type is IpcMessage.CpuRingAttach or IpcMessage.CpuFrameReady) &&
+                (pipe!.Features & ConsoleIpcWire.DirectCpuFrames) != 0) throw new IpcFailure(IpcFailure.Incompatible);
             if (packet.Type is IpcMessage.GpuSurfaceAttach or IpcMessage.CpuRingAttach) { Attach(packet.Type, r); return; }
             if (stopping || SessionGrant.IsCancellationRequested) return;
         }
@@ -213,10 +277,12 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 {
                     if (next.Generation < control.Generation || next.Generation == control.Generation && next.HasControl != control.HasControl)
                         throw new IpcFailure(IpcFailure.Incompatible);
+                    if (next.Generation != control.Generation || !next.HasControl || !next.CanView) CloseDirectUploads();
                     control = next;
                     if (!next.CanView) { remoteEnd = new(IpcFailure.Denied, "EXT-403"); pipe?.Dispose(); }
                 }
                 controlChanged(next);
+                Raise(InputReadinessChanged);
                 break;
             case IpcMessage.CpuFrameReady: CpuReady(r); break;
             case IpcMessage.GpuFrameReady:
@@ -253,7 +319,15 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                     }
                 }
                 else if (deliveries.TryGetValue(r.ReadUInt64(), out var delivery))
-                    delivery.Attach(r.ReadUInt64(), r.ReadInt32(), r.ReadInt64(), r.ReadInt32(), r.ReadInt32(), handle);
+                {
+                    ulong epoch = r.ReadUInt64();
+                    if (type == IpcMessage.GpuSignalStreamAttach)
+                    {
+                        if (r.BaseStream.Position != r.BaseStream.Length) throw new IpcFailure(IpcFailure.Incompatible);
+                        delivery.AttachSignals(epoch, handle);
+                    }
+                    else delivery.Attach(epoch, r.ReadInt32(), r.ReadInt64(), r.ReadInt32(), r.ReadInt32(), handle);
+                }
             }
         }
         Queue(IpcMessage.TransferAck, w => w.Write(transfer));
@@ -306,6 +380,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             minimumCpuEpoch = Math.Max(minimumCpuEpoch, next);
             if (ring != null && ring.Epoch < minimumCpuEpoch)
             {
+                StopDirectCpu();
                 ring.Dispose(); ring = null;
                 latest?.Dispose(); latest = null;
             }

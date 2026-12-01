@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.Server.Hosting;
 
 // Each encoder opens a private delivery. Handles are authenticated by the local connector.
-// The provider keeps each slot immutable through the keyed mutex release on the consuming device.
+// Each slot stays immutable until the renderer completes its agreed synchronization.
 internal interface IConsoleGpuSource
 {
     IConsoleGpuDelivery OpenDelivery();
@@ -19,5 +19,9 @@ internal interface IConsoleGpuDelivery : IDisposable
 internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, long Sequence, int Width, int Height,
     SafeFileHandle Texture, ulong ReadKey, ulong ReturnKey) : IDisposable
 {
+    private Action? completed;
+    internal bool IsLeased { get; private set; }
+    internal void SetLease(Action release) { IsLeased = true; completed = release; }
+    internal void CompleteRead() => Interlocked.Exchange(ref completed, null)?.Invoke();
     public void Dispose() => Texture.Dispose();
 }

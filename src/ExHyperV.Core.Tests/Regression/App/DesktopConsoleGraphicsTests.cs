@@ -36,6 +36,36 @@ public sealed class DesktopConsoleGraphicsTests
     }
 
     [TestMethod]
+    public unsafe void LeasedGpuFramesFitHostPixelsAndKeepOriginalScreenshotAcrossResize()
+    {
+        const int width = 80, height = 48;
+        using var source = new ExHyperV.ConsoleIpc.Tests.ConsoleIpcTestTexture(width, height, leased: true);
+        nint chain = 0;
+        using var renderer = new ConsoleSwapChainRenderer(value => { chain = value; return 0; }, () => (2f, 2f),
+            (name, detail) => System.Diagnostics.Trace.WriteLine($"{name} {detail}"));
+        int completed = 0;
+        uint* desc = stackalloc uint[12];
+        foreach (int dipWidth in new[] { 20, 40, 25 })
+        {
+            using var frame = new ConsoleGpuFrame(source.Adapter, 1, 0, completed + 1, width, height,
+                new SafeFileHandle(source.Shared.DangerousGetHandle(), false), 0, 0);
+            frame.SetLease(() => completed++);
+            Assert.IsTrue(renderer.TryPresent(frame, dipWidth, dipWidth * .6));
+            Assert.AreNotEqual(0, chain);
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(chain, 18))(chain, desc));
+            Assert.AreEqual((uint)(dipWidth * 2), desc[0]);
+            Assert.AreEqual((uint)Math.Round(dipWidth * 1.2), desc[1]);
+            CollectionAssert.AreEqual(source.Pixels, Readback(renderer));
+        }
+        Assert.AreEqual(3, completed);
+        using var cpu = new ConsoleFrame(width, height, width * 4, source.Pixels, 1);
+        Assert.IsTrue(renderer.TryPresent(cpu, ConsoleFrameDamage.FullFrame, 20, 12));
+        Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(chain, 18))(chain, desc));
+        Assert.AreEqual((uint)width, desc[0]);
+        CollectionAssert.AreEqual(source.Pixels, Readback(renderer));
+    }
+
+    [TestMethod]
     public void CpuMovesUseOneBaseAndScreenshotPreservesEveryDirtyRectangle()
     {
         using var renderer = Renderer();

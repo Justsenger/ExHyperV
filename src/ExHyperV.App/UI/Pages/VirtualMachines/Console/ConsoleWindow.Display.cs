@@ -91,7 +91,7 @@ public sealed partial class ConsoleWindow
         return 0;
     }
 
-    private bool CanDisplay => !closing && view == View.Connected && Granted(ConsoleCapabilities.Video);
+    private bool CanDisplay => !closing && view is (View.Connected or View.WaitingForFrame) && Granted(ConsoleCapabilities.Video);
 
     private void SetFrameSize(int width, int height)
     {
@@ -124,16 +124,16 @@ public sealed partial class ConsoleWindow
         }
         if (notifySize) DispatcherQueue.TryEnqueue(() =>
         {
-            if (closing || view != View.Connected) return;
+            if (closing || view is not (View.Connected or View.WaitingForFrame)) return;
             lock (renderMetricsGate) if (epoch != frameEpoch) return;
             SetFrameSize(frameWidth, frameHeight);
         });
         return (dipWidth, dipHeight);
     }
 
-    private void ShowFrame(ConsoleFrame frame, ConsoleFrameDamage damage)
+    private void ShowFrame(IConsoleConnection source, ConsoleFrame frame, ConsoleFrameDamage damage)
     {
-        if (!CanDisplay) return;
+        if (source != connection || !CanDisplay) return;
         var (dipWidth, dipHeight) = PrepareRenderTarget(frame.Width, frame.Height, out bool sizeChanged);
         if (sizeChanged || sequence != damage.BaseSequence || renderPath == ConsoleTransportKind.GpuShared)
             damage = ConsoleFrameDamage.FullFrame;
@@ -150,7 +150,7 @@ public sealed partial class ConsoleWindow
             if (!renderUiSwapChain)
             {
                 renderUiSwapChain = true;
-                DispatcherQueue.TryEnqueue(() => { if (!closing) UseSwapChain(); });
+                DispatcherQueue.TryEnqueue(() => ShowSwapChain(source));
             }
         }
         else
@@ -159,16 +159,25 @@ public sealed partial class ConsoleWindow
             var retained = frame.Retain();
             if (!DispatcherQueue.TryEnqueue(() =>
             {
-                using (retained) { if (!closing && CanDisplay) ShowBitmapFallback(retained, damage); }
+                using (retained)
+                {
+                    if (source != connection || !CanDisplay) return;
+                    ShowBitmapFallback(retained, damage);
+                    RevealFirstFrame();
+                }
             }))
                 retained.Dispose();
         }
         sequence = frame.Sequence;
     }
 
-    private bool ShowGpuFrame(ConsoleGpuFrame frame)
+    private bool ShowGpuFrame(IConsoleConnection source, ConsoleGpuFrame frame)
     {
-        if (!CanDisplay) return true;
+        if (source != connection || !CanDisplay)
+        {
+            gpuRenderer ??= CreateRenderer();
+            return gpuRenderer.ReturnUndisplayed(frame);
+        }
         var (dipWidth, dipHeight) = PrepareRenderTarget(frame.Width, frame.Height, out _);
         gpuRenderer ??= CreateRenderer();
         if (!gpuRenderer.TryPresent(frame, dipWidth, dipHeight)) return false;
@@ -176,7 +185,7 @@ public sealed partial class ConsoleWindow
         if (!renderUiSwapChain)
         {
             renderUiSwapChain = true;
-            DispatcherQueue.TryEnqueue(() => { if (!closing) UseSwapChain(); });
+            DispatcherQueue.TryEnqueue(() => ShowSwapChain(source));
         }
         sequence = 0;
         if (renderPath != ConsoleTransportKind.GpuShared)
@@ -187,8 +196,9 @@ public sealed partial class ConsoleWindow
         return true;
     }
 
-    private void UseSwapChain()
+    private void ShowSwapChain(IConsoleConnection source)
     {
+        if (source != connection || !CanDisplay) return;
         GpuScreen.Visibility = Visibility.Visible;
         Screen.Visibility = Visibility.Collapsed;
         Screen.Source = null;
@@ -196,6 +206,21 @@ public sealed partial class ConsoleWindow
         pixelStream = null;
         bitmap = null;
         bitmapSequence = 0;
+        RevealFirstFrame();
+    }
+
+    private void RevealFirstFrame()
+    {
+        if (view != View.WaitingForFrame) return;
+        SetView(View.Connected);
+        if (connectRequestedAt != 0)
+        {
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(connectRequestedAt);
+            AppDiagnostics.Write("Console", "FirstFrameDisplayed", $"vmId={vm.Id:D} elapsedMs={elapsed.TotalMilliseconds:F0} path={renderPath}");
+            connectRequestedAt = 0;
+        }
+        UpdateCursor();
+        FocusGuestSurface();
     }
 
     private void SetPath(ConsoleTransportKind path)
@@ -273,14 +298,15 @@ public sealed partial class ConsoleWindow
             frameEpoch++;
             renderDispatchedWidth = 0;
             renderDispatchedHeight = 0;
-            renderUiSwapChain = false;
         }
-        if (renderWorker?.Enqueue(() => { sequence = 0; renderPath = ConsoleTransportKind.Unknown; gpuRenderer?.Clear(); }) != true)
+        void ResetRenderer()
         {
+            renderUiSwapChain = false;
             sequence = 0;
             renderPath = ConsoleTransportKind.Unknown;
             gpuRenderer?.Clear();
         }
+        if (renderWorker?.Enqueue(ResetRenderer) != true) ResetRenderer();
     }
 
     private void DisposeDisplay()

@@ -69,7 +69,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
             var actions = Actions(4,
                 WithLock(disconnect, power != VmState.PoweredOff ? T("DisconnectOff") :
                     string.IsNullOrEmpty(device.Path) || string.IsNullOrEmpty(device.DeviceInstanceId) ? T("IdentityChanged") : null),
-                ExpandButton(open, Toggle));
+                ExpandButton(this, open, Toggle));
             var title = Identity(device.Name, device.ClassType);
             var headerButton = new Button
             {
@@ -83,15 +83,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         }
 
         bool empty = settings.Devices.Count == 0;
-        var add = new Button
-        {
-            Content = Identity(T("AddDevice"), "", "\uE710"),
-            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = ThemeHelper.ThemeBrush(this, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
-            BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"), BorderThickness = new(1),
-            Padding = new(16, 10, 16, 10), CornerRadius = new(8), MinHeight = empty ? 68 : 60
-        };
+        var add = AddDeviceCard(this, T("AddDevice"), empty);
         add.Click += async (_, _) => await RunAsync(OpenPickerAsync);
         body.Children.Add(WithLock(add, power == VmState.PoweredOff ? null : T("AddOff")));
     }
@@ -128,23 +120,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     }
 
     private Grid Identity(string name, string type, string? glyph = null)
-    {
-        var badge = new Border
-        {
-            Width = 38, Height = 38, CornerRadius = new(7), BorderThickness = new(1),
-            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"), Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
-            Child = BuildDeviceIcon(type, name, glyph)
-        };
-        var title = new TextBlock { Text = name, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        ToolTipService.SetToolTip(title, name);
-        var grid = new Grid { ColumnSpacing = 12 };
-        grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        grid.Children.Add(badge);
-        Grid.SetColumn(title, 1);
-        grid.Children.Add(title);
-        return grid;
-    }
+        => DeviceIdentity(this, name, BuildDeviceIcon(type, name, glyph), 15);
 
     private static FontIcon BuildDeviceIcon(string type, string name, string? glyph)
     {
@@ -165,33 +141,6 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         "MEDIA" => ("\uE995", false),
         _ => ("\uF0F5", true)
     };
-
-    private Button ExpandButton(bool open, Action click)
-    {
-        var button = new Button
-        {
-            Content = new FontIcon
-            {
-                Glyph = open ? "\uE70E" : "\uE70D",
-                FontFamily = AppFonts.SegoeFluent,
-                FontSize = 12,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush")
-            },
-            Width = 26,
-            Height = 26,
-            MinWidth = 26,
-            MinHeight = 26,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(13),
-            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        string label = T(open ? "Collapse" : "Expand");
-        AutomationProperties.SetName(button, label);
-        ToolTipService.SetToolTip(button, label);
-        button.Click += (_, _) => click();
-        return button;
-    }
 
     private static Border WithLock(Button button, string? reason)
     {

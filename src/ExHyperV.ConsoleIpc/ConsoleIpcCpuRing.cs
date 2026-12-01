@@ -83,6 +83,37 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
         finally { if (retained) view.DangerousRelease(); }
     }
 
+    // Direct producers commit complete frames and can overwrite old slots. The
+    // event coalesces publications. Read() verifies the chosen slot after copying.
+    internal ConsoleFrame? ReadLatestFull(long after)
+    {
+        bool retained = false;
+        try
+        {
+            view.DangerousAddRef(ref retained);
+            int candidate = -1;
+            long newest = after;
+            for (int slot = 0; slot < slots; slot++)
+            {
+                var header = (Header*)((byte*)view.DangerousGetHandle() + (long)slot * stride);
+                long commit = Volatile.Read(ref header->Commit);
+                long sequence = Volatile.Read(ref header->Sequence);
+                if (commit > 0 && (commit & 1) == 0 && sequence > newest &&
+                    Volatile.Read(ref header->Epoch) == Epoch && Volatile.Read(ref header->Commit) == commit)
+                {
+                    candidate = slot;
+                    newest = sequence;
+                }
+            }
+            if (candidate < 0) return null;
+            var frame = Read(Epoch, candidate, newest);
+            if (frame == null || frame.HasFullDamage) return frame;
+            frame.Dispose();
+            throw new IpcFailure(IpcFailure.Incompatible);
+        }
+        finally { if (retained) view.DangerousRelease(); }
+    }
+
     private bool Range(int offset, int bytes) => bytes == 0 && offset == 0 ||
         offset >= sizeof(Header) && (offset & 3) == 0 && (long)offset + bytes <= stride;
 

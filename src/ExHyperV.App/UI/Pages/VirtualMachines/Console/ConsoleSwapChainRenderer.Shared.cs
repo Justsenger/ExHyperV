@@ -8,6 +8,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     private long adapterLuid;
     private ulong sharedEpoch;
     private long sharedSequence;
+    private readonly ExHyperV.ConsoleIpc.ConsoleGpuReadFence readFence = new();
     private readonly Dictionary<int, (nint Texture, nint Mutex)> sharedSlots = [];
 
     private struct AdapterDesc
@@ -20,6 +21,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
 
     private void ClearSharedSlots()
     {
+        readFence.Dispose();
         foreach (var (texture, mutex) in sharedSlots.Values)
         {
             nint t = texture, m = mutex;
@@ -40,19 +42,35 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         return false;
     }
 
+    // A notification owns a keyed-mutex turn even if the UI cannot display it.
+    // Open only this frame's handle. No pixels are copied to the renderer.
+    internal bool ReturnUndisplayed(ConsoleGpuFrame frame)
+    {
+        if (frame.IsLeased) { frame.CompleteRead(); return true; }
+        if (EnsureDevice(requiredAdapter: frame.AdapterLuid) < 0 || adapterLuid != frame.AdapterLuid || OpenSlot(frame, out var slot) < 0)
+            return false;
+        nint texture = slot.Texture, mutex = slot.Mutex;
+        try
+        {
+            return ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, frame.ReadKey, 16) == 0 &&
+                ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, frame.ReturnKey) == 0;
+        }
+        finally { Release(ref mutex); Release(ref texture); }
+    }
+
     private int PresentShared(ConsoleGpuFrame frame, double dipWidth, double dipHeight)
     {
         const int invalid = unchecked((int)0x80070057);
         if (frame.Width is < 1 or > 8192 || frame.Height is < 1 or > 8192 || frame.Slot < 0 ||
             frame.Sequence <= 0 || frame.Texture.IsInvalid) return invalid;
-        int hr = EnsureDevice();
+        int hr = EnsureDevice(requiredAdapter: frame.AdapterLuid);
         if (hr < 0) return hr;
         if (adapterLuid != frame.AdapterLuid) return invalid;
-        if (swapChain == 0 || frame.Width != width || frame.Height != height)
-        {
-            hr = EnsureSurfaceResources(frame.Width, frame.Height);
-            if (hr < 0) return hr;
-        }
+        var output = OutputSize(frame, dipWidth, dipHeight);
+        hr = swapChain == 0 || frame.Width != width || frame.Height != height
+            ? EnsureSurfaceResources(frame.Width, frame.Height, output.Width, output.Height)
+            : ResizeOutput(output.Width, output.Height);
+        if (hr < 0) return hr;
         if (sharedEpoch != frame.Epoch)
         {
             ClearSharedSlots();
@@ -67,7 +85,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             sharedSlots.Add(frame.Slot, slot);
         }
 
-        var scale = ComputeScale(dipWidth, dipHeight, width, height);
+        var scale = ComputeScale(dipWidth, dipHeight, outputWidth, outputHeight);
         if (Math.Abs(scale.ScaleX - lastScaleX) > 1e-5f || Math.Abs(scale.ScaleY - lastScaleY) > 1e-5f)
         {
             hr = ApplyMatrixTransform(scale.ScaleX, scale.ScaleY);
@@ -75,18 +93,40 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         }
         hr = EnsureBackingTexture();
         if (hr < 0) return hr;
-        hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(slot.Mutex, 8))(slot.Mutex, frame.ReadKey, 16);
-        if (hr != 0) return hr;
-        try { CopyResource(backingTexture, slot.Texture); }
-        finally { hr = ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(slot.Mutex, 9))(slot.Mutex, frame.ReturnKey); }
-        if (hr != 0) return hr;
-        hr = PresentFullFromBacking();
+        if (frame.IsLeased)
+        {
+            CopyResource(backingTexture, slot.Texture);
+            if (!readFence.Wait(device, context)) return unchecked((int)0x800705B4);
+            frame.CompleteRead();
+        }
+        else
+        {
+            hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(slot.Mutex, 8))(slot.Mutex, frame.ReadKey, 16);
+            if (hr != 0) return hr;
+            try { CopyResource(backingTexture, slot.Texture); }
+            finally { hr = ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(slot.Mutex, 9))(slot.Mutex, frame.ReturnKey); }
+            if (hr != 0) return hr;
+        }
+        hr = PresentGpuBacking(dipWidth, dipHeight, frame.IsLeased);
         hasFrame = hr >= 0;
         if (hasFrame) sharedSequence = frame.Sequence;
         return hr;
     }
 
-    private int PresentFullFromBacking()
+    private int PresentGpuBacking(double dipWidth, double dipHeight, bool synchronize)
+    {
+        int hr = PresentFullFromBacking(synchronize);
+        if (hr < 0 && IsOutputScaled && scalingUnavailable)
+        {
+            hr = ResizeOutput(width, height);
+            var nativeScale = ComputeScale(dipWidth, dipHeight, width, height);
+            if (hr >= 0) hr = ApplyMatrixTransform(nativeScale.ScaleX, nativeScale.ScaleY);
+            if (hr >= 0) hr = PresentFullFromBacking(synchronize);
+        }
+        return hr;
+    }
+
+    private int PresentFullFromBacking(bool synchronize)
     {
         var iid = IidID3D11Texture2D;
         nint buffer = 0;
@@ -94,9 +134,19 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         if (hr < 0) return hr;
         try
         {
-            CopyResource(buffer, backingTexture);
+            if (IsOutputScaled)
+            {
+                hr = DrawScaled(buffer);
+                if (hr < 0)
+                {
+                    scalingUnavailable = true;
+                    log("GpuViewportScalingUnavailable", $"hr=0x{hr:X8}");
+                    return hr;
+                }
+            }
+            else CopyResource(buffer, backingTexture);
             DxgiPresentParameters parameters = default;
-            hr = Present1(&parameters);
+            hr = Present1(&parameters, synchronize ? 1u : 0u);
             lastPresentOccluded = hr == DxgiStatusOccluded;
             fullFramesRemaining = BufferCount;
             if (lastPresentOccluded) Array.Clear(dirtyHistory);
@@ -128,11 +178,18 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             if (hr < 0) return hr;
             D3D11Texture2DDesc desc;
             ((delegate* unmanaged[Stdcall]<nint, D3D11Texture2DDesc*, void>)Slot(texture, 10))(texture, &desc);
-            if (desc.Width != width || desc.Height != height || desc.Format != FormatBgra8Unorm ||
+            if (desc.Width != frame.Width || desc.Height != frame.Height || desc.Format != FormatBgra8Unorm ||
                 desc.MipLevels != 1 || desc.ArraySize != 1 || desc.SampleDescCount != 1 || desc.SampleDescQuality != 0)
                 return unchecked((int)0x80070057);
-            hr = QueryInterface(texture, &mutexIid, &mutex);
-            if (hr < 0) return hr;
+            if (frame.IsLeased)
+            {
+                if ((desc.MiscFlags & 0x902) != 0x802) return unchecked((int)0x80070057);
+            }
+            else
+            {
+                hr = QueryInterface(texture, &mutexIid, &mutex);
+                if (hr < 0) return hr;
+            }
             slot = (texture, mutex);
             texture = mutex = 0;
             return 0;

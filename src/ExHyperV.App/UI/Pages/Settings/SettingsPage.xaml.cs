@@ -56,6 +56,7 @@ public sealed partial class SettingsPage : Page
         SystemSection.Children.Add(Card("Settings_OnClose", "Settings_OnCloseHelp", close));
         PreferencesSection.Children.Add(Card("Settings_AutoConsole", "Host_Set_AutoConsole_Desc", autoConsole));
         PreferencesSection.Children.Add(Card("Settings_ConsoleSession", "Settings_ConsoleHelp", session));
+        ExtensionsSection.Children.Insert(0, Card("Settings_ShowExtensionEntries", "Settings_ShowExtensionEntriesHelp", showExtensions));
         BuildLogs();
         BuildAbout();
 
@@ -102,7 +103,7 @@ public sealed partial class SettingsPage : Page
         for (int i = 0; i < sections.Count; i++)
             sections[i].Visibility = i == Categories.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         if (ExtensionsSection.Visibility == Visibility.Visible) RefreshExtensions();
-        else ExtensionsSection.Children.Clear();
+        else ExtensionStatusHost.Child = null;
         Body.ChangeView(null, 0, null, true);
     }
 

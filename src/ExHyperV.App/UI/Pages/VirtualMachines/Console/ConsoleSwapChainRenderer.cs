@@ -80,7 +80,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     internal bool UpdateDisplaySize(double surfaceDipWidth, double surfaceDipHeight)
     {
         if (disabled || disposed || swapChain == 0 || width <= 0 || height <= 0) return true;
-        var (scaleX, scaleY) = ComputeScale(surfaceDipWidth, surfaceDipHeight, width, height);
+        var (scaleX, scaleY) = ComputeScale(surfaceDipWidth, surfaceDipHeight, outputWidth, outputHeight);
         if (Math.Abs(scaleX - lastScaleX) <= 1e-5f && Math.Abs(scaleY - lastScaleY) <= 1e-5f) return true;
 
         int hr = ApplyMatrixTransform(scaleX, scaleY);
@@ -91,7 +91,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             return false;
         }
 
-        if (!hasFrame || PresentFromBacking([]) >= 0) return true;
+        if (!hasFrame) return true;
+        hr = IsOutputScaled ? PresentGpuBacking(surfaceDipWidth, surfaceDipHeight, true) : PresentFromBacking([]);
+        if (hr >= 0) return true;
         TearDownDevice();
         return false;
     }
@@ -126,7 +128,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         int hr = EnsureDevice();
         if (hr < 0) return hr;
 
-        bool sizeChanged = swapChain == 0 || width != frame.Width || height != frame.Height;
+        bool sizeChanged = swapChain == 0 || width != frame.Width || height != frame.Height || IsOutputScaled;
         if (sizeChanged)
         {
             hr = EnsureSurfaceResources(frame.Width, frame.Height);
@@ -181,13 +183,25 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         return hr;
     }
 
-    private int EnsureDevice(bool forceWarp = false)
+    private int EnsureDevice(bool forceWarp = false, long? requiredAdapter = null)
     {
-        if (device != 0 && context != 0 && factory != 0) return 0;
+        if (device != 0 && context != 0 && factory != 0 && (requiredAdapter == null || adapterLuid == requiredAdapter)) return 0;
         TearDownDevice();
 
         int hr;
-        if (!forceWarp)
+        if (requiredAdapter is long luid)
+        {
+            nint selected = ExHyperV.ConsoleIpc.ConsoleGpuAdapter.Open(luid);
+            if (selected == 0) return unchecked((int)0x887A0002); // DXGI_ERROR_NOT_FOUND
+            try
+            {
+                hr = D3D11CreateDevice(selected, 0, 0, CreateDeviceBgraSupport, null, 0, D3D11SdkVersion,
+                    out device, out _, out context);
+                usingWarp = false;
+            }
+            finally { Release(ref selected); }
+        }
+        else if (!forceWarp)
         {
             hr = CreateD3DDevice(DriverHardware, out device, out context);
             if (hr >= 0) usingWarp = false;
@@ -234,8 +248,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         }
     }
 
-    private int EnsureSurfaceResources(int targetWidth, int targetHeight)
+    private int EnsureSurfaceResources(int targetWidth, int targetHeight, int presentWidth = 0, int presentHeight = 0)
     {
+        ReleaseScaler();
         Release(ref backingTexture);
         Release(ref moveTexture);
         ClearSharedSlots();
@@ -243,6 +258,20 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         lastPresentOccluded = false;
         Array.Clear(dirtyHistory);
 
+        int hr = ResizeOutput(presentWidth > 0 ? presentWidth : targetWidth, presentHeight > 0 ? presentHeight : targetHeight);
+        if (hr >= 0)
+        {
+            width = targetWidth;
+            height = targetHeight;
+            fullFramesRemaining = BufferCount;
+        }
+        return hr;
+    }
+
+    private int ResizeOutput(int targetWidth, int targetHeight)
+    {
+        if (swapChain != 0 && outputWidth == targetWidth && outputHeight == targetHeight) return 0;
+        ReleaseScaler();
         int hr;
         if (swapChain == 0)
         {
@@ -287,9 +316,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             if (hr < 0) return hr;
         }
 
-        width = targetWidth;
-        height = targetHeight;
-        fullFramesRemaining = BufferCount;
+        outputWidth = targetWidth;
+        outputHeight = targetHeight;
+        lastScaleX = lastScaleY = 0;
         return 0;
     }
 
@@ -437,9 +466,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         return (x > 0 ? 1f / x : 1f, y > 0 ? 1f / y : 1f);
     }
 
-    private int Present1(DxgiPresentParameters* presentParams) =>
+    private int Present1(DxgiPresentParameters* presentParams, uint syncInterval = 0) =>
         ((delegate* unmanaged[Stdcall]<nint, uint, uint, DxgiPresentParameters*, int>)Slot(swapChain, 22))(
-            swapChain, 0, 0, presentParams);
+            swapChain, syncInterval, 0, presentParams);
 
     private void CopyResource(nint dst, nint src) =>
         ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Slot(context, 47))(context, dst, src);
@@ -450,6 +479,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private void ReleaseSwapChainResources()
     {
+        ReleaseScaler();
+        outputWidth = outputHeight = 0;
+        scalingUnavailable = false;
         Release(ref backingTexture);
         Release(ref moveTexture);
         ClearSharedSlots();

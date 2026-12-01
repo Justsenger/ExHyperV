@@ -3,6 +3,8 @@ using System.Text;
 
 namespace ExHyperV.ConsoleIpc;
 
+internal enum UsbAvailability { Available, AttachedHere, OtherVm, Hub, NoInterface, Restricted, ReadOnlyUnavailable, Unsupported, Missing, Busy, Recovery, Unknown, ServiceDenied, SystemDisk, RunningVmDisk, RecoverHere }
+
 internal enum IpcMessage : ushort
 {
     Hello = 1, InspectSnapshot = 2, GetModes = 4, AllowsFallback = 5, SnapshotChanged = 6,
@@ -12,7 +14,9 @@ internal enum IpcMessage : ushort
     InputKey = 40, InputKeys, InputPause, InputSyncLocks, InputPointer, ReleaseAllInputs,
     CpuRingAttach = 64, CpuFrameReady, FrameConsumedAck, GpuSurfaceAttach, GpuFrameReady, RequestCpuPath,
     OpenDelivery, CloseDelivery, TransferAck,
-    Error = 0xffff
+    CameraSources = 80, CameraStart, CameraStop, UsbDevices, UsbAssign, UsbReturn, DisplayModes, DisplayApply, TransportModes, TransportApply, DisplayRefresh,
+    SetResolution = 91, CameraStartFile = 92, UsbRecover = 93, CpuDirectAttach = 94, DirectUploadAttach = 95,
+    SpeakerRingAttach = 96, GpuSignalStreamAttach = 97, GpuLeaseAttach = 98, GpuDeliveryUnavailable = 99, Error = 0xffff
 }
 
 internal sealed class IpcFailure(uint code) : IOException("EXT-IPC")
@@ -25,6 +29,12 @@ internal sealed record IpcPacket(IpcMessage Type, ulong Request, ulong Session, 
 
 internal static class ConsoleIpcWire
 {
+    internal const ulong DirectCpuFrames = 1UL << 8;
+    internal const ulong DirectInput = 1UL << 9;
+    internal const ulong DirectMicrophone = 1UL << 10;
+    internal const ulong DirectSpeakers = 1UL << 11;
+    internal const ulong DirectGpuSignals = 1UL << 12;
+    internal const ulong DirectGpuLease = 1UL << 13;
     internal const int HeaderSize = 32, PrefixSize = 40, Limit = 16 << 20;
     internal const uint Magic = 0x43485845;
     internal static readonly Encoding Utf8 = new UTF8Encoding(false, true);

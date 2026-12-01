@@ -24,9 +24,16 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
     internal readonly TaskCompletionSource CpuRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal IpcPacket? OpenRequest { get; private set; }
+    internal Task SnapshotReply { get; init; } = Task.CompletedTask;
+    internal bool ListModesInSnapshot { get; init; } = true;
+    internal int ModeQueries;
     internal Task SessionClosed => sessionLoop;
     internal int Verified, CpuSwitches;
     internal bool Gpu;
+    internal bool DirectCpu { get; init; }
+    internal ulong DirectFeatures { get; init; }
+    internal int RelayedUploads;
+    internal int FrameAcks;
     private long transfer;
 
     internal ConsoleIpcTestPeer(bool namedPipe, Guid? pipeId = null, int? expectedClient = null)
@@ -116,15 +123,26 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
                 switch (p.Type)
                 {
                     case IpcMessage.Hello:
+                        ulong selected = 3;
                         using (var hello = new IpcReader(p.Body))
                         {
-                            if (hello.ReadInt32() is not (1 or 2) || hello.Flag() != dedicated || hello.ReadUInt64() != 3ul)
+                            if (hello.ReadInt32() is not (1 or 2) || hello.Flag() != dedicated)
                                 throw new InvalidDataException("Invalid hello");
+                            ulong offered = hello.ReadUInt64();
+                            if ((offered & 3) != 3) throw new InvalidDataException("Invalid hello");
+                            if (dedicated && DirectCpu) selected |= offered & ConsoleIpcWire.DirectCpuFrames;
+                            if (dedicated) selected |= offered & DirectFeatures;
                         }
-                        reply = w => { w.Write(instance.ToByteArray()); w.Write(3ul); };
+                        reply = w => { w.Write(instance.ToByteArray()); w.Write(selected); };
                         break;
-                    case IpcMessage.InspectSnapshot: reply = Snapshot; break;
-                    case IpcMessage.GetModes: reply = w => { w.Write(1); Mode(w); }; break;
+                    case IpcMessage.InspectSnapshot:
+                        await SnapshotReply.WaitAsync(stop.Token);
+                        reply = Snapshot;
+                        break;
+                    case IpcMessage.GetModes:
+                        Interlocked.Increment(ref ModeQueries);
+                        reply = w => { w.Write(1); Mode(w); };
+                        break;
                     case IpcMessage.AllowsFallback: reply = w => w.Write(true); break;
                     case IpcMessage.OpenSession: OpenRequest = p; reply = w => w.Write(7UL); break;
                     case IpcMessage.StartSession:
@@ -134,6 +152,10 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
                         Started.TrySetResult();
                         continue;
                     case IpcMessage.OpenDelivery: Delivery.TrySetResult(BitConverter.ToUInt64(p.Body)); continue;
+                    case IpcMessage.FrameConsumedAck:
+                        Interlocked.Increment(ref FrameAcks);
+                        await received.Writer.WriteAsync(p, stop.Token);
+                        continue;
                     case IpcMessage.RequestCpuPath:
                         Interlocked.Increment(ref CpuSwitches);
                         await Reply(stream, p, w => w.Write(8UL));
@@ -141,7 +163,11 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
                         continue;
                     case IpcMessage.SetMode: reply = w => { w.Write(true); w.Write(true); Mode(w); }; break;
                     case IpcMessage.CloseSession: await Reply(stream, p, null); return;
-                    default: await received.Writer.WriteAsync(p, stop.Token); continue;
+                    default:
+                        if (p.Type == IpcMessage.AudioInput || p.Type is >= IpcMessage.InputKey and <= IpcMessage.ReleaseAllInputs)
+                            Interlocked.Increment(ref RelayedUploads);
+                        await received.Writer.WriteAsync(p, stop.Token);
+                        continue;
                 }
                 await Reply(stream, p, reply);
             }
@@ -162,7 +188,8 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
         w.Write(Gpu ? 2 : 1); w.Write(7UL); w.Write(63ul); w.Write(63ul);
         var control = Control;
         w.Write(control.CanView); w.Write(control.HasControl); w.Write(control.Generation);
-        w.Write(1); Mode(w);
+        w.Write(ListModesInSnapshot ? 1 : 0);
+        if (ListModesInSnapshot) Mode(w);
         w.Text("guest"); w.Text("domain"); w.Text(ReasonText); w.Text("EXT-200");
     }
 
@@ -217,6 +244,55 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
 
     internal Task ReadyCpu(ulong epoch, long sequence) => Push(IpcMessage.CpuFrameReady, w =>
     { w.Write(epoch); w.Write(0); w.Write(sequence); });
+
+    internal Task AttachDirectRing(MemoryMappedFile ring, EventWaitHandle ready, int bytes, ulong epoch)
+    {
+        long section = Transfer(ring.SafeMemoryMappedFileHandle, 4);
+        long signal = Transfer(ready.SafeWaitHandle, 0x100000);
+        long id = Interlocked.Increment(ref transfer);
+        return Push(IpcMessage.CpuDirectAttach, w =>
+        { w.Write(id); w.Write(section); w.Write(signal); w.Write(epoch); w.Write(bytes); w.Write(1); w.Write(bytes); });
+    }
+
+    internal Task AttachUpload(MemoryMappedFile ring, EventWaitHandle ready, ulong feature, int slots, int stride)
+    {
+        long section = Transfer(ring.SafeMemoryMappedFileHandle, 2);
+        long signal = Transfer(ready.SafeWaitHandle, 2);
+        long id = Interlocked.Increment(ref transfer);
+        return Push(IpcMessage.DirectUploadAttach, w =>
+        {
+            w.Write(id); w.Write(section); w.Write(signal); w.Write(feature); w.Write(Control.Generation);
+            w.Write(64 + slots * stride); w.Write(slots); w.Write(stride);
+        });
+    }
+
+    internal Task AttachSpeakerRing(MemoryMappedFile ring, EventWaitHandle ready, int slots, int stride)
+    {
+        long raw = Transfer(ring.SafeMemoryMappedFileHandle, 4);
+        long signal = Transfer(ready.SafeWaitHandle, 0x100000);
+        long id = Interlocked.Increment(ref transfer);
+        return Push(IpcMessage.SpeakerRingAttach, w => {
+            w.Write(id); w.Write(raw); w.Write(signal); w.Write(1UL); w.Write(64 + slots * stride); w.Write(slots); w.Write(stride);
+        });
+    }
+
+    internal Task AttachGpuSignals(SafeFileHandle stream, ulong delivery)
+    {
+        long raw = Transfer(stream, 0);
+        long id = Interlocked.Increment(ref transfer);
+        return Push(IpcMessage.GpuSignalStreamAttach, w =>
+        { w.Write(id); w.Write(raw); w.Write(delivery); w.Write(7UL); });
+    }
+
+    internal Task AttachGpuLease(MemoryMappedFile mapping, EventWaitHandle ready, EventWaitHandle ack, ulong delivery)
+    {
+        long section = Transfer(mapping.SafeMemoryMappedFileHandle, 6);
+        long notify = Transfer(ready.SafeWaitHandle, 0x100000);
+        long done = Transfer(ack.SafeWaitHandle, 2);
+        long id = Interlocked.Increment(ref transfer);
+        return Push(IpcMessage.GpuLeaseAttach, w =>
+        { w.Write(id); w.Write(section); w.Write(notify); w.Write(done); w.Write(delivery); w.Write(7UL); });
+    }
 
     internal static void FullFrame(MemoryMappedViewAccessor view, ulong epoch, int width, int height, long sequence, byte value)
     {

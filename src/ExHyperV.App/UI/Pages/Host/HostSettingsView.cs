@@ -185,9 +185,6 @@ internal sealed partial class HostSettingsView : UserControl
     private UIElement BuildSchedulerSection(HostInventorySnapshot inv)
     {
         var panel = new SettingsFieldPanel { Spacing = 12 };
-        HyperVSchedulerType displayedSched = inv.ConfiguredScheduler != HyperVSchedulerType.Unknown
-            ? inv.ConfiguredScheduler
-            : inv.RunningScheduler;
 
         var pill = new SettingsSegmentedPill { Width = 300 };
         pill.SetOptions((SettingOption[])[
@@ -195,13 +192,12 @@ internal sealed partial class HostSettingsView : UserControl
             new SettingOption(HyperVSchedulerType.Core, L10n.Get("Host_Sched_Core")),
             new SettingOption(HyperVSchedulerType.Root, L10n.Get("Host_Sched_Root"))
         ]);
-        pill.SelectedValue = displayedSched;
+        pill.SelectedValue = inv.ConfiguredScheduler;
         pill.SetControlEnabled(!busy);
 
         string schedSub = string.Empty;
-        if (inv.RunningScheduler != HyperVSchedulerType.Unknown
-            && inv.ConfiguredScheduler != HyperVSchedulerType.Unknown
-            && inv.RunningScheduler != inv.ConfiguredScheduler)
+        if (inv.ConfiguredScheduler == HyperVSchedulerType.Unknown
+            || (inv.RunningScheduler != HyperVSchedulerType.Unknown && inv.RunningScheduler != inv.ConfiguredScheduler))
         {
             schedSub = L10n.Format("Host_Set_Sched_PendingMismatch",
                 HostUiHelpers.FormatSchedulerLabel(inv.ConfiguredScheduler, true),
@@ -216,7 +212,7 @@ internal sealed partial class HostSettingsView : UserControl
                 var res = await HyperVSchedulerService.SetSchedulerTypeAsync(next);
                 if (!res.Success)
                 {
-                    feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(res), InfoBarSeverity.Error);
+                    feedbackHost?.ShowSettingsNotice(res.Error, InfoBarSeverity.Error);
                 }
                 else
                 {
@@ -237,7 +233,7 @@ internal sealed partial class HostSettingsView : UserControl
         panel.Children.Add(schedCard);
 
         // 3-card Scheduler Guide (Classic / Core / Root with [0][1][2][3] & Auto overlay)
-        var guideCard = SettingCard(BuildSchedulerGuide(displayedSched));
+        var guideCard = SettingCard(BuildSchedulerGuide(inv.ConfiguredScheduler));
         SettingsFieldPanel.SetSpan2(guideCard, true);
         panel.Children.Add(guideCard);
 

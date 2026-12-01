@@ -18,6 +18,43 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 internal static class DeviceWorkbench
 {
 
+    internal static Button AddDeviceCard(FrameworkElement scope, string label, bool empty)
+    {
+        var button = new Button
+        {
+            Content = DeviceIdentity(scope, label, "\uE710"),
+            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = ThemeHelper.ThemeBrush(scope, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"), BorderThickness = new(1),
+            Padding = new(16, 10, 16, 10), CornerRadius = new(8), MinHeight = empty ? 68 : 60
+        };
+        AutomationProperties.SetName(button, label);
+        return button;
+    }
+
+    internal static Grid DeviceIdentity(FrameworkElement scope, string name, string glyph)
+        => DeviceIdentity(scope, name, new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 17, Glyph = glyph }, 14);
+
+    internal static Grid DeviceIdentity(FrameworkElement scope, string name, FontIcon icon, double titleSize)
+    {
+        var badge = new Border
+        {
+            Width = 38, Height = 38, CornerRadius = new(7), BorderThickness = new(1),
+            BorderBrush = ThemeHelper.ThemeBrush(scope, "DividerStrokeColorDefaultBrush"), Background = ThemeHelper.ThemeBrush(scope, "SubtleFillColorSecondaryBrush"),
+            Child = icon
+        };
+        var title = new TextBlock { Text = name, FontSize = titleSize, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        ToolTipService.SetToolTip(title, name);
+        var grid = new Grid { ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        grid.Children.Add(badge);
+        Grid.SetColumn(title, 1);
+        grid.Children.Add(title);
+        return grid;
+    }
+
     internal static FrameworkElement BuildStepIcon(bool isSkipped, bool isDone, bool isFailed, bool isActive)
     {
         if (isSkipped)
@@ -241,6 +278,33 @@ internal static class DeviceWorkbench
         Grid.SetColumn(actions, 2);
         header.Children.Add(actions);
         return header;
+    }
+
+    internal static Button ExpandButton(FrameworkElement scope, bool open, Action click)
+    {
+        var button = new Button
+        {
+            Content = new FontIcon
+            {
+                Glyph = open ? "\uE70E" : "\uE70D",
+                FontFamily = AppFonts.SegoeFluent,
+                FontSize = 12,
+                Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorSecondaryBrush")
+            },
+            Width = 26,
+            Height = 26,
+            MinWidth = 26,
+            MinHeight = 26,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(13),
+            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        string label = L10n.Get(open ? "Pcie_Collapse" : "Pcie_Expand");
+        AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, label);
+        button.Click += (_, _) => click();
+        return button;
     }
 
     internal static Border CardShell(

@@ -16,6 +16,34 @@ public sealed class DesktopConsoleIpcTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(6);
 
+    [TestMethod]
+    public async Task ColdConsoleWaitsForSnapshotAndCancellingOneWindowKeepsTheQueryAlive()
+    {
+        var reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var peer = new ConsoleIpcTestPeer(false) { SnapshotReply = reply.Task };
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        Assert.AreEqual(ConsoleExtensionStateCode.Unreachable, client.Inspect(vm, "viewer").Snapshot.Host.Code);
+        var opening = client.InspectForConnectionAsync(vm, "viewer", CancellationToken.None);
+        using var cancel = new CancellationTokenSource();
+        var abandoned = client.InspectForConnectionAsync(vm, "viewer", cancel.Token);
+        cancel.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await abandoned);
+        Assert.IsFalse(opening.IsCompleted);
+        reply.SetResult();
+        Assert.AreEqual(ConsoleExtensionStateCode.Ready, (await opening.WaitAsync(Timeout)).Snapshot.Host.Code);
+    }
+
+    [TestMethod]
+    public async Task SilentExtensionEndsConnectionInspection()
+    {
+        using var peer = new ConsoleIpcTestPeer(false) { SnapshotReply = new TaskCompletionSource().Task };
+        using var client = new ConsoleIpcClient(peer, 1);
+        var access = await client.InspectForConnectionAsync(Guid.NewGuid(), "viewer", CancellationToken.None).WaitAsync(Timeout);
+        Assert.AreEqual(ConsoleExtensionStateCode.Unreachable, access.Snapshot.Host.Code);
+        Assert.IsFalse(access.Snapshot.Control.CanView);
+    }
+
     [TestMethod, DataRow(1), DataRow(2)]
     public void UnchangedSnapshotKeepsGrantUntilControlChanges(int role)
     {
@@ -117,6 +145,25 @@ public sealed class DesktopConsoleIpcTests
     }
 
     [TestMethod]
+    public async Task DesktopControlPipeLossStopsInputAndReportsUnavailable()
+    {
+        using var peer = new ConsoleIpcTestPeer(false);
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        var access = Inspect(client, vm);
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, access);
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ended = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Connected += () => connected.TrySetResult();
+        session.Disconnected += result => ended.TrySetResult(result);
+        session.Start();
+        await connected.Task.WaitAsync(Timeout);
+        peer.DropControl();
+        Assert.AreEqual(IpcFailure.Unavailable, (await ended.Task.WaitAsync(Timeout)).ErrorCode);
+        Assert.IsFalse(session.SendKey(42, false, true));
+    }
+
+    [TestMethod]
     public async Task RestartInvalidatesOldGrantsAndAuthenticatesTheNewInstance()
     {
         using var first = new ConsoleIpcTestPeer(false);
@@ -190,6 +237,16 @@ public sealed class DesktopConsoleIpcTests
     }
 
     [TestMethod, DataRow(true), DataRow(false)]
+    public async Task ConnectionReadsModesOnceWhetherInlineOrSeparate(bool inline)
+    {
+        using var peer = new ConsoleIpcTestPeer(false) { ListModesInSnapshot = inline };
+        using var client = new ConsoleIpcClient(peer, 1);
+        var access = await client.InspectForConnectionAsync(Guid.NewGuid(), "viewer", CancellationToken.None);
+        Assert.HasCount(1, access.Modes);
+        Assert.AreEqual(inline ? 0 : 1, Volatile.Read(ref peer.ModeQueries));
+    }
+
+    [TestMethod, DataRow(true), DataRow(false)]
     public async Task LocalPipesShareControlAndIsolateSessionInputModesAndCursor(bool namedPipe)
     {
         using var peer = new ConsoleIpcTestPeer(namedPipe) { ReasonText = "尚未激活；请前往扩展程序完成授权·重试" };
@@ -213,6 +270,8 @@ public sealed class DesktopConsoleIpcTests
         await loggedIn.Task.WaitAsync(Timeout);
         Assert.AreEqual(2, peer.Verified);
         Assert.AreEqual(access.Revoked, client.Inspect(vm, "viewer", wait: true, fresh: true).Revoked);
+        Assert.IsTrue(session.AllowsDesktopInput(ConsoleCapabilities.AudioInput, 5));
+        Assert.IsFalse(session.AllowsDesktopInput(ConsoleCapabilities.Input, 4));
         await CheckClipboardAndAudio(peer, session, vm);
         Assert.IsTrue(session.SetMode("desktop-1").Accepted);
         Assert.IsTrue(session.SendKey(42, false, true));
@@ -227,11 +286,19 @@ public sealed class DesktopConsoleIpcTests
         }
         await peer.Push(IpcMessage.ControlChanged, w => { w.Write(true); w.Write(false); w.Write(6UL); });
         await Cursor(true);
+        Assert.IsFalse(session.AllowsDesktopInput(ConsoleCapabilities.AudioInput, 6));
         Assert.IsFalse(session.SendPause());
+        var refreshedControl = client.Inspect(vm, "viewer", wait: true, fresh: true);
+        Assert.AreEqual(access.Revoked, refreshedControl.Revoked);
+        Assert.IsFalse(refreshedControl.Revoked.IsCancellationRequested);
+        Assert.IsFalse(refreshedControl.Snapshot.Control.HasControl);
+        Assert.AreEqual(6UL, refreshedControl.Snapshot.Control.Generation);
         await peer.Push(IpcMessage.ControlChanged, w => { w.Write(true); w.Write(true); w.Write(7UL); });
         await peer.Push(IpcMessage.CursorShape, w => { w.Write(true); w.Write(1); w.Write(1); w.Write(0); w.Write(0); w.Write(0xffffffffu); });
         Assert.AreEqual(4, (await shape.Task.WaitAsync(Timeout))!.Pixels.Length);
         await Cursor(false);
+        Assert.IsFalse(session.AllowsDesktopInput(ConsoleCapabilities.Input, 5));
+        Assert.IsTrue(session.AllowsDesktopInput(ConsoleCapabilities.Input, 7));
         Assert.IsTrue(session.SendPause());
         using (var input = await peer.Receive(IpcMessage.InputPause))
         { Assert.AreEqual(7UL, input.ReadUInt64()); Assert.AreEqual(2UL, input.ReadUInt64()); }

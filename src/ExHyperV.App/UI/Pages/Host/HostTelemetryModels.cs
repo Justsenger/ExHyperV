@@ -208,8 +208,8 @@ internal sealed record HostInventorySnapshot
     public string? ProductSwitchReadError { get; init; }
     public HostProductTypePendingSwitch? PendingProductSwitch { get; init; }
     public HyperVEnvironmentStatus? Diagnostics { get; init; }
-    public HyperVSchedulerType RunningScheduler { get; init; }
-    public HyperVSchedulerType ConfiguredScheduler { get; init; }
+    public HyperVSchedulerType RunningScheduler { get; init; } = HyperVSchedulerType.Unknown;
+    public HyperVSchedulerType ConfiguredScheduler { get; init; } = HyperVSchedulerType.Unknown;
     public string ActivePowerPlanName { get; init; } = string.Empty;
     public HyperVHostSettings? HostSettings { get; init; }
     public bool? NumaSpanningEnabled { get; init; }

@@ -21,16 +21,21 @@ public sealed partial class VmDashboardView
 
     private sealed record SubNavItem(string? Key, string Title, string? Glyph = null, string? FontFamily = null, bool IsSeparator = false);
 
-    private static readonly string[] topTabKeys = ["overview", "processor", "memory", "devices", "checkpoints", "advanced"];
+    private string[] topTabKeys = [];
+    private bool ShowDevicePage => (Application.Current as App)?.Appearance.Settings.ShowExtensionEntries == true;
 
-    private static SubNavItem[] GetDeviceSubItems() =>
+    private SubNavItem[] GetDeviceSubItems() =>
     [
         new("gpu", L10n.Get("Dash_Sub_Gpu"), "\uF211"),
         new("storage", L10n.Get("Dash_Sub_Storage"), "\uEDA2"),
         new("network", L10n.Get("Dash_Sub_Network"), "\uE774"),
         new("serial", L10n.Get("Dash_Sub_Serial"), "\uF6A3", AppFonts.FluentSystemName),
         new("vtpm", L10n.Get("Dash_Sub_Vtpm"), "\uEAD1", AppFonts.FluentSystemName),
-        new("pcie", L10n.Get("Dash_Sub_Pcie"), "\uF0F5", AppFonts.FluentSystemName)
+        new("pcie", L10n.Get("Dash_Sub_Pcie"), "\uF0F5", AppFonts.FluentSystemName),
+        .. (ShowDevicePage ? new SubNavItem[] {
+            new("camera", L10n.Get("DevicePage_Camera"), "\uE714"),
+            new("usb", L10n.Get("DevicePage_Usb"), "\uECF0")
+        } : [])
     ];
 
     private static SubNavItem[] GetAdvancedSubItems() =>
@@ -58,13 +63,21 @@ public sealed partial class VmDashboardView
 
     private void InitializeNavigation()
     {
-        PageTabs.SetItems(
+        RefreshTabs();
+        PageTabs.SelectionRequested += async index => await UiEvent.RunAsync(() => NavigatePageAsync(index), message => ShowError(message));
+    }
+
+    private void RefreshTabs()
+    {
+        topTabKeys = ["overview", "processor", "memory", "devices", "checkpoints", "advanced"];
+        string[] titles = [
             L10n.Get("Dash_Tab_Overview"),
             L10n.Get("Dash_Tab_Processor"),
             L10n.Get("Dash_Tab_Memory"),
             L10n.Get("Dash_Tab_Devices"),
             L10n.Get("Dash_Tab_Checkpoints"),
-            L10n.Get("Dash_Tab_Advanced"));
+            L10n.Get("Dash_Tab_Advanced")];
+        PageTabs.SetItems(titles);
         PageTabs.SetIcons(
             new("\uE9D9"),
             new("\uF58E", Rotation: 90),
@@ -72,7 +85,6 @@ public sealed partial class VmDashboardView
             new("\uF0E2"),
             new("\uE1DF", AppFonts.FluentSystemName),
             new("\uEC7A"));
-        PageTabs.SelectionRequested += async index => await UiEvent.RunAsync(() => NavigatePageAsync(index), message => ShowError(message));
     }
 
     private Task JumpToSettingsAsync(string topKey, string? subKey = null)
@@ -109,6 +121,7 @@ public sealed partial class VmDashboardView
             if (!await TryCloseSettingsAsync(keepSettingsAreaVisible: index > 0 && activeTopKey != "overview")
                 || version != selectionVersion || !ReferenceEquals(vm, current))
                 return;
+            StopDeviceAccess();
             activeTopKey = targetTopKey;
             if (index > 0) OpenTopTab(targetTopKey, subKey);
             else PageTabs.Select(0);
@@ -155,7 +168,7 @@ public sealed partial class VmDashboardView
 
     private async Task SwitchSubPageAsync(string subKey)
     {
-        if (navigatingSettings || current == null) return;
+        if (navigatingSettings || current == null || !CanOpenDevice(subKey)) return;
         if (activeTopKey == "devices" && activeDeviceSubKey == subKey) return;
         if (activeTopKey == "advanced" && activeAdvancedSubKey == subKey) return;
 
@@ -167,7 +180,12 @@ public sealed partial class VmDashboardView
         {
             await CloseSettingsCoreAsync(keepSettingsAreaVisible: true);
             if (version != selectionVersion || !ReferenceEquals(vm, current)) return;
-            if (activeTopKey == "devices") activeDeviceSubKey = subKey;
+            if (!CanOpenDevice(subKey)) subKey = "pcie";
+            if (activeTopKey == "devices")
+            {
+                activeDeviceSubKey = subKey;
+                SelectDeviceRow(subKey);
+            }
             else if (activeTopKey == "advanced") activeAdvancedSubKey = subKey;
             OpenViewForKey(vm, subKey);
         }
@@ -192,8 +210,10 @@ public sealed partial class VmDashboardView
             var items = GetDeviceSubItems();
             string subKey = explicitSubKey ?? activeDeviceSubKey;
             if (!items.Any(i => i.Key == subKey)) subKey = "gpu";
+            if (IsExtensionDevice(subKey)) subKey = "pcie";
             activeDeviceSubKey = subKey;
             ConfigureSubNavigation(items, subKey);
+            BeginDeviceAccess(vm);
             OpenViewForKey(vm, subKey);
         }
         else if (topKey == "advanced")
@@ -224,6 +244,7 @@ public sealed partial class VmDashboardView
     {
         UserControl view = viewKey switch
         {
+            "camera" or "usb" => new VmDeviceOperationsView(vm.Id, viewKey),
             "processor" => new VmProcessorSettingsView(vm.Id),
             "memory" => new VmMemorySettingsView(vm.Id),
             "gpu" => new VmGpuSettingsView(vm.Id),
@@ -399,6 +420,8 @@ public sealed partial class VmDashboardView
                 {
                     Content = contentElement,
                     Tag = entry.Key,
+                    IsEnabled = !IsExtensionDevice(entry.Key),
+                    Opacity = IsExtensionDevice(entry.Key) ? .45 : 1,
                     MinHeight = hasGlyph ? 40 : 44,
                     Padding = hasGlyph ? new Thickness(12, 6, 8, 6) : new Thickness(14, 6, 8, 6)
                 };
@@ -474,6 +497,7 @@ public sealed partial class VmDashboardView
             {
                 SettingsArea.Visibility = Visibility.Collapsed;
                 OverviewArea.Visibility = Visibility.Visible;
+                StopDeviceAccess();
                 activeTopKey = "overview";
                 UpdateSettingsAreaLayout();
             }

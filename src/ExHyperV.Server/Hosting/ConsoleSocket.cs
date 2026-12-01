@@ -51,6 +51,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     }
 
     internal bool Has(ConsoleRights right) => !peer.Token.IsCancellationRequested && grant.Rights.HasFlag(right);
+    internal bool BackendAcceptsInput => connection is not ExHyperV.ConsoleIpc.ConsoleIpcSession external || external.CanAcceptInput;
     internal bool NeedsKey { get { lock (gate) return needsKey; } }
     private static string Choose(string encoding) => encoding == "h264" && !ConsoleH264Encoder.IsAvailable ? "deflate" : encoding;
     private sealed record State(string StateName, uint ErrorCode = 0, string? Error = null);
@@ -120,7 +121,8 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
 
     internal void ControlState(bool holder, long generation)
     {
-        if (V2) Control(new { type = "control", hasControl = holder, canTake = Has(ConsoleRights.Control), generation });
+        bool ready = BackendAcceptsInput;
+        if (V2) Control(new { type = "control", hasControl = holder && ready, canTake = Has(ConsoleRights.Control) && ready, generation });
     }
     internal void SetGroup(ConsoleMediaGroup next) { lock (gate) group = next; }
     internal bool CanApply(ConsoleMediaGroup sender, long sequence, bool idle)
@@ -169,6 +171,11 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     }
     private void Bind(bool add)
     {
+        if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession external)
+        {
+            if (add) external.InputReadinessChanged += RecheckControl;
+            else external.InputReadinessChanged -= RecheckControl;
+        }
         if (add)
         {
             connection.Connected += Connected;
@@ -264,7 +271,15 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             wake.Writer.TryWrite(true);
         }
     }
-    private void Connected() { Control(new State("Connected")); Capabilities(false); }
+    private void Connected()
+    {
+        Control(new State("Connected"));
+        source.Controller.Connected(this);
+        if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession) RecheckControl();
+        Capabilities(false);
+        group?.AwaitFirstFrame();
+    }
+    private void RecheckControl() => source.Controller.Report(this);
     private void Login() => Control(new State("LoginCompleted"));
     private void Disconnected(ConsoleDisconnectInfo info) => Control(new State("Disconnected", info.ErrorCode,
         info.Error == null ? null : ConsoleDirectory.Builtin(request.Backend) ? Api.DisplayText.Clean(info.Error) : "扩展连接已断开（EXT-002）"));
@@ -378,6 +393,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
                 activeEncoding = encoding;
                 Control(new { type = "encodingChanged", encoding });
                 group = source.Subscribe(this, encoding);
+                if (connection.State == ConsoleConnectionState.Connected) group.AwaitFirstFrame();
                 if (refresh) group.Refresh();
             }
             return;

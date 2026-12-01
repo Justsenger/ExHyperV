@@ -9,29 +9,8 @@ internal sealed unsafe partial class ConsoleH264Encoder
     private ulong? surfaceEpoch;
     private long? adapterLuid, requestedAdapter;
 
-    private static nint FindAdapter(long luid)
-    {
-        Guid iid = new("770aae78-f26f-4dba-a829-253c83d1b387");
-        nint factory = 0;
-        if (CreateDXGIFactory1(&iid, &factory) < 0) return 0;
-        try
-        {
-            byte* desc = stackalloc byte[304];
-            for (uint i = 0; ; i++)
-            {
-                nint adapter = 0;
-                if (((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)Slot(factory, 12))(factory, i, &adapter) < 0) return 0;
-                if (((delegate* unmanaged[Stdcall]<nint, byte*, int>)Slot(adapter, 8))(adapter, desc) >= 0
-                    && *(long*)(desc + 272 + 3 * sizeof(nint)) == luid) return adapter;
-                ReleaseCom(ref adapter);
-            }
-        }
-        finally { ReleaseCom(ref factory); }
-    }
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("dxgi.dll", ExactSpelling = true)]
-    private static extern int CreateDXGIFactory1(Guid* iid, nint* factory);
     private ConsoleGpuFrame? sharedInput;
+    private readonly ExHyperV.ConsoleIpc.ConsoleGpuReadFence readFence = new();
     private bool skippedGpuFrame;
     internal bool UsedVideoProcessor { get; private set; }
 
@@ -105,22 +84,29 @@ internal sealed unsafe partial class ConsoleH264Encoder
             if (sharedInput is { } shared)
             {
                 input = OpenSurface(shared);
-                if (input == 0 || !Query(input, "9d8e1289-d7b3-465f-8126-250e349af85d", out mutex)) return false;
-                int hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, shared.ReadKey, 10);
-                skippedGpuFrame = hr == 258;
-                if (hr != 0) return false;
-                acquired = true;
+                if (input == 0) return false;
+                if (shared.IsLeased)
+                {
+                    if (!EnsureInputTexture()) return false;
+                    // Finish reading the guest slot before the video processor or encoder can retain it.
+                    ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Slot(d3dContext, 47))(
+                        d3dContext, uploadTexture, input);
+                    if (!readFence.Wait(d3dDevice, d3dContext)) { processorStatus = readFence.Failure; return false; }
+                    shared.CompleteRead();
+                    input = uploadTexture;
+                }
+                else
+                {
+                    if (!Query(input, "9d8e1289-d7b3-465f-8126-250e349af85d", out mutex)) return false;
+                    int hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, shared.ReadKey, 10);
+                    skippedGpuFrame = hr == 258;
+                    if (hr != 0) return false;
+                    acquired = true;
+                }
             }
             else
             {
-                if (uploadTexture == 0)
-                {
-                    var desc = new D3d11Texture2dDesc { Width = (uint)Width, Height = (uint)Height, ArraySize = 1,
-                        MipLevels = 1, Format = 87, SampleCount = 1, BindFlags = 0 };
-                    nint texture = 0;
-                    if (((delegate* unmanaged[Stdcall]<nint, D3d11Texture2dDesc*, nint, nint*, int>)Slot(d3dDevice, 5))(d3dDevice, &desc, 0, &texture) < 0) return false;
-                    uploadTexture = texture;
-                }
+                if (!EnsureInputTexture()) return false;
                 input = uploadTexture;
                 fixed (byte* src = pixels)
                     ((delegate* unmanaged[Stdcall]<nint, nint, uint, nint, byte*, uint, uint, void>)Slot(d3dContext, 48))(
@@ -139,16 +125,16 @@ internal sealed unsafe partial class ConsoleH264Encoder
             if (hrInput < 0) { processorStatus = $"InputView-{hrInput:X8}"; return false; }
             int hrOutput = createOutput(videoDevice, target, enumerator, ov, &outputView);
             if (hrOutput < 0) { processorStatus = $"OutputView-{hrOutput:X8}"; return false; }
-            processorStatus = "VideoProcessorBltFailed";
             var stream = new ProcessorStream { Enabled = 1, Input = inputView };
-            if (((delegate* unmanaged[Stdcall]<nint, nint, nint, uint, uint, ProcessorStream*, int>)Slot(videoContext, 53))(
-                videoContext, processor, outputView, 0, 1, &stream) < 0) return false;
+            int blit = ((delegate* unmanaged[Stdcall]<nint, nint, nint, uint, uint, ProcessorStream*, int>)Slot(videoContext, 53))(
+                videoContext, processor, outputView, 0, 1, &stream);
+            if (blit < 0) { processorStatus = $"VideoProcessorBlt-{blit:X8}"; return false; }
             if (acquired)
             {
                 acquired = false;
                 if (((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, sharedInput!.ReturnKey) != 0) return false;
             }
-            if (!WrapSurface(target, index, allocated, out sample)) return false;
+            if (!WrapSurface(target, index, allocated, out sample)) { processorStatus = "EncodedSurfaceUnavailable"; return false; }
             processorStatus = "VideoProcessorBlt";
             return true;
         }
@@ -158,6 +144,19 @@ internal sealed unsafe partial class ConsoleH264Encoder
             ReleaseCom(ref mutex); ReleaseCom(ref inputView); ReleaseCom(ref outputView);
             ReleaseCom(ref target); ReleaseCom(ref dxgi); ReleaseCom(ref buffer); ReleaseCom(ref allocated);
         }
+    }
+
+    private bool EnsureInputTexture()
+    {
+        if (uploadTexture != 0) return true;
+        var desc = new D3d11Texture2dDesc { Width = (uint)Width, Height = (uint)Height, ArraySize = 1,
+            MipLevels = 1, Format = 87, SampleCount = 1 };
+        nint texture = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, D3d11Texture2dDesc*, nint, nint*, int>)Slot(d3dDevice, 5))(
+            d3dDevice, &desc, 0, &texture);
+        if (hr < 0) return false;
+        uploadTexture = texture;
+        return true;
     }
 
     private bool WrapSurface(nint texture, uint index, nint lease, out nint sample)
@@ -212,7 +211,8 @@ internal sealed unsafe partial class ConsoleH264Encoder
         D3d11Texture2dDesc description = default;
         ((delegate* unmanaged[Stdcall]<nint, D3d11Texture2dDesc*, void>)Slot(opened, 10))(opened, &description);
         if (description.Format != 87 || description.Width != Width || description.Height != Height || description.ArraySize != 1
-            || description.MipLevels != 1 || description.SampleCount != 1 || (description.MiscFlags & 0x900) != 0x900)
+            || description.MipLevels != 1 || description.SampleCount != 1 ||
+            (frame.IsLeased ? (description.MiscFlags & 0x902) != 0x802 : (description.MiscFlags & 0x900) != 0x900))
         { ReleaseCom(ref opened); return 0; }
         sharedInputs.Add(frame.Slot, opened);
         return opened;
@@ -226,6 +226,7 @@ internal sealed unsafe partial class ConsoleH264Encoder
 
     private void ReleaseProcessor()
     {
+        readFence.Dispose();
         ClearSurfaces();
         ReleaseCom(ref allocator); ReleaseCom(ref uploadTexture); ReleaseCom(ref processor); ReleaseCom(ref enumerator);
         ReleaseCom(ref device1); ReleaseCom(ref videoContext); ReleaseCom(ref videoDevice);

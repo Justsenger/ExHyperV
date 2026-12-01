@@ -25,15 +25,24 @@ public sealed partial class ConsoleFanoutTests
             Applied = id;
             return new(id == Mode.Id, Mode);
         }
-        public IConsoleGpuDelivery OpenDelivery() { var path = new GpuPath(); Paths.Add(path); return path; }
+        internal bool FrameBeforeSubscription;
+        public IConsoleGpuDelivery OpenDelivery()
+        {
+            var path = new GpuPath();
+            if (FrameBeforeSubscription) path.Publish();
+            Paths.Add(path);
+            return path;
+        }
     }
 
     private sealed class GpuPath : IConsoleGpuDelivery
     {
         internal int CpuRequests;
         public event Action? Available;
-        public void Publish() => Available?.Invoke();
-        public ConsoleGpuFrame TakeLatest() => new(-1, 7, 0, 5, 320, 240, new SafeFileHandle(0, false), 0, 1);
+        private int ready;
+        public void Publish() { Interlocked.Exchange(ref ready, 1); Available?.Invoke(); }
+        public ConsoleGpuFrame? TakeLatest() => Interlocked.Exchange(ref ready, 0) != 0
+            ? new(-1, 7, 0, 5, 320, 240, new SafeFileHandle(0, false), 0, 1) : null;
         public ulong RequestCpu() { CpuRequests++; return 8; }
         public void Dispose() { }
     }
@@ -98,11 +107,13 @@ public sealed partial class ConsoleFanoutTests
     }
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task UnopenableGpuSurfaceFallsBackOnlyForItsEncoder(bool service)
+    [DataRow(false, "notified")]
+    [DataRow(true, "notified")]
+    [DataRow(true, "before-subscription")]
+    [DataRow(true, "silent")]
+    public async Task UnopenableGpuSurfaceFallsBackOnlyForItsEncoder(bool service, string firstFrame)
     {
-        var fake = new ExtensionConsole();
+        var fake = new ExtensionConsole { FrameBeforeSubscription = firstFrame == "before-subscription" };
         var provider = new Provider(fake);
         var independent = (GpuPath)fake.OpenDelivery();
         fake.Capture = () => fake.DesktopFrame(320, 240, 1280, new byte[320 * 240 * 4], 6, 5, new(8, 2, 4, 2), false);
@@ -112,7 +123,7 @@ public sealed partial class ConsoleFanoutTests
         var holder = await ws.Json("control");
         Assert.IsTrue(holder.GetProperty("hasControl").GetBoolean());
         Assert.AreEqual(2, fake.Paths.Count);
-        fake.Paths[1].Publish();
+        if (firstFrame == "notified") fake.Paths[1].Publish();
         var path = await ws.Json("transport");
         Assert.AreEqual("CpuShared", path.GetProperty("transportKind").GetString());
         Assert.AreEqual(8, path.GetProperty("surfaceEpoch").GetInt32());

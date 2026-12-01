@@ -35,7 +35,7 @@ internal static class OpenApiDocument
                 ("toolsets", ArrayOf(Text)), ("url", Text), ("contractFingerprint", Text), ("contractReviewed", Flag), ("osArchitecture", Text), ("processId", Number),
                 ("supportedConsoleEncodings", ArrayOf(Text)), ("h264HardwareAvailable", Flag), ("h264VideoProcessorAvailable", Flag), ("h264VideoProcessorStatus", Text), ("consoleBackends", ArrayOf(Text)),
                 ("consoleProtocolVersions", ArrayOf(Number)), ("extensionBackends", ArrayOf(Text)),
-                ("extensionSummary", ArrayOf(Shape(("backendId", Text), ("connectorRegistered", Flag), ("host", Ref("Stage")), ("diagnosticId?", Text)))),
+                ("extensionSummary", ArrayOf(Shape(("backendId", Text), ("connectorRegistered", Flag), ("host", Ref("Stage")), ("authorization", Ref("Stage")), ("diagnosticId?", Text)))),
                 ("consoleCapabilities", Shape(("scopedTickets", Flag), ("viewOnly", Flag), ("dirtyRegions", Flag), ("moveRegions", Flag),
                     ("independentCursor", Flag), ("displayModes", Flag)))),
             ["Login"] = new { oneOf = new[] { Shape(("password", Text), ("clientName?", Text)), Shape(("token", Text), ("clientName?", Text)) } },
@@ -115,6 +115,18 @@ internal static class OpenApiDocument
             new { oneOf = new object[] { new { type = "object", maxProperties = 0 }, Ref("ScopedTicket") } });
         Route("get", "/vms/{vmId}/console/backends", "查询当前主体可用的后端与扩展状态。", Shape(("vmId", Id),
             ("backends", ArrayOf(Shape(("backendId", Text), ("rights", Ref("Rights")), ("extension?", Ref("Extension")), ("modes", ArrayOf(Ref("Mode"))))))));
+        const string devicePath = "/vms/{vmId}/console/devices/";
+        var deviceId = new { type = "string", pattern = "^[A-Fa-f0-9]{64}$" };
+        var devices = Shape(("canChange", Flag), ("items", ArrayOf(Shape(("id", deviceId), ("label", Text), ("active", Flag)))));
+        var selection = Shape(("id", deviceId));
+        Route("get", devicePath + "display", "读取虚拟机支持的显示模式和当前模式。", devices);
+        Route("post", devicePath + "display/apply", "切换显示模式并返回虚拟机实际生效的值。", devices, selection);
+        Route("get", devicePath + "camera", "列出可用视频源或当前播放项。", devices);
+        Route("post", devicePath + "camera/start", "开始播放所选视频源。", devices, selection);
+        Route("post", devicePath + "camera/stop", "停止当前视频源。", devices, selection);
+        Route("get", devicePath + "usb", "列出已发布给此虚拟机的 USB 设备。", devices);
+        Route("post", devicePath + "usb/assign", "将所选 USB 设备分配给此虚拟机。", devices, selection);
+        Route("post", devicePath + "usb/return", "将所选 USB 设备归还宿主。", devices, selection);
         Route("get", "/core/catalog", "按文本、工具组、种类和只读标记检索 Core 成员。", Shape(("total", Number), ("offset", Number), ("limit", Number), ("entries", ArrayOf(Ref("Summary")))),
             queries: [Query("search", Text), Query("group", Text), Query("kind", Text), Query("includeAuxiliary", Flag), Query("readOnlyOnly", Flag),
                 Query("limit", new { type = "integer", minimum = 1, maximum = 100, @default = 30 }), Query("offset", new { type = "integer", minimum = 0, @default = 0 })]);

@@ -1,9 +1,18 @@
 using ExHyperV.ConsoleIpc;
 using System.Diagnostics;
+using System.Diagnostics.Tracing;
 using System.Threading.Channels;
 using ExHyperV.Services;
 
 namespace ExHyperV.Server.Hosting;
+
+[EventSource(Name = "ExHyperV-ConsoleVideo", Guid = "d72cfaac-aa0e-4f6d-82cd-e67d4cbf9609")]
+internal sealed class ConsoleVideoTrace : EventSource
+{
+    internal static readonly ConsoleVideoTrace Log = new();
+    [Event(1, Level = EventLevel.Informational)]
+    public void GpuFallback(string reason) => WriteEvent(1, reason);
+}
 
 internal sealed class ConsoleMediaGroup
 {
@@ -29,6 +38,19 @@ internal sealed class ConsoleMediaGroup
     private ulong? activeEpoch;
     private long? activeAdapter;
     private bool cpuFallback;
+    private long firstFrameDeadline;
+
+    internal void AwaitFirstFrame()
+    {
+        lock (gate)
+        {
+            if (closed || cpuFallback || gpu == null) return;
+            // Take the current slot even when it arrived before the Available subscription.
+            gpuReady = true;
+            if (firstFrameDeadline == 0) firstFrameDeadline = Environment.TickCount64 + 2000;
+            wake.Writer.TryWrite(true);
+        }
+    }
     private void GpuAvailable()
     {
         lock (gate) { if (closed || cpuFallback) return; gpuReady = true; wake.Writer.TryWrite(true); }
@@ -96,7 +118,16 @@ internal sealed class ConsoleMediaGroup
             while (!token.IsCancellationRequested)
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-                if (idlePending) timeout.CancelAfter(ConsoleSocket.IdleLosslessCompensationMs);
+                int wait = idlePending ? ConsoleSocket.IdleLosslessCompensationMs : Timeout.Infinite;
+                lock (gate)
+                {
+                    if (firstFrameDeadline != 0)
+                    {
+                        int remaining = (int)Math.Clamp(firstFrameDeadline - Environment.TickCount64, 0, 2000);
+                        wait = wait < 0 ? remaining : Math.Min(wait, remaining);
+                    }
+                }
+                if (wait >= 0) timeout.CancelAfter(wait);
                 bool idle = false;
                 try { await wake.Reader.ReadAsync(timeout.Token); }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested) { idle = true; }
@@ -127,6 +158,16 @@ internal sealed class ConsoleMediaGroup
                         if (targets.Any(v => v.NeedsKey)) Refresh();
                     }
                 }
+                bool expired = false;
+                lock (gate)
+                {
+                    if (firstFrameDeadline != 0)
+                    {
+                        expired = Environment.TickCount64 >= firstFrameDeadline && viewers.Any(v => v.NeedsKey);
+                        if (expired || !viewers.Any(v => v.NeedsKey)) firstFrameDeadline = 0;
+                    }
+                }
+                if (expired && !cpuFallback && !token.IsCancellationRequested) SwitchToCpu(targets, "FirstFrameTimeout");
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -138,6 +179,7 @@ internal sealed class ConsoleMediaGroup
 
     private void EncodeGpu(ConsoleSocket[] targets, bool force)
     {
+        string reason = "InvalidFrameSize";
         try
         {
             using var frame = gpu!.TakeLatest();
@@ -148,6 +190,7 @@ internal sealed class ConsoleMediaGroup
                 { encoder?.Dispose(); encoder = null; width = frame.Width; height = frame.Height; }
                 activeAdapter = frame.AdapterLuid;
                 encoder ??= ConsoleH264Encoder.TryCreate(width, height, true, out _, frame.AdapterLuid);
+                reason = encoder?.IsHardware == true ? "EncodeFailed" : "HardwareEncoderUnavailable";
                 bool changed = activeEpoch != frame.Epoch;
                 if (encoder?.IsHardware == true && encoder.EncodePacket([], 0, MediaTime(), force || changed || targets.Any(v => v.NeedsKey),
                     frame, out var annexB, out bool key))
@@ -167,10 +210,17 @@ internal sealed class ConsoleMediaGroup
                     }
                     return;
                 }
+                if (encoder?.IsHardware == true) reason = encoder.VideoProcessorStatus;
             }
         }
-        catch (Exception) { /* This delivery alone switches to its CPU path. */ }
-        lock (gate) { cpuFallback = true; refresh = true; }
+        catch (Exception ex) { reason = ex.GetType().Name; }
+        SwitchToCpu(targets, reason);
+    }
+
+    private void SwitchToCpu(ConsoleSocket[] targets, string reason)
+    {
+        ConsoleVideoTrace.Log.GpuFallback(reason);
+        lock (gate) { cpuFallback = true; refresh = true; firstFrameDeadline = 0; }
         encoder?.Dispose(); encoder = null;
         ulong epoch = gpu!.RequestCpu();
         foreach (var viewer in targets) viewer.Transport(this, "CpuShared", epoch);

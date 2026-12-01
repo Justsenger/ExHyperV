@@ -40,13 +40,7 @@ public sealed partial class SettingsPage
     private void RefreshExtensions()
     {
         var target = ExtensionTarget?.Invoke() ?? (Guid.Empty, null);
-        ExtensionsSection.Children.Clear();
-        ExtensionsSection.Children.Add(Card("Settings_ShowExtensionEntries", "Settings_ShowExtensionEntriesHelp", showExtensions));
-        ExtensionsSection.Children.Add(new Border
-        {
-            Style = (Style)Application.Current.Resources["SectionBorderStyle"], Padding = new(17, 14, 17, 14),
-            Child = new ConsoleExtensionPanel(target.Item1, target.Item2)
-        });
+        ExtensionStatusHost.Child = new ConsoleExtensionPanel(target.Item1, target.Item2);
     }
 
     private void BuildLogs()

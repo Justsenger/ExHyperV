@@ -53,7 +53,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
     };
     private readonly SettingsFieldPanel basicConsolePanel = new() { Spacing = 12 };
     private readonly StackPanel enhancedConsoleHost = new() { Spacing = 10, Visibility = Visibility.Collapsed };
-    private bool consoleEnhancedTab;
+    private ConsoleSessionMode consoleTab = ConsoleSessionMode.RdpBasic;
     private readonly Dictionary<FrameworkElement, CardMeta> cardMeta = [];
     private VmDisplayResolution? appliedResolution;
     private string appliedResolutionText = string.Empty;
@@ -178,33 +178,16 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 enhancedConsoleHost.Children.Add(consoleEnhancedNoticeHost);
                 enhancedConsoleHost.Children.Add(enhancedPanel);
 
-                void RenderConsoleTabs()
-                {
-                    var header = DeviceWorkbench.PivotHeader(
-                        this,
-                        ((string, string, bool, Action)[])[
-                            ("\uE7F4", L10n.Get("Console_TabBasic"), !consoleEnhancedTab, () => SelectConsoleTab(false)),
-                            ("\uE839", L10n.Get("Console_TabEnhanced"), consoleEnhancedTab, () => SelectConsoleTab(true))
-                        ],
-                        onBack: null);
-                    header.Padding = new Thickness(0, 0, 0, 1);
-                    consoleTabsHost.Content = header;
-                }
-
-                void SelectConsoleTab(bool enhanced)
-                {
-                    if (consoleEnhancedTab == enhanced) return;
-                    consoleEnhancedTab = enhanced;
-                    basicConsolePanel.Visibility = enhanced ? Visibility.Collapsed : Visibility.Visible;
-                    enhancedConsoleHost.Visibility = enhanced ? Visibility.Visible : Visibility.Collapsed;
-                    RenderConsoleTabs();
-                }
-
                 RenderConsoleTabs();
+                if (Application.Current is App { Appearance: { } appearance })
+                {
+                    Loaded += (_, _) => { appearance.Changed += OnConsoleAppearanceChanged; RenderConsoleTabs(); };
+                    Unloaded += (_, _) => appearance.Changed -= OnConsoleAppearanceChanged;
+                }
                 bodyRoot = new StackPanel
                 {
                     Spacing = 12,
-                    Children = { consoleTabsHost, basicConsolePanel, enhancedConsoleHost }
+                    Children = { consoleTabsHost, basicConsolePanel, enhancedConsoleHost, displayCards }
                 };
                 break;
 

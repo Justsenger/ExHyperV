@@ -1,6 +1,7 @@
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Controls;
+using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Xaml.Controls;
@@ -106,7 +107,17 @@ public sealed partial class VmDashboardView
     }
 
     private void OnAppAppearanceChanged(object? sender, EventArgs e)
-        => DispatcherQueue.TryEnqueue(UpdateOverviewTheme);
+        => DispatcherQueue.TryEnqueue(async () =>
+        {
+            UpdateOverviewTheme();
+            if (activeTopKey != "devices" || current is not { } vm ||
+                (FindDeviceRow("camera") != null) == ShowDevicePage) return;
+            if (!ShowDevicePage && IsExtensionDevice(activeDeviceSubKey))
+                await UiEvent.RunAsync(() => SwitchSubPageAsync("pcie"), message => ShowError(message));
+            if (current != vm || activeTopKey != "devices") return;
+            ConfigureSubNavigation(GetDeviceSubItems(), activeDeviceSubKey);
+            BeginDeviceAccess(vm);
+        });
 
     private Task? cpuNameTask;
 

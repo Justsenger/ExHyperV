@@ -1,0 +1,116 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace ExHyperV.ConsoleIpc;
+
+internal sealed partial class ConsoleIpcSession
+{
+    private void AttachGpuLease(IpcReader r)
+    {
+        ulong transfer = r.ReadUInt64();
+        long section = r.ReadInt64(), signal = r.ReadInt64(), release = r.ReadInt64();
+        ulong id = r.ReadUInt64(), epoch = r.ReadUInt64();
+        if ((pipe!.Features & ConsoleIpcWire.DirectGpuLease) == 0 || transfer == 0 || id == 0 || epoch == 0 ||
+            !ValidTransferredHandle(section) || !ValidTransferredHandle(signal) || !ValidTransferredHandle(release) ||
+            section == signal || section == release || signal == release || r.BaseStream.Position != r.BaseStream.Length)
+            throw new IpcFailure(IpcFailure.Incompatible);
+        if (transfer > lastTransfer)
+        {
+            lastTransfer = transfer;
+            using var map = new SafeFileHandle((nint)section, true);
+            using var ready = new SafeFileHandle((nint)signal, true);
+            using var ack = new SafeFileHandle((nint)release, true);
+            if (!stopping && !SessionGrant.IsCancellationRequested && control.CanView && Video != null &&
+                deliveries.TryGetValue(id, out var delivery)) delivery.AttachLease(epoch, map, ready, ack);
+        }
+        Queue(IpcMessage.TransferAck, w => w.Write(transfer));
+    }
+}
+
+internal sealed unsafe class ConsoleGpuMailbox
+{
+    private readonly object lifetime = new();
+    private readonly ManualResetEvent stop = new(false);
+    private readonly Signal ready;
+    private readonly SafeFileHandle ack;
+    private readonly nint view;
+    private bool closed;
+
+    private sealed class Signal : WaitHandle
+    {
+        internal Signal(SafeFileHandle handle)
+        {
+            using var copy = ConsoleIpcGpuDelivery.Duplicate(handle);
+            SafeWaitHandle = new SafeWaitHandle(copy.DangerousGetHandle(), true);
+            copy.SetHandleAsInvalid();
+        }
+    }
+
+    internal ConsoleGpuMailbox(SafeFileHandle map, SafeFileHandle notify, SafeFileHandle release)
+    {
+        ready = new Signal(notify);
+        try
+        {
+            ack = ConsoleIpcGpuDelivery.Duplicate(release);
+            view = MapViewOfFile(map, 6, 0, 0, 8192);
+            if (view == 0) throw new IpcFailure(IpcFailure.Incompatible);
+        }
+        catch { ack?.Dispose(); ready.Dispose(); stop.Dispose(); throw; }
+    }
+
+    internal void Read(ulong epoch, Action<int, long> publish, Action ended)
+    {
+        long previous = 0;
+        WaitHandle[] signals = [stop, ready];
+        long* box = (long*)view;
+        try
+        {
+            while (WaitHandle.WaitAny(signals) == 1)
+            {
+                if (Volatile.Read(ref ((int*)box)[7]) != 0) break;
+                long commit = Volatile.Read(ref box[0]);
+                ulong actualEpoch = (ulong)box[1];
+                long sequence = box[2];
+                int slot = ((int*)box)[6];
+                Thread.MemoryBarrier();
+                if (commit != Volatile.Read(ref box[0]) || (commit & 1) != 0) continue;
+                if (actualEpoch != epoch || sequence <= 0 || sequence != commit / 2 || slot is < 0 or >= 64) break;
+                if (sequence <= previous) continue;
+                previous = sequence;
+                publish(slot, sequence);
+            }
+        }
+        finally
+        {
+            lock (lifetime)
+            {
+                closed = true;
+                UnmapViewOfFile(view);
+                ready.Dispose(); ack.Dispose(); stop.Dispose();
+            }
+            ended();
+        }
+    }
+
+    internal void Acknowledge(long sequence)
+    {
+        lock (lifetime)
+        {
+            if (closed) return;
+            Interlocked.Exchange(ref ((long*)view)[4], sequence);
+            if (!SetEvent(ack)) throw new IOException("EXT-GPU");
+        }
+    }
+
+    internal void Stop()
+    {
+        lock (lifetime) { if (!closed) { closed = true; stop.Set(); } }
+    }
+
+    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint size);
+    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool UnmapViewOfFile(nint address);
+    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool SetEvent(SafeFileHandle signal);
+}

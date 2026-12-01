@@ -105,13 +105,12 @@
                 </local:ConsoleSurface>
             </ScrollViewer>
             <Grid x:Name="Overlay" Background="#0D0D0D" Padding="24">
-                <Border x:Name="StateCard" MaxWidth="340" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="24,22"
+                <Border x:Name="StateCard" Visibility="Collapsed" MaxWidth="340" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="24,22"
                         Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10">
                     <StackPanel Spacing="12" HorizontalAlignment="Center">
                         <Image x:Name="StateIcon" Width="48" Height="48"/>
                         <TextBlock x:Name="StateTitle" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="16"/>
                         <TextBlock x:Name="StateHint" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                        <ContentControl x:Name="ExtensionDetails" Visibility="Collapsed" HorizontalContentAlignment="Stretch"/>
                         <Button x:Name="StateAction" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" Click="OnStateAction"/>
                     </StackPanel>
                 </Border>

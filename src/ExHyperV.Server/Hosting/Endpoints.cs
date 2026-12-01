@@ -13,6 +13,7 @@ internal static class Endpoints
     internal static void Map(WebApplication app, LaunchOptions options, Authentication auth)
     {
         var api = app.MapGroup("/api/v1");
+        ConsoleDeviceEndpoints.Map(api, options);
         api.MapGet("/health", () => new { status = "ok", version = Program.Version, authRequired = auth.Required }).AllowAnonymous();
         api.MapPost("/auth/login", (LoginRequest body, HttpContext context) =>
             auth.Login(body, context.Connection.RemoteIpAddress!.MapToIPv6().ToString())).AllowAnonymous();

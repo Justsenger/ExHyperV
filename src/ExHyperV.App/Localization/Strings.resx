@@ -4998,7 +4998,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Console_Stopped" xml:space="preserve"><value>Virtual machine is not running</value></data>
   <data name="Console_Disabled" xml:space="preserve"><value>Console is disabled</value></data>
   <data name="Console_DisabledHint" xml:space="preserve"><value>Enable the console in the virtual machine’s advanced settings</value></data>
+  <data name="Console_EnhancedTimeout" xml:space="preserve"><value>The enhanced session did not connect within 3 seconds. Retry or switch to a basic session.</value></data>
+  <data name="Console_EnhancedEnded" xml:space="preserve"><value>The enhanced session connected and then disconnected. Retry or switch to a basic session.</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>Connecting...</value></data>
+  <data name="Console_ExternalUnavailable" xml:space="preserve"><value>Extreme session is currently unavailable.</value></data>
+  <data name="Console_ExternalViewDenied" xml:space="preserve"><value>This account does not have permission to view this virtual machine.</value></data>
   <data name="Console_Disconnected" xml:space="preserve"><value>Disconnected</value></data>
   <data name="Console_StartConnect" xml:space="preserve"><value>Start and connect</value></data>
   <data name="Console_Reconnect" xml:space="preserve"><value>Reconnect</value></data>
@@ -5118,18 +5122,20 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Console_TabEnhanced" xml:space="preserve"><value>Enhanced session</value></data>
   <data name="Console_MicMute" xml:space="preserve"><value>Mute microphone input</value></data>
   <data name="Console_MicUnmute" xml:space="preserve"><value>Enable microphone input</value></data>
-  <data name="Console_MicEnhancedOnly" xml:space="preserve"><value>Microphone input is only available in enhanced sessions</value></data>
+  <data name="Console_AudioSessionUnavailable" xml:space="preserve"><value>Guest audio is unavailable in this session</value></data>
+  <data name="Console_MicSessionUnavailable" xml:space="preserve"><value>Microphone input is unavailable in this session</value></data>
+  <data name="Console_PlaybackSaveFailed" xml:space="preserve"><value>Could not save the audio preference for this VM</value></data>
   <data name="Console_MicDisabledInSettings" xml:space="preserve"><value>Microphone input is disabled in Advanced console settings for this VM</value></data>
   <data name="Console_MicWaitingGuest" xml:space="preserve"><value>Waiting for guest audio input channel</value></data>
   <data name="Console_MicUnavailable" xml:space="preserve"><value>No microphone input device is available</value></data>
   <data name="Console_MicFailed" xml:space="preserve"><value>Could not start microphone capture</value></data>
   <data name="Console_AudioDisabledInSettings" xml:space="preserve"><value>Audio output is disabled in Advanced console settings for this VM</value></data>
   <data name="Settings_Extensions" xml:space="preserve"><value>Extensions</value></data>
-  <data name="Settings_SuperSession" xml:space="preserve"><value>Super session</value></data>
+  <data name="Settings_SuperSession" xml:space="preserve"><value>Extreme session</value></data>
   <data name="Extension_Host" xml:space="preserve"><value>Host component</value></data>
   <data name="Extension_Authorization" xml:space="preserve"><value>Authorization</value></data>
   <data name="Extension_Guest" xml:space="preserve"><value>Virtual machine component</value></data>
-  <data name="Extension_Session" xml:space="preserve"><value>Current session</value></data>
+  <data name="Extension_Session" xml:space="preserve"><value>Transport component</value></data>
   <data name="Extension_Path" xml:space="preserve"><value>Transport</value></data>
   <data name="Extension_Diagnostic" xml:space="preserve"><value>Diagnostic ID</value></data>
   <data name="Extension_Offline" xml:space="preserve"><value>Not connected</value></data>
@@ -5141,7 +5147,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Extension_Ready" xml:space="preserve"><value>Ready</value></data>
   <data name="Extension_Unknown" xml:space="preserve"><value>Unknown ({0})</value></data>
   <data name="Settings_ShowExtensionEntries" xml:space="preserve"><value>Show extension entries</value></data>
-  <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>Show extension entries such as Super session in console and settings views. Turn off to hide them without affecting active connections</value></data>
+  <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>Show extension entries such as Extreme session in console and settings views. Turn off to hide them without affecting active connections</value></data>
   <data name="Console_ViewOnly" xml:space="preserve"><value>View only</value></data>
   <data name="Console_DisplayMode" xml:space="preserve"><value>{0} × {1} / {2:0.##} Hz</value></data>
   <data name="Console_Fps" xml:space="preserve"><value>FPS</value></data>
@@ -5428,4 +5434,84 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Wizard_Retry" xml:space="preserve"><value>Try again</value></data>
   <data name="Wizard_ExampleEdition" xml:space="preserve"><value>Windows 11 Pro</value></data>
   <data name="Wizard_CheckPartial" xml:space="preserve"><value>Check the VM list and any retained files before creating another virtual machine.</value></data>
+  <data name="DevicePage_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="DevicePage_Camera" xml:space="preserve"><value>Camera</value></data>
+  <data name="DevicePage_NoCamera" xml:space="preserve"><value>No video sources are available for this virtual machine.</value></data>
+  <data name="DevicePage_NoUsb" xml:space="preserve"><value>No assignable or returnable USB devices.</value></data>
+  <data name="DevicePage_CameraStop" xml:space="preserve"><value>Stop</value></data>
+  <data name="DevicePage_CameraStart" xml:space="preserve"><value>Start</value></data>
+  <data name="DevicePage_UsbAssign" xml:space="preserve"><value>Assign</value></data>
+  <data name="DevicePage_UsbReturn" xml:space="preserve"><value>Return</value></data>
+  <data name="DevicePage_Denied" xml:space="preserve"><value>Device access denied for this virtual machine.</value></data>
+  <data name="DevicePage_Unavailable" xml:space="preserve"><value>Device state could not be confirmed.</value></data>
+  <data name="Extreme_Display" xml:space="preserve"><value>Video output</value></data>
+  <data name="Extreme_Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Extreme_Input" xml:space="preserve"><value>Input control</value></data>
+  <data name="DevicePage_Usb" xml:space="preserve"><value>USB</value></data>
+  <data name="Extreme_View" xml:space="preserve"><value>Viewing permission</value></data>
+  <data name="Extreme_Path" xml:space="preserve"><value>Frame transport</value></data>
+  <data name="Extreme_Playback" xml:space="preserve"><value>Speaker access</value></data>
+  <data name="Extreme_Mic" xml:space="preserve"><value>Microphone access</value></data>
+  <data name="Extreme_Control" xml:space="preserve"><value>Keyboard and mouse access</value></data>
+  <data name="Extreme_Owner" xml:space="preserve"><value>Current control</value></data>
+  <data name="Extreme_Yes" xml:space="preserve"><value>Granted</value></data>
+  <data name="Extreme_No" xml:space="preserve"><value>Not granted</value></data>
+  <data name="Extreme_Held" xml:space="preserve"><value>Held</value></data>
+  <data name="Extreme_NotHeld" xml:space="preserve"><value>Not held</value></data>
+  <data name="Extreme_Pending" xml:space="preserve"><value>Undetermined</value></data>
+  <data name="Extreme_Gpu" xml:space="preserve"><value>Shared GPU texture</value></data>
+  <data name="Extreme_Cpu" xml:space="preserve"><value>Shared system memory</value></data>
+  <data name="Extreme_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Extreme_Resolution" xml:space="preserve"><value>Resolution</value></data>
+  <data name="Extreme_TransportMode" xml:space="preserve"><value>Transfer mode</value></data>
+  <data name="Extreme_TransportAuto" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Extreme_TransportRejected" xml:space="preserve"><value>The transfer mode could not be saved.</value></data>
+  <data name="Extreme_RefreshRate" xml:space="preserve"><value>Refresh rate</value></data>
+  <data name="Extreme_ModeRejected" xml:space="preserve"><value>The VM could not apply that display mode.</value></data>
+  <data name="Extreme_PlayGuest" xml:space="preserve"><value>Play virtual machine audio</value></data>
+  <data name="Extreme_SendMic" xml:space="preserve"><value>Allow the host microphone</value></data>
+  <data name="Extreme_SendInput" xml:space="preserve"><value>Allow keyboard and mouse input</value></data>
+  <data name="Extreme_NextConnection" xml:space="preserve"><value>Applies the next time the desktop connects in Extreme session mode.</value></data>
+  <data name="Extreme_MediaFile" xml:space="preserve"><value>Video file</value></data>
+  <data name="Extreme_ChooseVideo" xml:space="preserve"><value>Choose file and play…</value></data>
+  <data name="Extreme_Looping" xml:space="preserve"><value>Looping source started</value></data>
+  <data name="Extreme_AvailableUsb" xml:space="preserve"><value>Available</value></data>
+  <data name="Extreme_AttachedUsb" xml:space="preserve"><value>Assigned to this virtual machine</value></data>
+  <data name="Extreme_DeviceFailed" xml:space="preserve"><value>The operation failed. Device status has been checked again.</value></data>
+  <data name="Extreme_PreparingMedia" xml:space="preserve"><value>Preparing video…</value></data>
+  <data name="Extreme_AddUsb" xml:space="preserve"><value>Add USB device</value></data>
+  <data name="Extreme_NoUsbToAdd" xml:space="preserve"><value>No USB devices available to add</value></data>
+  <data name="Extreme_UsbChangeFailed" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Extreme_UsbClassAudio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Extreme_UsbClassCommunications" xml:space="preserve"><value>Communications</value></data>
+  <data name="Extreme_UsbClassHid" xml:space="preserve"><value>HID</value></data>
+  <data name="Extreme_UsbClassImaging" xml:space="preserve"><value>Imaging</value></data>
+  <data name="Extreme_UsbClassPrinter" xml:space="preserve"><value>Printer</value></data>
+  <data name="Extreme_UsbClassStorage" xml:space="preserve"><value>Mass storage</value></data>
+  <data name="Extreme_UsbClassCardReader" xml:space="preserve"><value>Smart card reader</value></data>
+  <data name="Extreme_UsbClassVideo" xml:space="preserve"><value>Video</value></data>
+  <data name="Extreme_UsbClassComposite" xml:space="preserve"><value>Composite device</value></data>
+  <data name="Extreme_UsbVolumes" xml:space="preserve"><value>Drive letters</value></data>
+  <data name="Extreme_UsbPort" xml:space="preserve"><value>USB port</value></data>
+  <data name="Extreme_UsbLocation" xml:space="preserve"><value>Hub {0} / Port {1}</value></data>
+  <data name="Extreme_UsbOffers" xml:space="preserve"><value>Available ({0})</value></data>
+  <data name="Extreme_UsbBlocked" xml:space="preserve"><value>Unavailable ({0})</value></data>
+  <data name="Extreme_UsbReasonAttachedHere" xml:space="preserve"><value>Already attached to this VM</value></data>
+  <data name="Extreme_UsbReasonOtherVm" xml:space="preserve"><value>Assigned to another VM</value></data>
+  <data name="Extreme_UsbReasonHub" xml:space="preserve"><value>Hubs cannot be passed through as a group</value></data>
+  <data name="Extreme_UsbReasonNoInterface" xml:space="preserve"><value>No standalone passthrough interface</value></data>
+  <data name="Extreme_UsbReasonRestricted" xml:space="preserve"><value>Your account cannot assign this device</value></data>
+  <data name="Extreme_UsbReasonReadOnlyUnavailable" xml:space="preserve"><value>Read-only passthrough unavailable</value></data>
+  <data name="Extreme_UsbReasonUnsupported" xml:space="preserve"><value>Unsupported by the current driver</value></data>
+  <data name="Extreme_UsbReasonMissing" xml:space="preserve"><value>Device disconnected</value></data>
+  <data name="Extreme_UsbReasonBusy" xml:space="preserve"><value>In use by the host</value></data>
+  <data name="Extreme_UsbReasonRecovery" xml:space="preserve"><value>Device recovery required</value></data>
+  <data name="Extreme_UsbReasonRecoverHere" xml:space="preserve"><value>Previously assigned to this VM, awaiting return</value></data>
+  <data name="Extreme_UsbRecover" xml:space="preserve"><value>Recover</value></data>
+  <data name="Extreme_UsbRecoverHint" xml:space="preserve"><value>Close this device’s previous connection and return it to the host</value></data>
+  <data name="Extreme_UsbRecoverUnconfirmed" xml:space="preserve"><value>Return to the host could not be confirmed. Check the updated device list.</value></data>
+  <data name="Extreme_UsbReasonUnknown" xml:space="preserve"><value>Device status could not be verified</value></data>
+  <data name="Extreme_UsbReasonServiceDenied" xml:space="preserve"><value>Access denied by the USB service</value></data>
+  <data name="Extreme_UsbReasonSystemDisk" xml:space="preserve"><value>Host system disk</value></data>
+  <data name="Extreme_UsbReasonRunningVmDisk" xml:space="preserve"><value>In use by a running VM</value></data>
 </root>

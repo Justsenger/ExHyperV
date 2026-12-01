@@ -103,6 +103,7 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
     internal int Width { get; }
     internal int Height { get; }
     internal bool IsHardware { get; }
+    internal string VideoProcessorStatus => processorStatus;
 
     private nint activate;
     private nint transform;
@@ -410,7 +411,7 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
         try
         {
             uint flags = D3d11CreateDeviceVideoSupport | D3d11CreateDeviceBgraSupport;
-            if (requestedAdapter is long luid && (adapter = FindAdapter(luid)) == 0) { processorStatus = "AdapterUnavailable"; return; }
+            if (requestedAdapter is long luid && (adapter = ExHyperV.ConsoleIpc.ConsoleGpuAdapter.Open(luid)) == 0) { processorStatus = "AdapterUnavailable"; return; }
             int hr = D3D11CreateDevice(adapter, adapter == 0 ? D3dDriverTypeHardware : 0, 0, flags, 0, 0, D3d11SdkVersion, &dev, 0, &ctx);
             if (hr < 0 || dev == 0) { processorStatus = $"CreateDevice-{hr:X8}"; return; }
 

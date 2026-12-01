@@ -98,7 +98,7 @@ public sealed partial class VmPcieSettingsView
             if (item.Reason != null)
                 actions.Children.Add(new SettingInfoButton(item.Label, item.Reason) { Width = 22, Height = 22, MinWidth = 22, MinHeight = 22 });
             bool open = poolExpanded.Contains(d.InstanceId);
-            actions.Children.Add(ExpandButton(open, () =>
+            actions.Children.Add(ExpandButton(this, open, () =>
             {
                 if (!poolExpanded.Remove(d.InstanceId)) poolExpanded.Add(d.InstanceId);
                 RenderPicker();

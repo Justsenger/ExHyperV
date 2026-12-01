@@ -44,6 +44,7 @@ internal sealed class ConsoleDirectory(IConsoleSessionFactory builtin, IEnumerab
         {
             backendId = id, connectorRegistered = registered,
             host = local?.Host ?? new ConsoleExtensionStage((int)(registered ? ConsoleExtensionStateCode.Unverified : ConsoleExtensionStateCode.Unreachable)),
+            authorization = local?.Authorization ?? new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Unverified),
             diagnosticId = local?.DiagnosticId ?? (registered ? null : "EXT-001")
         };
     }).ToArray();

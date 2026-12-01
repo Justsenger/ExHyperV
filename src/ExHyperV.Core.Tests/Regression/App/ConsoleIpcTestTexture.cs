@@ -9,7 +9,7 @@ internal sealed unsafe class ConsoleIpcTestTexture : IDisposable
     internal SafeFileHandle Shared { get; }
     internal long Adapter { get; }
     internal byte[] Pixels { get; }
-    internal ConsoleIpcTestTexture(int width, int height)
+    internal ConsoleIpcTestTexture(int width, int height, bool leased = false)
     {
         nint dev = 0, ctx = 0, tex = 0, dxgi = 0, adapter = 0, resource = 0;
         try
@@ -21,21 +21,26 @@ internal sealed unsafe class ConsoleIpcTestTexture : IDisposable
             byte* adapterDesc = stackalloc byte[304];
             Check(((delegate* unmanaged[Stdcall]<nint, byte*, int>)Slot(adapter, 8))(adapter, adapterDesc));
             Adapter = *(long*)(adapterDesc + 272 + 3 * sizeof(nint));
-            uint* desc = stackalloc uint[] { (uint)width, (uint)height, 1, 1, 87, 1, 0, 0, 0x20, 0, 0x900 };
+            uint* desc = stackalloc uint[] { (uint)width, (uint)height, 1, 1, 87, 1, 0, 0, 0x20, 0, leased ? 0x802u : 0x900u };
             Check(((delegate* unmanaged[Stdcall]<nint, uint*, nint, nint*, int>)Slot(dev, 5))(dev, desc, 0, &tex));
             texture = tex;
             resource = Query(tex, "30961379-4609-4a41-998e-54fe567ee0c1");
-            mutex = Query(tex, "9d8e1289-d7b3-465f-8126-250e349af85d");
+            if (!leased) mutex = Query(tex, "9d8e1289-d7b3-465f-8126-250e349af85d");
             nint handle = 0;
             Check(((delegate* unmanaged[Stdcall]<nint, nint, uint, nint, nint*, int>)Slot(resource, 13))(resource, 0, 0x80000000, 0, &handle));
             Shared = new SafeFileHandle(handle, true);
             Pixels = new byte[width * height * 4];
             new Random(35).NextBytes(Pixels);
-            Check(((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, 0, 1000));
+            if (!leased) Check(((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, 0, 1000));
             fixed (byte* src = Pixels)
                 ((delegate* unmanaged[Stdcall]<nint, nint, uint, nint, byte*, uint, uint, void>)Slot(ctx, 48))(
                     ctx, tex, 0, 0, src, (uint)width * 4, 0);
-            Check(((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, 1));
+            if (leased)
+            {
+                using var completed = new ConsoleGpuReadFence();
+                if (!completed.Wait(dev, ctx)) throw new TimeoutException("GPU upload did not complete.");
+            }
+            else Check(((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, 1));
         }
         catch { Dispose(); throw; }
         finally { Release(ref resource); Release(ref adapter); Release(ref dxgi); }

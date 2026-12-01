@@ -120,7 +120,12 @@ public sealed partial class ConsoleFanoutTests
                 if (!process.HasExited) process.Kill(entireProcessTree: true);
                 await process.WaitForExitAsync();
                 process.Dispose();
-                TestStorage.Delete(directory);
+                // Chrome's crash reporter can release its profile after the browser exits.
+                for (int attempt = 0; ; attempt++)
+                {
+                    try { TestStorage.Delete(directory); break; }
+                    catch (IOException) when (attempt < 20) { await Task.Delay(100); }
+                }
             }
         }
     }

@@ -1,4 +1,5 @@
 using ExHyperV.App.Localization;
+using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
@@ -17,7 +18,6 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 public sealed partial class ConsoleWindow
 {
     private ContentDialog? confirmation;
-    private string? appliedModeId;
     private static readonly (int Width, int Height)[] Resolutions =
         [(3840, 2160), (2560, 1440), (1920, 1080), (1600, 900), (1280, 720), (1024, 768), (800, 600)];
     private static readonly SolidColorBrush SelectedFill = new(Color.FromArgb(38, 150, 150, 150));
@@ -49,7 +49,6 @@ public sealed partial class ConsoleWindow
         SasLabel.Text = L10n.Get("Console_Sas");
         ExitLabel.Text = L10n.Get("Console_ExitFullscreen");
         ConnectingText.Text = L10n.Get("Console_Connecting");
-        StateHint.Text = L10n.Get("Console_DisabledHint");
     }
 
     private void Render()
@@ -58,6 +57,7 @@ public sealed partial class ConsoleWindow
         bool running = powerState == VmState.Running;
         bool disabled = view == View.Disabled;
         bool connected = view == View.Connected && connection != null;
+        bool connecting = view is View.Connecting or View.WaitingForFrame;
         Title = L10n.Format("Console_Title", vm.Name);
         SwitchName.Text = CapsuleName.Text = vm.Name;
         SwitchIcon.Source = StateIcon.Source = OsIconSource.Get(vm.OsIconName);
@@ -88,47 +88,43 @@ public sealed partial class ConsoleWindow
         CapsuleModeLabel.Text = modeText;
         CapsuleMode.Background = sessionState.ActiveBackend is "RdpEnhanced" or ConsoleExtensionCatalog.External ? SelectedFill : null;
         Tip(CapsuleMode, L10n.Get("Console_SessionMode") + " / " + modeText);
+        bool external = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
+        bool basic = sessionState.ActiveBackend == ConsoleService.RdpBasicBackendId;
         Audio.IsEnabled = connected && playback != null;
-        AudioIcon.Glyph = muted ? "\uEB4B" : "\uEB43";
-        Audio.Background = muted ? SelectedFill : null;
-        Tip(Audio, L10n.Get(connected && playback == null
-            ? "Console_AudioDisabledInSettings"
-            : muted ? "Console_Unmute" : "Console_Mute"));
+        AudioIcon.Glyph = PlaybackMuted ? "\uEB4B" : "\uEB43";
+        Audio.Background = Audio.IsEnabled && !PlaybackMuted ? SelectedFill : null;
+        Tip(Audio, L10n.Get(!connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
+            : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute"));
         bool micReady = connected && CanSendMicrophone && capture != null;
         bool micLive = micReady && capture!.IsEnabled;
         Mic.IsEnabled = micReady;
         MicIcon.Glyph = micLive ? "\uE720" : "\uF781";
         Mic.Background = micLive ? SelectedFill : null;
-        Tip(Mic, L10n.Get(!connected || sessionState.ActiveBackend == ConsoleService.RdpBasicBackendId
-            ? "Console_MicEnhancedOnly"
-            : capture == null
-                ? "Console_MicDisabledInSettings"
-                : micLive ? "Console_MicMute" : "Console_MicUnmute"));
+        Tip(Mic, L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
+            : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute"));
         Sas.IsEnabled = CapsuleSas.IsEnabled = connected && sessionState.CanInput;
         Screenshot.IsEnabled = connected && sessionState.Allows(ConsoleCapabilities.Video);
         AccessText.Text = connected && !sessionState.CanInput ? L10n.Get("Console_ViewOnly") : "";
         AccessBadge.Visibility = ShowWhen(connected && !sessionState.CanInput);
         Surface.IsTabStop = Sas.IsEnabled;
-        ExtensionDetails.Visibility = ShowWhen(extensionStatus && view == View.Disconnected);
-        if (ExtensionDetails.Visibility == Visibility.Visible)
-            ExtensionDetails.Content ??= new ConsoleExtensionPanel(vm.Id, vm.Name);
-        else ExtensionDetails.Content = null;
         FullscreenIcon.Glyph = fullscreen ? "\uE688" : "\uE685";
         Tip(Fullscreen, L10n.Get(fullscreen ? "Console_ExitFullscreen" : "Console_Fullscreen"));
         SyncFpsTracking();
         UpdateFpsOverlay(connected);
         Pin.Background = pinned ? SelectedFill : null;
-        Scroll.Visibility = ShowWhen(connected);
+        Scroll.Visibility = ShowWhen(connected || view == View.WaitingForFrame);
         Overlay.Visibility = ShowWhen(!connected);
-        Connecting.Visibility = ShowWhen(view == View.Connecting);
-        Spinner.IsActive = view == View.Connecting;
-        StateCard.Visibility = ShowWhen(view != View.Connecting && !connected);
+        Connecting.Visibility = ShowWhen(connecting);
+        Spinner.IsActive = connecting;
+        StateCard.Visibility = ShowWhen(!connecting && !connected);
         StateTitle.Text = L10n.Get(view switch
         {
             View.Disconnected => "Console_Disconnected", View.Disabled => "Console_Disabled", _ => "Console_Stopped"
         });
-        StateHint.Visibility = ShowWhen(view == View.Disabled);
-        StateAction.Visibility = ShowWhen((!extensionStatus && view == View.Disconnected) || view == View.Stopped);
+        StateHint.Text = view == View.Disabled ? L10n.Get("Console_DisabledHint") :
+            extensionFailureReason ?? (disconnectHint == null ? "" : L10n.Get(disconnectHint));
+        StateHint.Visibility = ShowWhen(view == View.Disabled || (view == View.Disconnected && disconnectHint != null));
+        StateAction.Visibility = ShowWhen(view is View.Disconnected or View.Stopped);
         StateAction.Content = L10n.Get(view == View.Stopped ? "Console_StartConnect" : "Console_Reconnect");
         StateAction.IsEnabled = view != View.Stopped || Power.IsEnabled;
     }
@@ -207,7 +203,7 @@ public sealed partial class ConsoleWindow
     private void UpdateFpsOverlay(bool connected)
     {
         Fps.Background = fpsVisible ? SelectedFill : null;
-        FpsBadge.Visibility = ShowWhen(!closing && fpsVisible);
+        FpsBadge.Visibility = ShowWhen(!closing && fpsVisible && connected);
         FpsText.Text = !fpsVisible
             ? ""
             : connected && displayedFps is { } fps
@@ -266,7 +262,9 @@ public sealed partial class ConsoleWindow
     }
 
     private IConsoleDisplayModes? DisplayModes => connection as IConsoleDisplayModes ?? connection?.Video as IConsoleDisplayModes;
-    private bool CanChangeDisplay => sessionState.CanInput && Granted(ConsoleCapabilities.Input) && Granted(ConsoleCapabilities.DisplayResize);
+    private bool CanChangeDisplay => sessionState.CanInput && (connection is ConsoleIpcSession ipc
+        ? ipc.CanSetResolution && sessionState.Allows(ConsoleCapabilities.DisplayResize)
+        : Granted(ConsoleCapabilities.Input) && Granted(ConsoleCapabilities.DisplayResize));
 
     private void OnResolutionMenu(object sender, RoutedEventArgs args)
     {
@@ -278,16 +276,16 @@ public sealed partial class ConsoleWindow
             IReadOnlyList<ConsoleDisplayMode> choices;
             try { choices = modes.GetModes(); }
             catch (Exception) { ResizeRejected(); return; }
-            ShowCompactFlyout(Resolution, choices.Select(mode => new CompactMenuOption(
-                L10n.Format("Console_DisplayMode", mode.Width, mode.Height, (double)mode.RefreshNumerator / mode.RefreshDenominator),
-                mode.Id == appliedModeId, true, () =>
+            ShowCompactFlyout(Resolution, choices.DistinctBy(mode => (mode.Width, mode.Height)).Select(mode => new CompactMenuOption(
+                L10n.Format("Console_SizeChoice", mode.Width, mode.Height),
+                (mode.Width, mode.Height) == current, true, async () =>
                 {
                     if (!CanChangeDisplay || source != connection) return;
                     ConsoleDisplayModeResult result;
-                    try { result = modes.SetMode(mode.Id); }
+                    try { result = await Task.Run(() => modes is ConsoleIpcSession ipc ? ipc.SetResolution(mode.Id) : modes.SetMode(mode.Id)); }
                     catch (Exception) { ResizeRejected(); return; }
+                    if (source != connection) return;
                     if (!result.Accepted || result.ActiveMode is not { } applied) { ResizeRejected(); return; }
-                    appliedModeId = applied.Id;
                     requestedSize = (applied.Width, applied.Height);
                     ResetWindowFit();
                     SetFrameSize(applied.Width, applied.Height);
@@ -437,6 +435,7 @@ public sealed partial class ConsoleWindow
         if (view == View.Stopped) RunPower(VmPowerAction.Start);
         else
         {
+            BeginManualSwitch(sessionState.Preference);
             reconnect = true;
             retryPending = false;
             retryBudget = StartupRetryLimit;
@@ -538,11 +537,44 @@ public sealed partial class ConsoleWindow
 
     private void OnMute(object sender, RoutedEventArgs args)
     {
-        muted = !muted;
-        RememberDisplay();
-        playback?.SetMuted(muted);
+        if (!Audio.IsEnabled || playback == null) return;
+        bool external = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
+        bool nextMuted = !PlaybackMuted;
+        if (external)
+        {
+            externalMuted = nextMuted;
+            pendingExternalMute = (vm.Id, nextMuted);
+        }
+        else
+        {
+            muted = nextMuted;
+            RememberDisplay();
+        }
+        playback.SetMuted(nextMuted);
         Render();
         FocusGuestSurface();
+        if (external && externalMuteSave.IsCompleted)
+            externalMuteSave = SaveExternalMuteAsync();
+    }
+
+    private async Task SaveExternalMuteAsync()
+    {
+        while (pendingExternalMute is { } requested)
+        {
+            string? error = null;
+            try
+            {
+                var result = await VmMetadataService.SetAsync(requested.Vm, VmMetadataService.ExternalPlaybackKey, requested.Muted ? "Off" : "On");
+                if (!result.Success) error = CoreMessageResolver.ResolveError(result);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                error = L10n.Get("Console_PlaybackSaveFailed");
+            }
+            if (pendingExternalMute != requested) continue;
+            pendingExternalMute = null;
+            if (error != null && !closing && vm.Id == requested.Vm) Notify(error);
+        }
     }
 
     private bool CanSendMicrophone => sessionState.CanInput && Granted(ConsoleCapabilities.AudioInput) && Granted(ConsoleCapabilities.Input);

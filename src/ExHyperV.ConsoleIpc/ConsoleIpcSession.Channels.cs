@@ -6,7 +6,21 @@ internal sealed partial class ConsoleIpcSession
 {
     public IReadOnlyList<ConsoleDisplayMode> GetModes() => access.Modes;
 
-    public ConsoleDisplayModeResult SetMode(string id)
+    public ConsoleDisplayModeResult SetMode(string id) => ChangeMode(id, IpcMessage.SetMode);
+
+    internal ConsoleDisplayModeResult SetResolution(string id) => ChangeMode(id, IpcMessage.SetResolution);
+
+    internal bool CanSetResolution
+    {
+        get
+        {
+            lock (gate)
+                return pipe is { Closed: false } && control.CanView &&
+                    CanWrite(ConsoleCapabilities.Input) && CanWrite(ConsoleCapabilities.DisplayResize);
+        }
+    }
+
+    private ConsoleDisplayModeResult ChangeMode(string id, IpcMessage operation)
     {
         ConsoleIpcChannel channel;
         ulong generation;
@@ -16,7 +30,8 @@ internal sealed partial class ConsoleIpcSession
             channel = pipe!;
             generation = control.Generation;
         }
-        using var r = channel.Call(IpcMessage.SetMode, session, w => { w.Write(generation); w.Text(id); }).GetAwaiter().GetResult();
+        if (operation == IpcMessage.SetResolution && (channel.Features & 8) == 0) return new(false, null);
+        using var r = channel.Call(operation, session, w => { w.Write(generation); w.Text(id); }).GetAwaiter().GetResult();
         return new(r.Flag(), r.Flag() ? ConsoleIpcClient.ReadMode(r) : null);
     }
 
@@ -29,7 +44,20 @@ internal sealed partial class ConsoleIpcSession
         {
             if (!CanWrite(ConsoleCapabilities.Input)) return false;
             ulong generation = control.Generation, sequence = checked(++inputSequence);
-            return Queue(type, w => { w.Write(generation); w.Write(sequence); payload?.Invoke(w); });
+            void Write(BinaryWriter w) { w.Write(generation); w.Write(sequence); payload?.Invoke(w); }
+            if ((pipe!.Features & ConsoleIpcWire.DirectInput) == 0) return Queue(type, Write);
+            if (directInput?.Generation != generation) return false;
+            using var body = new MemoryStream();
+            using var writer = new BinaryWriter(body);
+            Write(writer);
+            try
+            {
+                if (directInput.Input(type, body.GetBuffer().AsSpan(0, (int)body.Length))) return true;
+            }
+            catch (IOException) { }
+            // Never silently drop a key-up or forward it over the control pipe.
+            pipe.Dispose();
+            return false;
         }
     }
 
@@ -72,6 +100,10 @@ internal sealed partial class ConsoleIpcSession
     }
 
     private volatile bool inputAvailable, outputAvailable;
+    private sealed record MicrophonePacket(ulong Generation, ConsoleAudioFormat Format, byte[] Samples);
+    private readonly Queue<MicrophonePacket> microphonePackets = [];
+    private int microphoneBytes;
+    private bool microphoneWriter;
     public ConsoleAudioFormat? Format { get; private set; }
     bool IConsoleAudioInput.IsAvailable => inputAvailable;
     bool IConsoleAudioOutput.IsAvailable => outputAvailable;
@@ -85,13 +117,69 @@ internal sealed partial class ConsoleIpcSession
         {
             if (!CanWrite(ConsoleCapabilities.AudioInput) || !inputAvailable || format != Format || samples.Length > 1 << 20 ||
                 samples.Length % (format.Channels * (format.SampleFormat == ConsoleAudioSampleFormat.Signed16LittleEndian ? 2 : 4)) != 0) return false;
-            var data = samples.ToArray();
-            ulong generation = control.Generation;
-            return Queue(IpcMessage.AudioInput, w =>
+            if (pipe == null || pipe.Closed || stopping) return false;
+            if (samples.IsEmpty) return true;
+            if ((pipe.Features & ConsoleIpcWire.DirectMicrophone) != 0)
             {
-                w.Write(generation); w.Write(format.SampleRate); w.Write(format.Channels); w.Write((int)format.SampleFormat);
-                w.Write(data.Length); w.Write(data);
-            });
+                if (directMicrophone?.Generation != control.Generation) return false;
+                try { return directMicrophone.Microphone(format, samples); }
+                catch (IOException) { pipe.Dispose(); return false; }
+            }
+            while (microphonePackets.Count >= 16 || microphoneBytes + samples.Length > 1 << 20)
+                microphoneBytes -= microphonePackets.Dequeue().Samples.Length;
+            microphonePackets.Enqueue(new(control.Generation, format, samples.ToArray()));
+            microphoneBytes += samples.Length;
+            if (!microphoneWriter)
+            {
+                microphoneWriter = true;
+                _ = Task.Run(WriteMicrophone);
+            }
+            return true;
+        }
+    }
+
+    private async Task WriteMicrophone()
+    {
+        var batch = new List<MicrophonePacket>();
+        while (true)
+        {
+            ConsoleIpcChannel channel;
+            ulong id;
+            int bytes = 0;
+            lock (gate)
+            {
+                batch.Clear();
+                if (pipe == null || pipe.Closed || !CanWrite(ConsoleCapabilities.AudioInput) || !inputAvailable)
+                {
+                    microphonePackets.Clear();
+                    microphoneBytes = 0;
+                }
+                while (microphonePackets.TryPeek(out var next))
+                {
+                    if (next.Generation != control.Generation || next.Format != Format)
+                    {
+                        microphoneBytes -= microphonePackets.Dequeue().Samples.Length;
+                        continue;
+                    }
+                    if (bytes != 0 && bytes + next.Samples.Length > 32768) break;
+                    batch.Add(microphonePackets.Dequeue());
+                    microphoneBytes -= next.Samples.Length;
+                    bytes += next.Samples.Length;
+                }
+                if (batch.Count == 0) { microphoneWriter = false; return; }
+                channel = pipe!; id = session;
+            }
+            try
+            {
+                var first = batch[0];
+                await channel.Notify(IpcMessage.AudioInput, id, w =>
+                {
+                    w.Write(first.Generation); w.Write(first.Format.SampleRate); w.Write(first.Format.Channels);
+                    w.Write((int)first.Format.SampleFormat); w.Write(bytes);
+                    foreach (var packet in batch) w.Write(packet.Samples);
+                }).ConfigureAwait(false);
+            }
+            catch { channel.Dispose(); }
         }
     }
 
@@ -143,7 +231,11 @@ internal sealed partial class ConsoleIpcSession
                 }
                 else
                 {
-                    outputAvailable = available && AudioOutput != null;
+                    lock (gate)
+                    {
+                        outputAvailable = available && AudioOutput != null;
+                        if (!outputAvailable) StopDirectSpeakers();
+                    }
                     Raise(OutputAvailability, outputAvailable);
                 }
                 break;

@@ -118,9 +118,10 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         VmProcessorMetricFields.Index, VmProcessorMetricFields.UsagePercent,
         VmMemoryFields.AssignedMiB, VmMemoryFields.AvailablePercent, VmMemoryFields.PressurePercent, VmMemoryFields.DemandMiB, VmMemoryFields.SmartPagingMiB,
         VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond,
-        VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond, VmNetworkFields.IpAddresses,
+        VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond,
         VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.HasGpuEngineInstance,
         VmGpuPerformanceFields.DedicatedMemoryUsedBytes, VmGpuPerformanceFields.SharedMemoryUsedBytes, VmGpuPerformanceFields.LocalMemoryUsedBytes, VmGpuPerformanceFields.CommittedMemoryBytes];
+    private static readonly VmQueryField[] NetworkMetricFields = [.. MetricFields, VmNetworkFields.IpAddresses];
 
     public VmDashboardView()
     {
@@ -139,6 +140,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         Loaded += (_, _) =>
         {
             AttachAppearanceEvents();
+            if (deviceAccess == null && activeTopKey == "devices" && current != null) BeginDeviceAccess(current);
             UpdateOverviewTheme();
         };
         ActualThemeChanged += (_, _) =>
@@ -160,6 +162,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     public void Stop()
     {
+        StopDeviceAccess();
         FreezeUptimeClock();
         HidePreviewHover();
         cancellation?.Cancel();
@@ -339,6 +342,10 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 long queryStarted = Stopwatch.GetTimestamp();
                 var fields = activeTopKey != "overview" || (stateVerified && state == VmState.PoweredOff)
                     ? IdentityFields : MetricFields;
+                // Addresses only appear in the network details. Asking the guest for
+                // them on every CPU or GPU chart update also wakes its management service.
+                if (fields == MetricFields && selectedOverviewKey.StartsWith("net:", StringComparison.Ordinal))
+                    fields = NetworkMetricFields;
                 var metrics = await Task.Run(() => query.QueryAsync(new VmQueryRequest(fields, (Guid[])[id]), token), token);
                 var queryElapsed = Stopwatch.GetElapsedTime(queryStarted);
                 token.ThrowIfCancellationRequested();
@@ -366,7 +373,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     ShowIdentity(sample, live: true, queryElapsed: queryElapsed);
                     if (stateVerified && state == VmState.Running)
                     {
-                        if (activeTopKey == "overview" && fields == MetricFields) UpdateOverviewLiveMetrics(sample);
+                        if (activeTopKey == "overview" && fields != IdentityFields) UpdateOverviewLiveMetrics(sample);
                     }
                     else if (activeTopKey == "overview" && stateVerified && state is (VmState.PoweredOff or VmState.Saved or VmState.Suspended))
                     {

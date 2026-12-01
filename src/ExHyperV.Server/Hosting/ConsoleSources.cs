@@ -93,6 +93,18 @@ internal sealed class ConsoleController
             else viewer.ControlState(false, generation);
         }
     }
+    // A replacement connection may join before its input channel accepts the reset.
+    // Grant control only after that same authorized connection releases every held input.
+    internal void Connected(ConsoleSocket viewer)
+    {
+        lock (gate)
+        {
+            if (!resetFailed || holder != null || !viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control)) return;
+            if (viewer.Connection.Input?.ReleaseAllInputs() != true) return;
+            resetFailed = false;
+            Assign(viewer);
+        }
+    }
     internal void Leave(ConsoleSocket viewer)
     {
         lock (gate)
@@ -119,16 +131,20 @@ internal sealed class ConsoleController
     {
         lock (gate)
         {
-            if (!viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control) || resetFailed || expected != generation)
+            if (!viewers.Contains(viewer) || !viewer.Has(ConsoleRights.Control) || !viewer.BackendAcceptsInput || resetFailed || expected != generation)
                 throw new UnauthorizedAccessException("无法接管控制权。");
             if (holder != viewer) Assign(viewer);
         }
+    }
+    internal void Report(ConsoleSocket viewer)
+    {
+        lock (gate) if (viewers.Contains(viewer)) viewer.ControlState(holder == viewer, generation);
     }
     internal void Input(ConsoleSocket viewer, ConsoleRights right, long expected, long sequence, Action submit)
     {
         lock (gate)
         {
-            if (holder != viewer || !viewer.Has(right) || viewer.V2 && (expected != generation || sequence <= lastInput))
+            if (holder != viewer || !viewer.Has(right) || !viewer.BackendAcceptsInput || viewer.V2 && (expected != generation || sequence <= lastInput))
                 throw new UnauthorizedAccessException("当前观众没有此控制权限或输入已过期。");
             if (viewer.V2) lastInput = sequence;
             submit();

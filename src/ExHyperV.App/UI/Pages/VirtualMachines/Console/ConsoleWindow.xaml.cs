@@ -17,6 +17,7 @@ public sealed partial class ConsoleWindow : Window
     private static readonly Dictionary<Guid, ConsoleWindow> WindowsByVm = [];
     private static bool exiting;
     private VmListItem vm;
+    private long connectRequestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
     private readonly ThemeSettings theme;
     private readonly OverlappedPresenter windowed;
     private readonly DispatcherTimer capsuleTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
@@ -68,6 +69,8 @@ public sealed partial class ConsoleWindow : Window
         fpsTimer.Tick += (_, _) => UpdateFpsReadout();
         touchHoldTimer.Tick += OnTouchHoldTick;
         relativeExitTimer.Tick += OnRelativeExitTick;
+        manualHandshake.Tick += ManualHandshakeExpired;
+        firstFrameTimer.Tick += FirstFrameExpired;
         Localize();
         Render();
     }
@@ -93,7 +96,10 @@ public sealed partial class ConsoleWindow : Window
             }
             return;
         }
-        var window = new ConsoleWindow(target);
+        long requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (target.IsRunning && PreferredMode(target.Id) == ConsoleSessionMode.External)
+            _ = Catalog.Inspect(target.Id);
+        var window = new ConsoleWindow(target) { connectRequestedAt = requestedAt };
         WindowsByVm.Add(target.Id, window);
         window.Activate();
         window.BeginMonitoring();
@@ -103,6 +109,7 @@ public sealed partial class ConsoleWindow : Window
     {
         if (closing || !switchWork.IsCompleted) return;
         if (WindowsByVm.ContainsKey(target.Id)) { Open(target); return; }
+        connectRequestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         ++powerGeneration;
         busyPower = false;
         activePowerAction = null;
@@ -113,6 +120,7 @@ public sealed partial class ConsoleWindow : Window
         Switcher.IsEnabled = false;
         SetView(View.Connecting);
         await StopMonitoringAsync();
+        await externalMuteSave;
         WindowsByVm.Remove(previous);
         if (closing) return;
         Switcher.IsEnabled = true;
@@ -148,6 +156,7 @@ public sealed partial class ConsoleWindow : Window
         pollLifetime?.Cancel();
         await switchWork;
         await StopMonitoringAsync();
+        await externalMuteSave;
         AppWindow.Closing -= OnClosing;
         Close();
     }

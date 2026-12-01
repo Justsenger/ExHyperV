@@ -403,7 +403,7 @@ internal sealed partial class SettingFieldEditor : UserControl
 
     public void UseNumericStepper(string title)
     {
-        if (text == null || Property.PropertyType == typeof(string)) return;
+        if (stepperBox != null || text == null || Property.PropertyType == typeof(string)) return;
         minimum = Property.Name is nameof(VmProcessorSettings.Count) or nameof(VmProcessorSettings.RelativeWeight) or nameof(VmProcessorSettings.MaxProcessorCountPerL3) or nameof(VmProcessorSettings.MaxClusterCountPerSocket) ? 1 : 0;
         maximum = Property.Name == nameof(VmProcessorSettings.MaxClusterCountPerSocket) ? 8
             : Property.Name == nameof(VmProcessorSettings.L3CacheWays) ? 1024

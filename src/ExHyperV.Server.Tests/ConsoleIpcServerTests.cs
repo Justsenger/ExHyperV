@@ -15,23 +15,34 @@ public sealed partial class ConsoleFanoutTests
         services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
     }, root: Root);
 
-    [TestMethod, DataRow(true), DataRow(false)]
-    public async Task DefaultProviderPassesPipeTextureToWebSocketH264(bool namedPipe)
+    [TestMethod, DataRow(true, false), DataRow(false, false), DataRow(true, true)]
+    public async Task DefaultProviderPassesPipeTextureToWebSocketH264(bool namedPipe, bool leased)
     {
         if (!ConsoleH264Encoder.Probe.VideoProcessorAvailable) Assert.Inconclusive("Hardware video processing is unavailable.");
-        using var peer = new ConsoleIpcTestPeer(namedPipe) { Gpu = true };
+        using var peer = new ConsoleIpcTestPeer(namedPipe) { Gpu = true, DirectFeatures = leased ? ConsoleIpcWire.DirectGpuLease : 0 };
         await using var host = await IpcHost(peer);
         Assert.IsInstanceOfType<ConsoleIpcServerProvider>(host.App.Services.GetRequiredService<IConsoleExtensionProvider>());
         var login = await Login(host);
         using var ws = await Connect(host, login, "External", "h264", "Watch");
         ulong id = await peer.Delivery.Task.WaitAsync(ws.Timeout);
-        using var texture = new ConsoleIpcTestTexture(320, 240);
+        using var texture = new ConsoleIpcTestTexture(320, 240, leased);
         await peer.AttachGpu(texture.Shared, id, texture.Adapter, 320, 240);
-        await peer.ReadyGpu(id, 1);
+        using var mailbox = MemoryMappedFile.CreateNew(null, 8192);
+        using var view = mailbox.CreateViewAccessor();
+        using var ready = new AutoResetEvent(false);
+        using var ack = new AutoResetEvent(false);
+        if (leased)
+        {
+            await peer.AttachGpuLease(mailbox, ready, ack, id);
+            view.Write(0, 1L); view.Write(8, 7UL); view.Write(16, 1L); view.Write(24, 0);
+            Thread.MemoryBarrier(); view.Write(0, 2L); ready.Set();
+        }
+        else await peer.ReadyGpu(id, 1);
         Assert.AreEqual("GpuShared", (await ws.Json("transport")).GetProperty("transportKind").GetString());
         var packet = await ws.Binary();
         Assert.AreEqual(3, packet[2]);
         Assert.AreEqual(1, packet[3] & 1);
+        if (leased) { Assert.IsTrue(ack.WaitOne(1000)); Assert.AreEqual(1L, view.ReadInt64(32)); }
         await ws.Close();
     }
 

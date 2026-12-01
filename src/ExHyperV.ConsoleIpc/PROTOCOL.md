@@ -52,7 +52,7 @@ In the tables, unmarked integers are i32. A flag is one byte, 0 or 1. A GUID is 
 | 5 | AllowsFallback | target, targetBackend:text | allowed:flag |
 | 6 | SnapshotChanged | vm:guid, subject:nullable text | push |
 
-HelloAck is 0x8001. Generate a nonempty service instance ID at process startup. Feature bit 0 is the required CPU ring, bit 1 is keyed-mutex NT texture delivery, and bits 2 through 63 are reserved for future extension capabilities. Select a subset of the offered bits. Session and control connections must agree on the service instance. Keep the verified control connection open for concurrent queries and invalidations. ExHyperV is a read-only consumer and never triggers host activation, host maintenance, or guest component deployment over IPC; the extension's background Windows service should run automatically so status and activation state are always queryable, while heavy capture or device kernel components may start on demand after authorization.
+HelloAck is 0x8001. Generate a nonempty service instance ID at process startup. Feature bit 0 is the required CPU ring, bit 1 is keyed-mutex NT texture delivery, bit 2 selects per-VM device operations on a control connection, bit 3 selects independent display settings and source transport policy, bit 4 selects desktop local video files, bit 5 selects desktop USB inventory details, bit 6 selects the physical host USB inventory on desktop control connections, bit 7 selects USB recovery, bits 8–13 select the direct delivery modes below, and bits 14–63 are reserved. Select a subset of the offered bits. Session and control connections must agree on the service instance. Keep the verified control connection open for concurrent queries and invalidations. ExHyperV reads extension status and can request the explicitly negotiated device operations. Activation, host maintenance and VM component deployment belong to the extension installer and management tools. The extension's background Windows service should run automatically so status and activation state are always queryable, while the management application owns driver start and stop. Opening a session never starts a stopped driver.
 
 A Desktop control Hello with request ID 1 and both transports offered has these 53 bytes.
 
@@ -71,7 +71,101 @@ An empty VM GUID requests host-only status. Permit fallback only after confirmin
 
 ## Dedicated session
 
+When the dedicated Hello selects optional feature bit 8, CPU delivery uses
+`94 CpuDirectAttach` in place of `64 CpuRingAttach` and `65 CpuFrameReady`.
+Its payload is `transferId:u64, readOnlySection:u64, frameReadyEvent:u64,
+epoch:u64, sectionBytes:i32, slots:i32, slotBytes:i32`. Both handles belong
+to the verified consumer process. The section grants map-read and the
+auto-reset event grants synchronization only. Send one TransferAck for the
+attachment. A negotiated direct CPU source sends no FrameConsumedAck or
+per-frame pipe message. Earlier peers retain the v1 acknowledged delivery.
+
+The data producer publishes complete frames using the existing CPU slot
+layout and commit protocol. It signals the event after publishing, including
+the initial frame. Signals may coalesce. The consumer selects the newest
+committed sequence in this epoch and verifies the commit again after the
+copy. Slots may be reused without waiting for a reader. Each subscription
+has its own event and revocable resources. Resize or reconfiguration replaces
+the attachment with a higher epoch. The producer stops writing to retired
+resources before acknowledging a revocation. Only negotiate bit 8 when
+the data producer supports direct publication and independent withdrawal.
+
+Optional dedicated Hello bits 9 (keyboard and pointer) and 10 (microphone)
+select independently revocable uploads. Message 95 DirectUploadAttach has
+`transferId:u64, section:u64, dataReadyEvent:u64, feature:u64,
+generation:u64, sectionBytes:i32, slots:i32, slotBytes:i32`. Each mapping
+is new, zeroed, confined to one VM, direction, consumer and effective grant.
+Transfer map-write and event-modify-state rights. The consumer acknowledges
+the attachment once. A selected upload has no per-packet pipe fallback.
+
+The 64-byte header starts with consumed and published signed 64-bit counts
+at offsets 0 and 8. Each aligned slot starts with a one-based sequence (i64),
+v1 message kind (u16), zero (u16), body length (i32), and its v1 payload.
+Counts are initially zero. Use slot `(sequence - 1) % slots`. The consumer
+publishes complete records with a release store to published, then signals
+the event. The receiving endpoint copies and validates untrusted records
+before dispatch, tracks consumption and grant ownership privately, then
+publishes consumed. It must independently enforce VM scope, role, generation,
+message type and sequence even if the writer changes any byte in the mapping.
+Revoke the receiver before reassigning a device or acknowledging withdrawal.
+There are 1–256 slots, stride is 8-byte aligned and 256 bytes to 1 MiB,
+and a mapping is at most 16 MiB. Keyboard stride must fit a full 1024-key
+batch (at least 4136 bytes). A microphone call spanning slots commits only
+if the full group fits. A full keyboard queue terminates the session so that
+the owner releases held keys. A full microphone queue returns backpressure.
+
 Open another instance of the same registered pipe and authenticate again. Hello uses dedicatedSession=1. Each open connection owns a separate stream of requests, events and resource IDs. Successful responses have empty bodies unless a layout is given.
+
+Dedicated feature bit 11 enables direct speaker delivery. After AudioAvailability
+announces output readiness, message 96 SpeakerRingAttach transfers the same fields as
+CpuDirectAttach. Each consumer receives a new read-only section and a wait-only event.
+Its 64-byte header starts with published:i64 and stopped:i64. For sequence s starting
+at 1, slot (s-1) modulo slots starts with commit:i64, rate:i32, channels:i32,
+format:i32, length:i32 and timestampTicks:i64, followed by PCM bytes. A producer
+writes commit=2s-1, fills the slot, then publishes commit=2s and published=s with
+release barriers and signals the event. Consumers read all stable records in order,
+discard torn records and end that audio subscription on overrun or stopped=1. Revoke
+sets stopped and signals before releasing the producer. Each attachment receives
+one TransferAck. Selecting bit 11 excludes AudioOutput messages on the session pipe.
+Accept 2–256 slots, 8-byte-aligned strides between 256 bytes and 1 MiB, and a total
+section size of exactly 64 + slots × stride, up to 16 MiB.
+
+Dedicated feature bit 12 with bit 1 enables direct GPU ready notifications.
+Attach textures with message 67 as usual. After the texture slots are
+acknowledged, use message 97 GpuSignalStreamAttach with
+`transferId:u64, readHandle:u64, deliveryId:u64, epoch:u64`. Duplicate
+a non-inheritable read-only byte-stream handle into the verified consumer process.
+It must support overlapped reads and belong to this delivery and epoch alone.
+Each fixed-size record is `slot:i32, sequence:i64,
+readKey:u64, returnKey:u64`. TransferAck acknowledges the handle once.
+Frame-ready messages on the control pipe are excluded. A closed or broken
+stream causes only its renderer to follow its existing transport fallback.
+Texture reads still use the per-slot keyed mutex. Never recycle a texture
+while its consuming GPU can still read it.
+    
+Feature bit 13 selects plain NT textures with a per-delivery completion mailbox.
+It can be selected independently of bit 1, including on the control connection
+to report GPU availability. All textures transferred with 67 for this path have
+BGRA8 format, one mip, slice and sample, SHARED_NTHANDLE and SHARED flags,
+and read-only consumer handles. After TransferAck for each surface, send 98
+GpuLeaseAttach with transferId:u64, section:u64, readyEvent:u64,
+completionEvent:u64, deliveryId:u64, epoch:u64. Duplicate an 8192-byte
+read/write section, a wait-only auto-reset event and a set-only event into
+the verified peer. Acknowledge the attachment once using 72.
+
+Offsets 0, 8, 16, 24, 28 and 32 store commit:i64, epoch:u64, sequence:i64,
+slot:u32, stopped:u32 and lastCompleted:i64. A producer waits for its GPU
+before publishing, writes commit=2*sequence-1, then the metadata, then commits
+2*sequence with release ordering and sets readyEvent. A consumer checks both
+commit reads and its epoch, and acknowledges only the acquired sequence after
+all GPU reads complete or after discarding a frame before any read. It writes
+lastCompleted and signals completionEvent. The producer permits one outstanding
+read per delivery and verifies its own outstanding sequence. Each delivery
+has independent textures and synchronization. Stopping a delivery retires
+the pool, publishes stopped=1 and wakes its consumer. Never reuse its textures
+for another grant. Setup failure can send 99 GpuDeliveryUnavailable with
+deliveryId:u64. It affects only that delivery and permits a 69 request under
+the configured fallback policy. Mode 98 excludes per-frame pipe notifications.
 
 | ID | Operation | Body or result |
 | --- | --- | --- |
@@ -81,6 +175,7 @@ Open another instance of the same registered pipe and authenticate again. Hello 
 | 19, 20 | SessionConnected, SessionLoginCompleted | Empty pushes. |
 | 21 | SessionDisconnected | code:u32, reason:text. Terminal push. |
 | 22 | ControlChanged | Control state push. Increase generation at every control handoff. |
+| 91 | SetResolution (dedicated session, feature bit 3) | Same fields and reply as SetMode. Use only the selected dimensions, retain the current refresh rate if supported, otherwise choose the closest supported rate with ties going to the lower rate. |
 | 23 | SetMode | generation:u64, id:text. Result is accepted:flag, hasMode:flag, followed by one mode when present. |
 | 24 | CursorShape | present:flag, then width, height, hotX, hotY and exactly width × height × 4 BGRA bytes if present. Maximum 512 per dimension. |
 | 25 | CursorState | x, y, visible:flag, composited:flag, coordinateSpace (1 desktop pixels), shapeVersion:u64. |
@@ -114,7 +209,7 @@ The trusted sender uses DuplicateHandle on the process fixed to the verified pip
 | 70, 71 | OpenDelivery, CloseDelivery | deliveryId:u64, client notifications scoped to this session. |
 | 72 | TransferAck | transferId:u64, client notification. |
 
-The CPU stream serves legacy frame consumers of the same authorized session. The service supplies complete snapshots for CPU subscribers and starts a new CPU ring epoch with a full frame on downgrade. OpenDelivery allocates a separate bounded GPU pool for that delivery. CloseDelivery releases its GPU subscription. A CPU downgrade continues on the session CPU stream even if the renderer subsequently closes the GPU subscription. Other GPU deliveries and sessions continue independently. Fence transport is reserved for future negotiation.
+The CPU stream serves legacy frame consumers of the same authorized session. The service supplies complete snapshots for CPU subscribers and starts a new CPU ring epoch with a full frame on downgrade. OpenDelivery allocates a separate bounded GPU pool for that delivery. CloseDelivery releases its GPU subscription. A CPU downgrade continues on the session CPU stream even if the renderer subsequently closes the GPU subscription. Other GPU deliveries and sessions continue independently. Bit 13 also supports per-delivery completion on plain NT textures.
 
 ### CPU ring
 
@@ -144,3 +239,33 @@ Stop writing any resource accessible to a revoked principal before confirming re
 | 0xEC000003 ViewDenied | Authentication failed or view authority was withdrawn. |
 
 Only an independently authorized fallback may follow unavailability or incompatibility. ViewDenied ends the subscription.
+
+### Optional per-VM device operations
+
+On a separate control connection, Hello bit 2 negotiates messages 80 through 87 below. Messages 88 through 90 also require bit 3 on that connection. Older peers can select bit 0 alone. Each request carries the same Target as InspectSnapshot. The VM must be nonempty. Queries take no additional fields. A change takes one previously returned opaque selection ID (64 ASCII hexadecimal characters). Do not accept a path, device address, arbitrary command, installation action or activation action. The service checks the authenticated subject, VM, applicable entitlement and current resource ownership on every operation.
+
+| ID | Request |
+| --- | --- |
+| 80 | List video input sources |
+| 81 | Start the selected video input |
+| 82 | Stop the selected active video input |
+| 83 | List eligible or assigned USB devices |
+| 84 | Assign the selected USB device to this VM |
+| 85 | Return the selected device owned by this VM |
+| 86 | Query the target VM's supported display modes and the applied mode |
+| 87 | Apply one mode from the target's current list and read back the result |
+| 88 | Read per-VM source transport choices (Auto, Cpu, Gpu). Active marks the configured policy. |
+| 89 | Apply one source transport choice and read it back. Forced GPU disallows CPU capture fallback. |
+| 90 | Apply only the selected mode’s refresh rate at the VM’s current resolution. Reject unsupported combinations. |
+
+The external service owns persistence of the per-VM source transport preference (`Auto`, `Cpu`, or `Gpu`, defaulting to `Auto` when unset). Clients use operations 88 and 89 to read and change the preference without accessing the extension's private storage format. The selected option alone does not establish which source path is delivering frames.
+
+All replies in this group contain canChange:flag, count:i32 (0–256), then count entries (id:text, label:text, active:flag). Labels contain 1–160 printable characters. An active entry represents an input already running or a device assigned to the target. A mutation returns the updated list. Treat a lost reply as an uncertain outcome and query again. The authenticated service remains the authority. The three-second Hello deadline is unchanged. Device operations run independently from video session and snapshot connections.
+
+On desktop control connections with Hello bits 2 and 5 negotiated, operation 83 appends the following read-only display fields after each entry's active flag, in order. They are the USB VID:PID pair (text, four hex digits per ID), USB class (i32, -1 if unknown), hub and port numbers (two i32, 0 if unknown), host disk model (text, up to 120 printable characters), capacity in bytes (i64, 0 if unknown), and mounted drive letters (text, up to 26 uppercase ASCII letters). Missing text is empty. Without bit 6 the list is limited to devices published for this VM. With bit 6, the desktop device list includes unavailable physical devices and hubs. Composite functions are grouped under their physical device. Each entry in reply 83 ends with an i32 availability value after any bit-5 fields: 0 available, 1 attached here, 2 owned by another VM, 3 hub, 4 missing physical interface, 5 restricted, 6 no read-only support, 7 unsupported, 8 disconnected, 9 busy, 10 recovery required, 11 unknown, 12 access denied, 13 system disk, 14 in use by a running VM. Unknown values disable selection. Mutations with bit 6 still require VM control and are revalidated against current device state. Assigning an unpublished device requires a verified elevated local administrator. Other clients retain the published device policy. Earlier clients and services retain the original entry layout. Operations 84 and 85 continue to select a device exclusively by its opaque ID.
+
+Desktop clients that negotiate Hello bits 2 and 4 can also issue 92 (start local video). The target is followed by the display basename (text) and an already-open synchronous, seekable, read-only disk file handle (u64) belonging to that authenticated desktop process. The caller keeps the file open until the reply. The service validates the target's camera entitlement and control permission and duplicates the read capability from the verified peer. It never reopens a path provided by the caller. Playback loops until operation 82, revocation or shutdown. The response is the same device list as operation 81. A legacy service still supports the published-source list without bit 4.
+
+For display modes, the label is WIDTHxHEIGHT@HZ in ASCII decimal and the active flag identifies the mode read from the VM. Clients group these pairs by resolution. A change requires control permission and must return the applied mode. Operations 86 and 87 may return Incompatible on older services.
+
+Desktop control connections negotiating bits 2, 6 and 7 can request recovery of a USB device previously assigned to the target VM. Inventory value 15 means the device has an unfinished assignment to this VM and the user can request its return to the host. Clients without bit 7 receive value 10 instead. Operation 93 uses the same target and opaque selection as USB return. The service rechecks authorization, device identity, assignment and ownership before acting. Completion requires a confirmed return. After a failure or lost reply, query inventory again before retrying.

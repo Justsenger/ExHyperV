@@ -5,6 +5,8 @@ namespace ExHyperV.ConsoleIpc;
 internal sealed record IpcAccess(ConsoleExtensionSnapshot Snapshot, IReadOnlyList<ConsoleDisplayMode> Modes,
     string? Guest, string? Domain, ulong SupportedMask, ulong GrantedMask, string Subject, Guid Instance, CancellationToken Revoked)
 {
+    internal Task? ControlCompletion { get; init; }
+
     internal static IpcAccess Offline(string diagnostic = "EXT-001", ConsoleExtensionStateCode host = ConsoleExtensionStateCode.Unreachable)
     {
         var unknown = new ConsoleExtensionStage(1);
@@ -18,6 +20,8 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
     private sealed class Entry
     {
         internal IpcAccess Current = IpcAccess.Offline();
+        internal ConsoleControlState? SnapshotControl;
+        internal object? ControlOwner;
         internal long Expires;
         internal long LastUsed;
         internal Task? Refresh;
@@ -86,6 +90,8 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             entry.Grant.Dispose();
             entry.Grant = new();
             entry.Current = IpcAccess.Offline();
+            entry.SnapshotControl = null;
+            entry.ControlOwner = null;
             entry.Expires = 0;
             entry.Revision++;
         }
@@ -93,13 +99,43 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
 
     internal IpcAccess Inspect(Guid vm, string subject, bool wait = false, bool fresh = false)
     {
-        Task refresh;
-        Entry entry;
+        var (entry, refresh) = BeginInspection(vm, subject, fresh);
+        if (entry == null) return IpcAccess.Offline();
+        if (wait) refresh?.Wait(TimeSpan.FromSeconds(2));
+        lock (gate) return Environment.TickCount64 - entry.Expires <= 2000 ? entry.Current : IpcAccess.Offline();
+    }
+
+    // A connecting console needs the reply, while a settings page can paint the cached state.
+    internal async Task<IpcAccess> InspectForConnectionAsync(Guid vm, string subject, CancellationToken token, bool fresh = false)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            while (true)
+            {
+                deadline.Token.ThrowIfCancellationRequested();
+                var (entry, refresh) = BeginInspection(vm, subject, fresh);
+                fresh = false;
+                if (entry == null) return IpcAccess.Offline();
+                if (refresh != null) await refresh.WaitAsync(deadline.Token).ConfigureAwait(false);
+                lock (gate)
+                {
+                    // Invalidation can race the reply. Join the next query under the same deadline.
+                    if (entry.Expires > Environment.TickCount64) return entry.Current;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return IpcAccess.Offline(); }
+    }
+
+    private (Entry? Entry, Task? Refresh) BeginInspection(Guid vm, string subject, bool fresh)
+    {
         lock (gate)
         {
-            if (lifetime.IsCancellationRequested) return IpcAccess.Offline();
+            if (lifetime.IsCancellationRequested) return (null, null);
             if (role == 1) retry ??= new Timer(_ => RetryOffline(), null, 2000, 2000);
-            if (!entries.TryGetValue((vm, subject), out entry!))
+            if (!entries.TryGetValue((vm, subject), out var entry))
             {
                 if (entries.Count >= 512)
                 {
@@ -112,12 +148,10 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
                 entries.Add((vm, subject), entry = new());
             }
             entry.LastUsed = Environment.TickCount64;
-            if (!fresh && entry.LastUsed < entry.Expires) return entry.Current;
+            if (!fresh && entry.LastUsed < entry.Expires) return (entry, null);
             long revision = entry.Revision;
-            refresh = entry.Refresh ??= Task.Run(() => Refresh(vm, subject, entry, revision));
+            return (entry, entry.Refresh ??= Task.Run(() => Refresh(vm, subject, entry, revision)));
         }
-        if (wait) refresh.Wait(TimeSpan.FromSeconds(2));
-        lock (gate) return Environment.TickCount64 - entry.Expires <= 2000 ? entry.Current : IpcAccess.Offline();
     }
 
     private void RetryOffline()
@@ -147,7 +181,7 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             ulong version = r.ReadUInt64();
             ConsoleExtensionStage host = new(r.ReadInt32()), authorization = new(r.ReadInt32()), guest = new(r.ReadInt32()), transport = new(r.ReadInt32());
             var kind = (ConsoleTransportKind)r.ReadInt32();
-            if (kind == ConsoleTransportKind.GpuShared && (pipe.Features & 2ul) == 0) throw new IpcFailure(IpcFailure.Incompatible);
+            if (kind == ConsoleTransportKind.GpuShared && (pipe.Features & (2ul | ConsoleIpcWire.DirectGpuLease)) == 0) throw new IpcFailure(IpcFailure.Incompatible);
             ulong epoch = r.ReadUInt64();
             ulong supportedMask = r.ReadUInt64();
             ulong grantedMask = r.ReadUInt64();
@@ -156,7 +190,9 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             var state = ReadControl(r);
             var modes = ReadModes(r);
             string? session = r.Text(), domain = r.Text(), reason = r.SafeReason(), diagnostic = r.Diagnostic();
-            if (state.CanView && granted.HasFlag(ConsoleCapabilities.DisplayResize))
+            // A populated list belongs to this exact snapshot. Older providers may supply
+            // it only on GetModes, which takes the snapshot version explicitly.
+            if (modes.Length == 0 && state.CanView && granted.HasFlag(ConsoleCapabilities.DisplayResize))
             {
                 using var list = await pipe.Call(IpcMessage.GetModes, 0, w =>
                 {
@@ -166,7 +202,8 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
                 modes = ReadModes(list);
             }
             access = new(new(version, host, authorization, guest, transport, kind, epoch, supported, granted, state, [], reason, diagnostic),
-                modes, session, domain, supportedMask, grantedMask, subject, pipe.Instance, default);
+                modes, session, domain, supportedMask, grantedMask, subject, pipe.Instance, default)
+                { ControlCompletion = pipe.Completion };
         }
         catch (UnauthorizedAccessException e) { access = IpcAccess.Offline(e.Message == "EXT-TRUST-01" ? e.Message : "EXT-TRUST-02", ConsoleExtensionStateCode.AccessDenied); }
         catch (IpcFailure e) when (e.Code == IpcFailure.Incompatible) { access = IpcAccess.Offline("EXT-IPC-02", ConsoleExtensionStateCode.Incompatible); }
@@ -179,20 +216,24 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             if (entry.Revision != revision || lifetime.IsCancellationRequested) return;
             var prev = entry.Current.Snapshot;
             var next = access.Snapshot;
+            var priorControl = entry.SnapshotControl ?? prev.Control;
             changed = access.Instance != entry.Current.Instance || next.Version != prev.Version ||
                 next.Host.RawCode != prev.Host.RawCode || next.Authorization.RawCode != prev.Authorization.RawCode ||
                 next.Guest.RawCode != prev.Guest.RawCode || next.Transport.RawCode != prev.Transport.RawCode ||
                 next.TransportKind != prev.TransportKind || next.SurfaceEpoch != prev.SurfaceEpoch ||
                 access.SupportedMask != entry.Current.SupportedMask || access.GrantedMask != entry.Current.GrantedMask ||
-                next.Control.CanView != prev.Control.CanView || next.Control.HasControl != prev.Control.HasControl ||
-                next.Control.Generation != prev.Control.Generation || next.Reason != prev.Reason || next.DiagnosticId != prev.DiagnosticId;
+                next.Control.CanView != priorControl.CanView || next.Control.HasControl != priorControl.HasControl ||
+                next.Control.Generation != priorControl.Generation || next.Reason != prev.Reason || next.DiagnosticId != prev.DiagnosticId;
+            entry.SnapshotControl = next.Control;
             if (changed)
             {
+                entry.ControlOwner = null;
                 entry.Grant.Cancel();
                 entry.Grant.Dispose();
                 entry.Grant = new();
             }
-            entry.Current = access with { Revoked = entry.Grant.Token };
+            entry.Current = access with { Revoked = entry.Grant.Token,
+                Snapshot = entry.ControlOwner == null ? next : WithControl(next, prev.Control) };
             entry.Expires = Environment.TickCount64 + 1000;
         }
         if (changed) SnapshotChanged?.Invoke(vm);
@@ -232,6 +273,7 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             status.Host.Code != ConsoleExtensionStateCode.Ready || status.Authorization.Code != ConsoleExtensionStateCode.Ready ||
             status.Guest.Code != ConsoleExtensionStateCode.Ready || !(status.Supported & status.Granted).HasFlag(ConsoleCapabilities.Video))
             throw new UnauthorizedAccessException();
+        object owner = new();
         return new(discovery, role, options, access, next =>
         {
             if (role != 1) return;
@@ -239,13 +281,18 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             {
                 if (!entries.TryGetValue((options.VmId, access.Subject), out var entry) ||
                     entry.Current.Instance != access.Instance || entry.Grant.Token != access.Revoked) return;
-                var s = entry.Current.Snapshot;
-                entry.Current = entry.Current with { Snapshot = new(s.Version, s.Host, s.Authorization, s.Guest, s.Transport,
-                    s.TransportKind, s.SurfaceEpoch, s.Supported, s.Granted, next, s.AvailableActions, s.Reason, s.DiagnosticId) };
+                if (next == null && entry.ControlOwner != owner) return;
+                entry.ControlOwner = next == null ? null : owner;
+                entry.Current = entry.Current with { Snapshot = WithControl(entry.Current.Snapshot,
+                    next ?? entry.SnapshotControl ?? entry.Current.Snapshot.Control) };
             }
             SnapshotChanged?.Invoke(options.VmId);
         });
     }
+
+    private static ConsoleExtensionSnapshot WithControl(ConsoleExtensionSnapshot s, ConsoleControlState control) =>
+        new(s.Version, s.Host, s.Authorization, s.Guest, s.Transport, s.TransportKind, s.SurfaceEpoch,
+            s.Supported, s.Granted, control, s.AvailableActions, s.Reason, s.DiagnosticId);
 
     public void Dispose()
     {

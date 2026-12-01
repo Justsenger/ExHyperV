@@ -9,6 +9,7 @@ internal interface IConsoleHostExtensionConnector
     string BackendId { get; }
     event Action<Guid>? SnapshotChanged;
     ConsoleExtensionSnapshot Inspect(Guid vmId);
+    Task<ConsoleExtensionSnapshot> InspectForConnectionAsync(Guid vmId, CancellationToken token) => Task.FromResult(Inspect(vmId));
     IReadOnlyList<ConsoleDisplayMode> GetModes(Guid vmId);
     IConsoleConnection Connect(ConsoleConnectionOptions options);
     // Simple connectors construct an unstarted connection immediately. A connector with an
@@ -57,6 +58,16 @@ internal sealed class ConsoleExtensionCatalog
 
     internal static string? Diagnostic(string? id) => id is { Length: > 0 and <= 32 }
         && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? id : null;
+
+    internal async Task<ConsoleExtensionSnapshot> InspectForConnectionAsync(Guid vmId, CancellationToken token)
+    {
+        var provider = connector;
+        if (provider == null) return Offline(ConsoleExtensionStateCode.Unreachable);
+        try { return await provider.InspectForConnectionAsync(vmId, token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (UnauthorizedAccessException) { return Offline(ConsoleExtensionStateCode.AccessDenied); }
+        catch (Exception) { return Offline(ConsoleExtensionStateCode.Unreachable); }
+    }
 
     internal static bool Ready(ConsoleExtensionSnapshot s) => s.Control.CanView &&
         (s.Granted & s.Supported).HasFlag(ConsoleCapabilities.Video) &&

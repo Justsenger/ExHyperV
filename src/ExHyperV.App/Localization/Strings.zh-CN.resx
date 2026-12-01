@@ -2969,7 +2969,7 @@
     <value>未绑定</value>
   </data>
   <data name="Vtpm_CurrentHostLabel" xml:space="preserve">
-    <value>当前宿主 ({0})</value>
+    <value>{0}（当前宿主）</value>
   </data>
   <data name="Vtpm_NotGenerated" xml:space="preserve">
     <value>未生成</value>
@@ -4447,7 +4447,11 @@
   <data name="Console_Stopped" xml:space="preserve"><value>虚拟机未运行</value></data>
   <data name="Console_Disabled" xml:space="preserve"><value>控制台已被禁用</value></data>
   <data name="Console_DisabledHint" xml:space="preserve"><value>可在虚拟机高级设置中重新开启</value></data>
+  <data name="Console_EnhancedTimeout" xml:space="preserve"><value>增强会话在 3 秒内未能连接。可以重试或切换到基础会话。</value></data>
+  <data name="Console_EnhancedEnded" xml:space="preserve"><value>增强会话已连接，随后连接中断。可以重试或切换到基础会话。</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>正在连接...</value></data>
+  <data name="Console_ExternalUnavailable" xml:space="preserve"><value>极致会话暂时不可用。</value></data>
+  <data name="Console_ExternalViewDenied" xml:space="preserve"><value>当前账户没有观看此虚拟机的权限。</value></data>
   <data name="Console_Disconnected" xml:space="preserve"><value>连接已断开</value></data>
   <data name="Console_StartConnect" xml:space="preserve"><value>启动并连接</value></data>
   <data name="Console_Reconnect" xml:space="preserve"><value>重新连接</value></data>
@@ -4567,18 +4571,20 @@
   <data name="Console_TabEnhanced" xml:space="preserve"><value>增强会话</value></data>
   <data name="Console_MicMute" xml:space="preserve"><value>关闭麦克风输入</value></data>
   <data name="Console_MicUnmute" xml:space="preserve"><value>开启麦克风输入</value></data>
-  <data name="Console_MicEnhancedOnly" xml:space="preserve"><value>仅增强会话支持麦克风输入</value></data>
+  <data name="Console_AudioSessionUnavailable" xml:space="preserve"><value>当前会话无法播放虚拟机声音</value></data>
+  <data name="Console_MicSessionUnavailable" xml:space="preserve"><value>当前会话无法使用宿主麦克风</value></data>
+  <data name="Console_PlaybackSaveFailed" xml:space="preserve"><value>未能保存此虚拟机的声音偏好</value></data>
   <data name="Console_MicDisabledInSettings" xml:space="preserve"><value>已在「高级 / 控制台」中关闭该虚拟机的麦克风输入</value></data>
   <data name="Console_MicWaitingGuest" xml:space="preserve"><value>等待连接或来宾音频输入通道就绪</value></data>
   <data name="Console_MicUnavailable" xml:space="preserve"><value>未检测到可用的本机麦克风设备</value></data>
   <data name="Console_MicFailed" xml:space="preserve"><value>无法开启本机麦克风录音</value></data>
   <data name="Console_AudioDisabledInSettings" xml:space="preserve"><value>已在「高级 / 控制台」中关闭该虚拟机的声音输出</value></data>
   <data name="Settings_Extensions" xml:space="preserve"><value>扩展</value></data>
-  <data name="Settings_SuperSession" xml:space="preserve"><value>超强会话</value></data>
+  <data name="Settings_SuperSession" xml:space="preserve"><value>极致会话</value></data>
   <data name="Extension_Host" xml:space="preserve"><value>宿主组件</value></data>
   <data name="Extension_Authorization" xml:space="preserve"><value>授权状态</value></data>
   <data name="Extension_Guest" xml:space="preserve"><value>虚拟机组件</value></data>
-  <data name="Extension_Session" xml:space="preserve"><value>当前会话</value></data>
+  <data name="Extension_Session" xml:space="preserve"><value>传输组件</value></data>
   <data name="Extension_Path" xml:space="preserve"><value>传输通道</value></data>
   <data name="Extension_Diagnostic" xml:space="preserve"><value>诊断编号</value></data>
   <data name="Extension_Offline" xml:space="preserve"><value>未接入</value></data>
@@ -4590,7 +4596,7 @@
   <data name="Extension_Ready" xml:space="preserve"><value>就绪</value></data>
   <data name="Extension_Unknown" xml:space="preserve"><value>未知（{0}）</value></data>
   <data name="Settings_ShowExtensionEntries" xml:space="preserve"><value>显示扩展功能入口</value></data>
-  <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>在控制台与设置等界面中显示超强会话等扩展功能入口，关闭后将隐藏对应入口，可随时再次开启</value></data>
+  <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>在控制台与设置等界面中显示极致会话等扩展功能入口，关闭后将隐藏对应入口，可随时再次开启</value></data>
   <data name="Console_ViewOnly" xml:space="preserve"><value>仅观看</value></data>
   <data name="Console_DisplayMode" xml:space="preserve"><value>{0} × {1} / {2:0.##} Hz</value></data>
   <data name="Console_Fps" xml:space="preserve"><value>FPS</value></data>
@@ -4877,4 +4883,84 @@
   <data name="Wizard_Retry" xml:space="preserve"><value>重新尝试</value></data>
   <data name="Wizard_ExampleEdition" xml:space="preserve"><value>Windows 11 专业版</value></data>
   <data name="Wizard_CheckPartial" xml:space="preserve"><value>请先核对虚拟机列表和保留的文件，再创建其他虚拟机。</value></data>
+  <data name="DevicePage_Refresh" xml:space="preserve"><value>刷新</value></data>
+  <data name="DevicePage_Camera" xml:space="preserve"><value>摄像头</value></data>
+  <data name="DevicePage_NoCamera" xml:space="preserve"><value>此虚拟机没有可用视频源</value></data>
+  <data name="DevicePage_NoUsb" xml:space="preserve"><value>此虚拟机没有可分配或归还的 USB 设备</value></data>
+  <data name="DevicePage_CameraStop" xml:space="preserve"><value>停止</value></data>
+  <data name="DevicePage_CameraStart" xml:space="preserve"><value>开始</value></data>
+  <data name="DevicePage_UsbAssign" xml:space="preserve"><value>分配</value></data>
+  <data name="DevicePage_UsbReturn" xml:space="preserve"><value>归还</value></data>
+  <data name="DevicePage_Denied" xml:space="preserve"><value>此虚拟机的设备操作未获授权</value></data>
+  <data name="DevicePage_Unavailable" xml:space="preserve"><value>暂时无法确认设备状态</value></data>
+  <data name="Extreme_Display" xml:space="preserve"><value>视频输出</value></data>
+  <data name="Extreme_Audio" xml:space="preserve"><value>双向音频</value></data>
+  <data name="Extreme_Input" xml:space="preserve"><value>交互控制</value></data>
+  <data name="DevicePage_Usb" xml:space="preserve"><value>USB</value></data>
+  <data name="Extreme_View" xml:space="preserve"><value>观看权限</value></data>
+  <data name="Extreme_Path" xml:space="preserve"><value>画面传输路径</value></data>
+  <data name="Extreme_Playback" xml:space="preserve"><value>声音输出权限</value></data>
+  <data name="Extreme_Mic" xml:space="preserve"><value>麦克风输入权限</value></data>
+  <data name="Extreme_Control" xml:space="preserve"><value>键鼠控制权限</value></data>
+  <data name="Extreme_Owner" xml:space="preserve"><value>当前控制权</value></data>
+  <data name="Extreme_Yes" xml:space="preserve"><value>已获准</value></data>
+  <data name="Extreme_No" xml:space="preserve"><value>未获准</value></data>
+  <data name="Extreme_Held" xml:space="preserve"><value>已持有</value></data>
+  <data name="Extreme_NotHeld" xml:space="preserve"><value>未持有</value></data>
+  <data name="Extreme_Pending" xml:space="preserve"><value>尚未确定</value></data>
+  <data name="Extreme_Gpu" xml:space="preserve"><value>GPU 共享纹理</value></data>
+  <data name="Extreme_Cpu" xml:space="preserve"><value>CPU 共享内存</value></data>
+  <data name="Extreme_Status" xml:space="preserve"><value>状态</value></data>
+  <data name="Extreme_Resolution" xml:space="preserve"><value>分辨率</value></data>
+  <data name="Extreme_TransportMode" xml:space="preserve"><value>传输模式</value></data>
+  <data name="Extreme_TransportAuto" xml:space="preserve"><value>自动</value></data>
+  <data name="Extreme_TransportRejected" xml:space="preserve"><value>传输模式未能保存。</value></data>
+  <data name="Extreme_RefreshRate" xml:space="preserve"><value>刷新率</value></data>
+  <data name="Extreme_ModeRejected" xml:space="preserve"><value>虚拟机未应用所选显示模式。</value></data>
+  <data name="Extreme_PlayGuest" xml:space="preserve"><value>播放虚拟机声音</value></data>
+  <data name="Extreme_SendMic" xml:space="preserve"><value>允许使用宿主麦克风</value></data>
+  <data name="Extreme_SendInput" xml:space="preserve"><value>允许键盘和鼠标输入</value></data>
+  <data name="Extreme_NextConnection" xml:space="preserve"><value>下次连接桌面极致会话时生效。</value></data>
+  <data name="Extreme_MediaFile" xml:space="preserve"><value>视频文件</value></data>
+  <data name="Extreme_ChooseVideo" xml:space="preserve"><value>选择文件并播放…</value></data>
+  <data name="Extreme_Looping" xml:space="preserve"><value>循环视频源已启动</value></data>
+  <data name="Extreme_AvailableUsb" xml:space="preserve"><value>可分配</value></data>
+  <data name="Extreme_AttachedUsb" xml:space="preserve"><value>已分配给此虚拟机</value></data>
+  <data name="Extreme_DeviceFailed" xml:space="preserve"><value>操作失败，已重新查询设备状态。</value></data>
+  <data name="Extreme_PreparingMedia" xml:space="preserve"><value>正在准备视频…</value></data>
+  <data name="Extreme_AddUsb" xml:space="preserve"><value>添加 USB 设备</value></data>
+  <data name="Extreme_NoUsbToAdd" xml:space="preserve"><value>没有可添加的 USB 设备</value></data>
+  <data name="Extreme_UsbChangeFailed" xml:space="preserve"><value>{0}：{1}</value></data>
+  <data name="Extreme_UsbClassAudio" xml:space="preserve"><value>音频设备</value></data>
+  <data name="Extreme_UsbClassCommunications" xml:space="preserve"><value>通信设备</value></data>
+  <data name="Extreme_UsbClassHid" xml:space="preserve"><value>人体学输入设备</value></data>
+  <data name="Extreme_UsbClassImaging" xml:space="preserve"><value>图像设备</value></data>
+  <data name="Extreme_UsbClassPrinter" xml:space="preserve"><value>打印机</value></data>
+  <data name="Extreme_UsbClassStorage" xml:space="preserve"><value>大容量存储</value></data>
+  <data name="Extreme_UsbClassCardReader" xml:space="preserve"><value>智能卡读卡器</value></data>
+  <data name="Extreme_UsbClassVideo" xml:space="preserve"><value>视频设备</value></data>
+  <data name="Extreme_UsbClassComposite" xml:space="preserve"><value>复合设备</value></data>
+  <data name="Extreme_UsbVolumes" xml:space="preserve"><value>盘符</value></data>
+  <data name="Extreme_UsbPort" xml:space="preserve"><value>USB 端口</value></data>
+  <data name="Extreme_UsbLocation" xml:space="preserve"><value>集线器 {0} / 端口 {1}</value></data>
+  <data name="Extreme_UsbOffers" xml:space="preserve"><value>可添加（{0}）</value></data>
+  <data name="Extreme_UsbBlocked" xml:space="preserve"><value>不可添加（{0}）</value></data>
+  <data name="Extreme_UsbReasonAttachedHere" xml:space="preserve"><value>已添加到此虚拟机</value></data>
+  <data name="Extreme_UsbReasonOtherVm" xml:space="preserve"><value>已分配给其他虚拟机</value></data>
+  <data name="Extreme_UsbReasonHub" xml:space="preserve"><value>集线器不能整组直通</value></data>
+  <data name="Extreme_UsbReasonNoInterface" xml:space="preserve"><value>未提供独立直通接口</value></data>
+  <data name="Extreme_UsbReasonRestricted" xml:space="preserve"><value>当前账户没有此设备的分配权限</value></data>
+  <data name="Extreme_UsbReasonReadOnlyUnavailable" xml:space="preserve"><value>此设备不支持只读直通</value></data>
+  <data name="Extreme_UsbReasonUnsupported" xml:space="preserve"><value>当前驱动不支持此设备</value></data>
+  <data name="Extreme_UsbReasonMissing" xml:space="preserve"><value>设备已断开</value></data>
+  <data name="Extreme_UsbReasonBusy" xml:space="preserve"><value>宿主正在使用</value></data>
+  <data name="Extreme_UsbReasonRecovery" xml:space="preserve"><value>需要先恢复设备</value></data>
+  <data name="Extreme_UsbReasonRecoverHere" xml:space="preserve"><value>上次分配给此虚拟机，尚未归还</value></data>
+  <data name="Extreme_UsbRecover" xml:space="preserve"><value>恢复</value></data>
+  <data name="Extreme_UsbRecoverHint" xml:space="preserve"><value>结束此设备上次的直通连接，并归还宿主</value></data>
+  <data name="Extreme_UsbRecoverUnconfirmed" xml:space="preserve"><value>尚未确认设备已归还宿主，请查看列表中的最新状态。</value></data>
+  <data name="Extreme_UsbReasonUnknown" xml:space="preserve"><value>未能确认设备状态</value></data>
+  <data name="Extreme_UsbReasonServiceDenied" xml:space="preserve"><value>USB 服务拒绝访问</value></data>
+  <data name="Extreme_UsbReasonSystemDisk" xml:space="preserve"><value>宿主系统盘</value></data>
+  <data name="Extreme_UsbReasonRunningVmDisk" xml:space="preserve"><value>运行中的虚拟机正在使用此盘</value></data>
 </root>
