@@ -464,4 +464,89 @@ public sealed class VmStorageMaintenanceTests
             ModifyDriveSlotAsync(Guid.Empty, disk, "IDE", 0, 0), DeleteAttachedMediaFileAsync(Guid.Empty, disk)))
             Assert.AreEqual(ApiErrorKind.InvalidArgument, result.ErrorKind);
     }
+
+    [TestMethod]
+    public async Task PurgeDiskProtectionIgnoresMissingForeignReferencesAndProtectsExistingChains()
+    {
+        const string isolated = @"C:\Hyper-V\NewVM\NewVM.vhdx";
+        const string sharedBase = @"C:\Hyper-V\Shared\base.vhdx";
+        const string missingForeign = @"C:\ProgramData\Microsoft\Windows\Hyper-V\test_missing.avhdx";
+        const string existingChild = @"C:\Hyper-V\Other\child.avhdx";
+        const string lockedForeign = @"C:\Hyper-V\Other\locked.avhdx";
+
+        static ApiResponse<string> Identify(string path) => path switch
+        {
+            isolated => ApiResponse<string>.Ok("id-isolated"),
+            sharedBase => ApiResponse<string>.Ok("id-shared"),
+            existingChild => ApiResponse<string>.Ok("id-child"),
+            missingForeign => ApiResponse<string>.Empty(),
+            lockedForeign => ApiResponse<string>.Fail("access denied", kind: ApiErrorKind.AccessDenied),
+            _ => ApiResponse<string>.Empty()
+        };
+
+        static Task<ApiResponse<string?>> ReadParent(string path) => Task.FromResult(path switch
+        {
+            existingChild => ApiResponse<string?>.Ok(sharedBase),
+            _ => ApiResponse<string?>.Ok(null)
+        });
+
+        var planWithMissing = await VmPurgeDiskProtection.EvaluateAsync(
+            [isolated, sharedBase],
+            [missingForeign, existingChild],
+            ReadParent,
+            Identify);
+        Assert.AreEqual(0, planWithMissing.Issues.Count);
+        Assert.AreEqual(0, planWithMissing.Uncertain.Count);
+        CollectionAssert.AreEqual(new[] { isolated }, planWithMissing.Deletable.Select(x => x.Path).ToArray());
+        CollectionAssert.AreEqual(new[] { sharedBase }, planWithMissing.Shared.ToArray());
+
+        var planWithDirectMissingMatch = await VmPurgeDiskProtection.EvaluateAsync(
+            [missingForeign],
+            [missingForeign],
+            ReadParent,
+            Identify);
+        Assert.AreEqual(0, planWithDirectMissingMatch.Issues.Count);
+        Assert.AreEqual(0, planWithDirectMissingMatch.Deletable.Count);
+        CollectionAssert.AreEqual(new[] { missingForeign }, planWithDirectMissingMatch.Shared.ToArray());
+
+        var planWithLockedForeign = await VmPurgeDiskProtection.EvaluateAsync(
+            [isolated],
+            [lockedForeign],
+            ReadParent,
+            Identify);
+        Assert.AreEqual(0, planWithLockedForeign.Deletable.Count);
+        CollectionAssert.AreEqual(new[] { isolated }, planWithLockedForeign.Uncertain.ToArray());
+        Assert.AreEqual(1, planWithLockedForeign.Issues.Count);
+    }
+
+    [TestMethod]
+    public void PurgeFileSafetyDeletesNestedEmptyDirectoriesButRetainsRemainingFiles()
+    {
+        string tempRoot = Directory.CreateTempSubdirectory("ExHyperV-EmptyTree-").FullName;
+        try
+        {
+            string vmRoot = Path.Combine(tempRoot, "NewVM");
+            string subA = Path.Combine(vmRoot, "Virtual Machines");
+            string subB = Path.Combine(vmRoot, "Virtual Hard Disks");
+            Directory.CreateDirectory(subA);
+            Directory.CreateDirectory(subB);
+            var clean = VmPurgeFileSafety.DeleteEmptyDirectoryTree(vmRoot);
+            Assert.IsTrue(clean.Success);
+            Assert.AreEqual(0, clean.Data!.Count);
+            Assert.IsFalse(Directory.Exists(vmRoot));
+
+            Directory.CreateDirectory(subA);
+            Directory.CreateDirectory(subB);
+            string extra = Path.Combine(subB, "keep.txt");
+            File.WriteAllText(extra, "keep");
+            var retained = VmPurgeFileSafety.DeleteEmptyDirectoryTree(vmRoot);
+            Assert.IsTrue(retained.Success);
+            CollectionAssert.AreEqual(new[] { extra }, retained.Data!.ToArray());
+            Assert.IsTrue(File.Exists(extra));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
 }

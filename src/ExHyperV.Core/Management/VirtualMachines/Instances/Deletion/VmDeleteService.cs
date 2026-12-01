@@ -172,10 +172,11 @@ public static class VmDeleteService
             if (vmId == Guid.Empty)
                 return new(false, state, null, [], string.Format(Properties.Resources.Error_Net_VmNotFound, vmName));
 
-            // 预览不批准固定范围，执行重新读取；依赖未知只阻止磁盘删除，不阻止注销。
-            PurgeTargets targets = await CollectPurgeTargetsAsync(vmId.ToString("D"), forPurge: true);
+            // 先确保目标虚拟机处于关机态再收集配置与磁盘归属，避免运行中的工作进程占用或残留瞬态文件；
+            // 预览不批准固定范围，依赖未知只阻止磁盘删除，不阻止注销。
             var off = await EnsureOffAsync(vmName, vmId);
             if (!off.Success) return new(false, state, null, [], off.Message);
+            PurgeTargets targets = await CollectPurgeTargetsAsync(vmId.ToString("D"), forPurge: true);
             var destroy = await DestroyAsync(vmName, vmId);
             state = destroy.RegistrationState;
             if (!destroy.Success) return destroy;
@@ -262,10 +263,10 @@ public static class VmDeleteService
                 var result = VmPurgeFileSafety.DeleteEmptyDirectory(directory);
                 RecordDirectoryResult(directory, result);
             }
-            // 根目录也只能删空目录，不能依据较早的目录列表递归清理。
+            // 根目录在已证明独占时清理由 Hyper-V 留下的空子目录树（如 Virtual Machines / Virtual Hard Disks），仍拒绝删除任何残留文件或重解析点。
             if (targets.DeletesConfigDirectory && targets.ConfigDirectory != null)
             {
-                var result = VmPurgeFileSafety.DeleteEmptyDirectory(targets.ConfigDirectory);
+                var result = VmPurgeFileSafety.DeleteEmptyDirectoryTree(targets.ConfigDirectory);
                 RecordDirectoryResult(targets.ConfigDirectory, result);
             }
             retained.RemoveWhere(IsPathMissing);

@@ -34,8 +34,14 @@ internal static class VmPurgeDiskProtection
                     current = Path.GetFullPath(current);
                     protectedPaths.Add(current);
                     var identity = identify(current);
+                    if (identity.Success && !identity.HasData)
+                    {
+                        // 目标文件在磁盘上已不存在，不可能再经其元数据引用现存候选盘。
+                        complete = true;
+                        break;
+                    }
                     if (!identity.HasData)
-                        throw new IOException(identity.Success ? "引用的磁盘文件不存在。" : identity.Error);
+                        throw new IOException(identity.Error);
                     protectedIdentities.Add(identity.Data);
                     if (completed.Contains(identity.Data)) { complete = true; break; }
                     if (!chain.Add(identity.Data)) throw new IOException("磁盘父链出现循环。");

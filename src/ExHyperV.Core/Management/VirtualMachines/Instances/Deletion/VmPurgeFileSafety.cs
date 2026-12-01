@@ -111,6 +111,43 @@ internal static class VmPurgeFileSafety
         return ApiResponse.Fail("未能删除文件。", kind: ApiErrorKind.CleanupRequired);
     }
 
+    internal static ApiResponse<IReadOnlyList<string>> DeleteEmptyDirectoryTree(string path)
+    {
+        try
+        {
+            EnsureNoReparse(path);
+            var directories = new List<string>();
+            var remainingFiles = new List<string>();
+            var pending = new Stack<string>();
+            pending.Push(Path.GetFullPath(path));
+            while (pending.TryPop(out string? directory))
+            {
+                EnsureNoReparse(directory);
+                directories.Add(directory);
+                foreach (string entry in Directory.GetFileSystemEntries(directory))
+                {
+                    FileAttributes attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.Directory) != 0 && (attributes & FileAttributes.ReparsePoint) == 0)
+                        pending.Push(entry);
+                    else remainingFiles.Add(entry);
+                }
+            }
+            if (remainingFiles.Count != 0)
+                return ApiResponse<IReadOnlyList<string>>.Ok(remainingFiles);
+            foreach (string directory in directories.OrderByDescending(static dir => dir.Length))
+            {
+                EnsureNoReparse(directory);
+                if (Directory.EnumerateFileSystemEntries(directory).Any())
+                    return ApiResponse<IReadOnlyList<string>>.Ok(EnumerateRemaining(directory));
+                Directory.Delete(directory, recursive: false);
+            }
+            return ApiResponse<IReadOnlyList<string>>.Ok(Array.Empty<string>());
+        }
+        catch (DirectoryNotFoundException) { return ApiResponse<IReadOnlyList<string>>.Ok(Array.Empty<string>()); }
+        catch (FileNotFoundException) { return ApiResponse<IReadOnlyList<string>>.Ok(Array.Empty<string>()); }
+        catch (Exception error) { return ApiResponse<IReadOnlyList<string>>.Fail(error.Message, exception: error, kind: ApiErrorKind.CleanupRequired); }
+    }
+
     internal static ApiResponse<IReadOnlyList<string>> DeleteEmptyDirectory(string path)
     {
         try
