@@ -108,6 +108,24 @@ public sealed class AppStructureTests
     }
 
     [TestMethod]
+    public void HostNetworkUiCopyUsesResourcesAndValidPunctuation()
+    {
+        string root = FindAppDirectory();
+        var controls = Path.Combine(root, "UI", "Shared", "Controls");
+        var files = SourceFiles(Path.Combine(root, "UI", "Pages", "Host"), "*.cs")
+            .Concat(new[] { "VmMiniSparkline.cs", "VmUsageChart.cs", "TransferTrace.cs" }.Select(f => Path.Combine(controls, f)));
+        foreach (var file in files)
+        {
+            var syntax = CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetCompilationUnitRoot();
+            foreach (var token in syntax.DescendantTokens().Where(t => t.Parent is InterpolatedStringTextSyntax || t.Parent is LiteralExpressionSyntax && t.Value is string))
+            {
+                Assert.IsFalse(token.ValueText.Any(ch => ch is >= '\u3400' and <= '\u9fff'), $"{file}: {token.Text}");
+                Assert.IsTrue(token.ValueText.IndexOfAny(['；', ';', '·']) < 0, $"{file}: {token.Text}");
+            }
+        }
+    }
+
+    [TestMethod]
     public void ChineseUiCopyComesFromResources()
     {
         string root = FindAppDirectory();

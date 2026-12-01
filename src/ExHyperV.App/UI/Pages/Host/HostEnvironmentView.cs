@@ -180,8 +180,7 @@ internal sealed partial class HostEnvironmentView : UserControl
             Text = title,
             FontSize = 13.5,
             FontWeight = FontWeights.SemiBold,
-            Foreground = ThemeHelper.TryResourceBrush(ActualTheme, "TextFillColorPrimaryBrush",
-                ActualTheme == ElementTheme.Light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White),
+            Foreground = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewPrimaryBrush"),
             Margin = new Thickness(2, 0, 0, 2)
         });
         foreach (var card in cards)
@@ -203,7 +202,7 @@ internal sealed partial class HostEnvironmentView : UserControl
                 FontFamily = AppFonts.SegoeFluent,
                 FontSize = 20,
                 Foreground = state == RowState.Unknown
-                    ? ThemeHelper.TryResourceBrush(ActualTheme, "TextFillColorSecondaryBrush", Colors.Gray)
+                    ? ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush")
                     : new SolidColorBrush(state == RowState.Ok ? okColor : failColor),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -217,8 +216,7 @@ internal sealed partial class HostEnvironmentView : UserControl
             FontSize = 13.5,
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeHelper.TryResourceBrush(ActualTheme, "TextFillColorPrimaryBrush",
-                light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White)
+            Foreground = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewPrimaryBrush")
         });
         var infoButton = new SettingInfoButton(label, infoText);
         Grid.SetColumn(infoButton, 1);
@@ -241,10 +239,8 @@ internal sealed partial class HostEnvironmentView : UserControl
 
         var card = new Border
         {
-            Background = ThemeHelper.TryResourceBrush(ActualTheme, "CardBackgroundFillColorDefaultBrush",
-                light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
-            BorderBrush = ThemeHelper.TryResourceBrush(ActualTheme, "CardStrokeColorDefaultBrush",
-                Color.FromArgb(0x18, 0x80, 0x80, 0x80)),
+            Background = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewCardBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewStrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(18, 13, 18, 13),

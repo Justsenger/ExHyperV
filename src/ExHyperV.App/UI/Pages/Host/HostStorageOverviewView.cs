@@ -10,80 +10,62 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
+using static ExHyperV.App.UI.Pages.Host.HostTelemetryBarHelpers;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed partial class HostStorageOverviewView : UserControl
 {
-    private const string HostKey = "__host__";
+    private const double BytesPerGiB = 1073741824.0;
 
-    private sealed record StorageConsumerModel(
+    private sealed record VmDiskUsageModel(
         string Key,
         string Name,
-        string RoleTag,
         Color Color,
-        double? ReadBps,
-        double? WriteBps,
-        long? Iops,
-        long? Queue,
-        bool IsHost)
-    {
-        public double? TotalBps => ReadBps.HasValue || WriteBps.HasValue
-            ? (ReadBps ?? 0) + (WriteBps ?? 0)
-            : null;
-    }
+        double ActualGb,
+        double ReadBps,
+        double WriteBps,
+        bool IsPassthrough);
 
     private sealed record DiskCardModel(
-        HostDiskInfo Disk,
-        bool IsOffline,
-        string StatusBadge,
-        double? TotalReadBps,
-        double? TotalWriteBps,
-        double? TotalBps,
-        IReadOnlyList<StorageConsumerModel> Consumers);
+        int DiskNumber,
+        string Title,
+        string FriendlyName,
+        bool IsOfflineEmpty,
+        bool IsPassthrough,
+        double SizeGb,
+        double HostGb,
+        double ActualUsedGb,
+        double FreeGb,
+        double ReadBps,
+        double WriteBps,
+        IReadOnlyList<VmDiskUsageModel> Vms);
 
-    private sealed class ConsumerRowRefs
-    {
-        public required string Key { get; init; }
-        public required Color Color { get; init; }
-        public required Border Root { get; init; }
-        public required ColumnDefinition ReadBarCol { get; init; }
-        public required ColumnDefinition WriteBarCol { get; init; }
-        public required ColumnDefinition EmptyBarCol { get; init; }
-        public required TextBlock ReadPillValue { get; init; }
-        public required TextBlock WritePillValue { get; init; }
-        public TextBlock? IopsPillValue { get; init; }
-        public TextBlock? QueuePillValue { get; init; }
-    }
+    private sealed record StorageLegendEntry(
+        string Key,
+        string Name,
+        Color Color,
+        double ActualGb,
+        double ReadBps,
+        double WriteBps,
+        bool IsHost);
 
-    private sealed class DiskCardRefs
+    private sealed class DiskCardVisual
     {
         public required int DiskNumber { get; init; }
-        public required TextBlock StatusBadgeText { get; init; }
-        public required TextBlock ReadingVal { get; init; }
-        public required TextBlock ReadingSub { get; init; }
-        public required TextBlock ShareRightText { get; init; }
-        public required FrameworkElement ShareSection { get; init; }
-        public required Grid ShareBarGrid { get; init; }
-        public required List<(string Key, Color Color, ColumnDefinition Col)> ShareCols { get; init; }
-        public required List<ConsumerRowRefs> Rows { get; init; }
-    }
-
-    private sealed class LegendChipRef
-    {
-        public required string Key { get; init; }
-        public required Border Border { get; init; }
-        public required TextBlock NameText { get; init; }
-        public required TextBlock RateText { get; init; }
+        public required Border SectionCard { get; init; }
+        public required TextBlock ReadingText { get; init; }
+        public required TextBlock SubText { get; init; }
+        public PooledSegmentedBar? Bar { get; init; }
     }
 
     private readonly Grid root = new() { ColumnSpacing = 14, RowSpacing = 12 };
-    private readonly ScrollViewer cardsScroll = new()
+    private readonly ScrollViewer stageScroll = new()
     {
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
     };
-    private readonly StackPanel cardsStack = new() { Spacing = 12 };
+    private readonly StackPanel stageStack = new() { Spacing = 12, Background = new SolidColorBrush(Colors.Transparent) };
     private readonly Border legendBox = new()
     {
         Width = 186,
@@ -102,31 +84,43 @@ internal sealed partial class HostStorageOverviewView : UserControl
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
     };
-    private readonly StackPanel legendList = new() { Spacing = 6 };
+    private readonly StackPanel legendVmStack = new() { Spacing = 8 };
+    private readonly Grid legendGrid = new() { ColumnSpacing = 6, RowSpacing = 6, VerticalAlignment = VerticalAlignment.Top };
+    private readonly TextBlock emptyVmNote = new()
+    {
+        FontSize = 11.5,
+        TextWrapping = TextWrapping.Wrap,
+        Visibility = Visibility.Collapsed
+    };
+    private readonly List<LegendChipHandle> legendChips = [];
+    private readonly List<DiskCardVisual> cardVisuals = [];
+
+    private readonly Dictionary<Guid, int> vmColorSlots = new();
+    private readonly Dictionary<string, int> nameColorSlots = new(StringComparer.OrdinalIgnoreCase);
+    private int nextColorSlot;
 
     private HostInventorySnapshot? inventory;
     private HostLiveSample? lastSample;
     private IReadOnlyList<DiskCardModel> currentCards = [];
-    private IReadOnlyList<(string Key, string Name, Color Color, double? TotalBps)> legendConsumers = [];
-    private readonly List<DiskCardRefs> cardRefs = [];
-    private readonly List<LegendChipRef> legendChips = [];
-    private readonly List<(string Key, FrameworkElement Element, Action<bool, bool>? OnFocus)> focusTargets = [];
-    private readonly Dictionary<Guid, int> vmColorSlots = new();
-    private int nextColorSlot;
+    private IReadOnlyList<StorageLegendEntry> currentLegend = [];
 
+    private bool isNarrowStacked;
+    private int lastLegendColumns = -1;
+    private string lastStructSignature = string.Empty;
+    private string lastLegendSignature = string.Empty;
     private string? hoveredKey;
     private string? selectedKey;
-    private bool isNarrowStacked;
-    private string lastStructureKey = string.Empty;
 
     public HostStorageOverviewView()
     {
-        cardsScroll.Content = cardsStack;
-        cardsScroll.AttachScrollbarClearance(cardsStack, bottomSpacing: 0);
+        stageScroll.Content = stageStack;
+        stageScroll.AttachScrollbarClearance(stageStack, bottomSpacing: 0);
 
         hostPinBox.Child = hostPinStack;
-        legendScroll.Content = legendList;
-        legendScroll.AttachScrollbarClearance(legendList, bottomSpacing: 0);
+        legendVmStack.Children.Add(legendGrid);
+        legendVmStack.Children.Add(emptyVmNote);
+        legendScroll.Content = legendVmStack;
+        legendScroll.AttachScrollbarClearance(legendVmStack, bottomSpacing: 0);
 
         legendContainer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         legendContainer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -136,24 +130,38 @@ internal sealed partial class HostStorageOverviewView : UserControl
         legendContainer.Children.Add(legendScroll);
         legendBox.Child = legendContainer;
 
-        root.Children.Add(cardsScroll);
+        root.Children.Add(stageScroll);
         root.Children.Add(legendBox);
-        ApplyOuterPlacement(force: true);
 
+        stageStack.PointerPressed += (_, e) =>
+        {
+            if (selectedKey == null) return;
+            if (!e.GetCurrentPoint(stageStack).Properties.IsLeftButtonPressed) return;
+            selectedKey = null;
+            UpdateLegendVisuals();
+            UpdateLiveValues();
+        };
+
+        ApplyOuterPlacement(force: true);
         Content = root;
+        stageScroll.SizeChanged += (_, args) =>
+        {
+            double height = HeroBarHeight(args.NewSize.Height, cardVisuals.Count(v => v.Bar != null));
+            foreach (var disk in cardVisuals) disk.Bar?.SetHeight(height);
+        };
         root.SizeChanged += (_, _) => ApplyOuterPlacement(force: false);
-        ActualThemeChanged += (_, _) => Rebuild(forceStructure: true);
+        ActualThemeChanged += (_, _) => Render(forceTree: true);
     }
 
     public void UpdateTelemetry(HostInventorySnapshot? snapshot, HostLiveSample? sample)
     {
-        bool invChanged = !ReferenceEquals(inventory, snapshot);
-        inventory = snapshot ?? inventory;
+        bool invChanged = snapshot != null && !ReferenceEquals(inventory, snapshot);
+        if (snapshot != null) inventory = snapshot;
         if (sample != null) lastSample = sample;
-        Rebuild(forceStructure: invChanged);
+        Render(forceTree: invChanged);
     }
 
-    public void RefreshTheme() => Rebuild(forceStructure: true);
+    public void RefreshTheme() => Render(forceTree: true);
 
     private void ApplyOuterPlacement(bool force)
     {
@@ -170,696 +178,468 @@ internal sealed partial class HostStorageOverviewView : UserControl
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(cardsScroll, 0); Grid.SetColumn(cardsScroll, 0);
-            Grid.SetRow(legendBox, 1); Grid.SetColumn(legendBox, 0);
+            Grid.SetRow(stageScroll, 0);
+            Grid.SetColumn(stageScroll, 0);
             legendBox.Width = double.NaN;
-            legendBox.MaxHeight = 200;
+            legendBox.MaxHeight = 160;
             legendBox.BorderThickness = new Thickness(0, 1, 0, 0);
             legendBox.Padding = new Thickness(0, 10, 0, 0);
+            legendScroll.MaxHeight = 112;
+            Grid.SetRow(legendBox, 1);
+            Grid.SetColumn(legendBox, 0);
         }
         else
         {
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(186) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            Grid.SetRow(cardsScroll, 0); Grid.SetColumn(cardsScroll, 0);
-            Grid.SetRow(legendBox, 0); Grid.SetColumn(legendBox, 1);
+            Grid.SetRow(stageScroll, 0);
+            Grid.SetColumn(stageScroll, 0);
             legendBox.Width = 186;
             legendBox.MaxHeight = double.PositiveInfinity;
             legendBox.BorderThickness = new Thickness(1, 0, 0, 0);
             legendBox.Padding = new Thickness(12, 0, 0, 0);
+            legendScroll.MaxHeight = double.PositiveInfinity;
+            Grid.SetRow(legendBox, 0);
+            Grid.SetColumn(legendBox, 1);
         }
+
+        lastLegendColumns = -1;
+        ArrangeLegendColumns();
     }
 
-    private Color GetVmColor(Guid vmId)
-    {
-        if (!vmColorSlots.TryGetValue(vmId, out int slot))
-            vmColorSlots[vmId] = slot = nextColorSlot++;
-        return HostUiHelpers.GetVmPaletteColor(slot);
-    }
-
-    private void Rebuild(bool forceStructure)
+    private void Render(bool forceTree)
     {
         Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
-        var disks = inventory?.Disks ?? [];
-        var vmDisks = lastSample?.VmStorage;
+        var disks = inventory?.Disks is { Count: > 0 } rawDisks
+            ? rawDisks.OrderBy(d => d.Number).ToList()
+            : [];
+
+        if (disks.Count == 0)
+        {
+            stageStack.Children.Clear();
+            cardVisuals.Clear();
+            currentCards = [];
+            currentLegend = [];
+            lastStructSignature = string.Empty;
+            lastLegendSignature = string.Empty;
+            stageStack.Children.Add(CreateSectionCard(ActualTheme, new TextBlock
+            {
+                Text = L10n.Get("Host_Storage_NoPhysical"),
+                FontSize = 13,
+                Foreground = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush")
+            }));
+            RebuildLegendSidebar();
+            return;
+        }
+
+        var vmDiskEntries = lastSample?.VmStorageDisks ?? [];
+        var diskActs = lastSample?.Disks;
 
         var cards = new List<DiskCardModel>(disks.Count);
-        var totalsByKey = new Dictionary<string, (string Name, Color Color, double? TotalBps)>(StringComparer.Ordinal);
-        totalsByKey[HostKey] = (L10n.Get("Host_Cpu_HostOwner"), hostColor, null);
+        var vmLegendMap = new Dictionary<string, (string Name, Color Color, double ActualGb, double ReadBps, double WriteBps)>(StringComparer.Ordinal);
+        double hostActualTotal = 0;
+        double hostReadTotal = 0;
+        double hostWriteTotal = 0;
 
-        static double? SumOpt(double? a, double? b) =>
-            a.HasValue || b.HasValue ? (a ?? 0) + (b ?? 0) : null;
-
-        foreach (var disk in disks)
+        foreach (var d in disks)
         {
-            bool offline = disk.IsOffline == true;
-            HostDiskActivity? diskAct = null;
-            if (!offline) lastSample?.Disks.TryGetValue(disk.Number, out diskAct);
+            double sizeGb = d.SizeBytes > 0 ? d.SizeBytes / BytesPerGiB : Math.Max(0.1, d.SizeGiB);
+            var perVm = new Dictionary<string, (string Name, Color Color, double ActualGb, double ReadBps, double WriteBps, bool IsPassthrough)>(StringComparer.Ordinal);
+            double vmVirtualActualGb = 0;
 
-            var passthrough = vmDisks?
-                .Where(v => v.DiskNumber == disk.Number)
-                .ToList() ?? [];
-
-            var consumers = new List<StorageConsumerModel>();
-            if (!offline)
+            foreach (var entry in vmDiskEntries)
             {
-                double? hostRead = diskAct?.ReadBytesPerSec;
-                double? hostWrite = diskAct?.WriteBytesPerSec;
-                consumers.Add(new StorageConsumerModel(
-                    HostKey,
-                    L10n.Get("Host_Cpu_HostOwner"),
-                    L10n.Get("Host_Storage_RoleHost"),
-                    hostColor,
-                    hostRead,
-                    hostWrite,
-                    null,
-                    null,
-                    true));
-                double? hostSum = SumOpt(hostRead, hostWrite);
-                if (hostSum.HasValue)
+                if (entry.DiskNumber != d.Number) continue;
+                double actual = entry.IsPhysical
+                    ? (entry.ActualSizeBytes is { } pa && pa > 0 ? pa / BytesPerGiB : sizeGb)
+                    : (entry.ActualSizeBytes is { } a && a > 0 ? a / BytesPerGiB : 0);
+                if (!entry.IsPhysical) vmVirtualActualGb += actual;
+
+                string vmKey = entry.VmId != Guid.Empty ? $"vm:{entry.VmId:N}" : $"vm:{entry.Name}";
+                Color col = GetVmColor(entry.VmId, entry.Name);
+                double rBps = entry.ReadBytesPerSec ?? 0;
+                double wBps = entry.WriteBytesPerSec ?? 0;
+
+                if (!perVm.TryGetValue(vmKey, out var cur))
                 {
-                    var cur = totalsByKey[HostKey];
-                    totalsByKey[HostKey] = (cur.Name, cur.Color, (cur.TotalBps ?? 0) + hostSum.Value);
+                    perVm[vmKey] = (entry.Name, col, actual, rBps, wBps, entry.IsPhysical);
+                }
+                else
+                {
+                    perVm[vmKey] = (cur.Name, cur.Color, cur.ActualGb + actual, cur.ReadBps + rBps, cur.WriteBps + wBps, cur.IsPassthrough || entry.IsPhysical);
+                }
+
+                if (!vmLegendMap.TryGetValue(vmKey, out var leg))
+                {
+                    vmLegendMap[vmKey] = (entry.Name, col, actual, rBps, wBps);
+                }
+                else
+                {
+                    vmLegendMap[vmKey] = (leg.Name, leg.Color, leg.ActualGb + actual, leg.ReadBps + rBps, leg.WriteBps + wBps);
                 }
             }
 
-            foreach (var vm in passthrough)
-            {
-                Color col = GetVmColor(vm.VmId);
-                string key = $"vm:{vm.VmId:N}";
-                long? iops = vm.ReadOpsPerSec.HasValue || vm.WriteOpsPerSec.HasValue
-                    ? (vm.ReadOpsPerSec ?? 0) + (vm.WriteOpsPerSec ?? 0)
-                    : null;
-                consumers.Add(new StorageConsumerModel(
-                    key,
-                    vm.Name,
-                    L10n.Get("Host_Storage_RolePassthrough"),
-                    col,
-                    vm.ReadBytesPerSec,
-                    vm.WriteBytesPerSec,
-                    iops,
-                    vm.QueueLength,
-                    false));
+            var vmList = perVm
+                .Select(kv => new VmDiskUsageModel(kv.Key, kv.Value.Name, kv.Value.Color, kv.Value.ActualGb, kv.Value.ReadBps, kv.Value.WriteBps, kv.Value.IsPassthrough))
+                .OrderByDescending(v => v.ActualGb)
+                .ToList();
 
-                double? vmSum = SumOpt(vm.ReadBytesPerSec, vm.WriteBytesPerSec);
-                if (!totalsByKey.TryGetValue(key, out var prev))
-                    totalsByKey[key] = (vm.Name, col, vmSum);
-                else if (vmSum.HasValue)
-                    totalsByKey[key] = (prev.Name, prev.Color, (prev.TotalBps ?? 0) + vmSum.Value);
+            bool isOfflineEmpty = d.IsOffline == true && vmList.Count == 0;
+            HostDiskActivity? dAct = null;
+            diskActs?.TryGetValue(d.Number, out dAct);
+
+            double totalReadBps = Math.Max(dAct?.ReadBytesPerSec ?? 0, vmList.Sum(v => v.ReadBps));
+            double totalWriteBps = Math.Max(dAct?.WriteBytesPerSec ?? 0, vmList.Sum(v => v.WriteBps));
+
+            if (isOfflineEmpty)
+            {
+                cards.Add(new DiskCardModel(
+                    d.Number,
+                    L10n.Format("Host_Disk_Title", d.Number),
+                    d.FriendlyName,
+                    true,
+                    false,
+                    sizeGb,
+                    0, 0, sizeGb,
+                    0, 0,
+                    vmList));
+                continue;
             }
 
-            double? totalRead = consumers.Any(c => c.ReadBps.HasValue) ? consumers.Where(c => c.ReadBps.HasValue).Sum(c => c.ReadBps!.Value) : null;
-            double? totalWrite = consumers.Any(c => c.WriteBps.HasValue) ? consumers.Where(c => c.WriteBps.HasValue).Sum(c => c.WriteBps!.Value) : null;
-            double? totalBps = SumOpt(totalRead, totalWrite);
+            bool isPassthrough = vmList.Any(v => v.IsPassthrough) || (d.IsOffline == true && vmList.Count > 0);
+            double reportedUsedGb = d.UsedBytes is { } ub ? ub / BytesPerGiB : vmList.Sum(v => v.ActualGb);
+            double hostGb = (d.IsOffline == true && !d.UsedBytes.HasValue) ? 0 : Math.Max(0, reportedUsedGb - vmVirtualActualGb);
+            double actualUsedGb = Math.Min(sizeGb, hostGb + vmList.Sum(v => v.ActualGb));
+            double freeGb = Math.Max(0, sizeGb - actualUsedGb);
 
-            string statusBadge = passthrough.Count > 0 && offline
-                ? L10n.Get("Host_Storage_StatusPassthrough")
-                : offline
-                    ? L10n.Get("Host_Disk_Offline")
-                    : passthrough.Count > 0
-                        ? L10n.Format("Host_Storage_StatusShared", passthrough.Count)
-                        : L10n.Get("Host_Storage_StatusHostOnly");
+            hostActualTotal += hostGb;
+            hostReadTotal += Math.Max(0, totalReadBps - vmList.Sum(v => v.ReadBps));
+            hostWriteTotal += Math.Max(0, totalWriteBps - vmList.Sum(v => v.WriteBps));
 
-            cards.Add(new DiskCardModel(disk, offline, statusBadge, totalRead, totalWrite, totalBps, consumers));
+            cards.Add(new DiskCardModel(
+                d.Number,
+                L10n.Format("Host_Disk_Title", d.Number),
+                d.FriendlyName,
+                false,
+                isPassthrough,
+                sizeGb,
+                hostGb,
+                actualUsedGb,
+                freeGb,
+                totalReadBps,
+                totalWriteBps,
+                vmList));
         }
 
         currentCards = cards;
-        var legendOrder = new List<(string Key, string Name, Color Color, double? TotalBps)>
+        var nextLegend = new List<StorageLegendEntry>
         {
-            (HostKey, totalsByKey[HostKey].Name, totalsByKey[HostKey].Color, totalsByKey[HostKey].TotalBps)
+            new(HostKey, L10n.Get("Host_Cpu_HostOwner"), hostColor, hostActualTotal, hostReadTotal, hostWriteTotal, true)
         };
-        foreach (var kv in totalsByKey)
+        foreach (var kv in vmLegendMap.OrderByDescending(k => k.Value.ActualGb))
+            nextLegend.Add(new StorageLegendEntry(kv.Key, kv.Value.Name, kv.Value.Color, kv.Value.ActualGb, kv.Value.ReadBps, kv.Value.WriteBps, false));
+        currentLegend = nextLegend;
+
+        var validKeys = nextLegend.Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
+        if (selectedKey != null && !validKeys.Contains(selectedKey)) selectedKey = null;
+        if (hoveredKey != null && !validKeys.Contains(hoveredKey)) hoveredKey = null;
+
+        string sig = string.Join("|", cards.Select(c => $"{c.DiskNumber}:{c.FriendlyName}:{c.IsOfflineEmpty}"));
+        if (forceTree || !string.Equals(sig, lastStructSignature, StringComparison.Ordinal))
         {
-            if (kv.Key != HostKey)
-                legendOrder.Add((kv.Key, kv.Value.Name, kv.Value.Color, kv.Value.TotalBps));
-        }
-        legendConsumers = legendOrder;
-
-        if (selectedKey != null && !legendConsumers.Any(x => x.Key == selectedKey)) selectedKey = null;
-        if (hoveredKey != null && !legendConsumers.Any(x => x.Key == hoveredKey)) hoveredKey = null;
-
-        string structKey = string.Join("|", cards.Select(c =>
-            $"{c.Disk.Number}:{c.IsOffline}:{string.Join(",", c.Consumers.Select(x => x.Key))}"));
-
-        if (forceStructure || !string.Equals(structKey, lastStructureKey, StringComparison.Ordinal))
-        {
-            RenderVisualTree();
-            lastStructureKey = structKey;
-        }
-        else
-        {
-            UpdateLiveValues();
-        }
-        ApplyFocusVisuals();
-    }
-
-    private void RenderVisualTree()
-    {
-        bool light = ActualTheme == ElementTheme.Light;
-        Color primary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White);
-        Color secondary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
-        Brush cardBg = ThemeHelper.TryResourceBrush(ActualTheme, "VmCardBrush",
-            light ? Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
-        Brush cardStroke = ThemeHelper.TryResourceBrush(ActualTheme, "VmStrokeBrush",
-            light ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x19, 0, 0, 0));
-        Brush divider = ThemeHelper.TryResourceBrush(ActualTheme, "DividerStrokeColorDefaultBrush",
-            Color.FromArgb(0x22, 0x80, 0x80, 0x80));
-        Brush wellBg = ThemeHelper.TryResourceBrush(ActualTheme, "ControlFillColorDefaultBrush",
-            light ? Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
-        Brush wellBorder = ThemeHelper.TryResourceBrush(ActualTheme, "ControlStrokeColorDefaultBrush",
-            light ? Color.FromArgb(0x18, 0, 0, 0) : Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
-        Brush barBg = ThemeHelper.TryResourceBrush(ActualTheme, "ControlFillColorTertiaryBrush",
-            light ? Color.FromArgb(0x0A, 0, 0, 0) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-
-        legendBox.BorderBrush = divider;
-        hostPinBox.BorderBrush = divider;
-
-        cardsStack.Children.Clear();
-        cardRefs.Clear();
-        legendChips.Clear();
-        focusTargets.Clear();
-        hostPinStack.Children.Clear();
-        legendList.Children.Clear();
-
-        if (currentCards.Count == 0)
-        {
-            cardsStack.Children.Add(new Border
-            {
-                Background = cardBg,
-                BorderBrush = cardStroke,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(18, 22, 18, 22),
-                Child = new TextBlock { Text = L10n.Get("Host_Storage_NoPhysical"), FontSize = 13, Foreground = new SolidColorBrush(secondary) }
-            });
-        }
-        else
-        {
-            foreach (var card in currentCards)
-                cardsStack.Children.Add(BuildDiskCard(card, primary, secondary, cardBg, cardStroke, divider, wellBg, wellBorder, barBg));
+            BuildCardTree(cards);
+            lastStructSignature = sig;
         }
 
-        if (legendConsumers.Count > 0)
+        string legendSig = string.Join("|", nextLegend.Select(x => $"{x.Key}:{x.Name}:{x.IsHost}"));
+        if (forceTree || !string.Equals(legendSig, lastLegendSignature, StringComparison.Ordinal))
         {
-            hostPinStack.Children.Add(BuildLegendChip(legendConsumers[0], primary, secondary));
-            if (legendConsumers.Count == 1)
-            {
-                legendList.Children.Add(new TextBlock
-                {
-                    Text = L10n.Get("Host_Storage_NoVms"),
-                    FontSize = 11.5,
-                    Foreground = new SolidColorBrush(secondary),
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(4, 2, 4, 0)
-                });
-            }
-            else
-            {
-                foreach (var item in legendConsumers.Skip(1))
-                    legendList.Children.Add(BuildLegendChip(item, primary, secondary));
-            }
+            RebuildLegendSidebar();
+            lastLegendSignature = legendSig;
         }
 
+        UpdateLegendVisuals();
         UpdateLiveValues();
     }
 
-    private Border BuildDiskCard(
-        DiskCardModel card,
-        Color primary,
-        Color secondary,
-        Brush cardBg,
-        Brush cardStroke,
-        Brush divider,
-        Brush wellBg,
-        Brush wellBorder,
-        Brush barBg)
+    private void BuildCardTree(IReadOnlyList<DiskCardModel> cards)
     {
-        var body = new StackPanel { Spacing = 12 };
+        Brush primary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewPrimaryBrush");
+        Brush secondary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush");
 
-        var headGrid = new Grid { ColumnSpacing = 12 };
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        stageStack.Children.Clear();
+        cardVisuals.Clear();
 
-        Color diskAccent = Color.FromArgb(255, 0x6C, 0xCB, 0x5F);
-        var iconBox = new Border
+        int onlineCount = cards.Count(c => !c.IsOfflineEmpty);
+        foreach (var card in cards)
         {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(7),
-            Background = ThemeHelper.TryResourceBrush(ActualTheme, "SubtleFillColorSecondaryBrush", Color.FromArgb(0x12, 0x88, 0x88, 0x88)),
-            BorderBrush = divider,
-            BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new FontIcon { Glyph = "\uEDA2", FontSize = 16, Foreground = new SolidColorBrush(diskAccent) }
-        };
-        Grid.SetColumn(iconBox, 0);
-        headGrid.Children.Add(iconBox);
+            var body = new StackPanel { Spacing = 10 };
 
-        var titleCol = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        var titleLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        titleLine.Children.Add(new TextBlock
-        {
-            Text = L10n.Format("Host_Disk_Title", card.Disk.Number),
-            FontSize = 14.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(primary),
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        titleLine.Children.Add(new TextBlock
-        {
-            Text = card.Disk.FriendlyName,
-            FontSize = 12.5,
-            Foreground = new SolidColorBrush(secondary),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        titleCol.Children.Add(titleLine);
+            var head = new Grid { ColumnSpacing = 10 };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var statusBadge = HostUiHelpers.BuildMiniBadge(ActualTheme, card.StatusBadge);
-        var badgeWrap = new Shared.Controls.WrapPanel { Spacing = 6 };
-        badgeWrap.Children.Add(HostUiHelpers.BuildMiniBadge(ActualTheme, $"{card.Disk.SizeGiB:0.##} GB"));
-        badgeWrap.Children.Add(statusBadge);
-        badgeWrap.Children.Add(HostUiHelpers.BuildMiniBadge(ActualTheme,
-            L10n.Get(card.Disk.CanPassthrough ? "Host_Storage_PassthroughBadge" : "Host_Storage_SystemOrAssignedBadge")));
-        titleCol.Children.Add(badgeWrap);
-        Grid.SetColumn(titleCol, 1);
-        headGrid.Children.Add(titleCol);
+            var iconBox = CreateIconBox(ActualTheme, "\uEDA2");
+            Grid.SetColumn(iconBox, 0);
+            head.Children.Add(iconBox);
 
-        var readingCol = new StackPanel { Spacing = 1, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var readingVal = new TextBlock
-        {
-            FontSize = 20,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(primary),
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        Typography.SetNumeralAlignment(readingVal, FontNumeralAlignment.Tabular);
-        var readingSub = new TextBlock
-        {
-            FontSize = 11,
-            Foreground = new SolidColorBrush(secondary),
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        readingCol.Children.Add(readingVal);
-        readingCol.Children.Add(readingSub);
-        Grid.SetColumn(readingCol, 2);
-        headGrid.Children.Add(readingCol);
-        body.Children.Add(headGrid);
-
-        var shareCols = new List<(string Key, Color Color, ColumnDefinition Col)>();
-        var shareBarGrid = new Grid { ColumnSpacing = 2 };
-        foreach (var c in card.Consumers)
-        {
-            var colDef = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
-            int colIdx = shareBarGrid.ColumnDefinitions.Count;
-            shareBarGrid.ColumnDefinitions.Add(colDef);
-            var seg = new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(c.Color) };
-            Grid.SetColumn(seg, colIdx);
-            AttachInteraction(seg, c.Key, null);
-            shareBarGrid.Children.Add(seg);
-            shareCols.Add((c.Key, c.Color, colDef));
-        }
-
-        var shareSection = new StackPanel
-        {
-            Spacing = 5,
-            Visibility = card.Consumers.Count > 0 ? Visibility.Visible : Visibility.Collapsed
-        };
-        var shareHead = new Grid();
-        shareHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        shareHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        shareHead.Children.Add(new TextBlock { Text = L10n.Get("Host_Storage_ShareTitle"), FontSize = 11.5, Foreground = new SolidColorBrush(secondary) });
-        var shareRight = new TextBlock { FontSize = 11.5, Foreground = new SolidColorBrush(secondary) };
-        Typography.SetNumeralAlignment(shareRight, FontNumeralAlignment.Tabular);
-        Grid.SetColumn(shareRight, 1);
-        shareHead.Children.Add(shareRight);
-        shareSection.Children.Add(shareHead);
-        shareSection.Children.Add(new Border
-        {
-            Height = 14,
-            CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1),
-            BorderBrush = wellBorder,
-            Background = barBg,
-            Padding = new Thickness(1),
-            Child = shareBarGrid
-        });
-        body.Children.Add(shareSection);
-
-        var rowRefs = new List<ConsumerRowRefs>();
-        if (card.Consumers.Count == 0)
-        {
-            var idleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            idleRow.Children.Add(new FontIcon { Glyph = "\uEDA2", FontSize = 14, Foreground = new SolidColorBrush(secondary) });
-            idleRow.Children.Add(new TextBlock
+            var titleStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            var titleTop = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            titleTop.Children.Add(new TextBlock
             {
-                Text = L10n.Get(card.Disk.CanPassthrough ? "Host_Storage_IdleOfflinePassthrough" : "Host_Storage_IdleOfflineOther"),
-                FontSize = 12,
-                Foreground = new SolidColorBrush(secondary),
-                TextWrapping = TextWrapping.Wrap
+                Text = card.Title,
+                FontSize = 14.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = primary,
+                VerticalAlignment = VerticalAlignment.Center
             });
-            body.Children.Add(new Border
+            if (!string.IsNullOrWhiteSpace(card.FriendlyName))
             {
-                Background = wellBg,
-                BorderBrush = wellBorder,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(5),
-                Padding = new Thickness(12, 10, 12, 10),
-                Child = idleRow
-            });
-        }
-        else
-        {
-            var rowsStack = new StackPanel { Spacing = 6 };
-            foreach (var c in card.Consumers)
-            {
-                var rowRef = BuildConsumerRow(c, primary, wellBg, wellBorder, barBg);
-                rowRefs.Add(rowRef);
-                rowsStack.Children.Add(rowRef.Root);
+                titleTop.Children.Add(new TextBlock
+                {
+                    Text = card.FriendlyName,
+                    FontSize = 12.5,
+                    Foreground = secondary,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
             }
-            body.Children.Add(rowsStack);
+            titleStack.Children.Add(titleTop);
+            Grid.SetColumn(titleStack, 1);
+            head.Children.Add(titleStack);
+
+            var rightStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var readingText = new TextBlock
+            {
+                FontSize = 20,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = primary,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Typography.SetNumeralAlignment(readingText, FontNumeralAlignment.Tabular);
+
+            var subText = new TextBlock
+            {
+                FontSize = 11.5,
+                Foreground = secondary,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Typography.SetNumeralAlignment(subText, FontNumeralAlignment.Tabular);
+
+            rightStack.Children.Add(subText);
+            rightStack.Children.Add(readingText);
+            Grid.SetColumn(rightStack, 2);
+            head.Children.Add(rightStack);
+            body.Children.Add(head);
+
+            PooledSegmentedBar? pooledBar = null;
+            if (!card.IsOfflineEmpty)
+            {
+                pooledBar = CreateHeroBar(stageScroll.ActualHeight, onlineCount);
+                body.Children.Add(pooledBar.Root);
+            }
+
+            var sectionCard = CreateSectionCard(ActualTheme, body);
+            cardVisuals.Add(new DiskCardVisual
+            {
+                DiskNumber = card.DiskNumber,
+                SectionCard = sectionCard,
+                ReadingText = readingText,
+                SubText = subText,
+                Bar = pooledBar
+            });
+            stageStack.Children.Add(sectionCard);
         }
-
-        cardRefs.Add(new DiskCardRefs
-        {
-            DiskNumber = card.Disk.Number,
-            StatusBadgeText = (TextBlock)statusBadge.Child,
-            ReadingVal = readingVal,
-            ReadingSub = readingSub,
-            ShareRightText = shareRight,
-            ShareSection = shareSection,
-            ShareBarGrid = shareBarGrid,
-            ShareCols = shareCols,
-            Rows = rowRefs
-        });
-
-        return new Border
-        {
-            Background = cardBg,
-            BorderBrush = cardStroke,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 14, 16, 14),
-            Child = body
-        };
     }
 
-    private ConsumerRowRefs BuildConsumerRow(StorageConsumerModel c, Color primary, Brush wellBg, Brush wellBorder, Brush barBg)
+    private void RebuildLegendSidebar()
     {
-        var rowGrid = new Grid { ColumnSpacing = 12 };
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        double savedOffset = legendScroll.VerticalOffset;
+        Brush divider = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewStageStrokeBrush");
+        Brush secondary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush");
 
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(new Border { Width = 3, Height = 14, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(c.Color), VerticalAlignment = VerticalAlignment.Center });
-        left.Children.Add(new TextBlock
+        legendBox.BorderBrush = divider;
+        hostPinBox.BorderBrush = divider;
+        emptyVmNote.Foreground = secondary;
+        emptyVmNote.Text = L10n.Get("Host_Storage_NoDiskVms");
+
+        hostPinStack.Children.Clear();
+        legendGrid.Children.Clear();
+        legendChips.Clear();
+
+        foreach (var it in currentLegend)
         {
-            Text = c.Name,
-            FontSize = 12.5,
-            FontWeight = FontWeights.Medium,
-            Foreground = new SolidColorBrush(primary),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        left.Children.Add(HostUiHelpers.BuildMiniBadge(ActualTheme, c.RoleTag));
-        rowGrid.Children.Add(left);
+            var handle = CreateLegendChipHandle(
+                ActualTheme,
+                new LegendItemData(it.Key, it.Name, it.Color, null, it.Name, it.IsHost),
+                OnLegendHoverChanged,
+                OnConsumerSelected);
 
-        // Mini stacked read/write bar
-        var rwGrid = new Grid { ColumnSpacing = 1 };
-        var readCol = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
-        var writeCol = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
-        var emptyCol = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
-        rwGrid.ColumnDefinitions.Add(readCol);
-        rwGrid.ColumnDefinitions.Add(writeCol);
-        rwGrid.ColumnDefinitions.Add(emptyCol);
-        var readFill = new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(c.Color) };
-        var writeFill = new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(c.Color), Opacity = 0.55 };
-        Grid.SetColumn(readFill, 0);
-        Grid.SetColumn(writeFill, 1);
-        rwGrid.Children.Add(readFill);
-        rwGrid.Children.Add(writeFill);
-
-        var barTrack = new Border
-        {
-            Height = 8,
-            CornerRadius = new CornerRadius(3),
-            Background = barBg,
-            BorderBrush = wellBorder,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = rwGrid
-        };
-        Grid.SetColumn(barTrack, 1);
-        rowGrid.Children.Add(barTrack);
-
-        var pills = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        var readPill = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Disk_Read"), "---");
-        var writePill = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Disk_Write"), "---");
-        pills.Children.Add(readPill);
-        pills.Children.Add(writePill);
-
-        TextBlock? iopsVal = null;
-        TextBlock? queueVal = null;
-        if (!c.IsHost)
-        {
-            var iopsPill = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Storage_Iops"), "---");
-            var queuePill = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Storage_Queue"), "---");
-            pills.Children.Add(iopsPill);
-            pills.Children.Add(queuePill);
-            iopsVal = (TextBlock)((StackPanel)iopsPill.Child).Children[1];
-            queueVal = (TextBlock)((StackPanel)queuePill.Child).Children[1];
+            legendChips.Add(handle);
+            if (handle.IsPinned)
+                hostPinStack.Children.Add(handle.Root);
+            else
+                legendGrid.Children.Add(handle.Root);
         }
-        Grid.SetColumn(pills, 2);
-        rowGrid.Children.Add(pills);
 
-        var border = new Border
-        {
-            Background = wellBg,
-            BorderBrush = wellBorder,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(10, 7, 10, 7),
-            Child = rowGrid
-        };
+        bool hasVmChips = legendChips.Any(c => !c.IsPinned);
+        legendGrid.Visibility = hasVmChips ? Visibility.Visible : Visibility.Collapsed;
+        emptyVmNote.Visibility = !hasVmChips && currentCards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        Brush focusBg = ThemeHelper.TryResourceBrush(ActualTheme, "ControlFillColorSecondaryBrush",
-            Color.FromArgb(0x16, 0x80, 0x80, 0x80));
-        Color tint = HostUiHelpers.GetHostConsumerColor(ActualTheme);
-        var focusBorder = new SolidColorBrush(Color.FromArgb(140, tint.R, tint.G, tint.B));
-        AttachInteraction(border, c.Key, (focused, _) =>
-        {
-            border.Background = focused ? focusBg : wellBg;
-            border.BorderBrush = focused ? focusBorder : wellBorder;
-        });
-
-        return new ConsumerRowRefs
-        {
-            Key = c.Key,
-            Color = c.Color,
-            Root = border,
-            ReadBarCol = readCol,
-            WriteBarCol = writeCol,
-            EmptyBarCol = emptyCol,
-            ReadPillValue = (TextBlock)((StackPanel)readPill.Child).Children[1],
-            WritePillValue = (TextBlock)((StackPanel)writePill.Child).Children[1],
-            IopsPillValue = iopsVal,
-            QueuePillValue = queueVal
-        };
+        lastLegendColumns = -1;
+        ArrangeLegendColumns();
+        legendScroll.ChangeView(null, savedOffset, null, disableAnimation: true);
     }
 
-    private Border BuildLegendChip((string Key, string Name, Color Color, double? TotalBps) item, Color primary, Color secondary)
+    private void UpdateLegendVisuals()
     {
-        var row = new Grid { ColumnSpacing = 7 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        row.Children.Add(new Border
+        for (int i = 0; i < currentLegend.Count && i < legendChips.Count; i++)
         {
-            Width = 8,
-            Height = 8,
-            CornerRadius = new CornerRadius(2),
-            Background = new SolidColorBrush(item.Color),
-            VerticalAlignment = VerticalAlignment.Center
-        });
+            var it = currentLegend[i];
+            var chip = legendChips[i];
+            string readout = FormatStorageSizeGb(it.ActualGb);
+            string rateText = $"{HostUiHelpers.FormatBytesPerSec(it.ReadBps)} / {HostUiHelpers.FormatBytesPerSec(it.WriteBps)}";
+            string tip = L10n.Format("Host_Storage_TipActualFmt", it.Name, readout, rateText);
 
-        var nameText = new TextBlock
-        {
-            Text = item.Name,
-            FontSize = 11.5,
-            Foreground = new SolidColorBrush(primary),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(nameText, 1);
-        row.Children.Add(nameText);
+            UpdateLegendChipVisual(ActualTheme, chip, selectedKey, hoveredKey, tooltipOverride: tip);
+        }
+    }
 
-        var rateText = new TextBlock
+    private void ArrangeLegendColumns()
+    {
+        var vmChips = legendChips.Where(c => !c.IsPinned).Select(c => c.Root).ToList();
+        int cols = isNarrowStacked ? 2 : 1;
+        int rows = Math.Max(1, (int)Math.Ceiling(vmChips.Count / (double)cols));
+        if (lastLegendColumns != cols || legendGrid.ColumnDefinitions.Count != cols || legendGrid.RowDefinitions.Count != rows)
         {
-            Text = item.TotalBps is { } bps ? HostUiHelpers.FormatBytesPerSec(bps) : "---",
-            FontSize = 11,
-            Foreground = new SolidColorBrush(secondary),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Typography.SetNumeralAlignment(rateText, FontNumeralAlignment.Tabular);
-        Grid.SetColumn(rateText, 2);
-        row.Children.Add(rateText);
-
-        var border = new Border
+            legendGrid.ColumnDefinitions.Clear();
+            for (int c = 0; c < cols; c++)
+                legendGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            legendGrid.RowDefinitions.Clear();
+            for (int r = 0; r < rows; r++)
+                legendGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            lastLegendColumns = cols;
+        }
+        for (int i = 0; i < vmChips.Count; i++)
         {
-            CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(7, 5, 7, 5),
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderBrush = new SolidColorBrush(Colors.Transparent),
-            Child = row
-        };
-        legendChips.Add(new LegendChipRef { Key = item.Key, Border = border, NameText = nameText, RateText = rateText });
-        AttachInteraction(border, item.Key, null);
-        return border;
+            Grid.SetRow(vmChips[i], i / cols);
+            Grid.SetColumn(vmChips[i], i % cols);
+        }
     }
 
     private void UpdateLiveValues()
     {
-        bool light = ActualTheme == ElementTheme.Light;
-        Color primary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White);
-        Color secondary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
-
-        string? focus = hoveredKey ?? selectedKey;
-
-        for (int i = 0; i < currentCards.Count && i < cardRefs.Count; i++)
-        {
-            var card = currentCards[i];
-            var r = cardRefs[i];
-
-            r.StatusBadgeText.Text = card.StatusBadge;
-            var focusedConsumer = focus != null ? card.Consumers.FirstOrDefault(c => c.Key == focus) : null;
-
-            if (focusedConsumer != null)
-            {
-                string rStr = focusedConsumer.ReadBps is { } rb ? HostUiHelpers.FormatBytesPerSec(rb) : "---";
-                string wStr = focusedConsumer.WriteBps is { } wb ? HostUiHelpers.FormatBytesPerSec(wb) : "---";
-                r.ReadingVal.Text = $"{rStr} / {wStr}";
-                r.ReadingVal.Foreground = new SolidColorBrush(focusedConsumer.Color);
-                r.ReadingSub.Text = L10n.Format("Host_Storage_FocusRw", focusedConsumer.Name);
-            }
-            else if (card.IsOffline && card.Consumers.Count == 0)
-            {
-                r.ReadingVal.Text = L10n.Get("Host_Disk_Offline");
-                r.ReadingVal.Foreground = new SolidColorBrush(secondary);
-                r.ReadingSub.Text = L10n.Get("Host_Storage_Offline");
-            }
-            else
-            {
-                string rStr = card.TotalReadBps is { } rb ? HostUiHelpers.FormatBytesPerSec(rb) : "---";
-                string wStr = card.TotalWriteBps is { } wb ? HostUiHelpers.FormatBytesPerSec(wb) : "---";
-                r.ReadingVal.Text = $"{rStr} / {wStr}";
-                r.ReadingVal.Foreground = new SolidColorBrush(primary);
-                r.ReadingSub.Text = L10n.Get("Host_Storage_TotalRw");
-            }
-
-            r.ShareRightText.Text = card.TotalBps is { } tb
-                ? L10n.Format("Host_Storage_TotalThroughput", HostUiHelpers.FormatBytesPerSec(tb))
-                : "---";
-
-            double activeSum = card.Consumers.Sum(c => c.TotalBps ?? 0);
-            for (int cIdx = 0; cIdx < card.Consumers.Count && cIdx < r.ShareCols.Count; cIdx++)
-            {
-                double weight = activeSum > 0
-                    ? Math.Max(0.5, ((card.Consumers[cIdx].TotalBps ?? 0) / activeSum) * 100.0)
-                    : 1.0;
-                r.ShareCols[cIdx].Col.Width = new GridLength(weight, GridUnitType.Star);
-            }
-
-            double maxRowBps = Math.Max(1.0, card.Consumers.Max(c => c.TotalBps ?? 0));
-            for (int rowIdx = 0; rowIdx < card.Consumers.Count && rowIdx < r.Rows.Count; rowIdx++)
-            {
-                var c = card.Consumers[rowIdx];
-                var rr = r.Rows[rowIdx];
-                double rw = (c.ReadBps ?? 0) / maxRowBps;
-                double ww = (c.WriteBps ?? 0) / maxRowBps;
-                rr.ReadBarCol.Width = new GridLength(Math.Max(0, rw * 100), GridUnitType.Star);
-                rr.WriteBarCol.Width = new GridLength(Math.Max(0, ww * 100), GridUnitType.Star);
-                rr.EmptyBarCol.Width = new GridLength(Math.Max(0.1, 100 - Math.Min(100, (rw + ww) * 100)), GridUnitType.Star);
-                rr.ReadPillValue.Text = c.ReadBps is { } rb ? HostUiHelpers.FormatBytesPerSec(rb) : "---";
-                rr.WritePillValue.Text = c.WriteBps is { } wb ? HostUiHelpers.FormatBytesPerSec(wb) : "---";
-                if (rr.IopsPillValue != null)
-                    rr.IopsPillValue.Text = c.Iops is { } iv ? iv.ToString() : "---";
-                if (rr.QueuePillValue != null)
-                    rr.QueuePillValue.Text = c.Queue is { } qv ? qv.ToString() : "---";
-            }
-        }
-
-        for (int i = 0; i < legendConsumers.Count && i < legendChips.Count; i++)
-        {
-            legendChips[i].RateText.Text = legendConsumers[i].TotalBps is { } bps
-                ? HostUiHelpers.FormatBytesPerSec(bps)
-                : "---";
-        }
-    }
-
-    private void AttachInteraction(FrameworkElement el, string key, Action<bool, bool>? onFocus)
-    {
-        focusTargets.Add((key, el, onFocus));
-        el.PointerEntered += (_, _) =>
-        {
-            if (hoveredKey == key) return;
-            hoveredKey = key;
-            UpdateLiveValues();
-            ApplyFocusVisuals();
-        };
-        el.PointerExited += (_, _) =>
-        {
-            if (hoveredKey != key) return;
-            hoveredKey = null;
-            UpdateLiveValues();
-            ApplyFocusVisuals();
-        };
-        el.PointerPressed += (_, e) =>
-        {
-            e.Handled = true;
-            selectedKey = selectedKey == key ? null : key;
-            UpdateLiveValues();
-            ApplyFocusVisuals();
-        };
-    }
-
-    private void ApplyFocusVisuals()
-    {
+        Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
+        string hostLabel = L10n.Get("Host_Cpu_HostOwner");
+        string idleLabel = L10n.Get("Host_Cpu_IdleLabel");
         string? focus = hoveredKey ?? selectedKey;
         bool hasFocus = !string.IsNullOrEmpty(focus);
 
-        foreach (var (key, el, onFocus) in focusTargets)
+        for (int i = 0; i < currentCards.Count && i < cardVisuals.Count; i++)
         {
-            bool isFocused = hasFocus && key == focus;
-            bool isDimmed = hasFocus && !isFocused;
-            el.Opacity = isDimmed ? 0.25 : 1.0;
-            onFocus?.Invoke(isFocused, isDimmed);
-        }
+            var card = currentCards[i];
+            var vis = cardVisuals[i];
 
-        bool light = ActualTheme == ElementTheme.Light;
-        Brush selectedBg = ThemeHelper.TryResourceBrush(ActualTheme, "SubtleFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x10, 0, 0, 0) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
-        Color accent = HostUiHelpers.GetHostConsumerColor(ActualTheme);
-        var focusBorder = new SolidColorBrush(Color.FromArgb(170, accent.R, accent.G, accent.B));
-        var transparent = new SolidColorBrush(Colors.Transparent);
+            if (card.IsOfflineEmpty)
+            {
+                bool keepDimFocus = !hasFocus || string.Equals(focus, HostKey, StringComparison.Ordinal);
+                vis.SectionCard.Opacity = keepDimFocus ? 1.0 : 0.44;
+                vis.ReadingText.Text = FormatStorageSizeGb(card.SizeGb);
+                vis.SubText.Text = L10n.Get("Host_Storage_OfflineSub");
+                vis.SubText.Visibility = Visibility.Visible;
+                continue;
+            }
 
-        foreach (var chip in legendChips)
-        {
-            bool isSelected = selectedKey == chip.Key;
-            bool isHovered = hoveredKey == chip.Key;
-            chip.Border.Background = isSelected || isHovered ? selectedBg : transparent;
-            chip.Border.BorderBrush = isSelected || isHovered ? focusBorder : transparent;
-            chip.NameText.FontWeight = isSelected || isHovered ? FontWeights.SemiBold : FontWeights.Normal;
-            chip.Border.Opacity = hasFocus && focus != chip.Key ? 0.35 : 1.0;
+            var matchedVm = hasFocus && !string.Equals(focus, HostKey, StringComparison.Ordinal)
+                ? card.Vms.FirstOrDefault(v => string.Equals(v.Key, focus, StringComparison.Ordinal))
+                : null;
+            bool matchesHost = hasFocus && string.Equals(focus, HostKey, StringComparison.Ordinal);
+            bool cardHasFocus = !hasFocus || (matchesHost && card.HostGb > 0.01) || matchedVm != null;
+            vis.SectionCard.Opacity = cardHasFocus ? 1.0 : 0.34;
+
+            if (matchedVm != null)
+            {
+                vis.ReadingText.Text = FormatStorageSizeGb(matchedVm.ActualGb);
+            }
+            else if (matchesHost)
+            {
+                vis.ReadingText.Text = FormatStorageSizeGb(card.HostGb);
+            }
+            else
+            {
+                vis.ReadingText.Text = FormatStoragePairReading(card.ActualUsedGb, card.SizeGb);
+            }
+
+            vis.SubText.Text = string.Empty;
+            vis.SubText.Visibility = Visibility.Collapsed;
+
+            if (vis.Bar == null) continue;
+
+            var segments = new List<SegmentData>(card.Vms.Count + 2);
+            if (card.HostGb > 0.01)
+                segments.Add(new SegmentData(HostKey, hostLabel, card.HostGb, hostColor));
+            foreach (var vm in card.Vms)
+            {
+                if (vm.ActualGb <= 0.01) continue;
+                segments.Add(new SegmentData(vm.Key, vm.Name, vm.ActualGb, vm.Color));
+            }
+            if (card.FreeGb > 0.01)
+                segments.Add(new SegmentData(FreeKey, idleLabel, card.FreeGb, Colors.Transparent, IsFree: true));
+
+            vis.Bar.Update(
+                ActualTheme,
+                segments,
+                card.SizeGb,
+                focus,
+                OnLegendHoverChanged,
+                OnConsumerSelected);
+
+            var tipRows = new List<TooltipRowData>();
+            if (card.HostGb > 0.01)
+                tipRows.Add(new TooltipRowData(HostKey, hostLabel, FormatStorageSizeGb(card.HostGb), hostColor));
+            foreach (var vm in card.Vms)
+            {
+                if (vm.ActualGb <= 0.01) continue;
+                tipRows.Add(new TooltipRowData(vm.Key, vm.Name, FormatStorageSizeGb(vm.ActualGb), vm.Color));
+            }
+            tipRows.Add(new TooltipRowData(FreeKey, idleLabel, FormatStorageSizeGb(card.FreeGb), Color.FromArgb(140, 0x80, 0x88, 0x94), HasDividerAbove: true));
+
+            vis.Bar.UpdateToolTip(
+                ActualTheme,
+                card.Title,
+                FormatStoragePairReading(card.ActualUsedGb, card.SizeGb),
+                tipRows,
+                focus);
         }
+    }
+
+    private void OnLegendHoverChanged(string? key)
+    {
+        if (hoveredKey == key) return;
+        hoveredKey = key;
+        UpdateLegendVisuals();
+        UpdateLiveValues();
+    }
+
+    private void OnConsumerSelected(string key)
+    {
+        selectedKey = string.Equals(selectedKey, key, StringComparison.Ordinal) ? null : key;
+        UpdateLegendVisuals();
+        UpdateLiveValues();
+    }
+
+    private Color GetVmColor(Guid vmId, string name)
+    {
+        if (vmId != Guid.Empty && vmColorSlots.TryGetValue(vmId, out int slot))
+            return HostUiHelpers.GetVmPaletteColor(slot, ActualTheme);
+        string safe = string.IsNullOrWhiteSpace(name) ? vmId.ToString("N") : name;
+        if (nameColorSlots.TryGetValue(safe, out int byName))
+            return HostUiHelpers.GetVmPaletteColor(byName, ActualTheme);
+        slot = nextColorSlot++;
+        if (vmId != Guid.Empty) vmColorSlots[vmId] = slot;
+        nameColorSlots[safe] = slot;
+        return HostUiHelpers.GetVmPaletteColor(slot, ActualTheme);
     }
 }

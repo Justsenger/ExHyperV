@@ -1,6 +1,9 @@
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.Models;
+#if DEBUG
+using ExHyperV.Services;
+#endif
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
@@ -20,105 +23,7 @@ namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed partial class HostNetworkOverviewView : UserControl
 {
-    private enum EdgeKind { Bridge, Nat, Host, VmLive, VmOff }
-
-    private sealed record NicNodeData(
-        string NodeId,
-        SwitchUpstreamAdapter Adapter,
-        string Glyph,
-        string MediaLabel,
-        string Ipv4Text,
-        string RateText,
-        double X,
-        double Y,
-        double W,
-        double H);
-
-    private sealed record SwitchNodeData(
-        string NodeId,
-        SwitchInfo Switch,
-        string ModeLabel,
-        Color ModeColor,
-        string UpstreamText,
-        string MetaText,
-        string RateText,
-        double X,
-        double Y,
-        double W,
-        double H);
-
-    private sealed record RightPortData(
-        string PortId,
-        string SwitchName,
-        string PortName,
-        string RightText,
-        string EdgeRateText,
-        bool Active,
-        double AnchorY);
-
-    private sealed record RightNodeData(
-        string NodeId,
-        bool IsHost,
-        string Name,
-        bool Running,
-        Color Color,
-        double X,
-        double Y,
-        double W,
-        double H,
-        IReadOnlyList<RightPortData> Ports);
-
-    private sealed record EdgeData(
-        string EdgeId,
-        string FromId,
-        string ToId,
-        double X1,
-        double Y1,
-        double X2,
-        double Y2,
-        EdgeKind Kind,
-        Color Color,
-        string? PillText);
-
-    private sealed class EdgeVisualRef
-    {
-        public required string EdgeId { get; init; }
-        public required string FromId { get; init; }
-        public required string ToId { get; init; }
-        public required EdgeKind Kind { get; init; }
-        public required Color Color { get; init; }
-        public required ShapePath Wire { get; init; }
-        public required Ellipse DotStart { get; init; }
-        public required Ellipse DotEnd { get; init; }
-        public Border? PillBorder { get; init; }
-        public TextBlock? PillLabel { get; init; }
-    }
-
-    private sealed class NodeVisualRef
-    {
-        public required string NodeId { get; init; }
-        public required Color AccentColor { get; init; }
-        public required bool DimWhenOff { get; init; }
-        public required Border Card { get; init; }
-    }
-
-    private const double ColW = 256;
-    private const double Col1X = 30;
-    private const double Col2X = 438;
-    private const double Col3X = 846;
-    private const double TopPad = 24;
-    private const double BottomPad = 24;
-    private const double NicH = 94;
-    private const double NicGap = 14;
-    private const double SwH = 98;
-    private const double SwGap = 18;
-    private const double VmHeadH = 40;
-    private const double PortH = 27;
-    private const double PortGap = 4;
-    private const double VmPadBottom = 10;
-    private const double VmGap = 14;
-    private const double CanvasW = 1132;
-    private const double MinZoom = 0.45;
+    private const double MinZoom = 0.18;
     private const double MaxZoom = 1.85;
 
     private readonly Border stageBorder = new()
@@ -136,9 +41,9 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     private readonly CompositeTransform panTransform = new();
     private readonly Border controlsBar = new()
     {
-        Height = 34,
+        Height = 36,
         Padding = new Thickness(3, 0, 3, 0),
-        CornerRadius = new CornerRadius(6),
+        CornerRadius = new CornerRadius(8),
         BorderThickness = new Thickness(1),
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Bottom,
@@ -170,21 +75,25 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     private readonly Dictionary<Guid, int> vmColorSlots = new();
     private int nextColorSlot;
 
-    private readonly List<EdgeVisualRef> edgeVisuals = [];
-    private readonly List<NodeVisualRef> nodeVisuals = [];
-    private readonly Dictionary<string, TextBlock> liveRateLabels = new(StringComparer.Ordinal);
-    private readonly List<EdgeData> currentEdges = [];
-    private readonly HashSet<string> allNodeIds = new(StringComparer.Ordinal);
+    private HostNetworkDiagram? diagram;
+    private readonly Dictionary<string, Button> cards = [];
+    private readonly Dictionary<NetworkWire, (Canvas Layer, ShapePath Path)> links = [];
+    private readonly Dictionary<string, TextBlock> rates = [];
+    private readonly Dictionary<Color, SolidColorBrush> brushes = [];
+    private SolidColorBrush Ink(Color c)
+    {
+        if (!brushes.TryGetValue(c, out var brush)) brushes[c] = brush = new(c);
+        return brush;
+    }
 
     private string? hoveredNodeId;
     private string? hoverSuppressedNodeId;
     private string? selectedNodeId;
     private bool autoFit = true;
     private bool isFullscreen;
-    private double canvasH = 420;
-    private double contentMinX = Col1X;
-    private double contentMaxX = Col3X + ColW;
-    private double contentMinY = TopPad;
+    private double contentMinX = 20;
+    private double contentMaxX = 1132;
+    private double contentMinY = 24;
     private double contentMaxY = 380;
     private double lastStageW;
     private double lastStageH;
@@ -195,7 +104,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     private Point dragStart;
     private Point panStart;
     private bool dragged;
-    private string lastStructKey = string.Empty;
+    private string? keyboardNode;
 
     internal event Action<bool>? FullscreenChanged;
 
@@ -273,16 +182,19 @@ internal sealed partial class HostNetworkOverviewView : UserControl
 
     public void UpdateTelemetry(HostInventorySnapshot? snapshot, HostLiveSample? sample)
     {
-        bool invChanged = !ReferenceEquals(inventory, snapshot);
-        inventory = snapshot ?? inventory;
-        if (sample != null) lastSample = sample;
-        Rebuild(forceStructure: invChanged);
+        var previous = inventory?.Network;
+        inventory = snapshot;
+        lastSample = sample;
+        var net = snapshot?.Network;
+        if (net == null) return;
+        if (diagram == null || !ReferenceEquals(previous, net) && !net.SameStructure(previous)) Rebuild(net);
+        else UpdateRates(net);
     }
 
     public void RefreshTheme()
     {
         UpdateControlsTheme();
-        Rebuild(forceStructure: true);
+        if (inventory?.Network is { } net) Rebuild(net);
     }
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs args)
@@ -394,924 +306,350 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         zoomResetBtn.Content = $"{Math.Round(zoom * 100):0}%";
     }
 
-    private Color GetVmColor(Guid vmId, string name)
+    private Color Accent(NetworkBox box)
     {
-        if (vmId == Guid.Empty)
+        if (box.Vm is { } vm)
         {
-            int idx = Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(name)) % HostUiHelpers.VmConsumerPalette.Length;
-            return HostUiHelpers.GetVmPaletteColor(idx);
+            if (!vmColorSlots.TryGetValue(vm.VmId, out int slot)) vmColorSlots[vm.VmId] = slot = nextColorSlot++;
+            return HostUiHelpers.GetVmPaletteColor(slot, ActualTheme);
         }
-        if (!vmColorSlots.TryGetValue(vmId, out int slot))
-            vmColorSlots[vmId] = slot = nextColorSlot++;
-        return HostUiHelpers.GetVmPaletteColor(slot);
+        if (box.Kind == NetworkBoxKind.Switch && box.Switch is { } sw)
+            return sw.SwitchKind switch
+            {
+                HyperVSwitchKind.External => Color.FromArgb(255, 56, 152, 236),
+                HyperVSwitchKind.Internal when sw.NatEngine != SwitchNatEngine.None => Color.FromArgb(255, 0, 183, 195),
+                HyperVSwitchKind.Internal => Color.FromArgb(255, 124, 140, 255),
+                _ => Color.FromArgb(255, 157, 92, 230)
+            };
+        return HostUiHelpers.GetHostConsumerColor(ActualTheme);
     }
 
-    private void Rebuild(bool forceStructure)
+    private void Rebuild(HostNetworkInventory net)
     {
-        Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
-        var inv = inventory;
-        var adapters = (inv?.PhysicalAdapters ?? []).Where(a => a.LinkUp).ToList();
-        var switches = inv?.Switches ?? [];
-        var endpointsBySwitch = inv?.SwitchEndpoints ?? new Dictionary<string, IReadOnlyList<SwitchEndpointInfo>>();
-        var vmNetworks = lastSample?.VmNetworks;
-
-        // Gather all VMs connected to switches (combining live VmNetworks + static SwitchEndpoints fallback)
-        var vmMap = new Dictionary<string, (Guid Id, string Name, bool Running, List<(string SwitchName, string PortName, string RightText, string EdgeRate, bool Active)> Ports)>(StringComparer.OrdinalIgnoreCase);
-
-        if (vmNetworks != null)
-        {
-            foreach (var vm in vmNetworks)
-            {
-                var portList = new List<(string SwitchName, string PortName, string RightText, string EdgeRate, bool Active)>();
-                foreach (var a in vm.Adapters)
-                {
-                    if (!a.IsConnected || string.IsNullOrWhiteSpace(a.SwitchName)) continue;
-                    string compactRate = vm.IsRunning && a.SendBytesPerSec.HasValue && a.ReceiveBytesPerSec.HasValue
-                        ? HostUiHelpers.FormatCompactNetRate(a.SendBytesPerSec.Value, a.ReceiveBytesPerSec.Value)
-                        : string.Empty;
-                    string rightText = vm.IsRunning
-                        ? (!string.IsNullOrWhiteSpace(a.PrimaryIp) ? a.PrimaryIp! : (string.IsNullOrEmpty(compactRate) ? "---" : compactRate))
-                        : L10n.Get("Host_Net_VmStopped");
-                    portList.Add((a.SwitchName, a.Name, rightText, compactRate, vm.IsRunning));
-                }
-                if (portList.Count > 0)
-                    vmMap[vm.Name] = (vm.VmId, vm.Name, vm.IsRunning, portList);
-            }
-        }
-
-        foreach (var sw in switches)
-        {
-            if (!endpointsBySwitch.TryGetValue(sw.SwitchName, out var eps)) continue;
-            foreach (var ep in eps)
-            {
-                if (ep.IsManagementOs || string.IsNullOrWhiteSpace(ep.Name)) continue;
-                if (vmMap.ContainsKey(ep.Name)) continue;
-                var list = new List<(string, string, string, string, bool)>
-                {
-                    (sw.SwitchName, L10n.Get("Host_Net_DefaultAdapter"), string.IsNullOrWhiteSpace(ep.IpAddress) ? "---" : ep.IpAddress, string.Empty, true)
-                };
-                vmMap[ep.Name] = (Guid.Empty, ep.Name, true, list);
-            }
-        }
-
-        // Build Host OS Ports
-        var hostPorts = switches
-            .Where(s => s.AllowManagementOS)
-            .Select(s =>
-            {
-                string ip = string.Empty;
-                if (endpointsBySwitch.TryGetValue(s.SwitchName, out var eps))
-                    ip = eps.FirstOrDefault(e => e.IsManagementOs && !string.IsNullOrWhiteSpace(e.IpAddress))?.IpAddress ?? string.Empty;
-                return (
-                    SwitchName: s.SwitchName,
-                    PortName: $"vEthernet ({s.SwitchName})",
-                    RightText: string.IsNullOrWhiteSpace(ip) ? L10n.Get("Host_Net_L2SharedOnly") : ip);
-            })
-            .ToList();
-
-        // Compute vertical layout heights
-        static double CalcRightCardHeight(int portCount)
-        {
-            int count = Math.Max(1, portCount);
-            return VmHeadH + count * PortH + (count - 1) * PortGap + VmPadBottom;
-        }
-
-        var rightPre = new List<(string NodeId, bool IsHost, string Name, bool Running, Color Color, double H, List<(string SwitchName, string PortName, string RightText, string EdgeRate, bool Active)> Ports)>
-        {
-            (
-                "host-os",
-                true,
-                L10n.Get("Host_Net_HostOsNode"),
-                true,
-                hostColor,
-                CalcRightCardHeight(hostPorts.Count),
-                hostPorts.Select(p => (p.SwitchName, p.PortName, p.RightText, string.Empty, true)).ToList()
-            )
-        };
-        foreach (var kv in vmMap.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            var vm = kv.Value;
-            double h = CalcRightCardHeight(vm.Ports.Count);
-            rightPre.Add(($"vm:{vm.Name}", false, vm.Name, vm.Running, GetVmColor(vm.Id, vm.Name), h, vm.Ports));
-        }
-
-        double col1Total = adapters.Count * NicH + Math.Max(0, adapters.Count - 1) * NicGap;
-        double col2Total = switches.Count * SwH + Math.Max(0, switches.Count - 1) * SwGap;
-        double col3Total = rightPre.Sum(r => r.H) + Math.Max(0, rightPre.Count - 1) * VmGap;
-        double stageSpan = Math.Max(360, Math.Max(col1Total, Math.Max(col2Total, col3Total)));
-        canvasH = TopPad + stageSpan + BottomPad;
-
-        // Col 1: Physical NIC nodes
-        var nicNodes = new List<NicNodeData>(adapters.Count);
-        double curY = TopPad + Math.Round((stageSpan - col1Total) / 2.0);
-        foreach (var nic in adapters)
-        {
-            string ip = inv != null && inv.AdapterAddresses.TryGetValue(nic.ConnectionId, out var addr) && !string.IsNullOrWhiteSpace(addr.IPv4)
-                ? addr.IPv4
-                : "---";
-            string rate = lastSample != null && lastSample.Adapters.TryGetValue(nic.ConnectionId, out var netStat)
-                ? HostUiHelpers.FormatCompactNetRate(netStat.BytesSentPerSec, netStat.BytesReceivedPerSec)
-                : "---";
-            string media = nic.MediaKind switch
-            {
-                AdapterMediaKind.Wired => L10n.Get("Host_Net_Media_WiredShort"),
-                AdapterMediaKind.WiFi => L10n.Get("Host_Nic_Media_WiFi"),
-                AdapterMediaKind.Cellular => L10n.Get("Host_Net_Media_CellularShort"),
-                AdapterMediaKind.Tunnel => L10n.Get("Host_Net_Media_TunnelShort"),
-                _ => L10n.Get("Host_Net_Media_OtherShort")
-            };
-            nicNodes.Add(new NicNodeData($"nic:{nic.ConnectionId:N}", nic, HostUiHelpers.MediaGlyph(nic.MediaKind), media, ip, rate, Col1X, curY, ColW, NicH));
-            curY += NicH + NicGap;
-        }
-
-        // Col 2: Virtual Switch nodes
-        var switchNodes = new List<SwitchNodeData>(switches.Count);
-        curY = TopPad + Math.Round((stageSpan - col2Total) / 2.0);
-        foreach (var sw in switches)
-        {
-            Color modeColor = sw.SwitchType switch
-            {
-                SwitchMode.Bridge => Color.FromArgb(255, 0x38, 0x98, 0xEC),
-                SwitchMode.NAT => Color.FromArgb(255, 0x00, 0xB7, 0xC3),
-                _ => Color.FromArgb(255, 0x9D, 0x5C, 0xE6)
-            };
-            string modeLabel = sw.SwitchType switch
-            {
-                SwitchMode.Bridge => L10n.Get("Host_Net_ModeBridge"),
-                SwitchMode.NAT => L10n.Get(sw.NatEngine == SwitchNatEngine.HcnManaged ? "Host_Net_ModeNatHcn" : "Host_Net_ModeNat"),
-                _ => L10n.Get("Host_Net_ModeIsolated")
-            };
-            string upstreamText = sw.Upstream?.Description is { Length: > 0 } up ? up : L10n.Get("Host_Net_NoUpstream");
-            string? hostIp = null;
-            if (endpointsBySwitch.TryGetValue(sw.SwitchName, out var eps))
-                hostIp = eps.FirstOrDefault(e => e.IsManagementOs && !string.IsNullOrWhiteSpace(e.IpAddress))?.IpAddress;
-            string metaText = !string.IsNullOrWhiteSpace(hostIp)
-                ? hostIp!
-                : (!string.IsNullOrWhiteSpace(sw.SubnetPrefix) ? sw.SubnetPrefix! : L10n.Get("Host_Net_SwitchL2"));
-            string rate = lastSample != null && lastSample.Switches.TryGetValue(sw.SwitchName, out var swStat)
-                ? HostUiHelpers.FormatCompactNetRate(swStat.BytesSentPerSec, swStat.BytesReceivedPerSec)
-                : "---";
-            switchNodes.Add(new SwitchNodeData($"sw:{sw.SwitchName}", sw, modeLabel, modeColor, upstreamText, metaText, rate, Col2X, curY, ColW, SwH));
-            curY += SwH + SwGap;
-        }
-
-        // Col 3: Host + VMs
-        var rightNodes = new List<RightNodeData>(rightPre.Count);
-        curY = TopPad + Math.Round((stageSpan - col3Total) / 2.0);
-        foreach (var entry in rightPre)
-        {
-            var builtPorts = new List<RightPortData>(entry.Ports.Count);
-            for (int pIdx = 0; pIdx < entry.Ports.Count; pIdx++)
-            {
-                var p = entry.Ports[pIdx];
-                double ay = curY + VmHeadH + pIdx * (PortH + PortGap) + PortH / 2.0;
-                builtPorts.Add(new RightPortData($"port:{entry.NodeId}:{p.SwitchName}:{pIdx}", p.SwitchName, p.PortName, p.RightText, p.EdgeRate, p.Active, ay));
-            }
-            rightNodes.Add(new RightNodeData(entry.NodeId, entry.IsHost, entry.Name, entry.Running, entry.Color, Col3X, curY, ColW, entry.H, builtPorts));
-            curY += entry.H + VmGap;
-        }
-
-        // Edges
-        var edges = new List<EdgeData>();
-        var primaryNic = nicNodes.FirstOrDefault(n => n.Adapter.MediaKind == AdapterMediaKind.Wired) ?? nicNodes.FirstOrDefault();
-
-        foreach (var swNode in switchNodes)
-        {
-            var sw = swNode.Switch;
-            double swLeftY = swNode.Y + Math.Round(swNode.H / 2.0);
-            if (sw.SwitchType == SwitchMode.Bridge)
-            {
-                var matchedNic = nicNodes.FirstOrDefault(n =>
-                    sw.Upstream != null && (n.Adapter.ConnectionId == sw.Upstream.ConnectionId ||
-                    (!string.IsNullOrWhiteSpace(sw.Upstream.Description) && n.Adapter.Description.Contains(sw.Upstream.Description, StringComparison.OrdinalIgnoreCase))))
-                    ?? primaryNic;
-                if (matchedNic != null)
-                {
-                    edges.Add(new EdgeData(
-                        $"edge:{matchedNic.NodeId}:{swNode.NodeId}",
-                        matchedNic.NodeId,
-                        swNode.NodeId,
-                        matchedNic.X + matchedNic.W,
-                        matchedNic.Y + Math.Round(matchedNic.H / 2.0),
-                        swNode.X,
-                        swLeftY,
-                        EdgeKind.Bridge,
-                        swNode.ModeColor,
-                        swNode.RateText));
-                }
-            }
-            else if (sw.SwitchType == SwitchMode.NAT)
-            {
-                var natNics = nicNodes.Where(n => n == primaryNic || n.Adapter.MediaKind is AdapterMediaKind.Tunnel or AdapterMediaKind.Cellular).ToList();
-                for (int i = 0; i < natNics.Count; i++)
-                {
-                    var nicNode = natNics[i];
-                    double yOffset = (i - (natNics.Count - 1) / 2.0) * 14.0;
-                    string natLabel = nicNode == primaryNic
-                        ? L10n.Get("Host_Net_EdgeNatDefault")
-                        : nicNode.Adapter.MediaKind == AdapterMediaKind.Tunnel
-                            ? L10n.Get("Host_Net_EdgeNatTunnel")
-                            : L10n.Get("Host_Net_EdgeNatAlt");
-                    edges.Add(new EdgeData(
-                        $"edge:{nicNode.NodeId}:{swNode.NodeId}",
-                        nicNode.NodeId,
-                        swNode.NodeId,
-                        nicNode.X + nicNode.W,
-                        nicNode.Y + Math.Round(nicNode.H / 2.0),
-                        swNode.X,
-                        swLeftY + yOffset,
-                        EdgeKind.Nat,
-                        swNode.ModeColor,
-                        natLabel));
-                }
-            }
-
-            // Switch -> Host / VM Ports
-            var targets = new List<(RightNodeData Node, RightPortData Port)>();
-            foreach (var rNode in rightNodes)
-                foreach (var port in rNode.Ports)
-                    if (string.Equals(port.SwitchName, sw.SwitchName, StringComparison.OrdinalIgnoreCase))
-                        targets.Add((rNode, port));
-
-            double swRightX = swNode.X + swNode.W;
-            double swRightYBase = swNode.Y + Math.Round(swNode.H / 2.0);
-            for (int tIdx = 0; tIdx < targets.Count; tIdx++)
-            {
-                var (rNode, port) = targets[tIdx];
-                double spread = targets.Count > 1 ? ((tIdx / (double)(targets.Count - 1)) - 0.5) * 44.0 : 0;
-                EdgeKind kind = rNode.IsHost ? EdgeKind.Host : port.Active ? EdgeKind.VmLive : EdgeKind.VmOff;
-                Color col = kind == EdgeKind.Host
-                    ? hostColor
-                    : kind == EdgeKind.VmLive
-                        ? swNode.ModeColor
-                        : Color.FromArgb(115, 0x94, 0xA3, 0xB8);
-                string? label = kind == EdgeKind.Host
-                    ? L10n.Get("Host_Net_EdgeHostShare")
-                    : kind == EdgeKind.VmLive
-                        ? port.EdgeRateText
-                        : L10n.Get("Host_Net_VmStopped");
-                edges.Add(new EdgeData(
-                    $"edge:{swNode.NodeId}:{port.PortId}",
-                    swNode.NodeId,
-                    rNode.NodeId,
-                    swRightX,
-                    Math.Round(swRightYBase + spread),
-                    rNode.X,
-                    port.AnchorY,
-                    kind,
-                    col,
-                    label));
-            }
-        }
-
-        currentEdges.Clear();
-        currentEdges.AddRange(edges);
-        allNodeIds.Clear();
-        foreach (var n in nicNodes) allNodeIds.Add(n.NodeId);
-        foreach (var s in switchNodes) allNodeIds.Add(s.NodeId);
-        foreach (var r in rightNodes) allNodeIds.Add(r.NodeId);
-
-        if (selectedNodeId != null && !allNodeIds.Contains(selectedNodeId)) selectedNodeId = null;
-        if (hoveredNodeId != null && !allNodeIds.Contains(hoveredNodeId)) hoveredNodeId = null;
-        if (hoverSuppressedNodeId != null && !allNodeIds.Contains(hoverSuppressedNodeId)) hoverSuppressedNodeId = null;
-
-        var bounds = nicNodes.Select(n => (n.X, n.Y, n.W, n.H))
-            .Concat(switchNodes.Select(s => (s.X, s.Y, s.W, s.H)))
-            .Concat(rightNodes.Select(r => (r.X, r.Y, r.W, r.H)))
-            .ToList();
-        if (bounds.Count > 0)
-        {
-            contentMinX = bounds.Min(b => b.X);
-            contentMaxX = bounds.Max(b => b.X + b.W);
-            contentMinY = bounds.Min(b => b.Y);
-            contentMaxY = bounds.Max(b => b.Y + b.H);
-        }
-        else
-        {
-            contentMinX = Col1X;
-            contentMaxX = Col3X + ColW;
-            contentMinY = TopPad;
-            contentMaxY = canvasH - BottomPad;
-        }
-
-        string structKey = string.Join("|",
-            nicNodes.Select(n => n.NodeId)
-            .Concat(switchNodes.Select(s => $"{s.NodeId}:{s.ModeLabel}"))
-            .Concat(rightNodes.Select(r => $"{r.NodeId}:{r.Running}:{string.Join(",", r.Ports.Select(p => p.PortId))}")));
-
-        if (forceStructure || !string.Equals(structKey, lastStructKey, StringComparison.Ordinal))
-        {
-            RenderTopologyCanvas(nicNodes, switchNodes, rightNodes, edges);
-            lastStructKey = structKey;
-            if (autoFit) ApplyAutoFit();
-        }
-        else
-        {
-            UpdateLiveRates(nicNodes, switchNodes, rightNodes, edges);
-        }
-
+        foreach (var vm in net.Vms.Values.OrderBy(v => v.Name).ThenBy(v => v.VmId))
+            if (!vmColorSlots.ContainsKey(vm.VmId)) vmColorSlots.Add(vm.VmId, nextColorSlot++);
+        string? restore = cards.FirstOrDefault(pair => pair.Value.FocusState == FocusState.Keyboard).Key;
+        diagram = HostNetworkDiagram.Build(net);
+        hoveredNodeId = keyboardNode = hoverSuppressedNodeId = null;
+        panCanvas.Children.Clear(); cards.Clear(); rates.Clear(); links.Clear();
+        contentMinX = diagram.Boxes.Min(b => b.X);
+        contentMaxX = diagram.Boxes.Max(b => b.Right);
+        contentMinY = diagram.Boxes.Min(b => b.Y);
+        contentMaxY = diagram.Boxes.Max(b => b.Bottom);
+        panCanvas.Width = contentMaxX + 20;
+        panCanvas.Height = contentMaxY + 24;
+        foreach (var box in diagram.Boxes) AddBox(box, net);
+        foreach (var wire in diagram.Wires) AddWire(wire);
+        if (selectedNodeId != null && !cards.ContainsKey(selectedNodeId)) selectedNodeId = null;
+        if (restore != null && cards.TryGetValue(restore, out var button)) button.Focus(FocusState.Keyboard);
+        UpdateRates(net);
         ApplyFocusVisuals();
+        if (autoFit) ApplyAutoFit();
     }
 
-    private (ElementTheme Theme, Brush RestBg, Brush HoverBg, Brush SelectedBg, Brush RestStroke)? cachedNodeSurfaceBrushes;
-    private (ElementTheme Theme, Brush DefaultPillStroke)? cachedPillStroke;
-    private (ElementTheme Theme, string? Focus, string? SelectedNode)? lastFocusVisualState;
-    private readonly SolidColorBrush pillFocusedBorderBrush = new();
-    private readonly SolidColorBrush pillFocusedTextBrush = new();
-    private readonly SolidColorBrush pillNormalTextBrush = new();
-    private readonly Dictionary<Color, SolidColorBrush> accentNodeBorderBrushes = [];
-
-    private (Brush RestBg, Brush HoverBg, Brush SelectedBg, Brush RestStroke) GetNodeSurfaceBrushes(bool light)
+    private static TextBlock Label(string text, double size = 12, bool semibold = false) => new()
     {
-        ElementTheme theme = ActualTheme;
-        if (cachedNodeSurfaceBrushes is { } cached && cached.Theme == theme)
-            return (cached.RestBg, cached.HoverBg, cached.SelectedBg, cached.RestStroke);
+        Text = text, FontSize = size, FontWeight = semibold ? FontWeights.SemiBold : FontWeights.Normal,
+        VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+        TextWrapping = TextWrapping.NoWrap, MaxLines = 1
+    };
 
-        Brush restBg = ThemeHelper.ThemeBrush(this, "ControlFillColorDefaultBrush",
-            light ? Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-        Brush hoverBg = ThemeHelper.ThemeBrush(this, "ControlFillColorSecondaryBrush",
-            light ? Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
-        Brush selectedBg = light ? new SolidColorBrush(Colors.White) : hoverBg;
-        Brush restStroke = ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush",
-            light ? Color.FromArgb(0x14, 0, 0, 0) : Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-        cachedNodeSurfaceBrushes = (theme, restBg, hoverBg, selectedBg, restStroke);
-        return (restBg, hoverBg, selectedBg, restStroke);
+    private static Grid Row(FrameworkElement lead, FrameworkElement? trailing = null, FrameworkElement? icon = null)
+    {
+        var grid = new Grid { ColumnSpacing = 8 };
+        if (icon != null)
+        {
+            grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            grid.Children.Add(icon);
+        }
+        Grid.SetColumn(lead, grid.ColumnDefinitions.Count);
+        grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        grid.Children.Add(lead);
+        if (trailing != null)
+        {
+            Grid.SetColumn(trailing, grid.ColumnDefinitions.Count);
+            grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            grid.Children.Add(trailing);
+        }
+        return grid;
     }
 
-    private SolidColorBrush GetAccentBorderBrush(Color color)
+    private Brush Material(string key) => ThemeHelper.ThemeBrush(ActualTheme, key);
+
+    private Border Badge(string text) => new()
     {
-        if (!accentNodeBorderBrushes.TryGetValue(color, out var brush))
-            accentNodeBorderBrushes[color] = brush = new SolidColorBrush(color);
-        return brush;
-    }
+        Background = Material("HostTopologyBadgeBrush"), BorderBrush = Material("HostTopologyStrokeBrush"),
+        BorderThickness = new(1), CornerRadius = new(4), Padding = new(7, 1, 7, 1),
+        MinHeight = 20, VerticalAlignment = VerticalAlignment.Center, Child = Label(text, 11)
+    };
 
-    private void RenderTopologyCanvas(
-        IReadOnlyList<NicNodeData> nicNodes,
-        IReadOnlyList<SwitchNodeData> switchNodes,
-        IReadOnlyList<RightNodeData> rightNodes,
-        IReadOnlyList<EdgeData> edges)
+    private void AddBox(NetworkBox box, HostNetworkInventory net)
     {
-        lastFocusVisualState = null;
-        bool light = ActualTheme == ElementTheme.Light;
-        Color primary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White);
-        Color secondary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
-        var (nodeBg, _, _, nodeStroke) = GetNodeSurfaceBrushes(light);
-        Brush iconBg = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x0A, 0, 0, 0) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-        Brush divider = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush",
-            light ? Color.FromArgb(14, 0, 0, 0) : Color.FromArgb(22, 0xFF, 0xFF, 0xFF));
-        Brush wellBg = ThemeHelper.ThemeBrush(this, "VmKvWellBrush");
-        Brush wellBorder = ThemeHelper.ThemeBrush(this, "VmKvWellBorderBrush");
-        Brush pillBg = ThemeHelper.ThemeBrush(this, "SolidBackgroundFillColorTertiaryBrush",
-            light ? Colors.White : Color.FromArgb(255, 0x28, 0x28, 0x28));
-        Brush pillStroke = ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush",
-            Color.FromArgb(0x28, 0x80, 0x80, 0x80));
-        Brush primaryBrush = new SolidColorBrush(primary);
-        Brush secondaryBrush = new SolidColorBrush(secondary);
-        panCanvas.Children.Clear();
-        panCanvas.Width = CanvasW;
-        panCanvas.Height = canvasH;
-        edgeVisuals.Clear();
-        nodeVisuals.Clear();
-        liveRateLabels.Clear();
-
-        // Edges (Bezier wires + dots + floating pills)
-        foreach (var e in edges)
+        bool container = box.Kind is NetworkBoxKind.Host or NetworkBoxKind.Vm;
+        var sw = box.Switch;
+        var nic = box.Interface;
+        var vm = box.Vm;
+        var port = box.Port;
+        var color = Accent(box);
+        Brush muted = ActualTheme == ElementTheme.Light ? Ink(Color.FromArgb(255, 72, 85, 102)) : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
+        var body = new Grid();
+        var card = new Button
         {
-            double dx = Math.Max(48, Math.Abs(e.X2 - e.X1) * 0.48);
-            var seg = new BezierSegment
-            {
-                Point1 = new Point(e.X1 + dx, e.Y1),
-                Point2 = new Point(e.X2 - dx, e.Y2),
-                Point3 = new Point(e.X2, e.Y2)
-            };
-            var fig = new PathFigure { StartPoint = new Point(e.X1, e.Y1), IsClosed = false };
-            fig.Segments.Add(seg);
-            var geom = new PathGeometry();
-            geom.Figures.Add(fig);
-
-            var wire = new ShapePath
-            {
-                Data = geom,
-                Stroke = new SolidColorBrush(e.Color),
-                StrokeThickness = 1.9,
-                Opacity = e.Kind == EdgeKind.VmOff ? 0.36 : 0.72,
-                IsHitTestVisible = false
-            };
-            if (e.Kind is EdgeKind.Nat or EdgeKind.VmOff)
-                wire.StrokeDashArray = [5, 4];
-
-            var dotBrush = new SolidColorBrush(e.Color);
-            var dot1 = new Ellipse { Width = 7, Height = 7, Fill = dotBrush, IsHitTestVisible = false };
-            Canvas.SetLeft(dot1, e.X1 - 3.5);
-            Canvas.SetTop(dot1, e.Y1 - 3.5);
-
-            var dot2 = new Ellipse { Width = 7, Height = 7, Fill = dotBrush, IsHitTestVisible = false };
-            Canvas.SetLeft(dot2, e.X2 - 3.5);
-            Canvas.SetTop(dot2, e.Y2 - 3.5);
-
-            Canvas.SetZIndex(wire, 2);
-            Canvas.SetZIndex(dot1, 3);
-            Canvas.SetZIndex(dot2, 3);
-            panCanvas.Children.Add(wire);
-            panCanvas.Children.Add(dot1);
-            panCanvas.Children.Add(dot2);
-
-            Border? pillBorder = null;
-            TextBlock? pillTextBlock = null;
-            if (e.Kind is EdgeKind.Bridge or EdgeKind.VmLive && !string.IsNullOrWhiteSpace(e.PillText))
-            {
-                double mx = Math.Round((e.X1 + e.X2) / 2.0);
-                double my = Math.Round((e.Y1 + e.Y2) / 2.0);
-                double pillW = Math.Clamp(Math.Round(e.PillText.Length * 5.6 + 16), 76, 118);
-
-                pillTextBlock = new TextBlock
-                {
-                    Text = e.PillText,
-                    FontSize = 10,
-                    Foreground = new SolidColorBrush(secondary),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                Typography.SetNumeralAlignment(pillTextBlock, FontNumeralAlignment.Tabular);
-                pillBorder = new Border
-                {
-                    Width = pillW,
-                    Height = 20,
-                    CornerRadius = new CornerRadius(10),
-                    Background = pillBg,
-                    BorderBrush = pillStroke,
-                    BorderThickness = new Thickness(1),
-                    IsHitTestVisible = false,
-                    Child = pillTextBlock
-                };
-                Canvas.SetLeft(pillBorder, mx - pillW / 2.0);
-                Canvas.SetTop(pillBorder, my - 10);
-                Canvas.SetZIndex(pillBorder, 8);
-                panCanvas.Children.Add(pillBorder);
-                liveRateLabels[e.EdgeId] = pillTextBlock;
-            }
-
-            edgeVisuals.Add(new EdgeVisualRef
-            {
-                EdgeId = e.EdgeId,
-                FromId = e.FromId,
-                ToId = e.ToId,
-                Kind = e.Kind,
-                Color = e.Color,
-                Wire = wire,
-                DotStart = dot1,
-                DotEnd = dot2,
-                PillBorder = pillBorder,
-                PillLabel = pillTextBlock
-            });
-        }
-
-        Color nicAccent = ThemeHelper.ThemeColor(ActualTheme, "VmAccentBrush", Color.FromArgb(255, 0x4C, 0xC2, 0xFF));
-
-        Grid BuildSummaryCard(string nodeId, string glyph, Color glyphAccent, string title, string badgeText, string subText, string metaText, string rateText)
-        {
-            var stack = new Grid { RowSpacing = 4 };
-            stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            stack.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            var head = new Grid { ColumnSpacing = 7, Height = 24 };
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(new Border
-            {
-                Width = 24,
-                Height = 24,
-                CornerRadius = new CornerRadius(5),
-                BorderThickness = new Thickness(1),
-                BorderBrush = divider,
-                Background = iconBg,
-                Child = new FontIcon { FontFamily = AppFonts.SegoeFluent, Glyph = glyph, FontSize = 13, Foreground = new SolidColorBrush(glyphAccent) }
-            });
-            var titleTb = new TextBlock
-            {
-                Text = title,
-                FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = primaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 1,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            Grid.SetColumn(titleTb, 1);
-            head.Children.Add(titleTb);
-            var badge = HostUiHelpers.BuildMiniBadge(ActualTheme, badgeText);
-            Grid.SetColumn(badge, 2);
-            head.Children.Add(badge);
-            stack.Children.Add(head);
-
-            var subTb = new TextBlock
-            {
-                Text = subText,
-                FontSize = 11.5,
-                MaxLines = 1,
-                Foreground = secondaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            ToolTipService.SetToolTip(subTb, subText);
-            Grid.SetRow(subTb, 1);
-            stack.Children.Add(subTb);
-
-            var foot = new Grid { ColumnSpacing = 8 };
-            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var metaTb = new TextBlock
-            {
-                Text = metaText,
-                FontSize = 11.5,
-                MaxLines = 1,
-                Foreground = secondaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            ToolTipService.SetToolTip(metaTb, metaText);
-            Typography.SetNumeralAlignment(metaTb, FontNumeralAlignment.Tabular);
-            foot.Children.Add(metaTb);
-            var rateTb = new TextBlock
-            {
-                Text = rateText,
-                FontSize = 11.5,
-                FontWeight = FontWeights.Medium,
-                Foreground = primaryBrush,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            Typography.SetNumeralAlignment(rateTb, FontNumeralAlignment.Tabular);
-            Grid.SetColumn(rateTb, 1);
-            foot.Children.Add(rateTb);
-            liveRateLabels[nodeId] = rateTb;
-            Grid.SetRow(foot, 2);
-            stack.Children.Add(foot);
-            return stack;
-        }
-
-        // NIC cards
-        foreach (var n in nicNodes)
-        {
-            var content = BuildSummaryCard(n.NodeId, n.Glyph, nicAccent, n.Adapter.Name, n.MediaLabel, n.Adapter.Description, n.Ipv4Text, n.RateText);
-            PlaceTopoNode(n.NodeId, n.X, n.Y, n.W, n.H, nicAccent, dimWhenOff: false, content, nodeBg, nodeStroke);
-        }
-
-        // Switch cards
-        foreach (var s in switchNodes)
-        {
-            var content = BuildSummaryCard(s.NodeId, "\uE774", s.ModeColor, s.Switch.SwitchName, s.ModeLabel, s.UpstreamText, s.MetaText, s.RateText);
-            PlaceTopoNode(s.NodeId, s.X, s.Y, s.W, s.H, s.ModeColor, dimWhenOff: false, content, nodeBg, nodeStroke);
-        }
-
-        // Right Host & VM cards
-        foreach (var r in rightNodes)
-        {
-            var stack = new StackPanel { Spacing = 6 };
-            var head = new Grid { ColumnSpacing = 7, Height = 24 };
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(new Border
-            {
-                Width = 3,
-                Height = 14,
-                CornerRadius = new CornerRadius(1.5),
-                Background = new SolidColorBrush(r.Color),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            var titleTb = new TextBlock { Text = r.Name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = primaryBrush, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(titleTb, 1);
-            head.Children.Add(titleTb);
-            string badgeStr = r.IsHost ? L10n.Format("Host_Net_PortsCount", r.Ports.Count) : L10n.Get(r.Running ? "Host_Net_VmRunning" : "Host_Net_VmStopped");
-            var badge = HostUiHelpers.BuildMiniBadge(ActualTheme, badgeStr);
-            Grid.SetColumn(badge, 2);
-            head.Children.Add(badge);
-            stack.Children.Add(head);
-
-            var portsStack = new StackPanel { Spacing = PortGap };
-            if (r.Ports.Count == 0)
-            {
-                portsStack.Children.Add(new Border
-                {
-                    Height = PortH,
-                    Padding = new Thickness(8, 0, 8, 0),
-                    CornerRadius = new CornerRadius(4),
-                    BorderThickness = new Thickness(1),
-                    BorderBrush = wellBorder,
-                    Background = wellBg,
-                    Opacity = 0.65,
-                    Child = new TextBlock { Text = L10n.Get("Host_Net_NoHostShare"), FontSize = 11, Foreground = secondaryBrush, VerticalAlignment = VerticalAlignment.Center }
-                });
-            }
-            else
-            {
-                foreach (var p in r.Ports)
-                {
-                    var pRow = new Grid { ColumnSpacing = 6 };
-                    pRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    pRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    pRow.Children.Add(new TextBlock
-                    {
-                        Text = p.PortName,
-                        FontSize = 11.5,
-                        MaxLines = 1,
-                        Foreground = primaryBrush,
-                        TextTrimming = TextTrimming.CharacterEllipsis,
-                        VerticalAlignment = VerticalAlignment.Center
-                    });
-                    var pRate = new TextBlock
-                    {
-                        Text = p.RightText,
-                        FontSize = 11.5,
-                        Foreground = secondaryBrush,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
-                    Typography.SetNumeralAlignment(pRate, FontNumeralAlignment.Tabular);
-                    Grid.SetColumn(pRate, 1);
-                    pRow.Children.Add(pRate);
-                    liveRateLabels[p.PortId] = pRate;
-
-                    portsStack.Children.Add(new Border
-                    {
-                        Height = PortH,
-                        Padding = new Thickness(8, 0, 8, 0),
-                        CornerRadius = new CornerRadius(4),
-                        BorderThickness = new Thickness(1),
-                        BorderBrush = wellBorder,
-                        Background = wellBg,
-                        Opacity = p.Active ? 1.0 : 0.65,
-                        Child = pRow
-                    });
-                }
-            }
-            stack.Children.Add(portsStack);
-
-            PlaceTopoNode(r.NodeId, r.X, r.Y, r.W, r.H, r.Color, dimWhenOff: !r.Running, stack, nodeBg, nodeStroke);
-        }
-    }
-
-    private void PlaceTopoNode(
-        string nodeId,
-        double x,
-        double y,
-        double w,
-        double h,
-        Color accent,
-        bool dimWhenOff,
-        UIElement content,
-        Brush nodeBg,
-        Brush nodeStroke)
-    {
-        var card = new Border
-        {
-            Width = w,
-            Height = h,
-            CornerRadius = new CornerRadius(7),
-            BorderThickness = new Thickness(1),
-            BorderBrush = nodeStroke,
-            Background = nodeBg,
-            Padding = new Thickness(12, 9, 12, 9),
-            Opacity = dimWhenOff ? 0.72 : 1.0,
-            Child = content
+            Style = (Style)Application.Current.Resources["HostTopologyNodeStyle"],
+            Width = box.Width, Height = box.Height, MinWidth = 0, MinHeight = 0,
+            CornerRadius = new(container ? 10 : 7), BorderThickness = new(1),
+            Padding = container ? new(10, 8, 10, 10) : new(10, 8, 10, 8), Content = body
         };
-        card.PointerEntered += (_, _) =>
+        string title = box.Kind switch
         {
-            if (hoverSuppressedNodeId != null && hoverSuppressedNodeId != nodeId)
-                hoverSuppressedNodeId = null;
-            if (hoveredNodeId == nodeId) return;
-            hoveredNodeId = nodeId;
-            ApplyFocusVisuals();
+            NetworkBoxKind.Host => L10n.Get("Host_Net_Host"),
+            NetworkBoxKind.Vm => vm!.Name,
+            NetworkBoxKind.Switch => sw!.SwitchName,
+            NetworkBoxKind.GuestPort => port!.Name,
+            NetworkBoxKind.EmptySwitches => net.Error ?? L10n.Get("Host_Switches_Empty"),
+            NetworkBoxKind.EmptyVms => net.VmError ?? L10n.Get("Host_Net_EmptyGuests"),
+            _ => nic!.Name
         };
-        card.PointerExited += (_, _) =>
+        if (container)
         {
-            if (hoverSuppressedNodeId == nodeId)
-                hoverSuppressedNodeId = null;
-            if (hoveredNodeId != nodeId) return;
-            hoveredNodeId = null;
-            ApplyFocusVisuals();
-        };
-        card.PointerPressed += (_, e) =>
-        {
-            if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
-            e.Handled = true;
-            if (selectedNodeId == nodeId)
+            body.RowDefinitions.Add(new() { Height = new(26) });
+            body.RowDefinitions.Add(new());
+            string? state = vm?.State switch
             {
-                selectedNodeId = null;
-                hoverSuppressedNodeId = nodeId;
-            }
-            else
+                VmState.Running => L10n.Get("Host_Net_VmRunning"), VmState.PoweredOff => L10n.Get("Host_Net_VmStopped"),
+                { } other => L10n.Get($"VmState_{other}"), null when vm != null => L10n.Get("Host_Net_Unknown"), _ => null
+            };
+            var stripe = new Border { Width = 3, Height = 14, CornerRadius = new(2), Background = Ink(color) };
+            body.Children.Add(Row(Label(title, 14, true), state != null ? Badge(state) : null, stripe));
+            if (!diagram!.Boxes.Any(b => b.Owner == box.Id))
             {
-                selectedNodeId = nodeId;
-                hoverSuppressedNodeId = null;
+                var empty = Label(vm?.PortError ?? (vm == null ? net.Error ?? L10n.Get("Host_Net_EmptyHost") : L10n.Get("Host_Net_EmptyVm")));
+                Grid.SetRow(empty, 1); body.Children.Add(empty);
             }
-            ApplyFocusVisuals();
-        };
-
-        Canvas.SetLeft(card, x);
-        Canvas.SetTop(card, y);
-        Canvas.SetZIndex(card, 20);
+        }
+        else if (box.Kind is NetworkBoxKind.EmptySwitches or NetworkBoxKind.EmptyVms) body.Children.Add(Label(title));
+        else
+        {
+            bool compact = box.Kind == NetworkBoxKind.Switch;
+            bool virtualPort = port != null || box.Kind == NetworkBoxKind.HostPort && sw != null;
+            string badge = compact ? HostUiHelpers.FormatSwitchMode(sw!) : virtualPort ? L10n.Get("Host_Net_VirtualNic")
+                : nic!.LinkUp ? HostUiHelpers.FormatMediaTitle(nic.MediaKind) : L10n.Get("Host_Net_Disconnected");
+            var icon = new Border { Width = 26, Height = 26, CornerRadius = new(6),
+                Background = Material("HostTopologyIconPlateBrush"), BorderBrush = Material("HostTopologyIconStrokeBrush"), BorderThickness = new(1),
+                Child = new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 13, Foreground = Material("HostTopologyIconBrush"),
+                    Glyph = compact ? "\uE774" : virtualPort ? "\uE839" : HostUiHelpers.MediaGlyph(nic!.MediaKind) } };
+            body.RowDefinitions.Add(new() { Height = new(26) });
+            if (!compact) body.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+            body.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+            body.Children.Add(Row(Label(title, 12.5, true), Badge(badge), icon));
+            if (!compact)
+            {
+                string sub = nic?.Description ?? (port?.IsConnected == false
+                    ? port.SwitchId.HasValue ? L10n.Format("Host_Net_DisconnectedTarget", port.SwitchName ?? port.SwitchId.ToString()) : L10n.Get("Host_Net_Disconnected")
+                    : port?.IsLegacy is bool legacy ? L10n.Get(legacy ? "Host_Net_Legacy" : "Host_Net_Synthetic") : "---");
+                string extra = box.Kind == NetworkBoxKind.HostPort && nic?.InterfaceMetric is { } metric
+                    ? L10n.Format(nic.IsPrimaryExit ? "Host_Net_PrimaryMetric" : "Host_Net_Metric", metric) : VlanLabel(port);
+                var meta = Label(extra, 10.5);
+                meta.Foreground = nic?.IsPrimaryExit == true ? Material("HostTopologyIconBrush") : muted;
+                if (nic?.IsPrimaryExit == true) meta.FontWeight = FontWeights.SemiBold;
+                var description = Label(sub, 11.5);
+                description.Foreground = muted;
+                var subRow = Row(description, extra.Length > 0 ? meta : null);
+                Grid.SetRow(subRow, 1); body.Children.Add(subRow);
+            }
+            string foot = box.Kind switch
+            {
+                NetworkBoxKind.Switch when HostUiHelpers.HasSwitchError(sw!) => L10n.Get("Host_Net_Error"),
+                NetworkBoxKind.Switch => HostUiHelpers.FormatEngine(sw!),
+                NetworkBoxKind.HostPort => HostUiHelpers.AddressText(nic!),
+                NetworkBoxKind.GuestPort when port!.IsConnected == true && vm!.State == VmState.Running =>
+                    port.IpAddresses.FirstOrDefault(ip => System.Net.IPAddress.TryParse(ip, out var addr) &&
+                        addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) ?? "---",
+                NetworkBoxKind.GuestPort => "---", _ => ""
+            };
+            var rate = Label("---", 11.5);
+            Typography.SetNumeralAlignment(rate, FontNumeralAlignment.Tabular);
+            rates[box.Id] = rate;
+            var footText = Label(foot, 11.5);
+            footText.Foreground = compact && HostUiHelpers.HasSwitchError(sw!) ? ThemeHelper.ThemeBrush(this, "SystemFillColorCriticalBrush",
+                ActualTheme == ElementTheme.Light ? Color.FromArgb(255, 159, 34, 40) : Color.FromArgb(255, 255, 128, 128)) : muted;
+            var bottom = Row(footText, rate);
+            Grid.SetRow(bottom, compact ? 1 : 2); body.Children.Add(bottom);
+        }
+        string tip = title;
+        if (box.Kind == NetworkBoxKind.Switch && sw != null)
+        {
+            if (!string.IsNullOrEmpty(sw.StateError)) tip += "\n" + sw.StateError;
+            else if (sw.NatEngine != SwitchNatEngine.None && !diagram!.Wires.Any(w => w.Kind == NetworkWireKind.Route && w.To.Switch == sw))
+                tip += "\n" + L10n.Get("Host_Net_NoExit");
+        }
+        if (port != null)
+        {
+            tip += "\n" + (port.SwitchName ?? "---") + "\n" + string.Join(", ", port.IpAddresses);
+            if (!string.IsNullOrEmpty(port.IpAddressSource)) tip += "\n" + L10n.Get("Host_Net_IpSource") + " / " + port.IpAddressSource;
+        }
+        if (box.Kind == NetworkBoxKind.Switch && sw is { SwitchKind: HyperVSwitchKind.External, AllowManagementOS: false } && sw.HostPorts.Count == 0)
+            tip += "\n" + L10n.Get("Host_Net_Dedicated");
+        if (nic != null)
+        {
+            tip += "\n" + nic.Description + "\n" + HostUiHelpers.AddressText(nic, true);
+            if (box.Kind == NetworkBoxKind.HostPort && nic.InterfaceMetric is { } metric)
+                tip += $"\n{L10n.Get("Host_Net_IfMetric")}: {metric}";
+            if (box.Kind == NetworkBoxKind.HostPort && nic.HasDefaultRoute == true && nic.EffectiveRouteMetric is { } effective)
+                tip += $"\n{L10n.Get("Host_Net_EffMetric")}: {effective}";
+        }
+        ToolTipService.SetToolTip(card, tip);
+        AutomationProperties.SetName(card, tip);
+        cards.Add(box.Id, card);
+        Canvas.SetLeft(card, box.X); Canvas.SetTop(card, box.Y); Canvas.SetZIndex(card, container ? 0 : 3);
         panCanvas.Children.Add(card);
-
-        nodeVisuals.Add(new NodeVisualRef
+        card.Click += (_, _) =>
         {
-            NodeId = nodeId,
-            AccentColor = accent,
-            DimWhenOff = dimWhenOff,
-            Card = card
-        });
+            selectedNodeId = selectedNodeId == box.Id ? null : box.Id;
+            hoverSuppressedNodeId = selectedNodeId == null ? box.Id : null;
+            ApplyFocusVisuals();
+        };
+        card.PointerEntered += (_, _) => { hoveredNodeId = box.Id; ApplyFocusVisuals(); };
+        card.PointerExited += (_, _) => { if (hoveredNodeId == box.Id) hoveredNodeId = null; hoverSuppressedNodeId = null; ApplyFocusVisuals(); };
+        card.GotFocus += (_, _) => { keyboardNode = card.FocusState == FocusState.Keyboard ? box.Id : null; ApplyFocusVisuals(); };
+        card.LostFocus += (_, _) => { if (keyboardNode == box.Id) keyboardNode = null; ApplyFocusVisuals(); };
     }
 
-    private void UpdateLiveRates(
-        IReadOnlyList<NicNodeData> nicNodes,
-        IReadOnlyList<SwitchNodeData> switchNodes,
-        IReadOnlyList<RightNodeData> rightNodes,
-        IReadOnlyList<EdgeData> edges)
+    private static string VlanLabel(VmNetworkAdapterUsage? port) => port?.VlanMode switch
     {
-        foreach (var n in nicNodes)
-            if (liveRateLabels.TryGetValue(n.NodeId, out var tb))
-                tb.Text = n.RateText;
+        VlanOperationMode.Access when port.AccessVlanId > 0 => L10n.Format("Host_Net_Vlan", port.AccessVlanId),
+        VlanOperationMode.Trunk => L10n.Get("Host_Net_Trunk"),
+        VlanOperationMode.Private => L10n.Format("Host_Net_Pvlan", port.PvlanPrimaryId?.ToString() ?? "---"), _ => ""
+    };
 
-        foreach (var s in switchNodes)
-            if (liveRateLabels.TryGetValue(s.NodeId, out var tb))
-                tb.Text = s.RateText;
-
-        foreach (var r in rightNodes)
-            foreach (var p in r.Ports)
-                if (liveRateLabels.TryGetValue(p.PortId, out var tb))
-                    tb.Text = p.RightText;
-
-        foreach (var e in edges)
-            if (!string.IsNullOrWhiteSpace(e.PillText) && liveRateLabels.TryGetValue(e.EdgeId, out var tb))
-                tb.Text = e.PillText;
-    }
-
-    private (HashSet<string> ActiveNodes, HashSet<string> ActiveEdges)? ComputeFocusSets(string? focusId)
+    private void AddWire(NetworkWire wire)
     {
-        if (string.IsNullOrEmpty(focusId)) return null;
-        var activeNodes = new HashSet<string>(StringComparer.Ordinal) { focusId };
-        var activeEdges = new HashSet<string>(StringComparer.Ordinal);
-
-        if (focusId.StartsWith("nic:", StringComparison.Ordinal))
+        var from = wire.From; var to = wire.To;
+        var a = new Point(from.Right, from.Mid); var b = new Point(to.X, to.Mid);
+        if (wire.Kind == NetworkWireKind.ManagementReturn)
         {
-            var adjSwitches = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var e in currentEdges)
-            {
-                if (e.FromId == focusId)
-                {
-                    activeEdges.Add(e.EdgeId);
-                    activeNodes.Add(e.ToId);
-                    adjSwitches.Add(e.ToId);
-                }
-            }
-            foreach (var e in currentEdges)
-            {
-                if (adjSwitches.Contains(e.FromId))
-                {
-                    activeEdges.Add(e.EdgeId);
-                    activeNodes.Add(e.ToId);
-                }
-            }
+            a.Y = from.Y + from.Height * .78;
+            b.X = diagram!.Boxes.First(n => n.Kind == NetworkBoxKind.Host).Right;
         }
-        else if (focusId.StartsWith("sw:", StringComparison.Ordinal))
+        else if (wire.Kind == NetworkWireKind.HostAttachment) a.X = diagram!.Boxes.First(n => n.Kind == NetworkBoxKind.Host).Right;
+        else if (wire.Kind == NetworkWireKind.Route) a.X = from.X;
+        else if (wire.Kind == NetworkWireKind.GuestAttachment)
         {
-            foreach (var e in currentEdges)
-            {
-                if (e.FromId == focusId || e.ToId == focusId)
-                {
-                    activeEdges.Add(e.EdgeId);
-                    activeNodes.Add(e.FromId);
-                    activeNodes.Add(e.ToId);
-                }
-            }
+            var targets = diagram!.Wires.Where(w => w.From.Id == from.Id && w.Kind == NetworkWireKind.GuestAttachment).ToList();
+            if (targets.Count > 1) a.Y += (targets.IndexOf(wire) / (double)(targets.Count - 1) - .5) * 28;
+            b.X = diagram.Boxes.First(box => box.Id == to.Owner).X;
+        }
+        var figure = new PathFigure { StartPoint = a, IsFilled = false };
+        void Curve(Point c1, Point c2, Point end) => figure.Segments.Add(new BezierSegment { Point1 = c1, Point2 = c2, Point3 = end });
+        void Line(double x, double y) => figure.Segments.Add(new LineSegment { Point = new(x, y) });
+        if (wire.Kind == NetworkWireKind.Route)
+        {
+            double busX = from.X - 16;
+            Line(busX, a.Y); Line(busX, b.Y); Line(b.X, b.Y);
+        }
+        else if (wire.Kind == NetworkWireKind.ManagementReturn)
+        {
+            int count = diagram!.Wires.Count(w => w.Kind == NetworkWireKind.ManagementReturn);
+            double laneX = a.X + Math.Min(64, 32 + (count - 1 - wire.Lane) * 16);
+            double underY = diagram.BridgeBottom + 24 + wire.Lane * 16;
+            double turn = Math.Max(b.X + 56, from.X + 12 + wire.Lane * 16);
+            Curve(new(laneX, a.Y), new(laneX, underY), new(a.X - 18, underY));
+            Line(turn, underY);
+            double span = Math.Max(36, (turn - b.X) * .52);
+            Curve(new(turn - span, underY), new(b.X + span, b.Y), b);
         }
         else
         {
-            var adjSwitches = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var e in currentEdges)
-            {
-                if (e.ToId == focusId)
-                {
-                    activeEdges.Add(e.EdgeId);
-                    activeNodes.Add(e.FromId);
-                    adjSwitches.Add(e.FromId);
-                }
-            }
-            foreach (var e in currentEdges)
-            {
-                if (adjSwitches.Contains(e.ToId))
-                {
-                    activeEdges.Add(e.EdgeId);
-                    activeNodes.Add(e.FromId);
-                }
-            }
+            double dx = Math.Max(40, Math.Abs(b.X - a.X) * .48);
+            Curve(new(a.X + dx, a.Y), new(b.X - dx, b.Y), b);
         }
+        var geom = new PathGeometry(); geom.Figures.Add(figure);
+        var color = wire.Kind switch
+        {
+            NetworkWireKind.Route => wire.Backup ? Color.FromArgb(255, 56, 189, 248) : Color.FromArgb(255, 0, 183, 195),
+            NetworkWireKind.Bridge => HostUiHelpers.GetGuestConsumerColor(ActualTheme),
+            _ => Accent(to)
+        };
+        var layer = new Canvas { Width = panCanvas.Width, Height = panCanvas.Height, IsHitTestVisible = false };
+        var path = new ShapePath { Data = geom, Stroke = Ink(color), StrokeThickness = 1.8 };
+        if (wire.Backup || !wire.Online) path.StrokeDashArray = [4, 3];
+        layer.Children.Add(path);
+        foreach (var p in new[] { a, b })
+        {
+            var dot = new Ellipse { Width = 6, Height = 6, Fill = Ink(color) };
+            Canvas.SetLeft(dot, p.X - 3); Canvas.SetTop(dot, p.Y - 3); layer.Children.Add(dot);
+        }
+        Canvas.SetZIndex(layer, 2);
+        panCanvas.Children.Add(layer); links.Add(wire, (layer, path));
+    }
 
-        return (activeNodes, activeEdges);
+    private void UpdateRates(HostNetworkInventory net)
+    {
+        if (diagram == null) return;
+        foreach (var box in diagram.Boxes)
+        {
+            if (!rates.TryGetValue(box.Id, out var label)) continue;
+            string text = "---";
+            if (box.Interface is { } nic) text = !nic.LinkUp ? "---" : HostUiHelpers.DisplayRate(lastSample?.Network?.Adapters.GetValueOrDefault(nic.ConnectionId));
+            else if (box.Kind == NetworkBoxKind.Switch && Guid.TryParse(box.Switch?.Id, out var id))
+                text = HostUiHelpers.DisplayRate(lastSample?.Network?.Switches.GetValueOrDefault(id));
+            else if (box.Port is { } port && net.Vms.TryGetValue(box.Vm!.VmId, out var vm) && vm.State == VmState.Running &&
+                vm.Adapters.TryGetValue(port.DeviceId, out var live) && live is { IsConnected: true, SendBytesPerSec: { } tx, ReceiveBytesPerSec: { } rx })
+                text = HostUiHelpers.FormatCompactNetRate(tx, rx);
+            if (label.Text != text) label.Text = text;
+        }
     }
 
     private void ApplyFocusVisuals()
     {
-        string? activeHover = hoveredNodeId != null && hoveredNodeId != hoverSuppressedNodeId ? hoveredNodeId : null;
-        string? focus = selectedNodeId ?? activeHover;
-        ElementTheme theme = ActualTheme;
-        var nextFocusState = (theme, focus, selectedNodeId);
-        if (lastFocusVisualState == nextFocusState)
-            return;
-        lastFocusVisualState = nextFocusState;
-
-        var focusSets = ComputeFocusSets(focus);
-        bool hasFocus = focusSets.HasValue;
-
-        bool light = theme == ElementTheme.Light;
-        var (restBgBrush, hoverBgBrush, selectedBgBrush, defaultNodeStroke) = GetNodeSurfaceBrushes(light);
-        Brush defaultPillStroke;
-        if (cachedPillStroke is { } pillCache && pillCache.Theme == theme)
+        if (diagram == null) return;
+        var id = selectedNodeId ?? keyboardNode ?? (hoveredNodeId != hoverSuppressedNodeId ? hoveredNodeId : null);
+        var focus = id == null ? default : diagram.Focus(id);
+        var stroke = Material("HostTopologyStrokeBrush");
+        foreach (var box in diagram.Boxes)
         {
-            defaultPillStroke = pillCache.DefaultPillStroke;
+            if (!cards.TryGetValue(box.Id, out var card)) continue;
+            bool selected = id != null && focus.Nodes.Contains(box.Id);
+            bool secondary = id != null && focus.SecondaryNodes.Contains(box.Id);
+            card.Background = selected ? Material("HostOverviewHoverBrush") : Material(box.Kind is NetworkBoxKind.Host or NetworkBoxKind.Vm
+                ? "HostTopologyContainerBrush" : box.Owner != null ? "HostTopologyPortBrush" : "HostTopologyCardBrush");
+            Color accent = Accent(box);
+            card.BorderBrush = selected || secondary ? Ink(accent) : box.Kind is NetworkBoxKind.Host or NetworkBoxKind.Vm
+                ? Ink(Color.FromArgb(box.Vm?.State == VmState.PoweredOff ? (byte)0x58 : (byte)0x88, accent.R, accent.G, accent.B)) : stroke;
+            bool disconnected = box.Interface?.LinkUp == false || box.Port?.IsConnected == false;
+            bool poweredOff = box.Vm?.State == VmState.PoweredOff;
+            card.Opacity = id == null ? poweredOff ? .72 : disconnected ? .9 : 1
+                : selected ? 1 : secondary ? .66 : .22;
         }
-        else
+        foreach (var (wire, visual) in links)
         {
-            defaultPillStroke = ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush",
-                Color.FromArgb(0x28, 0x80, 0x80, 0x80));
-            cachedPillStroke = (theme, defaultPillStroke);
-        }
-        Color primary = ThemeHelper.ThemeColor(theme, "TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White);
-        Color secondary = ThemeHelper.ThemeColor(theme, "TextFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
-        Color accent = ThemeHelper.ThemeColor(theme, "VmAccentBrush", Color.FromArgb(255, 0x4C, 0xC2, 0xFF));
-
-        if (pillFocusedBorderBrush.Color != accent) pillFocusedBorderBrush.Color = accent;
-        if (pillFocusedTextBrush.Color != primary) pillFocusedTextBrush.Color = primary;
-        if (pillNormalTextBrush.Color != secondary) pillNormalTextBrush.Color = secondary;
-
-        foreach (var node in nodeVisuals)
-        {
-            bool isSelected = selectedNodeId == node.NodeId;
-            bool isFocused = hasFocus && focusSets!.Value.ActiveNodes.Contains(node.NodeId);
-            bool isDimmed = hasFocus && !isFocused;
-
-            node.Card.Opacity = isDimmed ? (node.DimWhenOff ? 0.16 : 0.22) : (node.DimWhenOff ? 0.72 : 1.0);
-            node.Card.Background = isSelected ? selectedBgBrush : isFocused ? hoverBgBrush : restBgBrush;
-            node.Card.BorderBrush = isSelected || isFocused ? GetAccentBorderBrush(node.AccentColor) : defaultNodeStroke;
-            node.Card.BorderThickness = new Thickness(isSelected ? 1.5 : 1.0);
-            node.Card.Padding = isSelected ? new Thickness(11.5, 8.5, 11.5, 8.5) : new Thickness(12, 9, 12, 9);
-        }
-
-        foreach (var edge in edgeVisuals)
-        {
-            bool isFocused = hasFocus && focusSets!.Value.ActiveEdges.Contains(edge.EdgeId);
-            bool isDimmed = hasFocus && !isFocused;
-
-            double wireOpacity = isFocused ? 1.0 : isDimmed ? 0.15 : (edge.Kind == EdgeKind.VmOff ? 0.36 : 0.72);
-            edge.Wire.Opacity = wireOpacity;
-            edge.Wire.StrokeThickness = isFocused ? 2.7 : 1.9;
-            edge.DotStart.Opacity = isDimmed ? 0.15 : 1.0;
-            edge.DotEnd.Opacity = isDimmed ? 0.15 : 1.0;
-            Canvas.SetZIndex(edge.Wire, isFocused ? 12 : 2);
-            Canvas.SetZIndex(edge.DotStart, isFocused ? 13 : 3);
-            Canvas.SetZIndex(edge.DotEnd, isFocused ? 13 : 3);
-
-            if (edge.PillBorder != null && edge.PillLabel != null)
-            {
-                edge.PillBorder.Opacity = isDimmed ? 0.15 : 1.0;
-                edge.PillBorder.BorderBrush = isFocused ? pillFocusedBorderBrush : defaultPillStroke;
-                edge.PillLabel.Foreground = isFocused ? pillFocusedTextBrush : pillNormalTextBrush;
-                edge.PillLabel.FontWeight = isFocused ? FontWeights.SemiBold : FontWeights.Normal;
-                Canvas.SetZIndex(edge.PillBorder, isFocused ? 15 : 8);
-            }
+            bool primary = id != null && focus.Edges.Contains(wire);
+            visual.Path.StrokeThickness = primary ? 2.7 : 1.8;
+            visual.Layer.Opacity = id == null ? wire.Online ? .82 : .48 : primary ? 1 : focus.SecondaryEdges.Contains(wire) ? .68 : .14;
         }
     }
+
+#if DEBUG
+    internal void SetSnapshotFocus(bool focused)
+    {
+        var switches = diagram!.Boxes.Where(b => b.Kind == NetworkBoxKind.Switch);
+        selectedNodeId = focused ? (switches.FirstOrDefault(b => SwitchConfigurationRules.IsDefaultSwitch(b.Switch!.Id)) ?? switches.First()).Id : null;
+        keyboardNode = hoveredNodeId = hoverSuppressedNodeId = null;
+        ApplyFocusVisuals();
+        UpdateLayout();
+        ApplyAutoFit();
+    }
+#endif
 
     private void UpdateControlsTheme()
     {
         bool light = ActualTheme == ElementTheme.Light;
-        Color accent = ThemeHelper.ThemeColor(ActualTheme, "VmAccentBrush", Color.FromArgb(255, 0x4C, 0xC2, 0xFF));
-        stageBorder.Background = ThemeHelper.ThemeBrush(this, "ControlFillColorTertiaryBrush",
-            light ? Color.FromArgb(0x4D, 0xF9, 0xF9, 0xF9) : Color.FromArgb(0x08, 0xFF, 0xFF, 0xFF));
-        stageBorder.BorderBrush = ThemeHelper.ThemeBrush(this, "VmStrokeBrush",
-            light ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x19, 0, 0, 0));
+        stageBorder.Background = Material("HostTopologyStageBrush");
+        stageBorder.BorderBrush = Material("HostTopologyStageStrokeBrush");
+        stageGrid.Background = new SolidColorBrush(Colors.Transparent);
 
-        var stageGlow = new RadialGradientBrush
-        {
-            Center = new Point(0.5, 0.42),
-            GradientOrigin = new Point(0.5, 0.42),
-            RadiusX = 0.72,
-            RadiusY = 0.72
-        };
-        stageGlow.GradientStops.Add(new GradientStop { Color = Color.FromArgb(light ? (byte)0x08 : (byte)0x0C, accent.R, accent.G, accent.B), Offset = 0.0 });
-        stageGlow.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0, accent.R, accent.G, accent.B), Offset = 1.0 });
-        stageGrid.Background = stageGlow;
-
-        controlsBar.Background = ThemeHelper.ThemeBrush(this, "ControlFillColorDefaultBrush",
-            light ? Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-        controlsBar.BorderBrush = ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush",
-            Color.FromArgb(0x28, 0x80, 0x80, 0x80));
+        controlsBar.Background = Material("HostTopologyCardBrush");
+        controlsBar.BorderBrush = Material("HostTopologyStrokeBrush");
         ctrlSep.Background = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush",
             Color.FromArgb(0x28, 0x80, 0x80, 0x80));
         var fg = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush",

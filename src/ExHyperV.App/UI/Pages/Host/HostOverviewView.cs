@@ -1,4 +1,5 @@
 using ExHyperV.App.Localization;
+using ExHyperV.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -19,8 +20,8 @@ internal sealed partial class HostOverviewView : UserControl
         new(HostOverviewSection.Network, "Host_Overview_Sub_Network", "HostOverviewNav_Net")
     ];
 
-    private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 16), ColumnSpacing = 16 };
-    private readonly ColumnDefinition navColumn = new() { Width = new GridLength(136) };
+    private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 16), ColumnSpacing = 12 };
+    private readonly ColumnDefinition navColumn = new() { Width = new GridLength(144) };
     private readonly ListView subNav = new() { SelectionMode = ListViewSelectionMode.Single };
     private readonly Grid rightHost = new();
 
@@ -48,6 +49,7 @@ internal sealed partial class HostOverviewView : UserControl
         rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         AutomationProperties.SetAutomationId(subNav, "HostOverviewSubNav");
+        subNav.Resources["ListViewItemCornerRadius"] = new CornerRadius(6);
         subNav.ItemContainerTransitions.Clear();
         foreach (var item in Items)
         {
@@ -61,8 +63,10 @@ internal sealed partial class HostOverviewView : UserControl
             {
                 Content = label,
                 Tag = item.Section,
-                MinHeight = 40,
-                Padding = new Thickness(14, 6, 8, 6)
+                MinHeight = 44,
+                Margin = new Thickness(0, 2, 0, 2),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(14, 6, 10, 6)
             };
             AutomationProperties.SetAutomationId(lvi, item.AutoId);
             subNav.Items.Add(lvi);
@@ -102,6 +106,8 @@ internal sealed partial class HostOverviewView : UserControl
     public HostInventorySlices RequiredSlices => activeSection switch
     {
         HostOverviewSection.Env => HostInventorySlices.Environment,
+        HostOverviewSection.Cpu => HostInventorySlices.Compute,
+        HostOverviewSection.Memory => HostInventorySlices.Compute,
         HostOverviewSection.Gpu => HostInventorySlices.Gpu,
         HostOverviewSection.Storage => HostInventorySlices.Storage,
         HostOverviewSection.Network => HostInventorySlices.Network,
@@ -110,11 +116,11 @@ internal sealed partial class HostOverviewView : UserControl
 
     public HostTelemetryScope GetTelemetryScope() => activeSection switch
     {
-        HostOverviewSection.Cpu => new(IncludeProcessor: true, IncludeDevices: false, IncludeVmMemory: false, IncludeVmGpu: false, IncludeVmStorage: false, IncludeVmNetwork: false),
+        HostOverviewSection.Cpu => new(IncludeProcessor: true, IncludeDevices: false, IncludeVmMemory: false, IncludeVmGpu: false, IncludeVmStorage: false, IncludeVmNetwork: false, IncludeVmList: true),
         HostOverviewSection.Memory => new(IncludeProcessor: true, IncludeDevices: false, IncludeVmMemory: true, IncludeVmGpu: false, IncludeVmStorage: false, IncludeVmNetwork: false),
         HostOverviewSection.Gpu => new(IncludeProcessor: false, IncludeDevices: true, IncludeVmMemory: false, IncludeVmGpu: true, IncludeVmStorage: false, IncludeVmNetwork: false),
         HostOverviewSection.Storage => new(IncludeProcessor: false, IncludeDevices: true, IncludeVmMemory: false, IncludeVmGpu: false, IncludeVmStorage: true, IncludeVmNetwork: false),
-        HostOverviewSection.Network => new(IncludeProcessor: false, IncludeDevices: true, IncludeVmMemory: false, IncludeVmGpu: false, IncludeVmStorage: false, IncludeVmNetwork: true),
+        HostOverviewSection.Network => new(false, false, false, false, false, false, IncludeNetworkRates: true),
         _ => default
     };
 
@@ -124,6 +130,25 @@ internal sealed partial class HostOverviewView : UserControl
         envView.BindFeedbackHost(host);
     }
 
+#if DEBUG
+    internal void ShowNetworkForSnapshot(bool focused)
+    {
+        subNav.SelectedItem = subNav.Items.OfType<ListViewItem>().First(i => Equals(i.Tag, HostOverviewSection.Network));
+        ShowActiveSection();
+        networkView!.SetSnapshotFocus(focused);
+    }
+
+    internal void ShowCpuSharedForSnapshot(HostCpuThreadReport report, IReadOnlyList<HostRunningVmEntry> runningVms)
+    {
+        subNav.SelectedItem = subNav.Items.OfType<ListViewItem>().First(i => Equals(i.Tag, HostOverviewSection.Cpu));
+        lastProcessorSample = new HostLiveSample { CpuReport = report, RunningVms = runningVms };
+        lastDeviceSample = new HostLiveSample { RunningVms = runningVms };
+        ShowActiveSection();
+        cpuView?.UpdateRunningVms(runningVms);
+        cpuView?.UpdateReport(report, currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount), currentInventory?.CpuModel);
+    }
+#endif
+
     public void ExitFullscreen() => networkView?.SetFullscreen(false);
 
     public void ApplyInventory(HostInventorySnapshot snapshot)
@@ -132,15 +157,21 @@ internal sealed partial class HostOverviewView : UserControl
         var merged = MergeLatestSample();
         if (snapshot.HasSlices(HostInventorySlices.Environment))
             envView.ApplyInventory(snapshot);
-        cpuView?.InitializeTopology(snapshot.LogicalProcessorCount);
+        cpuView?.InitializeTopology(snapshot.LogicalProcessorCount, snapshot.CpuModel);
         memView?.UpdateTelemetry(snapshot, merged);
         if (snapshot.HasSlices(HostInventorySlices.Gpu))
             gpuView?.UpdateTelemetry(snapshot, merged);
         if (snapshot.HasSlices(HostInventorySlices.Storage))
             storageView?.UpdateTelemetry(snapshot, merged);
-        if (snapshot.HasSlices(HostInventorySlices.Network))
+        if (snapshot.Network != null)
             networkView?.UpdateTelemetry(snapshot, merged);
         ShowActiveSection();
+    }
+
+    internal void ApplyNetworkInventory(HostInventorySnapshot snapshot)
+    {
+        currentInventory = snapshot;
+        if (activeSection == HostOverviewSection.Network) ShowActiveSection();
     }
 
     public void ApplyProcessorAndMemory(HostLiveSample sample)
@@ -153,13 +184,32 @@ internal sealed partial class HostOverviewView : UserControl
 
     public void ApplyDeviceSample(HostLiveSample sample)
     {
-        lastDeviceSample = sample;
+        lastDeviceSample = lastDeviceSample == null
+            ? sample
+            : new HostLiveSample
+            {
+                CpuPercent = sample.CpuPercent ?? lastDeviceSample.CpuPercent,
+                CpuFreqGHz = sample.CpuFreqGHz ?? lastDeviceSample.CpuFreqGHz,
+                CpuReport = sample.CpuReport ?? lastDeviceSample.CpuReport,
+                Memory = sample.Memory ?? lastDeviceSample.Memory,
+                MemoryNodes = sample.MemoryNodes ?? lastDeviceSample.MemoryNodes,
+                VmSummary = sample.VmSummary ?? lastDeviceSample.VmSummary,
+                RunningVms = sample.RunningVms ?? lastDeviceSample.RunningVms,
+                Disks = sample.Disks.Count > 0 ? sample.Disks : lastDeviceSample.Disks,
+                Network = sample.Network,
+                Gpus = sample.Gpus.Count > 0 ? sample.Gpus : lastDeviceSample.Gpus,
+                VmGpus = sample.VmGpus ?? lastDeviceSample.VmGpus,
+                VmStorage = sample.VmStorage ?? lastDeviceSample.VmStorage,
+                VmStorageDisks = sample.VmStorageDisks ?? lastDeviceSample.VmStorageDisks
+            };
         var merged = MergeLatestSample();
+        if (activeSection == HostOverviewSection.Cpu && sample.RunningVms != null)
+            cpuView?.UpdateRunningVms(sample.RunningVms);
         if (sample.VmSummary != null)
             memView?.UpdateTelemetry(currentInventory, merged);
-        gpuView?.UpdateTelemetry(currentInventory, merged);
-        storageView?.UpdateTelemetry(currentInventory, merged);
-        networkView?.UpdateTelemetry(currentInventory, merged);
+        if (activeSection == HostOverviewSection.Gpu) gpuView?.UpdateTelemetry(currentInventory, merged);
+        if (activeSection == HostOverviewSection.Storage) storageView?.UpdateTelemetry(currentInventory, merged);
+        if (activeSection == HostOverviewSection.Network) networkView?.UpdateTelemetry(currentInventory, merged);
     }
 
     public void RefreshTheme()
@@ -182,14 +232,15 @@ internal sealed partial class HostOverviewView : UserControl
             CpuFreqGHz = lastDeviceSample.CpuFreqGHz,
             CpuReport = lastProcessorSample.CpuReport,
             Memory = lastProcessorSample.Memory,
+            MemoryNodes = lastProcessorSample.MemoryNodes,
             VmSummary = lastDeviceSample.VmSummary,
+            RunningVms = lastDeviceSample.RunningVms,
             Disks = lastDeviceSample.Disks,
-            Adapters = lastDeviceSample.Adapters,
-            Switches = lastDeviceSample.Switches,
+            Network = lastDeviceSample.Network,
             Gpus = lastDeviceSample.Gpus,
             VmGpus = lastDeviceSample.VmGpus,
             VmStorage = lastDeviceSample.VmStorage,
-            VmNetworks = lastDeviceSample.VmNetworks
+            VmStorageDisks = lastDeviceSample.VmStorageDisks
         };
     }
 
@@ -199,15 +250,17 @@ internal sealed partial class HostOverviewView : UserControl
         bool hasEnv = currentInventory?.HasSlices(HostInventorySlices.Environment) == true;
         bool hasGpu = currentInventory?.HasSlices(HostInventorySlices.Gpu) == true;
         bool hasStorage = currentInventory?.HasSlices(HostInventorySlices.Storage) == true;
-        bool hasNetwork = currentInventory?.HasSlices(HostInventorySlices.Network) == true;
+        bool hasNetwork = currentInventory?.Network != null;
 
         switch (activeSection)
         {
             case HostOverviewSection.Cpu when cpuView == null:
                 cpuView = new HostCpuThreadMatrixView();
-                cpuView.InitializeTopology(currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount));
+                cpuView.InitializeTopology(currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount), currentInventory?.CpuModel);
+                if (merged?.RunningVms != null)
+                    cpuView.UpdateRunningVms(merged.RunningVms);
                 if (lastProcessorSample != null)
-                    cpuView.UpdateReport(lastProcessorSample.CpuReport, currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount));
+                    cpuView.UpdateReport(lastProcessorSample.CpuReport, currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount), currentInventory?.CpuModel);
                 rightHost.Children.Add(cpuView);
                 break;
 
@@ -249,8 +302,12 @@ internal sealed partial class HostOverviewView : UserControl
         else if (activeSection == HostOverviewSection.Storage && hasStorage) storageView?.UpdateTelemetry(currentInventory, merged);
         else if (activeSection == HostOverviewSection.Network && hasNetwork) networkView?.UpdateTelemetry(currentInventory, merged);
         else if (activeSection == HostOverviewSection.Memory) memView?.UpdateTelemetry(currentInventory, merged);
-        else if (activeSection == HostOverviewSection.Cpu && lastProcessorSample != null)
-            cpuView?.UpdateReport(lastProcessorSample.CpuReport, currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount));
+        else if (activeSection == HostOverviewSection.Cpu)
+        {
+            if (merged?.RunningVms != null) cpuView?.UpdateRunningVms(merged.RunningVms);
+            if (lastProcessorSample != null)
+                cpuView?.UpdateReport(lastProcessorSample.CpuReport, currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount), currentInventory?.CpuModel);
+        }
     }
 
     private void OnNetworkFullscreenChanged(bool fullscreen)
@@ -258,8 +315,8 @@ internal sealed partial class HostOverviewView : UserControl
         if (isFullscreen == fullscreen) return;
         isFullscreen = fullscreen;
         subNav.Visibility = fullscreen ? Visibility.Collapsed : Visibility.Visible;
-        navColumn.Width = fullscreen ? new GridLength(0) : new GridLength(136);
-        rootGrid.ColumnSpacing = fullscreen ? 0 : 16;
+        navColumn.Width = fullscreen ? new GridLength(0) : new GridLength(144);
+        rootGrid.ColumnSpacing = fullscreen ? 0 : 12;
         rootGrid.Margin = fullscreen ? new Thickness(0) : new Thickness(16, 0, 16, 16);
         FullscreenChanged?.Invoke(fullscreen);
     }

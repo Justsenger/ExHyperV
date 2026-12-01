@@ -10,125 +10,93 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
+using static ExHyperV.App.UI.Pages.Host.HostTelemetryBarHelpers;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed partial class HostGpuOverviewView : UserControl
 {
-    private const string HostKey = "__host__";
+    private const ulong UmaDedicatedThresholdBytes = 512UL * 1024 * 1024;
 
-    private sealed record GpuEngineValues(double? D3, double? Copy, double? Enc, double? Dec)
-    {
-        public double? Peak => new[] { D3, Copy, Enc, Dec }.Where(v => v.HasValue).Select(v => v!.Value) is var vals && vals.Any()
-            ? vals.Max()
-            : null;
-    }
-
-    private sealed record GpuConsumerModel(
+    private sealed record VmGpuAdapterLoad(
         string Key,
         string Name,
-        string RoleTag,
         Color Color,
-        GpuEngineValues Engines,
-        bool HasActivity,
-        bool IsHost);
+        double? D3,
+        double? Copy,
+        double? Enc,
+        double? Dec,
+        double? VramGb,
+        bool IsAssigned)
+    {
+        public double? PeakEngine
+        {
+            get
+            {
+                double max = -1;
+                if (D3 is { } a) max = Math.Max(max, a);
+                if (Copy is { } b) max = Math.Max(max, b);
+                if (Enc is { } c) max = Math.Max(max, c);
+                if (Dec is { } d) max = Math.Max(max, d);
+                return max >= 0 ? max : null;
+            }
+        }
+
+        public bool HasAnyReading => PeakEngine.HasValue || (VramGb is > 0.001);
+    }
 
     private sealed record GpuCardModel(
         int Index,
-        HostGpuInfo Info,
-        int SharedVmCount,
-        GpuEngineValues CardTotal,
-        double? TotalPeakPct,
-        IReadOnlyList<GpuConsumerModel> Consumers);
+        string NormKey,
+        string HeaderTitle,
+        bool ShowIndex,
+        string IndexText,
+        bool IsUma,
+        string VramTitle,
+        double TotalVramGb,
+        double? CardVramUsedGb,
+        double HostVramGb,
+        double? Card3D,
+        double? CardCopy,
+        double? CardEnc,
+        double? CardDec,
+        bool HasCounters,
+        IReadOnlyList<VmGpuAdapterLoad> VmLoads);
 
-    private sealed class LegendChipRef
+    private sealed record GpuLegendEntry(
+        string Key,
+        string Name,
+        Color Color,
+        double? PeakPct,
+        double TotalVramGb,
+        List<string> GpuLabels,
+        bool IsHost);
+
+    private sealed class EngineTileVisual
     {
-        public required string Key { get; init; }
-        public required Color Color { get; init; }
-        public required Border ButtonBorder { get; init; }
-        public required TextBlock NameText { get; init; }
-        public required TextBlock ReadoutText { get; init; }
+        public required Border Root { get; init; }
+        public required TextBlock ValueText { get; init; }
+        public required PooledSegmentedBar Bar { get; init; }
     }
 
-    private sealed class StackedBarSegmentRef
+    private sealed class GpuCardVisual
     {
-        public required Border Segment { get; init; }
-        public required SolidColorBrush Brush { get; init; }
-        public string Key { get; set; } = string.Empty;
-    }
-
-    private sealed class StackedBarView
-    {
-        public Border Root { get; }
-        public Grid Track { get; } = new() { ColumnSpacing = 2 };
-        public List<StackedBarSegmentRef> Segments { get; } = [];
-
-        public StackedBarView(double height)
-        {
-            Root = new Border
-            {
-                Height = height,
-                CornerRadius = new CornerRadius(4),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(1),
-                Child = Track
-            };
-        }
-    }
-
-    private sealed class EngineTagRef
-    {
-        public required StackPanel Panel { get; init; }
-        public required SolidColorBrush SwatchBrush { get; init; }
-        public required TextBlock NameText { get; init; }
-        public required SolidColorBrush NameBrush { get; init; }
-        public required TextBlock ValText { get; init; }
-        public required SolidColorBrush ValBrush { get; init; }
-        public string Key { get; set; } = string.Empty;
-    }
-
-    private sealed class EngineTileRefs
-    {
-        public required Func<GpuEngineValues, double?> Selector { get; init; }
-        public required TextBlock ValText { get; init; }
-        public required SolidColorBrush ValBrush { get; init; }
-        public required StackedBarView ShareBar { get; init; }
-        public required Shared.Controls.WrapPanel TagsWrap { get; init; }
-        public required TextBlock IdleText { get; init; }
-        public required SolidColorBrush IdleBrush { get; init; }
-        public List<EngineTagRef> TagPool { get; } = [];
-        public string LastTagSignature { get; set; } = string.Empty;
-    }
-
-    private sealed class ConsumerRowRefs
-    {
-        public required string Key { get; init; }
-        public required TextBlock Pill3D { get; init; }
-        public required TextBlock PillCopy { get; init; }
-        public required TextBlock PillEnc { get; init; }
-        public required TextBlock PillDec { get; init; }
-    }
-
-    private sealed class GpuCardRefs
-    {
-        public required TextBlock SharedBadgeText { get; init; }
-        public required TextBlock ReadingVal { get; init; }
-        public required SolidColorBrush ReadingValBrush { get; init; }
-        public required TextBlock ReadingSub { get; init; }
-        public required TextBlock BarRight { get; init; }
-        public required StackedBarView ShareBar { get; init; }
-        public required TextBlock NoCounterNote { get; init; }
-        public required List<EngineTileRefs> Engines { get; init; }
-        public required List<ConsumerRowRefs> Rows { get; init; }
+        public required int Index { get; init; }
+        public required Border SectionCard { get; init; }
+        public Border? VramBlock { get; init; }
+        public TextBlock? VramReadingText { get; init; }
+        public PooledSegmentedBar? VramBar { get; init; }
+        public required Grid EngineGrid { get; init; }
+        public required List<EngineTileVisual> Engines { get; init; }
     }
 
     private readonly Grid root = new() { ColumnSpacing = 14, RowSpacing = 12 };
-    private readonly ScrollViewer cardsScroll = new()
+    private readonly ScrollViewer stageScroll = new()
     {
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
     };
-    private readonly StackPanel cardsStack = new() { Spacing = 12 };
+    private readonly StackPanel stageStack = new() { Spacing = 12, Background = new SolidColorBrush(Colors.Transparent) };
     private readonly Border legendBox = new()
     {
         Width = 186,
@@ -147,34 +115,44 @@ internal sealed partial class HostGpuOverviewView : UserControl
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
     };
-    private readonly StackPanel legendList = new() { Spacing = 6 };
+    private readonly StackPanel legendVmStack = new() { Spacing = 8 };
+    private readonly Grid legendGrid = new() { ColumnSpacing = 6, RowSpacing = 6, VerticalAlignment = VerticalAlignment.Top };
+    private readonly TextBlock emptyVmNote = new()
+    {
+        FontSize = 11.5,
+        TextWrapping = TextWrapping.Wrap,
+        Visibility = Visibility.Collapsed
+    };
+    private readonly List<LegendChipHandle> legendChips = [];
+    private readonly List<GpuCardVisual> cardVisuals = [];
+
+    private readonly Dictionary<Guid, int> vmColorSlots = new();
+    private readonly Dictionary<string, int> nameColorSlots = new(StringComparer.OrdinalIgnoreCase);
+    private int nextColorSlot;
 
     private HostInventorySnapshot? inventory;
     private HostLiveSample? lastSample;
     private IReadOnlyList<GpuCardModel> currentCards = [];
-    private IReadOnlyList<(string Key, string Name, Color Color, double? Peak)> legendConsumers = [];
-    private readonly List<GpuCardRefs> cardRefs = [];
-    private readonly List<LegendChipRef> legendChips = [];
-    private readonly List<(string Key, FrameworkElement Element, Action<bool, bool>? OnFocus)> staticFocusTargets = [];
-    private readonly List<FrameworkElement> dynamicBarFocusTargets = [];
-    private readonly SolidColorBrush focusBorderBrush = new();
-    private readonly SolidColorBrush transparentBrush = new(Colors.Transparent);
-    private readonly Dictionary<Guid, int> vmColorSlots = new();
-    private int nextColorSlot;
+    private IReadOnlyList<GpuLegendEntry> currentLegend = [];
 
+    private bool isNarrowStacked;
+    private int lastLegendColumns = -1;
+    private int lastEngineCols = -1;
+    private string lastStructSignature = string.Empty;
+    private string lastLegendSignature = string.Empty;
     private string? hoveredKey;
     private string? selectedKey;
-    private bool isNarrowStacked;
-    private string lastStructureKey = string.Empty;
 
     public HostGpuOverviewView()
     {
-        cardsScroll.Content = cardsStack;
-        cardsScroll.AttachScrollbarClearance(cardsStack, bottomSpacing: 0);
+        stageScroll.Content = stageStack;
+        stageScroll.AttachScrollbarClearance(stageStack, bottomSpacing: 0);
 
         hostPinBox.Child = hostPinStack;
-        legendScroll.Content = legendList;
-        legendScroll.AttachScrollbarClearance(legendList, bottomSpacing: 0);
+        legendVmStack.Children.Add(legendGrid);
+        legendVmStack.Children.Add(emptyVmNote);
+        legendScroll.Content = legendVmStack;
+        legendScroll.AttachScrollbarClearance(legendVmStack, bottomSpacing: 0);
 
         legendContainer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         legendContainer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -184,24 +162,37 @@ internal sealed partial class HostGpuOverviewView : UserControl
         legendContainer.Children.Add(legendScroll);
         legendBox.Child = legendContainer;
 
-        root.Children.Add(cardsScroll);
+        root.Children.Add(stageScroll);
         root.Children.Add(legendBox);
-        ApplyOuterPlacement(force: true);
 
+        stageStack.PointerPressed += (_, e) =>
+        {
+            if (selectedKey == null) return;
+            if (!e.GetCurrentPoint(stageStack).Properties.IsLeftButtonPressed) return;
+            selectedKey = null;
+            UpdateLegendVisuals();
+            UpdateLiveValues();
+        };
+
+        ApplyOuterPlacement(force: true);
         Content = root;
-        root.SizeChanged += (_, _) => ApplyOuterPlacement(force: false);
-        ActualThemeChanged += (_, _) => Rebuild(forceStructure: true);
+        root.SizeChanged += (_, _) =>
+        {
+            ApplyOuterPlacement(force: false);
+            ArrangeAllEngineGrids();
+        };
+        ActualThemeChanged += (_, _) => Render(forceTree: true);
     }
 
     public void UpdateTelemetry(HostInventorySnapshot? snapshot, HostLiveSample? sample)
     {
-        bool invChanged = !ReferenceEquals(inventory, snapshot);
-        inventory = snapshot ?? inventory;
+        bool invChanged = snapshot != null && !ReferenceEquals(inventory, snapshot);
+        if (snapshot != null) inventory = snapshot;
         if (sample != null) lastSample = sample;
-        Rebuild(forceStructure: invChanged);
+        Render(forceTree: invChanged);
     }
 
-    public void RefreshTheme() => Rebuild(forceStructure: true);
+    public void RefreshTheme() => Render(forceTree: true);
 
     private void ApplyOuterPlacement(bool force)
     {
@@ -218,869 +209,743 @@ internal sealed partial class HostGpuOverviewView : UserControl
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(cardsScroll, 0); Grid.SetColumn(cardsScroll, 0);
-            Grid.SetRow(legendBox, 1); Grid.SetColumn(legendBox, 0);
+            Grid.SetRow(stageScroll, 0);
+            Grid.SetColumn(stageScroll, 0);
             legendBox.Width = double.NaN;
-            legendBox.MaxHeight = 200;
+            legendBox.MaxHeight = 160;
             legendBox.BorderThickness = new Thickness(0, 1, 0, 0);
             legendBox.Padding = new Thickness(0, 10, 0, 0);
+            legendScroll.MaxHeight = 112;
+            Grid.SetRow(legendBox, 1);
+            Grid.SetColumn(legendBox, 0);
         }
         else
         {
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(186) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            Grid.SetRow(cardsScroll, 0); Grid.SetColumn(cardsScroll, 0);
-            Grid.SetRow(legendBox, 0); Grid.SetColumn(legendBox, 1);
+            Grid.SetRow(stageScroll, 0);
+            Grid.SetColumn(stageScroll, 0);
             legendBox.Width = 186;
             legendBox.MaxHeight = double.PositiveInfinity;
             legendBox.BorderThickness = new Thickness(1, 0, 0, 0);
             legendBox.Padding = new Thickness(12, 0, 0, 0);
+            legendScroll.MaxHeight = double.PositiveInfinity;
+            Grid.SetRow(legendBox, 0);
+            Grid.SetColumn(legendBox, 1);
         }
+
+        lastLegendColumns = -1;
+        ArrangeLegendColumns();
     }
 
-    private Color GetVmColor(Guid vmId)
-    {
-        if (!vmColorSlots.TryGetValue(vmId, out int slot))
-            vmColorSlots[vmId] = slot = nextColorSlot++;
-        return HostUiHelpers.GetVmPaletteColor(slot);
-    }
-
-    private void Rebuild(bool forceStructure)
+    private void Render(bool forceTree)
     {
         Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
         var gpus = inventory?.Gpus ?? [];
-        var vmGpus = lastSample?.VmGpus;
-        bool singleGpu = gpus.Count == 1;
+        if (gpus.Count == 0)
+        {
+            stageStack.Children.Clear();
+            cardVisuals.Clear();
+            currentCards = [];
+            currentLegend = [];
+            lastStructSignature = string.Empty;
+            lastLegendSignature = string.Empty;
+            stageStack.Children.Add(CreateSectionCard(ActualTheme, new TextBlock
+            {
+                Text = L10n.Get("Host_Gpu_NotDetected"),
+                FontSize = 13,
+                Foreground = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush")
+            }));
+            RebuildLegendSidebar();
+            return;
+        }
 
-        var builtCards = new List<GpuCardModel>(gpus.Count);
-        var vmLegendMap = new Dictionary<string, (string Name, Color Color, double? Peak)>(StringComparer.Ordinal);
-        double? hostGlobalPeak = null;
+        var gpuActs = lastSample?.Gpus;
+        var vmGpus = lastSample?.VmGpus ?? [];
+        bool multiGpu = gpus.Count > 1;
+
+        var cards = new List<GpuCardModel>(gpus.Count);
+        var vmLegendMap = new Dictionary<string, (string Name, Color Color, double? Peak, double VramGb, List<string> Labels)>(StringComparer.Ordinal);
+        double? hostPeakAll = null;
+        double hostVramAll = 0;
 
         for (int i = 0; i < gpus.Count; i++)
         {
             var gpu = gpus[i];
-            HostGpuActivity? gpuAct = null;
-            lastSample?.Gpus.TryGetValue(gpu.InstanceId, out gpuAct);
-            var totalEngines = new GpuEngineValues(gpuAct?.Pct3D, gpuAct?.PctCopy, gpuAct?.PctEnc, gpuAct?.PctDec);
+            string normKey = NormalizeGpuKey(gpu.InstanceId);
+            HostGpuActivity? act = FindGpuActivity(gpuActs, gpu.InstanceId, normKey);
 
-            var assignedVms = vmGpus?
-                .Where(v => v.AssignedDeviceInstanceIds.Any(id => string.Equals(id, gpu.InstanceId, StringComparison.OrdinalIgnoreCase)))
-                .ToList() ?? [];
+            ulong dedBytes = gpu.MemoryBytes ?? 0UL;
+            ulong sharedBytes = gpu.SharedSystemMemoryBytes ?? 0UL;
+            bool isUma = dedBytes < UmaDedicatedThresholdBytes || (dedBytes <= UmaDedicatedThresholdBytes && sharedBytes >= 2UL * 1024 * 1024 * 1024);
 
-            var attributableVms = singleGpu && vmGpus != null
-                ? vmGpus.Where(v => v.IsRunning && (v.HasEngineInstance || assignedVms.Any(a => a.VmId == v.VmId))).ToList()
-                : [];
-
-            var vmConsumers = new List<GpuConsumerModel>();
-            if (singleGpu)
+            double totalVramGb;
+            if (isUma)
             {
-                foreach (var vm in attributableVms)
-                {
-                    Color col = GetVmColor(vm.VmId);
-                    string key = $"vm:{vm.VmId:N}";
-                    var eng = new GpuEngineValues(vm.Gpu3dPct, vm.GpuCopyPct, vm.GpuEncPct, vm.GpuDecPct);
-                    vmConsumers.Add(new GpuConsumerModel(key, vm.Name, L10n.Get("Host_Gpu_RoleVm"), col, eng, eng.Peak.HasValue, false));
-                    if (!vmLegendMap.TryGetValue(key, out var existing) || (eng.Peak ?? -1) > (existing.Peak ?? -1))
-                        vmLegendMap[key] = (vm.Name, col, eng.Peak);
-                }
+                ulong capBytes = sharedBytes > 0
+                    ? sharedBytes
+                    : (inventory?.TotalMemoryGiB is { } ramGiB && ramGiB > 0
+                        ? (ulong)(ramGiB * 0.5 * 1073741824.0)
+                        : 0UL);
+                totalVramGb = capBytes / 1073741824.0;
             }
             else
             {
-                foreach (var vm in assignedVms)
+                totalVramGb = dedBytes / 1073741824.0;
+            }
+
+            double? cardVramUsedGb = null;
+            if (act != null)
+            {
+                if (isUma)
                 {
-                    Color col = GetVmColor(vm.VmId);
-                    string key = $"vm:{vm.VmId:N}";
-                    vmConsumers.Add(new GpuConsumerModel(key, vm.Name, L10n.Get("Host_Gpu_RoleVm"), col, new(null, null, null, null), false, false));
-                    vmLegendMap.TryAdd(key, (vm.Name, col, null));
+                    ulong? b = act.SharedMemoryUsedBytes ?? act.CommittedMemoryBytes;
+                    if (b.HasValue) cardVramUsedGb = b.Value / 1073741824.0;
+                }
+                else
+                {
+                    ulong? b = act.DedicatedMemoryUsedBytes ?? act.LocalMemoryUsedBytes;
+                    if (b.HasValue) cardVramUsedGb = b.Value / 1073741824.0;
                 }
             }
 
-            static double? SubtractVmLoad(double? total, IEnumerable<double?> vmLoads)
+            string indexText = L10n.Format("Host_Gpu_GpuPrefix", i);
+            string cardDisplayTitle = string.IsNullOrWhiteSpace(gpu.Name) ? indexText : gpu.Name;
+
+            var vmLoads = new List<VmGpuAdapterLoad>();
+            foreach (var vm in vmGpus)
             {
-                if (!total.HasValue) return null;
-                double vmSum = vmLoads.Where(x => x.HasValue).Sum(x => x!.Value);
-                return Math.Max(0, total.Value - vmSum);
+                bool assignedToCard = vm.AssignedDeviceInstanceIds.Any(id => string.Equals(NormalizeGpuKey(id), normKey, StringComparison.OrdinalIgnoreCase));
+                var matchedAdapters = vm.Adapters?.Where(a => string.Equals(NormalizeGpuKey(a.HostDeviceInstanceId), normKey, StringComparison.OrdinalIgnoreCase)).ToList()
+                    ?? [];
+
+                double? d3 = null, copy = null, enc = null, dec = null, vramGb = null;
+                if (matchedAdapters.Count > 0)
+                {
+                    d3 = SumNullable(matchedAdapters.Select(a => a.Gpu3dPct));
+                    copy = SumNullable(matchedAdapters.Select(a => a.GpuCopyPct));
+                    enc = SumNullable(matchedAdapters.Select(a => a.GpuEncPct));
+                    dec = SumNullable(matchedAdapters.Select(a => a.GpuDecPct));
+                    ulong? adVramBytes = SumNullableBytes(matchedAdapters.Select(a => isUma
+                        ? (a.SharedMemoryUsedBytes ?? a.CommittedMemoryBytes)
+                        : (a.DedicatedMemoryUsedBytes ?? a.LocalMemoryUsedBytes)));
+                    if (adVramBytes.HasValue) vramGb = adVramBytes.Value / 1073741824.0;
+                }
+                else if (!multiGpu && (assignedToCard || (vm.AssignedDeviceInstanceIds.Count == 0 && vm.HasEngineInstance)))
+                {
+                    d3 = vm.Gpu3dPct;
+                    copy = vm.GpuCopyPct;
+                    enc = vm.GpuEncPct;
+                    dec = vm.GpuDecPct;
+                    ulong? vmVramBytes = isUma
+                        ? (vm.SharedMemoryUsedBytes ?? vm.CommittedMemoryBytes)
+                        : (vm.DedicatedMemoryUsedBytes ?? vm.LocalMemoryUsedBytes);
+                    if (vmVramBytes.HasValue) vramGb = vmVramBytes.Value / 1073741824.0;
+                }
+
+                if (!assignedToCard && matchedAdapters.Count == 0 && (multiGpu || !vm.HasEngineInstance))
+                    continue;
+
+                string vmKey = vm.VmId != Guid.Empty ? $"vm:{vm.VmId:N}" : $"vm:{vm.Name}";
+                Color col = GetVmColor(vm.VmId, vm.Name);
+                var load = new VmGpuAdapterLoad(vmKey, vm.Name, col, d3, copy, enc, dec, vramGb, assignedToCard || matchedAdapters.Count > 0);
+                vmLoads.Add(load);
+
+                if (!vmLegendMap.TryGetValue(vmKey, out var prev))
+                {
+                    vmLegendMap[vmKey] = (vm.Name, col, load.PeakEngine, vramGb ?? 0, [multiGpu ? indexText : cardDisplayTitle]);
+                }
+                else
+                {
+                    if (!prev.Labels.Contains(multiGpu ? indexText : cardDisplayTitle))
+                        prev.Labels.Add(multiGpu ? indexText : cardDisplayTitle);
+                    double? nextPeak = MaxNullable(prev.Peak, load.PeakEngine);
+                    vmLegendMap[vmKey] = (prev.Name, prev.Color, nextPeak, prev.VramGb + (vramGb ?? 0), prev.Labels);
+                }
             }
 
-            var hostEngines = singleGpu
-                ? new GpuEngineValues(
-                    SubtractVmLoad(totalEngines.D3, vmConsumers.Select(v => v.Engines.D3)),
-                    SubtractVmLoad(totalEngines.Copy, vmConsumers.Select(v => v.Engines.Copy)),
-                    SubtractVmLoad(totalEngines.Enc, vmConsumers.Select(v => v.Engines.Enc)),
-                    SubtractVmLoad(totalEngines.Dec, vmConsumers.Select(v => v.Engines.Dec)))
-                : totalEngines;
+            vmLoads.Sort((a, b) => (b.PeakEngine ?? 0).CompareTo(a.PeakEngine ?? 0));
 
-            var hostConsumer = new GpuConsumerModel(
-                HostKey,
-                L10n.Get("Host_Cpu_HostOwner"),
-                L10n.Get("Host_Gpu_RoleHost"),
-                hostColor,
-                hostEngines,
-                hostEngines.Peak.HasValue,
-                true);
-            if (hostEngines.Peak is { } hp && (!hostGlobalPeak.HasValue || hp > hostGlobalPeak.Value))
-                hostGlobalPeak = hp;
+            double vmVramSum = vmLoads.Sum(v => v.VramGb ?? 0);
+            double hostVramGb = cardVramUsedGb is { } cv ? Math.Max(0, cv - vmVramSum) : 0;
+            hostVramAll += hostVramGb;
 
-            var consumers = new List<GpuConsumerModel> { hostConsumer };
-            consumers.AddRange(vmConsumers);
+            double? card3d = MaxCardReading(act?.Pct3D, vmLoads.Sum(v => v.D3 ?? 0), vmLoads.Any(v => v.D3.HasValue));
+            double? cardCopy = MaxCardReading(act?.PctCopy, vmLoads.Sum(v => v.Copy ?? 0), vmLoads.Any(v => v.Copy.HasValue));
+            double? cardEnc = MaxCardReading(act?.PctEnc, vmLoads.Sum(v => v.Enc ?? 0), vmLoads.Any(v => v.Enc.HasValue));
+            double? cardDec = MaxCardReading(act?.PctDec, vmLoads.Sum(v => v.Dec ?? 0), vmLoads.Any(v => v.Dec.HasValue));
 
-            builtCards.Add(new GpuCardModel(
+            double? hostCardPeak = MaxNullable(
+                MaxNullable(SubtractVm(card3d, vmLoads.Sum(v => v.D3 ?? 0)), SubtractVm(cardCopy, vmLoads.Sum(v => v.Copy ?? 0))),
+                MaxNullable(SubtractVm(cardEnc, vmLoads.Sum(v => v.Enc ?? 0)), SubtractVm(cardDec, vmLoads.Sum(v => v.Dec ?? 0))));
+            hostPeakAll = MaxNullable(hostPeakAll, hostCardPeak);
+
+            bool hasCounters = act != null && (act.Pct3D.HasValue || act.PctCopy.HasValue || act.PctEnc.HasValue || act.PctDec.HasValue || cardVramUsedGb.HasValue);
+
+            cards.Add(new GpuCardModel(
                 i,
-                gpu,
-                assignedVms.Count,
-                totalEngines,
-                totalEngines.Peak,
-                consumers));
+                normKey,
+                cardDisplayTitle,
+                multiGpu,
+                indexText,
+                isUma,
+                isUma ? L10n.Get("Host_Gpu_SharedVramTitle") : L10n.Get("Host_Gpu_DedicatedVramTitle"),
+                totalVramGb,
+                cardVramUsedGb,
+                hostVramGb,
+                card3d,
+                cardCopy,
+                cardEnc,
+                cardDec,
+                hasCounters || vmLoads.Any(v => v.HasAnyReading),
+                vmLoads));
         }
 
-        currentCards = builtCards;
-        var legendListData = new List<(string Key, string Name, Color Color, double? Peak)>
+        currentCards = cards;
+        var allGpuNames = cards.Select(c => c.ShowIndex ? c.IndexText : c.HeaderTitle).ToList();
+        var nextLegend = new List<GpuLegendEntry>
         {
-            (HostKey, L10n.Get("Host_Cpu_HostOwner"), hostColor, hostGlobalPeak)
+            new(HostKey, L10n.Get("Host_Cpu_HostOwner"), hostColor, hostPeakAll, hostVramAll, allGpuNames, true)
         };
-        legendListData.AddRange(vmLegendMap.Select(kv => (kv.Key, kv.Value.Name, kv.Value.Color, kv.Value.Peak)));
-        legendConsumers = legendListData;
+        foreach (var kv in vmLegendMap.OrderByDescending(k => k.Value.Peak ?? -1).ThenByDescending(k => k.Value.VramGb))
+            nextLegend.Add(new GpuLegendEntry(kv.Key, kv.Value.Name, kv.Value.Color, kv.Value.Peak, kv.Value.VramGb, kv.Value.Labels, false));
+        currentLegend = nextLegend;
 
-        if (selectedKey != null && !legendConsumers.Any(x => x.Key == selectedKey)) selectedKey = null;
-        if (hoveredKey != null && !legendConsumers.Any(x => x.Key == hoveredKey)) hoveredKey = null;
+        var validKeys = nextLegend.Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
+        if (selectedKey != null && !validKeys.Contains(selectedKey)) selectedKey = null;
+        if (hoveredKey != null && !validKeys.Contains(hoveredKey)) hoveredKey = null;
 
-        string structKey = string.Join("|", builtCards.Select(c =>
-            $"{c.Info.InstanceId}:{string.Join(",", c.Consumers.Select(x => x.Key))}"));
-
-        if (forceStructure || !string.Equals(structKey, lastStructureKey, StringComparison.Ordinal))
+        string sig = string.Join("|", cards.Select(c => $"{c.Index}:{c.HeaderTitle}:{c.ShowIndex}:{c.TotalVramGb > 0.01}"));
+        if (forceTree || !string.Equals(sig, lastStructSignature, StringComparison.Ordinal))
         {
-            RenderVisualTree();
-            lastStructureKey = structKey;
-        }
-        else
-        {
-            UpdateLiveValues();
-        }
-        ApplyFocusVisuals();
-    }
-
-    private void RenderVisualTree()
-    {
-        bool light = ActualTheme == ElementTheme.Light;
-        Color primary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White);
-        Color secondary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
-        Brush cardBg = ThemeHelper.TryResourceBrush(ActualTheme, "VmCardBrush",
-            light ? Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
-        Brush cardStroke = ThemeHelper.TryResourceBrush(ActualTheme, "VmStrokeBrush",
-            light ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x19, 0, 0, 0));
-        Brush divider = ThemeHelper.TryResourceBrush(ActualTheme, "DividerStrokeColorDefaultBrush",
-            Color.FromArgb(0x22, 0x80, 0x80, 0x80));
-        Brush wellBg = ThemeHelper.TryResourceBrush(ActualTheme, "ControlFillColorDefaultBrush",
-            light ? Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
-        Brush wellBorder = ThemeHelper.TryResourceBrush(ActualTheme, "ControlStrokeColorDefaultBrush",
-            light ? Color.FromArgb(0x18, 0, 0, 0) : Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
-
-        legendBox.BorderBrush = divider;
-        hostPinBox.BorderBrush = divider;
-
-        cardsStack.Children.Clear();
-        cardRefs.Clear();
-        staticFocusTargets.Clear();
-        dynamicBarFocusTargets.Clear();
-        legendChips.Clear();
-        hostPinStack.Children.Clear();
-        legendList.Children.Clear();
-
-        if (currentCards.Count == 0)
-        {
-            cardsStack.Children.Add(new Border
-            {
-                Background = cardBg,
-                BorderBrush = cardStroke,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(18, 22, 18, 22),
-                Child = new TextBlock
-                {
-                    Text = L10n.Get("Host_Gpu_NoPhysical"),
-                    FontSize = 13,
-                    Foreground = new SolidColorBrush(secondary)
-                }
-            });
-        }
-        else
-        {
-            if (currentCards.Count > 1)
-            {
-                cardsStack.Children.Add(new Border
-                {
-                    Background = wellBg,
-                    BorderBrush = cardStroke,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(12, 8, 12, 8),
-                    Child = new TextBlock
-                    {
-                        Text = L10n.Get("Host_Gpu_MultiGpuNote"),
-                        FontSize = 12,
-                        Foreground = new SolidColorBrush(secondary),
-                        TextWrapping = TextWrapping.Wrap
-                    }
-                });
-            }
-
-            foreach (var card in currentCards)
-                cardsStack.Children.Add(BuildGpuCard(card, primary, secondary, cardBg, cardStroke, divider, wellBg, wellBorder));
+            BuildCardTree(cards);
+            lastStructSignature = sig;
         }
 
-        if (legendConsumers.Count > 0)
+        string legendSig = string.Join("|", nextLegend.Select(x => $"{x.Key}:{x.Name}:{x.IsHost}"));
+        if (forceTree || !string.Equals(legendSig, lastLegendSignature, StringComparison.Ordinal))
         {
-            hostPinStack.Children.Add(BuildLegendChip(legendConsumers[0], primary, secondary));
-            if (legendConsumers.Count == 1)
-            {
-                legendList.Children.Add(new TextBlock
-                {
-                    Text = L10n.Get("Host_Gpu_NoAssignedVms"),
-                    FontSize = 11.5,
-                    Foreground = new SolidColorBrush(secondary),
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(4, 2, 4, 0)
-                });
-            }
-            else
-            {
-                foreach (var item in legendConsumers.Skip(1))
-                    legendList.Children.Add(BuildLegendChip(item, primary, secondary));
-            }
+            RebuildLegendSidebar();
+            lastLegendSignature = legendSig;
         }
 
+        UpdateLegendVisuals();
         UpdateLiveValues();
     }
 
-    private Border BuildGpuCard(
-        GpuCardModel card,
-        Color primary,
-        Color secondary,
-        Brush cardBg,
-        Brush cardStroke,
-        Brush divider,
-        Brush wellBg,
-        Brush wellBorder)
+    private void BuildCardTree(IReadOnlyList<GpuCardModel> cards)
     {
-        var body = new StackPanel { Spacing = 12 };
+        Brush primary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewPrimaryBrush");
+        Brush secondary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush");
+        Brush tileBg = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewTileBrush");
+        Brush tileStroke = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewStrokeBrush");
 
-        var headGrid = new Grid { ColumnSpacing = 12 };
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        headGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        stageStack.Children.Clear();
+        cardVisuals.Clear();
+        lastEngineCols = -1;
 
-        Color hostAccent = HostUiHelpers.GetHostConsumerColor(ActualTheme);
-        var iconBox = new Border
+        string[] engineTitles =
+        [
+            L10n.Get("Host_Gpu_Engine3dFull"),
+            L10n.Get("Host_Gpu_EngineCopyFull"),
+            L10n.Get("Host_Gpu_EngineEncFull"),
+            L10n.Get("Host_Gpu_EngineDecFull")
+        ];
+
+        foreach (var card in cards)
         {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(7),
-            Background = ThemeHelper.TryResourceBrush(ActualTheme, "SubtleFillColorSecondaryBrush", Color.FromArgb(0x12, 0x88, 0x88, 0x88)),
-            BorderBrush = divider,
-            BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new FontIcon
-            {
-                Glyph = "\uF211",
-                FontSize = 16,
-                Foreground = new SolidColorBrush(hostAccent)
-            }
-        };
-        Grid.SetColumn(iconBox, 0);
-        headGrid.Children.Add(iconBox);
+            var body = new StackPanel { Spacing = 10 };
 
-        var titleCol = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        var titleLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        titleLine.Children.Add(new TextBlock
-        {
-            Text = $"GPU {card.Index}",
-            FontSize = 14.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(primary),
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        titleLine.Children.Add(new TextBlock
-        {
-            Text = card.Info.Name,
-            FontSize = 12.5,
-            Foreground = new SolidColorBrush(secondary),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        titleCol.Children.Add(titleLine);
-
-        var sharedBadge = HostUiHelpers.BuildMiniBadge(ActualTheme, L10n.Format("Host_Gpu_SharedVmsBadge", card.SharedVmCount));
-        var badgeWrap = new Shared.Controls.WrapPanel { Spacing = 6 };
-        badgeWrap.Children.Add(HostUiHelpers.BuildMiniBadge(ActualTheme,
-            L10n.Get(card.Info.IsPartitionable ? "Host_Gpu_Partitionable" : "Host_Gpu_NotPartitionable")));
-        badgeWrap.Children.Add(HostUiHelpers.BuildMiniBadge(ActualTheme,
-            L10n.Format("Host_Gpu_DedicatedVramBadge", HostUiHelpers.FormatVramSize(card.Info.MemoryBytes))));
-        if (card.Info.IsPartitionable)
-            badgeWrap.Children.Add(sharedBadge);
-        titleCol.Children.Add(badgeWrap);
-        Grid.SetColumn(titleCol, 1);
-        headGrid.Children.Add(titleCol);
-
-        var readingCol = new StackPanel { Spacing = 1, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var readingValBrush = new SolidColorBrush(primary);
-        var readingVal = new TextBlock
-        {
-            FontSize = 22,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = readingValBrush,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        Typography.SetNumeralAlignment(readingVal, FontNumeralAlignment.Tabular);
-        var readingSub = new TextBlock
-        {
-            FontSize = 11,
-            Foreground = new SolidColorBrush(secondary),
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        readingCol.Children.Add(readingVal);
-        readingCol.Children.Add(readingSub);
-        Grid.SetColumn(readingCol, 2);
-        headGrid.Children.Add(readingCol);
-        body.Children.Add(headGrid);
-
-        // Hero share bar container
-        var barSection = new StackPanel { Spacing = 5 };
-        var barLabelRow = new Grid();
-        barLabelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        barLabelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        barLabelRow.Children.Add(new TextBlock { Text = L10n.Get("Host_Gpu_ShareTitle"), FontSize = 11.5, Foreground = new SolidColorBrush(secondary) });
-        var barRight = new TextBlock { FontSize = 11.5, Foreground = new SolidColorBrush(secondary) };
-        Typography.SetNumeralAlignment(barRight, FontNumeralAlignment.Tabular);
-        Grid.SetColumn(barRight, 1);
-        barLabelRow.Children.Add(barRight);
-        barSection.Children.Add(barLabelRow);
-        var shareBar = new StackedBarView(14);
-        barSection.Children.Add(shareBar.Root);
-        body.Children.Add(barSection);
-
-        var noCounterNote = new TextBlock
-        {
-            Text = L10n.Get("Host_Gpu_UnavailableNote"),
-            FontSize = 12,
-            Foreground = new SolidColorBrush(secondary),
-            TextWrapping = TextWrapping.Wrap,
-            Visibility = Visibility.Collapsed
-        };
-        body.Children.Add(noCounterNote);
-
-        // 4 Engine tiles
-        var engGrid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
-        engGrid.ColumnDefinitions.Add(new ColumnDefinition());
-        engGrid.ColumnDefinitions.Add(new ColumnDefinition());
-        engGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        engGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        var engineSpecs = new (string Label, Func<GpuEngineValues, double?> Selector, int Row, int Col)[]
-        {
-            (L10n.Get("Overview_Gpu3d"), e => e.D3, 0, 0),
-            (L10n.Get("Overview_GpuCopy"), e => e.Copy, 0, 1),
-            (L10n.Get("Overview_GpuEncode"), e => e.Enc, 1, 0),
-            (L10n.Get("Overview_GpuDecode"), e => e.Dec, 1, 1)
-        };
-        var engineRefs = new List<EngineTileRefs>();
-        foreach (var spec in engineSpecs)
-        {
-            var stack = new StackPanel { Spacing = 7 };
-            var head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var head = new Grid { ColumnSpacing = 8 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(new TextBlock { Text = spec.Label, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(primary) });
-            var valBrush = new SolidColorBrush(primary);
-            var valBlock = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = valBrush };
-            Typography.SetNumeralAlignment(valBlock, FontNumeralAlignment.Tabular);
-            Grid.SetColumn(valBlock, 1);
-            head.Children.Add(valBlock);
-            stack.Children.Add(head);
-
-            var engBar = new StackedBarView(8);
-            stack.Children.Add(engBar.Root);
-
-            var tagsWrap = new Shared.Controls.WrapPanel { Spacing = 8 };
-            stack.Children.Add(tagsWrap);
-
-            var tileBorder = new Border
+            head.Children.Add(CreateIconBox(ActualTheme, "\uF211"));
+            bool showIndex = card.ShowIndex && card.HeaderTitle != card.IndexText;
+            if (showIndex)
             {
-                Background = wellBg,
-                BorderBrush = wellBorder,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(11, 9, 11, 9),
-                Child = stack
+                head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var index = new TextBlock
+                {
+                    Text = card.IndexText, FontSize = 14, FontWeight = FontWeights.SemiBold,
+                    Foreground = primary, VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(index, 1);
+                head.Children.Add(index);
+            }
+            var model = new TextBlock
+            {
+                Text = card.HeaderTitle, FontSize = showIndex ? 12.5 : 14,
+                FontWeight = showIndex ? FontWeights.Normal : FontWeights.SemiBold,
+                Foreground = showIndex ? secondary : primary, TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetRow(tileBorder, spec.Row);
-            Grid.SetColumn(tileBorder, spec.Col);
-            engGrid.Children.Add(tileBorder);
-            var idleBrush = new SolidColorBrush(secondary);
-            engineRefs.Add(new EngineTileRefs
+            Grid.SetColumn(model, head.ColumnDefinitions.Count);
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.Children.Add(model);
+            body.Children.Add(head);
+
+            Border? vramBlock = null;
+            TextBlock? vramReadingText = null;
+            PooledSegmentedBar? vramBar = null;
+            if (card.TotalVramGb > 0.01)
             {
-                Selector = spec.Selector,
-                ValText = valBlock,
-                ValBrush = valBrush,
-                ShareBar = engBar,
-                TagsWrap = tagsWrap,
-                IdleText = new TextBlock { FontSize = 11, Foreground = idleBrush },
-                IdleBrush = idleBrush
+                var vramHeader = new Grid { ColumnSpacing = 8 };
+                vramHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                vramHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                vramHeader.Children.Add(new TextBlock
+                {
+                    Text = card.VramTitle,
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = secondary,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                vramReadingText = new TextBlock
+                {
+                    FontSize = 12,
+                    FontWeight = FontWeights.Medium,
+                    Foreground = primary,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Typography.SetNumeralAlignment(vramReadingText, FontNumeralAlignment.Tabular);
+                Grid.SetColumn(vramReadingText, 1);
+                vramHeader.Children.Add(vramReadingText);
+
+                vramBar = new PooledSegmentedBar(24, new CornerRadius(5), new Thickness(2), 1, 2.5);
+                var vramStack = new StackPanel { Spacing = 8 };
+                vramStack.Children.Add(vramHeader);
+                vramStack.Children.Add(vramBar.Root);
+
+                vramBlock = new Border
+                {
+                    Background = tileBg,
+                    BorderBrush = tileStroke,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(10, 8, 10, 8),
+                    Child = vramStack
+                };
+                body.Children.Add(vramBlock);
+            }
+
+            var engineGrid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+            var engines = new List<EngineTileVisual>(4);
+            for (int e = 0; e < 4; e++)
+            {
+                var tileHead = new Grid { ColumnSpacing = 6 };
+                tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                tileHead.Children.Add(new TextBlock
+                {
+                    Text = engineTitles[e],
+                    FontSize = 11.5,
+                    Foreground = secondary,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                var valText = new TextBlock
+                {
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = primary,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Typography.SetNumeralAlignment(valText, FontNumeralAlignment.Tabular);
+                Grid.SetColumn(valText, 1);
+                tileHead.Children.Add(valText);
+
+                var engBar = new PooledSegmentedBar(24, new CornerRadius(5), new Thickness(2), 1, 2.5);
+                var tileStack = new StackPanel { Spacing = 6 };
+                tileStack.Children.Add(tileHead);
+                tileStack.Children.Add(engBar.Root);
+
+                var tileBorder = new Border
+                {
+                    Background = tileBg,
+                    BorderBrush = tileStroke,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(10, 8, 10, 8),
+                    Child = tileStack
+                };
+                engineGrid.Children.Add(tileBorder);
+                engines.Add(new EngineTileVisual
+                {
+                    Root = tileBorder,
+                    ValueText = valText,
+                    Bar = engBar
+                });
+            }
+            body.Children.Add(engineGrid);
+
+            var sectionCard = CreateSectionCard(ActualTheme, body);
+            cardVisuals.Add(new GpuCardVisual
+            {
+                Index = card.Index,
+                SectionCard = sectionCard,
+                VramBlock = vramBlock,
+                VramReadingText = vramReadingText,
+                VramBar = vramBar,
+                EngineGrid = engineGrid,
+                Engines = engines
             });
+            stageStack.Children.Add(sectionCard);
         }
-        body.Children.Add(engGrid);
 
-        // Consumer rows
-        var rowsStack = new StackPanel { Spacing = 6 };
-        var rowRefs = new List<ConsumerRowRefs>();
-        foreach (var c in card.Consumers)
-        {
-            var (rowBorder, rowRef) = BuildConsumerRow(c, primary, wellBg, wellBorder, hostAccent);
-            rowsStack.Children.Add(rowBorder);
-            rowRefs.Add(rowRef);
-        }
-        body.Children.Add(rowsStack);
-
-        cardRefs.Add(new GpuCardRefs
-        {
-            SharedBadgeText = (TextBlock)sharedBadge.Child,
-            ReadingVal = readingVal,
-            ReadingValBrush = readingValBrush,
-            ReadingSub = readingSub,
-            BarRight = barRight,
-            ShareBar = shareBar,
-            NoCounterNote = noCounterNote,
-            Engines = engineRefs,
-            Rows = rowRefs
-        });
-
-        return new Border
-        {
-            Background = cardBg,
-            BorderBrush = cardStroke,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 14, 16, 14),
-            Child = body
-        };
+        ArrangeAllEngineGrids();
     }
 
-    private (Border Row, ConsumerRowRefs Refs) BuildConsumerRow(GpuConsumerModel c, Color primary, Brush wellBg, Brush wellBorder, Color accent)
+    private void ArrangeAllEngineGrids()
     {
-        var rowGrid = new Grid { ColumnSpacing = 10 };
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (cardVisuals.Count == 0) return;
+        double w = stageScroll.ActualWidth > 0 ? stageScroll.ActualWidth : root.ActualWidth;
+        int cols = (w > 0 && w < 640) ? 2 : 4;
+        int rows = 4 / cols;
 
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(new Border
+        if (cols == lastEngineCols) return;
+        lastEngineCols = cols;
+
+        foreach (var cv in cardVisuals)
         {
-            Width = 3,
-            Height = 14,
-            CornerRadius = new CornerRadius(2),
-            Background = new SolidColorBrush(c.Color),
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        left.Children.Add(new TextBlock
-        {
-            Text = c.Name,
-            FontSize = 12.5,
-            FontWeight = FontWeights.Medium,
-            Foreground = new SolidColorBrush(primary),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        left.Children.Add(HostUiHelpers.BuildMiniBadge(ActualTheme, c.RoleTag));
-        rowGrid.Children.Add(left);
+            cv.EngineGrid.ColumnDefinitions.Clear();
+            for (int c = 0; c < cols; c++)
+                cv.EngineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var p3d = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Gpu_Engine3d"), "---");
-        var pCopy = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Gpu_EngineCopy"), "---");
-        var pEnc = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Gpu_EngineEnc"), "---");
-        var pDec = HostUiHelpers.BuildPillTag(ActualTheme, L10n.Get("Host_Gpu_EngineDec"), "---");
+            cv.EngineGrid.RowDefinitions.Clear();
+            for (int r = 0; r < rows; r++)
+                cv.EngineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var pills = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        pills.Children.Add(p3d);
-        pills.Children.Add(pCopy);
-        pills.Children.Add(pEnc);
-        pills.Children.Add(pDec);
-        Grid.SetColumn(pills, 1);
-        rowGrid.Children.Add(pills);
-
-        var border = new Border
-        {
-            Background = wellBg,
-            BorderBrush = wellBorder,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(10, 7, 10, 7),
-            Child = rowGrid
-        };
-        Brush focusBg = ThemeHelper.TryResourceBrush(ActualTheme, "ControlFillColorSecondaryBrush",
-            Color.FromArgb(0x16, 0x80, 0x80, 0x80));
-        Color tintBorder = Color.FromArgb(140, accent.R, accent.G, accent.B);
-        AttachStaticInteraction(border, c.Key, (focused, _) =>
-        {
-            border.Background = focused ? focusBg : wellBg;
-            border.BorderBrush = focused ? new SolidColorBrush(tintBorder) : wellBorder;
-        });
-
-        static TextBlock ValText(Border b) => (TextBlock)((StackPanel)b.Child).Children[1];
-        return (border, new ConsumerRowRefs
-        {
-            Key = c.Key,
-            Pill3D = ValText(p3d),
-            PillCopy = ValText(pCopy),
-            PillEnc = ValText(pEnc),
-            PillDec = ValText(pDec)
-        });
-    }
-
-    private void UpdateStackedBar(StackedBarView view, IReadOnlyList<(string Key, Color Color, double Pct)> slices, Brush barBg, Brush wellBorder)
-    {
-        view.Root.Background = barBg;
-        view.Root.BorderBrush = wellBorder;
-
-        var track = view.Track;
-        track.ColumnDefinitions.Clear();
-
-        double used = 0;
-        int activeCount = 0;
-        foreach (var slice in slices)
-        {
-            double pct = Math.Clamp(slice.Pct, 0, Math.Max(0, 100 - used));
-            if (pct <= 0.1) continue;
-            used += pct;
-
-            StackedBarSegmentRef segRef;
-            if (activeCount < view.Segments.Count)
+            for (int i = 0; i < cv.Engines.Count; i++)
             {
-                segRef = view.Segments[activeCount];
+                Grid.SetRow(cv.Engines[i].Root, i / cols);
+                Grid.SetColumn(cv.Engines[i].Root, i % cols);
             }
+        }
+    }
+
+    private void RebuildLegendSidebar()
+    {
+        double savedOffset = legendScroll.VerticalOffset;
+        Brush divider = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewStageStrokeBrush");
+        Brush secondary = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush");
+
+        legendBox.BorderBrush = divider;
+        hostPinBox.BorderBrush = divider;
+        emptyVmNote.Foreground = secondary;
+        emptyVmNote.Text = L10n.Get("Host_Gpu_NoAssignedVms");
+
+        hostPinStack.Children.Clear();
+        legendGrid.Children.Clear();
+        legendChips.Clear();
+
+        foreach (var it in currentLegend)
+        {
+            var handle = CreateLegendChipHandle(
+                ActualTheme,
+                new LegendItemData(it.Key, it.Name, it.Color, null, it.Name, it.IsHost),
+                OnLegendHoverChanged,
+                OnConsumerSelected);
+
+            legendChips.Add(handle);
+            if (handle.IsPinned)
+                hostPinStack.Children.Add(handle.Root);
             else
-            {
-                var brush = new SolidColorBrush();
-                var border = new Border { CornerRadius = new CornerRadius(2), Background = brush };
-                segRef = new StackedBarSegmentRef { Segment = border, Brush = brush };
-                view.Segments.Add(segRef);
-                track.Children.Add(border);
-                RegisterDynamicFocusElement(border);
-            }
-
-            segRef.Key = slice.Key;
-            segRef.Segment.Tag = slice.Key;
-            if (segRef.Brush.Color != slice.Color) segRef.Brush.Color = slice.Color;
-            segRef.Segment.Visibility = Visibility.Visible;
-
-            int colIdx = track.ColumnDefinitions.Count;
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(1.5, pct), GridUnitType.Star) });
-            Grid.SetColumn(segRef.Segment, colIdx);
-            activeCount++;
+                legendGrid.Children.Add(handle.Root);
         }
 
-        for (int i = activeCount; i < view.Segments.Count; i++)
-        {
-            view.Segments[i].Segment.Visibility = Visibility.Collapsed;
-            view.Segments[i].Segment.Tag = null;
-        }
+        bool hasVmChips = legendChips.Any(c => !c.IsPinned);
+        legendGrid.Visibility = hasVmChips ? Visibility.Visible : Visibility.Collapsed;
+        emptyVmNote.Visibility = !hasVmChips && currentCards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        double remaining = Math.Max(0, 100 - used);
-        if (remaining > 0.1 || track.ColumnDefinitions.Count == 0)
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(1, remaining), GridUnitType.Star) });
+        lastLegendColumns = -1;
+        ArrangeLegendColumns();
+        legendScroll.ChangeView(null, savedOffset, null, disableAnimation: true);
     }
 
-    private Border BuildLegendChip((string Key, string Name, Color Color, double? Peak) item, Color primary, Color secondary)
+    private void UpdateLegendVisuals()
     {
-        var row = new Grid { ColumnSpacing = 7 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        row.Children.Add(new Border
+        for (int i = 0; i < currentLegend.Count && i < legendChips.Count; i++)
         {
-            Width = 8,
-            Height = 8,
-            CornerRadius = new CornerRadius(2),
-            Background = new SolidColorBrush(item.Color),
-            VerticalAlignment = VerticalAlignment.Center
-        });
+            var it = currentLegend[i];
+            var chip = legendChips[i];
+            string readout = it.PeakPct is { } p ? $"{p:0.0}%" : "--";
+            var parts = new List<string> { $"{it.Name} ({readout})" };
+            if (it.TotalVramGb > 0.05)
+                parts.Add($"{it.TotalVramGb:0.0} GB");
+            if (it.GpuLabels.Count > 0 && currentCards.Count > 1)
+                parts.Add(string.Join(", ", it.GpuLabels));
 
-        var nameText = new TextBlock
-        {
-            Text = item.Name,
-            FontSize = 11.5,
-            Foreground = new SolidColorBrush(primary),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(nameText, 1);
-        row.Children.Add(nameText);
+            UpdateLegendChipVisual(ActualTheme, chip, selectedKey, hoveredKey, tooltipOverride: string.Join(" / ", parts));
+        }
+    }
 
-        var readoutText = new TextBlock
+    private void ArrangeLegendColumns()
+    {
+        var vmChips = legendChips.Where(c => !c.IsPinned).Select(c => c.Root).ToList();
+        int cols = isNarrowStacked ? 2 : 1;
+        int rows = Math.Max(1, (int)Math.Ceiling(vmChips.Count / (double)cols));
+        if (lastLegendColumns != cols || legendGrid.ColumnDefinitions.Count != cols || legendGrid.RowDefinitions.Count != rows)
         {
-            Text = FormatPctOrDash(item.Peak),
-            FontSize = 11,
-            Foreground = new SolidColorBrush(secondary),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Typography.SetNumeralAlignment(readoutText, FontNumeralAlignment.Tabular);
-        Grid.SetColumn(readoutText, 2);
-        row.Children.Add(readoutText);
-
-        var border = new Border
+            legendGrid.ColumnDefinitions.Clear();
+            for (int c = 0; c < cols; c++)
+                legendGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            legendGrid.RowDefinitions.Clear();
+            for (int r = 0; r < rows; r++)
+                legendGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            lastLegendColumns = cols;
+        }
+        for (int i = 0; i < vmChips.Count; i++)
         {
-            CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(7, 5, 7, 5),
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderBrush = new SolidColorBrush(Colors.Transparent),
-            Child = row
-        };
-        legendChips.Add(new LegendChipRef { Key = item.Key, Color = item.Color, ButtonBorder = border, NameText = nameText, ReadoutText = readoutText });
-        AttachStaticInteraction(border, item.Key, null);
-        return border;
+            Grid.SetRow(vmChips[i], i / cols);
+            Grid.SetColumn(vmChips[i], i % cols);
+        }
     }
 
     private void UpdateLiveValues()
     {
-        bool light = ActualTheme == ElementTheme.Light;
-        Color primary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Colors.White);
-        Color secondary = ThemeHelper.ThemeColor(ActualTheme, "TextFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
-        Brush wellBorder = ThemeHelper.TryResourceBrush(ActualTheme, "ControlStrokeColorDefaultBrush",
-            light ? Color.FromArgb(0x18, 0, 0, 0) : Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
-        Brush barBg = ThemeHelper.TryResourceBrush(ActualTheme, "ControlFillColorTertiaryBrush",
-            light ? Color.FromArgb(0x0A, 0, 0, 0) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-
-        string? focus = hoveredKey ?? selectedKey;
-
-        for (int i = 0; i < currentCards.Count && i < cardRefs.Count; i++)
-        {
-            var card = currentCards[i];
-            var r = cardRefs[i];
-
-            r.SharedBadgeText.Text = L10n.Format("Host_Gpu_SharedVmsBadge", card.SharedVmCount);
-
-            var focusedConsumer = focus != null ? card.Consumers.FirstOrDefault(c => c.Key == focus) : null;
-            if (focusedConsumer != null)
-            {
-                r.ReadingVal.Text = FormatPctOrDash(focusedConsumer.Engines.Peak);
-                if (r.ReadingValBrush.Color != focusedConsumer.Color)
-                    r.ReadingValBrush.Color = focusedConsumer.Color;
-                r.ReadingSub.Text = L10n.Format("Host_Gpu_PeakEngine", focusedConsumer.Name);
-            }
-            else
-            {
-                r.ReadingVal.Text = FormatPctOrDash(card.TotalPeakPct);
-                if (r.ReadingValBrush.Color != primary)
-                    r.ReadingValBrush.Color = primary;
-                r.ReadingSub.Text = L10n.Get("Host_Gpu_PhysTotalLoad");
-            }
-
-            if (focusedConsumer != null)
-                r.BarRight.Text = L10n.Format("Host_Gpu_ShareFocus", focusedConsumer.Name, focusedConsumer.Engines.Peak is { } fp ? Math.Round(fp) : 0);
-            else
-                r.BarRight.Text = card.TotalPeakPct is { } p ? L10n.Format("Host_Gpu_ShareTotal", Math.Round(p)) : "---";
-
-            var peakSlices = new List<(string Key, Color Color, double Pct)>(card.Consumers.Count);
-            foreach (var c in card.Consumers)
-            {
-                if (c.Engines.Peak is > 0)
-                    peakSlices.Add((c.Key, c.Color, Math.Min(100, c.Engines.Peak.Value)));
-            }
-            UpdateStackedBar(r.ShareBar, peakSlices, barBg, wellBorder);
-
-            r.NoCounterNote.Visibility = card.TotalPeakPct.HasValue ? Visibility.Collapsed : Visibility.Visible;
-
-            foreach (var er in r.Engines)
-            {
-                double? total = er.Selector(card.CardTotal);
-                var activeSlices = new List<(string Key, string Name, Color Color, double Val)>(card.Consumers.Count);
-                (string Key, Color Color, double Val)? focusedSlice = null;
-                foreach (var c in card.Consumers)
-                {
-                    if (er.Selector(c.Engines) is > 0 and double v)
-                    {
-                        activeSlices.Add((c.Key, c.Name, c.Color, v));
-                        if (focus == c.Key) focusedSlice = (c.Key, c.Color, v);
-                    }
-                }
-
-                er.ValText.Text = focus != null
-                    ? (focusedSlice is { } fs ? $"{Math.Round(fs.Val):0}%" : (total.HasValue ? "0%" : "---"))
-                    : FormatPctOrDash(total);
-                Color valColor = focusedSlice is { } fsc ? fsc.Color : primary;
-                if (er.ValBrush.Color != valColor)
-                    er.ValBrush.Color = valColor;
-
-                var engSlices = new List<(string Key, Color Color, double Pct)>(activeSlices.Count);
-                foreach (var s in activeSlices)
-                    engSlices.Add((s.Key, s.Color, Math.Min(100, s.Val)));
-                UpdateStackedBar(er.ShareBar, engSlices, barBg, wellBorder);
-
-                if (activeSlices.Count == 0)
-                {
-                    if (er.IdleBrush.Color != secondary) er.IdleBrush.Color = secondary;
-                    er.IdleText.Text = total.HasValue ? L10n.Get("Host_Gpu_EngineIdle") : "---";
-                    if (er.LastTagSignature != "idle")
-                    {
-                        er.TagsWrap.Children.Clear();
-                        er.TagsWrap.Children.Add(er.IdleText);
-                        er.LastTagSignature = "idle";
-                    }
-                }
-                else
-                {
-                    while (er.TagPool.Count < activeSlices.Count)
-                    {
-                        var swatchBrush = new SolidColorBrush();
-                        var nameBrush = new SolidColorBrush();
-                        var valBrush = new SolidColorBrush();
-                        var nameBlock = new TextBlock { FontSize = 11, Foreground = nameBrush };
-                        var valBlock = new TextBlock { FontSize = 11, Foreground = valBrush };
-                        Typography.SetNumeralAlignment(valBlock, FontNumeralAlignment.Tabular);
-                        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-                        panel.Children.Add(new Border
-                        {
-                            Width = 7,
-                            Height = 7,
-                            CornerRadius = new CornerRadius(2),
-                            Background = swatchBrush,
-                            VerticalAlignment = VerticalAlignment.Center
-                        });
-                        panel.Children.Add(nameBlock);
-                        panel.Children.Add(valBlock);
-                        RegisterDynamicFocusElement(panel);
-                        er.TagPool.Add(new EngineTagRef
-                        {
-                            Panel = panel,
-                            SwatchBrush = swatchBrush,
-                            NameText = nameBlock,
-                            NameBrush = nameBrush,
-                            ValText = valBlock,
-                            ValBrush = valBrush
-                        });
-                    }
-
-                    string nextSig = string.Join("|", activeSlices.Select(s => s.Key));
-                    if (!string.Equals(er.LastTagSignature, nextSig, StringComparison.Ordinal))
-                    {
-                        er.TagsWrap.Children.Clear();
-                        for (int idx = 0; idx < activeSlices.Count; idx++)
-                            er.TagsWrap.Children.Add(er.TagPool[idx].Panel);
-                        er.LastTagSignature = nextSig;
-                    }
-
-                    for (int idx = 0; idx < activeSlices.Count; idx++)
-                    {
-                        var slice = activeSlices[idx];
-                        var tagRef = er.TagPool[idx];
-                        tagRef.Key = slice.Key;
-                        tagRef.Panel.Tag = slice.Key;
-                        if (tagRef.SwatchBrush.Color != slice.Color) tagRef.SwatchBrush.Color = slice.Color;
-                        if (tagRef.NameBrush.Color != secondary) tagRef.NameBrush.Color = secondary;
-                        if (tagRef.ValBrush.Color != primary) tagRef.ValBrush.Color = primary;
-                        tagRef.NameText.Text = slice.Name;
-                        tagRef.ValText.Text = $"{Math.Round(slice.Val):0}%";
-                    }
-                    for (int idx = activeSlices.Count; idx < er.TagPool.Count; idx++)
-                        er.TagPool[idx].Panel.Tag = null;
-                }
-            }
-
-            for (int rowIdx = 0; rowIdx < card.Consumers.Count && rowIdx < r.Rows.Count; rowIdx++)
-            {
-                var c = card.Consumers[rowIdx];
-                var rr = r.Rows[rowIdx];
-                rr.Pill3D.Text = FormatPctOrDash(c.Engines.D3);
-                rr.PillCopy.Text = FormatPctOrDash(c.Engines.Copy);
-                rr.PillEnc.Text = FormatPctOrDash(c.Engines.Enc);
-                rr.PillDec.Text = FormatPctOrDash(c.Engines.Dec);
-            }
-        }
-
-        for (int i = 0; i < legendConsumers.Count && i < legendChips.Count; i++)
-            legendChips[i].ReadoutText.Text = FormatPctOrDash(legendConsumers[i].Peak);
-    }
-
-    private void AttachStaticInteraction(FrameworkElement el, string key, Action<bool, bool>? onFocus)
-    {
-        staticFocusTargets.Add((key, el, onFocus));
-        el.Tag = key;
-        BindDynamicFocusHandlers(el);
-    }
-
-    private void RegisterDynamicFocusElement(FrameworkElement el)
-    {
-        dynamicBarFocusTargets.Add(el);
-        BindDynamicFocusHandlers(el);
-    }
-
-    private void BindDynamicFocusHandlers(FrameworkElement el)
-    {
-        el.PointerEntered += (sender, _) =>
-        {
-            if (sender is not FrameworkElement fe || fe.Tag is not string key || hoveredKey == key) return;
-            hoveredKey = key;
-            UpdateLiveValues();
-            ApplyFocusVisuals();
-        };
-        el.PointerExited += (sender, _) =>
-        {
-            if (sender is not FrameworkElement fe || fe.Tag is not string key || hoveredKey != key) return;
-            hoveredKey = null;
-            UpdateLiveValues();
-            ApplyFocusVisuals();
-        };
-        el.PointerPressed += (sender, e) =>
-        {
-            if (sender is not FrameworkElement fe || fe.Tag is not string key) return;
-            e.Handled = true;
-            selectedKey = selectedKey == key ? null : key;
-            UpdateLiveValues();
-            ApplyFocusVisuals();
-        };
-    }
-
-    private void ApplyFocusVisuals()
-    {
+        Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
+        string hostLabel = L10n.Get("Host_Cpu_HostOwner");
+        string idleLabel = L10n.Get("Host_Cpu_IdleLabel");
         string? focus = hoveredKey ?? selectedKey;
         bool hasFocus = !string.IsNullOrEmpty(focus);
 
-        foreach (var (key, element, onFocus) in staticFocusTargets)
-        {
-            bool isFocused = hasFocus && key == focus;
-            bool isDimmed = hasFocus && !isFocused;
-            element.Opacity = isDimmed ? 0.25 : 1.0;
-            onFocus?.Invoke(isFocused, isDimmed);
-        }
+        string[] engineTitles =
+        [
+            L10n.Get("Host_Gpu_Engine3dFull"),
+            L10n.Get("Host_Gpu_EngineCopyFull"),
+            L10n.Get("Host_Gpu_EngineEncFull"),
+            L10n.Get("Host_Gpu_EngineDecFull")
+        ];
 
-        foreach (var element in dynamicBarFocusTargets)
+        for (int i = 0; i < currentCards.Count && i < cardVisuals.Count; i++)
         {
-            string? key = element.Tag as string;
-            element.Opacity = hasFocus && key != null && key != focus ? 0.25 : 1.0;
-        }
+            var card = currentCards[i];
+            var vis = cardVisuals[i];
 
-        bool light = ActualTheme == ElementTheme.Light;
-        Brush selectedBg = ThemeHelper.TryResourceBrush(ActualTheme, "SubtleFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x10, 0, 0, 0) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
-        Color accent = HostUiHelpers.GetHostConsumerColor(ActualTheme);
-        Color targetBorder = Color.FromArgb(170, accent.R, accent.G, accent.B);
-        if (focusBorderBrush.Color != targetBorder)
-            focusBorderBrush.Color = targetBorder;
+            bool cardHasFocus = !hasFocus
+                || string.Equals(focus, HostKey, StringComparison.Ordinal)
+                || card.VmLoads.Any(v => string.Equals(v.Key, focus, StringComparison.Ordinal));
+            vis.SectionCard.Opacity = cardHasFocus ? 1.0 : 0.34;
 
-        foreach (var chip in legendChips)
-        {
-            bool isSelected = selectedKey == chip.Key;
-            bool isHovered = hoveredKey == chip.Key;
-            chip.ButtonBorder.Background = isSelected || isHovered ? selectedBg : transparentBrush;
-            chip.ButtonBorder.BorderBrush = isSelected || isHovered ? focusBorderBrush : transparentBrush;
-            chip.NameText.FontWeight = isSelected || isHovered ? FontWeights.SemiBold : FontWeights.Normal;
-            chip.ButtonBorder.Opacity = hasFocus && focus != chip.Key ? 0.35 : 1.0;
+            // Update VRAM Hero Bar
+            if (vis.VramBar != null && vis.VramReadingText != null && card.TotalVramGb > 0.01)
+            {
+                double vmVramSum = card.VmLoads.Sum(v => v.VramGb ?? 0);
+                double usedVramTotal = card.HostVramGb + vmVramSum;
+                double displayVramUsed = usedVramTotal;
+                if (hasFocus)
+                {
+                    displayVramUsed = string.Equals(focus, HostKey, StringComparison.Ordinal)
+                        ? card.HostVramGb
+                        : card.VmLoads.FirstOrDefault(v => string.Equals(v.Key, focus, StringComparison.Ordinal))?.VramGb ?? 0;
+                }
+                vis.VramBlock!.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, hasFocus && displayVramUsed > 0
+                    ? "HostOverviewHoverStrokeBrush" : "HostOverviewStrokeBrush");
+                vis.VramReadingText.Text = $"{displayVramUsed:0.0} / {card.TotalVramGb:0.0} GB";
+
+                double freeVram = Math.Max(0, card.TotalVramGb - usedVramTotal);
+                double scale = Math.Max(card.TotalVramGb, usedVramTotal);
+
+                var vSegments = new List<SegmentData>(card.VmLoads.Count + 2);
+                if (card.HostVramGb > 0.01)
+                    vSegments.Add(new SegmentData(HostKey, hostLabel, card.HostVramGb, hostColor));
+                foreach (var vm in card.VmLoads)
+                {
+                    if (vm.VramGb is { } vg && vg > 0.01)
+                        vSegments.Add(new SegmentData(vm.Key, vm.Name, vg, vm.Color));
+                }
+                if (freeVram > 0.01)
+                    vSegments.Add(new SegmentData(FreeKey, idleLabel, freeVram, Colors.Transparent, IsFree: true));
+
+                vis.VramBar.Update(ActualTheme, vSegments, scale, focus, OnLegendHoverChanged, OnConsumerSelected);
+
+                var vTipRows = new List<TooltipRowData>();
+                if (card.HostVramGb > 0.01)
+                    vTipRows.Add(new TooltipRowData(HostKey, hostLabel, $"{card.HostVramGb:0.0} GB", hostColor));
+                foreach (var vm in card.VmLoads)
+                {
+                    if (vm.VramGb is { } vg && vg > 0.01)
+                        vTipRows.Add(new TooltipRowData(vm.Key, vm.Name, $"{vg:0.0} GB", vm.Color));
+                }
+                vTipRows.Add(new TooltipRowData(FreeKey, idleLabel, $"{freeVram:0.0} GB", Color.FromArgb(140, 0x80, 0x88, 0x94), HasDividerAbove: true));
+
+                vis.VramBar.UpdateToolTip(
+                    ActualTheme,
+                    card.VramTitle,
+                    $"{usedVramTotal:0.0} / {card.TotalVramGb:0.0} GB",
+                    vTipRows,
+                    focus);
+            }
+
+            // Update 4 Engine Tiles
+            for (int e = 0; e < 4; e++)
+            {
+                double? cardVal = e switch
+                {
+                    0 => card.Card3D,
+                    1 => card.CardCopy,
+                    2 => card.CardEnc,
+                    _ => card.CardDec
+                };
+
+                var vmEngineEntries = new List<(string Key, string Name, Color Color, double Pct)>(card.VmLoads.Count);
+                foreach (var vm in card.VmLoads)
+                {
+                    double? val = e switch
+                    {
+                        0 => vm.D3,
+                        1 => vm.Copy,
+                        2 => vm.Enc,
+                        _ => vm.Dec
+                    };
+                    if (val is { } v && v >= 0.05)
+                        vmEngineEntries.Add((vm.Key, vm.Name, vm.Color, v));
+                }
+
+                double vmSum = vmEngineEntries.Sum(x => x.Pct);
+                double hostPct = cardVal is { } cv ? Math.Max(0, cv - vmSum) : 0;
+                double displayEngVal = cardVal ?? 0;
+
+                if (hasFocus)
+                {
+                    displayEngVal = string.Equals(focus, HostKey, StringComparison.Ordinal)
+                        ? hostPct
+                        : vmEngineEntries.FirstOrDefault(x => string.Equals(x.Key, focus, StringComparison.Ordinal)).Pct;
+                }
+
+                vis.Engines[e].Root.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, hasFocus && displayEngVal > 0
+                    ? "HostOverviewHoverStrokeBrush" : "HostOverviewStrokeBrush");
+                vis.Engines[e].ValueText.Text = (cardVal.HasValue || vmEngineEntries.Count > 0)
+                    ? $"{Math.Clamp(displayEngVal, 0, 100):0.0}%"
+                    : "--";
+
+                double totalOccupied = hostPct + vmSum;
+                double scale = Math.Max(100.0, totalOccupied);
+                double freePct = Math.Max(0, scale - totalOccupied);
+
+                var engSegs = new List<SegmentData>(vmEngineEntries.Count + 2);
+                if (hostPct >= 0.05)
+                    engSegs.Add(new SegmentData(HostKey, hostLabel, hostPct, hostColor));
+                foreach (var ve in vmEngineEntries)
+                    engSegs.Add(new SegmentData(ve.Key, ve.Name, ve.Pct, ve.Color));
+                if (freePct >= 0.05)
+                    engSegs.Add(new SegmentData(FreeKey, idleLabel, freePct, Colors.Transparent, IsFree: true));
+
+                vis.Engines[e].Bar.Update(ActualTheme, engSegs, scale, focus, OnLegendHoverChanged, OnConsumerSelected);
+
+                var engTipRows = new List<TooltipRowData>();
+                if (hostPct >= 0.05)
+                    engTipRows.Add(new TooltipRowData(HostKey, hostLabel, $"{hostPct:0.0}%", hostColor));
+                foreach (var ve in vmEngineEntries)
+                    engTipRows.Add(new TooltipRowData(ve.Key, ve.Name, $"{ve.Pct:0.0}%", ve.Color));
+                engTipRows.Add(new TooltipRowData(FreeKey, idleLabel, $"{Math.Max(0, 100.0 - totalOccupied):0.0}%", Color.FromArgb(140, 0x80, 0x88, 0x94), HasDividerAbove: true));
+
+                vis.Engines[e].Bar.UpdateToolTip(
+                    ActualTheme,
+                    engineTitles[e],
+                    (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : "--",
+                    engTipRows,
+                    focus);
+            }
         }
     }
 
-    private static string FormatPctOrDash(double? value) =>
-        value is double pct && double.IsFinite(pct) ? $"{Math.Clamp(Math.Round(pct), 0, 100):0}%" : "---";
+    private void OnLegendHoverChanged(string? key)
+    {
+        if (hoveredKey == key) return;
+        hoveredKey = key;
+        UpdateLegendVisuals();
+        UpdateLiveValues();
+    }
+
+    private void OnConsumerSelected(string key)
+    {
+        selectedKey = string.Equals(selectedKey, key, StringComparison.Ordinal) ? null : key;
+        UpdateLegendVisuals();
+        UpdateLiveValues();
+    }
+
+    private static HostGpuActivity? FindGpuActivity(IReadOnlyDictionary<string, HostGpuActivity>? acts, string rawId, string normKey)
+    {
+        if (acts == null || acts.Count == 0) return null;
+        if (!string.IsNullOrEmpty(rawId) && acts.TryGetValue(rawId, out var direct)) return direct;
+        foreach (var kv in acts)
+        {
+            if (string.Equals(NormalizeGpuKey(kv.Key), normKey, StringComparison.OrdinalIgnoreCase))
+                return kv.Value;
+        }
+        return null;
+    }
+
+    private static string NormalizeGpuKey(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        string s = raw.Trim();
+        if (s.StartsWith(@"\\?\", StringComparison.Ordinal) || s.StartsWith(@"\??\", StringComparison.Ordinal))
+            s = s[4..];
+        int brace = s.IndexOf("#{", StringComparison.Ordinal);
+        if (brace >= 0) s = s[..brace];
+        return s.Replace('#', '\\').TrimEnd('\\').ToUpperInvariant();
+    }
+
+    private static double? SumNullable(IEnumerable<double?> values)
+    {
+        double sum = 0;
+        bool any = false;
+        foreach (var v in values)
+        {
+            if (v is { } val)
+            {
+                sum += val;
+                any = true;
+            }
+        }
+        return any ? sum : null;
+    }
+
+    private static ulong? SumNullableBytes(IEnumerable<ulong?> values)
+    {
+        ulong sum = 0;
+        bool any = false;
+        foreach (var v in values)
+        {
+            if (v is { } val)
+            {
+                sum += val;
+                any = true;
+            }
+        }
+        return any ? sum : null;
+    }
+
+    private static double? MaxNullable(double? a, double? b)
+    {
+        if (!a.HasValue) return b;
+        if (!b.HasValue) return a;
+        return Math.Max(a.Value, b.Value);
+    }
+
+    private static double? MaxCardReading(double? reported, double vmSum, bool hasVmReading)
+    {
+        if (reported.HasValue) return Math.Max(reported.Value, vmSum);
+        return hasVmReading ? vmSum : null;
+    }
+
+    private static double? SubtractVm(double? cardVal, double vmSum)
+    {
+        return cardVal is { } cv ? Math.Max(0, cv - vmSum) : null;
+    }
+
+    private Color GetVmColor(Guid vmId, string name)
+    {
+        if (vmId != Guid.Empty && vmColorSlots.TryGetValue(vmId, out int slot))
+            return HostUiHelpers.GetVmPaletteColor(slot, ActualTheme);
+        string safe = string.IsNullOrWhiteSpace(name) ? vmId.ToString("N") : name;
+        if (nameColorSlots.TryGetValue(safe, out int byName))
+            return HostUiHelpers.GetVmPaletteColor(byName, ActualTheme);
+        slot = nextColorSlot++;
+        if (vmId != Guid.Empty) vmColorSlots[vmId] = slot;
+        nameColorSlots[safe] = slot;
+        return HostUiHelpers.GetVmPaletteColor(slot, ActualTheme);
+    }
 }

@@ -48,10 +48,11 @@ internal sealed class HostTelemetrySampler
         bool needServerFlag = (slices & (HostInventorySlices.Environment | HostInventorySlices.Settings)) != 0;
 
         var sysTask = needSys ? HostSystemInfoService.GetSystemInfoAsync() : null;
+        var memSpecTask = needSys ? HostSystemInfoService.GetMemoryDisplaySpecAsync() : null;
         var diagTask = needDiag ? HyperVHostService.GetHyperVDiagnosticsAsync() : null;
         var gpuTask = needGpu ? SafeGetGpusAsync() : null;
         var diskTask = needDisk ? SafeGetDisksAsync() : null;
-        var netTask = needNet ? SafeGetNetworkAsync() : null;
+        var netTask = needNet ? SafeGetNetworkAsync(cancellationToken) : null;
         var settingsTask = needHostSettings ? SafeGetHostSettingsAsync() : null;
         var numaTask = needNuma ? SafeGetNumaAsync() : null;
 
@@ -145,6 +146,7 @@ internal sealed class HostTelemetrySampler
 
         var tasks = new List<Task> { syncTask };
         if (sysTask != null) tasks.Add(sysTask);
+        if (memSpecTask != null) tasks.Add(memSpecTask);
         if (diagTask != null) tasks.Add(diagTask);
         if (gpuTask != null) tasks.Add(gpuTask);
         if (diskTask != null) tasks.Add(diskTask);
@@ -156,29 +158,27 @@ internal sealed class HostTelemetrySampler
         cancellationToken.ThrowIfCancellationRequested();
 
         var sysInfo = sysTask != null ? await sysTask : null;
+        string memSpec = memSpecTask != null ? await memSpecTask : baseSnap.MemoryDisplaySpec;
         var diag = diagTask != null ? await diagTask : baseSnap.Diagnostics;
         var gpus = gpuTask != null ? await gpuTask : baseSnap.Gpus;
         var disks = diskTask != null ? await diskTask : baseSnap.Disks;
-        var netTuple = netTask != null ? await netTask : default;
-        var switches = netTask != null ? (IReadOnlyList<SwitchInfo>)netTuple.Switches : baseSnap.Switches;
-        var adapters = netTask != null ? (IReadOnlyList<SwitchUpstreamAdapter>)netTuple.Adapters : baseSnap.PhysicalAdapters;
+        var network = netTask != null ? await netTask : baseSnap.Network;
         var hostSettings = settingsTask != null ? await settingsTask : baseSnap.HostSettings;
         var numa = numaTask != null ? await numaTask : baseSnap.NumaSpanningEnabled;
 
-        var nicAddresses = needNet ? HostDeviceTelemetryService.ReadAdapterAddresses() : baseSnap.AdapterAddresses;
-        var endpoints = needNet ? await ReadSwitchEndpointsAsync(switches, cancellationToken).ConfigureAwait(false) : baseSnap.SwitchEndpoints;
         var memory = HostSystemInfoService.TryReadHostMemoryMiB();
         cancellationToken.ThrowIfCancellationRequested();
 
         return new HostInventorySnapshot
         {
-            LoadedSlices = baseSnap.LoadedSlices | slices,
+            LoadedSlices = needNet && network?.Ready != true ? (baseSnap.LoadedSlices | slices) & ~HostInventorySlices.Network : baseSnap.LoadedSlices | slices,
             HostName = Environment.MachineName,
             OsCaption = sysInfo != null ? sysInfo.Caption : baseSnap.OsCaption,
             CpuModel = sysInfo != null ? sysInfo.CpuModel : baseSnap.CpuModel,
             Arch = HostProcessorPlatformService.GetArchitecture(),
             LogicalProcessorCount = Math.Max(1, Environment.ProcessorCount),
             TotalMemoryGiB = memory is { TotalMiB: > 0 } ? memory.Value.TotalMiB / 1024d : baseSnap.TotalMemoryGiB,
+            MemoryDisplaySpec = memSpec,
             CpuVirtOk = cpuVirtOk,
             GpuPvSupported = gpuPv,
             IommuOk = iommuOk,
@@ -199,10 +199,7 @@ internal sealed class HostTelemetrySampler
             VmSummary = baseSnap.VmSummary,
             Gpus = gpus,
             Disks = disks,
-            Switches = switches,
-            PhysicalAdapters = adapters,
-            AdapterAddresses = nicAddresses,
-            SwitchEndpoints = endpoints
+            Network = network
         };
     }
 
@@ -212,20 +209,24 @@ internal sealed class HostTelemetrySampler
         double? totalCpu = report.Sample.IsValid && report.Threads.Count > 0 && report.Threads.All(t => t.Sample.IsValid)
             ? Math.Clamp(report.Threads.Average(t => (double)t.TotalUsagePercent), 0, 100) : null;
         var memory = HostSystemInfoService.TryReadHostMemoryMiB();
+        var memoryNodes = HostSystemInfoService.TryReadHostMemoryNodes();
         return new HostLiveSample
         {
             CpuPercent = totalCpu, CpuReport = report,
             Memory = memory is { TotalMiB: > 0 } m && m.AvailableMiB <= m.TotalMiB
                 ? new((m.TotalMiB - m.AvailableMiB) / 1024d, m.TotalMiB / 1024d, m.AvailableMiB / 1024d,
                     (int)Math.Round(100d * (m.TotalMiB - m.AvailableMiB) / m.TotalMiB)) : null,
+            MemoryNodes = memoryNodes.Count > 0 ? memoryNodes : null,
         };
     }
 
     private sealed record VmScopeData(
         HostVmSummary? Summary,
+        IReadOnlyList<HostRunningVmEntry>? RunningVms,
         IReadOnlyList<VmGpuUsageEntry>? Gpus,
         IReadOnlyList<VmPassthroughDiskEntry>? Storage,
-        IReadOnlyList<VmNetworkUsageEntry>? Networks);
+        IReadOnlyList<VmStorageDiskEntry>? StorageDisks,
+        IReadOnlyDictionary<Guid, VmNetworkUsageEntry>? Networks);
 
     public static async Task<HostLiveSample> SampleDevicesAsync(
         HostInventorySnapshot inventory,
@@ -233,15 +234,14 @@ internal sealed class HostTelemetrySampler
         HostNetworkTelemetryService network,
         HostTelemetryScope scope,
         bool refreshVms,
-        CancellationToken token)
+        CancellationToken token,
+        VmQueryService? vmQuery = null)
     {
         token.ThrowIfCancellationRequested();
         double? freq = null;
         IReadOnlyDictionary<int, HostDiskActivity> diskStats = new Dictionary<int, HostDiskActivity>();
         IReadOnlyDictionary<string, HostGpuActivity> gpuStats = new Dictionary<string, HostGpuActivity>();
-        IReadOnlyDictionary<Guid, NetworkThroughputSample> adapterStats = new Dictionary<Guid, NetworkThroughputSample>();
-        IReadOnlyDictionary<string, NetworkThroughputSample> switchStats =
-            new Dictionary<string, NetworkThroughputSample>(StringComparer.OrdinalIgnoreCase);
+        HostNetworkReadings? networkStats = null;
 
         if (scope.IncludeDevices)
         {
@@ -249,24 +249,24 @@ internal sealed class HostTelemetrySampler
             freq = metrics.CpuGHz;
             diskStats = metrics.Disks;
             gpuStats = metrics.Gpus;
-            adapterStats = ReadAdapterMetrics(network, inventory.PhysicalAdapters);
-            switchStats = ReadSwitchMetrics(network, inventory.Switches);
         }
+        if (scope.IncludeNetworkRates && inventory.Network is { Error: null } net)
+            networkStats = new(network.GetAdapterThroughput(net.Interfaces.Select(n => n.ConnectionId)), ReadSwitchMetrics(network, net.Switches));
 
         var vmResult = refreshVms && scope.RequiresVmQuery
-            ? await ReadVmScopeAsync(scope, token).ConfigureAwait(false)
+            ? await ReadVmScopeAsync(scope, inventory.Disks, token, vmQuery).ConfigureAwait(false)
             : null;
         return new HostLiveSample
         {
             CpuFreqGHz = freq,
             Disks = diskStats,
             Gpus = gpuStats,
-            Adapters = adapterStats,
-            Switches = switchStats,
+            Network = networkStats,
             VmSummary = vmResult?.Summary,
+            RunningVms = vmResult?.RunningVms,
             VmGpus = vmResult?.Gpus,
             VmStorage = vmResult?.Storage,
-            VmNetworks = vmResult?.Networks
+            VmStorageDisks = vmResult?.StorageDisks
         };
     }
 
@@ -290,10 +290,24 @@ internal sealed class HostTelemetrySampler
         catch { return []; }
     }
 
-    private static async Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> Adapters)> SafeGetNetworkAsync()
+    private static async Task<HostNetworkInventory> SafeGetNetworkAsync(CancellationToken token)
     {
-        try { return await HyperVSwitchService.GetNetworkInfoAsync().ConfigureAwait(false); }
-        catch { return ([], []); }
+        var vmTask = ReadVmScopeAsync(new(false, false, false, false, false, true), [], token);
+        IReadOnlyList<SwitchInfo> switches = [];
+        IReadOnlyList<SwitchUpstreamAdapter> adapters = [];
+        string? error = null;
+        try { (switches, adapters) = await HyperVSwitchService.GetNetworkInfoAsync().ConfigureAwait(false); }
+        catch (Exception ex) { error = CoreMessageResolver.ResolveException(ex); }
+        try
+        {
+            var vm = await vmTask.ConfigureAwait(false);
+            if (vm?.Networks == null) throw new InvalidDataException(L10n.Get("Common_Unavailable"));
+            return new(switches, adapters, vm.Networks, error, null);
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            return new(switches, adapters, new Dictionary<Guid, VmNetworkUsageEntry>(), error, CoreMessageResolver.ResolveException(ex));
+        }
     }
 
     private static async Task<HyperVHostSettings?> SafeGetHostSettingsAsync()
@@ -313,10 +327,38 @@ internal sealed class HostTelemetrySampler
     }
 
     private static async Task<HostVmSummary?> ReadVmSummaryAsync(CancellationToken cancellationToken) =>
-        (await ReadVmScopeAsync(new HostTelemetryScope(false, false, true, false, false, false), cancellationToken)
+        (await ReadVmScopeAsync(new HostTelemetryScope(false, false, true, false, false, false), [], cancellationToken)
             .ConfigureAwait(false))?.Summary;
 
-    private static async Task<VmScopeData?> ReadVmScopeAsync(HostTelemetryScope scope, CancellationToken cancellationToken)
+    private static int? ResolveDiskNumberForPath(string? filePath, IReadOnlyList<HostDiskInfo> disks)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || disks.Count == 0) return null;
+        string normalized = filePath.Trim();
+        if (normalized.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
+            normalized = normalized[4..];
+        int? bestDisk = null;
+        int bestLen = -1;
+        foreach (var disk in disks)
+        {
+            if (disk.IsOffline == true || disk.VolumePaths.Count == 0) continue;
+            foreach (string root in disk.VolumePaths)
+            {
+                if (string.IsNullOrWhiteSpace(root)) continue;
+                if (normalized.StartsWith(root, StringComparison.OrdinalIgnoreCase) && root.Length > bestLen)
+                {
+                    bestLen = root.Length;
+                    bestDisk = disk.Number;
+                }
+            }
+        }
+        return bestDisk;
+    }
+
+    private static async Task<VmScopeData?> ReadVmScopeAsync(
+        HostTelemetryScope scope,
+        IReadOnlyList<HostDiskInfo> hostDisks,
+        CancellationToken cancellationToken,
+        VmQueryService? reusableQuery = null)
     {
         try
         {
@@ -330,6 +372,8 @@ internal sealed class HostTelemetrySampler
             {
                 fields.Add(VmMemoryFields.DynamicMemoryEnabled);
                 fields.Add(VmMemoryFields.AssignedMiB);
+                fields.Add(VmMemoryFields.PressurePercent);
+                fields.Add(VmMemoryFields.SmartPagingMiB);
             }
             if (scope.IncludeVmGpu)
             {
@@ -339,11 +383,26 @@ internal sealed class HostTelemetrySampler
                 fields.Add(VmGpuPerformanceFields.GpuEncode);
                 fields.Add(VmGpuPerformanceFields.GpuDecode);
                 fields.Add(VmGpuPerformanceFields.HasGpuEngineInstance);
+                fields.Add(VmGpuPerformanceFields.DedicatedMemoryUsedBytes);
+                fields.Add(VmGpuPerformanceFields.SharedMemoryUsedBytes);
+                fields.Add(VmGpuPerformanceFields.LocalMemoryUsedBytes);
+                fields.Add(VmGpuPerformanceFields.CommittedMemoryBytes);
+                fields.Add(VmGpuPerformanceFields.AdapterGpu3d);
+                fields.Add(VmGpuPerformanceFields.AdapterGpuCopy);
+                fields.Add(VmGpuPerformanceFields.AdapterGpuEncode);
+                fields.Add(VmGpuPerformanceFields.AdapterGpuDecode);
+                fields.Add(VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes);
+                fields.Add(VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes);
+                fields.Add(VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes);
+                fields.Add(VmGpuPerformanceFields.AdapterCommittedMemoryBytes);
             }
             if (scope.IncludeVmStorage)
             {
+                fields.Add(VmStorageFields.DriveType);
                 fields.Add(VmStorageFields.DiskType);
+                fields.Add(VmStorageFields.Path);
                 fields.Add(VmStorageFields.DiskNumber);
+                fields.Add(VmStorageFields.FileSizeBytes);
                 fields.Add(VmStorageFields.ReadBytesPerSecond);
                 fields.Add(VmStorageFields.WriteBytesPerSecond);
                 fields.Add(VmStorageFields.ReadOperationsPerSecond);
@@ -352,6 +411,9 @@ internal sealed class HostTelemetrySampler
             }
             if (scope.IncludeVmNetwork)
             {
+                fields.AddRange((VmQueryField[])[VmNetworkFields.DeviceId, VmNetworkFields.SwitchId, VmNetworkFields.IsLegacy,
+                    VmNetworkFields.VlanMode, VmNetworkFields.AccessVlanId, VmNetworkFields.NativeVlanId,
+                    VmNetworkFields.TrunkAllowedVlanIds, VmNetworkFields.PvlanPrimaryId, VmNetworkFields.PvlanMode, VmNetworkFields.IpAddressSource]);
                 fields.Add(VmNetworkFields.Name);
                 fields.Add(VmNetworkFields.IsConnected);
                 fields.Add(VmNetworkFields.SwitchName);
@@ -360,24 +422,40 @@ internal sealed class HostTelemetrySampler
                 fields.Add(VmNetworkFields.IpAddresses);
             }
 
-            await using var query = new VmQueryService();
+            VmQueryService? ownedQuery = reusableQuery == null ? new VmQueryService() : null;
+            await using var ownedScope = ownedQuery;
+            var query = reusableQuery ?? ownedQuery!;
             var res = await query.QueryAsync(new VmQueryRequest(fields.ToArray()), cancellationToken)
                 .ConfigureAwait(false);
-            if (!res.HasData) return null;
+            if (!res.HasData)
+            {
+                if (scope.IncludeVmNetwork) throw new InvalidOperationException(CoreMessageResolver.ResolveError(res));
+                return null;
+            }
+
+            var numaPlacements = scope.IncludeVmMemory
+                ? HostSystemInfoService.TryReadVmMemoryNodePlacements()
+                : null;
 
             int total = res.Data!.VirtualMachines.Count;
             int running = 0;
             bool stateValid = true;
             bool allocationComplete = true;
             var allocations = scope.IncludeVmMemory ? new List<VmMemoryAllocationEntry>() : null;
+            var runningVms = scope.IncludeVmList ? new List<HostRunningVmEntry>() : null;
             var gpuList = scope.IncludeVmGpu ? new List<VmGpuUsageEntry>() : null;
             var storageList = scope.IncludeVmStorage ? new List<VmPassthroughDiskEntry>() : null;
-            var netList = scope.IncludeVmNetwork ? new List<VmNetworkUsageEntry>() : null;
+            var storageDiskList = scope.IncludeVmStorage ? new List<VmStorageDiskEntry>() : null;
+            var netList = scope.IncludeVmNetwork ? new Dictionary<Guid, VmNetworkUsageEntry>() : null;
 
             foreach (var row in res.Data.VirtualMachines)
             {
                 var state = row.Get(VmIdentityFields.State);
-                if (!state.HasValue) { stateValid = false; continue; }
+                if (!state.HasValue)
+                {
+                    stateValid = false;
+                    if (netList == null) continue;
+                }
 
                 Guid id = row.Get(VmIdentityFields.Id) is { HasValue: true } idVal ? idVal.Value : Guid.Empty;
                 string? rawName = row.Get(VmIdentityFields.Name) is { HasValue: true } nameVal ? nameVal.Value : null;
@@ -385,8 +463,13 @@ internal sealed class HostTelemetrySampler
                     ? (id != Guid.Empty ? id.ToString("D") : "VM")
                     : rawName;
 
-                bool isRunning = state.Value == VmState.Running;
-                if (isRunning) running++;
+                bool isRunning = state.HasValue && state.Value == VmState.Running;
+                if (isRunning)
+                {
+                    running++;
+                    if (runningVms != null && id != Guid.Empty)
+                        runningVms.Add(new HostRunningVmEntry(id, name));
+                }
 
                 bool holdsMemory = isRunning || (state.Value is
                     VmState.Suspended or VmState.Starting or VmState.ShuttingDown or
@@ -399,49 +482,113 @@ internal sealed class HostTelemetrySampler
                     else if (assigned.Value > 0)
                     {
                         bool? isDynamic = row.Get(VmMemoryFields.DynamicMemoryEnabled) is { HasValue: true } dyn ? dyn.Value : null;
-                        allocations.Add(new VmMemoryAllocationEntry(id, name, assigned.Value / 1024.0, isDynamic));
+                        int? pressurePct = row.Get(VmMemoryFields.PressurePercent) is { HasValue: true } pres && pres.Value > 0 ? pres.Value : null;
+                        long smartPagingMiB = row.Get(VmMemoryFields.SmartPagingMiB) is { HasValue: true } sp && sp.Value > 0 ? sp.Value : 0L;
+                        int? prefNode = null;
+                        long remotePages = 0L;
+                        if (numaPlacements != null && !string.IsNullOrWhiteSpace(rawName) && numaPlacements.TryGetValue(rawName, out var np))
+                        {
+                            prefNode = np.PreferredNodeIndex;
+                            remotePages = np.RemotePhysicalPages;
+                        }
+                        allocations.Add(new VmMemoryAllocationEntry(id, name, assigned.Value / 1024.0, isDynamic, prefNode, remotePages, pressurePct, smartPagingMiB));
                     }
                 }
 
                 if (gpuList != null)
                 {
                     var gpuAssign = row.GetCollection(VmQueryCollection.GpuAssignments);
-                    var assignedIds = gpuAssign.Rows
-                        .Select(r => r.Get(VmGpuFields.HostDeviceInstanceId))
-                        .Where(v => v.HasValue && !string.IsNullOrWhiteSpace(v.Value))
-                        .Select(v => v.Value!)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToArray();
+                    var assignedIds = new List<string>();
+                    var adapterList = new List<VmGpuAdapterTelemetry>();
+                    foreach (var gRow in gpuAssign.Rows)
+                    {
+                        string devId = gRow.Get(VmGpuFields.HostDeviceInstanceId) is { HasValue: true } devVal && !string.IsNullOrWhiteSpace(devVal.Value)
+                            ? devVal.Value! : string.Empty;
+                        if (devId.Length > 0 && !assignedIds.Contains(devId, StringComparer.OrdinalIgnoreCase))
+                            assignedIds.Add(devId);
+                        if (devId.Length > 0)
+                        {
+                            double? ReadAdPct(VmQueryField<double> f) =>
+                                isRunning && gRow.Get(f) is { HasValue: true } val && double.IsFinite(val.Value) ? val.Value : null;
+                            ulong? ReadAdMem(VmQueryField<ulong> f) =>
+                                isRunning && gRow.Get(f) is { HasValue: true } val ? val.Value : null;
+                            adapterList.Add(new VmGpuAdapterTelemetry(
+                                devId,
+                                ReadAdPct(VmGpuPerformanceFields.AdapterGpu3d),
+                                ReadAdPct(VmGpuPerformanceFields.AdapterGpuCopy),
+                                ReadAdPct(VmGpuPerformanceFields.AdapterGpuEncode),
+                                ReadAdPct(VmGpuPerformanceFields.AdapterGpuDecode),
+                                ReadAdMem(VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes),
+                                ReadAdMem(VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes),
+                                ReadAdMem(VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes),
+                                ReadAdMem(VmGpuPerformanceFields.AdapterCommittedMemoryBytes)));
+                        }
+                    }
+
                     bool hasEngine = row.Get(VmGpuPerformanceFields.HasGpuEngineInstance) is { HasValue: true } eng && eng.Value;
-                    if (assignedIds.Length > 0 || (isRunning && hasEngine))
+                    if (assignedIds.Count > 0 || (isRunning && hasEngine))
                     {
                         double? ReadPct(VmQueryField<double> f) =>
                             isRunning && row.Get(f) is { HasValue: true } val && double.IsFinite(val.Value) ? val.Value : null;
+                        ulong? ReadMem(VmQueryField<ulong> f) =>
+                            isRunning && row.Get(f) is { HasValue: true } val ? val.Value : null;
                         gpuList.Add(new VmGpuUsageEntry(
-                            id, name, isRunning, assignedIds,
+                            id, name, isRunning, assignedIds.ToArray(),
                             ReadPct(VmGpuPerformanceFields.Gpu3d),
                             ReadPct(VmGpuPerformanceFields.GpuCopy),
                             ReadPct(VmGpuPerformanceFields.GpuEncode),
                             ReadPct(VmGpuPerformanceFields.GpuDecode),
-                            hasEngine));
+                            hasEngine,
+                            ReadMem(VmGpuPerformanceFields.DedicatedMemoryUsedBytes),
+                            ReadMem(VmGpuPerformanceFields.SharedMemoryUsedBytes),
+                            ReadMem(VmGpuPerformanceFields.LocalMemoryUsedBytes),
+                            ReadMem(VmGpuPerformanceFields.CommittedMemoryBytes),
+                            adapterList));
                     }
                 }
 
-                if (storageList != null && holdsMemory)
+                if (storageList != null && storageDiskList != null)
                 {
                     var disks = row.GetCollection(VmQueryCollection.Storage);
                     foreach (var dRow in disks.Rows)
                     {
+                        var driveType = dRow.Get(VmStorageFields.DriveType);
                         var diskType = dRow.Get(VmStorageFields.DiskType);
                         var diskNum = dRow.Get(VmStorageFields.DiskNumber);
-                        if (!diskType.HasValue || !string.Equals(diskType.Value, "Physical", StringComparison.OrdinalIgnoreCase) || !diskNum.HasValue)
-                            continue;
-                        double? ReadLongDouble(VmQueryField<long> f) => dRow.Get(f) is { HasValue: true } v ? v.Value : null;
-                        long? ReadLong(VmQueryField<long> f) => dRow.Get(f) is { HasValue: true } v ? v.Value : null;
-                        storageList.Add(new VmPassthroughDiskEntry(
-                            id, name, diskNum.Value,
-                            ReadLongDouble(VmStorageFields.ReadBytesPerSecond),
-                            ReadLongDouble(VmStorageFields.WriteBytesPerSecond),
+                        string path = dRow.Get(VmStorageFields.Path) is { HasValue: true } pVal ? pVal.Value ?? string.Empty : string.Empty;
+
+                        bool isPhysical = diskType.HasValue && string.Equals(diskType.Value, "Physical", StringComparison.OrdinalIgnoreCase);
+                        bool isVirtual = diskType.HasValue && string.Equals(diskType.Value, "Virtual", StringComparison.OrdinalIgnoreCase);
+                        bool isHardDisk = !driveType.HasValue || string.Equals(driveType.Value, "HardDisk", StringComparison.OrdinalIgnoreCase);
+
+                        double? ReadRate(VmQueryField<long> f) => isRunning && dRow.Get(f) is { HasValue: true } v ? v.Value : null;
+                        long? ReadLong(VmQueryField<long> f) => isRunning && dRow.Get(f) is { HasValue: true } v ? v.Value : null;
+                        long? ReadSize(VmQueryField<long> f) => dRow.Get(f) is { HasValue: true } v && v.Value > 0 ? v.Value : null;
+
+                        if (isPhysical && diskNum.HasValue && holdsMemory)
+                        {
+                            storageList.Add(new VmPassthroughDiskEntry(
+                                id, name, diskNum.Value,
+                                ReadRate(VmStorageFields.ReadBytesPerSecond),
+                                ReadRate(VmStorageFields.WriteBytesPerSecond),
+                                ReadLong(VmStorageFields.ReadOperationsPerSecond),
+                                ReadLong(VmStorageFields.WriteOperationsPerSecond),
+                                ReadLong(VmStorageFields.QueueLength)));
+                        }
+
+                        if (!isHardDisk || (!isPhysical && !isVirtual)) continue;
+                        int? targetDisk = isPhysical && diskNum.HasValue
+                            ? diskNum.Value
+                            : ResolveDiskNumberForPath(path, hostDisks);
+                        long? actualBytes = isPhysical
+                            ? (targetDisk is { } dn ? hostDisks.FirstOrDefault(d => d.Number == dn)?.SizeBytes : null)
+                            : ReadSize(VmStorageFields.FileSizeBytes);
+
+                        storageDiskList.Add(new VmStorageDiskEntry(
+                            id, name, isRunning, isPhysical, targetDisk, path,
+                            actualBytes,
+                            ReadRate(VmStorageFields.ReadBytesPerSecond),
+                            ReadRate(VmStorageFields.WriteBytesPerSecond),
                             ReadLong(VmStorageFields.ReadOperationsPerSecond),
                             ReadLong(VmStorageFields.WriteOperationsPerSecond),
                             ReadLong(VmStorageFields.QueueLength)));
@@ -451,20 +598,26 @@ internal sealed class HostTelemetrySampler
                 if (netList != null)
                 {
                     var nics = row.GetCollection(VmQueryCollection.NetworkAdapters);
+                    var portError = nics.State == VmQueryValueState.Available ? null : nics.Error ?? L10n.Get("Common_Unavailable");
                     var adapters = new List<VmNetworkAdapterUsage>();
                     foreach (var nRow in nics.Rows)
                     {
-                        string? swName = nRow.Get(VmNetworkFields.SwitchName) is { HasValue: true } sw ? sw.Value : null;
-                        bool connected = nRow.Get(VmNetworkFields.IsConnected) is { HasValue: true } c && c.Value;
-                        if (!connected || string.IsNullOrWhiteSpace(swName)) continue;
-                        string nicName = nRow.Get(VmNetworkFields.Name) is { HasValue: true } nn && !string.IsNullOrWhiteSpace(nn.Value) ? nn.Value! : "NIC";
-                        ulong? tx = isRunning && nRow.Get(VmNetworkFields.SendBytesPerSecond) is { HasValue: true } sVal ? sVal.Value : null;
-                        ulong? rx = isRunning && nRow.Get(VmNetworkFields.ReceiveBytesPerSecond) is { HasValue: true } rVal ? rVal.Value : null;
-                        string? ip = nRow.Get(VmNetworkFields.IpAddresses) is { HasValue: true } ips ? ips.Value?.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) : null;
-                        adapters.Add(new VmNetworkAdapterUsage(nicName, swName!, true, tx, rx, ip));
+                        if (nRow.Get(VmNetworkFields.DeviceId) is not { HasValue: true } device || device.Value == Guid.Empty)
+                        {
+                            portError = L10n.Get("Common_Unavailable");
+                            continue;
+                        }
+                        T? Value<T>(VmQueryField<T> field) where T : struct => nRow.Get(field) is { HasValue: true } value ? value.Value : null;
+                        adapters.Add(new(device.Value, nRow.Get(VmNetworkFields.Name).Value ?? L10n.Get("Host_Net_DefaultAdapter"),
+                            Value(VmNetworkFields.SwitchId), nRow.Get(VmNetworkFields.SwitchName).Value, Value(VmNetworkFields.IsConnected),
+                            Value(VmNetworkFields.IsLegacy), Value(VmNetworkFields.VlanMode), Value(VmNetworkFields.AccessVlanId),
+                            Value(VmNetworkFields.NativeVlanId), nRow.Get(VmNetworkFields.TrunkAllowedVlanIds).Value ?? [],
+                            Value(VmNetworkFields.PvlanPrimaryId), Value(VmNetworkFields.PvlanMode), nRow.Get(VmNetworkFields.IpAddresses).Value ?? [],
+                            nRow.Get(VmNetworkFields.IpAddressSource).Value, isRunning ? Value(VmNetworkFields.SendBytesPerSecond) : null,
+                            isRunning ? Value(VmNetworkFields.ReceiveBytesPerSecond) : null));
                     }
-                    if (adapters.Count > 0)
-                        netList.Add(new VmNetworkUsageEntry(id, name, isRunning, adapters));
+                    if (id == Guid.Empty && !Guid.TryParse(row.Key, out id)) throw new InvalidDataException(L10n.Get("Common_Unavailable"));
+                    netList.Add(id, new(id, name, state.HasValue ? state.Value : null, adapters.ToDictionary(p => p.DeviceId), portError));
                 }
             }
 
@@ -475,59 +628,22 @@ internal sealed class HostTelemetrySampler
                 summary = new(total, running, allocationComplete ? allocations : null);
             }
 
-            return new VmScopeData(summary, gpuList, storageList, netList);
+            return new VmScopeData(summary, runningVms, gpuList, storageList, storageDiskList, netList);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch
+        catch when (!scope.IncludeVmNetwork)
         {
             return null;
         }
     }
 
-    private static async Task<Dictionary<string, IReadOnlyList<SwitchEndpointInfo>>> ReadSwitchEndpointsAsync(IReadOnlyList<SwitchInfo> switches, CancellationToken cancellationToken)
+    private static Dictionary<Guid, NetworkThroughputReading> ReadSwitchMetrics(HostNetworkTelemetryService network, IReadOnlyList<SwitchInfo> switches)
     {
-        var map = new Dictionary<string, IReadOnlyList<SwitchEndpointInfo>>(StringComparer.OrdinalIgnoreCase);
-        if (switches.Count == 0) return map;
-
-        var results = await Task.WhenAll(switches.Select(async sw =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                var list = await HyperVSwitchService.GetFullSwitchNetworkStateAsync(sw.SwitchName).ConfigureAwait(false);
-                return (sw.SwitchName, List: (IReadOnlyList<SwitchEndpointInfo>)list);
-            }
-            catch
-            {
-                return (sw.SwitchName, List: (IReadOnlyList<SwitchEndpointInfo>)[]);
-            }
-        })).ConfigureAwait(false);
-
-        foreach (var (name, list) in results)
-            map[name] = list;
-        return map;
-    }
-
-    private static Dictionary<Guid, NetworkThroughputSample> ReadAdapterMetrics(HostNetworkTelemetryService networkTelemetry, IReadOnlyList<SwitchUpstreamAdapter> adapters)
-    {
-        var map = new Dictionary<Guid, NetworkThroughputSample>();
-        foreach (var adapter in adapters)
-        {
-            if (!adapter.LinkUp || string.IsNullOrWhiteSpace(adapter.Description)) continue;
-            var sample = networkTelemetry.GetAdapterThroughput(adapter.Description);
-            if (sample.Throughput is { } value) map[adapter.ConnectionId] = value;
-        }
-        return map;
-    }
-
-    private static Dictionary<string, NetworkThroughputSample> ReadSwitchMetrics(HostNetworkTelemetryService networkTelemetry, IReadOnlyList<SwitchInfo> switches)
-    {
-        var map = new Dictionary<string, NetworkThroughputSample>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<Guid, NetworkThroughputReading>();
+        var names = switches.ToLookup(s => s.SwitchName, StringComparer.OrdinalIgnoreCase);
         foreach (var sw in switches)
-        {
-            var sample = networkTelemetry.GetSwitchThroughput(sw.SwitchName);
-            if (sample.Throughput is { } value) map[sw.SwitchName] = value;
-        }
+            if (Guid.TryParse(sw.Id, out var id)) map[id] = names[sw.SwitchName].Count() == 1
+                ? network.GetSwitchThroughput(sw.SwitchName) : new(new(PerformanceSampleState.Ambiguous, DateTimeOffset.UtcNow), null);
         return map;
     }
 

@@ -1,6 +1,7 @@
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Text;
@@ -28,12 +29,44 @@ internal static class HostUiHelpers
         _ => L10n.Get("Host_Sched_Unknown")
     };
 
-    internal static string FormatSwitchMode(SwitchMode mode, bool full = false) => mode switch
+    internal static bool HasSwitchError(SwitchInfo sw) => !string.IsNullOrWhiteSpace(sw.StateError) ||
+        sw.SwitchKind == HyperVSwitchKind.Unknown || sw.SwitchType == SwitchMode.Unknown;
+
+    internal static string FormatSwitchMode(SwitchInfo sw) => L10n.Get(!string.IsNullOrEmpty(sw.StateError) ? "Host_Net_Error" : HasSwitchError(sw) ? "Host_Net_Unknown" :
+        sw.SwitchKind switch
+        {
+            HyperVSwitchKind.External => "Host_Sw_Mode_Bridge",
+            HyperVSwitchKind.Internal when sw.NatEngine != SwitchNatEngine.None => "Host_Sw_Mode_Nat",
+            HyperVSwitchKind.Internal => "Host_Net_Internal",
+            HyperVSwitchKind.Private => "Host_Net_Private",
+            _ => "Host_Net_Unknown"
+        });
+
+    internal static string FormatEngine(SwitchInfo sw) => sw.NatEngine switch
     {
-        SwitchMode.Bridge => L10n.Get(full ? "Host_Sw_Mode_BridgeFull" : "Host_Sw_Mode_Bridge"),
-        SwitchMode.NAT => L10n.Get("Host_Sw_Mode_Nat"),
-        _ => L10n.Get(full ? "Host_Sw_Mode_IsolatedFull" : "Host_Sw_Mode_Isolated")
+        SwitchNatEngine.HcnManaged => "HCN", SwitchNatEngine.WinNat => "WinNat",
+        SwitchNatEngine.IcsShared => "ICS", _ => ""
     };
+
+    internal static string DisplayRate(NetworkThroughputReading? reading) =>
+        reading is { Sample.IsValid: true, Throughput: { } rate } ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec) : "---";
+
+    internal static string AddressText(SwitchUpstreamAdapter nic, bool all = false)
+    {
+        var addresses = nic.Ipv4Addresses.OrderBy(ip => ip.StartsWith("169.254.", StringComparison.Ordinal))
+            .Select(ip => nic.MediaKind != AdapterMediaKind.Tunnel && ip.StartsWith("169.254.", StringComparison.Ordinal) ? $"{ip} (APIPA)" : ip);
+        return all ? string.Join(", ", addresses.DefaultIfEmpty("---")) : addresses.Concat(nic.Ipv6Addresses).FirstOrDefault() ?? "---";
+    }
+
+    internal static string EndpointCount(HostNetworkInventory network, Guid id, int hosts)
+    {
+        var ports = network.ConnectedPorts(id).ToList();
+        return L10n.Format("Host_Net_EndpointCounts", network.EndpointsKnown ? ports.Select(p => p.Vm.VmId).Distinct().Count().ToString() : "---",
+            network.EndpointsKnown ? ports.Count.ToString() : "---", hosts);
+    }
+
+    internal static string UpstreamText(SwitchInfo sw) => sw.Uplinks.Count > 0
+        ? string.Join(", ", sw.Uplinks.Select(a => a.Name)) : sw.Upstream?.Name ?? "---";
 
     internal static string FormatMediaTitle(AdapterMediaKind kind) => kind switch
     {
@@ -67,28 +100,12 @@ internal static class HostUiHelpers
         double bps = Math.Max(0, bytesPerSec) * 8.0;
         if (bps >= 1_000_000_000) return $"{bps / 1_000_000_000:0.##} Gbps";
         if (bps >= 1_000_000) return $"{bps / 1_000_000:0.#} Mbps";
-        return $"{Math.Round(bps / 1_000):0} Kbps";
+        if (bps >= 1_000) return $"{bps / 1_000:0.#} Kbps";
+        return bps > 0 ? $"{bps:0.#} bps" : "0 Kbps";
     }
 
-    internal static string FormatCompactNetRate(double txBytesPerSec, double rxBytesPerSec)
-    {
-        double txKbps = Math.Max(0, txBytesPerSec) * 8.0 / 1_000.0;
-        double rxKbps = Math.Max(0, rxBytesPerSec) * 8.0 / 1_000.0;
-        if (txKbps < 0.5 && rxKbps < 0.5) return "0 Kbps";
-
-        static (string Val, string Unit, string Short) Parts(double kbps)
-        {
-            if (kbps >= 1_000_000) return ($"{kbps / 1_000_000:0.##}", "Gbps", "G");
-            if (kbps >= 1_000) return ($"{kbps / 1_000:0.#}", "Mbps", "M");
-            return ($"{Math.Round(kbps):0}", "Kbps", "K");
-        }
-
-        var t = Parts(txKbps);
-        var r = Parts(rxKbps);
-        if (string.Equals(t.Unit, r.Unit, StringComparison.OrdinalIgnoreCase))
-            return L10n.Format("Host_Net_CompactRate", t.Val, $"{r.Val} {r.Unit}");
-        return L10n.Format("Host_Net_CompactRate", t.Val + t.Short, r.Val + r.Short);
-    }
+    internal static string FormatCompactNetRate(double txBytesPerSec, double rxBytesPerSec) =>
+        txBytesPerSec == 0 && rxBytesPerSec == 0 ? "0 Kbps" : $"↑ {FormatBitsPerSecond(txBytesPerSec)} ↓ {FormatBitsPerSecond(rxBytesPerSec)}";
 
     internal static string FormatBytesPerSec(double bytesPerSec)
     {
@@ -148,7 +165,7 @@ internal static class HostUiHelpers
         string? Tooltip = null,
         bool Caution = false,
         bool Wide = false,
-        string? CopyValue = null);
+        string? CopyValue = null, IReadOnlyList<string>? Badges = null);
 
     internal static Grid BuildTitleFirstKvGrid(
         ElementTheme actualTheme,
@@ -161,16 +178,12 @@ internal static class HostUiHelpers
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         bool light = actualTheme == ElementTheme.Light;
-        Brush primaryBrush = ThemeHelper.TryResourceBrush(actualTheme, "TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
-        Brush secondaryBrush = ThemeHelper.TryResourceBrush(actualTheme, "TextFillColorSecondaryBrush",
-            light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
+        Brush primaryBrush = ThemeHelper.ThemeBrush(actualTheme, "HostOverviewPrimaryBrush");
+        Brush secondaryBrush = ThemeHelper.ThemeBrush(actualTheme, "HostOverviewSecondaryBrush");
         Brush cautionBrush = ThemeHelper.TryResourceBrush(actualTheme, "SystemFillColorCautionBrush",
             light ? Color.FromArgb(255, 0x9D, 0x5D, 0x00) : Color.FromArgb(255, 0xFC, 0xE1, 0x00));
-        Brush wellBg = ThemeHelper.TryResourceBrush(actualTheme, "VmKvWellBrush",
-            light ? Color.FromArgb(0x06, 0, 0, 0) : Color.FromArgb(0x09, 0xFF, 0xFF, 0xFF));
-        Brush wellBorder = ThemeHelper.TryResourceBrush(actualTheme, "VmKvWellBorderBrush",
-            light ? Color.FromArgb(0x10, 0, 0, 0) : Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
+        Brush wellBg = ThemeHelper.ThemeBrush(actualTheme, "HostOverviewTileBrush");
+        Brush wellBorder = ThemeHelper.ThemeBrush(actualTheme, "HostOverviewStrokeBrush");
 
         int row = 0, col = 0;
         foreach (var item in items)
@@ -190,7 +203,7 @@ internal static class HostUiHelpers
                 Text = item.Title,
                 FontSize = 13.5,
                 FontWeight = FontWeights.Medium,
-                Foreground = primaryBrush,
+                Foreground = secondaryBrush,
                 VerticalAlignment = VerticalAlignment.Center
             });
 
@@ -205,13 +218,19 @@ internal static class HostUiHelpers
                 Text = item.Wide && displayVal.Length > 54 ? MiddleTrim(displayVal, 54) : displayVal,
                 FontSize = 12,
                 FontWeight = item.Caution ? FontWeights.Medium : FontWeights.Normal,
-                Foreground = item.Caution ? cautionBrush : secondaryBrush,
+                Foreground = item.Caution ? cautionBrush : primaryBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             if (item.Wide || displayVal.Length > 32)
                 ToolTipService.SetToolTip(stateBlock, displayVal);
             Typography.SetNumeralAlignment(stateBlock, FontNumeralAlignment.Tabular);
-            cell.Children.Add(stateBlock);
+            if (item.Badges is { Count: > 0 } badges)
+            {
+                var wrap = new WrapPanel { Spacing = 6 };
+                foreach (string badge in badges) wrap.Children.Add(BuildMiniBadge(actualTheme, badge));
+                cell.Children.Add(wrap);
+            }
+            else cell.Children.Add(stateBlock);
 
             var card = new Border
             {
@@ -219,7 +238,7 @@ internal static class HostUiHelpers
                 BorderBrush = wellBorder,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(14, 10, 14, 10),
+                Padding = new Thickness(12, 10, 12, 10),
                 Child = cell
             };
             if (!string.IsNullOrWhiteSpace(item.Tooltip))
@@ -295,34 +314,64 @@ internal static class HostUiHelpers
 
     internal static readonly Color OtherConsumerColor = Color.FromArgb(255, 0x4B, 0x55, 0x63);
 
-    internal static readonly Color[] VmConsumerPalette =
+    // Finalized 12-color Fluent discrete high-contrast palettes matching WoW fluent-distinct.
+    private static readonly Color[] DarkVmConsumerPalette =
     [
         Color.FromArgb(255, 0x6C, 0xCB, 0x5F),
-        Color.FromArgb(255, 0x4A, 0xA8, 0x6C),
-        Color.FromArgb(255, 0x34, 0x8E, 0x7B),
-        Color.FromArgb(255, 0x3D, 0x7A, 0x8A),
-        Color.FromArgb(255, 0x4B, 0x6B, 0x7F),
-        Color.FromArgb(255, 0x56, 0x64, 0x75),
-        Color.FromArgb(255, 0x5C, 0x61, 0x6B)
+        Color.FromArgb(255, 0xF2, 0xB6, 0x49),
+        Color.FromArgb(255, 0xA8, 0x8B, 0xF8),
+        Color.FromArgb(255, 0x2D, 0xD4, 0xBF),
+        Color.FromArgb(255, 0xEC, 0x79, 0x92),
+        Color.FromArgb(255, 0xA3, 0xD6, 0x4A),
+        Color.FromArgb(255, 0xF0, 0x92, 0x60),
+        Color.FromArgb(255, 0xD6, 0x86, 0xDC),
+        Color.FromArgb(255, 0xD8, 0xCB, 0x4E),
+        Color.FromArgb(255, 0x67, 0xDF, 0x96),
+        Color.FromArgb(255, 0xC6, 0x9B, 0xFF),
+        Color.FromArgb(255, 0xF4, 0xA2, 0xB8)
     ];
 
-    internal static Color GetHostConsumerColor(ElementTheme actualTheme) =>
-        ThemeHelper.ThemeColor(actualTheme, "VmAccentBrush", Color.FromArgb(255, 0x4C, 0xC2, 0xFF));
+    private static readonly Color[] LightVmConsumerPalette =
+    [
+        Color.FromArgb(255, 0x1E, 0x8E, 0x3E),
+        Color.FromArgb(255, 0xC5, 0x7B, 0x00),
+        Color.FromArgb(255, 0x74, 0x4C, 0xE0),
+        Color.FromArgb(255, 0x0F, 0x8C, 0x7E),
+        Color.FromArgb(255, 0xC8, 0x3E, 0x5D),
+        Color.FromArgb(255, 0x5C, 0x8D, 0x14),
+        Color.FromArgb(255, 0xC7, 0x58, 0x22),
+        Color.FromArgb(255, 0xA2, 0x40, 0xAD),
+        Color.FromArgb(255, 0x9B, 0x87, 0x0C),
+        Color.FromArgb(255, 0x18, 0x86, 0x4B),
+        Color.FromArgb(255, 0x6A, 0x44, 0xC4),
+        Color.FromArgb(255, 0xB5, 0x44, 0x6E)
+    ];
 
-    internal static Color GetVmPaletteColor(int slot) =>
-        slot >= 0 && slot < VmConsumerPalette.Length ? VmConsumerPalette[slot] : OtherConsumerColor;
+    internal static readonly Color[] VmConsumerPalette = DarkVmConsumerPalette;
+
+    internal static Color GetHostConsumerColor(ElementTheme actualTheme) =>
+        actualTheme == ElementTheme.Light
+            ? Color.FromArgb(255, 0x00, 0x67, 0xC0)
+            : Color.FromArgb(255, 0x4C, 0xC2, 0xFF);
+
+    internal static Color GetGuestConsumerColor(ElementTheme actualTheme) =>
+        actualTheme == ElementTheme.Light
+            ? Color.FromArgb(255, 0x64, 0x74, 0x8B)
+            : Color.FromArgb(255, 0x7E, 0x90, 0xA8);
+
+    internal static Color GetVmPaletteColor(int slot, ElementTheme actualTheme = ElementTheme.Dark)
+    {
+        if (slot < 0) return OtherConsumerColor;
+        Color[] palette = actualTheme == ElementTheme.Light ? LightVmConsumerPalette : DarkVmConsumerPalette;
+        return palette[slot % palette.Length];
+    }
 
     internal static Border BuildMiniBadge(ElementTheme actualTheme, string text, Color? foregroundOverride = null)
     {
-        bool light = actualTheme == ElementTheme.Light;
-        Brush bg = ThemeHelper.TryResourceBrush(actualTheme, "VmBadgeBrush",
-            light ? Color.FromArgb(0x0A, 0, 0, 0) : Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF));
-        Brush border = ThemeHelper.TryResourceBrush(actualTheme, "VmStrokeBrush",
-            light ? Color.FromArgb(0x0F, 0, 0, 0) : Color.FromArgb(0x19, 0xFF, 0xFF, 0xFF));
-        Brush fg = foregroundOverride is { } color
-            ? new SolidColorBrush(color)
-            : ThemeHelper.TryResourceBrush(actualTheme, "TextFillColorSecondaryBrush",
-                light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
+        Brush bg = ThemeHelper.ThemeBrush(actualTheme, "HostOverviewChipBrush");
+        Brush border = ThemeHelper.ThemeBrush(actualTheme, "HostOverviewStrokeBrush");
+        Brush fg = foregroundOverride is { } color ? new SolidColorBrush(color)
+            : ThemeHelper.ThemeBrush(actualTheme, "HostOverviewSecondaryBrush");
         var label = new TextBlock
         {
             Text = text,

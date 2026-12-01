@@ -14,18 +14,16 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private readonly HostTelemetrySampler sampler = new();
     private readonly HostOverviewView overviewView = new();
-    private readonly HostStatusView statusView = new();
     private HostSettingsView? settingsView;
     private HostSwitchesView? switchesView;
 
+    private readonly DispatcherTimer networkInventoryTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer successToastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
 
     private HostInventorySnapshot inventory = HostTelemetrySampler.CreateInitialSnapshot();
     private CancellationTokenSource? inventoryCts;
     private Task inventoryTask = Task.CompletedTask;
     private HostInventorySlices inFlightSlices = HostInventorySlices.None;
-    private HostInventorySnapshot? pendingStatusInventory;
-    private bool statusViewNeedsApply = true;
     private CancellationTokenSource? processorCts;
     private CancellationTokenSource? deviceCts;
     private Task processorTask = Task.CompletedTask;
@@ -65,10 +63,9 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
         PageTabs.SetItems(
             L10n.Get("Host_Tab_Overview"),
-            L10n.Get("Host_Tab_Perf"),
             L10n.Get("Host_Tab_Settings"),
             L10n.Get("Host_Tab_Switches"));
-        PageTabs.SetGlyphs("\uE80F", "\uE9D9", "\uE713", "\uE774");
+        PageTabs.SetGlyphs("\uE80F", "\uE713", "\uE774");
         PageTabs.Select(0);
         PageTabs.SelectionRequested += OnTabSelectionRequested;
 
@@ -77,14 +74,16 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         overviewView.SectionChanged += OnOverviewSectionChanged;
         overviewView.FullscreenChanged += SetImmersive;
 
-        statusView.BindFeedbackHost(this);
-
         TabBodyHost.Children.Add(overviewView);
-        TabBodyHost.Children.Add(statusView);
         overviewView.ApplyInventory(inventory);
-        pendingStatusInventory = inventory;
         UpdateVisibleTab();
 
+        networkInventoryTimer.Tick += (_, _) =>
+        {
+            if (pageActive && windowVisible && !stopping && inventoryCts == null &&
+                RequiredSlicesForActiveView().HasFlag(HostInventorySlices.Network))
+                _ = EnsureRequiredSlicesAsync(HostInventorySlices.Network, showProgress: false);
+        };
         successToastTimer.Tick += (_, _) => HideSuccessToast();
         HostNoticeBanner.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncNoticeBannerClearance());
         HostNoticeBanner.SizeChanged += (_, _) => SyncNoticeBannerClearance();
@@ -102,6 +101,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         DetachAppearance();
         stopping = true;
         pageActive = false;
+        networkInventoryTimer.Stop();
         inventoryCts?.Cancel();
         processorCts?.Cancel();
         deviceCts?.Cancel();
@@ -110,8 +110,13 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async void OnLoaded(object sender, RoutedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
+#if DEBUG
+        // The snapshot bridge owns one bounded inventory read and a frozen projection for this page.
+        if (IsNetworkSnapshotPage) return;
+#endif
         stopping = false;
         pageActive = true;
+        networkInventoryTimer.Start();
         AttachAppearance();
 
         await inventoryTask;
@@ -130,6 +135,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         SetImmersive(false);
         DetachAppearance();
         pageActive = false;
+        networkInventoryTimer.Stop();
         inventoryCts?.Cancel();
         processorCts?.Cancel();
         deviceCts?.Cancel();
@@ -137,13 +143,11 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async void OnTabSelectionRequested(int index) => await UiEvent.RunAsync(async () =>
     {
-        if (index < 0 || index > 3 || activeTabIndex == index) return;
+        if (index < 0 || index > 2 || activeTabIndex == index) return;
         if (activeTabIndex == 0 && index != 0)
             overviewView.ExitFullscreen();
         activeTabIndex = index;
         PageTabs.Select(index);
-        if (index == 1)
-            Interlocked.Exchange(ref forceNextVmRefresh, 1);
         UpdateVisibleTab();
         EnsureTelemetryState();
         await EnsureRequiredSlicesAsync();
@@ -151,7 +155,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async void OnOverviewSectionChanged(HostOverviewSection section) => await UiEvent.RunAsync(async () =>
     {
-        if (section is HostOverviewSection.Memory or HostOverviewSection.Gpu or HostOverviewSection.Storage or HostOverviewSection.Network)
+        if (section is HostOverviewSection.Cpu or HostOverviewSection.Memory or HostOverviewSection.Gpu or HostOverviewSection.Storage or HostOverviewSection.Network)
             Interlocked.Exchange(ref forceNextVmRefresh, 1);
         UpdateVisibleTab();
         EnsureTelemetryState();
@@ -163,9 +167,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (isImmersive == immersive) return;
         isImmersive = immersive;
         PageTabs.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        OuterGrid.Margin = new Thickness(immersive ? 0 : 12);
-        OuterFrame.BorderThickness = new Thickness(immersive ? 0 : 1);
-        OuterFrame.CornerRadius = new CornerRadius(immersive ? 0 : 8);
+        OuterFrame.BorderThickness = immersive ? new Thickness(0) : new Thickness(1, 1, 0, 0);
+        OuterFrame.CornerRadius = immersive ? new CornerRadius(0) : new CornerRadius(8, 0, 0, 0);
         ImmersiveRequested?.Invoke(immersive);
     }
 
@@ -178,29 +181,20 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private HostInventorySlices RequiredSlicesForActiveView() => activeTabIndex switch
     {
         0 => overviewView.RequiredSlices,
-        1 => HostInventorySlices.Environment | HostInventorySlices.Compute | HostInventorySlices.Gpu | HostInventorySlices.Storage | HostInventorySlices.Network | HostInventorySlices.Settings,
-        2 => HostInventorySlices.Environment | HostInventorySlices.Settings,
-        3 => HostInventorySlices.Network,
+        1 => HostInventorySlices.Environment | HostInventorySlices.Settings,
+        2 => HostInventorySlices.Network,
         _ => HostInventorySlices.None
     };
 
     private const HostInventorySlices AllPreloadSlices =
         HostInventorySlices.Environment | HostInventorySlices.Compute | HostInventorySlices.Gpu | HostInventorySlices.Storage | HostInventorySlices.Network | HostInventorySlices.Settings;
 
-    private HostInventorySlices PerfSlices => AllPreloadSlices;
-
     private void UpdateVisibleTab()
     {
         overviewView.Visibility = activeTabIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (activeTabIndex == 1 && statusViewNeedsApply && pendingStatusInventory != null)
-        {
-            statusViewNeedsApply = false;
-            statusView.ApplyInventory(pendingStatusInventory);
-        }
-        statusView.Visibility = activeTabIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
 
         bool hasSettings = inventory.HasSlices(HostInventorySlices.Settings);
-        if (activeTabIndex == 2 && hasSettings && settingsView == null)
+        if (activeTabIndex == 1 && hasSettings && settingsView == null)
         {
             settingsView = new HostSettingsView();
             settingsView.BindFeedbackHost(this);
@@ -208,10 +202,10 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             settingsView.ApplyInventory(inventory);
             TabBodyHost.Children.Add(settingsView);
         }
-        if (settingsView != null) settingsView.Visibility = activeTabIndex == 2 && hasSettings ? Visibility.Visible : Visibility.Collapsed;
+        if (settingsView != null) settingsView.Visibility = activeTabIndex == 1 && hasSettings ? Visibility.Visible : Visibility.Collapsed;
 
-        bool hasNetwork = inventory.HasSlices(HostInventorySlices.Network);
-        if (activeTabIndex == 3 && hasNetwork && switchesView == null)
+        bool hasNetwork = inventory.Network != null;
+        if (activeTabIndex == 2 && hasNetwork && switchesView == null)
         {
             switchesView = new HostSwitchesView();
             switchesView.BindFeedbackHost(this);
@@ -219,14 +213,13 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             switchesView.ApplyInventory(inventory);
             TabBodyHost.Children.Add(switchesView);
         }
-        if (switchesView != null) switchesView.Visibility = activeTabIndex == 3 && hasNetwork ? Visibility.Visible : Visibility.Collapsed;
+        if (switchesView != null) switchesView.Visibility = activeTabIndex == 2 && hasNetwork ? Visibility.Visible : Visibility.Collapsed;
 
         bool bodyReady = activeTabIndex switch
         {
             0 => true,
-            1 => true,
-            2 => hasSettings,
-            3 => hasNetwork,
+            1 => hasSettings,
+            2 => hasNetwork,
             _ => false
         };
         TabBodyHost.Visibility = bodyReady ? Visibility.Visible : Visibility.Collapsed;
@@ -238,18 +231,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (activeSlices == HostInventorySlices.None)
             activeSlices = HostInventorySlices.Environment | HostInventorySlices.Compute;
 
-        inventory = new HostInventorySnapshot
-        {
-            LoadedSlices = HostInventorySlices.None,
-            HostName = inventory.HostName,
-            OsCaption = inventory.OsCaption,
-            CpuModel = inventory.CpuModel,
-            Arch = inventory.Arch,
-            LogicalProcessorCount = inventory.LogicalProcessorCount,
-            TotalMemoryGiB = inventory.TotalMemoryGiB
-        };
-        pendingStatusInventory = inventory;
-        statusViewNeedsApply = true;
         return EnsureRequiredSlicesAsync(activeSlices);
     }
 
@@ -289,6 +270,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         if (!pageActive || stopping) return;
         var remaining = AllPreloadSlices & ~inventory.LoadedSlices;
+        if (inventory.Network is { Ready: false }) remaining &= ~HostInventorySlices.Network;
         if (remaining == HostInventorySlices.None) return;
         if (inventoryCts is { IsCancellationRequested: false }) return;
         _ = EnsureRequiredSlicesAsync(remaining, showProgress: false);
@@ -297,6 +279,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private async Task RunSliceLoadAsync(Task previous, CancellationTokenSource cts, HostInventorySlices slicesToLoad, bool showProgress)
     {
         var token = cts.Token;
+        bool applied = false;
         try
         {
             try { await previous; }
@@ -304,7 +287,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             token.ThrowIfCancellationRequested();
             if (!pageActive || stopping) return;
 
-            var remaining = slicesToLoad & ~inventory.LoadedSlices;
+            var remaining = slicesToLoad;
             if (remaining != HostInventorySlices.None)
             {
                 if (showProgress && (RequiredSlicesForActiveView() & ~inventory.LoadedSlices) != HostInventorySlices.None)
@@ -314,26 +297,22 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 token.ThrowIfCancellationRequested();
                 if (!pageActive || stopping) return;
                 inventory = updated;
+                applied = true;
 
-                overviewView.ApplyInventory(updated);
-                pendingStatusInventory = updated;
-                statusViewNeedsApply = true;
-                if (activeTabIndex == 1)
+                bool onlyNetwork = remaining == HostInventorySlices.Network;
+                bool changed = !onlyNetwork || updated.Network?.SameStructure(baseSnapshot.Network) != true;
+                if (onlyNetwork) overviewView.ApplyNetworkInventory(updated);
+                else overviewView.ApplyInventory(updated);
+                if (changed)
                 {
-                    statusViewNeedsApply = false;
-                    statusView.ApplyInventory(updated);
+                    if (!onlyNetwork && updated.HasSlices(HostInventorySlices.Settings)) settingsView?.ApplyInventory(updated);
+                    if (updated.Network != null) switchesView?.ApplyInventory(updated);
                 }
-                if (updated.HasSlices(HostInventorySlices.Settings))
-                    settingsView?.ApplyInventory(updated);
-                if (updated.HasSlices(HostInventorySlices.Network))
-                    switchesView?.ApplyInventory(updated);
-
-                if (activeTabIndex == 1 || (activeTabIndex == 0 && (remaining & (HostInventorySlices.Gpu | HostInventorySlices.Storage | HostInventorySlices.Network)) != 0))
+                if (activeTabIndex == 0 && (remaining & (HostInventorySlices.Gpu | HostInventorySlices.Storage | HostInventorySlices.Network)) != 0)
                     Interlocked.Exchange(ref forceNextVmRefresh, 1);
             }
 
-            if ((RequiredSlicesForActiveView() & ~inventory.LoadedSlices) == HostInventorySlices.None)
-                LoadingBar.Visibility = Visibility.Collapsed;
+            LoadingBar.Visibility = Visibility.Collapsed;
             UpdateVisibleTab();
             EnsureTelemetryState();
         }
@@ -341,6 +320,14 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         {
             if (ReferenceEquals(inventoryCts, cts) && pageActive && !stopping)
             {
+                if (slicesToLoad.HasFlag(HostInventorySlices.Network))
+                {
+                    var message = L10n.Get("Host_Net_QueryTimeout");
+                    inventory = inventory with { LoadedSlices = inventory.LoadedSlices & ~HostInventorySlices.Network,
+                        Network = new([], [], new Dictionary<Guid, VmNetworkUsageEntry>(), message, message) };
+                    overviewView.ApplyNetworkInventory(inventory);
+                    switchesView?.ApplyInventory(inventory);
+                }
                 LoadingBar.Visibility = Visibility.Collapsed;
                 UpdateVisibleTab();
             }
@@ -364,7 +351,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 inFlightSlices = HostInventorySlices.None;
             }
             cts.Dispose();
-            if (pageActive && !stopping)
+            if (applied && pageActive && !stopping)
                 ScheduleBackgroundPreload();
         }
     }
@@ -372,13 +359,11 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private HostTelemetryScope GetActiveTelemetryScope()
     {
         if (!pageActive || !windowVisible || stopping) return default;
-        if (activeTabIndex == 1)
-            return new HostTelemetryScope(IncludeProcessor: true, IncludeDevices: true, IncludeVmMemory: true, IncludeVmGpu: false, IncludeVmStorage: false, IncludeVmNetwork: false);
         if (activeTabIndex == 0)
         {
             var scope = overviewView.GetTelemetryScope();
             var neededSlice = overviewView.RequiredSlices;
-            if (neededSlice != HostInventorySlices.None && !inventory.HasSlices(neededSlice))
+            if (neededSlice != HostInventorySlices.None && !inventory.HasSlices(neededSlice) && !(neededSlice == HostInventorySlices.Network && inventory.Network != null))
                 return default;
             return scope;
         }
@@ -389,7 +374,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         var scope = GetActiveTelemetryScope();
         bool wantProcessor = scope.IncludeProcessor;
-        bool wantDevices = scope.IncludeDevices || scope.IncludeVmMemory;
+        bool wantDevices = scope.IncludeDevices || scope.IncludeVmMemory || scope.IncludeVmList || scope.IncludeNetworkRates;
 
         if (!wantProcessor)
         {
@@ -476,7 +461,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             var sample = await Task.Run(() => HostTelemetrySampler.SampleProcessorAndMemory(cpu), token);
             token.ThrowIfCancellationRequested();
             overviewView.ApplyProcessorAndMemory(sample);
-            statusView.ApplyProcessorAndMemory(sample);
             if (sample.CpuReport?.Sample.State == ExHyperV.Models.PerformanceSampleState.WarmingUp &&
                 warmup.Elapsed < SampleInterval)
             {
@@ -491,6 +475,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         using var devices = new HostDeviceTelemetryService();
         using var network = new HostNetworkTelemetryService();
+        await using var vmQuery = new VmQueryService();
         using var timer = new PeriodicTimer(SampleInterval);
         int tick = 0;
         do
@@ -500,13 +485,12 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 var scope = GetActiveTelemetryScope();
                 bool forced = Interlocked.Exchange(ref forceNextVmRefresh, 0) != 0;
                 bool refreshVms = forced || (tick++ % 2 == 0);
-                var sample = await Task.Run(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token), token);
+                var sample = await Task.Run(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token);
                 token.ThrowIfCancellationRequested();
                 if (ReferenceEquals(currentInv, inventory))
                 {
                     Diagnostics.AppDiagnostics.Write("HostMonitor", "Sample", level: TraceEventType.Verbose);
-                    overviewView.ApplyDeviceSample(sample);
-                    statusView.ApplyDeviceSample(sample);
+                    if (activeTabIndex == 0) overviewView.ApplyDeviceSample(sample);
                 }
             }
         } while (await timer.WaitForNextTickAsync(token));
@@ -515,7 +499,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private void RefreshChildThemes()
     {
         overviewView.RefreshTheme();
-        statusView.RefreshTheme();
         settingsView?.RefreshTheme();
     }
 

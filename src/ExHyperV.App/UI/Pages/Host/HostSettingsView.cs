@@ -736,7 +736,7 @@ internal sealed partial class HostSettingsView : UserControl
         };
     }
 
-    private Grid Row(string title, string desc, FrameworkElement editor, string subNote = "", string? disabledReason = null)
+    private Grid Row(string title, string desc, FrameworkElement editor, string subNote = "", string? disabledReason = null, bool isHardUnsupported = true)
     {
         var row = new Grid { Margin = new Thickness(24, 16, 24, 16), ColumnSpacing = 24 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -750,7 +750,7 @@ internal sealed partial class HostSettingsView : UserControl
 
         var titleTb = new TextBlock { Text = title, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var infoBtn = new SettingInfoButton(title, desc);
-        infoBtn.SetDescription(desc, disabledReason);
+        infoBtn.SetDescription(desc, disabledReason, isHardUnsupported);
         Grid.SetColumn(infoBtn, 1);
         labelGrid.Children.Add(titleTb);
         labelGrid.Children.Add(infoBtn);

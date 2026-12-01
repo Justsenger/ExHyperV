@@ -8,15 +8,15 @@
         <KeyboardAccelerator Key="F5" Invoked="Refresh_Invoked" />
     </Page.KeyboardAccelerators>
 
-    <Grid x:Name="OuterGrid" Margin="12">
-        <Border x:Name="OuterFrame" Background="{ThemeResource VmSurfaceBrush}" BorderBrush="{ThemeResource VmStrokeBrush}" BorderThickness="1" CornerRadius="8">
+    <Grid x:Name="OuterGrid" Margin="0">
+        <Border x:Name="OuterFrame" Background="{ThemeResource HostOverviewStageBrush}" BorderBrush="{ThemeResource HostOverviewStageStrokeBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <controls:UnderlineTabs x:Name="PageTabs" Grid.Row="0" Margin="16,10,16,8"/>
+                <controls:UnderlineTabs x:Name="PageTabs" Grid.Row="0" Margin="16,12,16,8"/>
 
                 <Grid x:Name="ContentArea" Grid.Row="1">
                     <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" VerticalAlignment="Top" Margin="16,0,16,0"/>
