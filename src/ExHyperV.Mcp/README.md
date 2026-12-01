@@ -1,93 +1,126 @@
-# ExHyperV.Mcp
+# ExHyperV MCP Server
 
 [English](README.md) | [简体中文](README_zh.md)
 
-`ExHyperV.Mcp` is an MCP server for Windows Hyper-V. It gives AI agents isolated virtual machines with native desktop control, serial console, audio I/O, checkpoint rollback, and GPU-PV management so autonomous workflows run in dedicated VMs instead of touching your host OS.
+Windows MCP server for local Hyper-V management and virtual machine console automation, backed by in-process `ExHyperV.Core`.
 
-## Capabilities
+Prebuilt binaries are published in [GitHub Releases](https://github.com/Justsenger/ExHyperV/releases/latest) (`ExHyperV.Mcp_V<version>_win-x64.zip` and `win-arm64.zip`).
 
-- **VM Desktop Control**: Native RDP Basic/Enhanced console with Set-of-Mark annotations (text and unlabeled icons), direct OCR text click (`console_click_text`), 1:1 image-space coordinate alignment, cursor shape awareness, changed-region crops, and multi-step batching (`console_batch`).
-- **Checkpoint Rollback**: Bind a baseline checkpoint on `console_connect`, then restore and reconnect on the same `sessionId` with `console_rollback` whenever a guest change goes wrong.
-- **Audio, Serial, and Offline Transfer**: Record or inject guest audio in Enhanced Session, control headless Linux / UEFI / EMS via `console_serial_*`, mount host files on the fly as a temporary ISO (`vm_iso_mount_files`), and exchange key-value pairs via Hyper-V KVP.
-- **Full Hyper-V & Core API**: Manage host resources, VMs, checkpoints, and GPU-PV deployments, or invoke the full `ExHyperV.Core` surface directly through `core_api_*`.
+## Features
 
-## Quick Start
+- Query and manage host resources, VMs, CPU, memory, network switches, storage, and checkpoints
+- Control VM desktops over native RDP Basic/Enhanced sessions (screenshots, Set-of-Mark annotations, OCR click, keyboard/mouse, clipboard, and batch steps)
+- Bind a baseline checkpoint on connect and roll back with automatic reconnect (`console_rollback`)
+- Capture and send guest audio in Enhanced Session (`console_audio_capture`, `console_audio_send`)
+- Connect to headless Linux, UEFI, or Windows EMS via serial console (`console_serial_*`)
+- Package host files into a temporary ISO and mount them into a VM (`vm_iso_mount_files`), or exchange key-value pairs via Hyper-V KVP
+- Configure and deploy GPU-PV partitions (`gpu_deployment_*`)
+- Inspect and call `ExHyperV.Core` members directly (`core_api_*`)
 
-### 1. Get the Binary
+## Profiles and Access Control
 
-Download `ExHyperV.Mcp_V<version>_win-x64.zip` or `ExHyperV.Mcp_V<version>_win-arm64.zip` from [GitHub Releases](https://github.com/Justsenger/ExHyperV/releases/latest) (self-contained and code-signed) and extract the entire folder.
+Management operations run under the Windows token of the `ExHyperV.Mcp.exe` process. Run your MCP client (or the standalone HTTP server) as Administrator for full Hyper-V access.
 
-Or build from source on Windows with Visual Studio 2026 MSBuild and .NET 11 SDK:
+### Profiles
+
+Use `--profile` to limit which tools are exposed:
 
 ```powershell
-.\src\ExHyperV.Mcp\Build.ps1 -Runtime win-x64
-.\src\ExHyperV.Mcp\Build.ps1 -Runtime win-arm64
+.\ExHyperV.Mcp.exe --profile lite
 ```
 
-Output is written to `.cache/mcp/<runtime>/ExHyperV.Mcp.exe`. Management operations inherit the Windows privileges of the server process, so run your MCP client (or the HTTP server) as Administrator for full Hyper-V access.
+- `full` (default): registers all toolsets
+- `computer-use`: registers `console_*`, VM power, checkpoints, temporary ISO mounting, and KVP
+- `lite`: registers 11 tools with trimmed parameters (`vm_query`, `vm_power`, `console_connect`, `console_screenshot`, `console_mouse`, `console_click_text`, `console_key`, `console_type`, `console_wait`, `console_rollback`, `console_disconnect`)
+- `vm-ops`: registers all toolsets except `console`
 
-### 2. Configure `stdio`
+Tool groups can also be filtered directly with `--toolsets core,host,vm,devices,console,utilities`.
 
-Add ExHyperV to your MCP client config (for example `~/.gemini/config/mcp_config.json`):
+### Read-only Mode
+
+Pass `--read-only` to register only read-only inspection and resource cleanup tools:
+
+```powershell
+.\ExHyperV.Mcp.exe --read-only
+```
+
+### ISO Directory Restriction
+
+Pass `--allowed-iso-paths` (or set `EXHYPERV_MCP_ISO_ROOTS`) to restrict which host directories `vm_iso_mount_files` may read:
+
+```powershell
+.\ExHyperV.Mcp.exe --allowed-iso-paths "D:\VmShare,E:\Drivers"
+```
+
+When listening on a non-loopback HTTP address without `--allowed-iso-paths`, ISO delivery defaults to a dedicated sandbox directory.
+
+### Language
+
+Tool descriptions, prompts, and error messages follow `--lang auto|en|zh-CN|zh-TW` (or `EXHYPERV_MCP_LANG`).
+
+## Usage (stdio)
+
+Extract the release zip to a local directory, then add the server to your MCP client configuration:
 
 ```json
 {
   "mcpServers": {
     "exhyperv": {
       "command": "C:\\Path\\To\\ExHyperV.Mcp\\ExHyperV.Mcp.exe",
-      "args": ["--lang", "en"]
+      "args": [
+        "--lang",
+        "en"
+      ]
     }
   }
 }
 ```
 
-For smaller models or clients without lazy tool loading, add `"--profile", "lite"` to expose only 11 core tools with trimmed parameter schemas.
+For clients without lazy tool loading or smaller models, pass `"--profile", "lite"` in `args`.
 
-### 3. Streamable HTTP Mode
+## Streamable HTTP
+
+Start the server manually in an Administrator PowerShell window. The MCP endpoint is mounted at `/mcp`:
 
 ```powershell
-# Localhost (no token required on loopback, MCP endpoint at /mcp)
 .\ExHyperV.Mcp.exe --transport http --url http://127.0.0.1:5188
+```
 
-# LAN (requires 32 to 512 char Bearer token)
+Listening on a non-loopback address requires setting `EXHYPERV_MCP_TOKEN` (32 to 512 characters) for Bearer authentication:
+
+```powershell
 $env:EXHYPERV_MCP_TOKEN = "replace-with-a-random-token-at-least-32-chars"
 .\ExHyperV.Mcp.exe --transport http --url http://0.0.0.0:5188 --allowed-iso-paths "D:\VmShare"
 ```
 
-In non-loopback HTTP mode, temporary ISO delivery defaults to an isolated sandbox directory unless `--allowed-iso-paths` is specified.
+Press `Ctrl+C` to stop the HTTP server.
 
-## Profiles
+## Prompts
 
-| Profile | Scope |
-| :--- | :--- |
-| `full` (default) | All toolsets, including console, audio, serial, GPU-PV, and `ExHyperV.Core` reflection |
-| `computer-use` | Full `console_*` suite plus VM power, checkpoints, temporary ISO mounting, and KVP |
-| `lite` | 11 trimmed tools for small models (`vm_query`, `vm_power`, `console_connect`, `console_screenshot`, `console_mouse`, `console_click_text`, `console_key`, `console_type`, `console_wait`, `console_rollback`, `console_disconnect`) |
-| `vm-ops` | Host, VM, GPU-PV, and Core API management without `console_*` |
+The server exposes four MCP prompts:
 
-## CLI Options
+- `computer_use_workflow`
+- `safe_system_change`
+- `serial_troubleshoot`
+- `gpu_pv_setup`
 
-| Option | Description |
-| :--- | :--- |
-| `--transport stdio\|http` | Transport mode (default `stdio`) |
-| `--url <url>` | Listen address in `http` mode (default `http://127.0.0.1:5188`, endpoint `/mcp`) |
-| `--profile <name>` | Tool preset: `full`, `computer-use`, `lite`, or `vm-ops` |
-| `--toolsets <list>` | Comma-separated groups: `core`, `host`, `vm`, `devices`, `console`, `utilities` |
-| `--read-only` | Allow read-only inspection and resource cleanup only |
-| `--lang auto\|en\|zh-CN\|zh-TW` | Schema and prompt language (or set `EXHYPERV_MCP_LANG`) |
-| `--allowed-iso-paths <dirs>` | Restrict host paths readable by `vm_iso_mount_files` (or set `EXHYPERV_MCP_ISO_ROOTS`) |
-| `--api-catalog` / `--verify-contracts` | Export `ExHyperV.Core` catalog JSON or verify the reviewed contract fingerprint |
+## Build and Test
 
-## Built-in Prompts & Testing
+Building from source requires Visual Studio 2026 MSBuild and the .NET 11 SDK on Windows:
 
-Built-in MCP prompts available on demand: `computer_use_workflow`, `safe_system_change`, `serial_troubleshoot`, and `gpu_pv_setup`.
+```powershell
+.\src\ExHyperV.Mcp\Build.ps1 -Runtime win-x64
+.\src\ExHyperV.Mcp\Build.ps1 -Runtime win-arm64
+```
 
-Run automated tests from the repository root:
+Run tests from the repository root:
 
 ```powershell
 .\src\ExHyperV.Mcp.Tests\Test-Mcp.ps1 -Runtime win-x64
 ```
 
+Utility flags: `--api-catalog` exports the `ExHyperV.Core` catalog JSON, and `--verify-contracts` checks the API contract fingerprint.
+
 ## License
 
-[MIT](LICENSE)
+This module is licensed under the [MIT License](LICENSE).
