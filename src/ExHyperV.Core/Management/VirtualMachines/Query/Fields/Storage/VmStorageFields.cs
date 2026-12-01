@@ -160,6 +160,34 @@ public static class VmStorageFields
     /// </fielddoc>
     public static readonly VmQueryField<long> FileSizeBytes = new("Storage.FileSizeBytes", "磁盘文件大小", "存储", VmQueryCollection.Storage, "DiskFiles", "FileSizeBytes");
 
+    /// <summary>父盘路径：差分虚拟磁盘记录的直接上级父盘文件完整路径。</summary>
+    /// <fielddoc>
+    /// <meaning>差分虚拟磁盘直接引用的上级父盘文件路径。</meaning>
+    /// <applicability>仅适用于类型为 Differencing 的虚拟磁盘，固定磁盘、动态磁盘与光驱不适用。</applicability>
+    /// <absence>非差分磁盘返回 NotApplicable，磁盘缺失或无法读取元数据时返回 Unavailable。</absence>
+    /// <modification kind="readonly">不可通过状态查询直接修改，请使用存储修改入口重定位父盘路径。</modification>
+    /// </fielddoc>
+    public static readonly VmQueryField<string> ParentPath = new("Storage.ParentPath", "父盘路径", "存储", VmQueryCollection.Storage, "DiskFiles", "ParentPath");
+
+    /// <summary>差异深度：从当前差异盘向上追溯到基盘的层级数，独立磁盘为 0，首层差分盘为 1。</summary>
+    /// <fielddoc>
+    /// <meaning>虚拟磁盘在差分继承链中所处的层级深度。</meaning>
+    /// <values kind="format">非负整数，0 表示独立固定或动态磁盘，1 及以上表示差分盘深度。</values>
+    /// <applicability>适用于虚拟磁盘文件。</applicability>
+    /// <absence>光驱与物理磁盘返回 NotApplicable，磁盘缺失或元数据无法读取时返回 Unavailable。</absence>
+    /// <modification kind="unavailable">只读拓扑属性，随快照或合并操作自动变化。</modification>
+    /// </fielddoc>
+    public static readonly VmQueryField<int> DiffDepth = new("Storage.DiffDepth", "差异深度", "存储", VmQueryCollection.Storage, "DiskFiles", "DiffDepth");
+
+    /// <summary>根基盘路径：沿直接父盘逐层向上追溯得到的最底层独立磁盘路径。</summary>
+    /// <fielddoc>
+    /// <meaning>沿差分盘父链逐级追溯到终点后得到的根基盘完整路径。</meaning>
+    /// <applicability>仅适用于类型为 Differencing 且父链完整可读的虚拟磁盘。</applicability>
+    /// <absence>非差分磁盘返回 NotApplicable，父链断裂或存在文件不可读时返回 Unavailable。</absence>
+    /// <modification kind="unavailable">只读拓扑属性，无法直接修改。</modification>
+    /// </fielddoc>
+    public static readonly VmQueryField<string> BasePath = new("Storage.BasePath", "根基盘路径", "存储", VmQueryCollection.Storage, "DiskFiles", "BasePath");
+
     /// <summary>磁盘读取速率：磁盘当前的读取速率，单位为字节每秒。</summary>
     /// <fielddoc>
     /// <meaning>磁盘当前的读取速率。</meaning>
@@ -220,5 +248,5 @@ public static class VmStorageFields
     /// </fielddoc>
     public static readonly VmQueryField<long> ErrorCount = new("Storage.ErrorCount", "磁盘错误计数", "存储", VmQueryCollection.Storage, "DiskPerformance", "ErrorCount");
 
-    internal static readonly VmQueryField[] Items = [AttachmentId, DriveType, DiskType, Path, ControllerType, ControllerNumber, ControllerLocation, DiskNumber, DiskModel, SerialNumber, PnpDeviceId, IsPassthroughStale, CapacityBytes, VirtualDiskType, FileSizeBytes, ReadBytesPerSecond, WriteBytesPerSecond, ReadOperationsPerSecond, WriteOperationsPerSecond, QueueLength, ErrorCount];
+    internal static readonly VmQueryField[] Items = [AttachmentId, DriveType, DiskType, Path, ControllerType, ControllerNumber, ControllerLocation, DiskNumber, DiskModel, SerialNumber, PnpDeviceId, IsPassthroughStale, CapacityBytes, VirtualDiskType, FileSizeBytes, ParentPath, DiffDepth, BasePath, ReadBytesPerSecond, WriteBytesPerSecond, ReadOperationsPerSecond, WriteOperationsPerSecond, QueueLength, ErrorCount];
 }

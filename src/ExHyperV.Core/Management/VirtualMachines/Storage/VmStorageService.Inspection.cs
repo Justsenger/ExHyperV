@@ -21,7 +21,15 @@ public static partial class VmStorageService
             {
                 using var reader = new VirtualDiskMetadataReader();
                 (drive.VhdFormat, drive.VirtualCapacityBytes, drive.VhdType) = reader.ReadGeometry(path);
-                if (drive.VhdType == "Differencing") drive.ParentPath = reader.ReadParentLocator(path);
+                if (drive.VhdType == "Differencing")
+                {
+                    drive.ParentPath = reader.ReadParentLocator(path);
+                    (_, drive.DiffDepth, drive.BasePath) = reader.ReadDifferencingChainSummary(path, drive.VhdType, drive.ParentPath);
+                }
+                else
+                {
+                    drive.DiffDepth = 0;
+                }
             }
             drive.MetadataState = VmDiskMetadataState.Available;
         }

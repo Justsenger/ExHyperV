@@ -78,6 +78,10 @@ namespace ExHyperV.Models
         public long? FileSizeBytes { get; internal set; }
         /// <summary>差分盘记录的直接父路径，其可访问性和身份由链检查确认。</summary>
         public string? ParentPath { get; internal set; }
+        /// <summary>差分链深度；独立磁盘或光驱为 0，一层差分盘为 1，依此类推；无法读取元数据时为空。</summary>
+        public int? DiffDepth { get; internal set; }
+        /// <summary>沿差分链向上追溯到的根基盘路径；无法完整追溯根基盘或非差分盘时为空。</summary>
+        public string? BasePath { get; internal set; }
         /// <summary>当前介质元数据的读取结果。</summary>
         public VmDiskMetadataState MetadataState { get; internal set; }
         /// <summary>元数据读取遇到问题时的说明。</summary>

@@ -15,11 +15,20 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
 
     internal (string Format, long Capacity, string Type) ReadGeometry(string path)
     {
-        using var disk = Open(path);
-        uint type = ReadType(disk, out uint storageFormat);
-        string format = storageFormat == 2 ? ".vhd" : ".vhdx";
-        ReadInformation(disk, 1, 32);
-        return (format, checked((long)_buffer!.Read<ulong>(8)), type switch { 2 => "Fixed", 3 => "Dynamic", _ => "Differencing" });
+        try
+        {
+            using var disk = Open(path);
+            uint type = ReadType(disk, out uint storageFormat);
+            string format = storageFormat == 2 ? ".vhd" : ".vhdx";
+            ReadInformation(disk, 1, 32);
+            return (format, checked((long)_buffer!.Read<ulong>(8)), type switch { 2 => "Fixed", 3 => "Dynamic", _ => "Differencing" });
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 5 or 32 or 33)
+        {
+            if (VirtualDiskLinkage.TryReadBinaryMetadata(path, out var meta))
+                return (meta.Format, meta.VirtualCapacityBytes, meta.Type);
+            throw;
+        }
     }
 
     internal long ReadMinimumSize(string path)
@@ -47,26 +56,35 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
     // an existing candidate when all existing locators identify the same file.
     internal string ReadParentLocator(string path)
     {
-        using var disk = Open(path);
-        uint used = ReadInformation(disk, 3, 14);
-        if (_buffer!.Read<uint>(8) != 0) return ReadResolvedParent(used);
-        if ((used - 12) % 2 != 0) throw new InvalidDataException("父盘定位记录长度无效。");
-        var chars = new char[(used - 12) / 2];
-        _buffer.ReadArray(12, chars, 0, chars.Length);
-        if (chars[^1] != '\0') throw new InvalidDataException("父盘定位记录不完整。");
-        var candidates = new string(chars).Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            .Select(candidate => Path.GetFullPath(candidate, Path.GetDirectoryName(path)!))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var existing = candidates.Where(candidate =>
+        try
         {
-            try { _ = File.GetAttributes(candidate); return true; }
-            catch (FileNotFoundException) { return false; }
-            catch (DirectoryNotFoundException) { return false; }
-        }).ToArray();
-        if (existing.Select(Services.HostDiskResource.Image).Distinct().Skip(1).Any())
-            throw new InvalidDataException("发现多个不同的父盘候选，请明确指定父盘。");
-        return existing.FirstOrDefault() ?? candidates.FirstOrDefault()
-            ?? throw new InvalidDataException("未找到父盘定位记录。");
+            using var disk = Open(path);
+            uint used = ReadInformation(disk, 3, 14);
+            if (_buffer!.Read<uint>(8) != 0) return ReadResolvedParent(used);
+            if ((used - 12) % 2 != 0) throw new InvalidDataException("父盘定位记录长度无效。");
+            var chars = new char[(used - 12) / 2];
+            _buffer.ReadArray(12, chars, 0, chars.Length);
+            if (chars[^1] != '\0') throw new InvalidDataException("父盘定位记录不完整。");
+            var candidates = new string(chars).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                .Select(candidate => Path.GetFullPath(candidate, Path.GetDirectoryName(path)!))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var existing = candidates.Where(candidate =>
+            {
+                try { _ = File.GetAttributes(candidate); return true; }
+                catch (FileNotFoundException) { return false; }
+                catch (DirectoryNotFoundException) { return false; }
+            }).ToArray();
+            if (existing.Select(Services.HostDiskResource.Image).Distinct().Skip(1).Any())
+                throw new InvalidDataException("发现多个不同的父盘候选，请明确指定父盘。");
+            return existing.FirstOrDefault() ?? candidates.FirstOrDefault()
+                ?? throw new InvalidDataException("未找到父盘定位记录。");
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 5 or 32 or 33)
+        {
+            if (VirtualDiskLinkage.TryReadBinaryMetadata(path, out var meta) && !string.IsNullOrWhiteSpace(meta.ParentPath))
+                return meta.ParentPath!;
+            throw;
+        }
     }
 
     internal (long Max, string Type) ReadSettings(string imagePath)
@@ -78,10 +96,84 @@ internal sealed class VirtualDiskMetadataReader : IDisposable
     /// <summary>仅独立盘返回 null；差分盘的父路径未解析成功时抛出错误。</summary>
     internal string? ReadParentPath(string imagePath)
     {
-        using var disk = Open(imagePath);
-        if (ReadType(disk, out _) != 4) return null;
-        uint used = ReadInformation(disk, 3 /* PARENT_LOCATION */, 14);
-        return ReadResolvedParent(used);
+        try
+        {
+            using var disk = Open(imagePath);
+            if (ReadType(disk, out _) != 4) return null;
+            uint used = ReadInformation(disk, 3 /* PARENT_LOCATION */, 14);
+            return ReadResolvedParent(used);
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 5 or 32 or 33)
+        {
+            if (VirtualDiskLinkage.TryReadBinaryMetadata(imagePath, out var meta))
+            {
+                if (meta.Type != "Differencing") return null;
+                if (!string.IsNullOrWhiteSpace(meta.ParentPath)) return meta.ParentPath;
+            }
+            throw;
+        }
+    }
+
+    /// <summary>读取差分盘的直接父盘、链深度与根基盘路径；独立盘深度为 0。</summary>
+    internal (string? ParentPath, int? DiffDepth, string? BasePath) ReadDifferencingChainSummary(
+        string imagePath,
+        string? knownType = null,
+        string? knownParentPath = null)
+    {
+        string type = !string.IsNullOrWhiteSpace(knownType) ? knownType : ReadGeometry(imagePath).Type;
+        if (!string.Equals(type, "Differencing", StringComparison.Ordinal))
+            return (null, 0, null);
+
+        string? directParent = knownParentPath;
+        if (string.IsNullOrWhiteSpace(directParent))
+        {
+            try { directParent = ReadParentLocator(imagePath); }
+            catch (Exception) { directParent = ReadParentPath(imagePath); }
+        }
+        if (string.IsNullOrWhiteSpace(directParent))
+            return (null, null, null);
+
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try { visited.Add(Path.GetFullPath(imagePath)); } catch (Exception) { }
+
+        int depth = 1;
+        string current = directParent;
+        string? basePath = null;
+        while (depth < 256)
+        {
+            string normalized;
+            try { normalized = Path.GetFullPath(current); }
+            catch (Exception) { break; }
+            if (!visited.Add(normalized)) break;
+
+            try
+            {
+                string? next = ReadParentPath(normalized);
+                if (string.IsNullOrWhiteSpace(next))
+                {
+                    basePath = normalized;
+                    break;
+                }
+                depth++;
+                current = next;
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    string locator = ReadParentLocator(normalized);
+                    if (!string.IsNullOrWhiteSpace(locator))
+                    {
+                        depth++;
+                        current = locator;
+                        continue;
+                    }
+                }
+                catch (Exception) { }
+                break;
+            }
+        }
+        return (directParent, depth, basePath);
     }
 
     private SafeFileHandle Open(string imagePath)

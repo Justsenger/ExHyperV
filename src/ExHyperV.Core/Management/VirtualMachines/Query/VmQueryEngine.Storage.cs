@@ -79,9 +79,12 @@ internal sealed partial class VmQueryEngine
         return await Task.Run(() =>
         {
             using var reader = new VmQueryService.DiskSettingsReader();
-            var cached = new Dictionary<string, (long Size, long Max, string Type, PerformanceSampleInfo? SizeSample, PerformanceSampleInfo? CapacitySample)>(StringComparer.OrdinalIgnoreCase);
+            var cached = new Dictionary<string, (long Size, long Max, string Type, PerformanceSampleInfo? SizeSample, PerformanceSampleInfo? CapacitySample, string? ParentPath, int? DiffDepth, string? BasePath, string? ChainError, bool IsOptical)>(StringComparer.OrdinalIgnoreCase);
             var rows = new List<RawRow>();
             bool readCapacity = request.Fields.Contains(VmStorageFields.CapacityBytes) || request.Fields.Contains(VmStorageFields.VirtualDiskType);
+            bool readDiffChain = request.Fields.Contains(VmStorageFields.ParentPath)
+                || request.Fields.Contains(VmStorageFields.DiffDepth)
+                || request.Fields.Contains(VmStorageFields.BasePath);
             foreach (var item in storage.Rows)
             {
                 token.ThrowIfCancellationRequested();
@@ -101,27 +104,70 @@ internal sealed partial class VmQueryEngine
                         : item["@PhysicalSize"] == null ? null : Convert.ToInt64(item["@PhysicalSize"]);
                     values["FileSizeBytes"] = VmStorageFields.FileSizeBytes.Make(VmQueryValueState.NotApplicable, null, storage.Time, "物理磁盘没有磁盘文件占用。");
                     values["VirtualDiskType"] = VmStorageFields.VirtualDiskType.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
+                    values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
+                    values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
+                    values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, storage.Time, "此项不是虚拟磁盘文件。");
                 }
                 else
                 {
+                    bool isOptical = path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(item.Text("DriveType"), "DvdDrive", StringComparison.OrdinalIgnoreCase);
                     if (!cached.TryGetValue(path, out var entry))
                     {
-                        if (path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || !readCapacity)
+                        if (isOptical || (!readCapacity && !readDiffChain))
                         {
-                            try { long length = new FileInfo(path).Length; entry = (length, length, "ISO", new(PerformanceSampleState.Valid, DateTimeOffset.UtcNow), new(PerformanceSampleState.Valid, DateTimeOffset.UtcNow)); }
-                            catch (Exception ex) { entry = (0, 0, "Unknown", new(PerformanceSampleState.Failed, DateTimeOffset.UtcNow, ex.Message), new(PerformanceSampleState.Failed, DateTimeOffset.UtcNow, ex.Message)); }
+                            try { long length = new FileInfo(path).Length; entry = (length, length, "ISO", new(PerformanceSampleState.Valid, DateTimeOffset.UtcNow), new(PerformanceSampleState.Valid, DateTimeOffset.UtcNow), null, null, null, null, isOptical); }
+                            catch (Exception ex) { entry = (0, 0, "Unknown", new(PerformanceSampleState.Failed, DateTimeOffset.UtcNow, ex.Message), new(PerformanceSampleState.Failed, DateTimeOffset.UtcNow, ex.Message), null, null, null, ex.Message, isOptical); }
                         }
                         else
                         {
                             PerformanceSampleInfo? size = null, capacity = null;
                             var info = VmQueryService.GetDiskSizes(path, reader.Read, (s, c) => { size = s; capacity = c; });
-                            entry = (info.Current, info.Max, info.DiskType, size, capacity);
+                            (string? ParentPath, int? DiffDepth, string? BasePath, string? Error) chain = readDiffChain
+                                ? VmQueryService.GetDiskChainSummary(path, info.DiskType, (p, t) => reader.ReadChain(p, t))
+                                : default;
+                            entry = (info.Current, info.Max, info.DiskType, size, capacity, chain.ParentPath, chain.DiffDepth, chain.BasePath, chain.Error, false);
                         }
                         cached.Add(path, entry);
                     }
+                    DateTimeOffset observed = entry.CapacitySample?.ObservedAtUtc ?? entry.SizeSample?.ObservedAtUtc ?? storage.Time;
                     values["FileSizeBytes"] = VmStorageFields.FileSizeBytes.Make(SampleState(entry.SizeSample), entry.Size, entry.SizeSample?.ObservedAtUtc ?? storage.Time, entry.SizeSample?.Error);
                     values["CapacityBytes"] = VmStorageFields.CapacityBytes.Make(SampleState(entry.CapacitySample), entry.Max, entry.CapacitySample?.ObservedAtUtc ?? storage.Time, entry.CapacitySample?.Error);
                     values["VirtualDiskType"] = VmStorageFields.VirtualDiskType.Make(SampleState(entry.CapacitySample), entry.Type, entry.CapacitySample?.ObservedAtUtc ?? storage.Time, entry.CapacitySample?.Error);
+                    if (readDiffChain)
+                    {
+                        if (entry.IsOptical)
+                        {
+                            values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, observed, "光盘映像没有差分父盘。");
+                            values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.NotApplicable, null, observed, "光盘映像没有差分链。");
+                            values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, observed, "光盘映像没有根基盘。");
+                        }
+                        else if (string.Equals(entry.Type, "Unknown", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string err = entry.ChainError ?? entry.CapacitySample?.Error ?? "未取得虚拟磁盘类型或父链信息。";
+                            values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.Unavailable, null, observed, err);
+                            values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.Unavailable, null, observed, err);
+                            values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.Unavailable, null, observed, err);
+                        }
+                        else if (!string.Equals(entry.Type, "Differencing", StringComparison.OrdinalIgnoreCase))
+                        {
+                            values["ParentPath"] = VmStorageFields.ParentPath.Make(VmQueryValueState.NotApplicable, null, observed, "独立磁盘没有父盘路径。");
+                            values["DiffDepth"] = VmStorageFields.DiffDepth.Make(VmQueryValueState.Available, 0, observed, null);
+                            values["BasePath"] = VmStorageFields.BasePath.Make(VmQueryValueState.NotApplicable, null, observed, "独立磁盘没有根基盘路径。");
+                        }
+                        else
+                        {
+                            values["ParentPath"] = !string.IsNullOrWhiteSpace(entry.ParentPath)
+                                ? VmStorageFields.ParentPath.Make(VmQueryValueState.Available, entry.ParentPath, observed, null)
+                                : VmStorageFields.ParentPath.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? "未能读取差分盘父路径。");
+                            values["DiffDepth"] = entry.DiffDepth.HasValue
+                                ? VmStorageFields.DiffDepth.Make(VmQueryValueState.Available, entry.DiffDepth.Value, observed, null)
+                                : VmStorageFields.DiffDepth.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? "未能计算差分链深度。");
+                            values["BasePath"] = !string.IsNullOrWhiteSpace(entry.BasePath)
+                                ? VmStorageFields.BasePath.Make(VmQueryValueState.Available, entry.BasePath, observed, null)
+                                : VmStorageFields.BasePath.Make(VmQueryValueState.Unavailable, null, observed, entry.ChainError ?? "父链不完整或存在不可读磁盘，未能追溯到根基盘。");
+                        }
+                    }
                 }
                 rows.Add(new(item.Key, values));
             }
