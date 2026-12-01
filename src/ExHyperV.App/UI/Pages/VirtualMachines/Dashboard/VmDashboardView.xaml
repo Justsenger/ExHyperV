@@ -51,13 +51,24 @@
       <Grid x:Name="SystemIconPanel" Background="Transparent" Tapped="OnOpenOsPicker">
        <Image x:Name="OsImage" Width="74" Height="74" Stretch="Uniform"/>
       </Grid>
-      <Grid x:Name="MonitorPreview" Width="80" Height="74" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
-       <Border Width="12" Height="12" Background="#777777" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+      <Grid x:Name="MonitorPreview" Width="80" Height="74" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center"
+            Background="Transparent"
+            PointerEntered="OnMonitorPreviewPointerEntered"
+            PointerExited="OnMonitorPreviewPointerExited"
+            PointerCanceled="OnMonitorPreviewPointerExited"
+            PointerCaptureLost="OnMonitorPreviewPointerExited">
+       <Border Width="12" Height="16" Background="#777777" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
        <Border Width="44" Height="4" Background="#999999" CornerRadius="2" VerticalAlignment="Bottom"/>
-       <Border Height="60" VerticalAlignment="Top" Background="#141414" BorderBrush="#141414" BorderThickness="4" CornerRadius="5">
-        <Border x:Name="PreviewBorder" Visibility="Collapsed" Background="#0B0B0B">
-         <Image x:Name="Preview" Stretch="Uniform"/>
-        </Border>
+       <Border x:Name="MonitorScreenFrame" Height="56" VerticalAlignment="Top" Background="#141414" BorderBrush="#262626" BorderThickness="1.5" CornerRadius="5">
+        <Grid>
+         <Image x:Name="MonitorFallbackIcon" Width="44" Height="44" Stretch="Uniform"
+                HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.92"/>
+         <Border x:Name="PreviewBorder" Visibility="Collapsed" CornerRadius="3.5">
+          <Border.Background>
+           <ImageBrush x:Name="PreviewBrush" Stretch="UniformToFill" AlignmentX="Center" AlignmentY="Center"/>
+          </Border.Background>
+         </Border>
+        </Grid>
        </Border>
       </Grid>
      </Grid>
@@ -142,10 +153,10 @@
            <MenuFlyoutItem x:Name="PowerMenuSuspend" Tag="Suspend" Click="OnPowerMenuClick">
             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xF5A2;" FontFamily="ms-appx:///Assets/Fonts/FluentSystemIcons-Regular.ttf#FluentSystemIcons-Regular"/></MenuFlyoutItem.Icon>
            </MenuFlyoutItem>
+           <MenuFlyoutSeparator/>
            <MenuFlyoutItem x:Name="PowerMenuSave" Tag="Save" Click="OnPowerMenuClick">
             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xF680;" FontFamily="ms-appx:///Assets/Fonts/FluentSystemIcons-Regular.ttf#FluentSystemIcons-Regular"/></MenuFlyoutItem.Icon>
            </MenuFlyoutItem>
-           <MenuFlyoutSeparator/>
            <MenuFlyoutItem x:Name="PowerMenuTurnOff" Tag="TurnOff" Click="OnPowerMenuClick" Foreground="#E81123">
             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xF60F;" FontFamily="ms-appx:///Assets/Fonts/FluentSystemIcons-Regular.ttf#FluentSystemIcons-Regular" Foreground="#E81123"/></MenuFlyoutItem.Icon>
            </MenuFlyoutItem>
@@ -183,7 +194,7 @@
 
      <ScrollViewer x:Name="OverviewRailScroll" Grid.Row="0" Grid.Column="0"
                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel x:Name="OverviewRail" Spacing="4"/>
+      <StackPanel x:Name="OverviewRail" Spacing="2"/>
      </ScrollViewer>
 
      <Border x:Name="OverviewDetailCard" Grid.Row="0" Grid.Column="1"
@@ -195,8 +206,9 @@
         <RowDefinition Height="*"/>
        </Grid.RowDefinitions>
 
-       <Border Grid.Row="0" Padding="0,0,0,10"
-               BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+       <StackPanel Grid.Row="0" Spacing="0">
+        <Border x:Name="OverviewDetailHeaderBorder" Padding="0,0,0,10"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
         <Grid ColumnSpacing="12">
          <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto"/>
@@ -239,6 +251,8 @@
          </StackPanel>
         </Grid>
        </Border>
+       <ContentControl x:Name="OverviewDetailDiskCapHost" HorizontalContentAlignment="Stretch" Visibility="Collapsed" Margin="0,8,0,0"/>
+       </StackPanel>
 
        <ScrollViewer x:Name="OverviewDetailScroll" Grid.Row="1"
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -292,6 +306,23 @@
                                 MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed"/>
    <feedback:FloatingNoticeBanner x:Name="DashboardNoticeBanner" Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
                                 MaxWidth="780" Margin="20,0,20,16" Visibility="Collapsed" Closed="OnErrorClosed"/>
+
+   <!-- 悬停高清大图浮层：纯图无文字，跟随 MonitorPreview 右侧对齐 -->
+   <Border x:Name="PreviewHoverCard" Grid.Row="0" Grid.RowSpan="3"
+           HorizontalAlignment="Left" VerticalAlignment="Top" Margin="122,12,16,16"
+           CornerRadius="8" BorderThickness="1"
+           BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+           Background="#0B1220" Visibility="Collapsed" IsHitTestVisible="False"
+           Translation="0,0,24">
+    <Border.Shadow>
+     <ThemeShadow/>
+    </Border.Shadow>
+    <Border x:Name="PreviewHoverSurface" CornerRadius="7">
+     <Border.Background>
+      <ImageBrush x:Name="PreviewHoverBrush" Stretch="UniformToFill"/>
+     </Border.Background>
+    </Border>
+   </Border>
   </Grid>
  </Border>
 </UserControl>

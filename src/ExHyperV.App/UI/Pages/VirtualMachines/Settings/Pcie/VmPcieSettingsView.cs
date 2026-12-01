@@ -133,9 +133,9 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         {
             Width = 38, Height = 38, CornerRadius = new(7), BorderThickness = new(1),
             BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"), Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
-            Child = new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 17, Glyph = glyph ?? DeviceGlyph(type, name) }
+            Child = BuildDeviceIcon(type, name, glyph)
         };
-        var title = new TextBlock { Text = name, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new TextBlock { Text = name, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         ToolTipService.SetToolTip(title, name);
         var grid = new Grid { ColumnSpacing = 12 };
         grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -146,14 +146,52 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         return grid;
     }
 
-    private static string DeviceGlyph(string type, string name) => type.ToUpperInvariant() switch
+    private static FontIcon BuildDeviceIcon(string type, string name, string? glyph)
     {
-        "DISPLAY" => "\uF211", "NET" => "\uE839", "USB" => name.Contains("USB4", StringComparison.OrdinalIgnoreCase) ? "\uE945" : "\uECF0",
-        "HIDCLASS" => "\uE928", "SCSIADAPTER" or "HDC" or "DISKDRIVE" => "\uEDA2", "COMPUTEACCELERATOR" => "\uEEA1",
-        "MEDIA" => "\uE995", _ => "\uE950"
+        if (glyph != null)
+            return new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 16, Glyph = glyph };
+        var (resolved, fluent) = DeviceGlyph(type, name);
+        return new FontIcon { FontFamily = fluent ? AppFonts.FluentSystem : AppFonts.SegoeFluent, FontSize = 17, Glyph = resolved };
+    }
+
+    private static (string Glyph, bool Fluent) DeviceGlyph(string type, string name) => type.ToUpperInvariant() switch
+    {
+        "DISPLAY" => ("\uF211", false),
+        "NET" => ("\uE774", false),
+        "USB" => (name.Contains("USB4", StringComparison.OrdinalIgnoreCase) ? "\uE945" : "\uECF0", false),
+        "HIDCLASS" => ("\uE928", false),
+        "SCSIADAPTER" or "HDC" or "DISKDRIVE" => ("\uEC59", false),
+        "COMPUTEACCELERATOR" => ("\uEEA1", false),
+        "MEDIA" => ("\uE995", false),
+        _ => ("\uF0F5", true)
     };
 
-    private Button ExpandButton(bool open, Action click) => IconButton(this, open ? "\uE70E" : "\uE70D", T(open ? "Collapse" : "Expand"), click);
+    private Button ExpandButton(bool open, Action click)
+    {
+        var button = new Button
+        {
+            Content = new FontIcon
+            {
+                Glyph = open ? "\uE70E" : "\uE70D",
+                FontFamily = AppFonts.SegoeFluent,
+                FontSize = 12,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush")
+            },
+            Width = 26,
+            Height = 26,
+            MinWidth = 26,
+            MinHeight = 26,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(13),
+            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        string label = T(open ? "Collapse" : "Expand");
+        AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, label);
+        button.Click += (_, _) => click();
+        return button;
+    }
 
     private static Border WithLock(Button button, string? reason)
     {

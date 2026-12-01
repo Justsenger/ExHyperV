@@ -17,6 +17,8 @@ internal sealed class AppAppearance
     private bool dark;
     private bool highContrast;
 
+    internal bool TryGetBrush(string key, out SolidColorBrush? brush) => brushes.TryGetValue(key, out brush);
+
     public AppearanceSettings Settings { get; private set; }
     public event EventHandler? Changed;
 

@@ -9,25 +9,85 @@ using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
+public abstract class VmSidebarEntry : ObservableObject;
+
+public sealed class VmGroupSidebarEntry : VmSidebarEntry
+{
+    private string name;
+    private bool isCollapsed;
+    private int memberCount;
+    private bool showCount;
+
+    public Guid Id { get; }
+    public string Name { get => name; set => SetProperty(ref name, value); }
+    public bool IsCollapsed
+    {
+        get => isCollapsed;
+        set
+        {
+            if (SetProperty(ref isCollapsed, value))
+                OnPropertyChanged(nameof(IsExpanded));
+        }
+    }
+    public bool IsExpanded => !IsCollapsed;
+    public int MemberCount { get => memberCount; set => SetProperty(ref memberCount, value); }
+    public bool ShowCount { get => showCount; set => SetProperty(ref showCount, value); }
+
+    public VmGroupSidebarEntry(Guid id, string name, bool isCollapsed, int memberCount, bool showCount)
+    {
+        Id = id;
+        this.name = name;
+        this.isCollapsed = isCollapsed;
+        this.memberCount = memberCount;
+        this.showCount = showCount;
+    }
+}
+
+public sealed class VmItemSidebarEntry : VmSidebarEntry
+{
+    private Guid? groupId;
+
+    public VmListItem Vm { get; }
+    public Guid? GroupId
+    {
+        get => groupId;
+        set
+        {
+            if (SetProperty(ref groupId, value))
+                OnPropertyChanged(nameof(InGroup));
+        }
+    }
+    public bool InGroup => GroupId.HasValue;
+
+    public VmItemSidebarEntry(VmListItem vm, Guid? groupId)
+    {
+        Vm = vm;
+        this.groupId = groupId;
+    }
+}
+
 public sealed partial class VirtualMachinesPageViewModel : ObservableObject
 {
     private IReadOnlyList<VmListItem> all = [];
+    private VmListItem[] currentVisible = [];
+    private IReadOnlyList<VmGroup> groups = [];
+    private readonly HashSet<Guid> collapsedGroupIds = [];
+    private bool hasLoadedOnce, lastLoadSucceeded;
     private VmListItem? selected;
-    private string filter = "", error = "";
+    private string filter = "";
 
     public VirtualMachinesPageViewModel() => RefreshCommand = new AsyncRelayCommand(RefreshAsync);
 
     public IAsyncRelayCommand RefreshCommand { get; }
     public VmInfoCache Cache { get; } = new();
     public ObservableCollection<VmListItem> Items { get; } = [];
+    public ObservableCollection<VmSidebarEntry> SidebarEntries { get; } = [];
+    public IReadOnlyList<VmGroup> Groups => groups;
+    public bool HasGroups => groups.Count > 0;
+    public bool IsEmptyHost => hasLoadedOnce && lastLoadSucceeded && all.Count == 0;
+    internal bool HasLoadedOnce => hasLoadedOnce;
+    internal event Action<string>? ErrorOccurred;
     public VmListItem? Selected { get => selected; set => SetProperty(ref selected, value); }
-    public string Error
-    {
-        get => error;
-        private set { if (SetProperty(ref error, value)) OnPropertyChanged(nameof(HasError)); }
-    }
-    internal void ReportError(string message) => Error = message;
-    public bool HasError => Error.Length > 0;
     public bool IsFilterEmpty => Filter.Length == 0;
     public string Filter
     {
@@ -44,17 +104,20 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
 
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        Error = "";
         try
         {
             // Read only the list's fields. Hardware, disks and performance are loaded by their own pages later.
-            var response = await Task.Run(async () =>
+            var vmTask = Task.Run(async () =>
             {
                 await using var query = new VmQueryService();
                 return await query.QueryAsync(new VmQueryRequest(
                     (VmQueryField[])[VmIdentityFields.Name, VmIdentityFields.State, VmIdentityFields.Uptime,
                     VmMetadataFields.Key, VmMetadataFields.Value]), cancellationToken).ConfigureAwait(false);
             }, cancellationToken);
+            var groupTask = SafeReadGroupsAsync();
+            await Task.WhenAll(vmTask, groupTask);
+            var response = await vmTask;
+            var groupSnapshot = await groupTask;
             cancellationToken.ThrowIfCancellationRequested();
             if (!response.HasData) throw new InvalidOperationException(
                 response.Success ? L10n.Get("VmList_ReadFailed") : CoreMessageResolver.ResolveError(response));
@@ -79,17 +142,24 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
             }
             foreach (var vm in all) vm.PropertyChanged -= OnVmPropertyChanged;
             all = updated;
+            groups = groupSnapshot?.Groups ?? [];
+            hasLoadedOnce = true;
+            lastLoadSucceeded = true;
             foreach (var vm in all) vm.PropertyChanged += OnVmPropertyChanged;
             Cache.Retain(all.Select(vm => vm.Id).ToHashSet());
             ApplyFilter();
-            if (missingFields > 0) Error = L10n.Format("VmList_MissingFields", missingFields);
+            OnPropertyChanged(nameof(HasGroups));
+            OnPropertyChanged(nameof(IsEmptyHost));
+            if (missingFields > 0) ErrorOccurred?.Invoke(L10n.Format("VmList_MissingFields", missingFields));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
         catch (Exception exception)
         {
-            Error = CoreMessageResolver.ResolveException(exception);
+            lastLoadSucceeded = false;
+            OnPropertyChanged(nameof(IsEmptyHost));
+            ErrorOccurred?.Invoke(CoreMessageResolver.ResolveException(exception));
         }
     }
 
@@ -113,7 +183,172 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
             else Items.Insert(index, visible[index]);
         }
         while (Items.Count > visible.Length) Items.RemoveAt(Items.Count - 1);
+
+        currentVisible = visible;
+        RebuildSidebarEntries(visible);
         Selected = Items.FirstOrDefault(vm => vm.Id == selectedId) ?? Items.FirstOrDefault();
+    }
+
+    private void RebuildSidebarEntries(VmListItem[] visible)
+    {
+        var existingGroups = SidebarEntries.OfType<VmGroupSidebarEntry>().ToDictionary(g => g.Id);
+        var existingItems = SidebarEntries.OfType<VmItemSidebarEntry>().ToDictionary(i => i.Vm.Id);
+        var desired = new List<VmSidebarEntry>(visible.Length + groups.Count);
+
+        var visibleById = visible.ToDictionary(v => v.Id);
+        var groupedIds = new HashSet<Guid>();
+        bool hasFilter = !string.IsNullOrWhiteSpace(Filter);
+
+        foreach (var group in groups)
+        {
+            if (group.Kind != VmGroupKind.VirtualMachines) continue;
+            var members = group.VmIds
+                .Where(visibleById.ContainsKey)
+                .Select(id => visibleById[id])
+                .OrderByDescending(v => v.IsRunning)
+                .ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+            foreach (var member in members)
+                groupedIds.Add(member.Id);
+
+            if (hasFilter && members.Length == 0) continue;
+
+            bool collapsed = !hasFilter && collapsedGroupIds.Contains(group.Id);
+            if (existingGroups.TryGetValue(group.Id, out var groupEntry))
+            {
+                groupEntry.Name = group.Name;
+                groupEntry.IsCollapsed = collapsed;
+                groupEntry.MemberCount = members.Length;
+                groupEntry.ShowCount = collapsed;
+            }
+            else
+            {
+                groupEntry = new VmGroupSidebarEntry(group.Id, group.Name, collapsed, members.Length, showCount: collapsed);
+            }
+            desired.Add(groupEntry);
+
+            if (!collapsed)
+            {
+                foreach (var member in members)
+                {
+                    if (existingItems.TryGetValue(member.Id, out var itemEntry))
+                    {
+                        itemEntry.GroupId = group.Id;
+                    }
+                    else
+                    {
+                        itemEntry = new VmItemSidebarEntry(member, group.Id);
+                    }
+                    desired.Add(itemEntry);
+                }
+            }
+        }
+
+        foreach (var vm in visible)
+        {
+            if (!groupedIds.Contains(vm.Id))
+            {
+                if (existingItems.TryGetValue(vm.Id, out var itemEntry))
+                    itemEntry.GroupId = null;
+                else
+                    itemEntry = new VmItemSidebarEntry(vm, null);
+                desired.Add(itemEntry);
+            }
+        }
+
+        for (int index = 0; index < desired.Count; index++)
+        {
+            var entry = desired[index];
+            if (index < SidebarEntries.Count && ReferenceEquals(SidebarEntries[index], entry)) continue;
+            int currentIndex = SidebarEntries.IndexOf(entry);
+            if (currentIndex >= 0) SidebarEntries.Move(currentIndex, index);
+            else SidebarEntries.Insert(index, entry);
+        }
+        while (SidebarEntries.Count > desired.Count)
+            SidebarEntries.RemoveAt(SidebarEntries.Count - 1);
+    }
+
+    private static async Task<VmGroupSnapshot?> SafeReadGroupsAsync()
+    {
+        try { return await VmGroupService.ReadAsync().ConfigureAwait(false); }
+        catch { return null; }
+    }
+
+    public VmGroup? FindGroupForVm(Guid vmId) =>
+        groups.FirstOrDefault(g => g.Kind == VmGroupKind.VirtualMachines && g.VmIds.Contains(vmId));
+
+    public void ToggleGroupCollapsed(Guid groupId)
+    {
+        if (!collapsedGroupIds.Add(groupId))
+            collapsedGroupIds.Remove(groupId);
+        RebuildSidebarEntries(currentVisible);
+    }
+
+    public void ExpandAllGroups()
+    {
+        collapsedGroupIds.Clear();
+        RebuildSidebarEntries(currentVisible);
+    }
+
+    public void CollapseAllGroups()
+    {
+        foreach (var group in groups)
+            collapsedGroupIds.Add(group.Id);
+        RebuildSidebarEntries(currentVisible);
+    }
+
+    public async Task ReloadGroupsAsync()
+    {
+        var snapshot = await SafeReadGroupsAsync();
+        if (snapshot != null)
+        {
+            groups = snapshot.Groups;
+            ApplyFilter();
+            OnPropertyChanged(nameof(HasGroups));
+        }
+    }
+
+    public async Task<Guid> CreateGroupAsync(string name, Guid? initialVmId = null, Guid? initialVmSourceGroupId = null)
+    {
+        string finalName = string.IsNullOrWhiteSpace(name) ? L10n.Format("VmList_DefaultGroup", groups.Count + 1) : name.Trim();
+        var groupId = await VmGroupService.CreateAsync(finalName, VmGroupKind.VirtualMachines, null);
+        if (initialVmId is { } vmId)
+            await VmGroupService.MoveAsync((VmGroupMove[])[new VmGroupMove(vmId, IsGroup: false, initialVmSourceGroupId)], groupId);
+        collapsedGroupIds.Remove(groupId);
+        await ReloadGroupsAsync();
+        return groupId;
+    }
+
+    public async Task RenameGroupAsync(Guid groupId, string newName)
+    {
+        if (string.IsNullOrWhiteSpace(newName)) return;
+        await VmGroupService.RenameAsync(groupId, newName.Trim());
+        await ReloadGroupsAsync();
+    }
+
+    public async Task DeleteGroupAsync(Guid groupId)
+    {
+        await VmGroupService.DeleteAsync(groupId);
+        collapsedGroupIds.Remove(groupId);
+        await ReloadGroupsAsync();
+    }
+
+    public async Task MoveVmToGroupAsync(Guid vmId, Guid? sourceGroupId, Guid? targetGroupId)
+    {
+        if (sourceGroupId == targetGroupId) return;
+        await VmGroupService.MoveAsync((VmGroupMove[])[new VmGroupMove(vmId, IsGroup: false, sourceGroupId)], targetGroupId);
+        if (targetGroupId is { } target) collapsedGroupIds.Remove(target);
+        await ReloadGroupsAsync();
+    }
+
+    public async Task RenameVmAsync(Guid vmId, string newName)
+    {
+        if (string.IsNullOrWhiteSpace(newName)) return;
+        var res = await VmEditService.RenameVmAsync(vmId, newName.Trim());
+        if (!res.Success) throw new InvalidOperationException(CoreMessageResolver.ResolveError(res));
+        var item = all.FirstOrDefault(v => v.Id == vmId);
+        if (item != null) item.Name = newName.Trim();
+        ApplyFilter();
     }
 
     internal static string StateText(VmState state) => L10n.Get(state switch

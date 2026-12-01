@@ -50,6 +50,16 @@ public partial class App : Microsoft.UI.Xaml.Application
         Appearance = new AppAppearance(settings);
         NativeTheme.Sync(0, settings.Theme);
         window = new MainWindow();
+#if DEBUG
+        if (DebugUiSnapshot.TryParse(Environment.GetCommandLineArgs(), out var snapshotOptions))
+        {
+            window.PrepareDebugSnapshotViewport(snapshotOptions.Width, snapshotOptions.Height, snapshotOptions.Theme);
+            window.Activate();
+            _ = DebugUiSnapshot.RunAsync(window, snapshotOptions);
+            return;
+        }
+#endif
+        _ = WindowsInstallCoordinator.RecoverOnLaunchAsync();
         if (!login || settings.AutoStart != StartupMode.Silent || !window.TryHideToTray())
             window.Activate();
         if (Appearance.Settings.AutoCheckUpdate) window.CheckForStartupUpdate();
@@ -58,9 +68,6 @@ public partial class App : Microsoft.UI.Xaml.Application
     internal void Shutdown()
     {
         if (Interlocked.Exchange(ref shutdownRequested, 1) != 0) return;
-        try { ipcClient.Dispose(); } catch (Exception) { }
-        try { SharedBackgroundServices.ShutdownAsync().GetAwaiter().GetResult(); } catch (Exception) { }
-        try { Exit(); } catch (Exception) { }
         var watchdog = new Thread(() =>
         {
             Thread.Sleep(2500);
@@ -72,5 +79,9 @@ public partial class App : Microsoft.UI.Xaml.Application
             Name = "ExHyperV shutdown guard"
         };
         watchdog.Start();
+        WindowsInstallCoordinator.Shutdown();
+        try { ipcClient.Dispose(); } catch (Exception) { }
+        try { SharedBackgroundServices.ShutdownAsync().GetAwaiter().GetResult(); } catch (Exception) { }
+        try { Exit(); } catch (Exception) { }
     }
 }

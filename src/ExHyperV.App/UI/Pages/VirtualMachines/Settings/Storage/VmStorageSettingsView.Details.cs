@@ -83,10 +83,13 @@ public sealed partial class VmStorageSettingsView
             Render();
             scroll.ChangeView(null, 0, null, true);
         }
+        bool singleCardMode = Physical(d.Item) || IsDvd(d.Item);
         apply = Command(L10n.Get("Common_Apply"), () => _ = RunAsync(() => ApplyDetailsAsync(d)), accent: true, enabled: false);
-        pivot.Content = PivotHeader(this, ((string, string, bool, Action)[])[
-            ("\uE70F", L10n.Get("Common_Edit"), !d.PathsTab, () => Tab(false)), ("\uE8B7", L10n.Get("Dev_Path"), d.PathsTab, () => Tab(true))
-        ], ShowList, apply);
+        pivot.Content = singleCardMode
+            ? null
+            : PivotHeader(this, ((string, string, bool, Action)[])[
+                ("\uE90F", L10n.Get("Common_Edit"), !d.PathsTab, () => Tab(false)), ("\uE71B", L10n.Get("Dev_Path"), d.PathsTab, () => Tab(true))
+            ], ShowList, apply);
         var retry = Command(L10n.Get("Storage_Rescan"), () => _ = RunAsync(() => ReinspectAsync(d)));
         if (d.InspectionError != null) page.Children.Add(Banner(d.InspectionError, InfoBarSeverity.Warning, retry));
         var access = d.Access;
@@ -121,22 +124,28 @@ public sealed partial class VmStorageSettingsView
         };
 
         var rows = new List<UIElement>();
-        if (d.PathsTab)
+        if (Physical(d.Item))
         {
-            if (!Physical(d.Item)) rows.Add(MediaEditorRow(d, disabledReason));
             rows.Add(SlotCard(d.Slot, d.Item.DriveType, d.Item, CanWrite && access.CanEditSlot, () => UpdateApply(d)));
             page.Children.Add(GroupedCard([.. rows]));
-        }
-        else if (Physical(d.Item))
-        {
-            page.Children.Add(DeviceFacts(d.Item, showStaleWarning: false));
-            if (d.AccessKnown) page.Children.Add(Banner(access.CanEditSlot ? L10n.Get("Storage_MoveSlotHint") : L10n.Get("Storage_MoveSlotRestricted")));
+            var footer = Actions(Command(L10n.Get("Pcie_Back"), ShowList), apply);
+            footer.HorizontalAlignment = HorizontalAlignment.Right;
+            page.Children.Add(footer);
         }
         else if (IsDvd(d.Item))
         {
             rows.Add(MediaEditorRow(d, disabledReason));
             rows.Add(SlotCard(d.Slot, d.Item.DriveType, d.Item, CanWrite && access.CanEditSlot, () => UpdateApply(d)));
             if (d.Item.HasIsoMedia) AddDeleteRows(d, rows, disabledReason);
+            page.Children.Add(GroupedCard([.. rows]));
+            var footer = Actions(Command(L10n.Get("Pcie_Back"), ShowList), apply);
+            footer.HorizontalAlignment = HorizontalAlignment.Right;
+            page.Children.Add(footer);
+        }
+        else if (d.PathsTab)
+        {
+            rows.Add(MediaEditorRow(d, disabledReason));
+            rows.Add(SlotCard(d.Slot, d.Item.DriveType, d.Item, CanWrite && access.CanEditSlot, () => UpdateApply(d)));
             page.Children.Add(GroupedCard([.. rows]));
         }
         else

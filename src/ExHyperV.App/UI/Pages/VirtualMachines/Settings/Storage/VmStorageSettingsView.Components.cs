@@ -346,7 +346,7 @@ public sealed partial class VmStorageSettingsView
     {
         var others = original == null ? attachments : attachments.Where(d => d.DeviceToken != original.DeviceToken).ToArray();
         bool active = original == null && running;
-        var type = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var type = new SettingsSegmentedPill { HorizontalAlignment = HorizontalAlignment.Stretch };
         var number = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         var location = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         var automatic = new ToggleSwitch { IsOn = slot.Automatic, OnContent = "", OffContent = "", MinWidth = 0 };
@@ -356,16 +356,16 @@ public sealed partial class VmStorageSettingsView
         grid.ColumnDefinitions.Add(new());
         grid.ColumnDefinitions.Add(new());
         grid.ColumnDefinitions.Add(new());
-        FrameworkElement Col(string lbl, ComboBox combo)
+        FrameworkElement Col(string lbl, FrameworkElement control)
         {
-            AutomationProperties.SetName(combo, lbl);
+            AutomationProperties.SetName(control, lbl);
             return new StackPanel
             {
                 Spacing = 6,
-                Children = { new TextBlock { Text = lbl, FontSize = 12.5, Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush") }, combo }
+                Children = { new TextBlock { Text = lbl, FontSize = 12.5, Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush") }, control }
             };
         }
-        var c0 = Col(L10n.Get("Storage_ControllerType"), type);
+        var c0 = Col(L10n.Get("Storage_Controller"), type);
         var c1 = Col(L10n.Get("Storage_ControllerNumber"), number);
         var c2 = Col(L10n.Get("Storage_Location"), location);
         Grid.SetColumn(c1, 1);
@@ -375,8 +375,6 @@ public sealed partial class VmStorageSettingsView
         grid.Children.Add(c2);
 
         var fieldsStack = new StackPanel { Spacing = 8 };
-        if (original != null)
-            fieldsStack.Children.Add(new TextBlock { Text = L10n.Get("Storage_ControllerSlot"), FontSize = 14 });
         fieldsStack.Children.Add(grid);
         fieldsStack.Children.Add(notice);
         var fieldsRow = CardRow(fieldsStack);
@@ -387,6 +385,8 @@ public sealed partial class VmStorageSettingsView
             Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
             TextWrapping = TextWrapping.Wrap
         };
+        int[] currentNums = [];
+        int[] currentLocs = [];
         bool syncing = false;
         void Sync()
         {
@@ -400,12 +400,14 @@ public sealed partial class VmStorageSettingsView
                 slot.Number = plan?.Slot?.ControllerNumber ?? (nums.Contains(slot.Number) ? slot.Number : nums.FirstOrDefault());
                 var locations = VmStorageService.GetAvailableLocations(slot.Type, slot.Number, others);
                 slot.Location = plan?.Slot?.Location ?? (locations.Contains(slot.Location) ? slot.Location : locations.FirstOrDefault(-1));
-                type.ItemsSource = types.ToArray();
-                type.SelectedItem = slot.Type;
-                number.ItemsSource = nums.Select(n => n.ToString()).ToArray();
-                number.SelectedItem = slot.Number.ToString();
-                location.ItemsSource = locations.Select(n => n.ToString()).ToArray();
-                location.SelectedItem = slot.Location >= 0 ? slot.Location.ToString() : null;
+                currentNums = nums.ToArray();
+                currentLocs = locations.ToArray();
+                type.SetOptions(types.Select(t => new SettingOption(t, t)).ToArray());
+                type.SelectedValue = slot.Type;
+                number.ItemsSource = currentNums.Select(n => L10n.Format("Storage_ControllerNumItem", n)).ToArray();
+                number.SelectedIndex = Array.IndexOf(currentNums, slot.Number);
+                location.ItemsSource = currentLocs.Select(l => L10n.Format("Storage_LocationItem", l)).ToArray();
+                location.SelectedIndex = Array.IndexOf(currentLocs, slot.Location);
                 type.IsEnabled = number.IsEnabled = location.IsEnabled = editable && !slot.Automatic;
                 if (original == null) fieldsRow.Visibility = slot.Automatic ? Visibility.Collapsed : Visibility.Visible;
                 summary.Text = slot.Automatic && slot.Location >= 0
@@ -421,9 +423,9 @@ public sealed partial class VmStorageSettingsView
             finally { syncing = false; }
             changed();
         }
-        type.SelectionChanged += (_, _) => { if (!syncing && type.SelectedItem is string v) { slot.Type = v; Sync(); } };
-        number.SelectionChanged += (_, _) => { if (!syncing && int.TryParse(number.SelectedItem as string, out int v)) { slot.Number = v; Sync(); } };
-        location.SelectionChanged += (_, _) => { if (!syncing && int.TryParse(location.SelectedItem as string, out int v)) { slot.Location = v; Sync(); } };
+        type.SelectionChanged += v => { if (!syncing && v is string s) { slot.Type = s; Sync(); } };
+        number.SelectionChanged += (_, _) => { if (!syncing && number.SelectedIndex >= 0 && number.SelectedIndex < currentNums.Length) { slot.Number = currentNums[number.SelectedIndex]; Sync(); } };
+        location.SelectionChanged += (_, _) => { if (!syncing && location.SelectedIndex >= 0 && location.SelectedIndex < currentLocs.Length) { slot.Location = currentLocs[location.SelectedIndex]; Sync(); } };
         automatic.Toggled += (_, _) => { slot.Automatic = automatic.IsOn; Sync(); };
         Sync();
         if (original != null) return fieldsRow;

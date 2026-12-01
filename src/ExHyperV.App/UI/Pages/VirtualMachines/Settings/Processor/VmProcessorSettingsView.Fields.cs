@@ -45,8 +45,8 @@ public sealed partial class VmProcessorSettingsView
 
     private static SettingOption[] Options<T>(params (T Value, string Label)[] options) => options.Select(o => new SettingOption(o.Value!, o.Label)).ToArray();
 
-    private Grid Toggle(string title, string property, VmProcessorCapability capability, string? description = null)
-        => Add(title, property, capability, SettingEditorKind.Toggle, description: description);
+    private Grid Toggle(string title, string property, VmProcessorCapability capability, string? description = null, bool span2 = false)
+        => Add(title, property, capability, SettingEditorKind.Toggle, description: description, span2: span2);
 
     private Grid Text(string title, string property, VmProcessorCapability capability, string? description = null)
         => Add(title, property, capability, SettingEditorKind.Text, description: description);
@@ -122,7 +122,7 @@ public sealed partial class VmProcessorSettingsView
         return row;
     }
 
-    private Grid Add(string title, string property, VmProcessorCapability capability, SettingEditorKind kind, SettingOption[]? options = null, decimal scale = 1, string? description = null, EnergySliderKind? energyKind = null)
+    private Grid Add(string title, string property, VmProcessorCapability capability, SettingEditorKind kind, SettingOption[]? options = null, decimal scale = 1, string? description = null, EnergySliderKind? energyKind = null, bool span2 = false)
     {
         var field = new SettingFieldEditor(typeof(VmProcessorSettings).GetProperty(property)!, kind, options, scale, deferred: true, energyKind: energyKind);
         field.HideApplyButton();
@@ -143,13 +143,14 @@ public sealed partial class VmProcessorSettingsView
         {
             row = FieldRow(title, help, field, SettingEditorKind.Toggle);
             field.HorizontalAlignment = HorizontalAlignment.Right;
-            field.Width = (options?.Length ?? 0) >= 4 ? 420 : 320;
+            field.Width = (options?.Length ?? 0) >= 4 ? 388 : 310;
             SettingsFieldPanel.SetSpan2(row, true);
             StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
         }
         else if (kind == SettingEditorKind.Toggle)
         {
             row = FieldRow(title, help, field, SettingEditorKind.Toggle);
+            if (span2) SettingsFieldPanel.SetSpan2(row, true);
             StyleCardBorder(row, minHeight: 68, padding: new Thickness(17, 14, 17, 14));
         }
         else if (field.Property.PropertyType == typeof(string))

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
@@ -196,16 +197,6 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
                 VerticalAlignment = VerticalAlignment.Center
             };
             ToolTipService.SetToolTip(title, DisplayName(item));
-            var heading = new Grid { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
-            heading.ColumnDefinitions.Add(new());
-            heading.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-            var badge = Badge(this, TypeLabel(item));
-            badge.Height = 20;
-            badge.Padding = new(7, 0, 7, 0);
-            ((TextBlock)badge.Child).VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(badge, 1);
-            heading.Children.Add(title);
-            heading.Children.Add(badge);
             string sizes = item.VirtualCapacityGiB is double cap ? $"{Size(item.DiskSizeGiB)} / {Size(cap)}"
                 : item.DiskType == "Empty" ? L10n.Get("Storage_Unmounted") : Size(item.DiskSizeGiB);
             string status = item.IsPassthroughStale ? L10n.Get("Storage_StalePassthrough") : item.MetadataState switch
@@ -226,7 +217,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
                     Foreground = ThemeHelper.ThemeBrush(this, "SystemFillColorCautionBrush")
                 });
             }
-            var identity = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { heading, subtitle } };
+            var identity = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { title, subtitle } };
 
             var gear = IconButton(this, "\uF6AA", L10n.Get("Storage_DeviceSettingsTools"), () => _ = UiEvent.RunAsync(() => OpenDetailsAsync(item), message => ShowError(message)), useFluentFont: true);
             var media = item.HasIsoMedia
@@ -377,13 +368,6 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         : Physical(d) ? L10n.Get("Storage_Passthrough") : d.VhdType switch { "Dynamic" => L10n.Get("Dev_VhdDynamic"), "Fixed" => L10n.Get("Dev_VhdFixed"), "Differencing" => L10n.Get("Storage_Differencing"), _ => L10n.Get("Dev_VirtualHardDisk") };
     private static string Size(double? gib) => gib is > 0 ? gib < 1 ? $"{gib * 1024:N1} MiB" : $"{gib:N1} GiB" : L10n.Get("Storage_UnknownCapacity");
 
-    private static async Task RevealAsync(string path)
-    {
-        var file = await StorageFile.GetFileFromPathAsync(path);
-        var folder = await file.GetParentAsync();
-        var options = new FolderLauncherOptions();
-        options.ItemsToSelect.Add(file);
-        if (folder == null || !await Launcher.LaunchFolderAsync(folder, options))
-            throw new IOException(L10n.Get("Storage_OpenFolderFailed"));
-    }
+    private static Task RevealAsync(string path)
+        => FileShell.RevealInExplorerAsync(path, L10n.Get("Storage_OpenFolderFailed"));
 }

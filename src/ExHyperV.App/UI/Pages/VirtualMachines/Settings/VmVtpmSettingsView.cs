@@ -41,7 +41,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
     protected override async Task LoadAsync()
     {
         var context = await ReadContextAsync();
-        var result = context.Generation == 2 ? await VmSecurityService.GetVtpmStateAsync(VmId) : null;
+        var result = context.Generation == 2 ? await VmSecurityService.GetVtpmStateAsync(VmId).WaitAsync(CancellationToken) : null;
         if (result is { HasData: false }) throw new InvalidOperationException(result.Error);
         if (IsStopped) return;
         generation = context.Generation;
@@ -202,17 +202,23 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         if (generation != 2) return;
         if (!Offline)
         {
-            panel.Children.Add(Notice(L10n.Get("Vtpm_RunningLocked"), L10n.Get("Vtpm_OfflineToggle")));
+            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_OfflineToggle"), InfoBarSeverity.Warning));
         }
         else if (MissingKey)
         {
-            var bar = Notice(L10n.Get("Vtpm_HostCannotUnlock"), L10n.Get("Vtpm_RebindHint"));
-            bar.ActionButton = Command(L10n.Get("Vtpm_RebindHost"), ReissueAsync);
+            var bar = InlineBanner(this, L10n.Get("Vtpm_RebindHint"), InfoBarSeverity.Warning);
+            if (bar.Child is Grid g)
+            {
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var btn = Command(L10n.Get("Vtpm_RebindHost"), ReissueAsync);
+                Grid.SetColumn(btn, 2);
+                g.Children.Add(btn);
+            }
             panel.Children.Add(bar);
         }
         else if (info?.Shielded == true)
         {
-            panel.Children.Add(Notice(L10n.Get("Vtpm_ShieldingLocksTpm"), L10n.Get("Vtpm_DisableShieldingHint")));
+            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_DisableShieldingHint"), InfoBarSeverity.Warning));
         }
     }
 
@@ -304,7 +310,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             disabledTooltip: L10n.Get("Vtpm_OnlyGen2")));
 
         if (generation == 2 && !Offline)
-            panel.Children.Add(Notice(L10n.Get("Vtpm_RunningPolicyLocked"), L10n.Get("Vtpm_OfflinePolicy")));
+            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_OfflinePolicy"), InfoBarSeverity.Warning));
     }
 
     private Border BuildAuthorizedHostStrip(string hostName, string badgeText, string rightDetail, Button? actionButton)
@@ -343,50 +349,8 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         };
     }
 
-    private async Task RevealStateFileAsync(string path)
-    {
-        string fullPath = System.IO.Path.GetFullPath(path);
-        if (!fullPath.Contains('"') && System.IO.File.Exists(fullPath))
-        {
-            try
-            {
-                // RunAsAdministrator 或 VM 运行中锁定 .vmgs 时，explorer.exe /select 比 WinRT StorageFile 更稳定地定位并选中文件。
-                using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"/select,\"{fullPath}\"",
-                    UseShellExecute = true
-                });
-                return;
-            }
-            catch
-            {
-                // 回退到 WinRT 文件夹定位。
-            }
-
-            try
-            {
-                var file = await StorageFile.GetFileFromPathAsync(fullPath);
-                var folder = await file.GetParentAsync();
-                if (folder != null)
-                {
-                    var options = new FolderLauncherOptions();
-                    options.ItemsToSelect.Add(file);
-                    if (await Launcher.LaunchFolderAsync(folder, options)) return;
-                }
-            }
-            catch
-            {
-                // 回退到直接打开所在目录。
-            }
-        }
-
-        string? dir = System.IO.Path.GetDirectoryName(fullPath);
-        if (string.IsNullOrWhiteSpace(dir)) throw new InvalidOperationException(L10n.Get("Vtpm_OpenFolderFailed"));
-        var fallback = await StorageFolder.GetFolderFromPathAsync(dir);
-        if (!await Launcher.LaunchFolderAsync(fallback))
-            throw new InvalidOperationException(L10n.Get("Vtpm_OpenFolderFailed"));
-    }
+    private static Task RevealStateFileAsync(string path)
+        => FileShell.RevealInExplorerAsync(path, L10n.Get("Vtpm_OpenFolderFailed"));
 
     private async Task ExportAsync()
     {
@@ -468,15 +432,15 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
 
         if (generation != 2)
         {
-            panel.Children.Add(Notice(L10n.Get("Vtpm_PolicyLocked"), L10n.Get("Vtpm_PolicyRequiresGen2"), InfoBarSeverity.Informational));
+            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_PolicyRequiresGen2"), InfoBarSeverity.Informational));
         }
         else if (!Offline)
         {
-            panel.Children.Add(Notice(L10n.Get("Vtpm_RunningPolicyLocked"), L10n.Get("Vtpm_OfflinePolicy")));
+            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_OfflinePolicy"), InfoBarSeverity.Warning));
         }
         else if (info?.Shielded == true)
         {
-            panel.Children.Add(Notice(L10n.Get("Vtpm_ShieldedPolicyLocked"), L10n.Get("Vtpm_PolicyUnlockHelp")));
+            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_PolicyUnlockHelp"), InfoBarSeverity.Warning));
         }
     }
 

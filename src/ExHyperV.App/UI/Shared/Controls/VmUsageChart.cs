@@ -1,5 +1,6 @@
 
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml;
@@ -9,13 +10,14 @@ namespace ExHyperV.App.UI.Shared.Controls;
 
 public enum VmUsageChartKind { Processor, Memory, Gpu, Transfer }
 
-// The three appearances follow the corresponding graphs in the WPF dashboard.
+// The appearances follow the Windows 11 Task Manager performance graphs.
 public sealed partial class VmUsageChart : Grid
 {
     internal const double ProcessorHeight = 84;
-    private const int HistoryLength = 60;
+    private const int HistoryLength = UsageChartGeometry.HistoryLength;
     private readonly Queue<double> samples = new();
     private readonly VmUsageChartKind kind;
+    private readonly string captionText;
     private readonly Grid content = new();
     private readonly RectangleGeometry contentClip = new();
     private readonly Canvas gridLines = new();
@@ -25,18 +27,28 @@ public sealed partial class VmUsageChart : Grid
     private readonly Polygon fillShape;
     private readonly Polyline strokeShape;
     private readonly SolidColorBrush frameBgBrush = Brush(0x08, 255, 255, 255);
-    private readonly SolidColorBrush frameBorderBrush = Brush(0x26, 0x88, 0x88, 0x88);
-    private readonly SolidColorBrush gridBrush = Brush(0x14, 255, 255, 255);
+    private readonly SolidColorBrush frameBorderBrush = Brush(0xFF, 0x3D, 0x3D, 0x3D);
+    private readonly SolidColorBrush gridBrush = Brush(0x15, 255, 255, 255);
     private readonly SolidColorBrush customFillBrush = new();
     private readonly SolidColorBrush customStrokeBrush = new();
+    private bool hasCustomSurface;
     private bool? lastDarkTheme;
     private double gridWidth = -1, gridHeight = -1;
     private Windows.UI.Color? accentColorOverride;
     private readonly Border frame;
-    private readonly TextBlock value = new() { FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock value = new()
+    {
+        FontSize = 18,
+        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        Opacity = .88,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        IsHitTestVisible = false
+    };
     public VmUsageChart(string caption, VmUsageChartKind kind = VmUsageChartKind.Processor, double? chartHeight = null)
     {
         this.kind = kind;
+        this.captionText = caption;
         Height = chartHeight ?? kind switch
         {
             VmUsageChartKind.Processor or VmUsageChartKind.Memory => ProcessorHeight,
@@ -54,7 +66,7 @@ public sealed partial class VmUsageChart : Grid
         strokeShape = new Polyline
         {
             Points = strokePoints,
-            StrokeThickness = memory ? 1.5 : 1.2,
+            StrokeThickness = memory ? 1.4 : 1.15,
             StrokeLineJoin = PenLineJoin.Round,
             Visibility = Visibility.Collapsed
         };
@@ -75,17 +87,25 @@ public sealed partial class VmUsageChart : Grid
         {
             Text = caption,
             FontSize = 10,
-            Opacity = .7,
-            Margin = new Thickness(5, 3, 0, 0),
+            Opacity = .72,
+            Margin = new Thickness(6, 3, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top
         });
+        Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
         content.Children.Add(value);
         ShowCenterValue = true;
         content.SizeChanged += (_, _) => Draw();
         ActualThemeChanged += (_, _) => Draw();
     }
     public bool ShowCenterValue { get => value.Visibility == Visibility.Visible; set => this.value.Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
+    internal void SetSurface(Brush background, Brush stroke)
+    {
+        hasCustomSurface = true;
+        frame.Background = background;
+        frame.BorderBrush = stroke;
+    }
+
     public void SetAccentColor(Windows.UI.Color? color)
     {
         if (accentColorOverride == color) return;
@@ -98,26 +118,49 @@ public sealed partial class VmUsageChart : Grid
         samples.Enqueue(kind == VmUsageChartKind.Transfer ? Math.Max(0, percent) : Math.Clamp(percent, 0, 100));
         while (samples.Count > HistoryLength) samples.Dequeue();
         value.Text = label;
-        value.FontSize = 18; value.Opacity = 1;
+        ToolTipService.SetToolTip(this, string.IsNullOrEmpty(captionText) ? label : $"{captionText}: {label}");
         Draw();
     }
-    public void SetInactive() { samples.Clear(); value.Text = ""; Draw(); }
-    public void Clear() { samples.Clear(); value.Text = ""; Draw(); }
+    private TransferTrace? transferTrace;
+    internal void SetTransferHistory(IReadOnlyList<double?> points, double ceiling, string label)
+    {
+        (transferTrace ??= new(plot)).Set(points, ceiling);
+        value.Text = label;
+        ToolTipService.SetToolTip(this, string.IsNullOrEmpty(captionText) ? label : $"{captionText}: {label}");
+        Draw();
+    }
+    public void SetInactive() { samples.Clear(); value.Text = ""; ToolTipService.SetToolTip(this, null); Draw(); }
+    public void Clear() { samples.Clear(); value.Text = ""; ToolTipService.SetToolTip(this, null); Draw(); }
+    internal void RestoreFrom(VmUsageChart previous)
+    {
+        samples.Clear();
+        int skip = Math.Max(0, previous.samples.Count - HistoryLength);
+        foreach (double sample in previous.samples.Skip(skip)) samples.Enqueue(sample);
+        value.Text = previous.value.Text;
+        ToolTipService.SetToolTip(this, string.IsNullOrWhiteSpace(value.Text) ? null : (string.IsNullOrEmpty(captionText) ? value.Text : $"{captionText}: {value.Text}"));
+        Draw();
+    }
     private static SolidColorBrush Brush(byte alpha, byte red, byte green, byte blue)
         => new(Windows.UI.Color.FromArgb(alpha, red, green, blue));
+    private Windows.UI.Color? ResolveStrokeColor()
+    {
+        if (accentColorOverride is { } custom) return custom;
+        if (Application.Current.Resources.TryGetValue("VmAccentBrush", out var resource) && resource is SolidColorBrush solid)
+            return solid.Color;
+        return null;
+    }
     private void Draw()
     {
         bool dark = ActualTheme != ElementTheme.Light;
+        var resolvedStroke = ResolveStrokeColor();
         if (lastDarkTheme != dark)
         {
             lastDarkTheme = dark;
-            frameBgBrush.Color = dark
-                ? Windows.UI.Color.FromArgb(0x08, 255, 255, 255)
-                : Windows.UI.Color.FromArgb(0x06, 0, 0, 0);
-            gridBrush.Color = dark
-                ? Windows.UI.Color.FromArgb(0x14, 255, 255, 255)
-                : Windows.UI.Color.FromArgb(0x10, 0, 0, 0);
+            frameBgBrush.Color = UsageChartGeometry.ComputeSurfaceColor(dark);
+            gridBrush.Color = UsageChartGeometry.ComputeGridColor(dark);
         }
+        if (!hasCustomSurface)
+            frameBorderBrush.Color = UsageChartGeometry.ComputeBorderColor(dark, resolvedStroke);
 
         double width = content.ActualWidth, height = content.ActualHeight;
         if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0) return;
@@ -126,11 +169,14 @@ public sealed partial class VmUsageChart : Grid
             gridWidth = width; gridHeight = height;
             // Rebuild the fixed grid only on resize, not on every performance sample.
             contentClip.Rect = new Rect(0, 0, width, height);
-            gridLines.Children.Clear();
-            for (double x = 0; x < width; x += 10)
-                gridLines.Children.Add(new Line { X1 = x, X2 = x, Y2 = height, Stroke = gridBrush, StrokeThickness = .5 });
-            for (double y = 0; y < height; y += 10)
-                gridLines.Children.Add(new Line { Y1 = y, Y2 = y, X2 = width, Stroke = gridBrush, StrokeThickness = .5 });
+            UsageChartGeometry.RebuildGrid(gridLines, width, height, gridBrush);
+        }
+
+        if (transferTrace != null)
+        {
+            customStrokeBrush.Color = resolvedStroke ?? default;
+            transferTrace.Draw(width, height, resolvedStroke.HasValue ? customStrokeBrush : (Brush)Application.Current.Resources["VmAccentBrush"]);
+            return;
         }
 
         if (samples.Count == 0)
@@ -143,36 +189,20 @@ public sealed partial class VmUsageChart : Grid
         }
 
         bool memory = kind == VmUsageChartKind.Memory;
-        double plotWidth = width, plotHeight = height;
-        int count = samples.Count;
-        int offset = HistoryLength - count;
-        double ceiling = 100;
-        if (kind == VmUsageChartKind.Transfer)
-        {
-            double maxSample = 0;
-            foreach (double sample in samples)
-                if (sample > maxSample) maxSample = sample;
-            ceiling = Math.Max(1024, maxSample * 1.2);
-        }
+        UsageChartGeometry.PopulateSeries(
+            samples,
+            HistoryLength,
+            kind == VmUsageChartKind.Transfer,
+            width,
+            height,
+            fillPoints,
+            strokePoints);
 
-        fillPoints.Clear();
-        strokePoints.Clear();
-        fillPoints.Add(new Point(offset * plotWidth / (HistoryLength - 1), plotHeight));
-        int index = 0;
-        foreach (double sample in samples)
+        if (resolvedStroke is { } strokeClr)
         {
-            var pt = new Point((offset + index) * plotWidth / (HistoryLength - 1), plotHeight * (1 - sample / ceiling));
-            fillPoints.Add(pt);
-            strokePoints.Add(pt);
-            index++;
-        }
-        fillPoints.Add(new Point(plotWidth, plotHeight));
-
-        if (accentColorOverride is { } custom)
-        {
-            var fillClr = Windows.UI.Color.FromArgb(memory ? (byte)0x38 : (byte)0x40, custom.R, custom.G, custom.B);
+            var fillClr = UsageChartGeometry.ComputeFillColor(strokeClr, memory);
             if (customFillBrush.Color != fillClr) customFillBrush.Color = fillClr;
-            if (customStrokeBrush.Color != custom) customStrokeBrush.Color = custom;
+            if (customStrokeBrush.Color != strokeClr) customStrokeBrush.Color = strokeClr;
             if (!ReferenceEquals(fillShape.Fill, customFillBrush)) fillShape.Fill = customFillBrush;
             if (!ReferenceEquals(strokeShape.Stroke, customStrokeBrush)) strokeShape.Stroke = customStrokeBrush;
         }

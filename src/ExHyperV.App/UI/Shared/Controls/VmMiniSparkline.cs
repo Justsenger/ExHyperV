@@ -11,7 +11,7 @@ namespace ExHyperV.App.UI.Shared.Controls;
 /// <summary>任务管理器风格概览左侧栏的 52×46 迷你趋势缩略图。</summary>
 internal sealed partial class VmMiniSparkline : Grid
 {
-    private const int HistoryLength = 60;
+    private const int HistoryLength = UsageChartGeometry.HistoryLength;
     private const double BoxWidth = 52;
     private const double BoxHeight = 46;
     private readonly bool transfer;
@@ -30,8 +30,9 @@ internal sealed partial class VmMiniSparkline : Grid
     private double lastClipW = -1, lastClipH = -1;
     private bool inactive;
     private Color lineColor = Color.FromArgb(255, 0x38, 0x98, 0xEC);
-    private Color fillColor = Color.FromArgb(0x45, 0x38, 0x98, 0xEC);
-    private Color guideColor = Color.FromArgb(0x55, 0x88, 0x88, 0x88);
+    private Color fillColor = Color.FromArgb(0x2E, 0x38, 0x98, 0xEC);
+
+    internal bool IsInactive => inactive;
 
     public VmMiniSparkline(bool transfer = false)
     {
@@ -50,7 +51,7 @@ internal sealed partial class VmMiniSparkline : Grid
         {
             Points = strokePoints,
             Stroke = strokeBrush,
-            StrokeThickness = 1.2,
+            StrokeThickness = 1.1,
             StrokeLineJoin = PenLineJoin.Round,
             Visibility = Visibility.Collapsed
         };
@@ -59,7 +60,7 @@ internal sealed partial class VmMiniSparkline : Grid
         plot.Children.Add(strokeShape);
         frame = new Border
         {
-            CornerRadius = new CornerRadius(3),
+            CornerRadius = new CornerRadius(2),
             BorderThickness = new Thickness(1),
             Background = bgBrush,
             BorderBrush = borderBrush,
@@ -78,6 +79,23 @@ internal sealed partial class VmMiniSparkline : Grid
         Draw();
     }
 
+    private TransferTrace? transferTrace;
+    internal void SetTransferHistory(IReadOnlyList<double?> points, double ceiling)
+    {
+        (transferTrace ??= new(plot)).Set(points, ceiling);
+        Draw();
+    }
+
+    internal void RestoreFrom(VmMiniSparkline previous)
+    {
+        inactive = previous.inactive;
+        samples.Clear();
+        int skip = Math.Max(0, previous.samples.Count - HistoryLength);
+        foreach (double sample in previous.samples.Skip(skip))
+            samples.Enqueue(sample);
+        Draw();
+    }
+
     public void SetInactive()
     {
         inactive = true;
@@ -92,17 +110,16 @@ internal sealed partial class VmMiniSparkline : Grid
         Draw();
     }
 
-    public void SetPalette(Color background, Color border, Color stroke, Color fill, Color guide)
+    public void SetPalette(Color background, Color border, Color stroke, Color fill)
     {
         if (bgBrush.Color == background && borderBrush.Color == border &&
-            lineColor == stroke && fillColor == fill && guideColor == guide)
+            lineColor == stroke && fillColor == fill)
             return;
 
         bgBrush.Color = background;
         borderBrush.Color = border;
         lineColor = stroke;
         fillColor = fill;
-        guideColor = guide;
         fillBrush.Color = fill;
         strokeBrush.Color = stroke;
     }
@@ -118,6 +135,11 @@ internal sealed partial class VmMiniSparkline : Grid
             plotClip.Rect = new Rect(0, 0, width, height);
         }
 
+        if (transferTrace != null)
+        {
+            transferTrace.Draw(width, height, strokeBrush);
+            return;
+        }
         int count = samples.Count;
         if (inactive || count == 0)
         {
@@ -128,30 +150,7 @@ internal sealed partial class VmMiniSparkline : Grid
             return;
         }
 
-        int offset = HistoryLength - count;
-        double ceiling = 100;
-        if (transfer)
-        {
-            double maxSample = 0;
-            foreach (double sample in samples)
-                if (sample > maxSample) maxSample = sample;
-            ceiling = Math.Max(1024, maxSample * 1.2);
-        }
-
-        fillPoints.Clear();
-        strokePoints.Clear();
-        fillPoints.Add(new Point(offset * width / (HistoryLength - 1), height));
-        int index = 0;
-        foreach (double sample in samples)
-        {
-            double x = (offset + index) * width / (HistoryLength - 1);
-            double y = height * (1 - sample / ceiling);
-            var pt = new Point(x, Math.Clamp(y, 1, height - 1));
-            fillPoints.Add(pt);
-            strokePoints.Add(pt);
-            index++;
-        }
-        fillPoints.Add(new Point(width, height));
+        UsageChartGeometry.PopulateSeries(samples, HistoryLength, transfer, width, height, fillPoints, strokePoints);
 
         fillShape.Visibility = Visibility.Visible;
         strokeShape.Visibility = Visibility.Visible;

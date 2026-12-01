@@ -157,7 +157,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
         var contextTask = ReadContextAsync();
         var settingsTask = VmSecurityService.GetSecuritySettingsAsync(VmId);
         var templatesTask = VmSecurityService.GetSecureBootTemplatesAsync();
-        await Task.WhenAll(contextTask, settingsTask, templatesTask);
+        await Task.WhenAll(contextTask, settingsTask, templatesTask).WaitAsync(CancellationToken);
         var context = await contextTask;
         var settings = await settingsTask;
         var availableTemplates = await templatesTask;
@@ -230,7 +230,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
                             ? L10n.Get("Security_NoTemplates")
                             : null;
             sbHeaderLabel.Opacity = sbEditable ? 1.0 : 0.55;
-            sbHeaderInfo.SetDescription(SecureBootDesc, sbDisabledReason);
+            sbHeaderInfo.SetDescription(SecureBootDesc, sbDisabledReason, isHardUnsupported: context.Generation != 2);
 
             encryption.IsOn = context.Generation == 2 && info.EncryptEnabled;
             shielding.IsOn = context.Generation == 2 && info.Shielded;
@@ -243,7 +243,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
                     ? L10n.Get("Security_ShieldedOn")
                     : encCond.CanModify ? null : encCond.Reason;
             ApplyCardState(encLabel, encInfo, encryption, EncryptionDesc,
-                available: true, editable: encCond.CanModify, null, encDisabledReason);
+                available: context.Generation == 2, editable: encCond.CanModify, encDisabledReason, encDisabledReason);
 
             var shieldCond = VmSecurityService.GetModificationCondition(
                 context.Generation, context.State, info, VmSecurityService.Setting.Shielding);
@@ -251,7 +251,7 @@ public sealed partial class VmSecuritySettingsView : VmSettingsView
                 ? L10n.Get("Security_ShieldingGeneration")
                 : shieldCond.CanModify ? null : shieldCond.Reason;
             ApplyCardState(shieldLabel, shieldInfo, shielding, ShieldingDesc,
-                available: true, editable: shieldCond.CanModify, null, shieldDisabledReason);
+                available: context.Generation == 2, editable: shieldCond.CanModify, shieldDisabledReason, shieldDisabledReason);
 
             if (!availableTemplates.HasData) ShowError(availableTemplates.Error);
         }

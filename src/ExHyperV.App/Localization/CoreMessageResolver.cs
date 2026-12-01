@@ -14,17 +14,38 @@ internal static class CoreMessageResolver
             ConditionReasonCode.PoweredOffRequired => L10n.Get("Cond_PoweredOff"),
             ConditionReasonCode.DynamicMemoryRunningStartupLocked => L10n.Get("Cond_DynRamStartup"),
             ConditionReasonCode.HostSettingMissing => L10n.Get("Cond_HostSettingMissing"),
+            ConditionReasonCode.HostOsVersionTooLow => condition.ReasonArgs.Count >= 2
+                ? L10n.Format("Cond_HostOsVersionTooLow", condition.ReasonArgs[1], condition.ReasonArgs[0])
+                : L10n.Get("Cond_HostSettingMissing"),
+            ConditionReasonCode.VmConfigVersionTooLow => condition.ReasonArgs.Count >= 2
+                ? L10n.Format("Cond_VmConfigVersionTooLowWithCurrent", condition.ReasonArgs[0], condition.ReasonArgs[1])
+                : condition.ReasonArgs.Count >= 1
+                    ? L10n.Format("Cond_VmConfigVersionTooLow", condition.ReasonArgs[0])
+                    : L10n.Get("Cond_UnsupportedVmVersion"),
             ConditionReasonCode.UnsupportedVmVersion => L10n.Get("Cond_UnsupportedVmVersion"),
+            ConditionReasonCode.RequiresGeneration2 => L10n.Get("Cond_RequiresGen2"),
+            ConditionReasonCode.RequiresGeneration1 => L10n.Get("Cond_RequiresGen1"),
             ConditionReasonCode.RequiresX64 => L10n.Get("Cond_RequiresX64"),
             ConditionReasonCode.RequiresArm64 => L10n.Get("Cond_RequiresArm64"),
             ConditionReasonCode.RequiresIntel => L10n.Get("Cond_RequiresIntel"),
             ConditionReasonCode.RequiresHardwareIsolation => L10n.Get("Cond_RequiresHardwareIsolation"),
+            ConditionReasonCode.NestedVirtualizationUnsupportedOnArm64 => L10n.Get("Cond_NestedVirtUnsupportedOnArm64"),
             ConditionReasonCode.RequiresPerfmonPmu => L10n.Get("Cond_RequiresPerfmonPmu"),
+            ConditionReasonCode.RequiresPerfmonPmuAndPoweredOff => CombineActionReasons(L10n.Get("Cond_PoweredOff"), L10n.Get("Cond_RequiresPerfmonPmu")),
             ConditionReasonCode.UnknownSetting => L10n.Get("Cond_UnknownSetting"),
             _ => string.IsNullOrWhiteSpace(condition.Reason)
                 ? L10n.Get("Cond_UnsupportedVmVersion")
                 : condition.Reason
         };
+    }
+
+    internal static string CombineActionReasons(string first, string second)
+    {
+        if (string.IsNullOrWhiteSpace(first)) return second;
+        if (string.IsNullOrWhiteSpace(second)) return first;
+        if (first.StartsWith("需要先", StringComparison.Ordinal) && second.StartsWith("需要先", StringComparison.Ordinal))
+            return $"{first}并{second[3..]}";
+        return L10n.Format("Cond_CombinedTwoReasons", first, second);
     }
 
     internal static string ResolveError(ApiResponse response)
@@ -158,8 +179,10 @@ internal static class CoreMessageResolver
                 availableMiB, totalMiB);
         }
 
-        return args.Count > 0 && !string.IsNullOrWhiteSpace(args[0])
-            ? L10n.Format("Err_InsufficientMemoryWithSize", args[0])
+        return args.Count > 0
+            && long.TryParse(args[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long configuredMiB)
+            && configuredMiB > 0
+            ? L10n.Format("Err_InsufficientMemoryWithSize", configuredMiB)
             : L10n.Get("Err_InsufficientMemory");
     }
 

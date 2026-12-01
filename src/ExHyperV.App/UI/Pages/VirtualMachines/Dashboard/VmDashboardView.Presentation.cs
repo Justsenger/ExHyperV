@@ -44,6 +44,7 @@ public sealed partial class VmDashboardView
     {
         foreach (var pair in themedBrushes) pair.Value.Color = ThemeColor(pair.Key);
         lastPowerAppearance = null;
+        RefreshMonitorFrameBrush();
         if (state != null) UpdatePowerAppearance();
     }
 
@@ -122,6 +123,20 @@ public sealed partial class VmDashboardView
         UpdateGpuVisibility();
         if (gpuEntries.Count != 1) return;
 
+        ulong? nextDedicated = row.Get(VmGpuPerformanceFields.DedicatedMemoryUsedBytes) is { HasValue: true } ded ? ded.Value : gpuDedicatedUsedBytes;
+        ulong? nextShared = row.Get(VmGpuPerformanceFields.SharedMemoryUsedBytes) is { HasValue: true } shared ? shared.Value : gpuSharedUsedBytes;
+        ulong? nextLocal = row.Get(VmGpuPerformanceFields.LocalMemoryUsedBytes) is { HasValue: true } local ? local.Value : gpuLocalUsedBytes;
+        ulong? nextCommitted = row.Get(VmGpuPerformanceFields.CommittedMemoryBytes) is { HasValue: true } committed ? committed.Value : gpuCommittedBytes;
+        bool memoryChanged = nextDedicated != gpuDedicatedUsedBytes
+            || nextShared != gpuSharedUsedBytes
+            || nextLocal != gpuLocalUsedBytes
+            || nextCommitted != gpuCommittedBytes;
+        gpuDedicatedUsedBytes = nextDedicated;
+        gpuSharedUsedBytes = nextShared;
+        gpuLocalUsedBytes = nextLocal;
+        gpuCommittedBytes = nextCommitted;
+        if (memoryChanged) RefreshSelectedGpuKvCard();
+
         VmQueryField<double>[] fields =
         [
             VmGpuPerformanceFields.Gpu3d,
@@ -195,7 +210,8 @@ public sealed partial class VmDashboardView
         PowerButton.IsEnabled = actionable && !pending;
         PowerMenu.Background = PowerButton.Background;
         PowerMenu.Foreground = PowerButton.Foreground;
-        PowerMenu.BorderThickness = new Thickness(0);
+        PowerMenu.BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x26, 0, 0, 0));
+        PowerMenu.BorderThickness = state == VmState.Running ? new Thickness(1, 0, 0, 0) : new Thickness(0);
         PowerMenu.Visibility = state == VmState.Running ? Visibility.Visible : Visibility.Collapsed;
         PowerMenu.IsEnabled = state == VmState.Running && !turnOffPending;
         PowerMenuRestart.IsEnabled = CanRunPower(VmPowerAction.Restart);
@@ -212,9 +228,7 @@ public sealed partial class VmDashboardView
         await PowerWork;
     }, message => ShowError(message));
 
-    private Flyout? osPickerFlyout;
-    private TextBox? osPickerSearch;
-    private Grid? osPickerGrid;
+    private OsPickerFlyout? osPickerFlyout;
 
     private void OnOpenOsPicker(object sender, RoutedEventArgs e) => OpenOsPicker();
 
@@ -223,145 +237,26 @@ public sealed partial class VmDashboardView
     private void OpenOsPicker()
     {
         if (current == null) return;
-        EnsureOsPickerFlyout();
-        if (osPickerSearch != null) osPickerSearch.Text = "";
-        RebuildOsPickerGrid("");
-        osPickerFlyout!.ShowAt(OsBadgeButton);
-        osPickerSearch?.Focus(FocusState.Programmatic);
+        osPickerFlyout ??= new OsPickerFlyout(Brush, () => OsText.Text, name => _ = PersistPickedOperatingSystemAsync(name));
+        osPickerFlyout.ShowAt(OsBadgeButton);
     }
 
-    private void EnsureOsPickerFlyout()
+    private async Task PersistPickedOperatingSystemAsync(string osName)
     {
-        if (osPickerFlyout != null) return;
-
-        osPickerSearch = new TextBox
+        if (current == null) return;
+        try
         {
-            PlaceholderText = L10n.Get("Dash_SearchOsPlaceholder"),
-            Height = 32,
-            FontSize = 12.5
-        };
-        osPickerSearch.TextChanged += (_, _) => RebuildOsPickerGrid(osPickerSearch.Text);
-
-        osPickerGrid = new Grid
-        {
-            ColumnSpacing = 6,
-            RowSpacing = 6
-        };
-        for (int i = 0; i < 4; i++)
-            osPickerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var scroll = new ScrollViewer
-        {
-            MaxHeight = 320,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = osPickerGrid
-        };
-
-        var root = new StackPanel { Spacing = 10, Width = 420 };
-        root.Children.Add(osPickerSearch);
-        root.Children.Add(scroll);
-
-        var presenterStyle = new Style(typeof(FlyoutPresenter));
-        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12)));
-        presenterStyle.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 460.0));
-
-        osPickerFlyout = new Flyout
-        {
-            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
-            FlyoutPresenterStyle = presenterStyle,
-            Content = root
-        };
-    }
-
-    private void RebuildOsPickerGrid(string query)
-    {
-        if (osPickerGrid == null) return;
-        osPickerGrid.Children.Clear();
-        osPickerGrid.RowDefinitions.Clear();
-
-        string filter = query.Trim();
-        var items = string.IsNullOrEmpty(filter)
-            ? OsImages.SupportedTypes
-            : OsImages.SupportedTypes.Where(name => name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
-
-        if (items.Count == 0)
-        {
-            osPickerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var empty = new TextBlock
-            {
-                Text = L10n.Get("Dash_NoMatchingOs"),
-                FontSize = 12.5,
-                Foreground = Brush("TextFillColorSecondaryBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 20, 0, 20)
-            };
-            Grid.SetColumnSpan(empty, 4);
-            osPickerGrid.Children.Add(empty);
-            return;
+            ApplyOperatingSystem(osName);
+            var vmId = current.Id;
+            var result = await VmMetadataService.SetAsync(vmId, VmMetadataService.OsTypeKey, osName);
+            if (!result.Success && current?.Id == vmId)
+                ShowError(result.Success ? L10n.Get("Dash_SaveOsFailed") : CoreMessageResolver.ResolveError(result));
         }
-
-        string selected = OsText.Text;
-        int rows = (int)Math.Ceiling(items.Count / 4.0);
-        for (int r = 0; r < rows; r++)
-            osPickerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        for (int i = 0; i < items.Count; i++)
+        catch (Exception ex)
         {
-            string osName = items[i];
-            bool isSelected = osName.Equals(selected, StringComparison.OrdinalIgnoreCase);
-
-            var content = new StackPanel
-            {
-                Spacing = 6,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-            content.Children.Add(new Image
-            {
-                Source = OsIconSource.Get(osName),
-                Width = 24,
-                Height = 24,
-                Stretch = Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = osName,
-                FontSize = 11.5,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                HorizontalAlignment = HorizontalAlignment.Center
-            });
-
-            var button = new Button
-            {
-                Tag = osName,
-                Content = content,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(6, 8, 6, 8),
-                CornerRadius = new CornerRadius(6),
-                Background = isSelected ? Brush("SubtleFillColorSecondaryBrush") : Brush("CardBackgroundFillColorSecondaryBrush"),
-                BorderBrush = isSelected ? Brush("AccentFillColorDefaultBrush") : Brush("VmStrokeBrush"),
-                BorderThickness = new Thickness(1)
-            };
-            ToolTipService.SetToolTip(button, osName);
-            button.Click += OnPickOperatingSystemClick;
-
-            Grid.SetRow(button, i / 4);
-            Grid.SetColumn(button, i % 4);
-            osPickerGrid.Children.Add(button);
+            ShowError(ex.Message);
         }
     }
-
-    private async void OnPickOperatingSystemClick(object sender, RoutedEventArgs e) => await UiEvent.RunAsync(async () =>
-    {
-        if (current == null || sender is not Button { Tag: string osName }) return;
-        osPickerFlyout?.Hide();
-        ApplyOperatingSystem(osName);
-
-        var vmId = current.Id;
-        var result = await VmMetadataService.SetAsync(vmId, VmMetadataService.OsTypeKey, osName);
-        if (!result.Success && current?.Id == vmId)
-            ShowError(result.Success ? L10n.Get("Dash_SaveOsFailed") : CoreMessageResolver.ResolveError(result));
-    }, message => ShowError(message));
 
     private void OnCopyGuidClick(object sender, RoutedEventArgs e)
     {

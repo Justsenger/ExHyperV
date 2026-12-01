@@ -554,7 +554,10 @@ internal sealed partial class SettingFieldEditor : UserControl
         energySlider?.SetRange(min, nextMax);
     }
 
-    public void Load(object? value, bool enabled, string? reason)
+    public void Load(object? value, bool enabled, string? reason, bool isHardUnsupported = false)
+        => Load(value, enabled, reason, isHardUnsupported ? SettingDisabledTone.HardUnsupported : SettingDisabledTone.ActionRequired);
+
+    public void Load(object? value, bool enabled, string? reason, SettingDisabledTone tone)
     {
         loading = true;
         try
@@ -589,7 +592,7 @@ internal sealed partial class SettingFieldEditor : UserControl
                 }
                 if (pillChoice != null) pillChoice.SelectedValue = value;
             }
-            SetAvailability(enabled, reason);
+            SetAvailability(enabled, reason, tone);
         }
         finally { loading = false; }
         UpdateStepper();
@@ -603,9 +606,16 @@ internal sealed partial class SettingFieldEditor : UserControl
 
     public void SetEnergyConstraint(int? minAllowed, int? maxAllowed, string? reason) => energySlider?.SetCoupledBounds(minAllowed, maxAllowed, reason);
 
-    public void SetAvailability(bool enabled, string? reason)
+    public bool IsHardUnsupported => DisabledTone == SettingDisabledTone.HardUnsupported;
+    internal SettingDisabledTone DisabledTone { get; private set; } = SettingDisabledTone.ActionRequired;
+
+    public void SetAvailability(bool enabled, string? reason, bool isHardUnsupported = false)
+        => SetAvailability(enabled, reason, isHardUnsupported ? SettingDisabledTone.HardUnsupported : SettingDisabledTone.ActionRequired);
+
+    internal void SetAvailability(bool enabled, string? reason, SettingDisabledTone tone)
     {
         IsFieldEnabled = enabled;
+        DisabledTone = enabled ? SettingDisabledTone.ActionRequired : tone;
         IsEnabled = enabled;
         if (text != null) text.IsEnabled = enabled;
         if (energySlider != null) energySlider.IsEnabled = enabled;

@@ -1,5 +1,7 @@
 
+using System.IO;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
@@ -18,6 +20,13 @@ public sealed partial class VmDashboardView
     {
         OverviewDetailPill.Visibility = Visibility.Collapsed;
         OverviewDetailIconRotation.Angle = 0;
+        OverviewDetailTitle.TextWrapping = TextWrapping.Wrap;
+        OverviewDetailTitle.TextTrimming = TextTrimming.None;
+        ToolTipService.SetToolTip(OverviewDetailTitle, null);
+        OverviewDetailDiskCapHost.Content = null;
+        OverviewDetailDiskCapHost.Visibility = Visibility.Collapsed;
+        OverviewDetailHeaderBorder.BorderThickness = new Thickness(0, 0, 0, 1);
+        OverviewDetailHeaderBorder.Padding = new Thickness(0, 0, 0, 10);
 
         if (selectedOverviewKey == "cpu")
         {
@@ -30,6 +39,7 @@ public sealed partial class VmDashboardView
             OverviewDetailIconBox.VerticalAlignment = VerticalAlignment.Center;
             OverviewDetailIconBox.Margin = new Thickness(0);
             OverviewDetailReading.Text = cpuReadingText;
+            ToolTipService.SetToolTip(OverviewDetailGear, L10n.Get("Dash_Gear_Processor"));
         }
         else if (selectedOverviewKey == "mem")
         {
@@ -41,6 +51,7 @@ public sealed partial class VmDashboardView
             OverviewDetailIconBox.VerticalAlignment = VerticalAlignment.Center;
             OverviewDetailIconBox.Margin = new Thickness(0);
             OverviewDetailReading.Text = memReadingText;
+            ToolTipService.SetToolTip(OverviewDetailGear, L10n.Get("Dash_Gear_Memory"));
         }
         else if (selectedOverviewKey.StartsWith("disk:", StringComparison.Ordinal))
         {
@@ -48,12 +59,24 @@ public sealed partial class VmDashboardView
             var entry = diskEntries.FirstOrDefault(d => string.Equals(d.Key, diskKey, StringComparison.OrdinalIgnoreCase));
             OverviewDetailIcon.Glyph = entry?.IsOptical == true ? "\uE958" : "\uEDA2";
             OverviewDetailTitle.FontSize = 18;
+            OverviewDetailTitle.TextWrapping = TextWrapping.NoWrap;
+            OverviewDetailTitle.TextTrimming = TextTrimming.CharacterEllipsis;
             OverviewDetailTitle.Text = entry?.Title ?? L10n.Get("Overview_Disk");
+            if (!string.IsNullOrWhiteSpace(entry?.Tooltip))
+                ToolTipService.SetToolTip(OverviewDetailTitle, entry.Tooltip);
             OverviewDetailSubtitle.Text = "";
             OverviewDetailSubtitle.Visibility = Visibility.Collapsed;
             OverviewDetailIconBox.VerticalAlignment = VerticalAlignment.Center;
             OverviewDetailIconBox.Margin = new Thickness(0);
             OverviewDetailReading.Text = entry?.HeaderReadingText ?? "";
+            ToolTipService.SetToolTip(OverviewDetailGear, L10n.Get("Dash_Gear_Storage"));
+            if (entry?.HeaderCapacityMeter != null)
+            {
+                OverviewDetailHeaderBorder.BorderThickness = new Thickness(0);
+                OverviewDetailHeaderBorder.Padding = new Thickness(0);
+                OverviewDetailDiskCapHost.Content = entry.HeaderCapacityMeter;
+                OverviewDetailDiskCapHost.Visibility = Visibility.Visible;
+            }
         }
         else if (selectedOverviewKey.StartsWith("net:", StringComparison.Ordinal))
         {
@@ -67,6 +90,7 @@ public sealed partial class VmDashboardView
             OverviewDetailIconBox.VerticalAlignment = VerticalAlignment.Center;
             OverviewDetailIconBox.Margin = new Thickness(0);
             OverviewDetailReading.Text = "";
+            ToolTipService.SetToolTip(OverviewDetailGear, L10n.Get("Dash_Gear_Network"));
         }
         else if (selectedOverviewKey.StartsWith("gpu:", StringComparison.Ordinal))
         {
@@ -80,6 +104,7 @@ public sealed partial class VmDashboardView
             OverviewDetailIconBox.VerticalAlignment = VerticalAlignment.Center;
             OverviewDetailIconBox.Margin = new Thickness(0);
             OverviewDetailReading.Text = entry != null ? gpuReadingText : "";
+            ToolTipService.SetToolTip(OverviewDetailGear, L10n.Get("Dash_Gear_Gpu"));
         }
     }
 
@@ -159,23 +184,23 @@ public sealed partial class VmDashboardView
 
         string dynText = memDynamicEnabled switch { true => L10n.Get("Common_On"), false => L10n.Get("Common_Off"), _ => "---" };
 
-        var items = new List<(string Title, string StateText, string? Tooltip, bool Caution)>
+        var items = new List<KvTileSpec>
         {
-            (L10n.Get("Overview_DynamicMemory"), dynText, L10n.Get("Overview_DynamicMemoryTip"), false)
+            new(L10n.Get("Overview_DynamicMemory"), dynText, L10n.Get("Overview_DynamicMemoryTip"))
         };
 
         if (dynamicOn)
         {
-            string range = memMinMiB.HasValue && memMaxMiB.HasValue
-                ? $"{FormatMemoryCapacity(memMinMiB.Value)} - {FormatMemoryCapacity(memMaxMiB.Value)}"
+            string rangeText = memMinMiB.HasValue && memMaxMiB.HasValue
+                ? $"{FormatMemoryCapacity(memMinMiB.Value)} ~ {FormatMemoryCapacity(memMaxMiB.Value)}"
                 : "---";
-            items.Add((L10n.Get("Overview_MemoryRange"), range, L10n.Get("Overview_MemoryRangeTip"), false));
-            items.Add((L10n.Get("Overview_MemoryPressure"), running && memPressurePercent.HasValue ? $"{memPressurePercent.Value}%" : "---", L10n.Get("Overview_MemoryPressureTip"), false));
-            items.Add((L10n.Get("Overview_MemoryDemand"), running && memDemandMiB.HasValue ? FormatMemoryCapacity(memDemandMiB.Value) : "---", L10n.Get("Overview_MemoryDemandTip"), false));
+            items.Add(new(L10n.Get("Overview_MemoryRange"), rangeText, L10n.Get("Overview_MemoryRangeTip")));
+            items.Add(new(L10n.Get("Overview_MemoryPressure"), running && memPressurePercent.HasValue ? $"{memPressurePercent.Value}%" : "---", L10n.Get("Overview_MemoryPressureTip")));
+            items.Add(new(L10n.Get("Overview_MemoryDemand"), running && memDemandMiB.HasValue ? FormatMemoryCapacity(memDemandMiB.Value) : "---", L10n.Get("Overview_MemoryDemandTip")));
 
             if (running && memSmartPagingMiB is > 0)
             {
-                items.Add((L10n.Get("Overview_SmartPaging"), L10n.Format("Overview_SmartPagingActive", FormatMemoryCapacity(memSmartPagingMiB.Value)), L10n.Get("Overview_SmartPagingTip"), true));
+                items.Add(new(L10n.Get("Overview_SmartPaging"), L10n.Format("Overview_SmartPagingActive", FormatMemoryCapacity(memSmartPagingMiB.Value)), L10n.Get("Overview_SmartPagingTip"), Caution: true));
             }
         }
 
@@ -189,7 +214,8 @@ public sealed partial class VmDashboardView
         bool Caution = false,
         bool Wide = false,
         string? CopyValue = null,
-        IReadOnlyList<string>? MultiValues = null);
+        IReadOnlyList<string>? MultiValues = null,
+        string? RevealValue = null);
 
     private Grid BuildTitleFirstKvGrid(IReadOnlyList<(string Title, string StateText, string? Tooltip, bool Caution)> items)
         => BuildTitleFirstKvGrid(items.Select(it => new KvTileSpec(it.Title, it.StateText, it.Tooltip, it.Caution)).ToArray());
@@ -201,11 +227,11 @@ public sealed partial class VmDashboardView
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         bool light = ActualTheme == ElementTheme.Light;
-        Brush primaryBrush = ThemeHelper.TryBrush("TextFillColorPrimaryBrush",
+        Brush primaryBrush = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush",
             light ? Color.FromArgb(0xE4, 0, 0, 0) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
-        Brush secondaryBrush = ThemeHelper.TryBrush("TextFillColorSecondaryBrush",
+        Brush secondaryBrush = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush",
             light ? Color.FromArgb(0x9E, 0, 0, 0) : Color.FromArgb(0xC5, 0xFF, 0xFF, 0xFF));
-        Brush cautionBrush = ThemeHelper.TryBrush("SystemFillColorCautionBrush",
+        Brush cautionBrush = ThemeHelper.ThemeBrush(this, "SystemFillColorCautionBrush",
             light ? Color.FromArgb(255, 0x9D, 0x5D, 0x00) : Color.FromArgb(255, 0xFC, 0xE1, 0x00));
         var wellStyle = (Style)Resources["OverviewKvWellStyle"];
 
@@ -222,7 +248,7 @@ public sealed partial class VmDashboardView
 
             var cell = new StackPanel { Spacing = 2 };
 
-            var headRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var headRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             headRow.Children.Add(new TextBlock
             {
                 Text = item.Title,
@@ -232,8 +258,22 @@ public sealed partial class VmDashboardView
                 VerticalAlignment = VerticalAlignment.Center
             });
 
-            if (!string.IsNullOrWhiteSpace(item.CopyValue))
-                headRow.Children.Add(CreateInlineCopyButton(item.CopyValue, item.Title, secondaryBrush));
+            bool hasCopy = !string.IsNullOrWhiteSpace(item.CopyValue);
+            bool hasReveal = !string.IsNullOrWhiteSpace(item.RevealValue);
+            if (hasCopy || hasReveal)
+            {
+                var headActions = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 2,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                if (hasCopy)
+                    headActions.Children.Add(CreateInlineCopyButton(item.CopyValue!, item.Title, secondaryBrush));
+                if (hasReveal)
+                    headActions.Children.Add(CreateInlineRevealButton(item.RevealValue!, item.Title, secondaryBrush));
+                headRow.Children.Add(headActions);
+            }
 
             cell.Children.Add(headRow);
 
@@ -307,11 +347,16 @@ public sealed partial class VmDashboardView
         return grid;
     }
 
-    private Button CreateInlineCopyButton(string copyValue, string label, Brush iconBrush)
+    private static (Button Button, FontIcon Icon) CreateInlineActionButton(
+        string glyph,
+        Brush iconBrush,
+        string tooltip,
+        string ariaName)
     {
         var icon = new FontIcon
         {
-            Glyph = "\uE8C8",
+            Glyph = glyph,
+            FontFamily = AppFonts.SegoeFluent,
             FontSize = 11.5,
             Foreground = iconBrush
         };
@@ -328,8 +373,18 @@ public sealed partial class VmDashboardView
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        ToolTipService.SetToolTip(button, L10n.Format("Dev_CopyValueTooltip", copyValue));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, L10n.Format("Dev_CopyValueAria", label, copyValue));
+        ToolTipService.SetToolTip(button, tooltip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, ariaName);
+        return (button, icon);
+    }
+
+    private Button CreateInlineCopyButton(string copyValue, string label, Brush iconBrush)
+    {
+        var (button, icon) = CreateInlineActionButton(
+            "\uE8C8",
+            iconBrush,
+            L10n.Format("Dev_CopyValueTooltip", copyValue),
+            L10n.Format("Dev_CopyValueAria", label, copyValue));
         button.Click += async (_, _) =>
         {
             try
@@ -346,6 +401,27 @@ public sealed partial class VmDashboardView
             catch (Exception error)
             {
                 ShowError(L10n.Format("Dev_CopyFailed", error.Message));
+            }
+        };
+        return button;
+    }
+
+    private Button CreateInlineRevealButton(string revealPath, string label, Brush iconBrush)
+    {
+        var (button, _) = CreateInlineActionButton(
+            "\uE838",
+            iconBrush,
+            L10n.Format("Dev_OpenFolderTooltip", revealPath),
+            L10n.Format("Dev_OpenFolderAria", label, revealPath));
+        button.Click += async (_, _) =>
+        {
+            try
+            {
+                await FileShell.RevealInExplorerAsync(revealPath, L10n.Format("Dev_OpenFolderFailed", revealPath));
+            }
+            catch (Exception error)
+            {
+                ShowError(error is IOException ? error.Message : L10n.Format("Dev_OpenFolderFailed", error.Message));
             }
         };
         return button;
@@ -397,9 +473,37 @@ public sealed partial class VmDashboardView
 
     private static string FormatMemoryCapacity(long mib)
     {
+        if (mib >= 1024L * 1024L)
+        {
+            long tb = 1024L * 1024L;
+            return mib % tb == 0 ? $"{mib / tb} TB" : $"{mib / (double)tb:0.##} TB";
+        }
         if (mib >= 1024)
             return mib % 1024 == 0 ? $"{mib / 1024} GB" : $"{mib / 1024d:0.0} GB";
         return $"{mib} MB";
+    }
+
+    private ulong? gpuDedicatedUsedBytes;
+    private ulong? gpuSharedUsedBytes;
+    private ulong? gpuLocalUsedBytes;
+    private ulong? gpuCommittedBytes;
+
+    private void ClearGpuMemoryMetrics()
+    {
+        bool changed = gpuDedicatedUsedBytes.HasValue
+            || gpuSharedUsedBytes.HasValue
+            || gpuLocalUsedBytes.HasValue
+            || gpuCommittedBytes.HasValue;
+        gpuDedicatedUsedBytes = gpuSharedUsedBytes = gpuLocalUsedBytes = gpuCommittedBytes = null;
+        if (changed) RefreshSelectedGpuKvCard();
+    }
+
+    private void RefreshSelectedGpuKvCard()
+    {
+        if (!selectedOverviewKey.StartsWith("gpu:", StringComparison.Ordinal)) return;
+        string gpuKey = selectedOverviewKey["gpu:".Length..];
+        var entry = gpuEntries.FirstOrDefault(g => string.Equals(g.Key, gpuKey, StringComparison.OrdinalIgnoreCase));
+        RenderGpuKvCard(entry);
     }
 
     private void RenderGpuKvCard(GpuEntry? gpu)
@@ -415,14 +519,29 @@ public sealed partial class VmDashboardView
         string vram = IsMissingText(gpu.MemoryText) ? "---" : gpu.MemoryText;
         string drv = IsMissingText(gpu.DriverVersion) ? "---" : gpu.DriverVersion;
         string inst = IsMissingText(gpu.InstanceId) ? "---" : gpu.InstanceId;
+        string FormatGpuMem(ulong? bytes) => bytes.HasValue ? FormatRate(bytes.Value, false) : "---";
 
-        GpuKvCard.Child = BuildTitleFirstKvGrid((KvTileSpec[])[
+        var tiles = new List<KvTileSpec>
+        {
             new KvTileSpec(L10n.Get("Overview_GpuChipVendor"), manu, CopyValue: manu != "---" ? manu : null),
             new KvTileSpec(L10n.Get("Overview_GpuBoardVendor"), vendor, CopyValue: vendor != "---" ? vendor : null),
             new KvTileSpec(L10n.Get("Overview_GpuDedicatedVram"), vram, CopyValue: vram != "---" ? vram : null),
-            new KvTileSpec(L10n.Get("Overview_GpuDriverVersion"), drv, CopyValue: drv != "---" ? drv : null),
-            new KvTileSpec(L10n.Get("Overview_GpuDevicePath"), inst, Wide: true, CopyValue: inst != "---" ? inst : null)
-        ]);
+            new KvTileSpec(L10n.Get("Overview_GpuDriverVersion"), drv, CopyValue: drv != "---" ? drv : null)
+        };
+        if (gpuEntries.Count == 1)
+        {
+            string local = FormatGpuMem(gpuLocalUsedBytes);
+            string shared = FormatGpuMem(gpuSharedUsedBytes);
+            string dedUsed = FormatGpuMem(gpuDedicatedUsedBytes);
+            string committed = FormatGpuMem(gpuCommittedBytes);
+            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuLocalMemoryUsed"), local, CopyValue: local != "---" ? local : null));
+            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuSharedMemoryUsed"), shared, CopyValue: shared != "---" ? shared : null));
+            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuDedicatedMemoryUsed"), dedUsed, CopyValue: dedUsed != "---" ? dedUsed : null));
+            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuCommittedMemory"), committed, CopyValue: committed != "---" ? committed : null));
+        }
+        tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuDevicePath"), inst, Wide: true, CopyValue: inst != "---" ? inst : null));
+
+        GpuKvCard.Child = BuildTitleFirstKvGrid(tiles.ToArray());
     }
 
     private static Grid BuildKvGrid(IReadOnlyList<(string Label, UIElement Value, bool SpanFull)> items)
@@ -504,8 +623,8 @@ public sealed partial class VmDashboardView
 
     private async void OnOverviewGearClick(object sender, RoutedEventArgs e) => await UiEvent.RunAsync(async () =>
     {
-        if (selectedOverviewKey == "cpu") await JumpToSettingsAsync("processor");
-        else if (selectedOverviewKey == "mem") await JumpToSettingsAsync("memory");
+        if (selectedOverviewKey == "cpu") await JumpToSettingsAsync("processor", "0");
+        else if (selectedOverviewKey == "mem") await JumpToSettingsAsync("memory", "0");
         else if (selectedOverviewKey.StartsWith("disk:", StringComparison.Ordinal)) await JumpToSettingsAsync("devices", "storage");
         else if (selectedOverviewKey.StartsWith("net:", StringComparison.Ordinal)) await JumpToSettingsAsync("devices", "network");
         else if (selectedOverviewKey.StartsWith("gpu:", StringComparison.Ordinal)) await JumpToSettingsAsync("devices", "gpu");

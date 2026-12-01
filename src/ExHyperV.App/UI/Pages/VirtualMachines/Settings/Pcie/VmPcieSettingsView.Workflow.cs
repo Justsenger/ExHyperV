@@ -244,12 +244,22 @@ public sealed partial class VmPcieSettingsView
     private void RenderSteps(bool finished = false, bool failed = false, FrameworkElement? right = null, UIElement? below = null)
     {
         BeginPage(Page.Workflow);
+        var defaultBg = ExHyperV.App.UI.Shared.Appearance.ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush");
+        var activeBg = ExHyperV.App.UI.Shared.Appearance.ThemeHelper.SubtleHighlightBrush(ActualTheme, 12, 10);
+        var defaultStroke = ExHyperV.App.UI.Shared.Appearance.ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush");
+        Microsoft.UI.Xaml.Media.Brush activeStroke = defaultStroke;
+        if (Brush("VmAccentBrush") is Microsoft.UI.Xaml.Media.SolidColorBrush accent)
+            activeStroke = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(90, accent.Color.R, accent.Color.G, accent.Color.B));
+
         string[] labels = [T("PowerOff"), T("Adjust"), T("AddDevices")];
         for (int i = 0; i < labels.Length; i++)
         {
             bool current = i == activeStep;
-            var icon = BuildStepIcon(isSkipped: false, isDone: i < activeStep || (current && finished && !failed),
-                isFailed: current && failed, isActive: current && !finished);
+            bool isActive = current && !finished;
+            bool isDone = i < activeStep || (current && finished && !failed);
+            bool isFailed = current && failed;
+            bool isPending = !isActive && !isDone && !isFailed;
+            var icon = BuildStepIcon(isSkipped: false, isDone: isDone, isFailed: isFailed, isActive: isActive);
             var iconHost = new Grid { Width = 28, Height = 28, Children = { icon } };
             var title = new TextBlock { Text = labels[i], FontSize = 14.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var row = new Grid { ColumnSpacing = 14, Padding = new(16, 12, 16, 12) };
@@ -260,12 +270,21 @@ public sealed partial class VmPcieSettingsView
             Grid.SetColumn(title, 1);
             row.Children.Add(title);
             if (current && right != null) { Grid.SetColumn(right, 2); row.Children.Add(right); }
-            body.Children.Add(CardShell(this, row));
+            var card = new Border
+            {
+                Background = isActive ? activeBg : defaultBg,
+                BorderBrush = isActive ? activeStroke : defaultStroke,
+                BorderThickness = new(1),
+                CornerRadius = new(6),
+                Opacity = isPending ? 0.62 : 1.0,
+                Child = row
+            };
+            body.Children.Add(card);
             if (current && below != null) body.Children.Add(below);
         }
-        if (finished)
+        if (finished || below == null)
         {
-            var back = Command(T("BackList"), () => _ = RunAsync(LoadAsync), true);
+            var back = Command(T("BackList"), () => _ = RunAsync(LoadAsync), finished);
             back.HorizontalAlignment = HorizontalAlignment.Right;
             body.Children.Add(back);
         }

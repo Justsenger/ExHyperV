@@ -11,10 +11,13 @@ namespace ExHyperV.App.UI.Shared.Appearance;
 internal static class ThemeHelper
 {
     private static readonly Windows.UI.ViewManagement.AccessibilitySettings Accessibility = new();
+    internal static bool IsHighContrast => Accessibility.HighContrast;
 
     internal static Brush ThemeBrush(FrameworkElement scope, string key, Color? fallback = null)
     {
         var resources = Application.Current.Resources;
+        if (Application.Current is App { Appearance: { } appearance } && appearance.TryGetBrush(key, out var liveBrush) && liveBrush != null)
+            return key == "VmAccentBrush" ? liveBrush : CloneIfSolid(liveBrush);
         // AppAppearance updates this brush in place when the user changes the accent.
         if (key == "VmAccentBrush" && resources.TryGetValue(key, out var accent) && accent is Brush live)
             return live;
@@ -61,6 +64,8 @@ internal static class ThemeHelper
     // Feedback controls keep the dictionary brush so changes to a live brush propagate.
     internal static Brush ThemeBrush(ElementTheme theme, string key)
     {
+        if (Application.Current is App { Appearance: { } appearance } && appearance.TryGetBrush(key, out var liveBrush) && liveBrush != null)
+            return liveBrush;
         var resources = Application.Current.Resources;
         string name = ThemeName(theme);
         return FirstMergedBrush<Brush>(resources, name, key)
@@ -107,6 +112,8 @@ internal static class ThemeHelper
 
     internal static Color ThemeColor(ElementTheme theme, string key, Color? fallback = null)
     {
+        if (Application.Current is App { Appearance: { } appearance } && appearance.TryGetBrush(key, out var liveBrush) && liveBrush != null)
+            return liveBrush.Color;
         var resources = Application.Current.Resources;
         if (FirstMergedBrush<SolidColorBrush>(resources, ThemeName(theme), key) is { } themed) return themed.Color;
         return resources.TryGetValue(key, out var value) && value is SolidColorBrush brush

@@ -1,4 +1,5 @@
 
+using System.Text.RegularExpressions;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
@@ -25,6 +26,7 @@ public sealed partial class VmDashboardView
         public string? Pill { get; init; }
         public string ControllerSummary { get; init; } = "";
         public required StackPanel Details { get; init; }
+        public FrameworkElement? HeaderCapacityMeter { get; set; }
         public TransferRateView? Rate { get; init; }
         public string HeaderReadingText { get; set; } = "";
         public string RailStatText { get; set; } = "";
@@ -81,6 +83,9 @@ public sealed partial class VmDashboardView
         var network = vm.GetCollection(VmQueryCollection.NetworkAdapters);
         var gpu = vm.GetCollection(VmQueryCollection.GpuAssignments);
 
+        var previousDiskRates = diskRates.Count == 0 ? null : new Dictionary<string, TransferRateView>(diskRates, StringComparer.OrdinalIgnoreCase);
+        var previousNetworkRates = networkRates.Count == 0 ? null : new Dictionary<string, TransferRateView>(networkRates, StringComparer.OrdinalIgnoreCase);
+
         ResetDeviceSelection();
         diskRates.Clear();
         networkRates.Clear();
@@ -89,6 +94,19 @@ public sealed partial class VmDashboardView
         foreach (var disk in storage.Rows) AddDisk(disk);
         foreach (var adapter in network.Rows) AddNetwork(adapter);
         foreach (var item in gpu.Rows) AddGpu(item);
+
+        if (previousDiskRates != null)
+        {
+            foreach (var (key, rate) in diskRates)
+                if (previousDiskRates.TryGetValue(key, out var previous))
+                    rate.RestoreFrom(previous);
+        }
+        if (previousNetworkRates != null)
+        {
+            foreach (var (key, rate) in networkRates)
+                if (previousNetworkRates.TryGetValue(key, out var previous))
+                    rate.RestoreFrom(previous);
+        }
 
         hasGpu = gpu.State == VmQueryValueState.Available ? gpuEntries.Count > 0 : null;
         if (gpu.State != VmQueryValueState.Available) GpuMessage.Text = gpu.Error ?? L10n.Get("Overview_GpuReadFailed");
@@ -136,22 +154,38 @@ public sealed partial class VmDashboardView
         }
 
         string mediaType = row.Get(VmStorageFields.VirtualDiskType) is { HasValue: true } format ? format.Value! : "";
+        string parentPath = row.Get(VmStorageFields.ParentPath) is { HasValue: true } parent ? parent.Value ?? "" : "";
+        string basePath = row.Get(VmStorageFields.BasePath) is { HasValue: true } baseVal ? baseVal.Value ?? "" : "";
+        int? diffDepth = row.Get(VmStorageFields.DiffDepth) is { HasValue: true } depthVal ? depthVal.Value : null;
         bool isPhysical = kind == "Physical";
         string sourceText = isPhysical
             ? L10n.Get(optical ? "Dev_PhysicalOpticalDrive" : "Dev_PhysicalDisk")
             : L10n.Get(optical ? "Dev_VirtualOpticalDrive" : "Dev_VirtualDisk");
-        string type = mediaType.ToUpperInvariant() switch
-        {
-            "DYNAMIC" => L10n.Get("Dev_VhdDynamic"),
-            "FIXED" => L10n.Get("Dev_VhdFixed"),
-            "DIFFERENCING" => L10n.Get("Dev_VhdDifferencing"),
-            _ => string.IsNullOrWhiteSpace(mediaType) ? L10n.Get("Dev_VhdDynamic") : mediaType
-        };
-        string title = isPhysical && row.Get(VmStorageFields.DiskModel) is { HasValue: true } model
+        bool isCheckpointDiff = !isPhysical && !optical && !IsMissingText(path) && IsCheckpointDiffPath(path);
+        bool isDifferencing = !isPhysical && !optical && (
+            string.Equals(mediaType, "Differencing", StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrWhiteSpace(parentPath)
+            || isCheckpointDiff);
+        string diffLabel = diffDepth is > 0
+            ? L10n.Format("Dev_VhdDifferencingDepth", diffDepth.Value)
+            : L10n.Get("Dev_VhdDifferencing");
+        string type = isDifferencing
+            ? diffLabel
+            : mediaType.ToUpperInvariant() switch
+            {
+                "DYNAMIC" => L10n.Get("Dev_VhdDynamic"),
+                "FIXED" => L10n.Get("Dev_VhdFixed"),
+                "DIFFERENCING" => diffLabel,
+                _ => string.IsNullOrWhiteSpace(mediaType) ? L10n.Get("Dev_VhdDynamic") : mediaType
+            };
+        string rawFileName = isPhysical && row.Get(VmStorageFields.DiskModel) is { HasValue: true } model
             ? model.Value!
             : IsMissingText(path)
                 ? (optical ? L10n.Get(isPhysical ? "Dev_PhysicalOpticalDrive" : "Dev_VirtualOpticalDrive") : L10n.Get("Dev_VirtualHardDisk"))
                 : System.IO.Path.GetFileName(path);
+        string title = isDifferencing && isCheckpointDiff
+            ? ResolveCheckpointDisplayTitle(rawFileName, basePath)
+            : rawFileName;
 
         var capacity = row.Get(VmStorageFields.CapacityBytes);
         var size = row.Get(VmStorageFields.FileSizeBytes);
@@ -199,9 +233,7 @@ public sealed partial class VmDashboardView
         diskRates[row.Key] = rate;
         if (!optical && !isPhysical && capacity.HasValue && size.HasValue)
         {
-            var meter = CapacityMeter(size.Value, capacity.Value);
-            meter.Margin = new Thickness(0, 0, 0, 2);
-            details.Children.Add(meter);
+            entry.HeaderCapacityMeter = CapacityMeter(size.Value, capacity.Value);
         }
         details.Children.Add(rate.Charts);
 
@@ -222,9 +254,32 @@ public sealed partial class VmDashboardView
         }
         else if (!optical)
         {
-            kvSpecs.Add(new KvTileSpec(L10n.Get("Dev_Type"), type));
+            string? typeTooltip = null;
+            if (isDifferencing && diffDepth is > 0)
+            {
+                string baseName = !string.IsNullOrWhiteSpace(basePath)
+                    ? System.IO.Path.GetFileName(basePath)
+                    : "";
+                typeTooltip = !string.IsNullOrWhiteSpace(baseName)
+                    ? L10n.Format("Dev_DiffDepthRootTooltip", type, diffDepth.Value, baseName)
+                    : L10n.Format("Dev_DiffDepthTooltip", type, diffDepth.Value);
+            }
+            kvSpecs.Add(new KvTileSpec(L10n.Get("Dev_Type"), type, Tooltip: typeTooltip));
+            if (isDifferencing && !string.IsNullOrWhiteSpace(parentPath))
+                kvSpecs.Add(new KvTileSpec(
+                    L10n.Get("Dev_ParentPath"),
+                    parentPath,
+                    Wide: true,
+                    CopyValue: parentPath,
+                    RevealValue: parentPath));
         }
-        kvSpecs.Add(new KvTileSpec(L10n.Get("Dev_Path"), pathDisplay, Wide: true, CopyValue: !IsMissingText(pathDisplay) ? pathDisplay : null));
+        bool hasPath = !IsMissingText(pathDisplay);
+        kvSpecs.Add(new KvTileSpec(
+            L10n.Get("Dev_Path"),
+            pathDisplay,
+            Wide: true,
+            CopyValue: hasPath ? pathDisplay : null,
+            RevealValue: !isPhysical && hasPath ? pathDisplay : null));
 
         details.Children.Add(BuildTitleFirstKvGrid(kvSpecs));
 
@@ -328,13 +383,13 @@ public sealed partial class VmDashboardView
     private static FrameworkElement CapacityMeter(long occupied, long capacity)
     {
         double ratio = capacity > 0 ? Math.Clamp((double)occupied / capacity, 0, 1) : 0;
-        var meter = new Grid { Height = 8, Margin = new Thickness(0, 8, 0, 2) };
+        var meter = new Grid { Height = 6 };
         var track = new Border { CornerRadius = new CornerRadius(3), Opacity = .08 };
         var fill = new Border
         {
             CornerRadius = new CornerRadius(3),
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = (Brush)Application.Current.Resources["VmHeaderCheckedBrush"]
+            Background = (Brush)Application.Current.Resources["VmAccentBrush"]
         };
         void ApplyTheme() => track.Background = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
         ApplyTheme();
@@ -541,5 +596,48 @@ public sealed partial class VmDashboardView
             firstValue = secondValue = null;
             onUpdated?.Invoke(null, null, null);
         }
+
+        public void Clear()
+        {
+            first.Clear();
+            second?.Clear();
+            firstValue = secondValue = null;
+        }
+
+        internal void RestoreFrom(TransferRateView previous)
+        {
+            first.RestoreFrom(previous.first);
+            if (second != null && previous.second != null)
+                second.RestoreFrom(previous.second);
+            firstValue = previous.firstValue;
+            secondValue = previous.secondValue;
+        }
+    }
+
+    private static readonly Regex CheckpointAvhdNameRegex = new(
+        @"^(.+)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(avhdx|avhd)$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static bool IsCheckpointDiffPath(string path)
+    {
+        string ext = System.IO.Path.GetExtension(path);
+        return string.Equals(ext, ".avhdx", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ext, ".avhd", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ResolveCheckpointDisplayTitle(string fileName, string basePath)
+    {
+        if (!string.IsNullOrWhiteSpace(basePath))
+        {
+            string baseName = System.IO.Path.GetFileName(basePath);
+            if (!string.IsNullOrWhiteSpace(baseName)) return baseName;
+        }
+        var match = CheckpointAvhdNameRegex.Match(fileName);
+        if (match.Success)
+        {
+            string ext = string.Equals(match.Groups[2].Value, "avhd", StringComparison.OrdinalIgnoreCase) ? ".vhd" : ".vhdx";
+            return match.Groups[1].Value + ext;
+        }
+        return fileName;
     }
 }

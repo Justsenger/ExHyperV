@@ -325,7 +325,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
     {
         var contextTask = ReadContextAsync();
         var queryTask = QueryAsync(QueryFieldsForSection());
-        await Task.WhenAll(contextTask, queryTask);
+        await Task.WhenAll(contextTask, queryTask).WaitAsync(CancellationToken);
         var context = await contextTask;
         var row = await queryTask;
         if (IsStopped) return;

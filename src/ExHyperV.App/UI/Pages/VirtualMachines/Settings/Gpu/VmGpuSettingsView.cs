@@ -32,9 +32,10 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private readonly StackPanel selectionContent = new() { Spacing = 12 };
     private readonly StackPanel hostGpuList = new() { Spacing = 8 };
     private readonly StackPanel deployment = new() { Spacing = 8, Visibility = Visibility.Collapsed };
-    private readonly ToggleSwitch installDrivers = Switch();
-    private readonly Button backListBtn = new() { Content = L10n.Get("Pcie_Back") };
-    private readonly Button beginSelectBtn = new() { Content = L10n.Get("Gpu_StartSetup"), IsEnabled = false };
+    private readonly Button backListBtn = new() { Content = L10n.Get("Pcie_Back"), Height = 32 };
+    private readonly Button beginSelectBtn = new() { Content = L10n.Get("Gpu_StartSetup"), Height = 32, IsEnabled = false };
+    private readonly Button beginSelectDropBtn = new() { Height = 32, Width = 28, Padding = new Thickness(0), IsEnabled = false };
+    private readonly Border beginSelectSep = new() { Width = 1, Margin = new Thickness(0, 1, 0, 1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch, IsHitTestVisible = false };
     private readonly StackPanel selectionHeaderActions;
     private readonly SemaphoreSlim stopGate = new(1, 1);
 
@@ -49,43 +50,58 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     public VmGpuSettingsView(Guid vmId) : base(vmId)
     {
         service = new VmGpuService(query);
-        installDrivers.IsEnabled = true;
-        installDrivers.IsOn = true;
-        beginSelectBtn.Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["AccentButtonStyle"];
-        selectionHeaderActions = DeviceWorkbench.Actions(backListBtn, beginSelectBtn);
+        var accentStyle = (Style)Microsoft.UI.Xaml.Application.Current.Resources["AccentButtonStyle"];
+
+        beginSelectBtn.Style = accentStyle;
+        beginSelectBtn.CornerRadius = new CornerRadius(4, 0, 0, 4);
+        beginSelectBtn.BorderThickness = new Thickness(1, 1, 0, 1);
+
+        beginSelectDropBtn.Style = accentStyle;
+        beginSelectDropBtn.CornerRadius = new CornerRadius(0, 4, 4, 0);
+        beginSelectDropBtn.BorderThickness = new Thickness(0, 1, 1, 1);
+        beginSelectDropBtn.Content = new FontIcon
+        {
+            Glyph = "\uE70D",
+            FontFamily = AppFonts.SegoeFluent,
+            FontSize = 10
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(beginSelectDropBtn, L10n.Get("Gpu_MoreSetupOptions"));
+
+        var assignOnlyItem = new MenuFlyoutItem
+        {
+            Text = L10n.Get("Gpu_AssignOnly"),
+            Icon = new FontIcon
+            {
+                Glyph = "\uE710",
+                FontFamily = AppFonts.SegoeFluent
+            }
+        };
+        assignOnlyItem.Click += async (_, _) => await StartSelectedGpusDeploymentAsync(GpuDeploymentMode.AddWithoutDrivers);
+        var setupMenu = new MenuFlyout
+        {
+            Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight
+        };
+        setupMenu.Items.Add(assignOnlyItem);
+        beginSelectDropBtn.Flyout = setupMenu;
+
+        beginSelectSep.Background = Brush("TextOnAccentFillColorPrimaryBrush");
+        beginSelectSep.Opacity = 0.14;
+
+        var beginSelectSplit = new Grid();
+        beginSelectSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        beginSelectSplit.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(beginSelectBtn, 0);
+        Grid.SetColumn(beginSelectDropBtn, 1);
+        Grid.SetColumn(beginSelectSep, 1);
+        beginSelectSplit.Children.Add(beginSelectBtn);
+        beginSelectSplit.Children.Add(beginSelectDropBtn);
+        beginSelectSplit.Children.Add(beginSelectSep);
+
+        selectionHeaderActions = DeviceWorkbench.Actions(backListBtn, beginSelectSplit);
 
         backListBtn.Click += (_, _) => ShowOverview();
-        beginSelectBtn.Click += async (_, _) =>
-        {
-            var chosen = hostGpuCatalog
-                .Where(g => !string.IsNullOrWhiteSpace(g.InstanceId) && selectedHostGpuIds.Contains(g.InstanceId))
-                .ToList();
-            if (chosen.Count == 0) return;
-            await RunGpuOperationAsync(() => StartDeploymentAsync(
-                chosen,
-                installDrivers.IsOn ? GpuDeploymentMode.AddWithDrivers : GpuDeploymentMode.AddWithoutDrivers));
-        };
+        beginSelectBtn.Click += async (_, _) => await StartSelectedGpusDeploymentAsync(GpuDeploymentMode.AddWithDrivers);
 
-        var driverToggleRow = new Grid { Margin = new Thickness(24, 16, 24, 16), ColumnSpacing = 24 };
-        driverToggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        driverToggleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        driverToggleRow.Children.Add(new TextBlock
-        {
-            Text = L10n.Get("Gpu_InstallDrivers"),
-            FontSize = 14,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brush("TextFillColorPrimaryBrush")
-        });
-        installDrivers.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(installDrivers, 1);
-        driverToggleRow.Children.Add(installDrivers);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(installDrivers, L10n.Get("Gpu_InstallDrivers"));
-
-        var driverToggleCard = Card(driverToggleRow);
-        driverToggleCard.Margin = new Thickness(0);
-
-        selectionContent.Children.Add(driverToggleCard);
         selectionContent.Children.Add(hostGpuList);
         selection.Content = selectionContent;
 
@@ -96,6 +112,15 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         panel.Children.Add(BuildDeploymentPanel());
 
         SetBody(panel);
+    }
+
+    private Task StartSelectedGpusDeploymentAsync(GpuDeploymentMode mode)
+    {
+        var chosen = hostGpuCatalog
+            .Where(g => !string.IsNullOrWhiteSpace(g.InstanceId) && selectedHostGpuIds.Contains(g.InstanceId))
+            .ToList();
+        if (chosen.Count == 0) return Task.CompletedTask;
+        return RunGpuOperationAsync(() => StartDeploymentAsync(chosen, mode));
     }
 
     protected override async Task LoadAsync()
@@ -137,7 +162,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         {
             Text = string.IsNullOrWhiteSpace(gpu.Name) ? "Unknown Device" : gpu.Name,
             FontSize = 15,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeights.Normal,
             Foreground = Brush("TextFillColorPrimaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
@@ -149,7 +174,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            Spacing = 6,
             VerticalAlignment = VerticalAlignment.Center
         };
 
@@ -498,7 +523,11 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         if (hostGpuCatalog.Count == 0)
             Notice(L10n.Get("Gpu_NoHostAdapters"), InfoBarSeverity.Informational);
 
-        foreach (HostGpuInfo gpu in hostGpuCatalog)
+        var sortedGpus = hostGpuCatalog
+            .OrderBy(g => !g.IsPartitionable ? 2 : (!string.IsNullOrEmpty(g.InstanceId) && existingKeys.Contains(g.InstanceId) ? 1 : 0))
+            .ToList();
+
+        foreach (HostGpuInfo gpu in sortedGpus)
         {
             string normalizedKey = gpu.InstanceId;
             bool alreadyAdded = !string.IsNullOrEmpty(normalizedKey) && existingKeys.Contains(normalizedKey);
@@ -557,7 +586,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         {
             Text = gpu.Name,
             FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeights.Normal,
             Foreground = Brush("TextFillColorPrimaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
@@ -601,7 +630,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         var hoverBg = ThemeHelper.TryBrush("SubtleFillColorTertiaryBrush", Color.FromArgb(14, 255, 255, 255));
         var selectedBg = ThemeHelper.SubtleHighlightBrush(ActualTheme, 12, 10);
         var defaultStroke = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255));
-        var selectedStroke = Brush("VmAccentBrush");
+        var selectedStroke = AccentBorderBrush(0.35);
 
         var rowCard = new Border
         {
@@ -672,8 +701,11 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private void UpdateBeginSelectionState()
     {
         bool busy = working || closing || IsBusy;
+        bool canBegin = !busy && selectedHostGpuIds.Count > 0;
         backListBtn.IsEnabled = !busy;
-        beginSelectBtn.IsEnabled = !busy && selectedHostGpuIds.Count > 0;
+        beginSelectBtn.IsEnabled = canBegin;
+        beginSelectDropBtn.IsEnabled = canBegin;
+        beginSelectSep.Opacity = canBegin ? 0.22 : 0.12;
     }
 
     private async Task UpdateDriversAsync(VmGpuAssignment assignment)
@@ -888,6 +920,16 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         return false;
     }
 
+    private static Brush AccentBorderBrush(double opacity = 0.35)
+    {
+        if (Brush("VmAccentBrush") is SolidColorBrush accent)
+        {
+            byte a = (byte)Math.Clamp((int)Math.Round(opacity * 255), 0, 255);
+            return new SolidColorBrush(Color.FromArgb(a, accent.Color.R, accent.Color.G, accent.Color.B));
+        }
+        return Brush("VmAccentBrush");
+    }
+
     private static TextBlock Label(string text, double size = 14, bool secondary = false) => new()
     {
         Text = text,
@@ -895,4 +937,34 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         TextWrapping = TextWrapping.Wrap,
         Foreground = Brush(secondary ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush")
     };
+
+#if DEBUG
+    internal async Task ShowDebugSelectionSnapshotAsync()
+    {
+        await Task.Delay(200);
+        for (int i = 0; i < 60 && IsBusy; i++)
+            await Task.Delay(50);
+        await ShowSelectionAsync();
+        if (hostGpuList.Children.Count > 0 && hostGpuList.Children[0] is Border firstCard)
+        {
+            var firstCheck = FindDescendant<CheckBox>(firstCard);
+            if (firstCheck != null && firstCheck.IsEnabled)
+                firstCheck.IsChecked = true;
+        }
+        UpdateBeginSelectionState();
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            var nested = FindDescendant<T>(child);
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+#endif
 }

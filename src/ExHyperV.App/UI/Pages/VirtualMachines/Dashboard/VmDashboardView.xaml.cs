@@ -18,6 +18,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 {
     private enum NoticeOrigin { Dashboard, Settings }
     private CancellationTokenSource? cancellation;
+    private readonly HashSet<CancellationTokenSource> activeSources = [];
+    private bool stopped;
     private bool windowVisible = true;
     private readonly object visibilityGate = new();
     private TaskCompletionSource? resumeWait;
@@ -40,7 +42,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             }
         }
         toComplete?.TrySetResult();
-        if (!visible) FreezeUptimeClock();
+        if (!visible)
+        {
+            FreezeUptimeClock();
+            HidePreviewHover();
+        }
     }
 
     private async Task<bool> WaitWhileHiddenAsync(CancellationToken token)
@@ -94,6 +100,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         VmIdentityFields.Name, VmIdentityFields.State, VmIdentityFields.Uptime, VmIdentityFields.Generation,
         VmIdentityFields.ConfigurationVersion, VmIdentityFields.ConfigurationFilePath, .. OverviewFields,
         VmStorageFields.Path, VmStorageFields.DriveType, VmStorageFields.DiskType, VmStorageFields.VirtualDiskType,
+        VmStorageFields.ParentPath, VmStorageFields.DiffDepth, VmStorageFields.BasePath,
         VmStorageFields.CapacityBytes, VmStorageFields.FileSizeBytes, VmStorageFields.DiskModel,
         VmStorageFields.ControllerType, VmStorageFields.ControllerNumber, VmStorageFields.ControllerLocation, VmStorageFields.DiskNumber,
         VmNetworkFields.Name, VmNetworkFields.SwitchName, VmNetworkFields.MacAddress, VmNetworkFields.IpAddresses, VmNetworkFields.IsConnected,
@@ -112,7 +119,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         VmMemoryFields.AssignedMiB, VmMemoryFields.AvailablePercent, VmMemoryFields.PressurePercent, VmMemoryFields.DemandMiB, VmMemoryFields.SmartPagingMiB,
         VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond,
         VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond, VmNetworkFields.IpAddresses,
-        VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.HasGpuEngineInstance];
+        VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.HasGpuEngineInstance,
+        VmGpuPerformanceFields.DedicatedMemoryUsedBytes, VmGpuPerformanceFields.SharedMemoryUsedBytes, VmGpuPerformanceFields.LocalMemoryUsedBytes, VmGpuPerformanceFields.CommittedMemoryBytes];
 
     public VmDashboardView()
     {
@@ -121,6 +129,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         OverviewDetailScroll.AttachScrollbarClearance(bottomSpacing: 0);
         ApplyLocalization();
         InitializeUptimeClock();
+        InitializePreviewHover();
         InitializeNavigation();
         InitializeOverview();
         InitializeGpuCharts();
@@ -144,10 +153,18 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         };
     }
 
+    internal Task PrepareCloseAsync() =>
+        stopSettings == null && closingSettings is not { IsCompleted: false }
+            ? Task.CompletedTask
+            : CloseSettings();
+
     public void Stop()
     {
         FreezeUptimeClock();
+        HidePreviewHover();
         cancellation?.Cancel();
+        foreach (var source in activeSources.ToArray())
+            source.Cancel();
     }
 
     public async Task StopAsync()
@@ -157,6 +174,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         activePowerVmId = null;
         activePowerAction = null;
         await CloseSettings();
+        stopped = true;
         Stop();
         await Task.WhenAll(work);
     }
@@ -169,12 +187,14 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     public async Task<bool> SelectAsync(VmListItem? vm)
     {
+        if (stopped) return false;
         int version = ++selectionVersion;
         int pageIndex = PageTabs.SelectedIndex;
         int sectionIndex = SettingsNavigation.SelectedIndex;
         string deviceSub = activeDeviceSubKey;
         string advSub = activeAdvancedSubKey;
         if (!await TryCloseSettingsAsync()) return false;
+        if (stopped) return false;
         if (version == selectionVersion)
         {
             Select(vm);
@@ -203,6 +223,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private void Select(VmListItem? vm)
     {
         Stop();
+        if (stopped) return;
         if (current != null) current.PropertyChanged -= OnSelectedVmChanged;
         current = vm;
         if (current != null) current.PropertyChanged += OnSelectedVmChanged;
@@ -226,13 +247,15 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         hasGpu = gpuDriverBound = null;
         GpuCharts.Visibility = Visibility.Collapsed;
         GpuMessage.Text = "";
-        Preview.Source = null;
-        lastPreviewJpeg = null;
         lastPowerAppearance = null;
         lastMemoryKvState = null;
-        PreviewBorder.Visibility = Visibility.Collapsed;
+        ClearPreviewSignal();
         if (vm.OsIconName is { } knownOs) ApplyOperatingSystem(knownOs);
-        else OsImage.Source = null;
+        else
+        {
+            OsImage.Source = null;
+            MonitorFallbackIcon.Source = OsIconSource.Get(null);
+        }
         ShowVmArtwork(vm.IsRunning);
         transientServiceBanner = false;
         HideSuccessToast();
@@ -267,7 +290,10 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     internal void StartMonitoring(Guid id)
     {
+        Stop();
+        if (stopped) return;
         var source = new CancellationTokenSource();
+        activeSources.Add(source);
         cancellation = source;
         PendingWork = RunAsync(id, source);
         work.RemoveAll(task => task.IsCompleted);
@@ -395,6 +421,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             finally
             {
                 if (acquired) queryGate.Release();
+                activeSources.Remove(source);
                 if (ReferenceEquals(cancellation, source))
                 {
                     FreezeUptimeClock();
@@ -453,7 +480,10 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         {
             if (status.Value != state) runtimeVersion++;
             if (status.Value == VmState.Running && state != VmState.Running)
+            {
                 ClearOverviewMetricsOnStart();
+                ClearDashboardErrorBanner();
+            }
             state = status.Value;
             ShowVmArtwork(state == VmState.Running);
             if (live) stateVerified = true;
@@ -523,6 +553,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         var image = OsIconSource.Get(name);
         OsText.Text = name;
         OsImage.Source = image;
+        MonitorFallbackIcon.Source = image;
         if (current != null) current.OsIconName = name;
     }
 
@@ -530,12 +561,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     {
         SystemIconPanel.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
         MonitorPreview.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-        if (!running)
-        {
-            Preview.Source = null;
-            lastPreviewJpeg = null;
-            PreviewBorder.Visibility = Visibility.Collapsed;
-        }
+        if (!running) ClearPreviewSignal();
     }
 
     private async void OnPowerClick(object sender, RoutedEventArgs args) => await UiEvent.RunAsync(async () =>
@@ -558,6 +584,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         long generation = ++powerGeneration;
         activePowerVmId = vm.Id;
         activePowerAction = action;
+        ClearDashboardErrorBanner();
         UpdatePowerAppearance();
         bool CurrentOperation() => generation == powerGeneration;
         bool CurrentVmOperation() => generation == powerGeneration && current?.Id == vm.Id;
@@ -586,7 +613,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 if (!string.IsNullOrWhiteSpace(session.RepairNotice) && CurrentVmOperation())
                 {
                     ShowError(session.RepairNotice, InfoBarSeverity.Informational);
-                    _ = RefreshConfigurationAsync(vm.Id);
+                    EnqueueRefreshConfiguration(vm.Id);
                 }
                 if (action is VmPowerAction.Start or VmPowerAction.Restart)
                     await RestoreAffinityAfterStartAsync(vm.Id);
@@ -795,6 +822,16 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         activeNoticeOrigin = NoticeOrigin.Dashboard;
         if (severity != InfoBarSeverity.Warning) transientServiceBanner = false;
         DashboardNoticeBanner.Show(message, severity);
+    }
+
+    private void ClearDashboardErrorBanner()
+    {
+        if (activeNoticeOrigin == NoticeOrigin.Dashboard
+            && DashboardNoticeBanner.IsOpen
+            && DashboardNoticeBanner.Severity == InfoBarSeverity.Error)
+        {
+            DashboardNoticeBanner.Hide();
+        }
     }
 
     private void SyncNoticeBannerClearance()

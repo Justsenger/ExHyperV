@@ -2,6 +2,30 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
+            <StaticResource x:Key="UnderlineTabSelectedBrush" ResourceKey="ControlFillColorSecondaryBrush"/>
+            <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="#C5FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#1C1C1C"/>
+            <SolidColorBrush x:Key="HostOverviewStageStrokeBrush" Color="#14FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewCardBrush" Color="#282828"/>
+            <SolidColorBrush x:Key="HostOverviewTileBrush" Color="#303030"/>
+            <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="#16FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#222222"/>
+            <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="#18FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#3F3F3F"/>
+            <SolidColorBrush x:Key="HostOverviewChipBrush" Color="#292929"/>
+            <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="#333333"/>
+            <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="#24FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyStageBrush" Color="#232323"/>
+            <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="#12FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="#AA1D1D1D"/>
+            <SolidColorBrush x:Key="HostTopologyCardBrush" Color="#2E2E2E"/>
+            <SolidColorBrush x:Key="HostTopologyPortBrush" Color="#303030"/>
+            <SolidColorBrush x:Key="HostTopologyStrokeBrush" Color="#18FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyIconBrush" Color="#4CC2FF"/>
+            <SolidColorBrush x:Key="HostTopologyIconPlateBrush" Color="#0FFFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyIconStrokeBrush" Color="#16FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyBadgeBrush" Color="#0DFFFFFF"/>
             <SolidColorBrush x:Key="VmSurfaceBrush" Color="#4C3A3A3A"/>
             <SolidColorBrush x:Key="VmListBrush" Color="#0FFFFFFF"/>
             <SolidColorBrush x:Key="VmSummaryBrush" Color="#15FFFFFF"/>
@@ -16,6 +40,30 @@
             <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#EB183A24"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="UnderlineTabSelectedBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="#E4000000"/>
+            <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="#9E000000"/>
+            <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#F6F6F6"/>
+            <SolidColorBrush x:Key="HostOverviewStageStrokeBrush" Color="#12000000"/>
+            <SolidColorBrush x:Key="HostOverviewCardBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewTileBrush" Color="#F8F9FA"/>
+            <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="#14000000"/>
+            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#ECEEF1"/>
+            <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="#16000000"/>
+            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#D8DCE2"/>
+            <SolidColorBrush x:Key="HostOverviewChipBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="#F5F5F5"/>
+            <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="#22000000"/>
+            <SolidColorBrush x:Key="HostTopologyStageBrush" Color="#FAFAFA"/>
+            <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="#14000000"/>
+            <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="#B8FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyCardBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyPortBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyStrokeBrush" Color="#14000000"/>
+            <SolidColorBrush x:Key="HostTopologyIconBrush" Color="#0067C0"/>
+            <SolidColorBrush x:Key="HostTopologyIconPlateBrush" Color="#08000000"/>
+            <SolidColorBrush x:Key="HostTopologyIconStrokeBrush" Color="#12000000"/>
+            <SolidColorBrush x:Key="HostTopologyBadgeBrush" Color="#07000000"/>
             <SolidColorBrush x:Key="VmSurfaceBrush" Color="#80FFFFFF"/>
             <SolidColorBrush x:Key="VmListBrush" Color="#B3FFFFFF"/>
             <SolidColorBrush x:Key="VmSummaryBrush" Color="#FFFFFF"/>
@@ -28,6 +76,30 @@
             <SolidColorBrush x:Key="VmAccentBrush" Color="#0067C0"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="UnderlineTabSelectedBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostOverviewStageBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostOverviewStageStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostOverviewCardBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostOverviewTileBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="{ThemeResource SystemColorGrayTextColor}"/>
+            <SolidColorBrush x:Key="HostOverviewChipBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="{ThemeResource SystemColorHighlightColor}"/>
+            <SolidColorBrush x:Key="HostTopologyStageBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostTopologyCardBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostTopologyPortBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostTopologyStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostTopologyIconBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostTopologyIconPlateBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostTopologyIconStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="HostTopologyBadgeBrush" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="VmSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="VmListBrush" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="VmSummaryBrush" Color="{ThemeResource SystemColorWindowColor}"/>
@@ -84,6 +156,39 @@
         </ControlTemplate></Setter.Value></Setter>
     </Style>
     <ItemsPanelTemplate x:Key="SettingsSectionsPanel"><ItemsStackPanel CacheLength="0"/></ItemsPanelTemplate>
+    <Style x:Key="HostTopologyNodeStyle" TargetType="Button">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="UseSystemFocusVisuals" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters><Setter Target="Highlight.Opacity" Value="0.65"/></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters><Setter Target="Highlight.Opacity" Value="1"/></VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="Highlight" IsHitTestVisible="False" Opacity="0"
+                                Background="{ThemeResource HostTopologyBadgeBrush}" CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="VmSelectorButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>

@@ -84,7 +84,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             var devices = VmNetworkService.GetNetworkAdaptersAsync(VmId);
             var state = ReadContextAsync();
             var capacities = VmNetworkService.GetSwitchIovCapacitiesAsync();
-            await Task.WhenAll(catalog, devices, state, capacities);
+            await Task.WhenAll(catalog, devices, state, capacities).WaitAsync(CancellationToken);
             if (!devices.Result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(devices.Result));
             if (!catalog.Result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(catalog.Result));
             if (IsStopped) return;
@@ -151,7 +151,8 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         // The display snapshot can require host topology and NAT queries. Let the list
         // and editors work with the authoritative GUID catalog while that read completes.
         List<SwitchInfo> details;
-        try { (details, _) = await HyperVSwitchService.GetNetworkInfoAsync(); }
+        try { (details, _) = await HyperVSwitchService.GetNetworkInfoAsync().WaitAsync(CancellationToken); }
+        catch (OperationCanceledException) when (IsStopped) { return; }
         catch (Exception ex) { Diagnostics.AppDiagnostics.Failure("VmNetworkSettings", "SwitchModeLookupFailed", ex); return; }
         if (IsStopped || !ReferenceEquals(snapshot, adapters)) return;
         foreach (var item in details)
@@ -188,9 +189,10 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         string? error = null;
         try
         {
-            var result = await VmNetworkService.FillDynamicIpsAsync(VmId, connected.Select(pair => pair.Read));
+            var result = await VmNetworkService.FillDynamicIpsAsync(VmId, connected.Select(pair => pair.Read)).WaitAsync(CancellationToken);
             if (!result.Success) error = CoreMessageResolver.ResolveError(result);
         }
+        catch (OperationCanceledException) when (IsStopped) { return; }
         catch (Exception ex) { error = CoreMessageResolver.ResolveException(ex); }
         if (IsStopped || !ReferenceEquals(snapshot, adapters) || ipRead != IpReadState.Reading || version != ipReadVersion) return;
         foreach (var (adapter, read) in connected) adapter.IpAddresses = read.IpAddresses;
@@ -391,7 +393,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
                     ? adapter.IpAddresses.Where(s => IPAddress.TryParse(s, out var ip) && ip.AddressFamily == family).ToArray()
                     : [];
                 string value = ips.Length == 0 ? (readingIps && adapter.IsConnected ? L10n.Get("Net_Querying") : L10n.Get("Common_NotRetrieved"))
-                    : family == AddressFamily.InterNetwork ? string.Join("，", ips) : ips[0];
+                    : string.Join("，", ips);
                 host.Content = KvTile(this, ipLabel, value, ips.FirstOrDefault(),
                     family == AddressFamily.InterNetwork && ips.Length > 1 ? L10n.Get("Net_CopyFirstIpv4") : L10n.Format("Common_CopyLabel", ipLabel), ShowError);
             }

@@ -16,6 +16,10 @@ public sealed partial class VmDashboardView
 {
     private void RebuildOverviewRail()
     {
+        var previousSparklines = overviewRailItems.Count == 0
+            ? null
+            : overviewRailItems.ToDictionary(item => item.Key, item => item.Sparkline, StringComparer.Ordinal);
+
         OverviewRail.Children.Clear();
         overviewRailItems.Clear();
         overviewRailByKey.Clear();
@@ -50,6 +54,15 @@ public sealed partial class VmDashboardView
             var g = gpuEntries[i];
             string title = gpuEntries.Count > 1 ? $"GPU {i}" : "GPU";
             AddRailItem("gpu:" + g.Key, OverviewCategory.Gpu, title, g.Title, g.ReadingText, transferSparkline: false, tooltip: g.Title);
+        }
+
+        if (previousSparklines != null)
+        {
+            foreach (var item in overviewRailItems)
+            {
+                if (previousSparklines.TryGetValue(item.Key, out var previous))
+                    item.Sparkline.RestoreFrom(previous);
+            }
         }
 
         if (!overviewRailByKey.ContainsKey(selectedOverviewKey)) selectedOverviewKey = "cpu";
@@ -122,13 +135,16 @@ public sealed partial class VmDashboardView
         void ApplyVisuals(bool selected, bool accentMode, Color categoryColor)
         {
             bool dark = ActualTheme != ElementTheme.Light;
-            Color neutralBg = dark ? Color.FromArgb(0x08, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x06, 0x00, 0x00, 0x00);
-            Color neutralBorder = Color.FromArgb(0x26, 0x88, 0x88, 0x88);
+            bool highContrast = ThemeHelper.IsHighContrast;
+            Color neutralBg = UsageChartGeometry.ComputeSurfaceColor(dark);
             Color primary = ThemeColor("TextFillColorPrimaryBrush");
             Color secondary = ThemeColor("TextFillColorSecondaryBrush");
+            Color accent = ThemeColor("VmAccentBrush");
 
             if (accentMode)
             {
+                Color neutralBorder = UsageChartGeometry.ComputeBorderColor(dark, accent);
+                Color accentFill = UsageChartGeometry.ComputeFillColor(accent);
                 if (selected)
                 {
                     Color headerBg = ThemeColor("VmHeaderCheckedBrush");
@@ -145,15 +161,20 @@ public sealed partial class VmDashboardView
                         subtitleText.Opacity = 0.9;
                     }
 
-                    Color frameBg = Color.FromArgb(26, headerFg.R, headerFg.G, headerFg.B);
-                    Color frameBorder = Color.FromArgb(77, headerFg.R, headerFg.G, headerFg.B);
-                    Color fill = Color.FromArgb(51, headerFg.R, headerFg.G, headerFg.B);
-                    Color guide = Color.FromArgb(80, headerFg.R, headerFg.G, headerFg.B);
-                    sparkline.SetPalette(frameBg, frameBorder, headerFg, fill, guide);
+                    Color frameBg = highContrast
+                        ? ThemeColor("VmSurfaceBrush")
+                        : Color.FromArgb(0x1A, headerFg.R, headerFg.G, headerFg.B);
+                    Color frameBorder = highContrast
+                        ? accent
+                        : Color.FromArgb(0x4D, headerFg.R, headerFg.G, headerFg.B);
+                    Color selectedStroke = highContrast ? accent : headerFg;
+                    Color selectedFill = highContrast
+                        ? accentFill
+                        : Color.FromArgb(0x33, headerFg.R, headerFg.G, headerFg.B);
+                    sparkline.SetPalette(frameBg, frameBorder, selectedStroke, selectedFill);
                 }
                 else
                 {
-                    Color accent = ThemeColor("VmAccentBrush");
                     button.Background = transparent;
                     button.BorderBrush = transparent;
                     titleText.FontWeight = FontWeights.Medium;
@@ -165,20 +186,16 @@ public sealed partial class VmDashboardView
                         subtitleText.Foreground = new SolidColorBrush(secondary);
                         subtitleText.Opacity = 1;
                     }
-                    sparkline.SetPalette(
-                        neutralBg,
-                        neutralBorder,
-                        accent,
-                        Color.FromArgb(0x40, accent.R, accent.G, accent.B),
-                        Color.FromArgb(0x50, secondary.R, secondary.G, secondary.B));
+                    sparkline.SetPalette(neutralBg, neutralBorder, accent, accentFill);
                 }
             }
             else
             {
+                Color categoryBorder = UsageChartGeometry.ComputeBorderColor(dark, categoryColor);
                 if (selected)
                 {
                     button.Background = ThemeHelper.TryBrush("SubtleFillColorSecondaryBrush", Color.FromArgb(0x10, 0x80, 0x80, 0x80));
-                    button.BorderBrush = ThemeHelper.TryBrush("ControlStrokeColorDefaultBrush", neutralBorder);
+                    button.BorderBrush = ThemeHelper.TryBrush("ControlStrokeColorDefaultBrush", categoryBorder);
                 }
                 else
                 {
@@ -196,10 +213,9 @@ public sealed partial class VmDashboardView
                 }
                 sparkline.SetPalette(
                     neutralBg,
-                    neutralBorder,
+                    categoryBorder,
                     categoryColor,
-                    Color.FromArgb(0x45, categoryColor.R, categoryColor.G, categoryColor.B),
-                    Color.FromArgb(0x50, secondary.R, secondary.G, secondary.B));
+                    UsageChartGeometry.ComputeFillColor(categoryColor));
             }
         }
 
@@ -266,9 +282,7 @@ public sealed partial class VmDashboardView
         foreach (var item in overviewRailItems)
             item.ApplyVisuals(item.Key == selectedOverviewKey, accentMode, CategoryColor(item.Category));
 
-        bool light = ActualTheme == ElementTheme.Light;
-        OverviewDetailIcon.Foreground = ThemeHelper.TryBrush("TextFillColorPrimaryBrush",
-            light ? Color.FromArgb(0xE4, 0, 0, 0) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+        OverviewDetailIcon.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "VmAccentBrush");
 
         // 同步右侧所有详细图表的曲线主题色
         Color? cpuColor = accentMode ? null : CategoryColor(OverviewCategory.Cpu);

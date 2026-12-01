@@ -4,32 +4,45 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="ExHyperV">
     <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
     <Grid x:Name="Root" Background="Transparent">
+        <Grid.Resources>
+            <Style x:Key="ShellPageFrame" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource NavigationViewContentGridBorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1,1,0,0"/>
+                <Setter Property="CornerRadius" Value="8,0,0,0"/>
+            </Style>
+        </Grid.Resources>
         <Grid.RowDefinitions><RowDefinition Height="48" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <!-- Windows owns caption buttons and their snap/system-menu behavior. Only the title content is drawn here. -->
-        <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-            <Grid x:Name="AppTitleBar" Background="Transparent">
-                <Grid.ColumnDefinitions><ColumnDefinition x:Name="TitleLeftInset" Width="0" /><ColumnDefinition Width="*" /><ColumnDefinition x:Name="TitleRightInset" Width="138" /></Grid.ColumnDefinitions>
-                <StackPanel x:Name="TitleContent" Grid.Column="1" Orientation="Horizontal" Spacing="14" Margin="14,0,0,0" VerticalAlignment="Center">
-                    <Image Width="24" Height="24">
-                        <Image.Source><BitmapImage UriSource="ms-appx:///Assets/AppIcon.png" DecodePixelWidth="64" /></Image.Source>
-                    </Image>
-                    <TextBlock x:Name="TitleText" Text="ExHyperV" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                </StackPanel>
-            </Grid>
-        </Border>
+        <Grid x:Name="AppTitleBar" Background="Transparent">
+            <Grid.ColumnDefinitions><ColumnDefinition x:Name="TitleLeftInset" Width="0" /><ColumnDefinition Width="*" /><ColumnDefinition x:Name="TitleRightInset" Width="138" /></Grid.ColumnDefinitions>
+            <StackPanel x:Name="TitleContent" Grid.Column="1" Orientation="Horizontal" Spacing="14" Margin="14,0,0,0" VerticalAlignment="Center">
+                <Image Width="24" Height="24">
+                    <Image.Source><BitmapImage UriSource="ms-appx:///Assets/AppIcon.png" DecodePixelWidth="64" /></Image.Source>
+                </Image>
+                <TextBlock x:Name="TitleText" Text="ExHyperV" FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            </StackPanel>
+        </Grid>
         <!-- Keep labels visible in wide windows; use the native compact/minimal modes below these DIP thresholds. -->
         <NavigationView x:Name="Navigation" Grid.Row="1" PaneDisplayMode="Auto" IsPaneOpen="False" OpenPaneLength="212" CompactPaneLength="48"
             CompactModeThresholdWidth="820" ExpandedModeThresholdWidth="1080"
             IsTitleBarAutoPaddingEnabled="False" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
             SelectionChanged="OnSelectionChanged">
+            <NavigationView.Resources>
+                <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+                <CornerRadius x:Key="NavigationViewContentGridCornerRadius">0</CornerRadius>
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent"/>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="NavVirtualMachines" Tag="virtual-machines"><NavigationViewItem.Icon><FontIcon Glyph="&#xF5ED;" FontSize="18" /></NavigationViewItem.Icon></NavigationViewItem>
-                <NavigationViewItem x:Name="NavHost" Tag="host"><NavigationViewItem.Icon><FontIcon Glyph="&#xE977;" FontSize="18" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem x:Name="NavHost" Tag="host"><NavigationViewItem.Icon><PathIcon Width="16" Height="16" Data="M 3.95 0.215 H 12.05 A 3.555 3.555 0 0 1 15.605 3.77 V 8.99 A 3.555 3.555 0 0 1 12.05 12.545 H 3.95 A 3.555 3.555 0 0 1 0.395 8.99 V 3.77 A 3.555 3.555 0 0 1 3.95 0.215 Z M 3.95 1.385 A 2.385 2.385 0 0 0 1.565 3.77 V 8.99 A 2.385 2.385 0 0 0 3.95 11.375 H 12.05 A 2.385 2.385 0 0 0 14.435 8.99 V 3.77 A 2.385 2.385 0 0 0 12.05 1.385 Z M 2.42 14.39 H 13.58 A 0.585 0.585 0 0 1 13.58 15.56 H 2.42 A 0.585 0.585 0 0 1 2.42 14.39 Z" /></NavigationViewItem.Icon></NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem x:Name="NavSettings" Tag="settings" Icon="Setting" />
             </NavigationView.FooterMenuItems>
-            <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <Border x:Name="ShellFrame">
+                <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            </Border>
         </NavigationView>
         <feedback:FloatingNoticeBanner x:Name="ShellNotice" Grid.Row="1" VerticalAlignment="Bottom" Margin="24"/>
     </Grid>

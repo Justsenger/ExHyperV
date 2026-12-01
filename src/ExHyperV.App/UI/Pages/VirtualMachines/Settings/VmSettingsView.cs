@@ -328,16 +328,22 @@ public abstract partial class VmSettingsView : UserControl
             if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
             return result.Data!.VirtualMachines.FirstOrDefault()
                 ?? throw new InvalidOperationException(L10n.Get("SettingsView_VmNotFound"));
-        }, CancellationToken);
+        }, CancellationToken).WaitAsync(CancellationToken);
     }
 
     protected async Task<(int Generation, VmState State, bool IsRunning)> ReadContextAsync()
     {
+        var full = await ReadContextWithVersionAsync();
+        return (full.Generation, full.State, full.IsRunning);
+    }
+
+    protected async Task<(int Generation, VmState State, bool IsRunning, string Version)> ReadContextWithVersionAsync()
+    {
         // Settings need configuration state, not an enhanced-console availability probe.
-        var result = await VmConfigurationState.ReadAsync(VmId);
+        var result = await VmConfigurationState.ReadAsync(VmId).WaitAsync(CancellationToken);
         if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
         var state = result.Data!;
-        return (state.Generation, state.State, state.IsRunning);
+        return (state.Generation, state.State, state.IsRunning, state.Version);
     }
 
     protected async Task<VmProcessorService.HostCapabilities> ReadHostCapabilitiesAsync()
@@ -345,7 +351,7 @@ public abstract partial class VmSettingsView : UserControl
         // Hardware capabilities only guide this page's editors. Core revalidates writes
         // against the current host; reopening the page also reads a fresh snapshot.
         if (hostCapabilities != null) return hostCapabilities;
-        var result = await VmProcessorService.GetHostCapabilitiesAsync();
+        var result = await VmProcessorService.GetHostCapabilitiesAsync().WaitAsync(CancellationToken);
         if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
         return hostCapabilities = result.Data!;
     }
@@ -392,7 +398,7 @@ public abstract partial class VmSettingsView : UserControl
             field.AvailabilityChanged += reason =>
             {
                 label.Opacity = field.IsFieldEnabled ? 1.0 : 0.45;
-                infoBtn.SetDescription(description, reason);
+                infoBtn.SetDescription(description, reason, field.DisabledTone);
             };
         return label;
     }
@@ -516,7 +522,7 @@ public abstract partial class VmSettingsView : UserControl
             BorderBrush = Brush("CardStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(20, 14, 20, 14),
+            Padding = new Thickness(17, 14, 17, 14),
             MinHeight = 68,
             Child = row
         };
@@ -542,7 +548,7 @@ public abstract partial class VmSettingsView : UserControl
             : !editable
                 ? lockedReason
                 : null;
-        info.SetDescription(description, disabledReason);
+        info.SetDescription(description, disabledReason, isHardUnsupported: !available);
     }
 
     protected static void AddSection(StackPanel panel, string title, Border card)

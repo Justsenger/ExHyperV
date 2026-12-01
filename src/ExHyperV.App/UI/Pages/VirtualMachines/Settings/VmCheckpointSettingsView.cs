@@ -432,7 +432,11 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         if (busy || stopped || PendingWrites.ContainsKey(vmId) || !cardVisuals.TryGetValue(node.Id, out var card)) return;
         var input = new TextBox { Text = node.Name, Width = 168 };
         AutomationProperties.SetName(input, L10n.Get("Cp_RenameLabel"));
-        var save = new Button { Content = L10n.Get("Cp_SaveAction") };
+        var save = new Button
+        {
+            Content = L10n.Get("Cp_SaveAction"),
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"]
+        };
         var cancel = new Button { Content = L10n.Get("Common_Cancel") };
         CloseRenameEditor();
         var editor = renameEditor = new Border
@@ -733,6 +737,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             Icon = CreateMergeMenuIcon(),
             IsEnabled = canMerge
         };
+        if (!canMerge)
+            ToolTipService.SetToolTip(mergeItem, L10n.Get("Cp_MergeDisabledTooltip"));
         mergeItem.Click += (_, _) => { selected = node; operation = RunAsync(() => ConfirmHistoricalChangeAsync(node, "Cp_Merge")); };
         menu.Items.Add(mergeItem);
 
@@ -762,8 +768,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
         var segment = new BezierSegment
         {
-            Point1 = new Point(startX + dx * 0.45, startY),
-            Point2 = new Point(endX - dx * 0.45, endY),
+            Point1 = new Point(startX + dx * 0.5, startY),
+            Point2 = new Point(endX - dx * 0.5, endY),
             Point3 = new Point(endX, endY)
         };
         var figure = new PathFigure { StartPoint = new Point(startX, startY), IsClosed = false, IsFilled = false };
@@ -775,12 +781,12 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         {
             Data = geometry,
             Stroke = isHistoricalDiskMounted ? new SolidColorBrush(Colors.Gold) : isActive ? Brush("VmAccentBrush") : Brush("TextFillColorTertiaryBrush"),
-            StrokeThickness = isHistoricalDiskMounted ? 3 : isActive ? 2 : 1.5,
+            StrokeThickness = isHistoricalDiskMounted ? 3 : isActive ? 2.4 : 1.6,
             Opacity = isHistoricalDiskMounted ? 0.95 : isActive ? 1.0 : 0.7,
             IsHitTestVisible = false
         };
         if (!isActive || isHistoricalDiskMounted)
-            path.StrokeDashArray = new DoubleCollection { 4, 3 };
+            path.StrokeDashArray = new DoubleCollection { 5, 4 };
 
         Canvas.SetZIndex(path, isHistoricalDiskMounted ? 10 : isActive ? 6 : 5);
         canvas.Children.Add(path);

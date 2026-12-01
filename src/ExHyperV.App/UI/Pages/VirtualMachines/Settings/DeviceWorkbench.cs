@@ -197,7 +197,7 @@ internal static class DeviceWorkbench
         {
             Text = title,
             FontSize = 15,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeights.Normal,
             Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorPrimaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
@@ -306,9 +306,9 @@ internal static class DeviceWorkbench
         {
             var copyIcon = new FontIcon
             {
-                Glyph = "\uE8C8",
-                FontFamily = AppFonts.SegoeFluent,
-                FontSize = 11.5,
+                Glyph = "\uF32C",
+                FontFamily = AppFonts.FluentSystem,
+                FontSize = 14,
                 Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorSecondaryBrush")
             };
             var copyBtn = InlineMiniButton(copyIcon, copyLabel ?? L10n.Format("Dev_CopyLabeledValue", title, copyValue));
@@ -317,11 +317,15 @@ internal static class DeviceWorkbench
             {
                 if (!TryCopyText(copyValue, onError)) return;
                 int token = ++copyGeneration;
+                copyIcon.FontFamily = AppFonts.SegoeFluent;
+                copyIcon.FontSize = 11.5;
                 copyIcon.Glyph = "\uE73E";
                 ToolTipService.SetToolTip(copyBtn, L10n.Get("Dev_Copied"));
                 await Task.Delay(1600);
                 if (copyGeneration != token || !copyBtn.IsLoaded) return;
-                copyIcon.Glyph = "\uE8C8";
+                copyIcon.FontFamily = AppFonts.FluentSystem;
+                copyIcon.FontSize = 14;
+                copyIcon.Glyph = "\uF32C";
                 ToolTipService.SetToolTip(copyBtn, copyLabel ?? L10n.Format("Dev_CopyValueTooltip", copyValue));
             });
             headRow.Children.Add(copyBtn);
@@ -331,9 +335,9 @@ internal static class DeviceWorkbench
         {
             var revealIcon = new FontIcon
             {
-                Glyph = "\uE838",
-                FontFamily = AppFonts.SegoeFluent,
-                FontSize = 11.5,
+                Glyph = "\uF42F",
+                FontFamily = AppFonts.FluentSystem,
+                FontSize = 14,
                 Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorSecondaryBrush")
             };
             var revealBtn = InlineMiniButton(revealIcon, revealLabel ?? L10n.Get("Dev_OpenFolder"));

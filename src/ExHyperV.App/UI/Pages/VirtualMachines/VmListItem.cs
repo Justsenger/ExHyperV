@@ -30,5 +30,4 @@ public sealed partial class VmListItem(Guid id, string name, VmState? state, str
     public string Uptime { get => uptime; set => SetProperty(ref uptime, value); }
     public bool IsRunning => state == VmState.Running;
     public bool IsNotRunning => !IsRunning;
-    public string IconGlyph => "\uE7F4";
 }

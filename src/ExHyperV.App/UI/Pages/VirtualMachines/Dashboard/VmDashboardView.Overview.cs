@@ -139,6 +139,7 @@ public sealed partial class VmDashboardView
             item.Sparkline.Clear();
             item.StatText.Text = "---";
         }
+        ClearGpuMemoryMetrics();
         RenderCpuKvCard();
         RenderMemoryKvCard();
         UpdateOverviewDetailHeader();
@@ -157,12 +158,14 @@ public sealed partial class VmDashboardView
         memoryChart.Clear();
         foreach (var chart in gpuCharts) chart.Clear();
         Array.Clear(gpuValues);
+        foreach (var rate in diskRates.Values.Concat(networkRates.Values)) rate.Clear();
         foreach (var item in overviewRailItems)
         {
             item.Sparkline.Clear();
             if (item.Key == "cpu") item.StatText.Text = FormatCpuRailStat();
             else if (item.Key == "mem") item.StatText.Text = FormatMemoryRailStat();
         }
+        ClearGpuMemoryMetrics();
         RenderMemoryKvCard();
         UpdateOverviewDetailHeader();
     }
@@ -216,6 +219,7 @@ public sealed partial class VmDashboardView
             }
         }
 
+        ClearGpuMemoryMetrics();
         UpdateGpuVisibility();
         RenderMemoryKvCard();
         UpdateOverviewDetailHeader();

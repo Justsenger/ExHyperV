@@ -30,7 +30,7 @@ public sealed partial class VmDashboardView
         new("network", L10n.Get("Dash_Sub_Network"), "\uE774"),
         new("serial", L10n.Get("Dash_Sub_Serial"), "\uF6A3", AppFonts.FluentSystemName),
         new("vtpm", L10n.Get("Dash_Sub_Vtpm"), "\uEAD1", AppFonts.FluentSystemName),
-        new("pcie", L10n.Get("Dash_Sub_Pcie"), "\uF0B9")
+        new("pcie", L10n.Get("Dash_Sub_Pcie"), "\uF0F5", AppFonts.FluentSystemName)
     ];
 
     private static SubNavItem[] GetAdvancedSubItems() =>
@@ -46,7 +46,7 @@ public sealed partial class VmDashboardView
     private Action? detachSettingsProgress;
     private readonly List<Task> settingsWork = [];
     internal bool IsSettingsImmersive => settingsImmersive;
-    private int processorSection = 2;
+    private int processorSection;
     private int memorySection;
     private VmSettingsView? sectionedSettings;
     private Task? closingSettings;
@@ -88,6 +88,12 @@ public sealed partial class VmDashboardView
         if (PageTabs.SelectedIndex == index && subKey == null) return;
         if (PageTabs.SelectedIndex == index && subKey != null)
         {
+            if (targetTopKey is "processor" or "memory")
+            {
+                if (TryParseSectionIndex(subKey, out int sectionIndex))
+                    ApplySectionSelection(targetTopKey, sectionIndex);
+                return;
+            }
             string currentSub = targetTopKey == "devices" ? activeDeviceSubKey : activeAdvancedSubKey;
             if (currentSub == subKey) return;
             await SwitchSubPageAsync(subKey);
@@ -112,6 +118,25 @@ public sealed partial class VmDashboardView
             navigatingSettings = false;
             PageTabs.IsEnabled = true;
         }
+    }
+
+    private static bool TryParseSectionIndex(string? subKey, out int sectionIndex) =>
+        int.TryParse(subKey, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out sectionIndex)
+        && sectionIndex >= 0;
+
+    private void ApplySectionSelection(string topKey, int sectionIndex)
+    {
+        int count = sectionedSettings?.SectionTitles.Count() ?? 0;
+        int targetIndex = count > 0 ? Math.Clamp(sectionIndex, 0, count - 1) : Math.Max(0, sectionIndex);
+        if (topKey == "processor") processorSection = targetIndex;
+        else if (topKey == "memory") memorySection = targetIndex;
+
+        if (sectionedSettings == null || SettingsNavigation.Items.Count == 0) return;
+        int clamped = Math.Clamp(targetIndex, 0, SettingsNavigation.Items.Count - 1);
+        selectingSettings = true;
+        try { SettingsNavigation.SelectedIndex = clamped; }
+        finally { selectingSettings = false; }
+        sectionedSettings.ShowSection(clamped);
     }
 
     private async void OnSettingsSelectionChanged(object sender, SelectionChangedEventArgs args) => await UiEvent.RunAsync(async () =>
@@ -182,6 +207,11 @@ public sealed partial class VmDashboardView
         }
         else
         {
+            if (topKey is "processor" or "memory" && TryParseSectionIndex(explicitSubKey, out int explicitSection))
+            {
+                if (topKey == "processor") processorSection = explicitSection;
+                else memorySection = explicitSection;
+            }
             OpenViewForKey(vm, topKey);
         }
 
@@ -224,9 +254,7 @@ public sealed partial class VmDashboardView
             if (viewKey == "console") return;
             cache?.Invalidate(vm.Id);
             if (!IsLoaded || current?.Id != vm.Id) return;
-            var refresh = RefreshConfigurationAsync(vm.Id);
-            work.RemoveAll(task => task.IsCompleted);
-            work.Add(refresh);
+            EnqueueRefreshConfiguration(vm.Id);
         }
 
         UIElement content = view;
@@ -409,6 +437,14 @@ public sealed partial class VmDashboardView
         PageTabsTrailingHost.IsEnabled = !busy;
     }
 
+    internal void EnqueueRefreshConfiguration(Guid id)
+    {
+        if (stopped) return;
+        var refresh = RefreshConfigurationAsync(id);
+        work.RemoveAll(task => task.IsCompleted);
+        work.Add(refresh);
+    }
+
     private Task CloseSettings(bool keepSettingsAreaVisible = false)
     {
         if (closingSettings is { IsCompleted: false }) return closingSettings;
@@ -458,9 +494,15 @@ public sealed partial class VmDashboardView
 
     private async Task RefreshConfigurationAsync(Guid id)
     {
+        if (stopped) return;
         var selected = current;
         var source = cancellation;
-        var token = source?.Token ?? CancellationToken.None;
+        using var refreshCts = source != null
+            ? CancellationTokenSource.CreateLinkedTokenSource(source.Token)
+            : new CancellationTokenSource();
+        if (stopped) refreshCts.Cancel();
+        activeSources.Add(refreshCts);
+        var token = refreshCts.Token;
         try
         {
             VmQueryRow row;
@@ -474,7 +516,7 @@ public sealed partial class VmDashboardView
                 row = result.Data!.VirtualMachines.FirstOrDefault() ?? throw new InvalidOperationException(L10n.Get("Dash_VmNotInHost"));
             }
             token.ThrowIfCancellationRequested();
-            if (IsLoaded && ReferenceEquals(current, selected) && ReferenceEquals(cancellation, source))
+            if (!stopped && IsLoaded && ReferenceEquals(current, selected) && ReferenceEquals(cancellation, source))
                 ShowConfiguration(row, preserveLiveIdentity: true);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -483,8 +525,12 @@ public sealed partial class VmDashboardView
         }
         catch (Exception exception)
         {
-            if (IsLoaded && ReferenceEquals(current, selected) && ReferenceEquals(cancellation, source))
+            if (!stopped && IsLoaded && ReferenceEquals(current, selected) && ReferenceEquals(cancellation, source))
                 ShowError(CoreMessageResolver.ResolveException(exception));
+        }
+        finally
+        {
+            activeSources.Remove(refreshCts);
         }
     }
 }

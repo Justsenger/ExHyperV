@@ -18,6 +18,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
     private VmProcessorSettings? snapshot;
     private VmProcessorService.HostCapabilities? host;
     private VmState powerState;
+    private string vmVersion = "";
     private int hostMaxVirtualCpus = Math.Max(1, Environment.ProcessorCount);
     private static readonly ConcurrentDictionary<Guid, byte> unknownOperations = new();
     private bool uncertain
@@ -146,10 +147,10 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         VmProcessorCapability.HardwareIsolation or VmProcessorCapability.HardwareIsolatedGuestLimit or
         VmProcessorCapability.ProcessorsPerL3Domain;
 
-    private void SetDraftAvailability(SettingFieldEditor field, bool allowed, string? reason)
+    private void SetDraftAvailability(SettingFieldEditor field, bool allowed, string? reason, bool isHardUnsupported = false)
     {
         bool observed = fieldStates.TryGetValue(field.Property.Name, out var state) && IsStateReadable(field.Property.Name, state);
-        field.SetAvailability(!uncertain && observed && allowed, observed ? reason : L10n.Get("Err_NoValidData"));
+        field.SetAvailability(!uncertain && observed && allowed, observed ? reason : L10n.Get("Err_NoValidData"), observed && isHardUnsupported);
     }
 
     private void UpdateDependentAvailability()
@@ -164,18 +165,9 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         {
             if (capability is VmProcessorCapability.PerformanceMonitoring or VmProcessorCapability.PreciseEventSampling or VmProcessorCapability.InstructionTracing)
             {
-                var condition = VmProcessorService.GetModificationCondition(draft, field.Property.Name, powerState, host);
+                var condition = VmProcessorService.GetModificationCondition(draft, field.Property.Name, powerState, host, vmVersion);
                 string? reason = condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
-                if (!condition.CanModify &&
-                    capability is VmProcessorCapability.PreciseEventSampling or VmProcessorCapability.InstructionTracing &&
-                    draft.EnablePerfmonPmu != true)
-                {
-                    var withPmu = draft.Clone();
-                    withPmu.EnablePerfmonPmu = true;
-                    if (VmProcessorService.GetModificationCondition(withPmu, field.Property.Name, powerState, host).CanModify)
-                        reason = L10n.Get("Cond_RequiresPerfmonPmu");
-                }
-                SetDraftAvailability(field, condition.CanModify, reason);
+                SetDraftAvailability(field, condition.CanModify, reason, condition.IsHardUnsupported);
             }
         }
 
@@ -183,11 +175,19 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         var hwGuestLimitField = fields.FirstOrDefault(f => f.Capability == VmProcessorCapability.HardwareIsolatedGuestLimit).Editor;
         if (hwGuestLimitField != null)
         {
-            var baseCond = VmProcessorService.GetModificationCondition(draft, hwGuestLimitField.Property.Name, powerState, host);
-            if (!baseCond.CanModify)
-                hwGuestLimitField.SetAvailability(false, CoreMessageResolver.ResolveConditionReason(baseCond));
+            var baseCond = VmProcessorService.GetModificationCondition(draft, hwGuestLimitField.Property.Name, powerState, host, vmVersion);
+            if (!baseCond.CanModify && baseCond.IsHardUnsupported)
+                hwGuestLimitField.SetAvailability(false, CoreMessageResolver.ResolveConditionReason(baseCond), isHardUnsupported: true);
             else if (draft.HardwareIsolationExtensionsEnabled != true)
-                hwGuestLimitField.SetAvailability(false, L10n.Get("Cpu_Cond_NeedHwIso"));
+            {
+                string prereq = L10n.Get("Cpu_Cond_NeedHwIso");
+                string reason = !baseCond.CanModify
+                    ? CoreMessageResolver.CombineActionReasons(CoreMessageResolver.ResolveConditionReason(baseCond) ?? L10n.Get("Cond_PoweredOff"), prereq)
+                    : prereq;
+                hwGuestLimitField.SetAvailability(false, reason, isHardUnsupported: false);
+            }
+            else if (!baseCond.CanModify)
+                hwGuestLimitField.SetAvailability(false, CoreMessageResolver.ResolveConditionReason(baseCond), isHardUnsupported: false);
             else
                 SetDraftAvailability(hwGuestLimitField, true, null);
         }
@@ -196,7 +196,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         var l3PolicyField = fields.FirstOrDefault(f => f.Capability == VmProcessorCapability.L3ProcessorDistribution).Editor;
         if (l3PolicyField != null)
         {
-            var baseCond = VmProcessorService.GetModificationCondition(draft, l3PolicyField.Property.Name, powerState, host);
+            var baseCond = VmProcessorService.GetModificationCondition(draft, l3PolicyField.Property.Name, powerState, host, vmVersion);
             int vcpu = ReadVmCoreCount();
             var procPerNumaField = fields.FirstOrDefault(f => f.Editor.Property.Name == nameof(VmProcessorSettings.MaxProcessorsPerNumaNode)).Editor;
             int maxPerNuma = procPerNumaField != null ? Math.Max(1, ReadFieldInt(procPerNumaField, vcpu)) : vcpu;
@@ -205,12 +205,14 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
             int? maxPerL3 = draft.MaxProcessorCountPerL3 is null or 0 ? null : Math.Max(1, Convert.ToInt32(draft.MaxProcessorCountPerL3, CultureInfo.InvariantCulture));
             int l3PerNode = maxPerL3 is > 0 ? Math.Max(1, (vpPerNode + maxPerL3.Value - 1) / maxPerL3.Value) : 1;
 
-            if (!baseCond.CanModify)
-                l3PolicyField.SetAvailability(false, CoreMessageResolver.ResolveConditionReason(baseCond));
+            if (!baseCond.CanModify && baseCond.IsHardUnsupported)
+                l3PolicyField.SetAvailability(false, CoreMessageResolver.ResolveConditionReason(baseCond), SettingDisabledTone.HardUnsupported);
             else if (maxPerL3 is null)
-                l3PolicyField.SetAvailability(false, L10n.Get("Cpu_Cond_L3Auto"));
+                l3PolicyField.SetAvailability(false, L10n.Get("Cpu_Cond_L3Auto"), SettingDisabledTone.NotApplicable);
             else if (l3PerNode <= 1)
-                l3PolicyField.SetAvailability(false, L10n.Get("Cpu_Cond_L3SingleGroup"));
+                l3PolicyField.SetAvailability(false, L10n.Get("Cpu_Cond_L3SingleGroup"), SettingDisabledTone.NotApplicable);
+            else if (!baseCond.CanModify)
+                l3PolicyField.SetAvailability(false, CoreMessageResolver.ResolveConditionReason(baseCond), SettingDisabledTone.ActionRequired);
             else
                 SetDraftAvailability(l3PolicyField, true, null);
         }

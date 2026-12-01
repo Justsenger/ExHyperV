@@ -33,11 +33,18 @@ public sealed partial class VmGpuSettingsView
                 Spacing = 8,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            var backBtn = new Button
+            {
+                Content = L10n.Get("Pcie_Back")
+            };
+            backBtn.Click += async (_, _) => await CancelDeploymentAndReturnAsync();
             var powerOffBtn = new Button
             {
-                Content = L10n.Get("Gpu_ForceOffContinue")
+                Content = L10n.Get("Gpu_ForceOffContinue"),
+                Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["AccentButtonStyle"]
             };
             powerOffBtn.Click += async (_, _) => await SubmitDecisionAsync(new GpuConfirmation(request.Id, true));
+            actions.Children.Add(backBtn);
             actions.Children.Add(powerOffBtn);
             return actions;
         }
@@ -50,6 +57,9 @@ public sealed partial class VmGpuSettingsView
                 Spacing = 8,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            var backBtn = new Button { Content = L10n.Get("Pcie_Back") };
+            backBtn.Click += async (_, _) => await CancelDeploymentAndReturnAsync();
+            actions.Children.Add(backBtn);
             if (request.CanGoBack)
             {
                 var reselectBtn = new Button { Content = L10n.Get("Gpu_ReselectPartition") };
@@ -125,12 +135,19 @@ public sealed partial class VmGpuSettingsView
             }
         }
 
+        var backBtn = new Button
+        {
+            Content = L10n.Get("Pcie_Back")
+        };
+        backBtn.Click += async (_, _) => await CancelDeploymentAndReturnAsync();
+
         primaryBtn.Click += async (_, _) =>
         {
             if (CanSelectForDeployment(selectedPartition))
                 await SubmitDecisionAsync(new GpuPartitionSelection(request.Id, selectedPartition!.Id));
         };
 
+        actionRow.Children.Add(backBtn);
         actionRow.Children.Add(primaryBtn);
 
         var rowSyncActions = new List<(GpuDeploymentPartition Partition, Action<bool> SetSelected)>();
@@ -174,9 +191,14 @@ public sealed partial class VmGpuSettingsView
                 Spacing = 6,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            string partTitle = partition.IsBitLocker
+                ? L10n.Get("Gpu_BitLockerPartition")
+                : (!string.IsNullOrWhiteSpace(partition.TypeDescription)
+                    ? partition.TypeDescription
+                    : partition.OsType.ToString());
             titleLine.Children.Add(new TextBlock
             {
-                Text = partition.DisplayName,
+                Text = partTitle,
                 FontSize = 13.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Brush("TextFillColorPrimaryBrush"),
@@ -208,18 +230,22 @@ public sealed partial class VmGpuSettingsView
                 titleLine.Children.Add(infoBtn);
             }
 
-            string subDesc = string.IsNullOrWhiteSpace(partition.TypeDescription)
-                ? partition.DiskPath
-                : $"{partition.TypeDescription}，{partition.DiskPath}";
-            var infoStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            infoStack.Children.Add(titleLine);
-            infoStack.Children.Add(new TextBlock
+            string diskLabel = !string.IsNullOrWhiteSpace(partition.DiskDisplayName)
+                ? partition.DiskDisplayName
+                : (!string.IsNullOrWhiteSpace(partition.DiskPath) ? System.IO.Path.GetFileName(partition.DiskPath) : "---");
+            string subDesc = L10n.Format("Gpu_PartitionSubtitleFormat", diskLabel, partition.PartitionNumber);
+            var subText = new TextBlock
             {
                 Text = subDesc,
                 FontSize = 12,
                 Foreground = Brush("TextFillColorSecondaryBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis
-            });
+            };
+            if (!string.IsNullOrWhiteSpace(partition.DiskPath))
+                ToolTipService.SetToolTip(subText, partition.DiskPath);
+            var infoStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            infoStack.Children.Add(titleLine);
+            infoStack.Children.Add(subText);
 
             var rightMeta = new StackPanel
             {
@@ -286,7 +312,8 @@ public sealed partial class VmGpuSettingsView
             var hoverBg = ThemeHelper.TryBrush("SubtleFillColorTertiaryBrush", Color.FromArgb(14, 255, 255, 255));
             var selectedBg = ThemeHelper.SubtleHighlightBrush(ActualTheme, 12, 10);
             var defaultStroke = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255));
-            var selectedStroke = Brush("VmAccentBrush");
+            var selectedStroke = AccentBorderBrush(0.35);
+            var radioAccentStroke = Brush("VmAccentBrush");
 
             var rowCard = new Border
             {
@@ -302,7 +329,7 @@ public sealed partial class VmGpuSettingsView
             {
                 rowCard.Background = active ? selectedBg : defaultBg;
                 rowCard.BorderBrush = active ? selectedStroke : defaultStroke;
-                radioOuter.Stroke = active ? selectedStroke : Brush("TextFillColorTertiaryBrush");
+                radioOuter.Stroke = active ? radioAccentStroke : Brush("TextFillColorTertiaryBrush");
                 radioInner.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
                 accentBar.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -402,8 +429,7 @@ public sealed partial class VmGpuSettingsView
         };
         var backBtn = new Button
         {
-            Content = L10n.Get("Gpu_BackToList"),
-            IsEnabled = request.CanGoBack
+            Content = L10n.Get("Pcie_Back")
         };
         var continueBtn = new Button
         {
@@ -539,7 +565,13 @@ public sealed partial class VmGpuSettingsView
             await InspectSelectedLocalBundleAsync(picked);
         });
 
-        backBtn.Click += async (_, _) => await SubmitDecisionAsync(new GpuBackToPartitions(request.Id));
+        backBtn.Click += async (_, _) =>
+        {
+            if (request.CanGoBack)
+                await SubmitDecisionAsync(new GpuBackToPartitions(request.Id));
+            else
+                await CancelDeploymentAndReturnAsync();
+        };
         continueBtn.Click += async (_, _) =>
         {
             string? localPath = selectedBundleSource == GpuLinuxBundleSource.LocalFile
@@ -562,7 +594,8 @@ public sealed partial class VmGpuSettingsView
         var hoverBg = ThemeHelper.TryBrush("SubtleFillColorTertiaryBrush", Color.FromArgb(14, 255, 255, 255));
         var selectedBg = ThemeHelper.SubtleHighlightBrush(ActualTheme, 12, 10);
         var defaultStroke = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255));
-        var selectedStroke = Brush("VmAccentBrush");
+        var selectedStroke = AccentBorderBrush(0.35);
+        var radioAccentStroke = Brush("VmAccentBrush");
 
         foreach (var item in sources)
         {
@@ -654,7 +687,7 @@ public sealed partial class VmGpuSettingsView
             {
                 rowCard.Background = active ? selectedBg : defaultBg;
                 rowCard.BorderBrush = active ? selectedStroke : defaultStroke;
-                radioOuter.Stroke = active ? selectedStroke : Brush("TextFillColorTertiaryBrush");
+                radioOuter.Stroke = active ? radioAccentStroke : Brush("TextFillColorTertiaryBrush");
                 radioInner.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
                 accentBar.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             }

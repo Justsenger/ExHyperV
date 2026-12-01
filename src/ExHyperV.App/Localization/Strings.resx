@@ -195,10 +195,25 @@
     <value>Shut down the VM to edit startup memory while dynamic memory is enabled</value>
   </data>
   <data name="Cond_HostSettingMissing" xml:space="preserve">
-    <value>Not supported on this host OS or hardware</value>
+    <value>Not available on this host OS</value>
+  </data>
+  <data name="Cond_HostOsVersionTooLow" xml:space="preserve">
+    <value>Requires {0} (Build {1}) or later</value>
+  </data>
+  <data name="Cond_VmConfigVersionTooLow" xml:space="preserve">
+    <value>Requires VM configuration version {0} or later (upgradeable after shutdown)</value>
+  </data>
+  <data name="Cond_VmConfigVersionTooLowWithCurrent" xml:space="preserve">
+    <value>Requires VM configuration version {0} or later (current {1}, upgradeable after shutdown)</value>
   </data>
   <data name="Cond_UnsupportedVmVersion" xml:space="preserve">
     <value>Not supported by this VM configuration version</value>
+  </data>
+  <data name="Cond_RequiresGen2" xml:space="preserve">
+    <value>Requires a Generation 2 virtual machine</value>
+  </data>
+  <data name="Cond_RequiresGen1" xml:space="preserve">
+    <value>Requires a Generation 1 virtual machine</value>
   </data>
   <data name="Cond_RequiresX64" xml:space="preserve">
     <value>Requires an x64 processor</value>
@@ -212,8 +227,14 @@
   <data name="Cond_RequiresHardwareIsolation" xml:space="preserve">
     <value>Host lacks hardware isolation support</value>
   </data>
+  <data name="Cond_NestedVirtUnsupportedOnArm64" xml:space="preserve">
+    <value>Nested virtualization is not supported on ARM64 hosts</value>
+  </data>
   <data name="Cond_RequiresPerfmonPmu" xml:space="preserve">
     <value>Enable Hardware Performance Counters (PMU) first</value>
+  </data>
+  <data name="Cond_CombinedTwoReasons" xml:space="preserve">
+    <value>{0}, {1}</value>
   </data>
   <data name="Cond_UnknownSetting" xml:space="preserve">
     <value>Unsupported setting</value>
@@ -546,7 +567,22 @@ Reload failed: {1}</value>
     <value>Target GPU for device #{0}:</value>
   </data>
   <data name="Dash_Tab_Overview" xml:space="preserve">
-    <value>Overview</value>
+    <value>Performance</value>
+  </data>
+  <data name="Dash_Gear_Processor" xml:space="preserve">
+    <value>Configure processor</value>
+  </data>
+  <data name="Dash_Gear_Memory" xml:space="preserve">
+    <value>Configure memory</value>
+  </data>
+  <data name="Dash_Gear_Storage" xml:space="preserve">
+    <value>Configure storage</value>
+  </data>
+  <data name="Dash_Gear_Network" xml:space="preserve">
+    <value>Configure network</value>
+  </data>
+  <data name="Dash_Gear_Gpu" xml:space="preserve">
+    <value>Configure GPU</value>
   </data>
   <data name="Dash_Tab_Processor" xml:space="preserve">
     <value>Processor</value>
@@ -897,6 +933,18 @@ Reload failed: {1}</value>
   <data name="Overview_GpuDedicatedVram" xml:space="preserve">
     <value>Dedicated memory</value>
   </data>
+  <data name="Overview_GpuLocalMemoryUsed" xml:space="preserve">
+    <value>Local GPU memory</value>
+  </data>
+  <data name="Overview_GpuSharedMemoryUsed" xml:space="preserve">
+    <value>Shared GPU memory</value>
+  </data>
+  <data name="Overview_GpuDedicatedMemoryUsed" xml:space="preserve">
+    <value>Dedicated GPU memory</value>
+  </data>
+  <data name="Overview_GpuCommittedMemory" xml:space="preserve">
+    <value>Committed GPU memory</value>
+  </data>
   <data name="Overview_GpuDriverVersion" xml:space="preserve">
     <value>Driver version</value>
   </data>
@@ -951,6 +999,9 @@ Reload failed: {1}</value>
   <data name="Dev_Path" xml:space="preserve">
     <value>Path</value>
   </data>
+  <data name="Dev_ParentPath" xml:space="preserve">
+    <value>Parent path</value>
+  </data>
   <data name="Dev_NoMedia" xml:space="preserve">
     <value>No media inserted</value>
   </data>
@@ -971,6 +1022,9 @@ Reload failed: {1}</value>
   </data>
   <data name="Dev_VhdDifferencing" xml:space="preserve">
     <value>Differencing</value>
+  </data>
+  <data name="Dev_VhdDifferencingDepth" xml:space="preserve">
+    <value>Differencing (Depth {0})</value>
   </data>
   <data name="Dev_DiskRate" xml:space="preserve">
     <value>R {0} W {1}</value>
@@ -1897,7 +1951,10 @@ Fixed tries to hold the target MHz.</value>
     <value>Host</value>
   </data>
   <data name="Host_Cpu_UnattributedGuest" xml:space="preserve">
-    <value>Guest (Shared)</value>
+    <value>Virtual Machines</value>
+  </data>
+  <data name="Host_Cpu_GuestLimitationTip" xml:space="preserve">
+    <value>Only the Root scheduler supports viewing physical thread usage per VM.</value>
   </data>
   <data name="Host_Cpu_Other" xml:space="preserve">
     <value>Other</value>
@@ -2380,7 +2437,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Loading power plan settings...</value>
   </data>
   <data name="Host_Set_PathVm_Title" xml:space="preserve">
-    <value>Default VM Location</value>
+    <value>Default VM Configuration Location</value>
   </data>
   <data name="Host_Set_PathVm_Desc" xml:space="preserve">
     <value>Default host folder for storing new virtual machine configuration files (.vmcx).</value>
@@ -2558,7 +2615,7 @@ Fixed tries to hold the target MHz.</value>
   </data>
   <data name="Host_Cpu_Unattributed" xml:space="preserve"><value>Unattributed</value></data>
   <data name="Gpu_ForceOffContinue" xml:space="preserve">
-    <value>Force power off and continue</value>
+    <value>Power off and continue</value>
   </data>
   <data name="Cp_Delete" xml:space="preserve">
     <value>Delete snapshot</value>
@@ -2589,6 +2646,9 @@ Fixed tries to hold the target MHz.</value>
   </data>
   <data name="Cp_MenuMerge" xml:space="preserve">
     <value>Merge</value>
+  </data>
+  <data name="Cp_MergeDisabledTooltip" xml:space="preserve">
+    <value>Parent is the origin or has other branches and cannot be merged.</value>
   </data>
   <data name="Cp_MenuDelete" xml:space="preserve">
     <value>Delete</value>
@@ -3041,7 +3101,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_DisableShieldingHint" xml:space="preserve">
-    <value>如需关闭请先前往「高级 → 策略」关闭受防护模式</value>
+    <value>如需关闭请先前往「高级 → 安全」关闭受防护模式</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_Keys" xml:space="preserve">
@@ -3189,7 +3249,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_PolicyUnlockHelp" xml:space="preserve">
-    <value>如需修改请先前往「高级 → 策略」关闭受防护模式，密钥修复不受影响</value>
+    <value>如需修改请先前往「高级 → 安全」关闭受防护模式，密钥修复不受影响</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_ShieldingLock" xml:space="preserve">
@@ -3210,6 +3270,14 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   </data>
   <data name="Gpu_StartSetup" xml:space="preserve">
     <value>开始配置</value>
+    <comment>TODO: en</comment>
+  </data>
+  <data name="Gpu_AssignOnly" xml:space="preserve">
+    <value>仅添加显卡</value>
+    <comment>TODO: en</comment>
+  </data>
+  <data name="Gpu_MoreSetupOptions" xml:space="preserve">
+    <value>更多配置选项</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Common_OperationDetails" xml:space="preserve">
@@ -3350,7 +3418,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_BitLockerHelp" xml:space="preserve">
-    <value>已开启 BitLocker 保护，请先解除 BitLocker 后再注入驱动。</value>
+    <value>已开启 BitLocker 保护，请先解除 BitLocker 后再继续部署驱动。</value>
+    <comment>TODO: en</comment>
+  </data>
+  <data name="Gpu_BitLockerPartition" xml:space="preserve">
+    <value>BitLocker 加密分区</value>
+    <comment>TODO: en</comment>
+  </data>
+  <data name="Gpu_PartitionSubtitleFormat" xml:space="preserve">
+    <value>{0} 分区 {1}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_LinuxHelp" xml:space="preserve">
@@ -4341,6 +4417,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <value>控制器类型</value>
     <comment>TODO: en</comment>
   </data>
+  <data name="Storage_Controller" xml:space="preserve">
+    <value>Controller</value>
+  </data>
+  <data name="Storage_ControllerNumItem" xml:space="preserve">
+    <value>Controller {0}</value>
+  </data>
+  <data name="Storage_LocationItem" xml:space="preserve">
+    <value>Location {0}</value>
+  </data>
   <data name="Storage_ControllerNumber" xml:space="preserve">
     <value>编号</value>
     <comment>TODO: en</comment>
@@ -4951,17 +5036,9 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;Force turn off instead? Unsaved guest data may be lost.</value></data>
   <data name="Host_Set_Power_SecondsUnit" xml:space="preserve"><value>Seconds</value></data>
   <data name="Host_Tab_Overview" xml:space="preserve"><value>Overview</value></data>
-  <data name="Host_Tab_Perf" xml:space="preserve"><value>Performance</value></data>
   <data name="Host_Overview_Sub_Storage" xml:space="preserve"><value>Storage</value></data>
   <data name="Host_Overview_Sub_Network" xml:space="preserve"><value>Network</value></data>
   <data name="Overview_Gpu" xml:space="preserve"><value>GPU</value></data>
-  <data name="Host_Perf_LogicalProcessors" xml:space="preserve"><value>Logical processors</value></data>
-  <data name="Host_Perf_ThreadsVal" xml:space="preserve"><value>{0} threads</value></data>
-  <data name="Host_Perf_CurFreq" xml:space="preserve"><value>Current speed</value></data>
-  <data name="Host_Perf_Platform" xml:space="preserve"><value>Hyper-V platform</value></data>
-  <data name="Host_Perf_Scheduler" xml:space="preserve"><value>Hypervisor scheduler</value></data>
-  <data name="Host_Perf_Enabled" xml:space="preserve"><value>Enabled</value></data>
-  <data name="Host_Perf_Disabled" xml:space="preserve"><value>Disabled</value></data>
   <data name="Host_Mem_Trend" xml:space="preserve"><value>Memory usage trend</value></data>
   <data name="Host_Gpu_NoPhysical" xml:space="preserve"><value>No physical graphics adapters reported by the host</value></data>
   <data name="Host_Gpu_MultiGpuNote" xml:space="preserve"><value>With multiple physical GPUs present, VM GPU engine counters are reported per VM rather than per physical card and are not duplicated across cards</value></data>
@@ -5095,7 +5172,6 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="VmAdd_IgvmPlaceholder" xml:space="preserve"><value>Select OpenHCL IGVM firmware file</value></data>
   <data name="VmAdd_StoreDisksWithVm" xml:space="preserve"><value>Store new virtual disks in the same folder as the VM</value></data>
   <data name="VmAdd_SeparateDiskPathPlaceholder" xml:space="preserve"><value>Root folder for storing virtual disks separately</value></data>
-  <data name="VmAdd_StartAfterCreate" xml:space="preserve"><value>Start immediately after creation</value></data>
   <data name="VmAdd_CreateButton" xml:space="preserve"><value>Create VM</value></data>
   <data name="VmAdd_CreatingBusy" xml:space="preserve"><value>Creating virtual machine...</value></data>
   <data name="VmAdd_CreatingBatchBusy" xml:space="preserve"><value>Creating {0} virtual machines...</value></data>
@@ -5125,7 +5201,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="VmAdd_AdvTpmTitle" xml:space="preserve"><value>Virtual TPM</value></data>
   <data name="VmAdd_AdvTpmDesc" xml:space="preserve"><value>Required for Windows 11 Secure Boot and BitLocker</value></data>
   <data name="VmAdd_AdvDynMemTitle" xml:space="preserve"><value>Dynamic memory</value></data>
-  <data name="VmAdd_AdvDynMemDesc" xml:space="preserve"><value>Allows Hyper-V to allocate memory dynamically based on guest workload</value></data>
+  <data name="VmAdd_AdvDynMemDesc" xml:space="preserve"><value>Allows Hyper-V to allocate memory dynamically based on guest workload (2 GB floor for Windows, 512 MB for other systems, up to 1 TB)</value></data>
   <data name="VmAdd_AdvIsolationTitle" xml:space="preserve"><value>Hardware isolation mode</value></data>
   <data name="VmAdd_AdvIsolationDesc" xml:space="preserve"><value>Confidential computing or VBS isolation requires host hardware support</value></data>
   <data name="VmAdd_AdvIgvmTitle" xml:space="preserve"><value>OpenHCL IGVM image</value></data>
@@ -5139,4 +5215,217 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="VmAdd_CpuReadoutFormat" xml:space="preserve"><value>{0} cores ({1} total on host)</value></data>
   <data name="VmAdd_NoSwitch" xml:space="preserve"><value>Not connected</value></data>
   <data name="VmAdd_CreateFailed" xml:space="preserve"><value>Failed to create virtual machine.</value></data>
+  <data name="Host_Cpu_SocketLabel" xml:space="preserve"><value>CPU {0}</value></data>
+  <data name="Host_Cpu_NumaLabel" xml:space="preserve"><value>NUMA {0}</value></data>
+  <data name="Host_Cpu_IdleLabel" xml:space="preserve"><value>Idle</value></data>
+  <data name="Host_Mem_SingleNodeFallback" xml:space="preserve"><value>System memory pool</value></data>
+  <data name="Host_Mem_RemoteBadge" xml:space="preserve"><value>Remote</value></data>
+  <data name="Host_Mem_ModeAllocated" xml:space="preserve"><value>Allocated</value></data>
+  <data name="Host_Mem_SystemTag" xml:space="preserve"><value>System</value></data>
+  <data name="Host_Mem_PressureFmt" xml:space="preserve"><value>Pressure {0}%</value></data>
+  <data name="Host_Mem_PagingFmt" xml:space="preserve"><value>Paging {0} MB</value></data>
+  <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>No physical GPU detected</value></data>
+  <data name="Host_Gpu_NoPerfCounter" xml:space="preserve"><value>No active WDDM engine or memory performance counters reported for this GPU</value></data>
+  <data name="Host_Gpu_SharedVramTitle" xml:space="preserve"><value>Shared GPU memory</value></data>
+  <data name="Host_Gpu_DedicatedVramTitle" xml:space="preserve"><value>Dedicated GPU memory</value></data>
+  <data name="Host_Gpu_Engine3dFull" xml:space="preserve"><value>3D Render</value></data>
+  <data name="Host_Gpu_EngineCopyFull" xml:space="preserve"><value>Copy</value></data>
+  <data name="Host_Gpu_EngineEncFull" xml:space="preserve"><value>Video Encode</value></data>
+  <data name="Host_Gpu_EngineDecFull" xml:space="preserve"><value>Video Decode</value></data>
+  <data name="Host_Gpu_GpuPrefix" xml:space="preserve"><value>GPU {0}</value></data>
+  <data name="Host_Storage_OfflineSub" xml:space="preserve"><value>Offline</value></data>
+  <data name="Host_Storage_NoDiskVms" xml:space="preserve"><value>No virtual machine disks on host storage</value></data>
+  <data name="Host_Storage_TipActualFmt" xml:space="preserve"><value>{0}, actual {1}, rate {2}</value></data>
+  <data name="Host_Net_DirectWired" xml:space="preserve"><value>Wired direct</value></data>
+  <data name="Host_Net_DirectWifi" xml:space="preserve"><value>Wi-Fi direct</value></data>
+  <data name="Host_Net_DirectCellular" xml:space="preserve"><value>Cellular direct</value></data>
+  <data name="Host_Net_DirectTunnel" xml:space="preserve"><value>Tunnel direct</value></data>
+  <data name="Host_Net_DirectOther" xml:space="preserve"><value>Direct NIC</value></data>
+  <data name="Dev_OpenFolderTooltip" xml:space="preserve"><value>Open containing folder: {0}</value></data>
+  <data name="Dev_OpenFolderAria" xml:space="preserve"><value>Open containing folder for {0}: {1}</value></data>
+  <data name="Dev_OpenFolderFailed" xml:space="preserve"><value>Failed to open folder: {0}</value></data>
+  <data name="Dev_DiffDepthTooltip" xml:space="preserve"><value>{0}, differencing chain depth layer {1}</value></data>
+  <data name="Dev_DiffDepthRootTooltip" xml:space="preserve"><value>{0}, currently at differencing layer {1}, base disk {2}</value></data>
+  <data name="Host_Net_Internal" xml:space="preserve"><value>Internal</value></data>
+  <data name="Host_Net_Private" xml:space="preserve"><value>Private</value></data>
+  <data name="Host_Net_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Host_Net_Error" xml:space="preserve"><value>Read error</value></data>
+  <data name="Host_Net_Host" xml:space="preserve"><value>Host OS</value></data>
+  <data name="Host_Net_VirtualNic" xml:space="preserve"><value>Virtual NIC</value></data>
+  <data name="Host_Net_EmptyVm" xml:space="preserve"><value>No network adapters</value></data>
+  <data name="Host_Net_EmptyHost" xml:space="preserve"><value>No host network interfaces</value></data>
+  <data name="Host_Net_EmptyGuests" xml:space="preserve"><value>No virtual machines</value></data>
+  <data name="Host_Net_EndpointCounts" xml:space="preserve"><value>{0} VMs / {1} VM ports / {2} host ports</value></data>
+  <data name="Host_Net_Disconnected" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="Host_Net_DisconnectedTarget" xml:space="preserve"><value>Disconnected ({0})</value></data>
+  <data name="Host_Net_Metric" xml:space="preserve"><value>Metric {0}</value></data>
+  <data name="Host_Net_PrimaryMetric" xml:space="preserve"><value>Default exit / metric {0}</value></data>
+  <data name="Host_Net_Legacy" xml:space="preserve"><value>Legacy Network Adapter</value></data>
+  <data name="Host_Net_Synthetic" xml:space="preserve"><value>Hyper-V Network Adapter</value></data>
+  <data name="Host_Net_ReadOnly" xml:space="preserve"><value>Read-only</value></data>
+  <data name="Host_Net_Managed" xml:space="preserve"><value>Managed by {0} (read-only)</value></data>
+  <data name="Host_Net_NoBridge" xml:space="preserve"><value>No L2 bridge port</value></data>
+  <data name="Host_Net_Direct" xml:space="preserve"><value>Host interface</value></data>
+  <data name="Host_Net_Management" xml:space="preserve"><value>Management interface</value></data>
+  <data name="Host_Net_Warming" xml:space="preserve"><value>Warming up</value></data>
+  <data name="Host_Net_Ambiguous" xml:space="preserve"><value>Ambiguous counter</value></data>
+  <data name="Host_Net_Failed" xml:space="preserve"><value>Sampling failed</value></data>
+  <data name="Host_Net_NoSample" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Host_Net_AdapterId" xml:space="preserve"><value>Interface GUID</value></data>
+  <data name="Host_Net_IfIndex" xml:space="preserve"><value>Interface index</value></data>
+  <data name="Host_Net_NextHop" xml:space="preserve"><value>Default next hop</value></data>
+  <data name="Host_Net_EffMetric" xml:space="preserve"><value>Effective route metric</value></data>
+  <data name="Host_Net_IfMetric" xml:space="preserve"><value>Interface metric</value></data>
+  <data name="Host_Net_Profile" xml:space="preserve"><value>Connection profile</value></data>
+  <data name="Host_Net_Internet" xml:space="preserve"><value>Internet access</value></data>
+  <data name="Host_Net_Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="Host_Net_No" xml:space="preserve"><value>No</value></data>
+  <data name="Host_Net_DefaultRoute" xml:space="preserve"><value>Default route</value></data>
+  <data name="Host_Net_Prefix" xml:space="preserve"><value>Subnet prefix</value></data>
+  <data name="Host_Net_Engine" xml:space="preserve"><value>NAT engine</value></data>
+  <data name="Host_Net_HostPorts" xml:space="preserve"><value>Host ports</value></data>
+  <data name="Host_Net_ReadingTime" xml:space="preserve"><value>Observed at {0:u}</value></data>
+  <data name="Host_Net_NoExit" xml:space="preserve"><value>No confirmed default exit</value></data>
+  <data name="Host_Net_IpSource" xml:space="preserve"><value>Address source</value></data>
+  <data name="Host_Net_NicThroughput" xml:space="preserve"><value>Interface throughput</value></data>
+  <data name="Host_Net_Dedicated" xml:space="preserve"><value>Dedicated bridge</value></data>
+  <data name="Host_Net_LinkSpeed" xml:space="preserve"><value>Link speed</value></data>
+  <data name="Host_Net_QueryTimeout" xml:space="preserve"><value>Host network query timed out</value></data>
+  <data name="Host_Net_Ipv6" xml:space="preserve"><value>IPv6 addresses</value></data>
+  <data name="Host_Net_Vlan" xml:space="preserve"><value>VLAN {0}</value></data>
+  <data name="Host_Net_Trunk" xml:space="preserve"><value>VLAN Trunk</value></data>
+  <data name="Host_Net_Pvlan" xml:space="preserve"><value>PVLAN {0}</value></data>
+  <data name="Host_Net_UplinkUse" xml:space="preserve"><value>Physical uplink / {0}</value></data>
+  <data name="Host_Net_ManagementUse" xml:space="preserve"><value>Management port / {0}</value></data>
+  <data name="Host_Net_IcsUse" xml:space="preserve"><value>ICS public interface / {0}</value></data>
+  <data name="Wizard_Media" xml:space="preserve"><value>准备安装媒介</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Config" xml:space="preserve"><value>配置虚拟机</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Install" xml:space="preserve"><value>安装系统</value><comment>TODO: en</comment></data>
+  <data name="Wizard_PickMedia" xml:space="preserve"><value>点击选择或将安装媒介拖到这里</value><comment>TODO: en</comment></data>
+  <data name="Wizard_MediaTypes" xml:space="preserve"><value>支持 .iso、.vhd、.vhdx</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InvalidMedia" xml:space="preserve"><value>请选择单个 .iso、.vhd 或 .vhdx 文件。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Skip" xml:space="preserve"><value>跳过</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Less" xml:space="preserve"><value>收起</value><comment>TODO: en</comment></data>
+  <data name="Wizard_More" xml:space="preserve"><value>更多</value><comment>TODO: en</comment></data>
+  <data name="Wizard_MoreSettings" xml:space="preserve"><value>更多设置</value><comment>TODO: en</comment></data>
+  <data name="Wizard_HideMoreSettings" xml:space="preserve"><value>更少设置</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Back" xml:space="preserve"><value>返回</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Next" xml:space="preserve"><value>下一步</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Done" xml:space="preserve"><value>完成</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Nested" xml:space="preserve"><value>嵌套虚拟化</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Snapshots" xml:space="preserve"><value>快照</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Template" xml:space="preserve"><value>安全启动模板</value><comment>TODO: en</comment></data>
+  <data name="Wizard_EmptyDisk" xml:space="preserve"><value>暂不添加磁盘</value><comment>TODO: en</comment></data>
+  <data name="Wizard_FixedDisk" xml:space="preserve"><value>预分配固定大小磁盘</value><comment>TODO: en</comment></data>
+  <data name="Wizard_OsIcon" xml:space="preserve"><value>选择系统图标</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Default" xml:space="preserve"><value>宿主默认</value><comment>TODO: en</comment></data>
+  <data name="Wizard_BatchStage" xml:space="preserve"><value>第 {0}/{1} 台：{2}</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StagePreparing" xml:space="preserve"><value>正在准备创建…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageDirectory" xml:space="preserve"><value>正在预留目录…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageConfig" xml:space="preserve"><value>正在写入虚拟机配置…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageHardware" xml:space="preserve"><value>正在应用处理器、内存与网卡…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageDisk" xml:space="preserve"><value>正在创建 {0} GB 磁盘…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageDiskFixed" xml:space="preserve"><value>正在预分配 {0} GB 固定磁盘…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageDiskIso" xml:space="preserve"><value>正在创建磁盘并挂载 ISO…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageDiskDiff" xml:space="preserve"><value>正在创建差异磁盘…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageDiskAttach" xml:space="preserve"><value>正在挂载现有磁盘…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageDiskEmpty" xml:space="preserve"><value>正在完成存储配置…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageMedia" xml:space="preserve"><value>正在挂载安装光盘镜像…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageSecurityTpm" xml:space="preserve"><value>正在生成 TPM 密钥保护…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageSecurity" xml:space="preserve"><value>正在配置安全启动…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageFinalize" xml:space="preserve"><value>正在完成创建配置…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_CreateFailedTitle" xml:space="preserve"><value>创建虚拟机失败</value><comment>TODO: en</comment></data>
+  <data name="Wizard_CreateRetryHint" xml:space="preserve"><value>请返回修改配置后重试</value><comment>TODO: en</comment></data>
+  <data name="Wizard_CreatePartialHint" xml:space="preserve"><value>请先核对虚拟机列表与保留的文件</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Edition" xml:space="preserve"><value>系统版本</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Language" xml:space="preserve"><value>界面语言</value><comment>TODO: en</comment></data>
+  <data name="Wizard_User" xml:space="preserve"><value>用户名</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Password" xml:space="preserve"><value>登录密码</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Bypass" xml:space="preserve"><value>跳过硬件检查与 OOBE</value><comment>TODO: en</comment></data>
+  <data name="Wizard_BypassInfo" xml:space="preserve"><value>跳过 TPM、安全启动与内存等硬件检查，并在 OOBE 首次设置中跳过强制联网与在线账户要求，离线完成安装。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_AutoLogon" xml:space="preserve"><value>自动登录桌面</value><comment>TODO: en</comment></data>
+  <data name="Wizard_AutoLogonInfo" xml:space="preserve"><value>首次配置完成后自动跳过锁屏并进入桌面。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_ServerPassword" xml:space="preserve"><value>服务器版本必须设置登录密码。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_BlankPassword" xml:space="preserve"><value>留空则免密登录</value><comment>TODO: en</comment></data>
+  <data name="Wizard_SelectEdition" xml:space="preserve"><value>请选择兼容的系统版本和语言。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InvalidUser" xml:space="preserve"><value>请输入有效的本地用户名，最多 20 个字符。请避开保留名称、非法字符及计算机名。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Start" xml:space="preserve"><value>开始安装</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InstallFailed" xml:space="preserve"><value>自动安装启动失败</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InstallStopped" xml:space="preserve"><value>自动安装未完成</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InstallErrorHint" xml:space="preserve"><value>请根据上方原因排查，点击完成后可在虚拟机列表中自行处理</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InstallBackHint" xml:space="preserve"><value>请根据上方原因返回修改设置后重试</value><comment>TODO: en</comment></data>
+  <data name="Wizard_PowerOnFailed" xml:space="preserve"><value>启动虚拟机失败</value><comment>TODO: en</comment></data>
+  <data name="Wizard_PowerOnFailedHint" xml:space="preserve"><value>请根据上方原因调整主机可用内存或虚拟机设置后重试</value><comment>TODO: en</comment></data>
+  <data name="Wizard_ManualLogon" xml:space="preserve"><value>请点击连接使用新建账户首次登录…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_WaitPowerOn" xml:space="preserve"><value>正在启动虚拟机并准备引导…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_WaitGuest" xml:space="preserve"><value>正在等待 Windows 完成首次配置…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Unknown" xml:space="preserve"><value>无法确认安装状态</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Cleanup" xml:space="preserve"><value>正在清理安装介质与引导设置</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InstallDone" xml:space="preserve"><value>已完成系统安装</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InstallDoneName" xml:space="preserve"><value>已完成 {0} 系统安装</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Exited" xml:space="preserve"><value>已退出系统安装</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Preparing" xml:space="preserve"><value>正在生成无人值守应答映像…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_MediaChanged" xml:space="preserve"><value>检测到光驱介质已更换，已保留当前介质。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Console" xml:space="preserve"><value>连接</value><comment>TODO: en</comment></data>
+  <data name="Wizard_RetryCleanup" xml:space="preserve"><value>重试清理</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Reconnect" xml:space="preserve"><value>重新检查</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Background" xml:space="preserve"><value>后台继续</value><comment>TODO: en</comment></data>
+  <data name="Wizard_ViewInstall" xml:space="preserve"><value>查看安装进度</value><comment>TODO: en</comment></data>
+  <data name="Wizard_VmMissing" xml:space="preserve"><value>未在当前虚拟机列表中找到此安装会话的目标。</value><comment>TODO: en</comment></data>
+  <data name="VmList_MoveGroup" xml:space="preserve"><value>移动到分组</value><comment>TODO: en</comment></data>
+  <data name="VmList_RemoveFromGroup" xml:space="preserve"><value>移出分组</value><comment>TODO: en</comment></data>
+  <data name="VmList_CreateGroupMenu" xml:space="preserve"><value>新建分组...</value><comment>TODO: en</comment></data>
+  <data name="VmList_OpenFolder" xml:space="preserve"><value>打开文件夹</value><comment>TODO: en</comment></data>
+  <data name="VmList_ExportPending" xml:space="preserve"><value>导出界面将在后续版本中接入。</value><comment>TODO: en</comment></data>
+  <data name="VmList_RenameGroup" xml:space="preserve"><value>重命名分组</value><comment>TODO: en</comment></data>
+  <data name="VmList_DissolveGroup" xml:space="preserve"><value>解散分组</value><comment>TODO: en</comment></data>
+  <data name="VmList_GroupName" xml:space="preserve"><value>输入分组名称</value><comment>TODO: en</comment></data>
+  <data name="VmList_CreateGroup" xml:space="preserve"><value>新建分组</value><comment>TODO: en</comment></data>
+  <data name="VmList_NoConfigPath" xml:space="preserve"><value>未找到虚拟机配置文件路径。</value><comment>TODO: en</comment></data>
+  <data name="VmList_UnregisterOnly" xml:space="preserve"><value>将从 Hyper-V 中移除该虚拟机，虚拟磁盘和配置文件仍会保留在硬盘上。</value><comment>TODO: en</comment></data>
+  <data name="VmList_DeleteFiles" xml:space="preserve"><value>同时删除关联的虚拟磁盘与配置文件（不可恢复）</value><comment>TODO: en</comment></data>
+  <data name="VmList_ConfirmDelete" xml:space="preserve"><value>确认删除</value><comment>TODO: en</comment></data>
+  <data name="VmList_PurgeDescription" xml:space="preserve"><value>将从 Hyper-V 移除该虚拟机，并永久删除以下关联的磁盘与配置文件（不可恢复）。</value><comment>TODO: en</comment></data>
+  <data name="VmList_ConfirmPurge" xml:space="preserve"><value>确认彻底删除</value><comment>TODO: en</comment></data>
+  <data name="VmList_InspectingFiles" xml:space="preserve"><value>正在检查关联磁盘与配置文件...</value><comment>TODO: en</comment></data>
+  <data name="VmList_NoFiles" xml:space="preserve"><value>未检测到可删除的专属磁盘或配置文件。</value><comment>TODO: en</comment></data>
+  <data name="VmList_DeleteFailed" xml:space="preserve"><value>删除虚拟机失败。</value><comment>TODO: en</comment></data>
+  <data name="VmList_EmptyHint" xml:space="preserve"><value>看起来还没有虚拟机，在左上角点击 + 添加吧！</value><comment>TODO: en</comment></data>
+  <data name="VmList_DefaultGroup" xml:space="preserve"><value>新建分组 {0}</value><comment>TODO: en</comment></data>
+  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机「{0}」</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Skipped" xml:space="preserve"><value>已跳过</value><comment>TODO: en</comment></data>
+  <data name="Wizard_AutoLogonShell" xml:space="preserve"><value>首次自动登录</value><comment>TODO: en</comment></data>
+  <data name="Wizard_AutoLogonShellInfo" xml:space="preserve"><value>首次配置完成后自动登录 Server Core 并进入命令行会话。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_EmptySlotPending" xml:space="preserve"><value>应答光盘已弹出。虚拟机关机后可继续清理辅助光驱槽位。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_CoreUnit" xml:space="preserve"><value>cores</value></data>
+  <data name="Wizard_GbUnit" xml:space="preserve"><value>GB</value></data>
+  <data name="Wizard_Amount" xml:space="preserve"><value>{0} {1}</value></data>
+  <data name="Wizard_CpuCount" xml:space="preserve"><value>Processors</value></data>
+  <data name="Wizard_MemorySize" xml:space="preserve"><value>Memory</value></data>
+  <data name="Wizard_DiskSize" xml:space="preserve"><value>Disk capacity</value></data>
+  <data name="Wizard_Gen2" xml:space="preserve"><value>Gen 2</value></data>
+  <data name="Wizard_Gen1" xml:space="preserve"><value>Gen 1</value></data>
+  <data name="Wizard_ExistingDisk" xml:space="preserve"><value>Inherited</value></data>
+  <data name="Wizard_UserPlaceholder" xml:space="preserve"><value>Enter local username</value></data>
+  <data name="Wizard_NewDisk" xml:space="preserve"><value>Create a blank disk</value></data>
+  <data name="Wizard_DiskMode" xml:space="preserve"><value>Virtual disk</value></data>
+  <data name="Wizard_GenerationInfo" xml:space="preserve"><value>Generation 2 uses UEFI firmware. Generation 1 uses a legacy BIOS.</value></data>
+  <data name="Wizard_NestedInfo" xml:space="preserve"><value>Expose virtualization extensions to the guest. Enabling this turns off dynamic memory.</value></data>
+  <data name="Wizard_DiskModeInfo" xml:space="preserve"><value>Create a blank virtual disk now or attach one after creating the virtual machine.</value></data>
+  <data name="Wizard_DiskTypeInfo" xml:space="preserve"><value>A dynamically expanding disk grows as data is written. A fixed disk allocates the full capacity during creation.</value></data>
+  <data name="Wizard_DiffInfo" xml:space="preserve"><value>Write changes to a separate differencing disk and retain the selected disk as its parent.</value></data>
+  <data name="Wizard_SnapshotInfo" xml:space="preserve"><value>Allow snapshots of this virtual machine to be created and restored.</value></data>
+  <data name="Wizard_TemplateInfo" xml:space="preserve"><value>Select the certificate authorities the firmware trusts when verifying boot software.</value></data>
+  <data name="Wizard_FirmwareInfo" xml:space="preserve"><value>Choose the IGVM firmware image for OpenHCL.</value></data>
+  <data name="Wizard_RequiresGen2" xml:space="preserve"><value>Requires a generation 2 virtual machine.</value></data>
+  <data name="Wizard_IsolationTpm" xml:space="preserve"><value>The selected isolation mode requires a virtual TPM.</value></data>
+  <data name="Wizard_TrustedBoot" xml:space="preserve"><value>Trusted Launch requires Secure Boot.</value></data>
+  <data name="Wizard_NoHostIsolation" xml:space="preserve"><value>This host does not offer hardware isolation.</value></data>
+  <data name="Wizard_EnableSecureBoot" xml:space="preserve"><value>Enable Secure Boot to select a template.</value></data>
+  <data name="Wizard_NoTemplates" xml:space="preserve"><value>Only the host default template is available.</value></data>
+  <data name="Wizard_CreatedName" xml:space="preserve"><value>Created {0}</value></data>
+  <data name="Wizard_EditConfig" xml:space="preserve"><value>Edit configuration</value></data>
+  <data name="Wizard_Retry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Wizard_ExampleEdition" xml:space="preserve"><value>Windows 11 Pro</value></data>
+  <data name="Wizard_CheckPartial" xml:space="preserve"><value>Check the VM list and any retained files before creating another virtual machine.</value></data>
 </root>

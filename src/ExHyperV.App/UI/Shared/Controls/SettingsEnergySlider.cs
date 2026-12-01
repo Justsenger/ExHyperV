@@ -63,7 +63,7 @@ internal sealed partial class SettingsEnergySlider : UserControl
         FontWeight = FontWeights.Normal
     };
 
-    private readonly List<BubbleParticle> bubbles = [];
+    private readonly EnergyBubbleField bubbles = new();
     private readonly RectangleGeometry fillClip = new();
     private bool isRendering;
     private long lastRenderTicks;
@@ -102,21 +102,16 @@ internal sealed partial class SettingsEnergySlider : UserControl
     public Func<int, int>? SnapValue { get; set; }
     public event Action<int>? ValueChanged;
 
-    private sealed class BubbleParticle
-    {
-        public required Ellipse Shape { get; init; }
-        public required ScaleTransform Scale { get; init; }
-        public double XRatio { get; init; }
-        public double Phase { get; set; }
-        public double Speed { get; init; }
-        public double Size { get; init; }
-    }
-
-    public SettingsEnergySlider(EnergySliderKind kind, bool compact = false)
+    public SettingsEnergySlider(EnergySliderKind kind, bool compact = false, double trackHeightOverride = 0, double thumbHeightOverride = 0)
     {
         this.kind = kind;
-        trackHeight = compact ? 14 : 24;
-        thumbHeight = compact ? 22 : 34;
+        trackHeight = trackHeightOverride > 0 ? trackHeightOverride : compact ? 14 : 24;
+        thumbHeight = thumbHeightOverride > 0 ? thumbHeightOverride : compact ? 22 : 34;
+        if (trackHeightOverride >= 26)
+        {
+            track.CornerRadius = new CornerRadius(5);
+            fill.CornerRadius = new CornerRadius(5);
+        }
         root.Height = thumbHeight;
         track.Height = trackHeight;
         thumb.Height = thumbHeight;
@@ -198,35 +193,7 @@ internal sealed partial class SettingsEnergySlider : UserControl
         UpdateVisuals();
     }
 
-    private void InitBubbles()
-    {
-        (double x, double size, double phase, double speed)[] specs =
-        [
-            (0.10, 4.0, 0.00, 1.18),
-            (0.24, 6.0, 0.25, 0.95),
-            (0.39, 3.0, 0.12, 1.32),
-            (0.54, 5.0, 0.42, 1.05),
-            (0.68, 4.0, 0.18, 1.14),
-            (0.81, 6.0, 0.55, 0.91),
-            (0.91, 3.5, 0.33, 1.25),
-        ];
-
-        var bubbleBrush = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255));
-        foreach (var (x, size, phase, speed) in specs)
-        {
-            var scale = new ScaleTransform { CenterX = size / 2, CenterY = size / 2 };
-            var el = new Ellipse
-            {
-                Width = size,
-                Height = size,
-                Fill = bubbleBrush,
-                RenderTransform = scale,
-                Visibility = Visibility.Collapsed
-            };
-            bubbleCanvas.Children.Add(el);
-            bubbles.Add(new BubbleParticle { Shape = el, Scale = scale, XRatio = x, Phase = phase, Speed = speed, Size = size });
-        }
-    }
+    private void InitBubbles() => bubbles.Attach(bubbleCanvas);
 
     private void StartRendering()
     {
@@ -269,28 +236,12 @@ internal sealed partial class SettingsEnergySlider : UserControl
 
         if (!isDragging) return;
 
-        double fillW = Math.Max(1, fill.Width);
-        foreach (var b in bubbles)
-        {
-            b.Phase = (b.Phase + dt * b.Speed) % 1.0;
-            double p = b.Phase;
-            double left = b.XRatio * Math.Max(0, fillW - b.Size) + p * 4.0;
-            double bottom = -2 + p * (trackHeight + 4);
-            double top = trackHeight - bottom - b.Size;
-            double opacity = p < 0.2 ? (p / 0.2) * 0.85 : p > 0.8 ? ((1.0 - p) / 0.2) * 0.55 : 0.85 - (p - 0.2) * 0.5;
-            double scale = 0.6 + p * 0.55;
-
-            Canvas.SetLeft(b.Shape, left);
-            Canvas.SetTop(b.Shape, top);
-            b.Shape.Opacity = Math.Clamp(opacity, 0, 1);
-            b.Scale.ScaleX = scale;
-            b.Scale.ScaleY = scale;
-        }
+        bubbles.Advance(dt, fill.Width, trackHeight);
     }
 
     private void StartBubblesAndTooltip()
     {
-        foreach (var b in bubbles) b.Shape.Visibility = Visibility.Visible;
+        bubbles.SetVisible(true, fill.Width, trackHeight);
         StartRendering();
         if (XamlRoot != null)
         {
@@ -304,7 +255,7 @@ internal sealed partial class SettingsEnergySlider : UserControl
         isDragging = false;
         hittingConstraint = false;
         capturedPointerId = null;
-        foreach (var b in bubbles) b.Shape.Visibility = Visibility.Collapsed;
+        bubbles.SetVisible(false);
         tooltipPopup.IsOpen = false;
         if (forceStopRendering || Math.Abs(targetRatio - displayRatio) <= 0.0003)
         {

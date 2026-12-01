@@ -59,7 +59,7 @@ public sealed partial class VmNetworkSettingsView
         foreach (var divider in ((StackPanel)group.Child).Children.OfType<Border>()) divider.Margin = new Thickness(0);
         page.Children.Add(group);
         var busy = new ProgressRing { Width = 18, Height = 18, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-        var submit = Command(L10n.Get("Pcie_Add"), async () => await RunAsync(async () =>
+        var submit = Command(L10n.Get("Net_AddAdapter"), async () => await RunAsync(async () =>
         {
             if (!CanWrite) return;
             string? mac = form.IsStaticMac ? RequireStaticMac(form.MacAddress) : null;

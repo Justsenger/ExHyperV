@@ -64,7 +64,7 @@ public partial class UnderlineTabs : UserControl
         for (int i = 0; i < titles.Length; i++)
         {
             int index = i;
-            var button = new Button { Content = titles[i], MinWidth = 64, Height = 36, MinHeight = 36, Padding = new Thickness(12, 0, 12, 3),
+            var button = new Button { Content = titles[i], MinWidth = 64, Height = 36, MinHeight = 36, Padding = new Thickness(12, 6, 12, 9),
                 CornerRadius = new CornerRadius(6, 6, 0, 0),
                 Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"] };
             button.Click += (_, _) => SelectionRequested?.Invoke(index);
@@ -77,7 +77,7 @@ public partial class UnderlineTabs : UserControl
                 if (next < 0) return;
                 e.Handled = true; keyboardFocus = next; SelectionRequested?.Invoke(next);
             };
-            var indicator = new Border { Height = 3, Width = 32, CornerRadius = new CornerRadius(1.5),
+            var indicator = new Border { Height = 3, Width = 32, Margin = new Thickness(0), CornerRadius = new CornerRadius(1.5),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
                 Background = (Brush)Application.Current.Resources["VmAccentBrush"], IsHitTestVisible = false };
             var tab = new Grid();
@@ -166,8 +166,9 @@ public partial class UnderlineTabs : UserControl
     {
         for (int i = 0; i < items.Count; i++)
         {
-            items[i].Foreground = (Brush)Application.Current.Resources[i == selected ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"];
-            items[i].Background = i == selected ? (Brush)Application.Current.Resources["ControlFillColorSecondaryBrush"] : transparent;
+            items[i].Foreground = ThemeHelper.ThemeBrush(ActualTheme, i == selected ? "HostOverviewPrimaryBrush" : "HostOverviewSecondaryBrush");
+            indicators[i].Background = ThemeHelper.ThemeBrush(ActualTheme, "VmAccentBrush");
+            items[i].Background = i == selected ? ThemeHelper.ThemeBrush(ActualTheme, "UnderlineTabSelectedBrush") : transparent;
             indicators[i].Visibility = i == selected ? Visibility.Visible : Visibility.Collapsed;
             AutomationProperties.SetName(items[i], titles[i] + (i == selected ? L10n.Get("Tabs_SelectedSuffix") : ""));
         }

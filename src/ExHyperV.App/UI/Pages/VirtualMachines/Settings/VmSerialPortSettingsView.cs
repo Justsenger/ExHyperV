@@ -44,7 +44,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         var devices = VmSerialPortService.GetSerialPortsAsync(VmId);
         var state = ReadContextAsync();
         var identity = QueryAsync(VmIdentityFields.Name);
-        await Task.WhenAll(devices, state, identity);
+        await Task.WhenAll(devices, state, identity).WaitAsync(CancellationToken);
         var result = await devices;
         if (!result.HasData) throw new InvalidOperationException(result.Error);
         if (IsStopped) return;
@@ -82,9 +82,8 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
     private void AddLockNotice()
     {
         if (lockReason == null) return;
-        string title = powerState == VmState.Running ? L10n.Get("Serial_RunningLocked") : L10n.Get("Serial_ConfigLocked");
         string message = powerState == VmState.Running ? L10n.Get("Serial_OfflineHelp") : lockReason;
-        panel.Children.Add(Notice(title, message));
+        panel.Children.Add(InlineBanner(this, message, InfoBarSeverity.Warning));
     }
 
     private void OpenEditor(VmSerialPort port)
@@ -142,6 +141,8 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         {
             Text = draftPipePath,
             Width = 260,
+            FontFamily = AppFonts.Monospace,
+            FontSize = 12.5,
             PlaceholderText = L10n.Get("Serial_PipePlaceholder"),
             IsEnabled = canModify
         };
@@ -203,8 +204,9 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         var back = new Button { Content = L10n.Get("Pcie_Back") };
         back.Click += (_, _) => { editing = null; Render(); };
 
-        apply.Click += async (_, _) =>
+        async Task SubmitEditorAsync()
         {
+            if (!apply.IsEnabled) return;
             if (VmSerialPortService.GetPipePathError(input.Text) is { } error)
             {
                 ShowError(error);
@@ -218,7 +220,15 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
                 ? VmSerialPortService.SetPortSettingsAsync(VmId, port.PortNumber, path, mode)
                 : pipeChanged ? VmSerialPortService.SetPipePathAsync(VmId, port.PortNumber, path)
                 : VmSerialPortService.SetDebuggerModeAsync(VmId, port.PortNumber, mode), closeEditor: true);
+        }
+
+        input.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            await SubmitEditorAsync();
         };
+        apply.Click += async (_, _) => await SubmitEditorAsync();
 
         var actions = Actions(back, apply);
         actions.HorizontalAlignment = HorizontalAlignment.Right;

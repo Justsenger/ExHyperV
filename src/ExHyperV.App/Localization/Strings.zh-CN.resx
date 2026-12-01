@@ -189,16 +189,31 @@
   </data>
   <data name="Settings_AppearanceSaveFailed" xml:space="preserve"><value>无法保存设置。{0}</value></data>
   <data name="Cond_PoweredOff" xml:space="preserve">
-    <value>关机后可修改</value>
+    <value>需要先关闭虚拟机</value>
   </data>
   <data name="Cond_DynRamStartup" xml:space="preserve">
-    <value>开启动态内存时，关机后可改</value>
+    <value>动态内存已开启，需要先关闭虚拟机</value>
   </data>
   <data name="Cond_HostSettingMissing" xml:space="preserve">
-    <value>当前系统或硬件不支持</value>
+    <value>当前宿主系统未提供此设置</value>
+  </data>
+  <data name="Cond_HostOsVersionTooLow" xml:space="preserve">
+    <value>需要 {0}（Build {1}）或更高版本</value>
+  </data>
+  <data name="Cond_VmConfigVersionTooLow" xml:space="preserve">
+    <value>需要将虚拟机配置版本升级至 {0} 及以上</value>
+  </data>
+  <data name="Cond_VmConfigVersionTooLowWithCurrent" xml:space="preserve">
+    <value>需要将虚拟机配置版本升级至 {0} 及以上（当前 {1}）</value>
   </data>
   <data name="Cond_UnsupportedVmVersion" xml:space="preserve">
-    <value>当前虚拟机版本不支持</value>
+    <value>当前虚拟机配置版本不支持</value>
+  </data>
+  <data name="Cond_RequiresGen2" xml:space="preserve">
+    <value>仅支持第 2 代虚拟机</value>
+  </data>
+  <data name="Cond_RequiresGen1" xml:space="preserve">
+    <value>仅支持第 1 代虚拟机</value>
   </data>
   <data name="Cond_RequiresX64" xml:space="preserve">
     <value>仅支持 x64 处理器</value>
@@ -210,10 +225,16 @@
     <value>仅支持 Intel 处理器</value>
   </data>
   <data name="Cond_RequiresHardwareIsolation" xml:space="preserve">
-    <value>宿主硬件不支持嵌套隔离</value>
+    <value>宿主处理器不支持硬件隔离扩展</value>
+  </data>
+  <data name="Cond_NestedVirtUnsupportedOnArm64" xml:space="preserve">
+    <value>ARM64 宿主机不支持嵌套虚拟化</value>
   </data>
   <data name="Cond_RequiresPerfmonPmu" xml:space="preserve">
-    <value>需先开启“硬件性能计数器（PMU）”</value>
+    <value>需要先开启「硬件性能计数器（PMU）」</value>
+  </data>
+  <data name="Cond_CombinedTwoReasons" xml:space="preserve">
+    <value>{0}，{1}</value>
   </data>
   <data name="Cond_UnknownSetting" xml:space="preserve">
     <value>暂不支持此设置</value>
@@ -405,7 +426,7 @@
     <value>{0} 台虚拟机有字段暂时无法读取，已有有效值已保留。</value>
   </data>
   <data name="VmState_Running" xml:space="preserve">
-    <value>正在运行</value>
+    <value>运行中</value>
   </data>
   <data name="VmState_PoweredOff" xml:space="preserve">
     <value>已关机</value>
@@ -546,7 +567,22 @@
     <value>为 # {0} GPU 设备选择目标显卡：</value>
   </data>
   <data name="Dash_Tab_Overview" xml:space="preserve">
-    <value>状态</value>
+    <value>性能</value>
+  </data>
+  <data name="Dash_Gear_Processor" xml:space="preserve">
+    <value>配置处理器</value>
+  </data>
+  <data name="Dash_Gear_Memory" xml:space="preserve">
+    <value>配置内存</value>
+  </data>
+  <data name="Dash_Gear_Storage" xml:space="preserve">
+    <value>配置存储</value>
+  </data>
+  <data name="Dash_Gear_Network" xml:space="preserve">
+    <value>配置网卡</value>
+  </data>
+  <data name="Dash_Gear_Gpu" xml:space="preserve">
+    <value>配置显卡</value>
   </data>
   <data name="Dash_Tab_Processor" xml:space="preserve">
     <value>处理器</value>
@@ -811,7 +847,7 @@
     <value>虚拟处理器</value>
   </data>
   <data name="Overview_Cpu" xml:space="preserve">
-    <value>处理器</value>
+    <value>CPU</value>
   </data>
   <data name="Overview_Memory" xml:space="preserve">
     <value>内存</value>
@@ -877,7 +913,7 @@
     <value>智能分页</value>
   </data>
   <data name="Overview_SmartPagingActive" xml:space="preserve">
-    <value>{0}，使用中</value>
+    <value>{0}（使用中）</value>
   </data>
   <data name="Overview_SmartPagingTip" xml:space="preserve">
     <value>正在使用磁盘智能分页文件 (SmartPagingMiB &gt; 0)</value>
@@ -896,6 +932,18 @@
   </data>
   <data name="Overview_GpuDedicatedVram" xml:space="preserve">
     <value>专用显存</value>
+  </data>
+  <data name="Overview_GpuLocalMemoryUsed" xml:space="preserve">
+    <value>本地显存占用</value>
+  </data>
+  <data name="Overview_GpuSharedMemoryUsed" xml:space="preserve">
+    <value>共享显存占用</value>
+  </data>
+  <data name="Overview_GpuDedicatedMemoryUsed" xml:space="preserve">
+    <value>专用显存占用</value>
+  </data>
+  <data name="Overview_GpuCommittedMemory" xml:space="preserve">
+    <value>总提交显存</value>
   </data>
   <data name="Overview_GpuDriverVersion" xml:space="preserve">
     <value>驱动版本</value>
@@ -951,8 +999,11 @@
   <data name="Dev_Path" xml:space="preserve">
     <value>路径</value>
   </data>
+  <data name="Dev_ParentPath" xml:space="preserve">
+    <value>父盘路径</value>
+  </data>
   <data name="Dev_NoMedia" xml:space="preserve">
-    <value>未插入介质</value>
+    <value>未挂载</value>
   </data>
   <data name="Dev_Empty" xml:space="preserve">
     <value>未插入</value>
@@ -971,6 +1022,9 @@
   </data>
   <data name="Dev_VhdDifferencing" xml:space="preserve">
     <value>差异</value>
+  </data>
+  <data name="Dev_VhdDifferencingDepth" xml:space="preserve">
+    <value>差异（第 {0} 层）</value>
   </data>
   <data name="Dev_DiskRate" xml:space="preserve">
     <value>读 {0} 写 {1}</value>
@@ -1198,7 +1252,7 @@
     <value>虚拟后备</value>
   </data>
   <data name="Mem_Backing_Hybrid" xml:space="preserve">
-    <value>混合（按节点）</value>
+    <value>混合（按节点配置）</value>
   </data>
   <data name="Mem_ColdHint_Title" xml:space="preserve">
     <value>冷页提示</value>
@@ -1315,7 +1369,7 @@
     <value>CXL 内存扩展</value>
   </data>
   <data name="Mem_Cxl_Desc" xml:space="preserve">
-    <value>允许虚拟机使用 CXL 内存池扩展（需配套硬件与兼容的 Windows 系统支持）。</value>
+    <value>实验性设置：部分 Windows 版本保存此项可能导致虚拟机管理服务崩溃，且属性存在不代表硬件支持。</value>
   </data>
   <data name="Mem_Link_VirtualNo1Gb" xml:space="preserve">
     <value>虚拟后备不支持 1 GB 巨页，已同步切换为 2 MB 大页。</value>
@@ -1324,16 +1378,16 @@
     <value>1 GB 巨页需使用物理后备，已同步切换内存后备方式。</value>
   </data>
   <data name="Mem_Cond_NeedDynRam" xml:space="preserve">
-    <value>需先开启动态内存</value>
+    <value>需要先开启「动态内存」</value>
   </data>
   <data name="Mem_Cond_NeedVirtualBacking" xml:space="preserve">
-    <value>物理后备下不可用，需先改用虚拟后备</value>
+    <value>需要先改用「虚拟后备」内存</value>
   </data>
   <data name="Mem_Cond_NeedTracking" xml:space="preserve">
-    <value>需先启用访问跟踪</value>
+    <value>需要先启用「内存访问跟踪」</value>
   </data>
   <data name="Mem_Cond_NeedSgx" xml:space="preserve">
-    <value>需先启用 SGX</value>
+    <value>需要先启用「SGX」</value>
   </data>
   <data name="Mem_Err_MmioEmpty" xml:space="preserve">
     <value>请输入 MMIO 数值。</value>
@@ -1606,16 +1660,16 @@
     <value>{0} 路</value>
   </data>
   <data name="Cpu_Cond_Only1Vcpu" xml:space="preserve">
-    <value>当前仅分配 1 个 vCPU，无法继续拆分</value>
+    <value>当前仅 1 个 vCPU，无需拆分</value>
   </data>
   <data name="Cpu_Cond_Only1PerNuma" xml:space="preserve">
-    <value>每个 NUMA 节点仅 1 个 vCPU，无需继续拆分</value>
+    <value>每个 NUMA 节点仅 1 个 vCPU，无需拆分</value>
   </data>
   <data name="Cpu_Cond_L3Auto" xml:space="preserve">
-    <value>每节点 L3 域为自动时无需配置</value>
+    <value>每节点 L3 域为自动，无需配置</value>
   </data>
   <data name="Cpu_Cond_L3SingleGroup" xml:space="preserve">
-    <value>每节点 L3 域仅为 1 组时无需配置</value>
+    <value>每节点 L3 域仅为 1 组，无需配置</value>
   </data>
   <data name="Topo_PreviewTitle" xml:space="preserve">
     <value>预览</value>
@@ -1796,7 +1850,7 @@
     <value>允许在当前虚拟机内创建的硬件隔离来宾最大数量。</value>
   </data>
   <data name="Cpu_Cond_NeedHwIso" xml:space="preserve">
-    <value>需先开启硬件隔离扩展</value>
+    <value>需要先开启「硬件隔离扩展」</value>
   </data>
   <data name="Cpu_Val_CountRange" xml:space="preserve">
     <value>核心数（vCPU）必须在 1 到 {0} 之间。</value>
@@ -1898,7 +1952,10 @@
     <value>宿主</value>
   </data>
   <data name="Host_Cpu_UnattributedGuest" xml:space="preserve">
-    <value>虚拟机 (共享)</value>
+    <value>虚拟机</value>
+  </data>
+  <data name="Host_Cpu_GuestLimitationTip" xml:space="preserve">
+    <value>仅根调度器支持查看每台虚拟机占用线程的情况。</value>
   </data>
   <data name="Host_Cpu_Other" xml:space="preserve">
     <value>其他</value>
@@ -2381,7 +2438,7 @@
     <value>正在读取电源计划设置...</value>
   </data>
   <data name="Host_Set_PathVm_Title" xml:space="preserve">
-    <value>新建虚拟机默认位置</value>
+    <value>虚拟机配置默认位置</value>
   </data>
   <data name="Host_Set_PathVm_Desc" xml:space="preserve">
     <value>新建虚拟机配置文件 (.vmcx) 的默认存放目录。</value>
@@ -2559,7 +2616,7 @@
   </data>
   <data name="Host_Cpu_Unattributed" xml:space="preserve"><value>未归属</value></data>
   <data name="Gpu_ForceOffContinue" xml:space="preserve">
-    <value>强制断电并继续</value>
+    <value>关机并继续</value>
   </data>
   <data name="Cp_Delete" xml:space="preserve">
     <value>删除快照</value>
@@ -2590,6 +2647,9 @@
   </data>
   <data name="Cp_MenuMerge" xml:space="preserve">
     <value>合并</value>
+  </data>
+  <data name="Cp_MergeDisabledTooltip" xml:space="preserve">
+    <value>父节点为初始起点或存在其他分支，不可向父节点合并</value>
   </data>
   <data name="Cp_MenuDelete" xml:space="preserve">
     <value>删除</value>
@@ -2909,7 +2969,7 @@
     <value>未绑定</value>
   </data>
   <data name="Vtpm_CurrentHostLabel" xml:space="preserve">
-    <value>{0}（当前宿主）</value>
+    <value>当前宿主 ({0})</value>
   </data>
   <data name="Vtpm_NotGenerated" xml:space="preserve">
     <value>未生成</value>
@@ -2945,7 +3005,7 @@
     <value>已启用受防护模式，vTPM 已锁定开启</value>
   </data>
   <data name="Vtpm_DisableShieldingHint" xml:space="preserve">
-    <value>如需关闭请先前往「高级 → 策略」关闭受防护模式</value>
+    <value>如需关闭请先前往「高级 → 安全」关闭受防护模式</value>
   </data>
   <data name="Vtpm_Keys" xml:space="preserve">
     <value>密钥</value>
@@ -3056,7 +3116,7 @@
     <value>已启用受防护模式，安全策略已锁定</value>
   </data>
   <data name="Vtpm_PolicyUnlockHelp" xml:space="preserve">
-    <value>如需修改请先前往「高级 → 策略」关闭受防护模式，密钥修复不受影响</value>
+    <value>如需修改请先前往「高级 → 安全」关闭受防护模式，密钥修复不受影响</value>
   </data>
   <data name="Vtpm_ShieldingLock" xml:space="preserve">
     <value>已由受防护模式锁定</value>
@@ -3072,6 +3132,12 @@
   </data>
   <data name="Gpu_StartSetup" xml:space="preserve">
     <value>开始配置</value>
+  </data>
+  <data name="Gpu_AssignOnly" xml:space="preserve">
+    <value>仅添加显卡</value>
+  </data>
+  <data name="Gpu_MoreSetupOptions" xml:space="preserve">
+    <value>更多配置选项</value>
   </data>
   <data name="Common_OperationDetails" xml:space="preserve">
     <value>操作详情</value>
@@ -3177,7 +3243,13 @@
     <value>暂不支持</value>
   </data>
   <data name="Gpu_BitLockerHelp" xml:space="preserve">
-    <value>已开启 BitLocker 保护，请先解除 BitLocker 后再注入驱动。</value>
+    <value>已开启 BitLocker 保护，请先解除 BitLocker 后再继续部署驱动。</value>
+  </data>
+  <data name="Gpu_BitLockerPartition" xml:space="preserve">
+    <value>BitLocker 加密分区</value>
+  </data>
+  <data name="Gpu_PartitionSubtitleFormat" xml:space="preserve">
+    <value>{0} 分区 {1}</value>
   </data>
   <data name="Gpu_LinuxHelp" xml:space="preserve">
     <value>检测到 Linux 分区，当前暂不支持为其部署驱动。</value>
@@ -3922,6 +3994,15 @@
   <data name="Storage_ControllerType" xml:space="preserve">
     <value>控制器类型</value>
   </data>
+  <data name="Storage_Controller" xml:space="preserve">
+    <value>控制器</value>
+  </data>
+  <data name="Storage_ControllerNumItem" xml:space="preserve">
+    <value>控制器 {0}</value>
+  </data>
+  <data name="Storage_LocationItem" xml:space="preserve">
+    <value>位置 {0}</value>
+  </data>
   <data name="Storage_ControllerNumber" xml:space="preserve">
     <value>编号</value>
   </data>
@@ -4340,7 +4421,7 @@
   <data name="Settings_AutoConsole" xml:space="preserve"><value>启动虚拟机后自动打开控制台</value></data>
   <data name="Settings_ConsoleSession" xml:space="preserve"><value>默认控制台会话</value></data>
   <data name="Settings_ConsoleHelp" xml:space="preserve"><value>点击连接或自动打开控制台时默认使用的会话模式。</value></data>
-  <data name="Settings_Basic" xml:space="preserve"><value>基础会话</value></data>
+  <data name="Settings_Basic" xml:space="preserve"><value>基本会话</value></data>
   <data name="Settings_Enhanced" xml:space="preserve"><value>增强会话</value></data>
   <data name="Settings_LoggingHelp" xml:space="preserve"><value>在本地记录应用与 Core 的操作信息和异常，滚动日志最多占用 12 MiB。</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>额外记录常规监控采样，用于排查性能或采样异常。</value></data>
@@ -4404,17 +4485,9 @@
   <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;是否改为强制关闭？强制断电可能会丢失来宾系统中未保存的数据。</value></data>
   <data name="Host_Set_Power_SecondsUnit" xml:space="preserve"><value>秒</value></data>
   <data name="Host_Tab_Overview" xml:space="preserve"><value>总览</value></data>
-  <data name="Host_Tab_Perf" xml:space="preserve"><value>性能</value></data>
   <data name="Host_Overview_Sub_Storage" xml:space="preserve"><value>存储</value></data>
   <data name="Host_Overview_Sub_Network" xml:space="preserve"><value>网络</value></data>
   <data name="Overview_Gpu" xml:space="preserve"><value>GPU</value></data>
-  <data name="Host_Perf_LogicalProcessors" xml:space="preserve"><value>逻辑处理器</value></data>
-  <data name="Host_Perf_ThreadsVal" xml:space="preserve"><value>{0} 线程</value></data>
-  <data name="Host_Perf_CurFreq" xml:space="preserve"><value>当前频率</value></data>
-  <data name="Host_Perf_Platform" xml:space="preserve"><value>Hyper-V 平台</value></data>
-  <data name="Host_Perf_Scheduler" xml:space="preserve"><value>核心调度器</value></data>
-  <data name="Host_Perf_Enabled" xml:space="preserve"><value>已启用</value></data>
-  <data name="Host_Perf_Disabled" xml:space="preserve"><value>未启用</value></data>
   <data name="Host_Mem_Trend" xml:space="preserve"><value>内存使用趋势</value></data>
   <data name="Host_Gpu_NoPhysical" xml:space="preserve"><value>宿主机未上报可用图形适配器</value></data>
   <data name="Host_Gpu_MultiGpuNote" xml:space="preserve"><value>检测到多块物理 GPU 时，虚拟机的 GPU 引擎计数器为虚拟机级汇总，暂不跨卡拆分归属</value></data>
@@ -4530,7 +4603,7 @@
   <data name="VmAdd_PresetLinuxDesc" xml:space="preserve"><value>兼容模式，关闭安全启动与 TPM</value></data>
   <data name="VmAdd_PresetCustomTitle" xml:space="preserve"><value>自定义</value></data>
   <data name="VmAdd_PresetCustomDesc" xml:space="preserve"><value>自由调整各项配置</value></data>
-  <data name="VmAdd_NamePlaceholder" xml:space="preserve"><value>例如 Windows11 或 Ubuntu-Dev</value></data>
+  <data name="VmAdd_NamePlaceholder" xml:space="preserve"><value>输入虚拟机名称</value></data>
   <data name="VmAdd_Browse" xml:space="preserve"><value>浏览...</value></data>
   <data name="VmAdd_DiskModeIso" xml:space="preserve"><value>从 ISO 镜像安装</value></data>
   <data name="VmAdd_DiskModeExisting" xml:space="preserve"><value>使用已有虚拟磁盘</value></data>
@@ -4548,7 +4621,6 @@
   <data name="VmAdd_IgvmPlaceholder" xml:space="preserve"><value>选择 OpenHCL IGVM 固件文件</value></data>
   <data name="VmAdd_StoreDisksWithVm" xml:space="preserve"><value>将新建虚拟磁盘存放在虚拟机同一目录内</value></data>
   <data name="VmAdd_SeparateDiskPathPlaceholder" xml:space="preserve"><value>独立存放虚拟磁盘的根目录</value></data>
-  <data name="VmAdd_StartAfterCreate" xml:space="preserve"><value>创建完成后立即启动</value></data>
   <data name="VmAdd_CreateButton" xml:space="preserve"><value>创建虚拟机</value></data>
   <data name="VmAdd_CreatingBusy" xml:space="preserve"><value>正在创建虚拟机...</value></data>
   <data name="VmAdd_CreatingBatchBusy" xml:space="preserve"><value>正在创建 {0} 台虚拟机...</value></data>
@@ -4578,10 +4650,10 @@
   <data name="VmAdd_AdvTpmTitle" xml:space="preserve"><value>虚拟 TPM</value></data>
   <data name="VmAdd_AdvTpmDesc" xml:space="preserve"><value>Windows 11 安全启动与 BitLocker 所需</value></data>
   <data name="VmAdd_AdvDynMemTitle" xml:space="preserve"><value>动态内存</value></data>
-  <data name="VmAdd_AdvDynMemDesc" xml:space="preserve"><value>允许 Hyper-V 按来宾实际负载动态分配内存</value></data>
+  <data name="VmAdd_AdvDynMemDesc" xml:space="preserve"><value>允许 Hyper-V 按来宾实际负载动态分配内存（Windows 保底 2 GB，其他系统保底 512 MB，上限 1 TB）</value></data>
   <data name="VmAdd_AdvIsolationTitle" xml:space="preserve"><value>硬件隔离模式</value></data>
   <data name="VmAdd_AdvIsolationDesc" xml:space="preserve"><value>机密计算或 VBS 隔离要求宿主机硬件支持</value></data>
-  <data name="VmAdd_AdvIgvmTitle" xml:space="preserve"><value>OpenHCL IGVM 镜像</value></data>
+  <data name="VmAdd_AdvIgvmTitle" xml:space="preserve"><value>OpenHCL IGVM 固件</value></data>
   <data name="VmAdd_AdvancedHeader" xml:space="preserve"><value>高级选项（代数、配置版本、安全隔离与独立磁盘路径）</value></data>
   <data name="VmAdd_Arm64NoGen1Hint" xml:space="preserve"><value>当前 ARM64 宿主机不支持第 1 代虚拟机（无 IDE 控制器）</value></data>
   <data name="VmAdd_ImportTitle" xml:space="preserve"><value>导入现有虚拟机</value></data>
@@ -4590,6 +4662,219 @@
   <data name="VmAdd_ImportPickZip" xml:space="preserve"><value>选择 .zip 导出包...</value></data>
   <data name="VmAdd_ImportPendingNotice" xml:space="preserve"><value>导入虚拟机界面将在下一步接入 VmImportService 预览与导入流程。</value></data>
   <data name="VmAdd_CpuReadoutFormat" xml:space="preserve"><value>{0} 核（宿主机共 {1} 核）</value></data>
-  <data name="VmAdd_NoSwitch" xml:space="preserve"><value>不连接虚拟交换机</value></data>
+  <data name="VmAdd_NoSwitch" xml:space="preserve"><value>未连接</value></data>
   <data name="VmAdd_CreateFailed" xml:space="preserve"><value>创建虚拟机失败。</value></data>
+  <data name="Host_Cpu_SocketLabel" xml:space="preserve"><value>CPU {0}</value></data>
+  <data name="Host_Cpu_NumaLabel" xml:space="preserve"><value>NUMA {0}</value></data>
+  <data name="Host_Cpu_IdleLabel" xml:space="preserve"><value>空闲</value></data>
+  <data name="Host_Mem_SingleNodeFallback" xml:space="preserve"><value>系统内存池</value></data>
+  <data name="Host_Mem_RemoteBadge" xml:space="preserve"><value>跨节点</value></data>
+  <data name="Host_Mem_ModeAllocated" xml:space="preserve"><value>已分配</value></data>
+  <data name="Host_Mem_SystemTag" xml:space="preserve"><value>系统</value></data>
+  <data name="Host_Mem_PressureFmt" xml:space="preserve"><value>压力 {0}%</value></data>
+  <data name="Host_Mem_PagingFmt" xml:space="preserve"><value>分页 {0} MB</value></data>
+  <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>未检测到物理 GPU</value></data>
+  <data name="Host_Gpu_NoPerfCounter" xml:space="preserve"><value>当前显卡未上报有效的 WDDM 引擎或显存性能计数器</value></data>
+  <data name="Host_Gpu_SharedVramTitle" xml:space="preserve"><value>共享显存</value></data>
+  <data name="Host_Gpu_DedicatedVramTitle" xml:space="preserve"><value>专用显存</value></data>
+  <data name="Host_Gpu_Engine3dFull" xml:space="preserve"><value>3D 渲染</value></data>
+  <data name="Host_Gpu_EngineCopyFull" xml:space="preserve"><value>数据复制</value></data>
+  <data name="Host_Gpu_EngineEncFull" xml:space="preserve"><value>视频编码</value></data>
+  <data name="Host_Gpu_EngineDecFull" xml:space="preserve"><value>视频解码</value></data>
+  <data name="Host_Gpu_GpuPrefix" xml:space="preserve"><value>GPU {0}</value></data>
+  <data name="Host_Storage_OfflineSub" xml:space="preserve"><value>已脱机</value></data>
+  <data name="Host_Storage_NoDiskVms" xml:space="preserve"><value>当前物理盘暂无虚拟机磁盘</value></data>
+  <data name="Host_Storage_TipActualFmt" xml:space="preserve"><value>{0}，实占 {1}，速率 {2}</value></data>
+  <data name="Host_Net_DirectWired" xml:space="preserve"><value>有线直连</value></data>
+  <data name="Host_Net_DirectWifi" xml:space="preserve"><value>Wi-Fi 直连</value></data>
+  <data name="Host_Net_DirectCellular" xml:space="preserve"><value>蜂窝直连</value></data>
+  <data name="Host_Net_DirectTunnel" xml:space="preserve"><value>隧道直连</value></data>
+  <data name="Host_Net_DirectOther" xml:space="preserve"><value>直连网卡</value></data>
+  <data name="Dev_OpenFolderTooltip" xml:space="preserve"><value>打开所在文件夹：{0}</value></data>
+  <data name="Dev_OpenFolderAria" xml:space="preserve"><value>打开 {0} 所在文件夹：{1}</value></data>
+  <data name="Dev_OpenFolderFailed" xml:space="preserve"><value>打开所在文件夹失败：{0}</value></data>
+  <data name="Dev_DiffDepthTooltip" xml:space="preserve"><value>{0}，差异链深度第 {1} 层</value></data>
+  <data name="Dev_DiffDepthRootTooltip" xml:space="preserve"><value>{0}，当前位于第 {1} 层差异盘，根基盘 {2}</value></data>
+  <data name="Host_Net_Internal" xml:space="preserve"><value>内网</value></data>
+  <data name="Host_Net_Private" xml:space="preserve"><value>隔离</value></data>
+  <data name="Host_Net_Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Host_Net_Error" xml:space="preserve"><value>读取异常</value></data>
+  <data name="Host_Net_Host" xml:space="preserve"><value>宿主 OS</value></data>
+  <data name="Host_Net_VirtualNic" xml:space="preserve"><value>虚拟网卡</value></data>
+  <data name="Host_Net_EmptyVm" xml:space="preserve"><value>未添加网络适配器</value></data>
+  <data name="Host_Net_EmptyHost" xml:space="preserve"><value>无宿主网络接口</value></data>
+  <data name="Host_Net_EmptyGuests" xml:space="preserve"><value>无虚拟机</value></data>
+  <data name="Host_Net_EndpointCounts" xml:space="preserve"><value>{0} 台虚拟机 / {1} 个虚拟机端口 / {2} 个宿主端口</value></data>
+  <data name="Host_Net_Disconnected" xml:space="preserve"><value>已断开</value></data>
+  <data name="Host_Net_DisconnectedTarget" xml:space="preserve"><value>已断开（{0}）</value></data>
+  <data name="Host_Net_Metric" xml:space="preserve"><value>跃点 {0}</value></data>
+  <data name="Host_Net_PrimaryMetric" xml:space="preserve"><value>默认出口 跃点 {0}</value></data>
+  <data name="Host_Net_Legacy" xml:space="preserve"><value>Legacy Network Adapter</value></data>
+  <data name="Host_Net_Synthetic" xml:space="preserve"><value>Hyper-V Network Adapter</value></data>
+  <data name="Host_Net_ReadOnly" xml:space="preserve"><value>只读</value></data>
+  <data name="Host_Net_Managed" xml:space="preserve"><value>由 {0} 托管（只读）</value></data>
+  <data name="Host_Net_NoBridge" xml:space="preserve"><value>无二层桥接端口</value></data>
+  <data name="Host_Net_Direct" xml:space="preserve"><value>宿主接口</value></data>
+  <data name="Host_Net_Management" xml:space="preserve"><value>宿主管理接口</value></data>
+  <data name="Host_Net_Warming" xml:space="preserve"><value>预热中</value></data>
+  <data name="Host_Net_Ambiguous" xml:space="preserve"><value>计数器归属不明</value></data>
+  <data name="Host_Net_Failed" xml:space="preserve"><value>采样失败</value></data>
+  <data name="Host_Net_NoSample" xml:space="preserve"><value>缺测</value></data>
+  <data name="Host_Net_AdapterId" xml:space="preserve"><value>接口 GUID</value></data>
+  <data name="Host_Net_IfIndex" xml:space="preserve"><value>接口索引</value></data>
+  <data name="Host_Net_NextHop" xml:space="preserve"><value>默认路由下一跳</value></data>
+  <data name="Host_Net_EffMetric" xml:space="preserve"><value>有效路由跃点</value></data>
+  <data name="Host_Net_IfMetric" xml:space="preserve"><value>接口跃点</value></data>
+  <data name="Host_Net_Profile" xml:space="preserve"><value>连接配置文件</value></data>
+  <data name="Host_Net_Internet" xml:space="preserve"><value>互联网访问</value></data>
+  <data name="Host_Net_Yes" xml:space="preserve"><value>是</value></data>
+  <data name="Host_Net_No" xml:space="preserve"><value>否</value></data>
+  <data name="Host_Net_DefaultRoute" xml:space="preserve"><value>默认路由</value></data>
+  <data name="Host_Net_Prefix" xml:space="preserve"><value>子网前缀</value></data>
+  <data name="Host_Net_Engine" xml:space="preserve"><value>NAT 引擎</value></data>
+  <data name="Host_Net_HostPorts" xml:space="preserve"><value>宿主端口</value></data>
+  <data name="Host_Net_ReadingTime" xml:space="preserve"><value>观测时间 {0:u}</value></data>
+  <data name="Host_Net_NoExit" xml:space="preserve"><value>未确认默认出口</value></data>
+  <data name="Host_Net_IpSource" xml:space="preserve"><value>地址来源</value></data>
+  <data name="Host_Net_NicThroughput" xml:space="preserve"><value>接口吞吐量</value></data>
+  <data name="Host_Net_Dedicated" xml:space="preserve"><value>专用桥接</value></data>
+  <data name="Host_Net_LinkSpeed" xml:space="preserve"><value>链路速率</value></data>
+  <data name="Host_Net_QueryTimeout" xml:space="preserve"><value>宿主网络查询超时</value></data>
+  <data name="Host_Net_Ipv6" xml:space="preserve"><value>IPv6 地址</value></data>
+  <data name="Host_Net_Vlan" xml:space="preserve"><value>VLAN {0}</value></data>
+  <data name="Host_Net_Trunk" xml:space="preserve"><value>VLAN Trunk</value></data>
+  <data name="Host_Net_Pvlan" xml:space="preserve"><value>PVLAN {0}</value></data>
+  <data name="Host_Net_UplinkUse" xml:space="preserve"><value>物理上联 / {0}</value></data>
+  <data name="Host_Net_ManagementUse" xml:space="preserve"><value>宿主管理口 / {0}</value></data>
+  <data name="Host_Net_IcsUse" xml:space="preserve"><value>ICS 共享出口 / {0}</value></data>
+  <data name="Wizard_Media" xml:space="preserve"><value>准备安装媒介</value></data>
+  <data name="Wizard_Config" xml:space="preserve"><value>配置虚拟机</value></data>
+  <data name="Wizard_Install" xml:space="preserve"><value>安装系统</value></data>
+  <data name="Wizard_PickMedia" xml:space="preserve"><value>点击选择或将安装媒介拖到这里</value></data>
+  <data name="Wizard_MediaTypes" xml:space="preserve"><value>支持 .iso、.vhd、.vhdx</value></data>
+  <data name="Wizard_InvalidMedia" xml:space="preserve"><value>请选择单个 .iso、.vhd 或 .vhdx 文件。</value></data>
+  <data name="Wizard_Skip" xml:space="preserve"><value>跳过</value></data>
+  <data name="Wizard_Less" xml:space="preserve"><value>收起</value></data>
+  <data name="Wizard_More" xml:space="preserve"><value>更多</value></data>
+  <data name="Wizard_MoreSettings" xml:space="preserve"><value>更多设置</value></data>
+  <data name="Wizard_HideMoreSettings" xml:space="preserve"><value>更少设置</value></data>
+  <data name="Wizard_Back" xml:space="preserve"><value>返回</value></data>
+  <data name="Wizard_Next" xml:space="preserve"><value>下一步</value></data>
+  <data name="Wizard_Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Wizard_Nested" xml:space="preserve"><value>嵌套虚拟化</value></data>
+  <data name="Wizard_Snapshots" xml:space="preserve"><value>快照</value></data>
+  <data name="Wizard_Template" xml:space="preserve"><value>安全启动模板</value></data>
+  <data name="Wizard_EmptyDisk" xml:space="preserve"><value>暂不添加磁盘</value></data>
+  <data name="Wizard_FixedDisk" xml:space="preserve"><value>预分配固定大小磁盘</value></data>
+  <data name="Wizard_OsIcon" xml:space="preserve"><value>选择系统图标</value></data>
+  <data name="Wizard_Default" xml:space="preserve"><value>宿主默认</value></data>
+  <data name="Wizard_BatchStage" xml:space="preserve"><value>第 {0}/{1} 台：{2}</value></data>
+  <data name="Wizard_StagePreparing" xml:space="preserve"><value>正在准备创建…</value></data>
+  <data name="Wizard_StageDirectory" xml:space="preserve"><value>正在预留目录…</value></data>
+  <data name="Wizard_StageConfig" xml:space="preserve"><value>正在写入虚拟机配置…</value></data>
+  <data name="Wizard_StageHardware" xml:space="preserve"><value>正在应用处理器、内存与网卡…</value></data>
+  <data name="Wizard_StageDisk" xml:space="preserve"><value>正在创建 {0} GB 磁盘…</value></data>
+  <data name="Wizard_StageDiskFixed" xml:space="preserve"><value>正在预分配 {0} GB 固定磁盘…</value></data>
+  <data name="Wizard_StageDiskIso" xml:space="preserve"><value>正在创建磁盘并挂载 ISO…</value></data>
+  <data name="Wizard_StageDiskDiff" xml:space="preserve"><value>正在创建差异磁盘…</value></data>
+  <data name="Wizard_StageDiskAttach" xml:space="preserve"><value>正在挂载现有磁盘…</value></data>
+  <data name="Wizard_StageDiskEmpty" xml:space="preserve"><value>正在完成存储配置…</value></data>
+  <data name="Wizard_StageMedia" xml:space="preserve"><value>正在挂载安装光盘镜像…</value></data>
+  <data name="Wizard_StageSecurityTpm" xml:space="preserve"><value>正在生成 TPM 密钥保护…</value></data>
+  <data name="Wizard_StageSecurity" xml:space="preserve"><value>正在配置安全启动…</value></data>
+  <data name="Wizard_StageFinalize" xml:space="preserve"><value>正在完成创建配置…</value></data>
+  <data name="Wizard_CreateFailedTitle" xml:space="preserve"><value>创建虚拟机失败</value></data>
+  <data name="Wizard_CreateRetryHint" xml:space="preserve"><value>请返回修改配置后重试</value></data>
+  <data name="Wizard_CreatePartialHint" xml:space="preserve"><value>请先核对虚拟机列表与保留的文件</value></data>
+  <data name="Wizard_Edition" xml:space="preserve"><value>系统版本</value></data>
+  <data name="Wizard_Language" xml:space="preserve"><value>界面语言</value></data>
+  <data name="Wizard_User" xml:space="preserve"><value>用户名</value></data>
+  <data name="Wizard_Password" xml:space="preserve"><value>登录密码</value></data>
+  <data name="Wizard_Bypass" xml:space="preserve"><value>跳过硬件检查与 OOBE</value></data>
+  <data name="Wizard_BypassInfo" xml:space="preserve"><value>跳过 TPM、安全启动与内存等硬件检查，并在 OOBE 首次设置中跳过强制联网与在线账户要求，离线完成安装。</value></data>
+  <data name="Wizard_AutoLogon" xml:space="preserve"><value>自动登录桌面</value></data>
+  <data name="Wizard_AutoLogonInfo" xml:space="preserve"><value>首次配置完成后自动跳过锁屏并进入桌面。</value></data>
+  <data name="Wizard_ServerPassword" xml:space="preserve"><value>服务器版本必须设置登录密码。</value></data>
+  <data name="Wizard_BlankPassword" xml:space="preserve"><value>留空则免密登录</value></data>
+  <data name="Wizard_SelectEdition" xml:space="preserve"><value>请选择兼容的系统版本和语言。</value></data>
+  <data name="Wizard_InvalidUser" xml:space="preserve"><value>请输入有效的本地用户名，最多 20 个字符。请避开保留名称、非法字符及计算机名。</value></data>
+  <data name="Wizard_Start" xml:space="preserve"><value>开始安装</value></data>
+  <data name="Wizard_InstallFailed" xml:space="preserve"><value>自动安装启动失败</value></data>
+  <data name="Wizard_InstallStopped" xml:space="preserve"><value>自动安装未完成</value></data>
+  <data name="Wizard_InstallErrorHint" xml:space="preserve"><value>请根据上方原因排查，点击完成后可在虚拟机列表中自行处理</value></data>
+  <data name="Wizard_InstallBackHint" xml:space="preserve"><value>请根据上方原因返回修改设置后重试</value></data>
+  <data name="Wizard_PowerOnFailed" xml:space="preserve"><value>启动虚拟机失败</value></data>
+  <data name="Wizard_PowerOnFailedHint" xml:space="preserve"><value>请根据上方原因调整主机可用内存或虚拟机设置后重试</value></data>
+  <data name="Wizard_ManualLogon" xml:space="preserve"><value>请点击连接使用新建账户首次登录…</value></data>
+  <data name="Wizard_WaitPowerOn" xml:space="preserve"><value>正在启动虚拟机并准备引导…</value></data>
+  <data name="Wizard_WaitGuest" xml:space="preserve"><value>正在等待 Windows 完成首次配置…</value></data>
+  <data name="Wizard_Unknown" xml:space="preserve"><value>无法确认安装状态</value></data>
+  <data name="Wizard_Cleanup" xml:space="preserve"><value>正在清理安装介质与引导设置</value></data>
+  <data name="Wizard_InstallDone" xml:space="preserve"><value>已完成系统安装</value></data>
+  <data name="Wizard_InstallDoneName" xml:space="preserve"><value>已完成 {0} 系统安装</value></data>
+  <data name="Wizard_Exited" xml:space="preserve"><value>已退出系统安装</value></data>
+  <data name="Wizard_Preparing" xml:space="preserve"><value>正在生成无人值守应答映像…</value></data>
+  <data name="Wizard_MediaChanged" xml:space="preserve"><value>检测到光驱介质已更换，已保留当前介质。</value></data>
+  <data name="Wizard_Console" xml:space="preserve"><value>连接</value></data>
+  <data name="Wizard_RetryCleanup" xml:space="preserve"><value>重试清理</value></data>
+  <data name="Wizard_Reconnect" xml:space="preserve"><value>重新检查</value></data>
+  <data name="Wizard_Background" xml:space="preserve"><value>后台继续</value></data>
+  <data name="Wizard_ViewInstall" xml:space="preserve"><value>查看安装进度</value></data>
+  <data name="Wizard_VmMissing" xml:space="preserve"><value>未在当前虚拟机列表中找到此安装会话的目标。</value></data>
+  <data name="VmList_MoveGroup" xml:space="preserve"><value>移动到分组</value></data>
+  <data name="VmList_RemoveFromGroup" xml:space="preserve"><value>移出分组</value></data>
+  <data name="VmList_CreateGroupMenu" xml:space="preserve"><value>新建分组...</value></data>
+  <data name="VmList_OpenFolder" xml:space="preserve"><value>打开文件夹</value></data>
+  <data name="VmList_ExportPending" xml:space="preserve"><value>导出界面将在后续版本中接入。</value></data>
+  <data name="VmList_RenameGroup" xml:space="preserve"><value>重命名分组</value></data>
+  <data name="VmList_DissolveGroup" xml:space="preserve"><value>解散分组</value></data>
+  <data name="VmList_GroupName" xml:space="preserve"><value>输入分组名称</value></data>
+  <data name="VmList_CreateGroup" xml:space="preserve"><value>新建分组</value></data>
+  <data name="VmList_NoConfigPath" xml:space="preserve"><value>未找到虚拟机配置文件路径。</value></data>
+  <data name="VmList_UnregisterOnly" xml:space="preserve"><value>将从 Hyper-V 中移除该虚拟机，虚拟磁盘和配置文件仍会保留在硬盘上。</value></data>
+  <data name="VmList_DeleteFiles" xml:space="preserve"><value>同时删除关联的虚拟磁盘与配置文件（不可恢复）</value></data>
+  <data name="VmList_ConfirmDelete" xml:space="preserve"><value>确认删除</value></data>
+  <data name="VmList_PurgeDescription" xml:space="preserve"><value>将从 Hyper-V 移除该虚拟机，并永久删除以下关联的磁盘与配置文件（不可恢复）。</value></data>
+  <data name="VmList_ConfirmPurge" xml:space="preserve"><value>确认彻底删除</value></data>
+  <data name="VmList_InspectingFiles" xml:space="preserve"><value>正在检查关联磁盘与配置文件...</value></data>
+  <data name="VmList_NoFiles" xml:space="preserve"><value>未检测到可删除的专属磁盘或配置文件。</value></data>
+  <data name="VmList_DeleteFailed" xml:space="preserve"><value>删除虚拟机失败。</value></data>
+  <data name="VmList_EmptyHint" xml:space="preserve"><value>看起来还没有虚拟机，在左上角点击 + 添加吧！</value></data>
+  <data name="VmList_DefaultGroup" xml:space="preserve"><value>新建分组 {0}</value></data>
+  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机「{0}」</value></data>
+  <data name="Wizard_Skipped" xml:space="preserve"><value>已跳过</value></data>
+  <data name="Wizard_AutoLogonShell" xml:space="preserve"><value>首次自动登录</value></data>
+  <data name="Wizard_AutoLogonShellInfo" xml:space="preserve"><value>首次配置完成后自动登录 Server Core 并进入命令行会话。</value></data>
+  <data name="Wizard_EmptySlotPending" xml:space="preserve"><value>应答光盘已弹出。虚拟机关机后可继续清理辅助光驱槽位。</value></data>
+  <data name="Wizard_CoreUnit" xml:space="preserve"><value>核</value></data>
+  <data name="Wizard_GbUnit" xml:space="preserve"><value>GB</value></data>
+  <data name="Wizard_Amount" xml:space="preserve"><value>{0} {1}</value></data>
+  <data name="Wizard_CpuCount" xml:space="preserve"><value>处理器数量</value></data>
+  <data name="Wizard_MemorySize" xml:space="preserve"><value>内存容量</value></data>
+  <data name="Wizard_DiskSize" xml:space="preserve"><value>磁盘容量</value></data>
+  <data name="Wizard_Gen2" xml:space="preserve"><value>第 2 代</value></data>
+  <data name="Wizard_Gen1" xml:space="preserve"><value>第 1 代</value></data>
+  <data name="Wizard_ExistingDisk" xml:space="preserve"><value>继承</value></data>
+  <data name="Wizard_UserPlaceholder" xml:space="preserve"><value>输入本地用户名</value></data>
+  <data name="Wizard_NewDisk" xml:space="preserve"><value>新建空白磁盘</value></data>
+  <data name="Wizard_DiskMode" xml:space="preserve"><value>虚拟磁盘</value></data>
+  <data name="Wizard_GenerationInfo" xml:space="preserve"><value>第 2 代使用 UEFI 固件，第 1 代使用传统 BIOS。</value></data>
+  <data name="Wizard_NestedInfo" xml:space="preserve"><value>向来宾系统公开虚拟化扩展。启用后会关闭动态内存。</value></data>
+  <data name="Wizard_DiskModeInfo" xml:space="preserve"><value>可立即创建空白虚拟磁盘，也可在创建虚拟机后挂载磁盘。</value></data>
+  <data name="Wizard_DiskTypeInfo" xml:space="preserve"><value>动态扩展磁盘按实际写入占用空间，固定大小磁盘在创建时分配全部容量。</value></data>
+  <data name="Wizard_DiffInfo" xml:space="preserve"><value>将更改写入独立的差异磁盘，所选磁盘作为父盘保留。</value></data>
+  <data name="Wizard_SnapshotInfo" xml:space="preserve"><value>允许为此虚拟机创建和还原快照。</value></data>
+  <data name="Wizard_TemplateInfo" xml:space="preserve"><value>选择固件验证启动程序时信任的证书颁发机构。</value></data>
+  <data name="Wizard_FirmwareInfo" xml:space="preserve"><value>选择 OpenHCL 使用的 IGVM 固件镜像。</value></data>
+  <data name="Wizard_RequiresGen2" xml:space="preserve"><value>此设置需要第 2 代虚拟机。</value></data>
+  <data name="Wizard_IsolationTpm" xml:space="preserve"><value>当前隔离模式要求启用虚拟 TPM。</value></data>
+  <data name="Wizard_TrustedBoot" xml:space="preserve"><value>受信任启动要求启用安全启动。</value></data>
+  <data name="Wizard_NoHostIsolation" xml:space="preserve"><value>此宿主机未提供硬件隔离功能。</value></data>
+  <data name="Wizard_EnableSecureBoot" xml:space="preserve"><value>开启安全启动后可选择模板。</value></data>
+  <data name="Wizard_NoTemplates" xml:space="preserve"><value>当前仅可使用宿主默认模板。</value></data>
+  <data name="Wizard_CreatedName" xml:space="preserve"><value>已创建 {0}</value></data>
+  <data name="Wizard_EditConfig" xml:space="preserve"><value>返回修改</value></data>
+  <data name="Wizard_Retry" xml:space="preserve"><value>重新尝试</value></data>
+  <data name="Wizard_ExampleEdition" xml:space="preserve"><value>Windows 11 专业版</value></data>
+  <data name="Wizard_CheckPartial" xml:space="preserve"><value>请先核对虚拟机列表和保留的文件，再创建其他虚拟机。</value></data>
 </root>

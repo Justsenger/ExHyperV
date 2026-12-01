@@ -301,7 +301,7 @@ public sealed partial class VmBootSettingsView : VmSettingsView
     {
         var contextTask = ReadContextAsync();
         var orderTask = VmBootService.GetBootOrderAsync(VmId);
-        await Task.WhenAll(contextTask, orderTask);
+        await Task.WhenAll(contextTask, orderTask).WaitAsync(CancellationToken);
         var context = await contextTask;
         var result = await orderTask;
         if (!result.HasData) throw new InvalidOperationException(result.Error);

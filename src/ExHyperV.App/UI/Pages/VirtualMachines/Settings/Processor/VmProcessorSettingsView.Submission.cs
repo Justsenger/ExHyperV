@@ -39,13 +39,15 @@ public sealed partial class VmProcessorSettingsView
         foreach (var field in fields) field.Editor.SetAvailability(false, null);
         var settingsTask = VmProcessorService.GetVmProcessorAsync(VmId, includePreviewSettings: true);
         var hostTask = ReadHostCapabilitiesAsync();
-        var contextTask = ReadContextAsync();
+        var contextTask = ReadContextWithVersionAsync();
         var maxCpuTask = VmProcessorService.GetHostMaxVirtualCpuCountAsync(VmId);
         await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask).WaitAsync(CancellationToken);
         var observation = (await settingsTask).RequireData();
         var settings = observation.Values;
         host = await hostTask;
-        powerState = (await contextTask).State;
+        var ctx = await contextTask;
+        powerState = ctx.State;
+        vmVersion = ctx.Version;
         int hostLogicalCpus = Math.Max(1, Environment.ProcessorCount);
         int? reportedMaximum = await maxCpuTask;
         hostMaxVirtualCpus = reportedMaximum is > 0
@@ -72,17 +74,17 @@ public sealed partial class VmProcessorSettingsView
                         continue;
                     }
                 }
-                var condition = VmProcessorService.GetModificationCondition(settings, field.Property.Name, powerState, host);
+                var condition = VmProcessorService.GetModificationCondition(settings, field.Property.Name, powerState, host, vmVersion);
                 if (!condition.CanModify)
                 {
-                    field.Load(value, false, CoreMessageResolver.ResolveConditionReason(condition));
+                    field.Load(value, false, CoreMessageResolver.ResolveConditionReason(condition), condition.IsHardUnsupported);
                     continue;
                 }
 
                 var state = observation.States.GetValueOrDefault(field.Property.Name, VmQueryValueState.Unavailable);
                 if (state == VmQueryValueState.Unsupported)
                 {
-                    field.Load(value, false, L10n.Get("Cond_HostSettingMissing"));
+                    field.Load(value, false, L10n.Get("Cond_HostSettingMissing"), isHardUnsupported: true);
                     continue;
                 }
 

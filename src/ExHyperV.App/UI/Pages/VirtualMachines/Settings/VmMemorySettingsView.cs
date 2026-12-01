@@ -25,6 +25,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     private VmProcessorService.HostCapabilities? host;
     private Dictionary<string, VmQueryValueState> fieldStates = new(StringComparer.Ordinal);
     private VmState powerState;
+    private string vmVersion = "";
     private static readonly ConcurrentDictionary<Guid, byte> unknownOperations = new();
     private bool uncertain
     {
@@ -538,29 +539,33 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         if (!byName.TryGetValue(propName, out var editor) || snapshot == null) return;
         var withPrereq = snapshot.Clone();
         enablePrereq(withPrereq);
-        var (canModify, reason) = GetEffectiveCondition(withPrereq, propName, powerState);
-        if (!canModify)
-            editor.SetAvailability(false, reason);
+        var (canModify, reason, isHardUnsupported) = GetEffectiveCondition(withPrereq, propName, powerState);
+        if (!canModify && isHardUnsupported)
+            editor.SetAvailability(false, reason, isHardUnsupported: true);
         else if (fieldStates.GetValueOrDefault(propName) != VmQueryValueState.Available)
-            editor.SetAvailability(false, L10n.Get("Err_NoValidData"));
+            editor.SetAvailability(false, L10n.Get("Err_NoValidData"), isHardUnsupported: false);
+        else if (blockedByPrereq && !canModify && !string.IsNullOrWhiteSpace(reason))
+            editor.SetAvailability(false, CoreMessageResolver.CombineActionReasons(reason, prereqReason), SettingDisabledTone.ActionRequired);
         else if (blockedByPrereq)
-            editor.SetAvailability(false, prereqReason);
+            editor.SetAvailability(false, prereqReason, isHardUnsupported: false);
+        else if (!canModify)
+            editor.SetAvailability(false, reason, isHardUnsupported: false);
         else
-            editor.SetAvailability(!uncertain, null);
+            editor.SetAvailability(!uncertain, null, isHardUnsupported: false);
     }
 
-    private (bool CanModify, string? Reason) GetEffectiveCondition(VmMemorySettings mem, string propName, VmState state)
+    private (bool CanModify, string? Reason, bool IsHardUnsupported) GetEffectiveCondition(VmMemorySettings mem, string propName, VmState state)
     {
-        var cond = VmMemoryService.GetModificationCondition(mem, propName, state);
-        if (!cond.CanModify) return (false, CoreMessageResolver.ResolveConditionReason(cond));
+        var cond = VmMemoryService.GetModificationCondition(mem, propName, state, vmVersion);
+        if (!cond.CanModify) return (false, CoreMessageResolver.ResolveConditionReason(cond), cond.IsHardUnsupported);
         if (host is { IsIntel: false } && propName is nameof(VmMemorySettings.SgxEnabled)
             or nameof(VmMemorySettings.SgxSize) or nameof(VmMemorySettings.SgxLaunchControlMode) or nameof(VmMemorySettings.SgxLaunchControlDefault))
         {
             return propName == nameof(VmMemorySettings.SgxEnabled) && mem.SgxEnabled == true
-                ? (true, null)
-                : (false, L10n.Get("Cond_RequiresIntel"));
+                ? (true, null, false)
+                : (false, L10n.Get("Cond_RequiresIntel"), true);
         }
-        return (true, null);
+        return (true, null, false);
     }
 
     protected override async Task LoadAsync()
@@ -572,14 +577,16 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         var memoryTask = VmMemoryService.GetVmMemorySettingsAsync(VmId);
         var mmioTask = VmMmioService.GetSettingsAsync(VmId);
         var hostTask = ReadHostCapabilitiesAsync();
-        var contextTask = ReadContextAsync();
-        await Task.WhenAll(memoryTask, mmioTask, hostTask, contextTask);
+        var contextTask = ReadContextWithVersionAsync();
+        await Task.WhenAll(memoryTask, mmioTask, hostTask, contextTask).WaitAsync(CancellationToken);
 
         var observation = (await memoryTask).RequireData();
         var memory = observation.Values;
         var mmio = (await mmioTask).RequireData();
         host = await hostTask;
-        powerState = (await contextTask).State;
+        var ctx = await contextTask;
+        powerState = ctx.State;
+        vmVersion = ctx.Version;
         if (IsStopped) return;
 
         snapshot = memory;
@@ -602,7 +609,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
                     field.SetOptions(memory.SupportsBackingPageSize
                         ? (SettingOption[])[new((byte)0, L10n.Get("Mem_PageSize_Default")), new((byte)1, L10n.Get("Mem_PageSize_Large")), new((byte)2, L10n.Get("Mem_PageSize_Huge"))]
                         : (SettingOption[])[new((byte)1, L10n.Get("Mem_PageSize_Large")), new((byte)2, L10n.Get("Mem_PageSize_Huge"))]);
-                var (canModify, condReason) = GetEffectiveCondition(memory, name, powerState);
+                var (canModify, condReason, isHardUnsupported) = GetEffectiveCondition(memory, name, powerState);
                 bool fieldUnavailable = canModify && observation.States.GetValueOrDefault(name) != VmQueryValueState.Available;
                 if (fieldUnavailable) (unavailableFields ??= []).Add(name);
                 string? error = !canModify
@@ -610,7 +617,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
                     : fieldUnavailable
                         ? L10n.Get("Err_NoValidData")
                         : null;
-                field.Load(value, error == null && !uncertain, error);
+                field.Load(value, error == null && !uncertain, error, !canModify && isHardUnsupported);
             }
             foreach (var field in mmioFields)
             {
@@ -619,7 +626,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
                 var error = value == null
                     ? L10n.Get("Cond_HostSettingMissing")
                     : condition.CanModify ? null : CoreMessageResolver.ResolveConditionReason(condition);
-                field.Load(value, error == null && !uncertain, error);
+                field.Load(value, error == null && !uncertain, error, value == null || condition.IsHardUnsupported);
             }
             if (unavailableFields is { Count: > 0 })
             {

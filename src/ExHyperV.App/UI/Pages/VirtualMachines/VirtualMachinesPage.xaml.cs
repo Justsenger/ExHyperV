@@ -1,20 +1,55 @@
-
+using System.Diagnostics;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Feedback;
+using ExHyperV.Models;
+using ExHyperV.Services;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
+using Windows.System;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
+
+public sealed partial class VmSidebarTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? GroupTemplate { get; set; }
+    public DataTemplate? ItemTemplate { get; set; }
+
+    protected override DataTemplate? SelectTemplateCore(object item) => item switch
+    {
+        VmGroupSidebarEntry => GroupTemplate,
+        VmItemSidebarEntry => ItemTemplate,
+        _ => base.SelectTemplateCore(item)
+    };
+
+    protected override DataTemplate? SelectTemplateCore(object item, DependencyObject container)
+        => SelectTemplateCore(item);
+}
 
 public sealed partial class VirtualMachinesPage : Page
 {
     public VirtualMachinesPageViewModel ViewModel { get; } = new();
     private bool loadedOnce;
     private bool restoringSelection;
+    private bool syncingListSelection;
+    private bool refreshingWizard;
     private bool stopped;
     private int selectionVersion;
+    private VmItemSidebarEntry? pointerDragCandidate;
+    private FrameworkElement? pointerDragSourceElement;
+    private Point pointerDragStartPoint;
+    private bool pointerDragging;
+    private bool hasValidDropTarget;
+    private Guid? currentDropTargetGroupId;
+    private Grid? highlightedGroupGrid;
+    private TextBox? activeRenameBox;
+    private TextBlock? activeRenameLabel;
+    private DateTime inlineRenameOpenedAtUtc;
+    private bool committingRename;
 
     internal event Action<bool>? ImmersiveRequested;
 
@@ -23,65 +58,759 @@ public sealed partial class VirtualMachinesPage : Page
     public VirtualMachinesPage()
     {
         InitializeComponent();
+        EmptyVmHint.Text = L10n.Get("VmList_EmptyHint");
         SearchBox.PlaceholderText = L10n.Get("VmList_SearchPlaceholder");
         AutomationProperties.SetName(SearchBox, L10n.Get("VmList_SearchAria"));
         AutomationProperties.SetName(AddVmButton, L10n.Get("VmList_AddVmButton"));
         ToolTipService.SetToolTip(AddVmButton, L10n.Get("VmList_AddVmButton"));
         AutomationProperties.SetName(VmList, L10n.Get("VmList_ListAria"));
+        VmList.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnVmListPointerMoved), true);
+        VmList.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnVmListPointerReleased), true);
+        VmList.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(OnVmListPointerCaptureLost), true);
         Dashboard.SetCache(ViewModel.Cache);
         Dashboard.ImmersiveRequested += SetImmersiveMode;
         AddVmView.Closed += CloseAddVmView;
         AddVmView.Created += OnVmCreatedAsync;
+        AddVmView.ConsoleRequested += OpenInstallConsoleAsync;
+        ViewModel.ErrorOccurred += ShowNotice;
         Loaded += OnLoaded;
-        Unloaded += (_, _) => { ViewModel.Cancel(); Dashboard.Stop(); };
+        Unloaded += (_, _) =>
+        {
+            WindowsInstallCoordinator.Changed -= OnInstallChanged;
+            ViewModel.Cancel();
+            Dashboard.Stop();
+        };
         ViewModel.PropertyChanged += async (_, args) => await UiEvent.RunAsync(async () =>
         {
-            if (stopped || args.PropertyName != nameof(ViewModel.Selected) || !IsLoaded || restoringSelection) return;
-            if (AddVmView.Visibility == Visibility.Visible)
-                CloseAddVmView();
+            if (stopped) return;
+            if (args.PropertyName == nameof(ViewModel.IsEmptyHost))
+            {
+                SyncRightPaneVisibility();
+                return;
+            }
+            if (args.PropertyName != nameof(ViewModel.Selected) || !IsLoaded || restoringSelection) return;
+            SyncListSelectionToViewModel();
+            SyncRightPaneVisibility();
+            if (refreshingWizard || AddVmView.Visibility == Visibility.Visible) return;
             int version = ++selectionVersion;
             if (!await Dashboard.SelectAsync(ViewModel.Selected) && version == selectionVersion && !stopped)
             {
                 restoringSelection = true;
-                try { ViewModel.Selected = Dashboard.SelectedVm; }
+                try { ViewModel.Selected = Dashboard.SelectedVm; SyncListSelectionToViewModel(); }
                 finally { restoringSelection = false; }
             }
-        }, ViewModel.ReportError);
+        }, ShowNotice);
+    }
+
+    private void ShowNotice(string message) => ShowNotice(message, InfoBarSeverity.Error);
+
+    private void ShowNotice(string message, InfoBarSeverity severity) => ListNoticeBanner.Show(message, severity);
+
+    private void SyncRightPaneVisibility()
+    {
+        bool addOpen = AddVmView.Visibility == Visibility.Visible;
+        bool emptyHost = ViewModel.IsEmptyHost;
+        EmptyVmView.Visibility = !addOpen && emptyHost ? Visibility.Visible : Visibility.Collapsed;
+        Dashboard.Visibility = !addOpen && !emptyHost ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SyncListSelectionToViewModel()
+    {
+        if (syncingListSelection) return;
+        syncingListSelection = true;
+        try
+        {
+            var target = ViewModel.Selected == null
+                ? null
+                : ViewModel.SidebarEntries.OfType<VmItemSidebarEntry>().FirstOrDefault(e => e.Vm.Id == ViewModel.Selected.Id);
+            if (!ReferenceEquals(VmList.SelectedItem, target))
+                VmList.SelectedItem = target;
+        }
+        finally { syncingListSelection = false; }
+    }
+
+    private void OnVmListSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (syncingListSelection || refreshingWizard || ViewModel.RefreshCommand.IsRunning || stopped || activeRenameBox?.Visibility == Visibility.Visible) return;
+        if (VmList.SelectedItem is VmGroupSidebarEntry groupEntry)
+        {
+            syncingListSelection = true;
+            try { ViewModel.ToggleGroupCollapsed(groupEntry.Id); }
+            finally { syncingListSelection = false; }
+            SyncListSelectionToViewModel();
+            return;
+        }
+        if (VmList.SelectedItem is VmItemSidebarEntry itemEntry)
+        {
+            if (AddVmView.IsCreating) { SyncListSelectionToViewModel(); return; }
+            if (AddVmView.Visibility == Visibility.Visible)
+                CloseAddVmView();
+            ViewModel.Selected = itemEntry.Vm;
+            if (WindowsInstallCoordinator.Current(itemEntry.Vm.Id) is { } session && WindowsInstallCoordinator.Active(session.Status))
+                OpenSession(session);
+            else _ = RecoverSelectionAsync(itemEntry.Vm.Id);
+        }
     }
 
     private async void OnAddVmClick(object sender, RoutedEventArgs e) => await UiEvent.RunAsync(async () =>
     {
         if (stopped) return;
+        ListNoticeBanner.Hide();
         Dashboard.Stop();
-        Dashboard.Visibility = Visibility.Collapsed;
         AddVmView.Visibility = Visibility.Visible;
+        SyncRightPaneVisibility();
         await AddVmView.ActivateAsync();
-    }, ViewModel.ReportError);
+    }, ShowNotice);
 
     private void CloseAddVmView()
     {
         if (AddVmView.Visibility != Visibility.Visible) return;
+        AddVmView.Deactivate();
         AddVmView.Visibility = Visibility.Collapsed;
-        Dashboard.Visibility = Visibility.Visible;
-        if (ViewModel.Selected is { } vm)
-            Dashboard.StartMonitoring(vm.Id);
+        SyncRightPaneVisibility();
+        if (!stopped && !ViewModel.IsEmptyHost) _ = UiEvent.RunAsync(async () =>
+        {
+            if (!stopped) await Dashboard.SelectAsync(ViewModel.Selected);
+        }, ShowNotice);
+    }
+
+    private async Task RecoverSelectionAsync(Guid vm)
+    {
+        await WindowsInstallCoordinator.RecoverAsync((Guid[])[vm]);
+        if (!stopped && IsLoaded && ViewModel.Selected?.Id == vm && AddVmView.Visibility != Visibility.Visible &&
+            WindowsInstallCoordinator.Current(vm) is { } s && WindowsInstallCoordinator.Active(s.Status)) OpenSession(s);
     }
 
     private async Task OnVmCreatedAsync(Guid? createdVmId)
     {
-        AddVmView.Visibility = Visibility.Collapsed;
-        Dashboard.Visibility = Visibility.Visible;
-        await ViewModel.RefreshCommand.ExecuteAsync(null);
-        if (createdVmId is { } id && ViewModel.Items.FirstOrDefault(x => x.Id == id) is { } createdItem)
-            ViewModel.Selected = createdItem;
-        else if (ViewModel.Selected is { } currentVm)
-            Dashboard.StartMonitoring(currentVm.Id);
+        refreshingWizard = true;
+        try
+        {
+            await (ViewModel.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
+            await ViewModel.RefreshCommand.ExecuteAsync(null);
+            if (createdVmId is { } id && ViewModel.Items.FirstOrDefault(x => x.Id == id) is { } item) ViewModel.Selected = item;
+            SyncListSelectionToViewModel();
+        }
+        finally { refreshingWizard = false; SyncRightPaneVisibility(); }
+    }
+
+    private async Task OpenInstallConsoleAsync(Guid vm)
+    {
+        await OnVmCreatedAsync(vm);
+        if (ViewModel.Items.FirstOrDefault(m => m.Id == vm) is { } target) ConsoleWindow.Open(target);
+        else ShowNotice(L10n.Get("Wizard_VmMissing"), InfoBarSeverity.Warning);
+    }
+
+    private void OpenSession(WindowsInstallCoordinator.Snapshot snapshot)
+    {
+        Dashboard.Stop();
+        AddVmView.Visibility = Visibility.Visible;
+        AddVmView.ShowSession(snapshot, ViewModel.Items.FirstOrDefault(m => m.Id == snapshot.VmId)?.Name);
+        SyncRightPaneVisibility();
+    }
+
+    private void OnInstallChanged(WindowsInstallCoordinator.Snapshot snapshot) =>
+        DispatcherQueue.TryEnqueue(async () => await UiEvent.RunAsync(async () =>
+        {
+            if (stopped || !IsLoaded) return;
+            if (AddVmView.Visibility == Visibility.Visible && AddVmView.InstallationVm == snapshot.VmId)
+                AddVmView.ShowSession(WindowsInstallCoordinator.Current(snapshot.VmId) ?? snapshot);
+            if (snapshot.Status?.Phase is WindowsInstallPhase.Completed or WindowsInstallPhase.Exited)
+                await ViewModel.RefreshCommand.ExecuteAsync(null);
+        }, ShowNotice));
+
+    private void OnGroupDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Grid grid) BeginInlineRename(grid);
+    }
+
+    private void OnVmDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Grid grid) BeginInlineRename(grid);
+    }
+
+    private void BeginInlineRename(Grid rowGrid)
+    {
+        var label = rowGrid.Children.OfType<TextBlock>().FirstOrDefault(tb => Grid.GetColumn(tb) >= 2 && tb.FontSize >= 12);
+        var box = rowGrid.Children.OfType<TextBox>().FirstOrDefault();
+        if (label == null || box == null) return;
+
+        activeRenameLabel = label;
+        activeRenameBox = box;
+        inlineRenameOpenedAtUtc = DateTime.UtcNow;
+        box.Text = label.Text;
+        label.Visibility = Visibility.Collapsed;
+        box.Visibility = Visibility.Visible;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (box.Visibility != Visibility.Visible) return;
+            box.Focus(FocusState.Programmatic);
+            box.SelectAll();
+        });
+    }
+
+    private async void OnInlineRenameKeyDown(object sender, KeyRoutedEventArgs e) => await UiEvent.RunAsync(async () =>
+    {
+        if (sender is not TextBox box) return;
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+            await CommitInlineRenameAsync(box);
+        }
+        else if (e.Key == VirtualKey.Escape)
+        {
+            e.Handled = true;
+            CancelInlineRename(box);
+        }
+    }, ShowNotice);
+
+    private async void OnInlineRenameLostFocus(object sender, RoutedEventArgs e) => await UiEvent.RunAsync(async () =>
+    {
+        if (sender is not TextBox box || box.Visibility != Visibility.Visible) return;
+        if ((DateTime.UtcNow - inlineRenameOpenedAtUtc).TotalMilliseconds < 250)
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (box.Visibility == Visibility.Visible)
+                {
+                    box.Focus(FocusState.Programmatic);
+                    box.SelectAll();
+                }
+            });
+            return;
+        }
+        await CommitInlineRenameAsync(box);
+    }, ShowNotice);
+
+    private void CancelInlineRename(TextBox box)
+    {
+        box.Visibility = Visibility.Collapsed;
+        if (activeRenameLabel != null) activeRenameLabel.Visibility = Visibility.Visible;
+        activeRenameBox = null;
+        activeRenameLabel = null;
+    }
+
+    private async Task CommitInlineRenameAsync(TextBox box)
+    {
+        if (committingRename) return;
+        committingRename = true;
+        try
+        {
+            string nextName = box.Text.Trim();
+            object? dc = box.DataContext;
+            CancelInlineRename(box);
+            if (string.IsNullOrWhiteSpace(nextName)) return;
+
+            if (dc is VmGroupSidebarEntry grp && !string.Equals(nextName, grp.Name, StringComparison.Ordinal))
+            {
+                await ViewModel.RenameGroupAsync(grp.Id, nextName);
+                SyncListSelectionToViewModel();
+            }
+            else if (dc is VmItemSidebarEntry item && !string.Equals(nextName, item.Vm.Name, StringComparison.Ordinal))
+            {
+                await ViewModel.RenameVmAsync(item.Vm.Id, nextName);
+                SyncListSelectionToViewModel();
+            }
+        }
+        finally { committingRename = false; }
+    }
+
+    private void OnVmRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { DataContext: VmItemSidebarEntry entry } el) return;
+        ViewModel.Selected = entry.Vm;
+
+        var flyout = new MenuFlyout();
+        if (WindowsInstallCoordinator.Current(entry.Vm.Id) is { } session)
+        {
+            var progress = new MenuFlyoutItem { Text = L10n.Get("Wizard_ViewInstall") };
+            progress.Click += (_, _) => OpenSession(WindowsInstallCoordinator.Current(entry.Vm.Id) ?? session);
+            flyout.Items.Add(progress);
+        }
+        var powerItem = new MenuFlyoutItem
+        {
+            Text = entry.Vm.IsRunning ? L10n.Get("Host_Set_DefaultPower_Shutdown") : L10n.Get("Dash_Power_Start"),
+            Icon = new FontIcon { Glyph = "\uE7E8" }
+        };
+        powerItem.Click += async (_, _) => await UiEvent.RunAsync(async () =>
+        {
+            var action = entry.Vm.IsRunning ? VmPowerAction.Stop : VmPowerAction.Start;
+            var powerResult = await VmPowerService.ExecuteControlActionAsync(entry.Vm.Id, action);
+            await ViewModel.RefreshCommand.ExecuteAsync(null);
+            if (!powerResult.Success) ShowNotice(CoreMessageResolver.ResolveError(powerResult));
+        }, ShowNotice);
+        flyout.Items.Add(powerItem);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var moveSub = new MenuFlyoutSubItem
+        {
+            Text = L10n.Get("VmList_MoveGroup"),
+            Icon = new FontIcon { Glyph = "\uE8B7" }
+        };
+        foreach (var grp in ViewModel.Groups.Where(g => g.Kind == VmGroupKind.VirtualMachines))
+        {
+            bool isHere = entry.GroupId == grp.Id;
+            var grpItem = new MenuFlyoutItem
+            {
+                Text = grp.Name,
+                Icon = isHere ? new FontIcon { Glyph = "\uE73E" } : null
+            };
+            grpItem.Click += async (_, _) => await UiEvent.RunAsync(
+                () => ViewModel.MoveVmToGroupAsync(entry.Vm.Id, entry.GroupId, grp.Id),
+                ShowNotice);
+            moveSub.Items.Add(grpItem);
+        }
+        if (entry.GroupId.HasValue)
+        {
+            moveSub.Items.Add(new MenuFlyoutSeparator());
+            var removeGrpItem = new MenuFlyoutItem
+            {
+                Text = L10n.Get("VmList_RemoveFromGroup"),
+                Icon = new FontIcon { Glyph = "\uE711" }
+            };
+            removeGrpItem.Click += async (_, _) => await UiEvent.RunAsync(
+                () => ViewModel.MoveVmToGroupAsync(entry.Vm.Id, entry.GroupId, null),
+                ShowNotice);
+            moveSub.Items.Add(removeGrpItem);
+        }
+        if (moveSub.Items.Count > 0)
+            moveSub.Items.Add(new MenuFlyoutSeparator());
+        var newGrpItem = new MenuFlyoutItem
+        {
+            Text = L10n.Get("VmList_CreateGroupMenu"),
+            Icon = new FontIcon { Glyph = "\uE710" }
+        };
+        newGrpItem.Click += async (_, _) => await UiEvent.RunAsync(
+            () => PromptCreateGroupAsync(entry.Vm.Id, entry.GroupId),
+            ShowNotice);
+        moveSub.Items.Add(newGrpItem);
+        flyout.Items.Add(moveSub);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var folderItem = new MenuFlyoutItem { Text = L10n.Get("VmList_OpenFolder"), Icon = new FontIcon { Glyph = "\uE838" } };
+        folderItem.Click += async (_, _) => await UiEvent.RunAsync(() => OpenVmFolderAsync(entry.Vm.Id), ShowNotice);
+        flyout.Items.Add(folderItem);
+
+        var exportItem = new MenuFlyoutItem { Text = L10n.Get("Settings_ExportLogs"), Icon = new FontIcon { Glyph = "\uEDE1" } };
+        exportItem.Click += (_, _) => ShowNotice(L10n.Get("VmList_ExportPending"), InfoBarSeverity.Informational);
+        flyout.Items.Add(exportItem);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var renameItem = new MenuFlyoutItem { Text = L10n.Get("Cp_MenuRename"), Icon = new FontIcon { Glyph = "\uE8AC" } };
+        renameItem.Click += (_, _) => { if (sender is Grid g) BeginInlineRename(g); };
+        flyout.Items.Add(renameItem);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var deleteBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xE8, 0x11, 0x23));
+        var deleteItem = new MenuFlyoutItem
+        {
+            Text = L10n.Get("Cp_MenuDelete"),
+            Foreground = deleteBrush,
+            Icon = new FontIcon { Glyph = "\uE74D", Foreground = deleteBrush }
+        };
+        deleteItem.Click += async (_, _) => await UiEvent.RunAsync(() => ShowDeleteVmDialogAsync(entry.Vm), ShowNotice);
+        flyout.Items.Add(deleteItem);
+
+        flyout.ShowAt(el, e.GetPosition(el));
+    }
+
+    private void OnGroupRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { DataContext: VmGroupSidebarEntry grp } el) return;
+
+        var flyout = new MenuFlyout();
+        var renameItem = new MenuFlyoutItem { Text = L10n.Get("VmList_RenameGroup"), Icon = new FontIcon { Glyph = "\uE8AC" } };
+        renameItem.Click += (_, _) => { if (sender is Grid g) BeginInlineRename(g); };
+        flyout.Items.Add(renameItem);
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var deleteBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xE8, 0x11, 0x23));
+        var dissolveItem = new MenuFlyoutItem
+        {
+            Text = L10n.Get("VmList_DissolveGroup"),
+            Foreground = deleteBrush,
+            Icon = new FontIcon { Glyph = "\uE74D", Foreground = deleteBrush }
+        };
+        dissolveItem.Click += async (_, _) => await UiEvent.RunAsync(async () =>
+        {
+            await ViewModel.DeleteGroupAsync(grp.Id);
+            SyncListSelectionToViewModel();
+        }, ShowNotice);
+        flyout.Items.Add(dissolveItem);
+
+        flyout.ShowAt(el, e.GetPosition(el));
+    }
+
+    private void OnVmListBlankRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (e.Handled) return;
+        var flyout = new MenuFlyout();
+        var newGroupItem = new MenuFlyoutItem { Text = L10n.Get("VmList_CreateGroupMenu"), Icon = new FontIcon { Glyph = "\uE8F4" } };
+        newGroupItem.Click += async (_, _) => await UiEvent.RunAsync(() => PromptCreateGroupAsync(null, null), ShowNotice);
+        flyout.Items.Add(newGroupItem);
+
+        if (ViewModel.HasGroups)
+        {
+            flyout.Items.Add(new MenuFlyoutSeparator());
+            var expandItem = new MenuFlyoutItem { Text = L10n.Get("Host_Set_Power_ExpandAll"), Icon = new FontIcon { Glyph = "\uE70D" } };
+            expandItem.Click += (_, _) => { ViewModel.ExpandAllGroups(); SyncListSelectionToViewModel(); };
+            var collapseItem = new MenuFlyoutItem { Text = L10n.Get("Host_Set_Power_CollapseAll"), Icon = new FontIcon { Glyph = "\uE76C" } };
+            collapseItem.Click += (_, _) => { ViewModel.CollapseAllGroups(); SyncListSelectionToViewModel(); };
+            flyout.Items.Add(expandItem);
+            flyout.Items.Add(collapseItem);
+        }
+
+        flyout.ShowAt(VmList, e.GetPosition(VmList));
+    }
+
+    private void OnVmItemPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (stopped || activeRenameBox?.Visibility == Visibility.Visible) return;
+        if (!e.GetCurrentPoint(null).Properties.IsLeftButtonPressed) return;
+        if (sender is not FrameworkElement { DataContext: VmItemSidebarEntry entry } fe) return;
+
+        pointerDragCandidate = entry;
+        pointerDragSourceElement = fe;
+        pointerDragStartPoint = e.GetCurrentPoint(VmListPanel).Position;
+        pointerDragging = false;
+        hasValidDropTarget = false;
+        currentDropTargetGroupId = null;
+    }
+
+    private void OnVmListPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (pointerDragCandidate is not { } entry) return;
+        if (!e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
+        {
+            ResetPointerDrag();
+            return;
+        }
+
+        var panelPos = e.GetCurrentPoint(VmListPanel).Position;
+        if (!pointerDragging)
+        {
+            double dx = panelPos.X - pointerDragStartPoint.X;
+            double dy = panelPos.Y - pointerDragStartPoint.Y;
+            if (dx * dx + dy * dy < 36) return;
+
+            pointerDragging = true;
+            VmList.CapturePointer(e.Pointer);
+            if (pointerDragSourceElement != null)
+                pointerDragSourceElement.Opacity = 0.35;
+
+            DragPreviewDot.Fill = (Brush)Application.Current.Resources[entry.Vm.IsRunning ? "SystemFillColorSuccessBrush" : "TextFillColorTertiaryBrush"];
+            DragPreviewName.Text = entry.Vm.Name;
+            DragPreviewPill.Width = Math.Max(140, VmList.ActualWidth - 8);
+            DragPreviewPill.Visibility = Visibility.Visible;
+        }
+
+        Canvas.SetLeft(DragPreviewPill, Math.Clamp(panelPos.X - 28, 4, Math.Max(4, VmListPanel.ActualWidth - DragPreviewPill.Width - 4)));
+        Canvas.SetTop(DragPreviewPill, Math.Clamp(panelPos.Y - 18, 4, Math.Max(4, VmListPanel.ActualHeight - 40)));
+
+        UpdateDropTargetAtPoint(e.GetCurrentPoint(null).Position, entry);
+    }
+
+    private async void OnVmListPointerReleased(object sender, PointerRoutedEventArgs e) => await UiEvent.RunAsync(async () =>
+    {
+        if (pointerDragCandidate is not { } entry) return;
+        bool shouldMove = pointerDragging && hasValidDropTarget;
+        Guid? targetGroupId = currentDropTargetGroupId;
+        ResetPointerDrag(e.Pointer);
+
+        if (shouldMove)
+        {
+            await ViewModel.MoveVmToGroupAsync(entry.Vm.Id, entry.GroupId, targetGroupId);
+            SyncListSelectionToViewModel();
+        }
+    }, ShowNotice);
+
+    private void OnVmListPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        ResetPointerDrag();
+    }
+
+    private void UpdateDropTargetAtPoint(Point rootPoint, VmItemSidebarEntry entry)
+    {
+        ClearHighlightedGroupGrid();
+        DropInsertionLine.Visibility = Visibility.Collapsed;
+        hasValidDropTarget = false;
+        currentDropTargetGroupId = null;
+
+        var hits = VisualTreeHelper.FindElementsInHostCoordinates(rootPoint, VmList);
+        foreach (var hit in hits)
+        {
+            if (hit is FrameworkElement fe)
+            {
+                if (fe.DataContext is VmGroupSidebarEntry grp)
+                {
+                    if (FindGroupRowGrid(fe) is { } g)
+                    {
+                        highlightedGroupGrid = g;
+                        g.Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"];
+                        g.BorderBrush = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+                        g.BorderThickness = new Thickness(1);
+                    }
+                    if (grp.Id != entry.GroupId)
+                    {
+                        hasValidDropTarget = true;
+                        currentDropTargetGroupId = grp.Id;
+                    }
+                    return;
+                }
+
+                if (fe.DataContext is VmItemSidebarEntry targetItem)
+                {
+                    if (targetItem.Vm.Id != entry.Vm.Id && targetItem.GroupId != entry.GroupId)
+                    {
+                        hasValidDropTarget = true;
+                        currentDropTargetGroupId = targetItem.GroupId;
+                        if (targetItem.GroupId == null && VmList.ContainerFromItem(targetItem) is FrameworkElement container)
+                        {
+                            double topY = container.TransformToVisual(VmListPanel).TransformPoint(new Point(0, 0)).Y;
+                            ShowDropInsertionLineAt(topY);
+                        }
+                    }
+                    return;
+                }
+            }
+        }
+
+        if (entry.GroupId != null && ViewModel.SidebarEntries.Count > 0 &&
+            VmList.ContainerFromIndex(ViewModel.SidebarEntries.Count - 1) is FrameworkElement lastContainer)
+        {
+            hasValidDropTarget = true;
+            currentDropTargetGroupId = null;
+            double bottomY = lastContainer.TransformToVisual(VmListPanel).TransformPoint(new Point(0, lastContainer.ActualHeight)).Y;
+            ShowDropInsertionLineAt(bottomY);
+        }
+    }
+
+    private void ShowDropInsertionLineAt(double y)
+    {
+        Canvas.SetLeft(DropInsertionLine, 12);
+        Canvas.SetTop(DropInsertionLine, Math.Clamp(y - 1, 44, Math.Max(44, VmListPanel.ActualHeight - 8)));
+        DropInsertionLine.Width = Math.Max(120, VmList.ActualWidth - 16);
+        DropInsertionLine.Visibility = Visibility.Visible;
+    }
+
+    private static Grid? FindGroupRowGrid(DependencyObject start)
+    {
+        for (DependencyObject? cur = start; cur != null; cur = VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is Grid g && g.ColumnDefinitions.Count == 4 && g.DataContext is VmGroupSidebarEntry)
+                return g;
+        }
+        return null;
+    }
+
+    private void ClearHighlightedGroupGrid()
+    {
+        if (highlightedGroupGrid != null)
+        {
+            highlightedGroupGrid.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            highlightedGroupGrid.BorderBrush = null;
+            highlightedGroupGrid.BorderThickness = new Thickness(0);
+            highlightedGroupGrid = null;
+        }
+    }
+
+    private void ResetPointerDrag(Pointer? pointer = null)
+    {
+        ClearHighlightedGroupGrid();
+        DropInsertionLine.Visibility = Visibility.Collapsed;
+        DragPreviewPill.Visibility = Visibility.Collapsed;
+        if (pointerDragSourceElement != null)
+        {
+            pointerDragSourceElement.Opacity = 1.0;
+            pointerDragSourceElement = null;
+        }
+        if (pointer != null && pointerDragging)
+            VmList.ReleasePointerCapture(pointer);
+        else if (pointerDragging)
+            VmList.ReleasePointerCaptures();
+        pointerDragCandidate = null;
+        pointerDragging = false;
+        hasValidDropTarget = false;
+        currentDropTargetGroupId = null;
+    }
+
+    private async Task PromptCreateGroupAsync(Guid? initialVmId, Guid? sourceGroupId)
+    {
+        var input = new TextBox { PlaceholderText = L10n.Get("VmList_GroupName"), Text = L10n.Format("VmList_DefaultGroup", ViewModel.Groups.Count + 1) };
+        input.SelectAll();
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.Get("VmList_CreateGroup"),
+            Content = input,
+            PrimaryButtonText = L10n.Get("Host_Switches_CreateConfirm"),
+            CloseButtonText = L10n.Get("Common_Cancel"),
+            DefaultButton = ContentDialogButton.Primary
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(input.Text))
+        {
+            await ViewModel.CreateGroupAsync(input.Text, initialVmId, sourceGroupId);
+            SyncListSelectionToViewModel();
+        }
+    }
+
+    private static async Task OpenVmFolderAsync(Guid vmId)
+    {
+        await using var query = new VmQueryService();
+        var res = await query.QueryAsync(new VmQueryRequest((VmQueryField[])[VmIdentityFields.ConfigurationFilePath], (Guid[])[vmId]));
+        var cfgPath = res.HasData ? res.Data!.VirtualMachines.FirstOrDefault()?.Get(VmIdentityFields.ConfigurationFilePath).Value : null;
+        if (string.IsNullOrWhiteSpace(cfgPath))
+            throw new InvalidOperationException(L10n.Get("VmList_NoConfigPath"));
+        if (File.Exists(cfgPath))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{cfgPath}\"") { UseShellExecute = true });
+        else if (Directory.Exists(Path.GetDirectoryName(cfgPath)))
+            Process.Start(new ProcessStartInfo("explorer.exe", Path.GetDirectoryName(cfgPath)!) { UseShellExecute = true });
+    }
+
+    private async Task ShowDeleteVmDialogAsync(VmListItem vm)
+    {
+        var descText = new TextBlock
+        {
+            Text = L10n.Get("VmList_UnregisterOnly"),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 13,
+            Opacity = 0.85
+        };
+        var deleteDisksCheck = new CheckBox
+        {
+            Content = L10n.Get("VmList_DeleteFiles")
+        };
+        var previewPanel = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed };
+        var previewList = new StackPanel { Spacing = 4 };
+        var previewBorder = new Border
+        {
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 8, 10, 8),
+            MaxHeight = 160,
+            Child = new ScrollViewer { Content = previewList }
+        };
+        if (Application.Current.Resources.TryGetValue("VmStrokeBrush", out var stroke) && stroke is Brush sb)
+            previewBorder.BorderBrush = sb;
+        if (Application.Current.Resources.TryGetValue("SubtleFillColorSecondaryBrush", out var bg) && bg is Brush bgb)
+            previewBorder.Background = bgb;
+        previewPanel.Children.Add(previewBorder);
+
+        var body = new StackPanel { Spacing = 12, MinWidth = 380 };
+        body.Children.Add(descText);
+        body.Children.Add(deleteDisksCheck);
+        body.Children.Add(previewPanel);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.Format("VmList_DeleteVmTitle", vm.Name),
+            Content = body,
+            PrimaryButtonText = L10n.Get("VmList_ConfirmDelete"),
+            CloseButtonText = L10n.Get("Common_Cancel"),
+            DefaultButton = ContentDialogButton.Close
+        };
+
+        bool previewLoaded = false;
+        deleteDisksCheck.Checked += async (_, _) =>
+        {
+            descText.Text = L10n.Get("VmList_PurgeDescription");
+            dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmPurge");
+            previewPanel.Visibility = Visibility.Visible;
+            if (previewLoaded) return;
+            previewLoaded = true;
+            previewList.Children.Clear();
+            previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_InspectingFiles"), FontSize = 12, Opacity = 0.7 });
+
+            var preview = await VmDeleteService.PreviewPurgeAsync(vm.Id);
+            previewList.Children.Clear();
+            if (!preview.HasData)
+            {
+                previewList.Children.Add(new TextBlock { Text = CoreMessageResolver.ResolveError(preview), FontSize = 12, TextWrapping = TextWrapping.Wrap });
+                return;
+            }
+            var paths = preview.Data!.DiskFiles.Concat(preview.Data.ConfigFiles).ToArray();
+            if (paths.Length == 0)
+            {
+                previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_NoFiles"), FontSize = 12, Opacity = 0.7 });
+                return;
+            }
+            foreach (var p in paths)
+            {
+                string sizeText = "";
+                try { if (File.Exists(p)) sizeText = FormatBytes(new FileInfo(p).Length); } catch { }
+                var row = new Grid { ColumnSpacing = 8 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var pathTb = new TextBlock { Text = p, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+                ToolTipService.SetToolTip(pathTb, p);
+                var sizeTb = new TextBlock { Text = sizeText, FontSize = 12, Opacity = 0.7 };
+                Grid.SetColumn(pathTb, 0);
+                Grid.SetColumn(sizeTb, 1);
+                row.Children.Add(pathTb);
+                row.Children.Add(sizeTb);
+                previewList.Children.Add(row);
+            }
+        };
+
+        deleteDisksCheck.Unchecked += (_, _) =>
+        {
+            descText.Text = L10n.Get("VmList_UnregisterOnly");
+            dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmDelete");
+            previewPanel.Visibility = Visibility.Collapsed;
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        ListNoticeBanner.Hide();
+        bool purge = deleteDisksCheck.IsChecked == true;
+        var result = purge
+            ? await VmDeleteService.PurgeVmAsync(vm.Name, vm.Id)
+            : await VmDeleteService.DeleteVmAsync(vm.Name, vm.Id);
+        if (result.Success || result.RegistrationState != VmRegistrationState.Registered)
+        {
+            await ViewModel.RefreshCommand.ExecuteAsync(null);
+            SyncRightPaneVisibility();
+        }
+        if (!result.Success)
+        {
+            string main = string.IsNullOrWhiteSpace(result.Error) ? L10n.Get("VmList_DeleteFailed") : result.Error;
+            string message = string.IsNullOrWhiteSpace(result.CleanupError) ? main : $"{main}\n{result.CleanupError}";
+            ShowNotice(message, result.RegistrationState == VmRegistrationState.Unregistered
+                ? InfoBarSeverity.Warning
+                : InfoBarSeverity.Error);
+        }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes >= 1024L * 1024 * 1024) return $"{bytes / 1073741824.0:0.##} GB";
+        if (bytes >= 1024L * 1024) return $"{bytes / 1048576.0:0.#} MB";
+        if (bytes >= 1024L) return $"{bytes / 1024.0:0} KB";
+        return $"{bytes} B";
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
         if (stopped) return;
-        if (loadedOnce)
+        WindowsInstallCoordinator.Changed -= OnInstallChanged;
+        WindowsInstallCoordinator.Changed += OnInstallChanged;
+        if (loadedOnce && ViewModel.HasLoadedOnce && AddVmView.Visibility == Visibility.Visible)
+        {
+            if (AddVmView.InstallationVm is { } installVm && WindowsInstallCoordinator.Current(installVm) is { } current)
+                OpenSession(current);
+            return;
+        }
+        if (loadedOnce && ViewModel.HasLoadedOnce)
         {
             if (ViewModel.Selected is { } vm && ReferenceEquals(vm, Dashboard.SelectedVm))
             {
@@ -90,16 +819,25 @@ public sealed partial class VirtualMachinesPage : Page
                 return;
             }
         }
-        if (loadedOnce) { await Dashboard.SelectAsync(ViewModel.Selected); return; }
-        loadedOnce = true;
+        if (loadedOnce && ViewModel.HasLoadedOnce) { await Dashboard.SelectAsync(ViewModel.Selected); return; }
         await ViewModel.RefreshCommand.ExecuteAsync(null);
-    }, ViewModel.ReportError);
+        if (stopped) return;
+        loadedOnce = ViewModel.HasLoadedOnce;
+        await WindowsInstallCoordinator.RecoverAsync(ViewModel.Items.Select(m => m.Id));
+        if (ViewModel.Selected is { } selected && WindowsInstallCoordinator.Current(selected.Id) is { } recovered &&
+            WindowsInstallCoordinator.Active(recovered.Status)) OpenSession(recovered);
+        SyncListSelectionToViewModel();
+        SyncRightPaneVisibility();
+    }, ShowNotice);
 
     private async void Refresh_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
         args.Handled = true;
+        ListNoticeBanner.Hide();
         if (ViewModel.RefreshCommand.CanExecute(null)) await ViewModel.RefreshCommand.ExecuteAsync(null);
-    }, ViewModel.ReportError);
+    }, ShowNotice);
+
+    internal Task PrepareCloseAsync() => Dashboard.PrepareCloseAsync();
 
     public async Task StopAsync()
     {
@@ -110,6 +848,7 @@ public sealed partial class VirtualMachinesPage : Page
         await (ViewModel.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
         Dashboard.Stop();
     }
+
     internal void SetImmersiveMode(bool immersive)
     {
         VmListPanel.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
@@ -118,4 +857,68 @@ public sealed partial class VirtualMachinesPage : Page
         PageRoot.Margin = immersive ? new Thickness(0) : new Thickness(12);
         ImmersiveRequested?.Invoke(immersive);
     }
+
+#if DEBUG
+    internal async Task EnsureReadyForSnapshotAsync()
+    {
+        if (!loadedOnce)
+        {
+            await Task.Delay(150);
+        }
+        if (ViewModel.RefreshCommand.ExecutionTask is { } task)
+        {
+            try { await task.WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch (TimeoutException) { }
+        }
+    }
+
+    internal async Task OpenWizardForSnapshotAsync(string stage)
+    {
+        await EnsureReadyForSnapshotAsync();
+        Dashboard.Stop();
+        AddVmView.Visibility = Visibility.Visible;
+        SyncRightPaneVisibility();
+        await AddVmView.ApplyDebugSnapshotAsync(stage);
+    }
+
+    internal async Task ShowOverviewForSnapshotAsync()
+    {
+        await EnsureReadyForSnapshotAsync();
+        CloseAddVmView();
+        if (ViewModel.Selected != null)
+        {
+            await Dashboard.SelectAsync(ViewModel.Selected);
+        }
+    }
+
+    internal async Task ShowDashboardPreviewSnapshotAsync()
+    {
+        await ShowOverviewForSnapshotAsync();
+        await Dashboard.ShowPreviewHoverSnapshotAsync();
+    }
+
+    internal async Task ShowPreviewStandbySnapshotAsync()
+    {
+        await ShowOverviewForSnapshotAsync();
+        await Dashboard.ShowPreviewStandbySnapshotAsync();
+    }
+
+    internal async Task ShowMemorySnapshotAsync()
+    {
+        await ShowOverviewForSnapshotAsync();
+        await Dashboard.ShowMemorySnapshotAsync();
+    }
+
+    internal async Task ShowGpuSelectSnapshotAsync()
+    {
+        await ShowOverviewForSnapshotAsync();
+        await Dashboard.ShowGpuSelectSnapshotAsync();
+    }
+
+    internal async Task ShowGpuDeploymentSnapshotAsync(string stage)
+    {
+        await ShowOverviewForSnapshotAsync();
+        await Dashboard.ShowGpuDeploymentSnapshotAsync(stage);
+    }
+#endif
 }

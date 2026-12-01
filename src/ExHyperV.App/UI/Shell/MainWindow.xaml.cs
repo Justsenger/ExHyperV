@@ -19,6 +19,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, FrameworkElement> pages = new();
     private bool closeAfterCleanup;
     private bool cleanupInProgress;
+    private bool pendingCloseAfterPrepare;
     private WindowTrayIcon? tray;
     private bool closed;
     private bool initialSizeApplied;
@@ -30,6 +31,10 @@ public sealed partial class MainWindow : Window
     private Grid? paneToggleGrid;
     private XamlRoot? titleBarRoot;
     private readonly ThemeSettings themeSettings;
+#if DEBUG
+    private bool debugNetworkRoute;
+    private readonly TaskCompletionSource debugLoadedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+#endif
 
     public MainWindow()
     {
@@ -79,7 +84,7 @@ public sealed partial class MainWindow : Window
     {
         if (cleanupInProgress) throw new OperationCanceledException();
         cleanupInProgress = true;
-        Navigation.IsEnabled = false;
+        Root.IsHitTestVisible = false;
         try
         {
             // A pending VM operation can veto disposal. Keep its page reachable in that case.
@@ -99,7 +104,17 @@ public sealed partial class MainWindow : Window
                 }
             }
         }
-        finally { Navigation.IsEnabled = true; cleanupInProgress = false; }
+        finally
+        {
+            Root.IsHitTestVisible = true;
+            cleanupInProgress = false;
+            if (pendingCloseAfterPrepare && !closed && !closeAfterCleanup)
+            {
+                pendingCloseAfterPrepare = false;
+                if (!Root.DispatcherQueue.TryEnqueue(() => _ = UiEvent.RunAsync(CloseAfterCleanupAsync)))
+                    _ = UiEvent.RunAsync(CloseAfterCleanupAsync);
+            }
+        }
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs args)
@@ -125,6 +140,9 @@ public sealed partial class MainWindow : Window
             Root.DispatcherQueue.TryEnqueue(() => Navigation.IsPaneOpen = false);
         }
         UpdateTitleBar();
+#if DEBUG
+        debugLoadedTcs.TrySetResult();
+#endif
     }
 
     private void OnThemeChanged(FrameworkElement sender, object args)
@@ -315,6 +333,9 @@ public sealed partial class MainWindow : Window
 
     private void ShowPage(string route)
     {
+#if DEBUG
+        if (route == "host" && debugNetworkRoute) route = "snapshot-network-host";
+#endif
         if (!pages.TryGetValue(route, out var page))
         {
             page = route switch
@@ -327,6 +348,9 @@ public sealed partial class MainWindow : Window
                         ? (vm.Id, vm.Name) : (Guid.Empty, null)
                 },
                 "host" => CreateHostPage(),
+#if DEBUG
+                "snapshot-network-host" => new HostPage { IsNetworkSnapshotPage = true, IsHitTestVisible = false },
+#endif
                 _ => throw new InvalidOperationException($"Unknown page: {route}")
             };
             pages.Add(route, page);
@@ -335,6 +359,7 @@ public sealed partial class MainWindow : Window
         if (page is HostPage host) host.SetWindowVisible(ContentVisible);
         else if (page is VirtualMachinesPage vms) vms.SetWindowVisible(ContentVisible);
         Diagnostics.AppDiagnostics.Write("Navigation", "PageSelected", $"page={page.GetType().Name}");
+        ShellFrame.Style = page is HostPage ? null : (Style)Root.Resources["ShellPageFrame"];
         PageContent.Content = page;
     }
 
@@ -444,7 +469,11 @@ public sealed partial class MainWindow : Window
     {
         if (closed || closeAfterCleanup) return;
         args.Cancel = true;
-        if (cleanupInProgress) return;
+        if (cleanupInProgress)
+        {
+            pendingCloseAfterPrepare = true;
+            return;
+        }
         if (((App)Application.Current).Appearance.Settings.CloseBehavior == WindowCloseBehavior.Tray)
         {
             TryHideToTray();
@@ -456,13 +485,16 @@ public sealed partial class MainWindow : Window
     private async Task CloseAfterCleanupAsync()
     {
         if (cleanupInProgress) return;
+        pendingCloseAfterPrepare = false;
         var active = pages.Values.OfType<VirtualMachinesPage>().ToArray();
         var hostPages = pages.Values.OfType<HostPage>().ToArray();
         cleanupInProgress = true;
         Root.IsHitTestVisible = false;
-        Navigation.IsEnabled = false;
         try
         {
+            // Give active VM settings a chance to cancel exit before hiding the main window.
+            await Task.WhenAll(active.Select(page => page.PrepareCloseAsync()));
+            AppWindow.Hide();
             await Task.WhenAll(active.Select(page => page.StopAsync()));
             await Task.WhenAll(hostPages.Select(page => page.StopAsync()));
             await ConsoleWindow.CloseAllAsync();
@@ -473,18 +505,124 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException)
         {
             closeAfterCleanup = false;
+            if (!AppWindow.IsVisible) AppWindow.Show();
             Root.IsHitTestVisible = true;
-            Navigation.IsEnabled = true;
             cleanupInProgress = false;
         }
         catch (Exception exception)
         {
             closeAfterCleanup = false;
+            if (!AppWindow.IsVisible) AppWindow.Show();
             Root.IsHitTestVisible = true;
-            Navigation.IsEnabled = true;
             cleanupInProgress = false;
             var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, Title = L10n.Get("Main_CloseFailedTitle"), Content = CoreMessageResolver.ResolveException(exception), CloseButtonText = L10n.Get("Main_CloseFailedButton") };
             await dialog.ShowAsync();
         }
     }
+
+#if DEBUG
+    internal FrameworkElement DebugSnapshotRoot => Root;
+
+    internal Task WaitUntilDebugLoadedAsync() => debugLoadedTcs.Task;
+
+    internal void PrepareDebugSnapshotViewport(int width, int height, ElementTheme? theme)
+    {
+        initialSizeApplied = true;
+        if (theme is { } explicitTheme)
+        {
+            Root.RequestedTheme = explicitTheme;
+            ((App)Application.Current).Appearance.UpdatePalette(explicitTheme, themeSettings.HighContrast);
+        }
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+    }
+
+    internal void ApplyDebugSnapshotViewport(int width, int height, ElementTheme? theme)
+    {
+        if (theme is { } explicitTheme)
+        {
+            Root.RequestedTheme = explicitTheme;
+            ((App)Application.Current).Appearance.UpdatePalette(Root.ActualTheme, themeSettings.HighContrast);
+            SyncNativeTheme();
+            UpdateTitleBar();
+        }
+        double scale = Root.XamlRoot?.RasterizationScale ?? 1.0;
+        int pixelW = Math.Max(320, (int)Math.Round(width * scale));
+        int pixelH = Math.Max(240, (int)Math.Round(height * scale));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(pixelW, pixelH));
+        Navigation.IsPaneOpen = false;
+        Root.Background = new SolidColorBrush(Root.ActualTheme == ElementTheme.Light
+            ? Windows.UI.Color.FromArgb(255, 243, 243, 243)
+            : Windows.UI.Color.FromArgb(255, 32, 32, 32));
+    }
+
+    internal async Task<string?> NavigateDebugSnapshotPageAsync(string target)
+    {
+        debugNetworkRoute = Diagnostics.DebugUiSnapshot.IsNetworkTarget(target);
+        string route = debugNetworkRoute
+            ? "host"
+            : string.Equals(target, "dashboard-preview", StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(target, "vm-standby", StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(target, "vm-memory", StringComparison.OrdinalIgnoreCase) ||
+              target.StartsWith("vm-gpu-", StringComparison.OrdinalIgnoreCase)
+                ? "virtual-machines"
+                : target;
+        Navigation.SelectedItem = route switch
+        {
+            "host" => NavHost,
+            "settings" => NavSettings,
+            _ => NavVirtualMachines
+        };
+        ShowPage(route);
+        if (debugNetworkRoute && PageContent.Content is HostPage host)
+            return await host.ShowNetworkSnapshotAsync(target);
+        if (PageContent.Content is VirtualMachinesPage vms)
+        {
+            if (string.Equals(target, "dashboard-preview", StringComparison.OrdinalIgnoreCase))
+                await vms.ShowDashboardPreviewSnapshotAsync();
+            else if (string.Equals(target, "vm-standby", StringComparison.OrdinalIgnoreCase))
+                await vms.ShowPreviewStandbySnapshotAsync();
+            else if (string.Equals(target, "vm-memory", StringComparison.OrdinalIgnoreCase))
+                await vms.ShowMemorySnapshotAsync();
+            else if (string.Equals(target, "vm-gpu-select", StringComparison.OrdinalIgnoreCase))
+                await vms.ShowGpuSelectSnapshotAsync();
+            else if (target.StartsWith("vm-gpu-", StringComparison.OrdinalIgnoreCase))
+                await vms.ShowGpuDeploymentSnapshotAsync(target);
+            else
+                await vms.ShowOverviewForSnapshotAsync();
+        }
+        else
+        {
+            await Task.Delay(350);
+        }
+        return null;
+    }
+
+    internal async Task OpenWizardForSnapshotAsync(string stage)
+    {
+        Navigation.SelectedItem = NavVirtualMachines;
+        ShowPage("virtual-machines");
+        if (PageContent.Content is VirtualMachinesPage vms)
+        {
+            await vms.OpenWizardForSnapshotAsync(stage);
+        }
+    }
+
+    internal async Task ShutdownFromDebugSnapshotAsync()
+    {
+        try
+        {
+            foreach (var page in pages.Values.OfType<VirtualMachinesPage>().ToArray())
+                await page.StopAsync();
+            foreach (var page in pages.Values.OfType<HostPage>().ToArray())
+                await page.StopAsync();
+        }
+        catch
+        {
+        }
+        closeAfterCleanup = true;
+        closed = true;
+        AppWindow.Closing -= OnClosing;
+        Close();
+    }
+#endif
 }

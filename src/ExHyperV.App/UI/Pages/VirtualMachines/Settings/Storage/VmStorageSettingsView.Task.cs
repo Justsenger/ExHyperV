@@ -125,7 +125,7 @@ public sealed partial class VmStorageSettingsView
         Render();
     }
 
-    private readonly List<(ContentControl Icon, StackPanel ProgressHost, ProgressBar Bar, TextBlock Pct)> taskRows = [];
+    private readonly List<(Border Card, ContentControl Icon, ProgressBar Bar, TextBlock Pct)> taskRows = [];
     private (int Step, bool Finished)? drawnStep;
 
     private void RenderTask(StorageTask state)
@@ -135,7 +135,7 @@ public sealed partial class VmStorageSettingsView
         var list = new StackPanel { Spacing = 8 };
         foreach (var step in state.Steps)
         {
-            var icon = new ContentControl { Width = 22, VerticalContentAlignment = VerticalAlignment.Center };
+            var icon = new ContentControl { Width = 28, Height = 28, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
             var label = new TextBlock
             {
                 Text = step, FontSize = 14.5, FontWeight = FontWeights.SemiBold,
@@ -144,29 +144,43 @@ public sealed partial class VmStorageSettingsView
             };
             var pct = new TextBlock
             {
-                FontSize = 12,
+                FontSize = 12.5,
                 Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed
             };
-            var bar = new ProgressBar { Width = 140, Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
-            var right = new StackPanel
+            var mainRow = new Grid { ColumnSpacing = 14, Margin = new(16, 12, 16, 12) };
+            mainRow.ColumnDefinitions.Add(new() { Width = new(28) });
+            mainRow.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+            mainRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            mainRow.Children.Add(icon);
+            Grid.SetColumn(label, 1);
+            mainRow.Children.Add(label);
+            Grid.SetColumn(pct, 2);
+            mainRow.Children.Add(pct);
+
+            var bar = new ProgressBar
             {
-                Orientation = Orientation.Horizontal, Spacing = 10,
-                VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
-                Children = { pct, bar }
+                Minimum = 0, Maximum = 100, Height = 2.5, Margin = new(0),
+                CornerRadius = new(0), Visibility = Visibility.Collapsed
             };
-            var row = Split(WithLeading(icon, label), right);
-            row.MinHeight = 24;
-            taskRows.Add((icon, right, bar, pct));
-            list.Children.Add(new Border
+            var cardGrid = new Grid();
+            cardGrid.RowDefinitions.Add(new() { Height = GridLength.Auto });
+            cardGrid.RowDefinitions.Add(new() { Height = GridLength.Auto });
+            cardGrid.Children.Add(mainRow);
+            Grid.SetRow(bar, 1);
+            cardGrid.Children.Add(bar);
+
+            var card = new Border
             {
                 Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush"),
                 BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
                 BorderThickness = new(1),
-                CornerRadius = new(8),
-                Padding = new(16, 12, 16, 12),
-                Child = row
-            });
+                CornerRadius = new(6),
+                Child = cardGrid
+            };
+            taskRows.Add((card, icon, bar, pct));
+            list.Children.Add(card);
         }
         page.Children.Add(list);
         UpdateTaskRows(state);
@@ -189,12 +203,25 @@ public sealed partial class VmStorageSettingsView
     {
         if (drawnStep != (state.Step, state.Finished))
         {
+            var defaultBg = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush");
+            var activeBg = ThemeHelper.SubtleHighlightBrush(ActualTheme, 12, 10);
+            var defaultStroke = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush");
+            Microsoft.UI.Xaml.Media.Brush activeStroke = defaultStroke;
+            if (Brush("VmAccentBrush") is Microsoft.UI.Xaml.Media.SolidColorBrush accent)
+                activeStroke = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(90, accent.Color.R, accent.Color.G, accent.Color.B));
+
             for (int i = 0; i < taskRows.Count; i++)
             {
                 bool active = !state.Finished && i == state.Step;
-                taskRows[i].Icon.Content = BuildStepIcon(false, (state.Finished && state.Success) || i < state.Step,
-                    state.Finished && !state.Success && i == state.Step, active);
-                taskRows[i].ProgressHost.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+                bool done = (state.Finished && state.Success) || i < state.Step;
+                bool failed = state.Finished && !state.Success && i == state.Step;
+                bool pending = !active && !done && !failed;
+                taskRows[i].Icon.Content = BuildStepIcon(false, done, failed, active);
+                taskRows[i].Bar.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+                taskRows[i].Pct.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+                taskRows[i].Card.Background = active ? activeBg : defaultBg;
+                taskRows[i].Card.BorderBrush = active ? activeStroke : defaultStroke;
+                taskRows[i].Card.Opacity = pending ? 0.62 : 1.0;
             }
             drawnStep = (state.Step, state.Finished);
         }
