@@ -116,6 +116,7 @@ namespace ExHyperV.Services
                     assignment.Vendor = matchedHostGpu.Vendor;
                     assignment.DriverVersion = matchedHostGpu.DriverVersion;
                     assignment.MemoryBytes = matchedHostGpu.MemoryBytes;
+                    assignment.SharedSystemMemoryBytes = matchedHostGpu.SharedSystemMemoryBytes;
                     assignment.PartitionableGpuPath = matchedHostGpu.PartitionableGpuPath;
                 }
                 else
@@ -995,7 +996,8 @@ namespace ExHyperV.Services
             catch (Exception ex)
             {
                 operationException = ex;
-                return Failure(string.Format(Properties.Resources.Error_Gpu_InjectFailed, ex.Message));
+                CoreDiagnostics.Report("GuestDriverInjectionFailed", TraceEventType.Error, error: ex, vmId: vmId);
+                return Failure(string.Format(Properties.Resources.Error_Gpu_InjectFailed, FormatDeploymentExceptionMessage(ex)));
             }
             finally
             {
@@ -1432,11 +1434,13 @@ namespace ExHyperV.Services
                 }
 
                 bool isReparsePoint = false;
-                bool targetPathExists = File.Exists(hostLinkPath) || Directory.Exists(hostLinkPath);
-                bool targetIsDirectory = Directory.Exists(hostLinkPath);
+                bool targetPathExists = false;
+                bool targetIsDirectory = false;
                 try
                 {
-                    isReparsePoint = File.GetAttributes(hostLinkPath).HasFlag(FileAttributes.ReparsePoint);
+                    FileAttributes targetAttrs = File.GetAttributes(hostLinkPath);
+                    isReparsePoint = targetAttrs.HasFlag(FileAttributes.ReparsePoint);
+                    targetIsDirectory = targetAttrs.HasFlag(FileAttributes.Directory);
                     targetPathExists = true;
                 }
                 catch (FileNotFoundException) { }
@@ -1445,8 +1449,14 @@ namespace ExHyperV.Services
 
                 if (isReparsePoint)
                 {
-                    if (string.Equals(new FileInfo(hostLinkPath).LinkTarget, guestInternalTarget, StringComparison.OrdinalIgnoreCase)) return;
-                    throw new GuestVolumeBoundaryException("目标是未确认的重解析点：" + hostLinkPath);
+                    if (targetIsDirectory)
+                        throw new GuestVolumeBoundaryException($"目标是未确认的目录重解析点：{hostLinkPath}");
+                    string? existingLinkTarget = null;
+                    try { existingLinkTarget = new FileInfo(hostLinkPath).LinkTarget; }
+                    catch { existingLinkTarget = null; }
+                    if (string.Equals(existingLinkTarget, guestInternalTarget, StringComparison.OrdinalIgnoreCase)) return;
+                    if (!IsConfirmedHostDriverLinkTarget(hostLinkPath, existingLinkTarget, assignedDriveLetter))
+                        throw new GuestVolumeBoundaryException($"目标是未确认的重解析点：{hostLinkPath}");
                 }
 
                 if (targetPathExists)
@@ -1481,6 +1491,54 @@ namespace ExHyperV.Services
                 CoreDiagnostics.Report("LinkPromotionFailed", error: ex);
                 _linkWarnings.Value?.Enqueue(warning);
             }
+        }
+
+        private static string FormatDeploymentExceptionMessage(Exception exception)
+        {
+            if (exception is AggregateException aggregate)
+            {
+                var flattened = aggregate.Flatten();
+                if (flattened.InnerExceptions.Count > 0)
+                    return flattened.InnerExceptions[0].Message;
+            }
+            return exception.Message;
+        }
+
+        internal static bool IsConfirmedHostDriverLinkTarget(string hostLinkPath, string? linkTarget, string guestRoot)
+        {
+            if (string.IsNullOrWhiteSpace(linkTarget)) return false;
+
+            string normalized = linkTarget.Trim().Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+            string fullGuestRoot = Path.GetFullPath(guestRoot);
+            string hostDriverStoreRoot = Path.GetFullPath(
+                    Path.Combine(fullGuestRoot, "Windows", "System32", "HostDriverStore"))
+                .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+            string resolved;
+            if (Path.IsPathFullyQualified(normalized))
+            {
+                string? targetRoot = Path.GetPathRoot(normalized);
+                if (string.IsNullOrEmpty(targetRoot)) return false;
+                string relativeToDrive = Path.GetRelativePath(targetRoot, normalized);
+                if (Path.IsPathRooted(relativeToDrive) ||
+                    relativeToDrive.Equals("..", StringComparison.Ordinal) ||
+                    relativeToDrive.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                resolved = Path.GetFullPath(Path.Combine(fullGuestRoot, relativeToDrive));
+            }
+            else if (!Path.IsPathRooted(normalized))
+            {
+                string linkDir = Path.GetDirectoryName(hostLinkPath) ?? fullGuestRoot;
+                resolved = Path.GetFullPath(Path.Combine(linkDir, normalized));
+            }
+            else
+            {
+                return false;
+            }
+
+            return resolved.StartsWith(hostDriverStoreRoot, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string ResolveGuestPromotionTarget(string destinationRoot, string targetName)

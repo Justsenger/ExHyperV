@@ -54,6 +54,20 @@ namespace ExHyperV.Models
         /// <summary>磁盘实际脱机状态，未报告时为空。</summary>
         public bool? IsOffline { get; init; }
 
+        /// <summary>物理磁盘上已挂载文件系统卷的合计已用字节数；脱机或无已挂载文件系统卷时为 null。</summary>
+        /// <fielddoc>
+        /// <meaning>由该磁盘关联的已挂载文件系统卷计算得到的实际已用空间总和，包含虚拟机映像文件占用的宿主容量。</meaning>
+        /// <values kind="format">单位为字节；null 表示磁盘脱机、未格式化、无可读挂载卷或未取得。</values>
+        /// </fielddoc>
+        public ulong? UsedBytes { get; init; }
+
+        /// <summary>该物理磁盘上已挂载分区对应的系统访问路径集合。</summary>
+        /// <fielddoc>
+        /// <meaning>关联到该物理磁盘分区的所有文件系统根路径与挂载点目录（不含卷 GUID 设备路径）。</meaning>
+        /// <values kind="format">如 <c>C:\</c>；按路径长度降序或挂载顺序排列，用于归属映像文件路径。</values>
+        /// </fielddoc>
+        public IReadOnlyList<string> VolumePaths { get; init; } = [];
+
         /// <summary>该磁盘是否可以进入直通前的进一步检查。</summary>
         /// <fielddoc>
         /// <meaning>该磁盘是否可以进入直通前的进一步检查。</meaning>

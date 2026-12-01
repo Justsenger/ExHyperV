@@ -61,5 +61,15 @@ public static class VmGpuFields
     /// </fielddoc>
     public static readonly VmQueryField<ulong> MemoryBytes = new("Gpu.MemoryBytes", "宿主专用显存容量", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "MemoryBytes");
 
-    internal static readonly VmQueryField[] Items = [HostDeviceInstanceId, Name, Manu, Vendor, DriverVersion, MemoryBytes];
+    /// <summary>宿主共享显存上限：关联宿主 GPU 的 DXGI 共享系统显存上限，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>当前 GPU 分区所关联宿主 GPU 的共享系统显存上限；未取得时为 Unavailable。</meaning>
+    /// <source>按宿主 PnP 实例精确关联 DXGI 适配器，读取 SharedSystemMemory。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// <values kind="format">单位为字节；<c>1073741824</c> 表示 1 GiB。</values>
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> SharedSystemMemoryBytes = new("Gpu.SharedSystemMemoryBytes", "宿主共享显存上限", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "SharedSystemMemoryBytes");
+
+    internal static readonly VmQueryField[] Items = [HostDeviceInstanceId, Name, Manu, Vendor, DriverVersion, MemoryBytes, SharedSystemMemoryBytes];
 }

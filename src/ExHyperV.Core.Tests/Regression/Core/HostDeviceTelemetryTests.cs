@@ -1,4 +1,5 @@
 using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
@@ -17,6 +18,104 @@ public sealed class HostDeviceTelemetryTests
     }
 
     [TestMethod]
+    public void EngineParserHandlesMultiWordTypesAndDuplicateSuffixAcrossVendors()
+    {
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseEngineInstance(
+            "pid_3980_luid_0x00000000_0x000191B6_phys_0_eng_0_engtype_3D#8",
+            out int pid1, out var luid1, out int eng1, out string raw1, out var cat1));
+        Assert.AreEqual(3980, pid1);
+        Assert.AreEqual((0u, 0x000191B6u), luid1);
+        Assert.AreEqual(0, eng1);
+        Assert.AreEqual("3D", raw1);
+        Assert.AreEqual(GpuEngineCategory.ThreeD, cat1);
+
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseEngineInstance(
+            "pid_3980_luid_0x00000000_0x000191B6_phys_0_eng_2_engtype_Video Engine 1#2",
+            out _, out _, out int eng2, out string raw2, out var cat2));
+        Assert.AreEqual(2, eng2);
+        Assert.AreEqual("Video Engine 1", raw2);
+        Assert.AreEqual(GpuEngineCategory.Decode, cat2);
+
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseEngineInstance(
+            "pid_400_luid_0x00000000_0x000191B6_phys_0_eng_3_engtype_Video Engine 2",
+            out _, out _, out _, out string raw3, out var cat3));
+        Assert.AreEqual("Video Engine 2", raw3);
+        Assert.AreEqual(GpuEngineCategory.Encode, cat3);
+
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseEngineInstance(
+            "pid_400_luid_0x00000000_0x000191B6_phys_0_eng_1_engtype_VideoProcessing",
+            out _, out _, out _, out string raw4, out var cat4));
+        Assert.AreEqual("VideoProcessing", raw4);
+        Assert.AreEqual(GpuEngineCategory.Decode, cat4);
+
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseEngineInstance(
+            "pid_400_luid_0x00000000_0x000191B6_phys_0_eng_4_engtype_Video Codec 0#1",
+            out _, out _, out _, out string raw5, out var cat5));
+        Assert.AreEqual("Video Codec 0", raw5);
+        Assert.AreEqual(GpuEngineCategory.Decode, cat5);
+
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseEngineInstance(
+            "pid_400_luid_0x00000000_0x000191B6_phys_0_eng_5_engtype_Compute",
+            out _, out _, out _, out string raw6, out var cat6));
+        Assert.AreEqual("Compute", raw6);
+        Assert.AreEqual(GpuEngineCategory.Unknown, cat6);
+    }
+
+    [TestMethod]
+    public void ProcessMemorySnapshotsAggregateHandlesPerVmAndIgnoreAmbiguousOrForeignPids()
+    {
+        var vmA = Guid.NewGuid();
+        var vmB = Guid.NewGuid();
+        var processMap = new Dictionary<Guid, int[]>
+        {
+            [vmA] = [3980, 9999],
+            [vmB] = [4012, 9999]
+        };
+
+        var fakeCategory = new Dictionary<string, IReadOnlyDictionary<string, long>>
+        {
+            ["Dedicated Usage"] = new Dictionary<string, long>
+            {
+                ["pid_3980_luid_0x0_0x1_phys_0#0"] = 100,
+                ["pid_3980_luid_0x0_0x1_phys_0#1"] = 200,
+                ["pid_4012_luid_0x0_0x1_phys_0"] = 512,
+                ["pid_9999_luid_0x0_0x1_phys_0"] = 99999,
+                ["pid_1234_luid_0x0_0x1_phys_0"] = 88888
+            },
+            ["Shared Usage"] = new Dictionary<string, long>
+            {
+                ["pid_3980_luid_0x0_0x1_phys_0#0"] = 1000,
+                ["pid_3980_luid_0x0_0x1_phys_0#1"] = 2500
+            },
+            ["Local Usage"] = new Dictionary<string, long>
+            {
+                ["pid_3980_luid_0x0_0x1_phys_0#0"] = 4096
+            },
+            ["Total Committed"] = new Dictionary<string, long>
+            {
+                ["pid_3980_luid_0x0_0x1_phys_0#0"] = 8192,
+                ["pid_3980_luid_0x0_0x1_phys_0#1"] = 1024
+            }
+        };
+
+        var snapshots = GpuPerformanceCounterParser.ReadVmGpuMemorySnapshots(
+            processMap,
+            category => category == "GPU Process Memory",
+            () => fakeCategory);
+
+        Assert.AreEqual(2, snapshots.Count);
+        Assert.AreEqual(300UL, snapshots[vmA].DedicatedBytes);
+        Assert.AreEqual(3500UL, snapshots[vmA].SharedBytes);
+        Assert.AreEqual(4096UL, snapshots[vmA].LocalBytes);
+        Assert.AreEqual(9216UL, snapshots[vmA].CommittedBytes);
+        Assert.AreEqual(2, snapshots[vmA].HandleCount);
+
+        Assert.AreEqual(512UL, snapshots[vmB].DedicatedBytes);
+        Assert.AreEqual(0UL, snapshots[vmB].SharedBytes);
+        Assert.AreEqual(1, snapshots[vmB].HandleCount);
+    }
+
+    [TestMethod]
     public void GpuLoadsStayWithTheirDeviceAndDistinguishIdleFromMissing()
     {
         var readings = HostDeviceTelemetryService.GroupGpuReadings([
@@ -29,5 +128,59 @@ public sealed class HostDeviceTelemetryTests
         Assert.IsNull(readings["gpu-b"].PctEnc);
         Assert.AreEqual(0d, readings["gpu-b"].Pct3D);
         Assert.IsFalse(readings.ContainsKey("warming"));
+    }
+
+    [TestMethod]
+    public void MemorySpecSummarizesCommonGenerationAndRunningSpeedAcrossModules()
+    {
+        Assert.AreEqual("LPDDR5 8448 MT/s",
+            HostSystemInfoService.FormatMemoryDisplaySpec([(35u, 35u, 8448u, 8448u)]));
+        Assert.AreEqual("DDR5 5600 MT/s (2 根)",
+            HostSystemInfoService.FormatMemoryDisplaySpec([(34u, 0u, 5600u, 5600u), (34u, 0u, 5600u, 5600u)]));
+        Assert.AreEqual("DDR5 4800 MT/s (4 根)",
+            HostSystemInfoService.FormatMemoryDisplaySpec([
+                (34u, 0u, 4800u, 6000u), (34u, 0u, 4800u, 5600u),
+                (34u, 0u, 4800u, 6000u), (34u, 0u, 4800u, 5600u)
+            ]));
+        Assert.AreEqual("DDR3 1600 MT/s (2 根)",
+            HostSystemInfoService.FormatMemoryDisplaySpec([(0u, 24u, 0u, 1600u), (0u, 24u, null, 1600u)]));
+        Assert.AreEqual(string.Empty,
+            HostSystemInfoService.FormatMemoryDisplaySpec([(2u, 2u, 0u, 0u)]));
+        Assert.AreEqual("2 根内存",
+            HostSystemInfoService.FormatMemoryDisplaySpec([(0u, 0u, 0u, 0u), (0u, 0u, 0u, 0u)]));
+        Assert.AreEqual(string.Empty, HostSystemInfoService.FormatMemoryDisplaySpec([]));
+    }
+
+    [TestMethod]
+    public void DxgiAdapterMemoryMergesSharedAndPreservesNullOnConflict()
+    {
+        var merged = DxgiGpuMemory.MergeAdapterReadings([
+            ("gpu-uma", 128UL * 1024 * 1024, 8192UL * 1024 * 1024),
+            ("gpu-uma", 128UL * 1024 * 1024, 8192UL * 1024 * 1024),
+            ("gpu-conflict", 128UL, 1000UL),
+            ("gpu-conflict", 256UL, 1000UL)
+        ]);
+        Assert.AreEqual(128UL * 1024 * 1024, merged["gpu-uma"].DedicatedVideoMemory);
+        Assert.AreEqual(8192UL * 1024 * 1024, merged["gpu-uma"].SharedSystemMemory);
+        Assert.IsNull(merged["gpu-conflict"].DedicatedVideoMemory);
+        Assert.AreEqual(1000UL, merged["gpu-conflict"].SharedSystemMemory);
+    }
+
+    [TestMethod]
+    public void GroupGpuReadingsEmitsAdapterMemoryEvenWhenEnginesAreIdle()
+    {
+        var mem = new Dictionary<string, HostGpuMemoryReading>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["gpu-a"] = new(1024UL, 4096UL, 512UL, 8192UL),
+            ["gpu-idle"] = new(0UL, 2048UL, 256UL, 4096UL)
+        };
+        var readings = HostDeviceTelemetryService.GroupGpuReadings(
+            [("gpu-a", 0, 0, 22d)], mem);
+
+        Assert.AreEqual(22d, readings["gpu-a"].Pct3D);
+        Assert.AreEqual(4096UL, readings["gpu-a"].SharedMemoryUsedBytes);
+        Assert.IsNull(readings["gpu-idle"].Pct3D);
+        Assert.AreEqual(2048UL, readings["gpu-idle"].SharedMemoryUsedBytes);
+        Assert.AreEqual(256UL, readings["gpu-idle"].LocalMemoryUsedBytes);
     }
 }

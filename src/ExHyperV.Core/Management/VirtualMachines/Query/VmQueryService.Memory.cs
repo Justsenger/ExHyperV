@@ -67,6 +67,9 @@ public partial class VmQueryService
             Convert.ToUInt16(obj["EnabledState"] ?? (ushort)0), obj["MemoryUsage"], obj["MemoryAvailable"],
             Convert.ToUInt64(obj["UpTime"] ?? 0), obj["AvailableMemoryBuffer"]), WmiScope.HyperV);
 
+    internal sealed record BalancerMemoryCounterRow(string? Name, object? Pressure, object? Visible,
+        object? GuestAvailable, object? Physical, object? SmartPaging);
+
     internal static async Task ReadBalancerMemoryCountersAsync(Dictionary<Guid, VmDynamicMemoryData> result,
         IReadOnlyList<MemoryRuntimeSummary> before, IReadOnlyList<MemoryRuntimeSummary> targets,
         Func<Guid, bool?> dynamicLookup)
@@ -76,34 +79,42 @@ public partial class VmQueryService
         // https://learn.microsoft.com/azure/migrate/discovered-metadata
         var counters = await WmiApi.QueryAsync(
             "SELECT Name, CurrentPressure, GuestVisiblePhysicalMemory, GuestAvailableMemory, PhysicalMemory, SmartPagingWorkingSetSize FROM Win32_PerfFormattedData_BalancerStats_HyperVDynamicMemoryVM",
-            obj => (Name: obj["Name"]?.ToString(), Pressure: obj["CurrentPressure"],
-                Visible: obj["GuestVisiblePhysicalMemory"], GuestAvailable: obj["GuestAvailableMemory"],
-                Physical: obj["PhysicalMemory"], SmartPaging: obj["SmartPagingWorkingSetSize"]), WmiScope.CimV2).ConfigureAwait(false);
+            obj => new BalancerMemoryCounterRow(obj["Name"]?.ToString(), obj["CurrentPressure"],
+                obj["GuestVisiblePhysicalMemory"], obj["GuestAvailableMemory"],
+                obj["PhysicalMemory"], obj["SmartPagingWorkingSetSize"]), WmiScope.CimV2).ConfigureAwait(false);
         // These counter instances have display names, not IDs. Recheck their owners after reading;
         // never select the first duplicate or interpret a generated '#n' suffix as a VM identity.
         var after = counters.Success ? await QueryMemorySummaryAsync().ConfigureAwait(false) : null;
-        var afterRows = after?.Data ?? [];
-        var observed = DateTimeOffset.UtcNow;
+        ApplyBalancerMemoryCounters(result, before, after?.Data ?? [], targets, counters,
+            after?.Success == true, dynamicLookup, DateTimeOffset.UtcNow);
+    }
+
+    internal static void ApplyBalancerMemoryCounters(Dictionary<Guid, VmDynamicMemoryData> result,
+        IReadOnlyList<MemoryRuntimeSummary> before, IReadOnlyList<MemoryRuntimeSummary> afterRows,
+        IReadOnlyList<MemoryRuntimeSummary> targets, ApiResponse<List<BalancerMemoryCounterRow>> counters,
+        bool afterSuccess, Func<Guid, bool?> dynamicLookup, DateTimeOffset observed)
+    {
         foreach (var row in targets)
         {
             var id = Guid.Parse(row.Id!);
             var data = result[id];
             bool? dynamicEnabled = dynamicLookup(id);
+            string counterName = PerfCounterInstanceName.Normalize(row.Name);
             PerformanceSampleInfo failure;
-            if (!counters.Success || after?.Success != true)
+            if (!counters.Success || !afterSuccess)
                 failure = new(!counters.Success && (counters.ErrorKind == ApiErrorKind.Unsupported
                     || counters.Code == (int)ManagementStatus.InvalidClass) ? PerformanceSampleState.Unsupported : PerformanceSampleState.Failed,
-                    observed, !counters.Success ? counters.Error : after?.Error);
-            else if (string.IsNullOrEmpty(row.Name) || row.Name.Contains('#')
-                || before.Count(item => string.Equals(item.Name, row.Name, StringComparison.OrdinalIgnoreCase)) != 1
-                || afterRows.Count(item => string.Equals(item.Name, row.Name, StringComparison.OrdinalIgnoreCase)) != 1
+                    observed, !counters.Success ? counters.Error : "读取内存平衡器后的虚拟机状态摘要失败。");
+            else if (string.IsNullOrEmpty(counterName)
+                || before.Count(item => string.Equals(PerfCounterInstanceName.Normalize(item.Name), counterName, StringComparison.OrdinalIgnoreCase)) != 1
+                || afterRows.Count(item => string.Equals(PerfCounterInstanceName.Normalize(item.Name), counterName, StringComparison.OrdinalIgnoreCase)) != 1
                 || afterRows.Count(item => string.Equals(item.Id, row.Id, StringComparison.OrdinalIgnoreCase)) != 1
-                || (counters.Data ?? []).Any(item => item.Name?.StartsWith(row.Name + "#", StringComparison.OrdinalIgnoreCase) == true))
+                || (counters.Data ?? []).Any(item => PerfCounterInstanceName.HasDuplicateSuffix(item.Name, counterName)))
                 failure = new(PerformanceSampleState.Ambiguous, observed, "内存计数器名称无法唯一对应虚拟机 GUID。");
             else
             {
                 var owner = afterRows.Single(item => string.Equals(item.Id, row.Id, StringComparison.OrdinalIgnoreCase));
-                var matches = (counters.Data ?? []).Where(item => string.Equals(item.Name, row.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+                var matches = (counters.Data ?? []).Where(item => string.Equals(item.Name, counterName, StringComparison.OrdinalIgnoreCase)).ToArray();
                 if (!string.Equals(owner.Name, row.Name, StringComparison.OrdinalIgnoreCase)
                     || !VmMapper.IsActiveState(owner.State) || row.Uptime == 0 || owner.Uptime < row.Uptime
                     || !Equals(owner.Assigned, row.Assigned))

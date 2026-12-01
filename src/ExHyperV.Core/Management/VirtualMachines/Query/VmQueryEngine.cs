@@ -114,6 +114,8 @@ internal sealed partial class VmQueryEngine(VmQueryService owner, VmQueryRequest
                     Need("Summary", "EnabledState", "ElementName"); Need("NetworkPerf", "BytesSentPersec", "BytesReceivedPersec"); break;
                 case "GpuPerformance":
                     Need("Summary", "EnabledState", "ElementName"); Need("GpuRaw", "HostResource"); break;
+                case "GpuAdapterPerformance":
+                    Need("Summary", "EnabledState", "ElementName"); Need("GpuRaw", "HostResource"); break;
                 case "DiskPerformance":
                     Need("Summary", "EnabledState", "ElementName"); break;
                 case "Gpu": Need("GpuRaw", "HostResource"); break;

@@ -1,0 +1,129 @@
+using ExHyperV.Models;
+using ExHyperV.Services;
+using ExHyperV.Tools;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ExHyperV.Core.Tests;
+
+[TestClass]
+[TestCategory("Regression")]
+public sealed class VmGpuTelemetryTests
+{
+    [TestMethod]
+    public async Task GpuPerformanceSurvivesDynamicSiblingChurnAndParsesVendorEngineNames()
+    {
+        var vm = new VmInstance { Id = Guid.NewGuid(), StateCode = 2, GpuName = "Fixture GPU-PV" };
+        string[] currentInstances =
+        [
+            "pid_17_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+            "pid_17_luid_0x0_0x1_phys_0_eng_2_engtype_Video Engine 1#2",
+            "pid_17_luid_0x0_0x1_phys_0_eng_3_engtype_Video Engine 2",
+            "pid_17_luid_0x0_0x1_phys_0_eng_4_engtype_VideoProcessing"
+        ];
+        bool failVideoProcessing = false;
+        bool failAll = false;
+        var created = new List<StubCounter>();
+
+        await using var query = new VmQueryService(
+            category => category == "GPU Engine",
+            _ => currentInstances,
+            (_, _, instance) =>
+            {
+                var c = new StubCounter(instance, () =>
+                {
+                    if (failAll) throw new InvalidOperationException("all closed");
+                    if (failVideoProcessing && instance.Contains("VideoProcessing", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("transient close");
+                    return instance switch
+                    {
+                        var s when s.EndsWith("engtype_3D", StringComparison.OrdinalIgnoreCase) => 18f,
+                        var s when s.Contains("Video Engine 1#2", StringComparison.OrdinalIgnoreCase) => 12f,
+                        var s when s.EndsWith("Video Engine 2", StringComparison.OrdinalIgnoreCase) => 7f,
+                        var s when s.EndsWith("VideoProcessing", StringComparison.OrdinalIgnoreCase) => 5f,
+                        _ => 9f
+                    };
+                });
+                created.Add(c);
+                return c;
+            },
+            () => Task.FromResult(ApiResponse<List<VmQueryService.GpuProcessInfo>>.Ok(
+                [new(17, 1, "vmwp.exe", vm.Id.ToString(), "20200101000000.000000+000")])));
+
+        // 1) Cold tick establishes baselines -> WarmingUp
+        var cold = await query.GetGpuPerformanceAsync([vm]);
+        Assert.AreEqual(PerformanceSampleState.WarmingUp, cold[vm.Id].Sample?.State);
+        Assert.IsTrue(cold[vm.Id].HasGpuEngineInstance);
+
+        // 2) Steady tick aggregates 3D, Decode (Video Engine 1#2 + VideoProcessing), and Encode (Video Engine 2)
+        var steady = await query.GetGpuPerformanceAsync([vm]);
+        Assert.AreEqual(PerformanceSampleState.Valid, steady[vm.Id].Sample?.State);
+        Assert.AreEqual(18d, steady[vm.Id].Gpu3d, 0.001);
+        Assert.AreEqual(17d, steady[vm.Id].GpuDecode, 0.001);
+        Assert.AreEqual(7d, steady[vm.Id].GpuEncode, 0.001);
+
+        // 3) Churn tick: Video Engine 1#2 disappears, new 3D#8 spawns (warming), and VideoProcessing throws on read.
+        // Surviving warm counters (3D + Video Engine 2) must still produce a Valid sample.
+        failVideoProcessing = true;
+        currentInstances =
+        [
+            "pid_17_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+            "pid_17_luid_0x0_0x1_phys_0_eng_0_engtype_3D#8",
+            "pid_17_luid_0x0_0x1_phys_0_eng_3_engtype_Video Engine 2",
+            "pid_17_luid_0x0_0x1_phys_0_eng_4_engtype_VideoProcessing"
+        ];
+        var churned = await query.GetGpuPerformanceAsync([vm]);
+        Assert.AreEqual(PerformanceSampleState.Valid, churned[vm.Id].Sample?.State);
+        Assert.AreEqual(18d, churned[vm.Id].Gpu3d, 0.001);
+        Assert.AreEqual(7d, churned[vm.Id].GpuEncode, 0.001);
+
+        // 4) Zero valid reads with exception -> Failed
+        failAll = true;
+        var failed = await query.GetGpuPerformanceAsync([vm]);
+        Assert.AreEqual(PerformanceSampleState.Failed, failed[vm.Id].Sample?.State);
+    }
+
+    [TestMethod]
+    public async Task GpuPerformanceSplitsEngineLoadsPerAdapterViaLuid()
+    {
+        var vm = new VmInstance { Id = Guid.NewGuid(), StateCode = 2, GpuName = "Dual GPU-PV" };
+        string[] instances =
+        [
+            "pid_77_luid_0x0_0x10_phys_0_eng_0_engtype_3D",
+            "pid_77_luid_0x0_0x20_phys_0_eng_0_engtype_3D",
+            "pid_77_luid_0x0_0x20_phys_0_eng_2_engtype_VideoDecode"
+        ];
+        await using var query = new VmQueryService(
+            category => category == "GPU Engine",
+            _ => instances,
+            (_, _, instance) => new StubCounter(instance, () => instance switch
+            {
+                var s when s.Contains("0x10", StringComparison.OrdinalIgnoreCase) => 30f,
+                var s when s.Contains("0x20", StringComparison.OrdinalIgnoreCase) && s.EndsWith("3D", StringComparison.OrdinalIgnoreCase) => 12f,
+                _ => 45f
+            }),
+            () => Task.FromResult(ApiResponse<List<VmQueryService.GpuProcessInfo>>.Ok(
+                [new(77, 1, "vmwp.exe", vm.Id.ToString(), "20200101000000.000000+000")])),
+            (_, low) => low switch
+            {
+                0x10u => @"PCI\VEN_10DE&DEV_2684\0",
+                0x20u => @"ACPI\VEN_QCOM&DEV_0C36\0",
+                _ => null
+            });
+
+        _ = await query.SampleProjectionGpuAsync([vm], includeMemory: false, includePerAdapter: true);
+        var steady = await query.SampleProjectionGpuAsync([vm], includeMemory: false, includePerAdapter: true);
+        var byDev = steady[vm.Id].ByDeviceId!;
+        Assert.AreEqual(42d, steady[vm.Id].Gpu3d, 0.001);
+        Assert.AreEqual(45d, steady[vm.Id].GpuDecode, 0.001);
+        Assert.AreEqual(30d, byDev[@"PCI\VEN_10DE&DEV_2684\0"].Gpu3d, 0.001);
+        Assert.AreEqual(12d, byDev[@"ACPI\VEN_QCOM&DEV_0C36\0"].Gpu3d, 0.001);
+        Assert.AreEqual(45d, byDev[@"ACPI\VEN_QCOM&DEV_0C36\0"].GpuDecode, 0.001);
+    }
+
+    private sealed class StubCounter(string instanceName, Func<float> reader) : VmQueryService.IUsageCounter
+    {
+        public string InstanceName { get; } = instanceName;
+        public float NextValue() => reader();
+        public void Dispose() { }
+    }
+}

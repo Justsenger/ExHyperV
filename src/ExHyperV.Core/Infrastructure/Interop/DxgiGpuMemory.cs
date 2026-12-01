@@ -3,12 +3,22 @@ using System.Runtime.InteropServices;
 
 namespace ExHyperV.Tools;
 
-/// <summary>读取 DXGI DedicatedVideoMemory；D3DKMT 仅用于把适配器 LUID 精确关联到 PnP 实例。</summary>
+internal sealed record DxgiAdapterMemoryInfo(ulong? DedicatedVideoMemory, ulong? SharedSystemMemory);
+
+/// <summary>读取 DXGI DedicatedVideoMemory 与 SharedSystemMemory；D3DKMT 仅用于把适配器 LUID 精确关联到 PnP 实例。</summary>
 internal static class DxgiGpuMemory
 {
-    internal static unsafe IReadOnlyDictionary<string, ulong?> ReadAll()
+    internal static IReadOnlyDictionary<string, ulong?> ReadAll()
     {
-        var readings = new List<(string InstanceId, ulong Bytes)>();
+        var result = new Dictionary<string, ulong?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in ReadAdapterMemoryInfo())
+            result[pair.Key] = pair.Value.DedicatedVideoMemory;
+        return result;
+    }
+
+    internal static unsafe IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> ReadAdapterMemoryInfo()
+    {
+        var readings = new List<(string InstanceId, ulong Dedicated, ulong Shared)>();
         nint factory = 0;
         try
         {
@@ -22,7 +32,7 @@ internal static class DxgiGpuMemory
                 try
                 {
                     int result = enumerate(factory, index, &adapter);
-                    if (result == unchecked((int)0x887A0002)) return MergeReadings(readings); // DXGI_ERROR_NOT_FOUND
+                    if (result == unchecked((int)0x887A0002)) return MergeAdapterReadings(readings); // DXGI_ERROR_NOT_FOUND
                     Marshal.ThrowExceptionForHR(result);
                     if (adapter == 0) throw new InvalidDataException("DXGI 未返回有效适配器。");
                     var getDescription = (delegate* unmanaged[Stdcall]<nint, AdapterDescription*, int>)(*(nint**)adapter)[10];
@@ -36,7 +46,7 @@ internal static class DxgiGpuMemory
                     if ((description.Flags & 3) != 0) continue; // REMOTE / SOFTWARE，不冒充物理显卡
                     string? instanceId = ReadInstanceId(description.AdapterLuid);
                     if (instanceId != null)
-                        readings.Add((instanceId, (ulong)description.DedicatedVideoMemory));
+                        readings.Add((instanceId, (ulong)description.DedicatedVideoMemory, (ulong)description.SharedSystemMemory));
                 }
                 finally { Release(adapter); }
             }
@@ -46,9 +56,30 @@ internal static class DxgiGpuMemory
         {
             CoreDiagnostics.Report("GpuMemoryQueryFailed", error: error);
             // 枚举未完成时不发布可能漏掉冲突项的部分结果；不回退注册表或按名称猜测。
-            return new Dictionary<string, ulong?>(StringComparer.OrdinalIgnoreCase);
+            return new Dictionary<string, DxgiAdapterMemoryInfo>(StringComparer.OrdinalIgnoreCase);
         }
         finally { Release(factory); }
+    }
+
+    internal static IReadOnlyDictionary<string, DxgiAdapterMemoryInfo> MergeAdapterReadings(
+        IEnumerable<(string InstanceId, ulong Dedicated, ulong Shared)> readings)
+    {
+        var result = new Dictionary<string, DxgiAdapterMemoryInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, dedicated, shared) in readings)
+        {
+            if (string.IsNullOrWhiteSpace(id)) continue;
+            if (result.TryGetValue(id, out var prev))
+            {
+                result[id] = new(
+                    prev.DedicatedVideoMemory == dedicated ? prev.DedicatedVideoMemory : null,
+                    prev.SharedSystemMemory == shared ? prev.SharedSystemMemory : null);
+            }
+            else
+            {
+                result[id] = new(dedicated, shared);
+            }
+        }
+        return result;
     }
 
     internal static IReadOnlyDictionary<string, ulong?> MergeReadings(IEnumerable<(string InstanceId, ulong Bytes)> readings)

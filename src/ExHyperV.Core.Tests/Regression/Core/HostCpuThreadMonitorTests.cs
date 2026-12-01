@@ -248,10 +248,10 @@ public sealed class HostCpuThreadMonitorTests
     [TestCategory("OperationQuery")]
     public void MultiGroupTopology_SupportsMoreThan64LogicalProcessorsAcrossGroups()
     {
-        // 72 LPs: 48 in Group 0, 24 in Group 1
+        // 72 LPs: 48 in Group 0 (Socket 0, NUMA 0), 24 in Group 1 (Socket 1, NUMA 1)
         var topology = new List<LogicalProcessorTopologyItem>(72);
-        for (int i = 0; i < 48; i++) topology.Add(new(i, 0, i, CpuCoreType.Performance));
-        for (int i = 0; i < 24; i++) topology.Add(new(48 + i, 1, i, CpuCoreType.Efficient));
+        for (int i = 0; i < 48; i++) topology.Add(new(i, 0, i, CpuCoreType.Performance, SocketIndex: 0, NumaNode: 0));
+        for (int i = 0; i < 24; i++) topology.Add(new(48 + i, 1, i, CpuCoreType.Efficient, SocketIndex: 1, NumaNode: 1));
 
         var vmId = Guid.NewGuid();
         var vms = new[] { new VmProcessDescriptor(vmId, "big-vm", true, 5000, null, null) };
@@ -276,6 +276,8 @@ public sealed class HostCpuThreadMonitorTests
         Assert.AreEqual(1, last.ProcessorGroup);
         Assert.AreEqual(23, last.GroupProcessorIndex);
         Assert.AreEqual(CpuCoreType.Efficient, last.CoreType);
+        Assert.AreEqual(1, last.SocketIndex);
+        Assert.AreEqual(1, last.NumaNode);
         Assert.AreEqual(75f, last.TotalUsagePercent, 0.05f);
         Assert.AreEqual(75f, last.Consumers.Single(c => c.VmId == vmId).UsagePercent, 0.05f);
     }

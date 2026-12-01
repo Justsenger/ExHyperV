@@ -83,6 +83,8 @@ namespace ExHyperV.Services
                 return ApiResponse<List<HostDiskInfo>>.Fail(
                     diskResp.Error, diskResp.Code, diskResp.ErrorSource, diskResp.Exception, diskResp.ErrorKind);
 
+            var volumeUsageByDisk = await ReadDiskVolumeUsageAsync();
+
             var result = diskResp.Data!
                 .Where(d => d.number >= 0)
                 .OrderBy(d => d.number)
@@ -106,6 +108,14 @@ namespace ExHyperV.Services
                             : Properties.Resources.Storage_DiskStatus_Available;
                     }
 
+                    ulong? usedBytes = null;
+                    IReadOnlyList<string> volumePaths = [];
+                    if (d.isOffline != true && volumeUsageByDisk.TryGetValue(d.number, out var volStats))
+                    {
+                        usedBytes = volStats.UsedBytes;
+                        volumePaths = volStats.Paths;
+                    }
+
                     return new HostDiskInfo
                     {
                         Number = d.number,
@@ -116,12 +126,98 @@ namespace ExHyperV.Services
                         SerialNumber = d.serialNumber,
                         Status = status,
                         IsOffline = d.isOffline,
+                        UsedBytes = usedBytes,
+                        VolumePaths = volumePaths,
                         CanPassthrough = can
                     };
                 })
                 .ToList();
 
             return ApiResponse<List<HostDiskInfo>>.Ok(result);
+        }
+
+        private static async Task<Dictionary<int, (ulong? UsedBytes, IReadOnlyList<string> Paths)>> ReadDiskVolumeUsageAsync()
+        {
+            var result = new Dictionary<int, (ulong? UsedBytes, IReadOnlyList<string> Paths)>();
+            try
+            {
+                var partTask = WmiApi.QueryCimAsync(
+                    "SELECT DiskNumber, AccessPaths FROM MSFT_Partition",
+                    obj => (
+                        DiskNumber: Convert.ToInt32(obj["DiskNumber"] ?? -1),
+                        AccessPaths: obj["AccessPaths"] as string[] ?? []),
+                    WmiScope.Storage);
+                var volTask = WmiApi.QueryCimAsync(
+                    "SELECT Path, DriveLetter, Size, SizeRemaining FROM MSFT_Volume",
+                    obj => (
+                        Path: obj["Path"]?.ToString() ?? string.Empty,
+                        DriveLetter: obj["DriveLetter"]?.ToString() ?? string.Empty,
+                        Size: obj["Size"] == null ? (ulong?)null : Convert.ToUInt64(obj["Size"]),
+                        SizeRemaining: obj["SizeRemaining"] == null ? (ulong?)null : Convert.ToUInt64(obj["SizeRemaining"])),
+                    WmiScope.Storage);
+                await Task.WhenAll(partTask, volTask);
+                var partResp = await partTask;
+                var volResp = await volTask;
+                if (!partResp.Success || partResp.Data == null || !volResp.Success || volResp.Data == null)
+                    return result;
+
+                static string NormalizeVolGuid(string raw) => raw.Trim().TrimEnd('\\');
+                var volumesByGuid = new Dictionary<string, (ulong Size, ulong Remaining, string? DriveRoot)>(StringComparer.OrdinalIgnoreCase);
+                foreach (var v in volResp.Data)
+                {
+                    if (string.IsNullOrWhiteSpace(v.Path) || v.Size is not ulong total || v.SizeRemaining is not ulong remain)
+                        continue;
+                    string? driveRoot = !string.IsNullOrWhiteSpace(v.DriveLetter) && char.IsAsciiLetter(v.DriveLetter[0])
+                        ? $"{char.ToUpperInvariant(v.DriveLetter[0])}:\\"
+                        : null;
+                    volumesByGuid[NormalizeVolGuid(v.Path)] = (total, Math.Min(total, remain), driveRoot);
+                }
+
+                var byDisk = new Dictionary<int, (HashSet<string> SeenGuids, HashSet<string> Paths, ulong Used)>();
+                foreach (var p in partResp.Data)
+                {
+                    if (p.DiskNumber < 0 || p.AccessPaths.Length == 0) continue;
+                    if (!byDisk.TryGetValue(p.DiskNumber, out var entry))
+                        byDisk[p.DiskNumber] = entry = (new HashSet<string>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(StringComparer.OrdinalIgnoreCase), 0UL);
+
+                    foreach (string rawPath in p.AccessPaths)
+                    {
+                        if (string.IsNullOrWhiteSpace(rawPath)) continue;
+                        string trimmed = rawPath.Trim();
+                        if (trimmed.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string key = NormalizeVolGuid(trimmed);
+                            if (volumesByGuid.TryGetValue(key, out var vol) && entry.SeenGuids.Add(key))
+                            {
+                                entry.Used += vol.Size - vol.Remaining;
+                                if (!string.IsNullOrEmpty(vol.DriveRoot))
+                                    entry.Paths.Add(vol.DriveRoot);
+                            }
+                        }
+                        else
+                        {
+                            string cleanRoot = trimmed.EndsWith('\\') ? trimmed : trimmed + "\\";
+                            entry.Paths.Add(cleanRoot);
+                        }
+                    }
+                    byDisk[p.DiskNumber] = entry;
+                }
+
+                foreach (var pair in byDisk)
+                {
+                    ulong? used = pair.Value.SeenGuids.Count > 0 ? pair.Value.Used : null;
+                    var orderedPaths = pair.Value.Paths
+                        .OrderByDescending(path => path.Length)
+                        .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    result[pair.Key] = (used, Array.AsReadOnly(orderedPaths));
+                }
+            }
+            catch (Exception diagnosticError)
+            {
+                CoreDiagnostics.Report("HostDiskVolumeUsageReadFailed", error: diagnosticError);
+            }
+            return result;
         }
 
         /// <summary>读取具有 PnP 设备身份的宿主光驱。</summary>

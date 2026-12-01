@@ -12,12 +12,31 @@ namespace ExHyperV.Services;
 /// <param name="WriteBytesPerSec">最近采样窗口的每秒写入字节数。</param>
 public sealed record HostDiskActivity(double ActivePercent, double ReadBytesPerSec, double WriteBytesPerSec);
 
-/// <summary>与同一 PnP 设备精确关联的 GPU 引擎占用率，缺测引擎保留空值。</summary>
+/// <summary>与同一 PnP 设备精确关联的 GPU 引擎占用率与显存用量，缺测引擎或显存指标保留空值。</summary>
 /// <param name="Pct3D">最忙 3D 引擎的占用百分比，缺测时为 null。</param>
 /// <param name="PctCopy">最忙复制引擎的占用百分比，缺测时为 null。</param>
 /// <param name="PctEnc">最忙视频编码引擎的占用百分比，缺测时为 null。</param>
 /// <param name="PctDec">最忙视频解码引擎的占用百分比，缺测时为 null。</param>
-public sealed record HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec);
+/// <param name="DedicatedMemoryUsedBytes">该物理适配器当前已占用的专用显存字节数，缺测时为 null。</param>
+/// <param name="SharedMemoryUsedBytes">该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。</param>
+/// <param name="LocalMemoryUsedBytes">该物理适配器本地段当前已占用显存字节数，缺测时为 null。</param>
+/// <param name="CommittedMemoryBytes">该物理适配器当前总提交显存字节数，缺测时为 null。</param>
+public sealed record HostGpuActivity(
+    double? Pct3D,
+    double? PctCopy,
+    double? PctEnc,
+    double? PctDec,
+    ulong? DedicatedMemoryUsedBytes = null,
+    ulong? SharedMemoryUsedBytes = null,
+    ulong? LocalMemoryUsedBytes = null,
+    ulong? CommittedMemoryBytes = null);
+
+/// <summary>单个 GPU 物理适配器上的实时显存计数聚合（单位为字节）。</summary>
+internal sealed record HostGpuMemoryReading(
+    ulong? DedicatedBytes,
+    ulong? SharedBytes,
+    ulong? LocalBytes,
+    ulong? CommittedBytes);
 
 /// <summary>本机网卡可读取的 IPv4 和物理地址。</summary>
 /// <param name="IPv4">接口报告的首个非回环 IPv4 地址，缺失时为空字符串。</param>
@@ -53,32 +72,76 @@ public sealed class HostDeviceTelemetryService : IDisposable
 
         var gpuReadings = new List<(string Device, int Engine, int Kind, double? Percent)>();
         var identities = new Dictionary<(uint High, uint Low), string?>();
-        foreach (string name in Instances("GPU Engine"))
+        string? ResolveDevice((uint High, uint Low) luid)
         {
-            int kind = name[(name.LastIndexOf('_') + 1)..].ToUpperInvariant() switch
-            {
-                "3D" => 0, "COPY" => 1, "VIDEOENCODE" => 2, "VIDEODECODE" => 3, _ => -1
-            };
-            if (kind < 0 || !TryParseLuid(name, out var luid)) continue;
+            if (luid == default) return null;
             if (!identities.TryGetValue(luid, out var id))
                 identities[luid] = id = DxgiGpuMemory.ReadInstanceId(luid.High, luid.Low);
-            if (id == null) continue;
-            var parts = name.Split('_');
-            int eng = Array.FindIndex(parts, s => s.Equals("eng", StringComparison.OrdinalIgnoreCase));
-            if (eng < 0 || eng + 1 >= parts.Length || !int.TryParse(parts[eng + 1], out int engine)) continue;
-            gpuReadings.Add((id, engine, kind, ReadCounter("GPU Engine", name, "Utilization Percentage")));
+            return id;
         }
+
+        foreach (string name in Instances("GPU Engine"))
+        {
+            if (!GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out int engine, out _, out var category)
+                || category == GpuEngineCategory.Unknown
+                || engine < 0
+                || ResolveDevice(luid) is not { } id)
+                continue;
+            gpuReadings.Add((id, engine, (int)category, ReadCounter("GPU Engine", name, "Utilization Percentage")));
+        }
+
+        var gpuMemory = ReadAdapterMemoryByDevice(ResolveDevice);
 
         foreach (var key in counters.Keys.Where(k => !used.Contains(k)).ToArray())
         {
             counters[key].Dispose();
             counters.Remove(key);
         }
-        return (frequency is > 0 ? frequency / 1000 : null, disks, GroupGpuReadings(gpuReadings));
+        return (frequency is > 0 ? frequency / 1000 : null, disks, GroupGpuReadings(gpuReadings, gpuMemory));
+    }
+
+    private Dictionary<string, HostGpuMemoryReading> ReadAdapterMemoryByDevice(Func<(uint High, uint Low), string?> resolveDevice)
+    {
+        var agg = new Dictionary<string, (ulong? Ded, ulong? Shared, ulong? Local, ulong? Committed)>(StringComparer.OrdinalIgnoreCase);
+
+        static ulong? Accumulate(ulong? current, double? readValue)
+        {
+            if (readValue is not double val || !double.IsFinite(val) || val < 0) return current;
+            ulong added = (ulong)Math.Round(val);
+            return (current ?? 0UL) + added;
+        }
+
+        foreach (string inst in Instances("GPU Adapter Memory"))
+        {
+            if (!GpuPerformanceCounterParser.TryParseLuid(inst, out var luid) || resolveDevice(luid) is not { } id)
+                continue;
+            var cur = agg.GetValueOrDefault(id);
+            cur.Ded = Accumulate(cur.Ded, ReadCounter("GPU Adapter Memory", inst, "Dedicated Usage", prime: false));
+            cur.Shared = Accumulate(cur.Shared, ReadCounter("GPU Adapter Memory", inst, "Shared Usage", prime: false));
+            cur.Committed = Accumulate(cur.Committed, ReadCounter("GPU Adapter Memory", inst, "Total Committed", prime: false));
+            if (cur.Ded.HasValue || cur.Shared.HasValue || cur.Committed.HasValue)
+                agg[id] = cur;
+        }
+
+        foreach (string inst in Instances("GPU Local Adapter Memory"))
+        {
+            if (!GpuPerformanceCounterParser.TryParseLuid(inst, out var luid) || resolveDevice(luid) is not { } id)
+                continue;
+            var cur = agg.GetValueOrDefault(id);
+            cur.Local = Accumulate(cur.Local, ReadCounter("GPU Local Adapter Memory", inst, "Local Usage", prime: false));
+            if (cur.Ded.HasValue || cur.Shared.HasValue || cur.Local.HasValue || cur.Committed.HasValue)
+                agg[id] = cur;
+        }
+
+        var result = new Dictionary<string, HostGpuMemoryReading>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in agg)
+            result[pair.Key] = new(pair.Value.Ded, pair.Value.Shared, pair.Value.Local, pair.Value.Committed);
+        return result;
     }
 
     internal static Dictionary<string, HostGpuActivity> GroupGpuReadings(
-        IEnumerable<(string Device, int Engine, int Kind, double? Percent)> readings)
+        IEnumerable<(string Device, int Engine, int Kind, double? Percent)> readings,
+        IReadOnlyDictionary<string, HostGpuMemoryReading>? memoryReadings = null)
     {
         var result = new Dictionary<string, HostGpuActivity>(StringComparer.OrdinalIgnoreCase);
         foreach (var gpu in readings.GroupBy(r => r.Device, StringComparer.OrdinalIgnoreCase))
@@ -90,7 +153,21 @@ public sealed class HostDeviceTelemetryService : IDisposable
                 // Instances are per process. Sum a physical engine's users, then show the busiest engine of this kind.
                 loads[kind.Key] = kind.GroupBy(r => r.Engine).Max(engine => Math.Min(100, engine.Sum(r => r.Percent!.Value)));
             }
-            if (loads.Any(v => v.HasValue)) result[gpu.Key] = new(loads[0], loads[1], loads[2], loads[3]);
+            HostGpuMemoryReading? mem = null;
+            memoryReadings?.TryGetValue(gpu.Key, out mem);
+            if (loads.Any(v => v.HasValue) || mem != null)
+                result[gpu.Key] = new(loads[0], loads[1], loads[2], loads[3],
+                    mem?.DedicatedBytes, mem?.SharedBytes, mem?.LocalBytes, mem?.CommittedBytes);
+        }
+        if (memoryReadings != null)
+        {
+            foreach (var pair in memoryReadings)
+            {
+                if (result.ContainsKey(pair.Key)) continue;
+                var mem = pair.Value;
+                result[pair.Key] = new(null, null, null, null,
+                    mem.DedicatedBytes, mem.SharedBytes, mem.LocalBytes, mem.CommittedBytes);
+            }
         }
         return result;
     }

@@ -8,10 +8,13 @@ public partial class VmQueryService
 
     // QueryAsync already holds the lifetime lease. A later DisposeAsync must drain this
     // admitted request, rather than reject its GPU stage as if it were a new public call.
-    internal async Task<Dictionary<Guid, GpuUsageData>> SampleProjectionGpuAsync(IEnumerable<Models.VmInstance> machines)
+    internal async Task<Dictionary<Guid, GpuUsageData>> SampleProjectionGpuAsync(
+        IEnumerable<Models.VmInstance> machines,
+        bool includeMemory = false,
+        bool includePerAdapter = false)
     {
         await _gpuSampleGate.WaitAsync().ConfigureAwait(false);
-        try { return await SampleGpuPerformanceAsync(machines).ConfigureAwait(false); }
+        try { return await SampleGpuPerformanceAsync(machines, includeMemory, includePerAdapter).ConfigureAwait(false); }
         finally { _gpuSampleGate.Release(); }
     }
 

@@ -31,5 +31,8 @@ namespace ExHyperV.Models
         /// <summary>匹配到的宿主 GPU 专用显存容量，单位为字节；null 表示未知，0 是有效容量。</summary>
         public ulong? MemoryBytes { get => _memoryBytes; set => _memoryBytes = value; }
         private ulong? _memoryBytes;
+        /// <summary>匹配到的宿主 GPU 共享系统显存上限，单位为字节；null 表示未知。</summary>
+        public ulong? SharedSystemMemoryBytes { get => _sharedSystemMemoryBytes; set => _sharedSystemMemoryBytes = value; }
+        private ulong? _sharedSystemMemoryBytes;
     }
 }

@@ -83,6 +83,22 @@ public sealed class HostCpuThreadSnapshot
     /// </fielddoc>
     public CpuCoreType CoreType { get; init; }
 
+    /// <summary>该逻辑处理器所属的物理处理器插槽编号（Socket，从 0 开始）。</summary>
+    /// <fielddoc>
+    ///   <meaning>按系统处理器封装关系识别的物理插槽索引。</meaning>
+    ///   <unit>从 0 开始的整数索引。</unit>
+    ///   <modification kind="readonly">硬件拓扑只读属性，不可写入。</modification>
+    /// </fielddoc>
+    public int SocketIndex { get; init; }
+
+    /// <summary>该逻辑处理器所属的宿主 NUMA 节点编号（从 0 开始）。</summary>
+    /// <fielddoc>
+    ///   <meaning>由宿主 NUMA 拓扑报告的物理 NUMA 节点编号。</meaning>
+    ///   <unit>从 0 开始的节点编号。</unit>
+    ///   <modification kind="readonly">硬件拓扑只读属性，不可写入。</modification>
+    /// </fielddoc>
+    public int NumaNode { get; init; }
+
     /// <summary>该逻辑处理器在采样窗口内的总使用率百分比（0 至 100）。</summary>
     /// <fielddoc>
     ///   <meaning>宿主机占比、已归属虚拟机占比及未细分来宾占比之和，经严格归一不超过 100。</meaning>

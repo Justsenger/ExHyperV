@@ -16,7 +16,9 @@ internal sealed record LogicalProcessorTopologyItem(
     int LogicalProcessorIndex,
     int ProcessorGroup,
     int GroupProcessorIndex,
-    CpuCoreType CoreType);
+    CpuCoreType CoreType,
+    int SocketIndex = 0,
+    int NumaNode = 0);
 
 internal sealed record ProcessSnapshotItem(
     int ProcessId,
@@ -50,7 +52,10 @@ internal static unsafe class HostCpuEtwNative
 {
     private const int InsufficientBuffer = 122;
     private const uint RelationProcessorCore = 0;
+    private const uint RelationNumaNode = 1;
+    private const uint RelationProcessorPackage = 3;
     private const uint RelationGroup = 4;
+    private const uint RelationNumaNodeEx = 6;
     private const uint Th32csSnapProcess = 0x00000002;
     private const uint Th32csSnapThread = 0x00000004;
     private const uint ProcessQueryLimitedInformation = 0x1000;
@@ -85,6 +90,8 @@ internal static unsafe class HostCpuEtwNative
             return FallbackTopology();
 
         var coreTypes = ReadCoreTypesByGroupBit();
+        var packageIndices = ReadPackageIndicesByGroupBit();
+        var numaNodes = ReadNumaNodesByGroupBit();
         var items = new List<LogicalProcessorTopologyItem>();
         int globalIndex = 0;
 
@@ -96,7 +103,9 @@ internal static unsafe class HostCpuEtwNative
             {
                 if ((mask & (1UL << bit)) == 0) continue;
                 var type = coreTypes.TryGetValue((g, bit), out var parsedType) ? parsedType : CpuCoreType.Unknown;
-                items.Add(new LogicalProcessorTopologyItem(globalIndex, g, bit, type));
+                int socketIndex = packageIndices.TryGetValue((g, bit), out int pkg) ? pkg : 0;
+                int numaNode = numaNodes.TryGetValue((g, bit), out int node) ? node : 0;
+                items.Add(new LogicalProcessorTopologyItem(globalIndex, g, bit, type, socketIndex, numaNode));
                 globalIndex++;
             }
         }
@@ -109,8 +118,85 @@ internal static unsafe class HostCpuEtwNative
         int count = Math.Max(1, Environment.ProcessorCount);
         var items = new LogicalProcessorTopologyItem[count];
         for (int i = 0; i < count; i++)
-            items[i] = new LogicalProcessorTopologyItem(i, i / 64, i % 64, CpuCoreType.Unknown);
+            items[i] = new LogicalProcessorTopologyItem(i, i / 64, i % 64, CpuCoreType.Unknown, 0, 0);
         return items;
+    }
+
+    internal static Dictionary<(int Group, int Bit), int> ReadPackageIndicesByGroupBit()
+    {
+        var map = new Dictionary<(int Group, int Bit), int>();
+        var bytes = QueryLogicalProcessorBuffer(RelationProcessorPackage);
+        if (bytes is not { Length: >= 32 }) return map;
+
+        int offset = 0;
+        int socketIndex = 0;
+        while (offset + 32 <= bytes.Length)
+        {
+            uint rel = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+            int size = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset + 4));
+            if (size < 32 || offset + size > bytes.Length) break;
+            if (rel == RelationProcessorPackage)
+            {
+                int groupCount = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset + 30));
+                for (int g = 0; g < groupCount; g++)
+                {
+                    int entryOffset = offset + 32 + g * 16;
+                    if (entryOffset + 16 > offset + size) break;
+                    ulong mask = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(entryOffset));
+                    int group = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(entryOffset + 8));
+                    for (int bit = 0; bit < 64; bit++)
+                    {
+                        if ((mask & (1UL << bit)) != 0)
+                            map[(group, bit)] = socketIndex;
+                    }
+                }
+                socketIndex++;
+            }
+            offset += size;
+        }
+        return map;
+    }
+
+    internal static Dictionary<(int Group, int Bit), int> ReadNumaNodesByGroupBit()
+    {
+        var map = new Dictionary<(int Group, int Bit), int>();
+        bool isEx = true;
+        var bytes = QueryLogicalProcessorBuffer(RelationNumaNodeEx);
+        if (bytes is not { Length: >= 48 })
+        {
+            isEx = false;
+            bytes = QueryLogicalProcessorBuffer(RelationNumaNode);
+        }
+        if (bytes is not { Length: >= 48 }) return map;
+
+        int offset = 0;
+        while (offset + 48 <= bytes.Length)
+        {
+            uint rel = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+            int size = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset + 4));
+            if (size < 48 || offset + size > bytes.Length) break;
+            if (rel == RelationNumaNode || rel == RelationNumaNodeEx)
+            {
+                uint rawNode = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset + 8));
+                int nodeNumber = rawNode <= int.MaxValue ? (int)rawNode : 0;
+                int groupCount = isEx ? BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset + 30)) : 1;
+                if (groupCount <= 0) groupCount = 1;
+                for (int g = 0; g < groupCount; g++)
+                {
+                    int entryOffset = offset + 32 + g * 16;
+                    if (entryOffset + 16 > offset + size) break;
+                    ulong mask = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(entryOffset));
+                    int group = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(entryOffset + 8));
+                    for (int bit = 0; bit < 64; bit++)
+                    {
+                        if ((mask & (1UL << bit)) != 0)
+                            map[(group, bit)] = nodeNumber;
+                    }
+                }
+            }
+            offset += size;
+        }
+        return map;
     }
 
     internal static Dictionary<(int Group, int Bit), CpuCoreType> ReadCoreTypesByGroupBit()

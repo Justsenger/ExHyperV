@@ -49,11 +49,12 @@ public static partial class HostGpuService
             //    替代偶发数秒慢的 Win32_VideoController(它实探显示驱动、GPU 空闲会被唤醒)；FILTER_PRESENT 天然排除幻影设备。
             //    通过 CM_* 枚举在位 GPU，并从 DEVPKEY 读取 DriverVersion。
             var displayAdapters = await Task.Run(() => Win32Api.GetPresentDisplayAdapters());
-            var dedicatedMemory = await Task.Run(DxgiGpuMemory.ReadAll);
+            var memoryInfo = await Task.Run(DxgiGpuMemory.ReadAdapterMemoryInfo);
             foreach (var (instanceId, name, manu, driverVersion) in displayAdapters)
             {
                 if (string.IsNullOrEmpty(name)) continue;
                 string vendor = pciInfoProvider.GetVendorFromInstanceId(instanceId, manu);
+                memoryInfo.TryGetValue(instanceId, out var memCaps);
                 gpuList.Add(new HostGpuInfo
                 {
                     Name = name,
@@ -61,7 +62,8 @@ public static partial class HostGpuService
                     InstanceId = instanceId,
                     DriverVersion = driverVersion,
                     Vendor = vendor,
-                    MemoryBytes = dedicatedMemory.TryGetValue(instanceId, out ulong? bytes) ? bytes : null
+                    MemoryBytes = memCaps?.DedicatedVideoMemory,
+                    SharedSystemMemoryBytes = memCaps?.SharedSystemMemory
                 });
             }
 

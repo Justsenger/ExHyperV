@@ -45,6 +45,13 @@ namespace ExHyperV.Models
         /// </fielddoc>
         public ulong? MemoryBytes { get; set; }
 
+        /// <summary>DXGI 报告的共享系统显存上限。</summary>
+        /// <fielddoc>
+        /// <meaning>DXGI 适配器允许使用的共享系统内存上限。</meaning>
+        /// <values kind="format">单位为字节；null 表示未取得。UMA 核显通常以此反映可用于图形工作的共享显存容量，不与专用显存相加。</values>
+        /// </fielddoc>
+        public ulong? SharedSystemMemoryBytes { get; set; }
+
         /// <summary>清洗后的设备路径（优先 PartitionableGpuPath，回退 InstanceId）：去 \\?\ 前缀、截断 #{guid}、# 还原为 \。</summary>
         internal string PathDisplay
         {

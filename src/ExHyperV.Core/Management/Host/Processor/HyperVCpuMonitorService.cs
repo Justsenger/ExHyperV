@@ -43,13 +43,13 @@ namespace ExHyperV.Services
             Func<CancellationToken, Task<IReadOnlyList<VmCpuInfo>?>> ReadVirtualMachines,
             Func<TimeSpan, CancellationToken, Task> Delay);
 
-        private readonly Dictionary<string, Counter> _counters = new();
+        private readonly Dictionary<string, Counter> _counters = new(StringComparer.OrdinalIgnoreCase);
         private IReadOnlyList<VmCpuInfo> _virtualMachines = [];
         private PerformanceSampleInfo _virtualMachineIdentitySample = new(PerformanceSampleState.NotSampled, default);
         private bool _vmSnapshotValid;
         private string? _vmSnapshotError;
-        private readonly HashSet<string> _warmingCounters = [];
-        private readonly Dictionary<string, PerformanceSampleInfo> _counterFailures = [];
+        private readonly HashSet<string> _warmingCounters = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, PerformanceSampleInfo> _counterFailures = new(StringComparer.OrdinalIgnoreCase);
         private PerformanceSampleInfo? _hostCounterIssue;
         private PerformanceSampleInfo? _vmCounterIssue;
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
@@ -154,10 +154,11 @@ namespace ExHyperV.Services
             var now = DateTimeOffset.UtcNow;
             try
             {
-                var detected = new HashSet<string>(StringComparer.Ordinal);
+                var detected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var instance in _backend.EnumerateInstances(category))
                 {
                     string key;
+                    bool duplicateCounterInstance = false;
                     if (isHost)
                     {
                         var match = Regex.Match(instance, @"^(?:Hv )?LP (\d+)$", RegexOptions.CultureInvariant);
@@ -166,10 +167,10 @@ namespace ExHyperV.Services
                     }
                     else
                     {
-                        if (!TryParseVmCounter(instance, out _, out _)) continue;
-                        key = instance;
+                        if (!TryParseVmCounter(instance, out string vmCounterName, out int coreId, out duplicateCounterInstance)) continue;
+                        key = $"{vmCounterName}:Hv VP {coreId}";
                     }
-                    if (!detected.Add(key))
+                    if (!detected.Add(key) || duplicateCounterInstance)
                     {
                         _counterFailures[key] = new(PerformanceSampleState.Ambiguous, now, "同一核心存在多个同名计数器，无法唯一确定采样来源。");
                         RemoveCounter(key);
@@ -196,15 +197,17 @@ namespace ExHyperV.Services
         private static bool IsHostKey(string key) => key.StartsWith("Host_", StringComparison.Ordinal)
             && int.TryParse(key.AsSpan(5), out _);
 
-        private static bool TryParseVmCounter(string instance, out string name, out int coreId)
+        private static bool TryParseVmCounter(string instance, out string name, out int coreId, out bool hasDuplicateSuffix)
         {
             name = string.Empty;
             coreId = -1;
+            hasDuplicateSuffix = false;
             int colon = instance.LastIndexOf(':');
             if (colon <= 0) return false;
-            var match = Regex.Match(instance[(colon + 1)..], @"^Hv VP (\d+)$", RegexOptions.CultureInvariant);
+            var match = Regex.Match(instance[(colon + 1)..], @"^Hv VP (\d+)(?:#(\d+))?$", RegexOptions.CultureInvariant);
             if (!match.Success || !int.TryParse(match.Groups[1].Value, out coreId)) return false;
             name = instance[..colon];
+            hasDuplicateSuffix = match.Groups[2].Success;
             return true;
         }
 
@@ -323,7 +326,7 @@ namespace ExHyperV.Services
         {
             var now = DateTimeOffset.UtcNow;
             var results = new List<VmCpuCoreMetric>();
-            var counterValues = new Dictionary<string, (float Value, PerformanceSampleInfo Sample)>(StringComparer.Ordinal);
+            var counterValues = new Dictionary<string, (float Value, PerformanceSampleInfo Sample)>(StringComparer.OrdinalIgnoreCase);
             foreach (var pair in _counters.ToArray())
             {
                 var issue = IsHostKey(pair.Key) ? _hostCounterIssue : _vmCounterIssue;
@@ -357,23 +360,25 @@ namespace ExHyperV.Services
                 results.Add(new() { IsHost = true, VmName = "Host", CoreId = coreId, Usage = sample.Value, Sample = sample.Sample });
             }
 
-            var names = _virtualMachines.GroupBy(vm => vm.Name, StringComparer.OrdinalIgnoreCase)
+            var names = _virtualMachines
+                .GroupBy(vm => PerfCounterInstanceName.Normalize(vm.Name), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
             foreach (var vm in _virtualMachines)
             {
+                string counterName = PerfCounterInstanceName.Normalize(vm.Name);
                 PerformanceSampleInfo? issue = !_vmSnapshotValid
                     ? new(PerformanceSampleState.Failed, now, _vmSnapshotError)
                     : vm.IsRunning == null ? new(PerformanceSampleState.Unavailable, now, "尚未取得虚拟机运行状态。")
                     : vm.IsRunning == false ? new(PerformanceSampleState.NotApplicable, now)
-                    : vm.CoreCount <= 0 || string.IsNullOrEmpty(vm.Name)
+                    : vm.CoreCount <= 0 || string.IsNullOrEmpty(counterName)
                         ? new(PerformanceSampleState.Unavailable, now, "虚拟机的名称或处理器数量尚未取得。")
-                    : names[vm.Name] != 1 ? new(PerformanceSampleState.Ambiguous, now, "存在同名虚拟机，无法将名称计数器唯一映射到 GUID。")
+                    : names[counterName] != 1 ? new(PerformanceSampleState.Ambiguous, now, "存在同名虚拟机，无法将名称计数器唯一映射到 GUID。")
                     : _vmCounterIssue;
                 int count = Math.Max(1, vm.CoreCount);
                 for (int core = 0; core < count; core++)
                 {
                     var sample = issue != null ? (Value: 0f, Sample: issue with { ObservedAtUtc = now })
-                        : GetCounterSample(vm.Name + ":Hv VP " + core, counterValues, null, now);
+                        : GetCounterSample(counterName + ":Hv VP " + core, counterValues, null, now);
                     results.Add(new() { VmId = vm.Id, VmName = vm.Name, CoreId = vm.CoreCount > 0 ? core : -1,
                         Usage = sample.Value, Sample = sample.Sample });
                 }

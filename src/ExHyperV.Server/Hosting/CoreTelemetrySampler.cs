@@ -39,8 +39,23 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
                 return readings.Count > 0 ? readings : null;
             case "network":
                 network ??= new();
-                return NetworkInterface.GetAllNetworkInterfaces().ToDictionary(n => n.Id, n => new
-                    { n.Name, reading = network.GetAdapterThroughput(n.Description) });
+                var interfaces = NetworkInterface.GetAllNetworkInterfaces().Where(n => Guid.TryParse(n.Id, out _)).ToArray();
+                var batch = network.GetAdapterThroughput(interfaces.Select(n => Guid.Parse(n.Id)));
+                var packet = interfaces.ToDictionary(n => Guid.Parse(n.Id).ToString("D"), n => (object)new
+                {
+                    connectionId = Guid.Parse(n.Id), n.Name, n.Description, reading = batch[Guid.Parse(n.Id)]
+                });
+                var switches = await VmNetworkService.GetAvailableSwitchesAsync();
+                if (switches.HasData)
+                {
+                    var byName = switches.Data.ToLookup(s => s.Value, StringComparer.OrdinalIgnoreCase);
+                    packet["switches"] = switches.Data.ToDictionary(s => s.Key.ToString("D"), s => new
+                    {
+                        name = s.Value, reading = byName[s.Value].Count() == 1 ? network.GetSwitchThroughput(s.Value)
+                            : new NetworkThroughputReading(new(Models.PerformanceSampleState.Ambiguous, DateTimeOffset.UtcNow), null)
+                    });
+                }
+                return packet;
             default: throw new ArgumentException("未知的宿主遥测指标。");
         }
     }
@@ -52,7 +67,7 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
             "cpu" => [VmProcessorFields.UsagePercent, VmProcessorMetricFields.UsagePercent],
             "memory" => [VmMemoryFields.AssignedMiB, VmMemoryFields.DemandMiB, VmMemoryFields.GuestAvailableMiB],
             "disk" => [VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond],
-            "network" => [VmNetworkFields.MacAddress, VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond],
+            "network" => [VmNetworkFields.DeviceId, VmNetworkFields.MacAddress, VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond],
             "gpu" => [VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode],
             _ => throw new ArgumentException("未知的虚拟机遥测指标。")
         };

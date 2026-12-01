@@ -52,13 +52,143 @@ public static class VmGpuPerformanceFields
 
     /// <summary>本次是否枚举到归属于虚拟机进程的 GPU 引擎计数器实例。</summary>
     /// <fielddoc>
-    /// <meaning>存在匹配的引擎实例即为 true，即使使用率为 0%；不证明来宾驱动已安装、正常工作或正在执行 GPU 负载。</meaning>
+    /// <meaning>存在匹配的引擎实例即为 true，即使使用率为 0%，不证明来宾驱动已安装、正常工作或正在执行 GPU 负载。</meaning>
     /// <source>VmQueryService.GetGpuPerformanceAsync 的 GPU 引擎样本，读取或派生 HasGpuEngineInstance。</source>
     /// <references><see cref="VmGpuService"/>。</references>
     /// <modification kind="readonly" />
-    /// <values kind="options"><c>true</c>：找到匹配的 GPU 引擎实例；<c>false</c>：未找到。</values>
+    /// <values kind="options"><c>true</c> 表示找到匹配的 GPU 引擎实例，<c>false</c> 表示未找到。</values>
     /// </fielddoc>
     public static readonly VmQueryField<bool> HasGpuEngineInstance = new("GpuPerformance.HasGpuEngineInstance", "GPU 引擎实例可见", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "HasGpuEngineInstance");
 
-    internal static readonly VmQueryField[] Items = [Gpu3d, GpuCopy, GpuEncode, GpuDecode, HasGpuEngineInstance];
+    /// <summary>GPU 专用显存占用：虚拟机进程在宿主上的 GPU 专用显存占用，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>虚拟机关联工作进程在宿主 GPU Process Memory Dedicated Usage 中的当前占用字节数，UMA 核显通常为 0。</meaning>
+    /// <unit>B</unit>
+    /// <source>Windows GPU Process Memory 性能计数器的 Dedicated Usage 实例汇总，读取或派生 DedicatedMemoryUsedBytes。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无对应显存占用。</values>
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> DedicatedMemoryUsedBytes = new("GpuPerformance.DedicatedMemoryUsedBytes", "GPU 专用显存占用", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "DedicatedMemoryUsedBytes");
+
+    /// <summary>GPU 共享显存占用：虚拟机进程在宿主上的 GPU 共享系统显存占用，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>虚拟机关联工作进程在宿主 GPU Process Memory Shared Usage 中的当前占用字节数。</meaning>
+    /// <unit>B</unit>
+    /// <source>Windows GPU Process Memory 性能计数器的 Shared Usage 实例汇总，读取或派生 SharedMemoryUsedBytes。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无对应显存占用。</values>
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> SharedMemoryUsedBytes = new("GpuPerformance.SharedMemoryUsedBytes", "GPU 共享显存占用", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "SharedMemoryUsedBytes");
+
+    /// <summary>GPU 本地显存占用：虚拟机进程在宿主上的本地显存占用，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>虚拟机关联工作进程在宿主 GPU Process Memory Local Usage 中的当前占用字节数，在 UMA 核显上反映内核为 GPU 预留或提交的本地段占用。</meaning>
+    /// <unit>B</unit>
+    /// <source>Windows GPU Process Memory 性能计数器的 Local Usage 实例汇总，读取或派生 LocalMemoryUsedBytes。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无对应显存占用。</values>
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> LocalMemoryUsedBytes = new("GpuPerformance.LocalMemoryUsedBytes", "GPU 本地显存占用", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "LocalMemoryUsedBytes");
+
+    /// <summary>GPU 总提交显存：虚拟机进程在宿主上的 GPU 总提交显存，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>虚拟机关联工作进程在宿主 GPU Process Memory Total Committed 中的当前提交字节数。</meaning>
+    /// <unit>B</unit>
+    /// <source>Windows GPU Process Memory 性能计数器的 Total Committed 实例汇总，读取或派生 CommittedMemoryBytes。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// <values kind="format">单位为字节，例如 <c>1073741824</c> 表示 1 GiB，<c>0</c> 表示当前无已提交显存。</values>
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> CommittedMemoryBytes = new("GpuPerformance.CommittedMemoryBytes", "GPU 总提交显存", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "CommittedMemoryBytes");
+
+    /// <summary>单卡 GPU 三维引擎使用率：该已分配 GPU 适配器上 3D 引擎的合计使用率，单位为 %。</summary>
+    /// <fielddoc>
+    /// <meaning>按适配器 LUID 归属到当前 GPU 分区条目的 3D 引擎合计使用率，多引擎并行时可超过 100%。</meaning>
+    /// <unit>%</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Engine 计数器。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<double> AdapterGpu3d = new("GpuPerformance.AdapterGpu3d", "单卡 GPU 三维引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpu3d");
+
+    /// <summary>单卡 GPU 复制引擎使用率：该已分配 GPU 适配器上复制引擎的合计使用率，单位为 %。</summary>
+    /// <fielddoc>
+    /// <meaning>按适配器 LUID 归属到当前 GPU 分区条目的复制引擎合计使用率。</meaning>
+    /// <unit>%</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Engine 计数器。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<double> AdapterGpuCopy = new("GpuPerformance.AdapterGpuCopy", "单卡 GPU 复制引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuCopy");
+
+    /// <summary>单卡 GPU 编码引擎使用率：该已分配 GPU 适配器上视频编码引擎的合计使用率，单位为 %。</summary>
+    /// <fielddoc>
+    /// <meaning>按适配器 LUID 归属到当前 GPU 分区条目的视频编码引擎合计使用率。</meaning>
+    /// <unit>%</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Engine 计数器。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<double> AdapterGpuEncode = new("GpuPerformance.AdapterGpuEncode", "单卡 GPU 编码引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuEncode");
+
+    /// <summary>单卡 GPU 解码引擎使用率：该已分配 GPU 适配器上视频解码引擎的合计使用率，单位为 %。</summary>
+    /// <fielddoc>
+    /// <meaning>按适配器 LUID 归属到当前 GPU 分区条目的视频解码引擎合计使用率。</meaning>
+    /// <unit>%</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Engine 计数器。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<double> AdapterGpuDecode = new("GpuPerformance.AdapterGpuDecode", "单卡 GPU 解码引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuDecode");
+
+    /// <summary>单卡 GPU 专用显存占用：虚拟机进程在该已分配 GPU 上的专用显存占用，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Dedicated Usage 占用字节数。</meaning>
+    /// <unit>B</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Process Memory。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> AdapterDedicatedMemoryUsedBytes = new("GpuPerformance.AdapterDedicatedMemoryUsedBytes", "单卡 GPU 专用显存占用", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterDedicatedMemoryUsedBytes");
+
+    /// <summary>单卡 GPU 共享显存占用：虚拟机进程在该已分配 GPU 上的共享显存占用，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Shared Usage 占用字节数。</meaning>
+    /// <unit>B</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Process Memory。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> AdapterSharedMemoryUsedBytes = new("GpuPerformance.AdapterSharedMemoryUsedBytes", "单卡 GPU 共享显存占用", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterSharedMemoryUsedBytes");
+
+    /// <summary>单卡 GPU 本地显存占用：虚拟机进程在该已分配 GPU 上的本地显存占用，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Local Usage 占用字节数。</meaning>
+    /// <unit>B</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Process Memory。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> AdapterLocalMemoryUsedBytes = new("GpuPerformance.AdapterLocalMemoryUsedBytes", "单卡 GPU 本地显存占用", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterLocalMemoryUsedBytes");
+
+    /// <summary>单卡 GPU 总提交显存：虚拟机进程在该已分配 GPU 上的总提交显存，单位为字节。</summary>
+    /// <fielddoc>
+    /// <meaning>按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Total Committed 字节数。</meaning>
+    /// <unit>B</unit>
+    /// <source>按 LUID 关联 DXGI PnP 设备实例并汇总 GPU Process Memory。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<ulong> AdapterCommittedMemoryBytes = new("GpuPerformance.AdapterCommittedMemoryBytes", "单卡 GPU 总提交显存", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterCommittedMemoryBytes");
+
+    internal static readonly VmQueryField[] Items =
+    [
+        Gpu3d, GpuCopy, GpuEncode, GpuDecode, HasGpuEngineInstance,
+        DedicatedMemoryUsedBytes, SharedMemoryUsedBytes, LocalMemoryUsedBytes, CommittedMemoryBytes,
+        AdapterGpu3d, AdapterGpuCopy, AdapterGpuEncode, AdapterGpuDecode,
+        AdapterDedicatedMemoryUsedBytes, AdapterSharedMemoryUsedBytes, AdapterLocalMemoryUsedBytes, AdapterCommittedMemoryBytes
+    ];
 }

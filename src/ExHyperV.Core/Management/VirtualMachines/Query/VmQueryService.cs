@@ -65,6 +65,19 @@ namespace ExHyperV.Services
             public PerformanceSampleInfo? SmartPagingSample { get; init; }
         }
 
+        /// <summary>按 GPU 引擎类别与物理适配器聚合的实时采样结构。</summary>
+        internal struct GpuAdapterUsageData
+        {
+            public double Gpu3d;
+            public double GpuCopy;
+            public double GpuEncode;
+            public double GpuDecode;
+            public ulong DedicatedMemoryUsedBytes;
+            public ulong SharedMemoryUsedBytes;
+            public ulong LocalMemoryUsedBytes;
+            public ulong CommittedMemoryBytes;
+        }
+
         /// <summary>按 GPU 引擎类别聚合的一次虚拟机采样结果。</summary>
         /// <remarks>同类 GPU 引擎的使用率相加，合计可超过 100%。</remarks>
         public struct GpuUsageData
@@ -77,17 +90,31 @@ namespace ExHyperV.Services
             public double GpuEncode;
             /// <summary>视频解码引擎占用百分比。</summary>
             public double GpuDecode;
-            /// <summary>本次是否检测到该虚拟机进程的 GPU 引擎实例；使用率为零也可为 true，不证明来宾驱动状态或正在执行负载。仅 EnginePresenceSample.IsValid 时有本次结论。</summary>
+            /// <summary>本次是否检测到该虚拟机进程的 GPU 引擎实例，使用率为零也可为 true，不证明来宾驱动状态或正在执行负载，仅 EnginePresenceSample.IsValid 时有本次结论。</summary>
             public bool HasGpuEngineInstance;
+            /// <summary>GPU 专用显存占用，单位为字节。</summary>
+            public ulong DedicatedMemoryUsedBytes;
+            /// <summary>GPU 共享显存占用，单位为字节。</summary>
+            public ulong SharedMemoryUsedBytes;
+            /// <summary>GPU 本地显存占用，单位为字节。</summary>
+            public ulong LocalMemoryUsedBytes;
+            /// <summary>GPU 总提交显存，单位为字节。</summary>
+            public ulong CommittedMemoryBytes;
             /// <summary>本次引擎使用率的采样状态。</summary>
             public PerformanceSampleInfo? Sample { get; set; }
             /// <summary>本次 GPU 引擎实例检测结果是否有效。</summary>
             public PerformanceSampleInfo? EnginePresenceSample { get; set; }
+            /// <summary>本次 GPU 显存占用的采样状态。</summary>
+            public PerformanceSampleInfo? MemorySample { get; set; }
+            /// <summary>按规范化宿主 GPU 设备实例归属的单卡实时指标。</summary>
+            internal Dictionary<string, GpuAdapterUsageData>? ByDeviceId { get; set; }
         }
 
         private readonly object _switchCacheLock = new();
         private IReadOnlyDictionary<string, string> _switchNameCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private sealed record DiskChainCacheEntry(DiskFileStamp Stamp, string? ParentPath, int? DiffDepth, string? BasePath, string? Error);
         private static readonly ConcurrentDictionary<string, DiskSizeCacheEntry> _diskSizeCache = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly ConcurrentDictionary<string, DiskChainCacheEntry> _diskChainCache = new(StringComparer.OrdinalIgnoreCase);
         // VM → 一组 PID：vmwp + 其子 vmmem。GPU-PV 的 GPU 占用 Win11 记在 vmwp、Win10 记在 vmmem
         // （vmmem 是 vmwp 的子进程、同 VM 账户 SID），故一 VM 需对应多个 PID 才能跨版本命中。
         private readonly SemaphoreSlim _gpuSampleGate = new(1, 1);
@@ -101,6 +128,7 @@ namespace ExHyperV.Services
         private readonly Func<string, string[]> _getCounterInstances;
         private readonly Func<string, string, string, IUsageCounter> _createCounter;
         private readonly Func<Task<ApiResponse<List<GpuProcessInfo>>>> _queryGpuProcesses;
+        private readonly Func<uint, uint, string?> _resolveGpuLuidDeviceId;
         internal GpuPidSnapshot ProcessSnapshot { get; private set; } = new([], new(), DateTime.MinValue);
         private readonly List<IUsageCounter> _gpuCounters = new();
         private readonly Dictionary<string, string> _gpuCounterOwners = new(StringComparer.OrdinalIgnoreCase);
@@ -108,7 +136,6 @@ namespace ExHyperV.Services
         private const string NetworkSentCounter = "Bytes Sent/sec";
         private const string NetworkReceivedCounter = "Bytes Received/sec";
         private readonly List<NetworkCounterSet> _networkCounters = new();
-        private static readonly Regex GpuInstanceRegex = new Regex(@"pid_(\d+).*engtype_([a-zA-Z0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex DiskDeviceIdRegex = new Regex("DeviceID=\"([^\"]+)\"", RegexOptions.Compiled);
 
         /// <summary>建立独立的查询与性能计数器拥有者；不启动自动刷新循环。</summary>
@@ -118,12 +145,14 @@ namespace ExHyperV.Services
 
         internal VmQueryService(Func<string, bool> categoryExists, Func<string, string[]> getInstances,
             Func<string, string, string, IUsageCounter> createCounter,
-            Func<Task<ApiResponse<List<GpuProcessInfo>>>>? queryGpuProcesses = null)
+            Func<Task<ApiResponse<List<GpuProcessInfo>>>>? queryGpuProcesses = null,
+            Func<uint, uint, string?>? resolveGpuLuidDeviceId = null)
         {
             _counterCategoryExists = categoryExists;
             _getCounterInstances = getInstances;
             _createCounter = createCounter;
             _queryGpuProcesses = queryGpuProcesses ?? QueryGpuProcessesAsync;
+            _resolveGpuLuidDeviceId = resolveGpuLuidDeviceId ?? DxgiGpuMemory.ReadInstanceId;
         }
 
         internal interface IUsageCounter : IDisposable
@@ -328,6 +357,9 @@ namespace ExHyperV.Services
                 obj["ElementName"]?.ToString() ?? ""
             ), WmiScope.HyperV);
 
+            var vlanTask = WmiApi.QueryAsync("SELECT InstanceID, OperationMode, AccessVlanId FROM Msvm_EthernetSwitchPortVlanSettingData",
+                obj => (Key: NetworkDeviceKey(obj["InstanceID"]?.ToString()), Mode: Convert.ToUInt32(obj["OperationMode"]),
+                    Access: Convert.ToInt32(obj["AccessVlanId"])), WmiScope.HyperV);
             var guestNetTask = WmiApi.QueryAsync(QueryGuestNetwork, obj => new GuestNetItem(
                 obj["InstanceID"]?.ToString() ?? "",
                 obj["IPAddresses"] as string[] ?? Array.Empty<string>()
@@ -335,7 +367,7 @@ namespace ExHyperV.Services
 
             await Task.WhenAll(vDiskTask, pDiskTask, hvDiskTask, hostDiskTask,
                 summaryTask, memTask, configTask, gpuPvTask, pciMapTask,
-                allPortsTask, allEmulatedPortsTask, allAllocsTask, allSwitchesTask, guestNetTask, partGpuTask, metadataTask).ConfigureAwait(false);
+                allPortsTask, allEmulatedPortsTask, allAllocsTask, allSwitchesTask, guestNetTask, vlanTask, partGpuTask, metadataTask).ConfigureAwait(false);
 
             RequireInventoryRead(summaryTask.Result, "VirtualMachineSummary");
             RequireInventoryRead(configTask.Result, "VirtualMachineConfiguration");
@@ -399,10 +431,12 @@ namespace ExHyperV.Services
                     osTypes[config.VmGuid] = osType;
             }
 
+            AddInventoryIssue(issues, vlanTask.Result, "Vlan");
+            var vlans = (vlanTask.Result.Data ?? []).Where(v => v.Key != null).ToLookup(v => v.Key);
             var guestIpMap = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in guestNet)
             {
-                string key = item.InstanceID.Split('\\').LastOrDefault() ?? "";
+                string? key = NetworkDeviceKey(item.InstanceID);
                 if (!string.IsNullOrEmpty(key))
                     guestIpMap[key] = item.IPAddresses.ToList();
             }
@@ -467,20 +501,27 @@ namespace ExHyperV.Services
 
                 if (allocsMap.TryGetValue(port.InstanceID, out var alloc))
                 {
-                    adapter.IsConnected = alloc.EnabledState == "2";
+                    adapter.IsConnected = VmNetworkService.ConnectionEnabled(alloc.EnabledState, alloc.HostResource);
                     if (alloc.HostResource.Length > 0)
                     {
-                        string swGuid = alloc.HostResource[0].Split('"').Reverse().Skip(1).FirstOrDefault() ?? "";
-                        adapter.SwitchId = Guid.TryParse(swGuid, out var parsedSwitchId) ? parsedSwitchId : null;
-                        if (!string.IsNullOrEmpty(swGuid) && switchNames.TryGetValue(swGuid, out var sName))
+                        adapter.SwitchId = VmNetworkService.TargetSwitchId(alloc.HostResource[0]);
+                        if (adapter.SwitchId is Guid switchId && switchNames.TryGetValue(switchId.ToString("D"), out var sName))
                             adapter.SwitchIdentity = sName;
                     }
                 }
 
-                string devKey = port.InstanceID.Split('\\').ElementAtOrDefault(1) ?? "";
-                if (!string.IsNullOrEmpty(devKey) && guestIpMap.TryGetValue(devKey, out var ips))
+                string? devKey = NetworkDeviceKey(port.InstanceID);
+                if (devKey != null && guestIpMap.TryGetValue(devKey, out var ips))
                     adapter.IpAddresses = ips;
-                adapter.IpAddresses = VmIpService.ResolveAdapterAddresses(adapter.MacAddress, adapter.IpAddresses).Addresses;
+                var reported = adapter.IpAddresses ?? [];
+                adapter.IpAddresses = VmIpService.ResolveAdapterAddresses(port.Address, reported).Addresses
+                    .Concat(reported.Where(ip => System.Net.IPAddress.TryParse(ip, out _))).Distinct().ToList();
+                if (devKey != null && vlans[devKey].ToArray() is [var vlan])
+                {
+                    adapter.VlanMode = VmNetworkService.ReadVlanMode(vlan.Mode, vlan.Access);
+                    adapter.AccessVlanId = vlan.Access;
+                }
+                else adapter.VlanMode = vlanTask.Result.Success ? VlanOperationMode.Off : VlanOperationMode.Unknown;
 
                 if (!vmAdaptersMap.ContainsKey(vmGuid))
                     vmAdaptersMap[vmGuid] = new List<VmNetworkAdapter>();
@@ -817,8 +858,7 @@ namespace ExHyperV.Services
             => path.Replace('\\', '-').Replace('/', '-').Replace('(', '[').Replace(')', ']');
 
         private static bool HasCounterDuplicateSuffix(string instance, string candidate)
-            => instance.StartsWith(candidate + "#", StringComparison.OrdinalIgnoreCase)
-                && uint.TryParse(instance.AsSpan(candidate.Length + 1), out _);
+            => PerfCounterInstanceName.HasDuplicateSuffix(instance, candidate);
 
         private static PerformanceSampleState InactivePerformanceState(VmInstance vm)
             => vm.State is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved
@@ -845,7 +885,21 @@ namespace ExHyperV.Services
             finally { EndCounterSample(); }
         }
 
-        private async Task<Dictionary<Guid, GpuUsageData>> SampleGpuPerformanceAsync(IEnumerable<VmInstance> vms)
+        internal static string NormalizeGpuInstanceKey(string? deviceId)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId)) return string.Empty;
+            string s = deviceId.Trim();
+            if (s.StartsWith(@"\\?\", StringComparison.Ordinal)) s = s[4..];
+            int brace = s.IndexOf("#{", StringComparison.Ordinal);
+            if (brace < 0) brace = s.IndexOf('{');
+            if (brace >= 0) s = s[..brace];
+            return s.Replace('#', '\\').Trim('\\').ToUpperInvariant();
+        }
+
+        private async Task<Dictionary<Guid, GpuUsageData>> SampleGpuPerformanceAsync(
+            IEnumerable<VmInstance> vms,
+            bool includeMemory = false,
+            bool includePerAdapter = false)
         {
             var results = new Dictionary<Guid, GpuUsageData>();
             var machines = vms.DistinctBy(vm => vm.Id).ToArray();
@@ -855,14 +909,36 @@ namespace ExHyperV.Services
                 var sample = new PerformanceSampleInfo(vm.IsRunning
                     ? vm.HasGpuAssignment == false ? PerformanceSampleState.NotApplicable : PerformanceSampleState.Unavailable
                     : InactivePerformanceState(vm), observedAt);
-                results[vm.Id] = new GpuUsageData { Sample = sample, EnginePresenceSample = sample };
+                results[vm.Id] = new GpuUsageData { Sample = sample, EnginePresenceSample = sample, MemorySample = sample };
             }
             var gpuVms = machines.Where(vm => vm.IsRunning && vm.HasGpu).ToList();
             if (!gpuVms.Any()) return results;
 
+            var adapterBuckets = new Dictionary<Guid, Dictionary<string, GpuAdapterUsageData>>();
+            var luidDeviceCache = new Dictionary<(uint High, uint Low), string?>();
+            string? ResolveDeviceKey((uint High, uint Low) luid)
+            {
+                if (!includePerAdapter || luid == default) return null;
+                if (!luidDeviceCache.TryGetValue(luid, out var key))
+                {
+                    string? raw = _resolveGpuLuidDeviceId(luid.High, luid.Low);
+                    key = NormalizeGpuInstanceKey(raw);
+                    luidDeviceCache[luid] = string.IsNullOrEmpty(key) ? null : key;
+                }
+                return key;
+            }
+            Dictionary<string, GpuAdapterUsageData> GetVmAdapters(Guid vmId)
+            {
+                if (!adapterBuckets.TryGetValue(vmId, out var dict))
+                    adapterBuckets[vmId] = dict = new Dictionary<string, GpuAdapterUsageData>(StringComparer.OrdinalIgnoreCase);
+                return dict;
+            }
+
             try
             {
-                if (!_counterCategoryExists("GPU Engine"))
+                bool hasEngineCategory = _counterCategoryExists("GPU Engine");
+                bool hasMemoryCategory = includeMemory && _counterCategoryExists("GPU Process Memory");
+                if (!hasEngineCategory && !hasMemoryCategory)
                 {
                     SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unsupported, "系统未提供 GPU Engine 计数器。");
                     return results;
@@ -881,10 +957,11 @@ namespace ExHyperV.Services
                     SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Unavailable, "采样器正在释放。");
                     return results;
                 }
-                string[] allGpuInstances = _getCounterInstances("GPU Engine");
+                string[] allGpuInstances = hasEngineCategory ? _getCounterInstances("GPU Engine") : [];
                 var owners = ProcessSnapshot.Processes.SelectMany(pair => pair.Value.Select(pid => (Pid: pid, Id: pair.Key)))
                     .GroupBy(pair => pair.Pid).ToDictionary(group => group.Key,
                         group => group.Select(pair => pair.Id).Distinct().ToArray());
+                var validMemoryPids = new Dictionary<Guid, int[]>();
                 var expected = new Dictionary<Guid, string[]>();
                 var expectedOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var vm in gpuVms)
@@ -894,44 +971,114 @@ namespace ExHyperV.Services
                         bool ambiguous = processes.Count(process => IsVmWorker(process, vm.Id)) > 1;
                         var invalid = new PerformanceSampleInfo(ambiguous ? PerformanceSampleState.Ambiguous
                             : PerformanceSampleState.Unavailable, observedAt, "未取得唯一的虚拟机工作进程身份。");
-                        results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid };
+                        results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid, MemorySample = invalid };
                         continue;
                     }
                     if (pids.Any(pid => owners[pid].Length != 1))
                     {
                         var invalid = new PerformanceSampleInfo(PerformanceSampleState.Ambiguous, observedAt, "GPU 进程身份对应多台虚拟机。");
-                        results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid };
+                        results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid, MemorySample = invalid };
                         continue;
                     }
-                    string[] matching = allGpuInstances.Where(name => TryGpuInstance(name, out int pid, out _)
-                        && pids.Contains(pid)).ToArray();
+                    validMemoryPids[vm.Id] = pids;
                     var data = results[vm.Id];
-                    data.HasGpuEngineInstance = matching.Length > 0;
-                    data.EnginePresenceSample = new(PerformanceSampleState.Valid, observedAt);
-                    var measured = matching.Where(name => TryGpuInstance(name, out _, out string engine)
-                        && IsReportedGpuEngine(engine)).ToArray();
-                    if (measured.Distinct(StringComparer.OrdinalIgnoreCase).Count() != measured.Length)
-                        data.Sample = new(PerformanceSampleState.Ambiguous, observedAt, "GPU 计数器实例身份重复。");
-                    else if (measured.Length == 0)
-                        data.Sample = new(PerformanceSampleState.Unavailable, observedAt, "当前未提供可采样的 GPU 引擎实例。");
+                    if (!hasEngineCategory)
+                    {
+                        var unsupportedEngine = new PerformanceSampleInfo(PerformanceSampleState.Unsupported, observedAt, "系统未提供 GPU Engine 计数器。");
+                        data.Sample = unsupportedEngine;
+                        data.EnginePresenceSample = unsupportedEngine;
+                    }
                     else
                     {
-                        bool identitiesKnown = true;
-                        foreach (string name in measured)
+                        string[] matching = allGpuInstances.Where(name => TryGpuInstance(name, out int pid, out _)
+                            && pids.Contains(pid)).ToArray();
+                        data.HasGpuEngineInstance = matching.Length > 0;
+                        data.EnginePresenceSample = new(PerformanceSampleState.Valid, observedAt);
+                        var measured = matching.Where(name => TryGpuInstance(name, out _, out var category)
+                            && category != GpuEngineCategory.Unknown).ToArray();
+                        if (measured.Distinct(StringComparer.OrdinalIgnoreCase).Count() != measured.Length)
+                            data.Sample = new(PerformanceSampleState.Ambiguous, observedAt, "GPU 计数器实例身份重复。");
+                        else if (measured.Length == 0)
+                            data.Sample = new(PerformanceSampleState.Unavailable, observedAt, "当前未提供可采样的 GPU 引擎实例。");
+                        else
                         {
-                            TryGpuInstance(name, out int pid, out _);
-                            var identity = processes.Where(process => process.Pid == pid).ToArray();
-                            if (identity.Length != 1 || string.IsNullOrWhiteSpace(identity[0].CreationDate))
+                            bool identitiesKnown = true;
+                            foreach (string name in measured)
                             {
-                                identitiesKnown = false;
-                                break;
+                                TryGpuInstance(name, out int pid, out _);
+                                var identity = processes.Where(process => process.Pid == pid).ToArray();
+                                if (identity.Length != 1 || string.IsNullOrWhiteSpace(identity[0].CreationDate))
+                                {
+                                    identitiesKnown = false;
+                                    break;
+                                }
+                                expectedOwners[name] = $"{vm.Id:D}|{pid}|{identity[0].CreationDate}";
                             }
-                            expectedOwners[name] = $"{vm.Id:D}|{pid}|{identity[0].CreationDate}";
+                            if (identitiesKnown) expected[vm.Id] = measured;
+                            else data.Sample = new(PerformanceSampleState.Unavailable, observedAt, "GPU 工作进程的创建身份不完整，不能沿用计数器基线。");
                         }
-                        if (identitiesKnown) expected[vm.Id] = measured;
-                        else data.Sample = new(PerformanceSampleState.Unavailable, observedAt, "GPU 工作进程的创建身份不完整，不能沿用计数器基线。");
                     }
                     results[vm.Id] = data;
+                }
+                if (includeMemory && validMemoryPids.Count > 0)
+                {
+                    if (!hasMemoryCategory)
+                    {
+                        var unsupportedMem = new PerformanceSampleInfo(PerformanceSampleState.Unsupported, observedAt, "系统未提供 GPU Process Memory 计数器。");
+                        foreach (var vmId in validMemoryPids.Keys)
+                        {
+                            var d = results[vmId];
+                            d.MemorySample = unsupportedMem;
+                            results[vmId] = d;
+                        }
+                    }
+                    else
+                    {
+                        try
+                        {
+                            var (memSnapshots, memByLuid) = GpuPerformanceCounterParser.ReadVmGpuMemorySnapshotsWithLuid(validMemoryPids, _counterCategoryExists);
+                            var validMemSample = new PerformanceSampleInfo(PerformanceSampleState.Valid, observedAt);
+                            foreach (var vmId in validMemoryPids.Keys)
+                            {
+                                var d = results[vmId];
+                                if (memSnapshots.TryGetValue(vmId, out var mem))
+                                {
+                                    d.DedicatedMemoryUsedBytes = mem.DedicatedBytes;
+                                    d.SharedMemoryUsedBytes = mem.SharedBytes;
+                                    d.LocalMemoryUsedBytes = mem.LocalBytes;
+                                    d.CommittedMemoryBytes = mem.CommittedBytes;
+                                }
+                                if (includePerAdapter)
+                                {
+                                    var vmAdapters = GetVmAdapters(vmId);
+                                    foreach (var luidPair in memByLuid)
+                                    {
+                                        if (luidPair.Key.VmId != vmId) continue;
+                                        if (ResolveDeviceKey(luidPair.Key.Luid) is not { } devKey) continue;
+                                        var ad = vmAdapters.GetValueOrDefault(devKey);
+                                        ad.DedicatedMemoryUsedBytes += luidPair.Value.DedicatedBytes;
+                                        ad.SharedMemoryUsedBytes += luidPair.Value.SharedBytes;
+                                        ad.LocalMemoryUsedBytes += luidPair.Value.LocalBytes;
+                                        ad.CommittedMemoryBytes += luidPair.Value.CommittedBytes;
+                                        vmAdapters[devKey] = ad;
+                                    }
+                                    d.ByDeviceId = vmAdapters;
+                                }
+                                d.MemorySample = validMemSample;
+                                results[vmId] = d;
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            var failedMem = new PerformanceSampleInfo(PerformanceSampleState.Failed, observedAt, ex.Message);
+                            foreach (var vmId in validMemoryPids.Keys)
+                            {
+                                var d = results[vmId];
+                                d.MemorySample = failedMem;
+                                results[vmId] = d;
+                            }
+                        }
+                    }
                 }
                 var desired = expected.Values.SelectMany(names => names).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var stale in _gpuCounters.Where(counter => !desired.Contains(counter.InstanceName)
@@ -946,6 +1093,7 @@ namespace ExHyperV.Services
                 foreach (var pair in expected)
                 {
                     var data = results[pair.Key];
+                    int validReads = 0;
                     bool warming = false;
                     string? error = null;
                     foreach (string name in pair.Value)
@@ -964,14 +1112,29 @@ namespace ExHyperV.Services
                             }
                             float value = counter.NextValue();
                             if (!float.IsFinite(value) || value < 0) throw new InvalidDataException("GPU 计数器返回无效值。");
-                            TryGpuInstance(name, out _, out string engine);
-                            switch (engine.ToUpperInvariant())
+                            GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out _, out _, out var category);
+                            switch (category)
                             {
-                                case "3D": data.Gpu3d += value; break;
-                                case "COPY": data.GpuCopy += value; break;
-                                case "VIDEOENCODE": case "ENCODE": data.GpuEncode += value; break;
-                                case "VIDEODECODE": case "DECODE": data.GpuDecode += value; break;
+                                case GpuEngineCategory.ThreeD: data.Gpu3d += value; break;
+                                case GpuEngineCategory.Copy: data.GpuCopy += value; break;
+                                case GpuEngineCategory.Encode: data.GpuEncode += value; break;
+                                case GpuEngineCategory.Decode: data.GpuDecode += value; break;
                             }
+                            if (includePerAdapter && ResolveDeviceKey(luid) is { } devKey)
+                            {
+                                var vmAdapters = GetVmAdapters(pair.Key);
+                                var ad = vmAdapters.GetValueOrDefault(devKey);
+                                switch (category)
+                                {
+                                    case GpuEngineCategory.ThreeD: ad.Gpu3d += value; break;
+                                    case GpuEngineCategory.Copy: ad.GpuCopy += value; break;
+                                    case GpuEngineCategory.Encode: ad.GpuEncode += value; break;
+                                    case GpuEngineCategory.Decode: ad.GpuDecode += value; break;
+                                }
+                                vmAdapters[devKey] = ad;
+                                data.ByDeviceId = vmAdapters;
+                            }
+                            validReads++;
                         }
                         catch (Exception ex)
                         {
@@ -984,8 +1147,17 @@ namespace ExHyperV.Services
                             }
                         }
                     }
-                    data.Sample = new(error != null ? PerformanceSampleState.Failed
-                        : warming ? PerformanceSampleState.WarmingUp : PerformanceSampleState.Valid, observedAt, error);
+                    // WDDM 引擎子实例（如 3D#8、Video Engine 1#2）会在运行时动态创建或释放，只要同周期仍有成功采样的有效实例就保留有效样本。
+                    var sampleState = validReads > 0
+                        ? PerformanceSampleState.Valid
+                        : error != null
+                            ? PerformanceSampleState.Failed
+                            : warming
+                                ? PerformanceSampleState.WarmingUp
+                                : PerformanceSampleState.Valid;
+                    data.Sample = new(sampleState, observedAt, sampleState == PerformanceSampleState.Failed ? error : null);
+                    if (includePerAdapter && adapterBuckets.TryGetValue(pair.Key, out var perDev))
+                        data.ByDeviceId = perDev;
                     results[pair.Key] = data;
                 }
             }
@@ -999,23 +1171,13 @@ namespace ExHyperV.Services
             foreach (var vm in targets)
             {
                 var invalid = new PerformanceSampleInfo(state, observedAt, error);
-                results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid };
+                results[vm.Id] = new GpuUsageData { Sample = invalid, EnginePresenceSample = invalid, MemorySample = invalid };
             }
         }
 
-        private static bool TryGpuInstance(string name, out int pid, out string engine)
-        {
-            var match = GpuInstanceRegex.Match(name);
-            engine = match.Success ? match.Groups[2].Value : string.Empty;
-            pid = 0;
-            return name.StartsWith("pid_", StringComparison.OrdinalIgnoreCase) && match.Success
-                && int.TryParse(match.Groups[1].Value, out pid);
-        }
-
-        private static bool IsReportedGpuEngine(string engine)
-            => engine.Equals("3D", StringComparison.OrdinalIgnoreCase) || engine.Equals("Copy", StringComparison.OrdinalIgnoreCase)
-                || engine.Equals("VideoEncode", StringComparison.OrdinalIgnoreCase) || engine.Equals("Encode", StringComparison.OrdinalIgnoreCase)
-                || engine.Equals("VideoDecode", StringComparison.OrdinalIgnoreCase) || engine.Equals("Decode", StringComparison.OrdinalIgnoreCase);
+        private static bool TryGpuInstance(string name, out int pid, out GpuEngineCategory category)
+            => GpuPerformanceCounterParser.TryParseEngineInstance(name, out pid, out _, out _, out _, out category)
+                && GpuPerformanceCounterParser.TryParseProcessMemoryPid(name, out _);
 
         /// <summary>采样网络性能计数器，将收发速率写入传入的虚拟机模型。</summary>
         /// <param name="vms">要采样的虚拟机集合；更新方法会修改其中对应性能字段，调用者负责安排呈现线程。</param>
@@ -1327,17 +1489,60 @@ namespace ExHyperV.Services
             catch (Exception error) { metadataError = error.Message; }
             var after = ReadDiskFileStamp(path, out _);
             long currentSize = after?.Length ?? 0;
-            bool changed = before.HasValue && after != before;
-            bool capacityValid = metadata.Max > 0 && !changed;
+            bool replaced = before.HasValue && (!after.HasValue || after.Value.CreationTicks != before.Value.CreationTicks);
+            bool capacityValid = metadata.Max > 0 && !replaced;
             reportSamples?.Invoke(after.HasValue ? new(PerformanceSampleState.Valid, observed) : unavailable,
                 capacityValid ? new(PerformanceSampleState.Valid, observed)
                     : new(PerformanceSampleState.Unavailable, observed, metadataError
-                        ?? (changed ? "读取期间磁盘文件发生变化。" : "未取得虚拟磁盘容量。")));
+                        ?? (replaced ? "读取期间磁盘文件发生变化。" : "未取得虚拟磁盘容量。")));
             // Do not persist fallback/error results, or publish a query against a file
             // that changed while metadata was read. Concurrent readers publish complete entries.
             if (metadata.Max > 0 && before is DiskFileStamp unchanged && after == before)
                 _diskSizeCache[path] = new(unchanged, metadata.Max, metadata.Type);
             return (currentSize, capacityValid ? metadata.Max : 0, capacityValid ? metadata.Type : "Unknown");
+        }
+
+        internal static (string? ParentPath, int? DiffDepth, string? BasePath, string? Error) GetDiskChainSummary(
+            string path,
+            string diskType,
+            Func<string, string, (string? ParentPath, int? DiffDepth, string? BasePath)> readChain)
+        {
+            if (string.IsNullOrEmpty(path))
+                return (null, null, null, "未取得磁盘文件路径。");
+            if (string.Equals(diskType, "Unknown", StringComparison.OrdinalIgnoreCase))
+            {
+                _diskChainCache.TryRemove(path, out _);
+                return (null, null, null, "未取得虚拟磁盘分配类型。");
+            }
+            if (!string.Equals(diskType, "Differencing", StringComparison.OrdinalIgnoreCase))
+            {
+                _diskChainCache.TryRemove(path, out _);
+                return (null, 0, null, null);
+            }
+            var before = ReadDiskFileStamp(path, out bool missing);
+            if (missing)
+            {
+                _diskChainCache.TryRemove(path, out _);
+                return (null, null, null, "磁盘文件不存在。");
+            }
+            if (before is DiskFileStamp stamp && _diskChainCache.TryGetValue(path, out var cached) && cached.Stamp == stamp)
+                return (cached.ParentPath, cached.DiffDepth, cached.BasePath, cached.Error);
+            _diskChainCache.TryRemove(path, out _);
+
+            (string? ParentPath, int? DiffDepth, string? BasePath) chain = default;
+            string? chainError = null;
+            try { chain = readChain(path, diskType); }
+            catch (Exception error) { chainError = error.Message; }
+            var after = ReadDiskFileStamp(path, out _);
+            bool replaced = before.HasValue && (!after.HasValue || after.Value.CreationTicks != before.Value.CreationTicks);
+            if (replaced)
+                return (null, null, null, "读取期间磁盘文件发生变化。");
+            if (!string.IsNullOrWhiteSpace(chain.ParentPath) && !string.IsNullOrWhiteSpace(chain.BasePath)
+                && before is DiskFileStamp unchanged && after == before)
+            {
+                _diskChainCache[path] = new(unchanged, chain.ParentPath, chain.DiffDepth, chain.BasePath, chainError);
+            }
+            return (chain.ParentPath, chain.DiffDepth, chain.BasePath, chainError);
         }
 
         private static DiskFileStamp? ReadDiskFileStamp(string path, out bool missing)
@@ -1396,6 +1601,23 @@ namespace ExHyperV.Services
                 {
                     ReleaseService();
                     return (0, "Unknown");
+                }
+            }
+
+            internal (string? ParentPath, int? DiffDepth, string? BasePath) ReadChain(string path, string? knownType)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                try
+                {
+                    _service ??= _createService();
+                    if (_service is VirtualDiskMetadataReader metadataReader)
+                        return metadataReader.ReadDifferencingChainSummary(path, knownType);
+                    return (null, null, null);
+                }
+                catch
+                {
+                    ReleaseService();
+                    throw;
                 }
             }
 
@@ -1488,6 +1710,12 @@ namespace ExHyperV.Services
         private string ExtractPciId(string input) =>
             string.IsNullOrEmpty(input) ? null :
             Regex.Match(input, @"(VEN_[0-9A-Z]{4}&DEV_[0-9A-Z]{4})", RegexOptions.IgnoreCase).Value.ToUpper();
+
+        internal static string? NetworkDeviceKey(string? path)
+        {
+            var ids = Regex.Matches(path ?? "", @"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}");
+            return ids.Count >= 2 ? $"{ids[0].Value}/{ids[1].Value}".ToUpperInvariant() : null;
+        }
 
         private string ExtractFirstGuid(string input) =>
             string.IsNullOrEmpty(input) ? null :
