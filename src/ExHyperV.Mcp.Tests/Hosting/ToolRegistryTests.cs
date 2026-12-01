@@ -90,6 +90,21 @@ public sealed class ToolRegistryTests
         int fullInputSchemaBytes = allTools.Sum(t => t.ProtocolTool.InputSchema.GetRawText().Length + (t.ProtocolTool.Description?.Length ?? 0));
         int liteInputSchemaBytes = liteTools.Sum(t => t.ProtocolTool.InputSchema.GetRawText().Length + (t.ProtocolTool.Description?.Length ?? 0));
         Assert.IsTrue(liteInputSchemaBytes < fullInputSchemaBytes / 5, $"lite 档位 Schema 体积 ({liteInputSchemaBytes}) 应显著小于完整档位 ({fullInputSchemaBytes})。");
+
+        var liteMouseProps = liteTools.Single(t => t.ProtocolTool.Name == "console_mouse").ProtocolTool.InputSchema.GetProperty("properties");
+        var actionEnum = liteMouseProps.GetProperty("action").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
+        CollectionAssert.Contains(actionEnum, "click");
+        CollectionAssert.Contains(actionEnum, "wheel");
+        var btnEnum = liteMouseProps.GetProperty("button").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
+        CollectionAssert.DoesNotContain(btnEnum, "None");
+        Assert.IsFalse(liteMouseProps.GetProperty("sessionId").GetProperty("description").GetString()!.Contains("gpu_deployment_create", StringComparison.Ordinal));
+
+        var batchStepProps = allTools.Single(t => t.ProtocolTool.Name == "console_batch").ProtocolTool.InputSchema
+            .GetProperty("properties").GetProperty("steps").GetProperty("items").GetProperty("properties");
+        var batchOpEnum = batchStepProps.GetProperty("op").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
+        CollectionAssert.Contains(batchOpEnum, "click_text");
+        var batchBtnEnum = batchStepProps.GetProperty("button").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
+        CollectionAssert.DoesNotContain(batchBtnEnum, "None");
     }
 
     [TestMethod]

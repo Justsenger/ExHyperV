@@ -256,6 +256,20 @@ public sealed class ConsoleVisionAndWaitTests
         Assert.IsTrue(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", markId: firstMarkId)).IsError, "覆盖变更后的旧 markId 默认应拒绝点击。");
         Assert.IsFalse(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", markId: firstMarkId, allowStaleMark: true)).IsError == true);
 
+        // 3b. In lite profile, stale mark error omits non-existent allowStaleMark hint.
+        var liteSuite = new ConsoleToolSuite(
+            new ConsoleSessions(new ApiObjects(), (_, _) => fake),
+            fakeOcr,
+            launch: McpLaunchOptions.Parse(["--profile", "lite"]));
+        var liteConn = ToolReply.Normalize(await liteSuite.Session.Connect(Guid.NewGuid(), showMarks: true));
+        Guid liteSessionId = liteConn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+        long liteSeq = liteConn.StructuredContent!.Value.GetProperty("data").GetProperty("image").GetProperty("frameSequence").GetInt64();
+        fake.EmitDeltaFrame(1000, 500, liteSeq + 1, new ConsoleFrameRegion(mx, my, 80, 40));
+        var liteStale = ToolReply.Normalize(await liteSuite.Input.Mouse(liteSessionId, "click", markId: 1));
+        Assert.IsTrue(liteStale.IsError);
+        Assert.IsFalse(liteStale.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!.Contains("allowStaleMark", StringComparison.Ordinal));
+        await liteSuite.Session.Disconnect(liteSessionId);
+
         // 4. showMarks=true + cropToChanged=true updates cached marks to newly rendered marks!
         fakeOcr.NextLines = [new ConsoleOcrLine("新确定", 560, 290, 80, 24, 560, 580, 80, 48, 600, 604, null)];
         fake.EmitDeltaFrame(1000, 500, curSeq + 2, new ConsoleFrameRegion(500, 250, 200, 100));

@@ -400,6 +400,7 @@ public sealed class ConsoleInputExecutor
         RequireButton(button);
         long deadline = Environment.TickCount64 + waitMs;
         ConsoleOcrResult? lastOcr = null;
+        List<ConsoleOcrLine> allSegments = [];
         List<ConsoleOcrLine> matches = [];
         long lastCheckedSeq = -1;
 
@@ -412,8 +413,8 @@ public sealed class ConsoleInputExecutor
                 lastCheckedSeq = lastOcr?.FrameSequence ?? curSeq;
                 if (lastOcr is not null)
                 {
-                    var segments = ConsoleVisualDetector.SplitOcrLineSegments(lastOcr);
-                    matches = segments
+                    allSegments = ConsoleVisualDetector.SplitOcrLineSegments(lastOcr);
+                    matches = allSegments
                         .Where(seg => ConsoleVisualDetector.MatchesLiteralText(seg.Text, literalText, exact, ignoreSpaces))
                         .ToList();
                     if (matches.Count > 0) break;
@@ -430,7 +431,10 @@ public sealed class ConsoleInputExecutor
         if (matches.Count == 0)
         {
             string langs = lastOcr.AvailableLanguages.Count == 0 ? L.Get("Ocr_NoneWord") : string.Join(", ", lastOcr.AvailableLanguages);
-            throw new InvalidOperationException(L.Format("Inp_ClickTextNotFound", literalText, lastOcr.UsedLanguage, langs));
+            string? candidates = FormatOcrCandidates(allSegments);
+            throw new InvalidOperationException(candidates is null
+                ? L.Format("Inp_ClickTextNotFound", literalText, lastOcr.UsedLanguage, langs)
+                : L.Format("Inp_ClickTextNotFoundWithCandidates", literalText, lastOcr.UsedLanguage, langs, candidates));
         }
 
         int index = occurrence < 0 ? matches.Count + occurrence : occurrence;
@@ -652,6 +656,25 @@ public sealed class ConsoleInputExecutor
             throw new InvalidOperationException(L.Format("Inp_RejectedDisconnected", operation, snap.LastDisconnectCode ?? 0, snap.LastDisconnectError ?? L.Get("Vis_ClosedFallback")));
         }
         throw new InvalidOperationException(L.Format("Inp_RejectedNotReady", operation));
+    }
+
+    private static string? FormatOcrCandidates(List<ConsoleOcrLine> segments)
+    {
+        if (segments.Count == 0) return null;
+        var sb = new StringBuilder();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int count = 0;
+        foreach (var seg in segments)
+        {
+            string text = seg.Text.Trim();
+            if (text.Length == 0 || !seen.Add(text)) continue;
+            if (text.Length > 40) text = text[..40];
+            if (sb.Length > 0) sb.Append(", ");
+            if (sb.Length + text.Length > 280) break;
+            sb.Append(text);
+            if (++count >= 18) break;
+        }
+        return sb.Length > 0 ? sb.ToString() : null;
     }
 
     private static async Task EnsureAcceptedWithRetryAsync(

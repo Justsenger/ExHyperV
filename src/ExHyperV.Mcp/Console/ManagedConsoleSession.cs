@@ -269,15 +269,20 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
             if (recent.Any(e => e.Changed)) return null;
 
             bool sameAction = recent.All(e => string.Equals(e.Action, action, StringComparison.OrdinalIgnoreCase));
-            if (!sameAction) return null;
-
-            if (guestX.HasValue && guestY.HasValue && recent.All(e => e.GuestX.HasValue && e.GuestY.HasValue))
+            if (sameAction)
             {
-                bool nearby = recent.All(e => Math.Abs(e.GuestX!.Value - guestX.Value) <= 32 && Math.Abs(e.GuestY!.Value - guestY.Value) <= 32);
-                if (nearby)
-                    return L.Get("Con_StuckNearby");
+                if (guestX.HasValue && guestY.HasValue && recent.All(e => e.GuestX.HasValue && e.GuestY.HasValue))
+                {
+                    bool nearby = recent.All(e => Math.Abs(e.GuestX!.Value - guestX.Value) <= 32 && Math.Abs(e.GuestY!.Value - guestY.Value) <= 32);
+                    if (nearby)
+                        return L.Get("Con_StuckNearby");
+                }
+                return L.Get("Con_StuckRepeated");
             }
-            return L.Get("Con_StuckRepeated");
+
+            if (traceHistory.Count >= 4 && traceHistory.TakeLast(4).All(e => !e.Changed))
+                return L.Format("Con_StuckMixed", 4);
+            return null;
         }
     }
 
@@ -318,7 +323,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         }
     }
 
-    public ConsoleScreenMark GetMark(int markId, bool allowStale = false)
+    public ConsoleScreenMark GetMark(int markId, bool allowStale = false, bool isLite = false)
     {
         lock (gate)
         {
@@ -338,7 +343,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                     bool overlapsTarget = r.X < match.X + match.Width && r.X + r.Width > match.X
                         && r.Y < match.Y + match.Height && r.Y + r.Height > match.Y;
                     if (coversWhole || overlapsTarget)
-                        throw new InvalidOperationException(L.Format("Con_MarkRegionChanged", markId, lastMarksFrameSequence, lastFrameSequence));
+                        throw new InvalidOperationException(L.Format(isLite ? "Con_MarkRegionChangedLite" : "Con_MarkRegionChanged", markId, lastMarksFrameSequence, lastFrameSequence));
                 }
             }
             return match;

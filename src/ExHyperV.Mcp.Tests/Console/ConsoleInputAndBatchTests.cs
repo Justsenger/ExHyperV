@@ -320,6 +320,19 @@ public sealed class ConsoleInputAndBatchTests
         // 3. Passing only x without y fails cleanly with InvalidArgument.
         Assert.IsTrue(ToolReply.Normalize(await suite.Input.Type(sessionId, text: "abc", x: 100)).IsError);
 
+        // 4. Mixed alternating actions with no visual change trigger Con_StuckMixed on the 4th action,
+        // and console_click_text misses include visible OCR candidates in the error message.
+        Assert.IsFalse(ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 100, y: 100)).IsError == true);
+        Assert.IsFalse(ToolReply.Normalize(await suite.Input.Type(sessionId, text: "a")).IsError == true);
+        Assert.IsFalse(ToolReply.Normalize(await suite.Input.Key(sessionId, keys: ["Tab"])).IsError == true);
+        var mixedFourth = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 200, y: 200));
+        string? mixedWarn = mixedFourth.StructuredContent!.Value.GetProperty("data").GetProperty("warning").GetString();
+        Assert.IsFalse(string.IsNullOrWhiteSpace(mixedWarn), "跨动作连续 4 次无变化应触发混合停滞警告。");
+
+        var missReply = ToolReply.Normalize(await suite.Input.ClickText(sessionId, "不存在按钮"));
+        Assert.IsTrue(missReply.IsError);
+        Assert.Contains("开始", missReply.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
+
         await suite.Session.Disconnect(sessionId);
     }
 }

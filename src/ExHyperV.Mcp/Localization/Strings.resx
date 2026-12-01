@@ -730,6 +730,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Con_StuckRepeated" xml:space="preserve">
     <value>3 consecutive actions of the same type produced no screen change, consider switching interaction strategy or checking focus and IME state.</value>
   </data>
+  <data name="Con_StuckMixed" xml:space="preserve">
+    <value>{0} consecutive interactive actions produced no screen change. Avoid repeating blind clicks or typing, check window focus or call console_screenshot(showMarks=true) to re-inspect the screen.</value>
+  </data>
   <data name="Con_NoMarksGenerated" xml:space="preserve">
     <value>No Set-of-Mark annotations exist for this session yet, call console_screenshot with showMarks=true first.</value>
   </data>
@@ -741,6 +744,12 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Con_MarkRegionChanged" xml:space="preserve">
     <value>The screen region around mark [{0}] has changed since frame {1} (current frame {2}), capture a fresh screenshot or pass allowStaleMark=true to force click.</value>
+  </data>
+  <data name="Con_MarkRegionChangedLite" xml:space="preserve">
+    <value>The screen region around mark [{0}] has changed since frame {1} (current frame {2}). Call console_screenshot(showMarks=true) to refresh marks or pass normalized 0-1000 x, y coordinates directly.</value>
+  </data>
+  <data name="Con_ConnectVmNotRunning" xml:space="preserve">
+    <value>VM is currently in '{0}' state (not Running), so console connection cannot be established. Call vm_power(action='Start') first.</value>
   </data>
   <data name="Con_ConnectTimeoutRange" xml:space="preserve">
     <value>connectTimeoutSeconds must be between 1 and 120 seconds.</value>
@@ -936,6 +945,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Inp_ClickTextNotFound" xml:space="preserve">
     <value>Target text not found on screen: {0} (OCR language: {1}, host installed: {2})</value>
+  </data>
+  <data name="Inp_ClickTextNotFoundWithCandidates" xml:space="preserve">
+    <value>Target text not found on screen: {0} (OCR language: {1}, host installed: {2}). Visible text on screen: {3}</value>
   </data>
   <data name="Inp_ClickTextOccurrenceRange" xml:space="preserve">
     <value>Target text '{0}' matched {1} times, occurrence={2} is out of range.</value>
@@ -2046,6 +2058,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="LiteParam_toY" xml:space="preserve">
     <value>0 to 1000 normalized destination Y for drag.</value>
+  </data>
+  <data name="LiteParam_sessionId" xml:space="preserve">
+    <value>Console session ID returned by console_connect.</value>
   </data>
   <data name="Tool_console_batch_Title" xml:space="preserve">
     <value>Execute Batched Console Actions</value>

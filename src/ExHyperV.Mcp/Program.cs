@@ -73,6 +73,8 @@ if (launch.Transport == "http")
 }
 else
 {
+    if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WLOG_LEVEL")))
+        Environment.SetEnvironmentVariable("WLOG_LEVEL", "OFF");
     var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = [], ContentRootPath = AppContext.BaseDirectory });
     ConfigureServices(builder, launch);
     await builder.Build().RunAsync();

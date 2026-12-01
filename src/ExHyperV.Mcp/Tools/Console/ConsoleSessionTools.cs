@@ -3,6 +3,7 @@ using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Mcp.Vm;
+using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using ModelContextProtocol.Protocol;
@@ -21,6 +22,7 @@ public sealed class ConsoleSessionTools
     private readonly Func<Guid, string?, Task<(string CheckpointId, string Name)>> createCheckpoint;
     private readonly Func<Guid, string, Task<string>> applyCheckpoint;
     private readonly Func<Guid, string, Task> deleteCheckpoint;
+    private readonly Func<Guid, CancellationToken, Task<VmState?>>? queryVmState;
     private readonly bool isLite;
 
     public ConsoleSessionTools(
@@ -29,7 +31,8 @@ public sealed class ConsoleSessionTools
         VmCheckpointCoordinator checkpoints,
         SerialConsoleSessions serialSessions,
         TempIsoDeliveries isoDeliveries,
-        McpLaunchOptions launch)
+        McpLaunchOptions launch,
+        VmQueryService? vmQuery = null)
         : this(
             sessions,
             ocrEngine,
@@ -39,7 +42,8 @@ public sealed class ConsoleSessionTools
             checkpoints.DeleteOrphanAsync,
             serialSessions,
             isoDeliveries,
-            launch)
+            launch,
+            vmQuery is null ? null : (vmId, ct) => QueryVmStateCoreAsync(vmQuery, vmId, ct))
     { }
 
     internal ConsoleSessionTools(
@@ -51,7 +55,8 @@ public sealed class ConsoleSessionTools
         Func<Guid, string, Task>? deleteCheckpoint = null,
         SerialConsoleSessions? serialSessions = null,
         TempIsoDeliveries? isoDeliveries = null,
-        McpLaunchOptions? launch = null)
+        McpLaunchOptions? launch = null,
+        Func<Guid, CancellationToken, Task<VmState?>>? queryVmState = null)
     {
         var defaultCoordinator = createCheckpoint is null || applyCheckpoint is null || deleteCheckpoint is null
             ? new VmCheckpointCoordinator()
@@ -64,6 +69,7 @@ public sealed class ConsoleSessionTools
         this.deleteCheckpoint = deleteCheckpoint ?? defaultCoordinator!.DeleteOrphanAsync;
         this.serialSessions = serialSessions;
         this.isoDeliveries = isoDeliveries;
+        this.queryVmState = queryVmState;
         this.isLite = launch?.IsLite == true;
     }
 
@@ -93,6 +99,13 @@ public sealed class ConsoleSessionTools
         requireAdministrator();
         if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
+
+        if (queryVmState is not null)
+        {
+            VmState? vmState = await queryVmState(vmId, cancellationToken);
+            if (vmState is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated)
+                throw new InvalidOperationException(L.Format("Con_ConnectVmNotRunning", vmState.Value));
+        }
 
         string? boundCpId = null;
         string? boundCpName = null;
@@ -343,4 +356,15 @@ public sealed class ConsoleSessionTools
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
             : ToolReply.Result(payload);
     });
+
+    private static async Task<VmState?> QueryVmStateCoreAsync(VmQueryService queryService, Guid vmId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var reply = await queryService.QueryAsync(new VmQueryRequest([VmIdentityFields.State], [vmId]), cancellationToken);
+            if (!reply.HasData || reply.Data.VirtualMachines.Count == 0) return null;
+            return reply.Data.VirtualMachines[0].Get(VmIdentityFields.State)?.Value is VmState state ? state : null;
+        }
+        catch { return null; }
+    }
 }

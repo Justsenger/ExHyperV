@@ -105,7 +105,7 @@ public sealed class ConsoleInputTools
         string effectiveSpace;
         if (markId.HasValue)
         {
-            var mark = session.GetMark(markId.Value, allowStaleMark);
+            var mark = session.GetMark(markId.Value, allowStaleMark, isLite);
             effectiveX = mark.X + mark.Width / 2.0;
             effectiveY = mark.Y + mark.Height / 2.0;
             effectiveSpace = "guest";
@@ -374,7 +374,7 @@ public sealed class ConsoleInputTools
             string effectiveSpace;
             if (markId.HasValue)
             {
-                var mark = session.GetMark(markId.Value, allowStaleMark);
+                var mark = session.GetMark(markId.Value, allowStaleMark, isLite);
                 effectiveX = mark.X + mark.Width / 2.0;
                 effectiveY = mark.Y + mark.Height / 2.0;
                 effectiveSpace = "guest";

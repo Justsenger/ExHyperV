@@ -2,6 +2,7 @@ using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Tools.Console;
 using ExHyperV.Mcp.Vm;
+using ExHyperV.Models;
 using ExHyperV.Tools;
 
 namespace ExHyperV.Mcp.Tests.Fakes;
@@ -23,7 +24,8 @@ internal sealed class ConsoleToolSuite
         Func<Guid, string, Task>? deleteCheckpoint = null,
         SerialConsoleSessions? serialSessions = null,
         TempIsoDeliveries? isoDeliveries = null,
-        McpLaunchOptions? launch = null)
+        McpLaunchOptions? launch = null,
+        Func<Guid, CancellationToken, Task<VmState?>>? queryVmState = null)
     {
         var engine = ocr ?? new FakeConsoleOcrEngine();
         var executor = new ConsoleInputExecutor(engine, sendCad ?? (_ => Task.FromResult(ApiResponse.Ok())));
@@ -38,7 +40,8 @@ internal sealed class ConsoleToolSuite
             deleteCheckpoint,
             serialSessions,
             isoDeliveries,
-            launch);
+            launch,
+            queryVmState);
         Vision = new ConsoleVisionTools(sessions, engine, executor, noopAdmin, queryHostVmDiagnostic, launch);
         Input = new ConsoleInputTools(sessions, executor, engine, noopAdmin, launch);
         Media = new ConsoleMediaTools(sessions, noopAdmin);

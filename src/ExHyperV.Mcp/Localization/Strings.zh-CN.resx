@@ -730,6 +730,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Con_StuckRepeated" xml:space="preserve">
     <value>连续 3 次同类操作后画面均未变化，建议切换交互策略或检查输入法与焦点状态。</value>
   </data>
+  <data name="Con_StuckMixed" xml:space="preserve">
+    <value>连续 {0} 次交互操作后画面均未变化，请停止盲目重复点击或输入，建议检查窗口焦点、改用快捷键或调用 console_screenshot(showMarks=true) 重新确认界面。</value>
+  </data>
   <data name="Con_NoMarksGenerated" xml:space="preserve">
     <value>当前会话尚未生成界面编号标注，请先带 showMarks=true 调用 console_screenshot。</value>
   </data>
@@ -741,6 +744,12 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Con_MarkRegionChanged" xml:space="preserve">
     <value>编号 [{0}] 所在区域在标注后已发生画面更新（标注帧 {1}，当前帧 {2}），请重新截屏确认，或传 allowStaleMark=true 强制点击。</value>
+  </data>
+  <data name="Con_MarkRegionChangedLite" xml:space="preserve">
+    <value>编号 [{0}] 所在区域在标注后已发生画面更新（标注帧 {1}，当前帧 {2}）。请先调用 console_screenshot(showMarks=true) 刷新编号，或直接传入 0 至 1000 归一化 x、y 坐标。</value>
+  </data>
+  <data name="Con_ConnectVmNotRunning" xml:space="preserve">
+    <value>虚拟机当前处于 {0} 状态（尚未运行），无法建立控制台连接。请先调用 vm_power(action="Start") 开机后再连接。</value>
   </data>
   <data name="Con_ConnectTimeoutRange" xml:space="preserve">
     <value>connectTimeoutSeconds 范围为 1 至 120 秒。</value>
@@ -936,6 +945,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Inp_ClickTextNotFound" xml:space="preserve">
     <value>未在当前画面中找到目标文字：{0}（当前 OCR 语言：{1}，宿主机可用语言：{2}）</value>
+  </data>
+  <data name="Inp_ClickTextNotFoundWithCandidates" xml:space="preserve">
+    <value>未在当前画面中找到目标文字：{0}（当前 OCR 语言：{1}，宿主机可用语言：{2}）。当前画面识别到的可见文本：{3}</value>
   </data>
   <data name="Inp_ClickTextOccurrenceRange" xml:space="preserve">
     <value>目标文字 [{0}] 共有 {1} 处匹配，occurrence={2} 超出有效范围。</value>
@@ -2046,6 +2058,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="LiteParam_toY" xml:space="preserve">
     <value>拖拽终点纵坐标（0 至 1000）。</value>
+  </data>
+  <data name="LiteParam_sessionId" xml:space="preserve">
+    <value>由 console_connect 返回的控制台会话编号。</value>
   </data>
   <data name="Tool_console_batch_Title" xml:space="preserve">
     <value>批量执行虚拟机控制台动作序列</value>

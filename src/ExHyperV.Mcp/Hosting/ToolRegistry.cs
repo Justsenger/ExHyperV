@@ -106,7 +106,12 @@ public static class ToolRegistry
                                     stepField["description"] = localizedStep;
                             }
                         }
+                        if (stepProps["op"] is JsonObject opField)
+                            opField["enum"] = new JsonArray("move", "click", "double_click", "down", "up", "drag", "wheel", "key", "type", "clipboard_set", "wait", "wait_idle", "wait_change", "wait_text", "click_text");
+                        if (stepProps["button"] is JsonObject batchButtonField)
+                            batchButtonField["enum"] = new JsonArray("Left", "Right", "Middle", null);
                     }
+                    ConstrainToolProperty(name, pair.Key, propObj);
                 }
                 else
                 {
@@ -131,6 +136,18 @@ public static class ToolRegistry
         }
         protocol.InputSchema = JsonSerializer.SerializeToElement(input);
         return new RegisteredTool(inner, protocol, journaled);
+    }
+
+    private static void ConstrainToolProperty(string toolName, string propertyName, JsonObject propObj)
+    {
+        if (toolName == "console_mouse" && propertyName == "action")
+        {
+            propObj["enum"] = new JsonArray("move", "click", "double_click", "down", "up", "drag", "wheel");
+        }
+        else if (toolName is "console_mouse" or "console_click_text" && propertyName == "button")
+        {
+            propObj["enum"] = new JsonArray("Left", "Right", "Middle");
+        }
     }
 
     private static bool MatchesProfile(string name, string group, string profile) => profile switch

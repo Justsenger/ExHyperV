@@ -265,5 +265,16 @@ public sealed class ConsoleSessionAndLifecycleTests
         Assert.AreEqual(ConsoleService.RdpBasicBackendId, rbLock.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("backend").GetString(),
             "回滚到锁屏状态时 console_rollback 默认应通过 auto 自动回落至 RdpBasic。");
         await suite2.Session.Disconnect(enhSessionId);
+
+        // Connect fails fast with actionable vm_power hint when VM is PoweredOff without creating checkpoint.
+        bool cpCreated = false;
+        var offSuite = new ConsoleToolSuite(
+            new ConsoleSessions(new ApiObjects(), (_, _) => CreateConn()),
+            createCheckpoint: (_, name) => { cpCreated = true; return Task.FromResult(("cp-x", name ?? "x")); },
+            queryVmState: (_, _) => Task.FromResult<ExHyperV.Models.VmState?>(ExHyperV.Models.VmState.PoweredOff));
+        var offReply = ToolReply.Normalize(await offSuite.Session.Connect(Guid.NewGuid(), checkpointName: "ShouldNotCreate"));
+        Assert.IsTrue(offReply.IsError);
+        Assert.IsFalse(cpCreated, "关机状态应在创建检查点前快速失败。");
+        Assert.Contains("vm_power", offReply.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
     }
 }
