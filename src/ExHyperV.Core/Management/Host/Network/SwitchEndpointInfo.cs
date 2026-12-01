@@ -5,6 +5,18 @@ namespace ExHyperV.Models
     /// </summary>
     public class SwitchEndpointInfo
     {
+        /// <summary>来宾虚拟机 GUID，宿主端口为空。</summary>
+        public Guid? VmId { get; init; }
+        /// <summary>来宾网卡设备 GUID，宿主端口为空。</summary>
+        public Guid? DeviceId { get; init; }
+        /// <summary>目标交换机 GUID。</summary>
+        public Guid? SwitchId { get; init; }
+        /// <summary>是否已接通目标交换机。</summary>
+        public bool IsConnected { get; init; }
+        /// <summary>宿主端口的接口 GUID。</summary>
+        public Guid? ConnectionId { get; init; }
+        /// <summary>此端口上观察到的全部单播地址。</summary>
+        public IReadOnlyList<string> IpAddresses { get; init; } = [];
         /// <summary>接入交换机的虚拟机名称或宿主管理操作系统名称。</summary>
         /// <fielddoc>
         /// <meaning>接入交换机的虚拟机名称或宿主管理操作系统名称。</meaning>

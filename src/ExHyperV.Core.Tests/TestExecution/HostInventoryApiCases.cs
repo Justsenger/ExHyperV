@@ -9,7 +9,7 @@ namespace ExHyperV.Core.Tests.TestExecution;
 
 internal static class HostInventoryApiCases
 {
-    internal static bool Supports(CatalogTest p) => p.Api is "HostSystemInfoService.GetSystemInfoAsync()" or "HostSystemInfoService.GetProcessorDisplayNameAsync()" or "HostGpuService.GetHostGpusAsync()"
+    internal static bool Supports(CatalogTest p) => p.Api is "HostSystemInfoService.GetSystemInfoAsync()" or "HostSystemInfoService.GetProcessorDisplayNameAsync()" or "HostSystemInfoService.GetMemoryDisplaySpecAsync()" or "HostGpuService.GetHostGpusAsync()"
         or "HyperVSwitchService.GetBridgeableAdaptersAsync()" or "HyperVSwitchService.GetNetworkInfoAsync()" or "HyperVSwitchService.GetFullSwitchNetworkStateAsync()"
         or "HostPcieService.GetPCIeInfoAsync()" or "HostPcieService.GetControllerDisksAsync()" or "HyperVSchedulerService.GetSchedulerType()"
         or "HyperVSchedulerService.GetConfiguredSchedulerType()" or "HostProductTypeService.GetPendingSwitch()" or "HostProductTypeService.CanApplySwitch()"
@@ -66,6 +66,21 @@ internal static class HostInventoryApiCases
             c.Require(ReferenceEquals(a, b), "并发调用复用缓存任务"); var result = await a;
             c.Require(!string.IsNullOrWhiteSpace(result), "处理器显示名称非空");
             foreach (var cpu in cpus) c.Require(result.Contains(Convert.ToString(cpu["Name"])!.Trim(), StringComparison.Ordinal), "处理器显示名称保留系统名称");
+            return;
+        }
+        if (p.Api == "HostSystemInfoService.GetMemoryDisplaySpecAsync()")
+        {
+            var modules = SystemBaseline.Query(
+                "SELECT Capacity, SMBIOSMemoryType, MemoryType, ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory", "root/cimv2");
+            var a = c.Call(HostSystemInfoService.GetMemoryDisplaySpecAsync); var b = c.Call(HostSystemInfoService.GetMemoryDisplaySpecAsync);
+            c.Require(ReferenceEquals(a, b), "并发调用复用缓存任务");
+            var result = await a;
+            uint? ReadUInt(object? v) => v != null && uint.TryParse(Convert.ToString(v, CultureInfo.InvariantCulture), out uint parsed) ? parsed : null;
+            var expected = HostSystemInfoService.FormatMemoryDisplaySpec(modules
+                .Where(m => ulong.TryParse(Convert.ToString(m["Capacity"], CultureInfo.InvariantCulture), out ulong cap) && cap > 0)
+                .Select(m => (ReadUInt(m["SMBIOSMemoryType"]), ReadUInt(m["MemoryType"]), ReadUInt(m["ConfiguredClockSpeed"]), ReadUInt(m["Speed"])))
+                .ToArray());
+            c.Equal(expected, result, "内存池规格摘要与系统 SMBIOS 基准一致");
             return;
         }
         if (p.Api == "HostProductTypeService.CanApplySwitch()")
@@ -167,12 +182,23 @@ internal static class HostInventoryApiCases
             static string Endpoint(string? name, string? mac) => $"{name} / {mac?.Replace(":", "").Replace("-", "").ToUpperInvariant()}";
             c.Sequence(native.GetProperty("items").EnumerateArray().Select(x => Endpoint(x.GetProperty("VMName").GetString(), x.GetProperty("MacAddress").GetString())).Order(), result.Select(x => Endpoint(x.Name, x.MacAddress)).Order(), "专属交换机端点名称与 MAC"); return;
         }
-        var adapters = await WindowsTestCommand.RunAsync("$physical=@(Get-CimInstance -Namespace root/StandardCimv2 -ClassName MSFT_NetAdapter|Where-Object ConnectorPresent|Select-Object -ExpandProperty PnPDeviceID); @{items=@(Get-CimInstance Win32_NetworkAdapter|Where-Object {$_.NetConnectionID -and $physical -contains $_.PNPDeviceID}|Select-Object GUID,PNPDeviceID,NetConnectionID)}|ConvertTo-Json -Depth 4");
+        var externalIds = SystemBaseline.Query("SELECT * FROM Msvm_ExternalEthernetPort")
+            .Where(r => !string.IsNullOrWhiteSpace(Convert.ToString(r["__PATH"])))
+            .Select(r => Guid.Parse(Convert.ToString(r["DeviceID"])!.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase))).ToHashSet();
+        var visible = SystemBaseline.Query("SELECT InterfaceGuid, PnPDeviceID, HardwareInterface, InterfaceOperationalStatus, MediaConnectState FROM MSFT_NetAdapter WHERE Hidden = FALSE AND InterfaceOperationalStatus <> 6",
+            @"root\StandardCimv2").Select(r => new
+            {
+                Id = Guid.Parse(Convert.ToString(r["InterfaceGuid"])!), Pnp = Convert.ToString(r["PnPDeviceID"]),
+                Physical = Convert.ToBoolean(r["HardwareInterface"]),
+                Online = Convert.ToUInt32(r["InterfaceOperationalStatus"]) == 1 && Convert.ToUInt32(r["MediaConnectState"]) != 2
+            }).ToList();
+        var physical = visible.Where(n => n.Physical || externalIds.Contains(n.Id))
+            .GroupBy(n => string.IsNullOrWhiteSpace(n.Pnp) ? n.Id.ToString("B") : n.Pnp, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(n => n.Online).ThenByDescending(n => externalIds.Contains(n.Id)).ThenBy(n => n.Id).First().Id).ToHashSet();
         if (p.Api.Contains("GetBridgeable"))
         {
-            var ports = new[] { "Msvm_ExternalEthernetPort", "Msvm_WiFiPort" }.SelectMany(cls => SystemBaseline.Query("SELECT DeviceID FROM " + cls)).Select(r => Guid.Parse(Convert.ToString(r["DeviceID"])!.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase))).ToHashSet();
             var result = await c.CallAsync(HyperVSwitchService.GetBridgeableAdaptersAsync);
-            c.Sequence(adapters.GetProperty("items").EnumerateArray().Select(x => Guid.Parse(x.GetProperty("GUID").GetString()!)).Where(ports.Contains).Order(), result.Select(v => v.ConnectionId).Order(), "可桥接物理接口 GUID");
+            c.Sequence(physical.Where(externalIds.Contains).Order(), result.Select(v => v.ConnectionId).Order(), "可桥接物理接口 GUID");
         }
         else
         {
@@ -180,7 +206,11 @@ internal static class HostInventoryApiCases
             var switches = SystemBaseline.Query("SELECT Name,ElementName FROM Msvm_VirtualEthernetSwitch");
             c.Sequence(switches.Select(v => Guid.Parse(Convert.ToString(v["Name"])!)).Order(), result.Switches.Select(v => Guid.Parse(v.Id)).Order(), "交换机完整 GUID 集合");
             foreach (var s in result.Switches) c.Equal(Convert.ToString(switches.Single(v => Guid.Parse(Convert.ToString(v["Name"])!) == Guid.Parse(s.Id))["ElementName"]), s.SwitchName, "交换机名称");
-            c.Sequence(adapters.GetProperty("items").EnumerateArray().Select(v => Guid.Parse(v.GetProperty("GUID").GetString()!)).Order(), result.PhysicalAdapters.Select(v => v.ConnectionId).Order(), "物理上游 GUID 集合");
+            var upstreamIds = result.PhysicalAdapters.Select(v => v.ConnectionId).ToHashSet();
+            var boundIds = result.Switches.SelectMany(sw => sw.Uplinks).Select(a => a.ConnectionId).ToHashSet();
+            var visibleIds = visible.Select(n => n.Id).ToHashSet();
+            c.Require(physical.IsSubsetOf(upstreamIds), "上游清单包含可见物理设备");
+            c.Require(upstreamIds.All(id => visibleIds.Contains(id) || boundIds.Contains(id)), "上游接口可见或有实际交换机绑定");
         }
     }
     [DllImport("ntdll.dll")] private static extern int NtQuerySystemInformation(int info, [Out] byte[] buffer, uint size, out uint written);

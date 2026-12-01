@@ -8,7 +8,9 @@ namespace ExHyperV.Models
         /// <summary>内部交换机配合宿主 L3 NAT（HCN / WinNAT / ICS）共享的模式。</summary>
         NAT,
         /// <summary>未连接外部端口且未启用宿主 NAT 共享的内部或专用网络。</summary>
-        Isolated
+        Isolated,
+        /// <summary>尚未识别交换机连接模式。</summary>
+        Unknown
     }
 
     /// <summary>Hyper-V 二层虚拟交换机的原生端口拓扑类型。</summary>
@@ -19,7 +21,9 @@ namespace ExHyperV.Models
         /// <summary>内部交换机（无外部端口，有宿主机 vEthernet 内部端口）。</summary>
         Internal,
         /// <summary>专用交换机（无外部端口，也无宿主机内部端口）。</summary>
-        Private
+        Private,
+        /// <summary>尚未识别二层端口拓扑。</summary>
+        Unknown
     }
 
     /// <summary>附着在内部虚拟交换机宿主端口上的三层 NAT 转发引擎类型。</summary>
@@ -47,13 +51,13 @@ namespace ExHyperV.Models
         /// <fielddoc>
         /// <meaning>按物理上联和宿主 NAT 关系识别的交换机模式。StateError 非空时表示本次识别未完整成功。</meaning>
         /// </fielddoc>
-        public SwitchMode SwitchType { get; init; }
+        public SwitchMode SwitchType { get; init; } = SwitchMode.Unknown;
         /// <summary>Hyper-V 原生二层交换机骨架类型（External / Internal / Private）。</summary>
         /// <fielddoc>
         /// <meaning>Hyper-V 原生二层虚拟交换机的端口拓扑类型。</meaning>
         /// <values kind="options">External：外部交换机；Internal：内部交换机；Private：专用交换机。</values>
         /// </fielddoc>
-        public HyperVSwitchKind SwitchKind { get; init; }
+        public HyperVSwitchKind SwitchKind { get; init; } = HyperVSwitchKind.Unknown;
         /// <summary>附着在 Internal 交换机宿主端口上的三层 NAT 引擎。</summary>
         /// <fielddoc>
         /// <meaning>附着在内部交换机宿主端口上的三层 NAT 转发引擎类型。</meaning>
@@ -78,6 +82,12 @@ namespace ExHyperV.Models
         /// <values kind="format">GUID 字符串。</values>
         /// </fielddoc>
         public string Id { get; init; } = string.Empty;
+        /// <summary>按实际二层绑定枚举的全部物理上联。</summary>
+        public IReadOnlyList<SwitchUpstreamAdapter> Uplinks { get; init; } = [];
+        /// <summary>通过该交换机接入的全部宿主管理接口。</summary>
+        public IReadOnlyList<SwitchUpstreamAdapter> HostPorts { get; init; } = [];
+        /// <summary>已确认承载此 NAT 的宿主管理接口 GUID。无法确定时为空集合。</summary>
+        public IReadOnlyList<Guid> NatHostPortIds { get; init; } = [];
         /// <summary>交换机使用的宿主上游网卡。</summary>
         /// <fielddoc>
         /// <meaning>交换机使用的宿主上游网卡。</meaning>

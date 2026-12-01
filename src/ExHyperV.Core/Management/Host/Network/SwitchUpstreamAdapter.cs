@@ -25,6 +25,32 @@ public enum AdapterMediaKind
 public sealed record SwitchUpstreamAdapter(Guid ConnectionId, string DeviceId, string Description, string Name,
     bool LinkUp)
 {
+    /// <summary>宿主网络接口当前的索引。</summary>
+    public uint InterfaceIndex { get; init; }
+    /// <summary>显示所选地址族的接口跃点，未取得时为空。</summary>
+    public uint? InterfaceMetric { get; init; }
+    /// <summary>是否观察到活动默认路由。读取失败时为空。</summary>
+    public bool? HasDefaultRoute { get; init; }
+    /// <summary>所选默认路由的下一跳，优先 IPv4，其次 IPv6。</summary>
+    public string? DefaultRouteNextHop { get; init; }
+    /// <summary>默认路由跃点与同地址族接口跃点之和。</summary>
+    public long? EffectiveRouteMetric { get; init; }
+    /// <summary>是否为宿主优先地址族中有效跃点最低的默认出口。</summary>
+    public bool IsPrimaryExit { get; init; }
+    /// <summary>此接口是否为管理操作系统的交换机端口。</summary>
+    public bool IsManagementPort { get; init; }
+    /// <summary>接口的全部 IPv4 单播地址，链路本地地址排在最后。</summary>
+    public IReadOnlyList<string> Ipv4Addresses { get; init; } = [];
+    /// <summary>接口的全部 IPv6 单播地址。</summary>
+    public IReadOnlyList<string> Ipv6Addresses { get; init; } = [];
+    /// <summary>接口是否具有 IPv4 链路本地地址。</summary>
+    public bool HasApipa => Ipv4Addresses.Any(address => address.StartsWith("169.254.", StringComparison.Ordinal));
+    /// <summary>接口的 MAC 地址，未取得时为空。</summary>
+    public string? MacAddress { get; init; }
+    /// <summary>连接配置文件是否报告了互联网连通状态。</summary>
+    public bool InternetAccessKnown { get; init; }
+
+    internal IReadOnlyList<string> Ipv4Prefixes { get; init; } = [];
     internal string ExternalPortPath { get; init; } = string.Empty;
 
     internal SwitchUpstreamAdapter(Guid connectionId, string deviceId, string description, string name,
@@ -42,7 +68,7 @@ public sealed record SwitchUpstreamAdapter(Guid ConnectionId, string DeviceId, s
     /// <meaning>是否已关联可用于 Hyper-V 外部虚拟交换机二层桥接的系统端口。</meaning>
     /// <values kind="options">true：具备外部桥接端口；false：不支持二层桥接（例如纯三层隧道或未发现外部端口）。</values>
     /// </fielddoc>
-    public bool CanBridge => !string.IsNullOrEmpty(ExternalPortPath);
+    public bool CanBridge => MediaKind != AdapterMediaKind.Tunnel && !string.IsNullOrEmpty(ExternalPortPath);
     /// <summary>是否为按流量计费的蜂窝移动连接。</summary>
     /// <fielddoc>
     /// <meaning>指示该适配器是否归类为按流量计费的蜂窝移动连接。</meaning>
@@ -55,7 +81,7 @@ public sealed record SwitchUpstreamAdapter(Guid ConnectionId, string DeviceId, s
     /// <values kind="format">网络配置文件名称文本；无激活配置或未读取到时为 null。</values>
     /// </fielddoc>
     public string? ConnectionProfileName { get; init; }
-    /// <summary>系统当前检测到的 IPv4 或 IPv6 外网连通状态。</summary>
+    /// <summary>系统检测到的 IPv4 或 IPv6 外网连通状态，仅在 InternetAccessKnown 为 true 时有意义。</summary>
     /// <fielddoc>
     /// <meaning>系统网络连接感知服务检测到的 IPv4 或 IPv6 互联网连通状态。</meaning>
     /// <values kind="options">true：已检测到互联网连通性；false：仅本地网络或未连通。</values>

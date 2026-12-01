@@ -28,7 +28,7 @@ public static class SwitchConfigurationRules
     /// <param name="mode">目标连接模式：桥接、ICS NAT 或隔离。</param>
     /// <param name="upstream">桥接/NAT 使用的当前上游网卡身份；隔离模式可为 null。</param>
     public static bool IsConfigurationComplete(SwitchMode mode, SwitchUpstreamAdapter? upstream) =>
-        !RequiresUpstream(mode) || upstream != null;
+        mode == SwitchMode.Isolated || RequiresUpstream(mode) && upstream != null;
 
     /// <summary>结合模式与已占用网卡筛选新建交换机可选的上游。</summary>
     /// <returns>供调用方选择的网卡列表。</returns>
@@ -39,7 +39,7 @@ public static class SwitchConfigurationRules
     public static List<SwitchUpstreamAdapter> GetAvailableCreationAdapters(SwitchMode mode,
         IEnumerable<SwitchInfo> existing, IEnumerable<SwitchUpstreamAdapter> physical, IEnumerable<SwitchUpstreamAdapter> bridgeable)
     {
-        var occupied = existing.Where(s => s.Upstream != null).Select(s => s.Upstream!.ConnectionId).ToHashSet();
+        var occupied = existing.SelectMany(s => s.Uplinks.Select(a => a.ConnectionId).Concat(s.Upstream == null ? [] : [s.Upstream.ConnectionId])).ToHashSet();
         var source = mode == SwitchMode.Bridge ? bridgeable : physical;
         return source.Where(a => !occupied.Contains(a.ConnectionId)).ToList();
     }
@@ -55,7 +55,7 @@ public static class SwitchConfigurationRules
     public static string? GetCreationError(string name, SwitchMode mode, SwitchUpstreamAdapter? upstream,
         IReadOnlyList<SwitchInfo> existing, IEnumerable<SwitchUpstreamAdapter> physical, IEnumerable<SwitchUpstreamAdapter> bridgeable)
     {
-        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (!Enum.IsDefined(mode) || mode == SwitchMode.Unknown) throw new ArgumentOutOfRangeException(nameof(mode));
         if (string.IsNullOrWhiteSpace(name)) return R.AddSwitch_Validation_NameCannotBeEmpty;
         if (existing.Any(s => s.SwitchName.Equals(name, StringComparison.OrdinalIgnoreCase)))
             return string.Format(R.AddSwitch_Validation_NameExists, name);
@@ -78,14 +78,14 @@ public static class SwitchConfigurationRules
     public static string? GetUpdateConflict(string targetId, SwitchMode mode, SwitchUpstreamAdapter? upstream,
         IEnumerable<SwitchInfo> existing)
     {
-        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (!Enum.IsDefined(mode) || mode == SwitchMode.Unknown) throw new ArgumentOutOfRangeException(nameof(mode));
         if (IsDefaultSwitch(targetId)) return R.Warning_CannotModifyDefaultSwitch;
         var others = existing.Where(s => !string.Equals(s.Id.Trim('{', '}'), targetId.Trim('{', '}'), StringComparison.OrdinalIgnoreCase)).ToList();
         var nat = mode == SwitchMode.NAT
             ? others.FirstOrDefault(s => !IsDefaultSwitch(s.Id) && s.SwitchType == SwitchMode.NAT) : null;
         if (nat != null) return string.Format(R.Error_OnlyOneNatNetworkAllowed, nat.SwitchName);
         var occupied = RequiresUpstream(mode) && upstream != null
-            ? others.FirstOrDefault(s => s.Upstream?.ConnectionId == upstream.ConnectionId) : null;
+            ? others.FirstOrDefault(s => s.Upstream?.ConnectionId == upstream.ConnectionId || s.Uplinks.Any(a => a.ConnectionId == upstream.ConnectionId)) : null;
         return occupied == null ? null : string.Format(R.Error_PhysicalAdapterInUse, upstream, occupied.SwitchName);
     }
 }

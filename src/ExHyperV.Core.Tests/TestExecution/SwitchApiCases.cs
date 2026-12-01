@@ -27,7 +27,7 @@ internal static class SwitchApiCases
             await c.CallAsync(async () => { await HyperVSwitchService.CreateSwitchAsync(name, mode, upstream); return true; });
             var native = await WindowsTestCommand.RunAsync("$s=Get-VMSwitch -Name $a.name;@{id=$s.Id.ToString();type=$s.SwitchType.ToString();management=$s.AllowManagementOS;interface=$s.NetAdapterInterfaceDescription}|ConvertTo-Json", new { name });
             journal = journal with { Id = Guid.Parse(native.GetProperty("id").GetString()!) }; Save(path, journal);
-            c.Equal(mode == SwitchMode.Bridge ? "External" : "Internal", native.GetProperty("type").GetString(), "系统交换机类型");
+            c.Equal(mode == SwitchMode.Bridge ? "External" : mode == SwitchMode.NAT ? "Internal" : "Private", native.GetProperty("type").GetString(), "系统交换机类型");
             if (mode == SwitchMode.Bridge) c.Equal(upstream!.Description, native.GetProperty("interface").GetString(), "独立系统上游网卡说明");
             await VerifyModeAsync(c, journal.Id.Value, mode, upstream);
             if (p.Id == "T-8e882037c098524e-4")

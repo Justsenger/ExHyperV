@@ -17,11 +17,11 @@ namespace ExHyperV.Services
     {
 
         // ── VM 适配器查询 ─────────────────────────────────────────────────
-        private static async Task<List<SwitchEndpointInfo>> GetVmAdaptersOnSwitchAsync(string switchGuid, string switchName)
+        private static async Task<List<SwitchEndpointInfo>> GetVmAdaptersOnSwitchAsync(Guid switchGuid)
         {
             var result = new List<SwitchEndpointInfo>();
 
-            if (string.IsNullOrEmpty(switchGuid)) return result;
+            if (switchGuid == Guid.Empty) return result;
 
             // 查所有 Msvm_EthernetPortAllocationSettingData
             var allocResp = await WmiApi.QueryAsync(
@@ -39,23 +39,7 @@ namespace ExHyperV.Services
                     if (!(hostResourceRaw is string[] hostResource) || hostResource.Length == 0)
                         return (SwitchEndpointInfo?)null;
 
-                    // 用正则从 HostResource 路径提取 ClassName 和 Name(GUID)
-                    string hostResStr = hostResource[0];
-                    var classMatch = System.Text.RegularExpressions.Regex.Match(
-                        hostResStr, @":(\w+)\.", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (!classMatch.Success) return null;
-                    string className = classMatch.Groups[1].Value;
-
-                    if (!string.Equals(className, "Msvm_VirtualEthernetSwitch", StringComparison.OrdinalIgnoreCase))
-                        return null;
-
-                    var hostGuidMatch = System.Text.RegularExpressions.Regex.Match(
-                        hostResStr, @",Name=""([^""]+)""", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (!hostGuidMatch.Success) return null;
-                    string hostGuid = hostGuidMatch.Groups[1].Value;
-
-                    if (!string.Equals(hostGuid, switchGuid, StringComparison.OrdinalIgnoreCase))
-                        return null;
+                    if (VmNetworkService.TargetSwitchId(hostResource[0]) != switchGuid) return null;
 
                     // alloc 的 Parent 指向 Msvm_SyntheticEthernetPortSettingData
                     string parentPath = allocObj["Parent"]?.ToString() ?? string.Empty;
@@ -78,22 +62,25 @@ namespace ExHyperV.Services
                         if (!vmSettingsResp.Success || vmSettingsResp.Data == null || vmSettingsResp.Data.Count == 0)
                             return null;
 
-                        string vmName = string.Empty;
-                        using (var vmSetting = vmSettingsResp.Data[0])
+                        using var vmSetting = vmSettingsResp.Data[0];
+                        if (!Guid.TryParse(vmSetting["VirtualSystemIdentifier"]?.ToString(), out var vmId)) return null;
+                        var vmResp = await WmiApi.QueryRelatedAsync(vmSetting, "Msvm_ComputerSystem",
+                            obj => obj["ElementName"]?.ToString() ?? "", "Msvm_SettingsDefineState");
+                        if (vmResp.Data?.FirstOrDefault() is not { } vmName) return null;
+                        var adapter = new VmNetworkAdapter
                         {
-                            var vmResp = await WmiApi.QueryRelatedAsync(
-                                vmSetting, "Msvm_ComputerSystem",
-                                obj => obj["ElementName"]?.ToString() ?? string.Empty,
-                                "Msvm_SettingsDefineState");
-
-                            if (vmResp.Success && vmResp.Data?.Count > 0)
-                                vmName = vmResp.Data[0];
-                        }
-
-                        if (string.IsNullOrEmpty(vmName)) return null;
-
-                        string ipAddresses = await VmIpService.LookupAsync(vmName, rawMac);
-                        return (SwitchEndpointInfo?)new SwitchEndpointInfo { Name = vmName, MacAddress = mac, IpAddress = Ipv4.SelectBest(ipAddresses) };
+                            Id = portSetting["InstanceID"]?.ToString() ?? "", MacAddress = mac,
+                            HasReportedMac = rawMac.Length > 0
+                        };
+                        try { await VmNetworkService.FillDynamicIpsAsync(vmId, [adapter]); }
+                        catch (Exception ex) { CoreDiagnostics.Report("AdapterAddressLookupFailed", error: ex); }
+                        return new SwitchEndpointInfo
+                        {
+                            VmId = vmId, DeviceId = adapter.DeviceId, SwitchId = switchGuid,
+                            Name = vmName, MacAddress = mac, IpAddresses = adapter.IpAddresses ?? [],
+                            IpAddress = Ipv4.SelectBest(string.Join(",", adapter.IpAddresses ?? [])),
+                            IsConnected = VmNetworkService.ConnectionEnabled(allocObj["EnabledState"]?.ToString(), hostResource)
+                        };
                     }
                     catch (Exception ex)
                     {
@@ -108,63 +95,20 @@ namespace ExHyperV.Services
             return result;
         }
 
-        private static async Task<SwitchEndpointInfo?> GetHostAdapterOnSwitchAsync(string switchName)
-        {
-            string safe = WmiApi.Escape(switchName);
-            var portResp = await WmiApi.QueryAsync(
-                $"SELECT * FROM Msvm_InternalEthernetPort WHERE ElementName = '{safe}'",
-                obj => new ManagementObject(obj.Scope, obj.Path, null),
-                WmiScope.HyperV);
-            if (!portResp.Success || portResp.Data == null || portResp.Data.Count == 0)
-                return null;
-            using var port = portResp.Data[0];
-            string rawMac = port["PermanentAddress"]?.ToString() ?? string.Empty;
-            string mac = MacAddress.Format(rawMac);
-            string cleanMac = rawMac.ToUpper();
-            string ipAddresses = string.Empty;
-            var adapterResp = await WmiApi.QueryCimAsync(
-                $"SELECT InterfaceIndex FROM MSFT_NetAdapter WHERE PermanentAddress = '{cleanMac}'",
-                obj => obj["InterfaceIndex"]?.ToString() ?? string.Empty,
-                WmiScope.StdCimV2);
-            if (adapterResp.Success && adapterResp.Data?.Count > 0)
-            {
-                string ifIndex = adapterResp.Data[0];
-                if (!string.IsNullOrEmpty(ifIndex))
-                {
-                    var sw = System.Diagnostics.Stopwatch.StartNew();
-                    while (sw.ElapsedMilliseconds < 2000)
-                    {
-                        var ipResp = await WmiApi.QueryCimAsync(
-                            $"SELECT IPAddress FROM MSFT_NetIPAddress WHERE InterfaceIndex = {ifIndex}",
-                            obj => obj["IPAddress"]?.ToString() ?? string.Empty,
-                            WmiScope.StdCimV2);
-                        if (ipResp.Success && ipResp.Data?.Count > 0)
-                        {
-                            ipAddresses = string.Join(",", ipResp.Data.Where(ip =>
-                                !string.IsNullOrEmpty(ip) && System.Net.IPAddress.TryParse(ip, out var addr) &&
-                                addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork));
-                            if (!string.IsNullOrEmpty(ipAddresses)) break;
-                        }
-                        await Task.Delay(200);
-                    }
-                }
-            }
-            return new SwitchEndpointInfo
-            {
-                IsManagementOs = true,
-                Name = Properties.Resources.DisplayName_HostManagementOS,
-                MacAddress = mac,
-                IpAddress = Ipv4.SelectBest(ipAddresses)
-            };
-        }
         // ══════════════════════════════════════════════════════════════════
         //  GetNetworkInfoAsync — WmiApi
         // ══════════════════════════════════════════════════════════════════
-        /// <summary>读取交换机、连接模式和可用物理上游网卡视图。</summary>
-        /// <returns>交换机和物理网卡列表；网卡等读取失败可抛出异常，交换机主查询失败当前返回空交换机列表，不能与确实没有交换机区分。逐交换机识别问题见 StateError。</returns>
-        public static Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync()
-            => ReadNetworkInfoAsync(GetPhysicalAdaptersAsync, ComApi.GetConnectionsAsync,
-                readContext => GetSwitchListAsync(readContext: readContext));
+        /// <summary>读取交换机的二层绑定、宿主管理口、物理接口和活跃的三层隧道。</summary>
+        /// <returns>交换机及上游接口清单。宿主接口或交换机清单读取失败时抛出异常。逐交换机识别问题见 StateError。</returns>
+        public static async Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync()
+        {
+            var (switches, inventory) = await ReadNetworkInfoAsync(ReadHostInterfacesAsync, ComApi.GetConnectionsAsync,
+                context => GetSwitchListAsync(requireSuccess: true, readContext: context));
+            var management = switches.SelectMany(sw => sw.HostPorts).Select(p => p.ConnectionId).ToHashSet();
+            var adapters = inventory.Where(a => !a.IsManagementPort && !management.Contains(a.ConnectionId))
+                .Concat(switches.SelectMany(sw => sw.Uplinks)).DistinctBy(a => a.ConnectionId).ToList();
+            return (switches, adapters);
+        }
 
         // One display refresh owns these DTO reads. Configuration transactions do not use this context.
         internal sealed class SwitchDisplayReadContext(
@@ -198,22 +142,13 @@ namespace ExHyperV.Services
                 }
             });
 
-        private sealed record NetAdapterMeta(
-            Guid Guid,
-            string PnPDeviceId,
-            int NdisPhysicalMedium,
-            bool ConnectorPresent,
-            bool Virtual,
-            bool HardwareInterface,
-            uint InterfaceIndex,
-            ulong? Speed,
-            string Description);
+        internal sealed record NetAdapterMeta(Guid Guid, string PnPDeviceId, bool HardwareInterface, bool Hidden);
 
-        private sealed record ConnectionProfileMeta(uint InterfaceIndex, string Name, int Ipv4Connectivity, int Ipv6Connectivity);
+        internal sealed record ConnectionProfileMeta(uint InterfaceIndex, string Name, int Ipv4Connectivity, int Ipv6Connectivity);
 
         internal static AdapterMediaKind ClassifyMediaKind(int ndisPhysicalMedium, bool connectorPresent, string description)
         {
-            if (ndisPhysicalMedium == 9) return AdapterMediaKind.WiFi;
+            if (ndisPhysicalMedium is 1 or 9) return AdapterMediaKind.WiFi;
             if (ndisPhysicalMedium == 8) return AdapterMediaKind.Cellular;
             if (ndisPhysicalMedium == 14) return AdapterMediaKind.Wired;
             if (!connectorPresent)
@@ -231,37 +166,15 @@ namespace ExHyperV.Services
             return AdapterMediaKind.Other;
         }
 
-        private static async Task<(Dictionary<Guid, NetAdapterMeta> ByGuid, HashSet<string> ConnectorPresentPnPIds, Dictionary<uint, ConnectionProfileMeta> Profiles)>
+        private static async Task<(Dictionary<Guid, NetAdapterMeta> ByGuid, Dictionary<uint, ConnectionProfileMeta> Profiles)>
             ReadAdapterMetadataAsync()
         {
             var metaResp = await WmiApi.QueryCimAsync(
-                "SELECT InterfaceGuid, PnPDeviceID, NdisPhysicalMedium, Speed, ConnectorPresent, Virtual, HardwareInterface, InterfaceIndex, InterfaceDescription FROM MSFT_NetAdapter",
-                p =>
-                {
-                    Guid.TryParse(p["InterfaceGuid"]?.ToString(), out Guid guid);
-                    return new NetAdapterMeta(
-                        guid,
-                        p["PnPDeviceID"]?.ToString() ?? string.Empty,
-                        Convert.ToInt32(p["NdisPhysicalMedium"] ?? 0),
-                        Convert.ToBoolean(p["ConnectorPresent"] ?? false),
-                        Convert.ToBoolean(p["Virtual"] ?? false),
-                        Convert.ToBoolean(p["HardwareInterface"] ?? false),
-                        Convert.ToUInt32(p["InterfaceIndex"] ?? 0),
-                        p["Speed"] is null ? null : Convert.ToUInt64(p["Speed"]),
-                        p["InterfaceDescription"]?.ToString() ?? string.Empty);
-                },
-                WmiScope.StdCimV2);
+                "SELECT InterfaceGuid, PnPDeviceID, HardwareInterface, Hidden FROM MSFT_NetAdapter",
+                p => new NetAdapterMeta(ParsePortId(p["InterfaceGuid"]?.ToString()), p["PnPDeviceID"]?.ToString() ?? "",
+                    Convert.ToBoolean(p["HardwareInterface"] ?? false), Convert.ToBoolean(p["Hidden"])), WmiScope.StdCimV2);
             RequireSuccess(metaResp);
-
-            var byGuid = new Dictionary<Guid, NetAdapterMeta>();
-            var connectorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in metaResp.Data ?? [])
-            {
-                if (item.ConnectorPresent && !string.IsNullOrEmpty(item.PnPDeviceId))
-                    connectorIds.Add(item.PnPDeviceId);
-                if (item.Guid != Guid.Empty && !byGuid.ContainsKey(item.Guid))
-                    byGuid[item.Guid] = item;
-            }
+            var byGuid = (metaResp.Data ?? []).Where(a => a.Guid != Guid.Empty).DistinctBy(a => a.Guid).ToDictionary(a => a.Guid);
 
             var profiles = new Dictionary<uint, ConnectionProfileMeta>();
             var profileResp = await WmiApi.QueryCimAsync(
@@ -281,55 +194,13 @@ namespace ExHyperV.Services
                 }
             }
 
-            return (byGuid, connectorIds, profiles);
+            return (byGuid, profiles);
         }
 
         private static async Task<List<SwitchUpstreamAdapter>> QueryAdaptersAsync(bool includeVirtualTunnels)
         {
-            var (byGuid, connectorIds, profiles) = await ReadAdapterMetadataAsync();
-            var connections = await WmiApi.QueryAsync(
-                "SELECT GUID, PNPDeviceID, Name, NetConnectionID, NetConnectionStatus FROM Win32_NetworkAdapter WHERE NetConnectionID IS NOT NULL",
-                p => new SwitchUpstreamAdapter(Guid.Parse(p["GUID"].ToString()!), p["PNPDeviceID"]?.ToString() ?? "",
-                    p["Name"]?.ToString() ?? "", p["NetConnectionID"]?.ToString() ?? "", "",
-                    Convert.ToInt32(p["NetConnectionStatus"] ?? 0) == 2), WmiScope.CimV2);
-            RequireSuccess(connections);
-            var ports = new Dictionary<Guid, string>();
-            foreach (var cls in new[] { "Msvm_ExternalEthernetPort", "Msvm_WiFiPort" })
-            {
-                var response = await WmiApi.QueryAsync($"SELECT * FROM {cls}", p =>
-                    (Id: Guid.Parse(p["DeviceID"].ToString()!.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase)), Path: p.Path.Path), WmiScope.HyperV);
-                RequireSuccess(response);
-                foreach (var port in response.Data ?? new()) ports[port.Id] = port.Path;
-            }
-
-            var list = new List<SwitchUpstreamAdapter>();
-            foreach (var adapter in connections.Data ?? [])
-            {
-                bool hasConnector = connectorIds.Contains(adapter.DeviceId);
-                byGuid.TryGetValue(adapter.ConnectionId, out var meta);
-                bool isTunnelCandidate = includeVirtualTunnels && !hasConnector && meta is { Virtual: true, HardwareInterface: false }
-                    && !adapter.Description.Contains("Hyper-V Virtual Ethernet Adapter", StringComparison.OrdinalIgnoreCase)
-                    && !adapter.Description.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase);
-
-                if (!hasConnector && !isTunnelCandidate) continue;
-
-                AdapterMediaKind mediaKind = meta != null
-                    ? ClassifyMediaKind(meta.NdisPhysicalMedium, meta.ConnectorPresent, adapter.Description)
-                    : AdapterMediaKind.Wired;
-                ConnectionProfileMeta? profile = meta != null && profiles.TryGetValue(meta.InterfaceIndex, out var foundProfile)
-                    ? foundProfile : null;
-                bool hasInternet = profile != null && (profile.Ipv4Connectivity >= 4 || profile.Ipv6Connectivity >= 4);
-
-                list.Add(adapter with
-                {
-                    ExternalPortPath = ports.GetValueOrDefault(adapter.ConnectionId, string.Empty),
-                    MediaKind = mediaKind,
-                    ConnectionProfileName = string.IsNullOrWhiteSpace(profile?.Name) ? null : profile!.Name,
-                    HasInternetAccess = hasInternet,
-                    LinkSpeed = meta?.Speed
-                });
-            }
-            return list;
+            var inventory = await ReadHostInterfacesAsync();
+            return inventory.Where(a => !a.IsManagementPort && (includeVirtualTunnels || a.MediaKind != AdapterMediaKind.Tunnel)).ToList();
         }
 
         // 保留实际连接 GUID，按 PnP 身份关联物理设备；NDIS 占位接口不参与 ICS 连接选择。
@@ -367,7 +238,7 @@ namespace ExHyperV.Services
                 using (switchObj)
                 {
                     try { return await ParseSwitchInfoAsync(switchObj, readContext); }
-                    catch (SwitchPortReadException ex)
+                    catch (Exception ex) when (readContext != null || ex is SwitchPortReadException)
                     {
                         // A runtime port can outlive its configuration association.
                         // Keep this switch visible without losing every healthy switch.
@@ -405,30 +276,19 @@ namespace ExHyperV.Services
             if (settingResponse.Success && settingResponse.Data?.Count > 0)
                 switchId = settingResponse.Data[0];
 
-            bool hasInternal = false;
-            Guid externalAdapterId = Guid.Empty;
-
             var ports = await GetPortAllocationsAsync(switchObj);
-            hasInternal = ports.Any(p => p.Kind == PortConnectionKind.Internal);
-            var externalPorts = ports.Where(p => p.Kind == PortConnectionKind.External).ToList();
-            if (externalPorts.Count == 1)
-            {
-                using var external = new ManagementObject(switchObj.Scope, new ManagementPath(externalPorts[0].HostResource), null);
-                external.Get();
-                Guid.TryParse(external["DeviceID"]?.ToString()?.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase), out externalAdapterId);
-            }
-
+            bool hasInternal = ports.Any(p => p.Kind == PortConnectionKind.Internal);
+            var externalPorts = ports.Where(p => p.Kind == PortConnectionKind.External).SelectMany(p => p.HostResources)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var inventory = await (readContext?.PhysicalAdapters ?? ReadHostInterfacesAsync());
+            var uplinks = ProjectUplinks(externalPorts, inventory);
             string resolvedId = string.IsNullOrEmpty(switchId) ? switchGuid : switchId;
-            Guid? parsedHostConnId = null;
-            async Task<Guid> GetCachedHostConnIdAsync()
-            {
-                if (parsedHostConnId.HasValue) return parsedHostConnId.Value;
-                parsedHostConnId = await GetHostConnectionIdAsync(Guid.Parse(switchGuid));
-                return parsedHostConnId.Value;
-            }
-            var networkState = await ReadSwitchNetworkStateAsync(externalPorts.Count, externalAdapterId, GetCachedHostConnIdAsync, readContext);
+            var hostIds = hasInternal ? await GetHostConnectionIdsAsync(Guid.Parse(switchGuid)) : [];
+            var hostPorts = ProjectHostPorts(hostIds, inventory);
+            var networkState = await ReadSwitchNetworkStateAsync(uplinks.Count,
+                uplinks.FirstOrDefault()?.ConnectionId ?? Guid.Empty, () => Task.FromResult(Guid.Empty), readContext, hostIds);
 
-            HyperVSwitchKind switchKind = externalPorts.Count > 0
+            HyperVSwitchKind switchKind = uplinks.Count > 0
                 ? HyperVSwitchKind.External
                 : hasInternal
                     ? HyperVSwitchKind.Internal
@@ -440,26 +300,26 @@ namespace ExHyperV.Services
 
             if (switchKind == HyperVSwitchKind.Internal)
             {
-                string? hcnSubnet = TryQueryHcnSubnetPrefix(resolvedId)
+                var hcn = TryQueryHcnSubnetPrefix(resolvedId)
                     ?? (!string.Equals(resolvedId, switchGuid, StringComparison.OrdinalIgnoreCase) ? TryQueryHcnSubnetPrefix(switchGuid) : null);
                 IReadOnlyList<string> winNatPrefixes = await (readContext?.WinNatPrefixes.Value ?? GetWinNatPrefixesAsync());
-                IReadOnlyList<string> hostIps = [];
-                if (networkState.Type != SwitchMode.NAT && hcnSubnet == null && !SwitchConfigurationRules.IsDefaultSwitch(resolvedId) && winNatPrefixes.Count > 0)
-                {
-                    Guid hcId = await GetCachedHostConnIdAsync();
-                    if (hcId != Guid.Empty) hostIps = ReadHostAdapterIpv4Addresses(hcId);
-                }
-
                 (finalMode, natEngine, subnetPrefix) = ResolveInternalNatState(
-                    resolvedId,
-                    networkState.Type,
-                    hcnSubnet,
-                    winNatPrefixes,
-                    hostIps);
+                    resolvedId, networkState.Type, hcn, winNatPrefixes, hostPorts.SelectMany(a => a.Ipv4Addresses).ToArray());
+            }
+
+            var privatePorts = natEngine == SwitchNatEngine.IcsShared ? networkState.PrivateIds
+                : hostPorts.Where(port => natEngine == SwitchNatEngine.HcnManaged && hostPorts.Count == 1 ||
+                    subnetPrefix != null && port.Ipv4Addresses.Any(ip => IsIpv4InCidr(ip, subnetPrefix)))
+                    .Select(port => port.ConnectionId).ToArray();
+            if (natEngine == SwitchNatEngine.IcsShared)
+            {
+                var prefixes = hostPorts.Where(port => privatePorts.Contains(port.ConnectionId)).SelectMany(port => port.Ipv4Prefixes).Distinct().ToArray();
+                subnetPrefix = prefixes.Length == 1 ? prefixes[0] : null;
             }
 
             return new SwitchInfo
             {
+                NatHostPortIds = privatePorts,
                 SwitchName = switchName,
                 SwitchType = finalMode,
                 SwitchKind = switchKind,
@@ -467,26 +327,23 @@ namespace ExHyperV.Services
                 SubnetPrefix = subnetPrefix,
                 AllowManagementOS = hasInternal,
                 Id = resolvedId,
-                Upstream = networkState.Upstream,
-                StateError = networkState.StateError
+                HostPorts = hostPorts,
+                Uplinks = uplinks,
+                Upstream = switchKind == HyperVSwitchKind.External && uplinks.Count == 1 ? uplinks[0] : networkState.Upstream,
+                StateError = hasInternal && hostIds.Count == 0 ? Properties.Resources.Network_PortStateUnavailable : networkState.StateError
             };
         }
 
         internal static (SwitchMode Mode, SwitchNatEngine NatEngine, string? SubnetPrefix) ResolveInternalNatState(
             string switchId,
             SwitchMode icsDetectedMode,
-            string? hcnSubnetPrefix,
+            HcnNetwork? hcn,
             IReadOnlyList<string> winNatPrefixes,
             IReadOnlyList<string> hostIpv4Addresses)
         {
-            if (icsDetectedMode == SwitchMode.NAT)
-            {
-                return (SwitchMode.NAT, SwitchNatEngine.IcsShared, "192.168.137.0/24");
-            }
-            if (!string.IsNullOrWhiteSpace(hcnSubnetPrefix) || SwitchConfigurationRules.IsDefaultSwitch(switchId))
-            {
-                return (SwitchMode.NAT, SwitchNatEngine.HcnManaged, hcnSubnetPrefix);
-            }
+            if (hcn?.Managed == true || SwitchConfigurationRules.IsDefaultSwitch(switchId))
+                return (SwitchMode.NAT, SwitchNatEngine.HcnManaged, hcn?.Prefix);
+            if (icsDetectedMode == SwitchMode.NAT) return (SwitchMode.NAT, SwitchNatEngine.IcsShared, null);
             foreach (string cidr in winNatPrefixes)
             {
                 foreach (string ip in hostIpv4Addresses)
@@ -495,7 +352,7 @@ namespace ExHyperV.Services
                         return (SwitchMode.NAT, SwitchNatEngine.WinNat, cidr);
                 }
             }
-            return (SwitchMode.Isolated, SwitchNatEngine.None, null);
+            return (icsDetectedMode, SwitchNatEngine.None, null);
         }
 
         internal static bool IsIpv4InCidr(string ipText, string cidr)
@@ -514,24 +371,25 @@ namespace ExHyperV.Services
             return (ipVal & mask) == (netVal & mask);
         }
 
-        private static IReadOnlyList<string> ReadHostAdapterIpv4Addresses(Guid hostConnectionId)
+        internal static List<SwitchUpstreamAdapter> ProjectUplinks(IEnumerable<string> paths, IReadOnlyList<SwitchUpstreamAdapter> inventory)
         {
-            try
+            var result = new Dictionary<Guid, SwitchUpstreamAdapter>();
+            foreach (var path in paths)
             {
-                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (Guid.TryParse(nic.Id, out Guid g) && g == hostConnectionId)
-                    {
-                        return nic.GetIPProperties().UnicastAddresses
-                            .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
-                            .Select(a => a.Address.ToString())
-                            .ToList();
-                    }
-                }
+                if (!string.Equals(new ManagementPath(path).ClassName, ExternalEthernetPortClass, StringComparison.OrdinalIgnoreCase)) continue;
+                var device = System.Text.RegularExpressions.Regex.Match(path, @"DeviceID=""(?:Microsoft:)?([^""]+)""",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!Guid.TryParse(device.Groups[1].Value, out var id))
+                    throw new SwitchPortReadException(Properties.Resources.Network_PortStateUnavailable);
+                result[id] = inventory.FirstOrDefault(a => a.ConnectionId == id)
+                    ?? new SwitchUpstreamAdapter(id, "", "", id.ToString("D"), path, false);
             }
-            catch (Exception diagnosticError) { CoreDiagnostics.Report("AdapterAddressLookupFailed", error: diagnosticError); }
-            return [];
+            return result.Values.ToList();
         }
+
+        internal static List<SwitchUpstreamAdapter> ProjectHostPorts(IEnumerable<Guid> ids, IReadOnlyList<SwitchUpstreamAdapter> inventory) =>
+            ids.Distinct().Select(id => (inventory.FirstOrDefault(a => a.ConnectionId == id)
+                ?? new SwitchUpstreamAdapter(id, "", "", id.ToString("D"), false)) with { IsManagementPort = true }).ToList();
 
         private static async Task<IReadOnlyList<string>> GetWinNatPrefixesAsync()
         {
@@ -551,38 +409,42 @@ namespace ExHyperV.Services
             }
         }
 
-        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode)]
+        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int HcnOpenNetwork(ref Guid id, out IntPtr network, out IntPtr errorRecord);
 
-        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode)]
+        [DllImport("computenetwork.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int HcnQueryNetworkProperties(IntPtr network, string query, out IntPtr properties, out IntPtr errorRecord);
 
         [DllImport("computenetwork.dll")]
         private static extern int HcnCloseNetwork(IntPtr network);
 
-        internal static string? ParseHcnSubnetPrefix(string? json)
+        internal sealed record HcnNetwork(bool Managed, string? Prefix);
+
+        internal static HcnNetwork? ParseHcnSubnetPrefix(string? json)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
             try
             {
                 using var doc = JsonDocument.Parse(json);
-                if (doc.RootElement.TryGetProperty("Subnets", out var subnets) && subnets.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var sub in subnets.EnumerateArray())
-                    {
-                        if (sub.TryGetProperty("AddressPrefix", out var ap) && ap.ValueKind == JsonValueKind.String)
-                        {
-                            string? val = ap.GetString();
-                            if (!string.IsNullOrWhiteSpace(val)) return val;
-                        }
-                    }
-                }
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) return null;
+                var type = root.TryGetProperty("Type", out var value) ? value.ToString() : "";
+                bool managed = type.Equals("ICS", StringComparison.OrdinalIgnoreCase) || type.Equals("NAT", StringComparison.OrdinalIgnoreCase);
+                var blocks = new List<JsonElement> { root };
+                if (root.TryGetProperty("Ipams", out var ipams) && ipams.ValueKind == JsonValueKind.Array)
+                    blocks.AddRange(ipams.EnumerateArray());
+                foreach (var block in blocks)
+                    if (block.ValueKind == JsonValueKind.Object && block.TryGetProperty("Subnets", out var subs) && subs.ValueKind == JsonValueKind.Array)
+                        foreach (var subnet in subs.EnumerateArray())
+                            if (subnet.ValueKind == JsonValueKind.Object && subnet.TryGetProperty("AddressPrefix", out var prefix) &&
+                                prefix.ValueKind == JsonValueKind.String && prefix.GetString() is { Length: > 0 } cidr &&
+                                cidr.Contains('.')) return new(managed, cidr);
+                return new(managed, null);
             }
-            catch (Exception diagnosticError) { CoreDiagnostics.Report("SwitchPrefixLookupFailed", error: diagnosticError); }
-            return null;
+            catch (JsonException ex) { CoreDiagnostics.Report("SwitchPrefixLookupFailed", error: ex); return null; }
         }
 
-        private static string? TryQueryHcnSubnetPrefix(string? switchGuid)
+        private static HcnNetwork? TryQueryHcnSubnetPrefix(string? switchGuid)
         {
             if (!Guid.TryParse(switchGuid, out Guid id)) return null;
             try
@@ -610,30 +472,33 @@ namespace ExHyperV.Services
             }
         }
 
-        internal static async Task<(SwitchMode Type, SwitchUpstreamAdapter? Upstream, string? StateError)> ReadSwitchNetworkStateAsync(
+        internal static async Task<(SwitchMode Type, SwitchUpstreamAdapter? Upstream, string? StateError, Guid[] PrivateIds)> ReadSwitchNetworkStateAsync(
             int externalPortCount, Guid externalAdapterId, Func<Task<Guid>> readHostConnectionId,
-            SwitchDisplayReadContext? readContext = null)
+            SwitchDisplayReadContext? readContext = null, IReadOnlyCollection<Guid>? hostIds = null)
         {
             SwitchMode switchType = externalPortCount > 0 ? SwitchMode.Bridge : SwitchMode.Isolated;
 
             var adapters = await (readContext?.PhysicalAdapters ?? GetPhysicalAdaptersAsync());
-            var upstream = adapters.SingleOrDefault(a => a.ConnectionId == externalAdapterId);
+            var upstream = externalPortCount == 1 ? adapters.FirstOrDefault(a => a.ConnectionId == externalAdapterId) : null;
             var icsResponse = await (readContext?.Connections.Value ?? ComApi.GetConnectionsAsync());
-            string? stateError = !icsResponse.Success ? icsResponse.Error : externalPortCount > 1 ? "Multiple uplink ports require explicit configuration." : null;
-            if (icsResponse.Success)
+            string? stateError = !icsResponse.Success ? icsResponse.Error : null;
+            Guid[] privateIds = [];
+            if (icsResponse.Success && externalPortCount == 0)
             {
-                var privateId = await readHostConnectionId();
+                hostIds ??= [await readHostConnectionId()];
                 var shared = icsResponse.Data!;
-                if (shared.Any(c => c.Id == privateId && c.Enabled && c.Type == 1))
+                privateIds = shared.Where(c => hostIds.Contains(c.Id) && c.Enabled && c.Type == 1).Select(c => c.Id).ToArray();
+                if (privateIds.Length > 0)
                 {
                     switchType = SwitchMode.NAT;
-                    var source = shared.SingleOrDefault(c => c.Enabled && c.Type == 0);
+                    var sources = shared.Where(c => c.Enabled && c.Type == 0).ToArray();
+                    var source = sources.Length == 1 ? sources[0] : null;
                     upstream = adapters.SingleOrDefault(a => a.ConnectionId == source?.Id);
-                    if (source == null) stateError = "ICS private connection has no public connection.";
+                    if (source == null) stateError = sources.Length == 0 ? "ICS private connection has no public connection." : "ICS public connection is ambiguous.";
                 }
             }
 
-            return (switchType, upstream, stateError);
+            return (!icsResponse.Success && externalPortCount == 0 && hostIds?.Count != 0 ? SwitchMode.Unknown : switchType, upstream, stateError, privateIds);
         }
 
         private enum PortConnectionKind { Nothing, Internal, External, VirtualMachine }
@@ -647,8 +512,7 @@ namespace ExHyperV.Services
                 if (string.Equals(path.ClassName, "Msvm_ComputerSystem", StringComparison.OrdinalIgnoreCase))
                     return PortConnectionKind.Internal;
 
-                if (string.Equals(path.ClassName, "Msvm_ExternalEthernetPort", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(path.ClassName, "Msvm_WiFiPort", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(path.ClassName, ExternalEthernetPortClass, StringComparison.OrdinalIgnoreCase))
                     return PortConnectionKind.External;
             }
 
@@ -668,7 +532,7 @@ namespace ExHyperV.Services
         //  CreateSwitchAsync — WmiApi
         // ══════════════════════════════════════════════════════════════════
         /// <summary>校验当前主机状态后创建交换机，并按模式建立上游或共享。</summary>
-        /// <remarks>在宿主网络锁内重新读取配置。新建时三种模式均保留宿主连接；NAT 使用 ICS，可能替换既有共享并改变私有侧 IPv4/DNS。明确失败才恢复共享并删除本次新交换机；结果未知时保留现场。CoreOperationException.Result 保留错误类别，Steps 的 ResourceId 提供失败时已确认的新交换机 GUID；成功调用不返回该 GUID，需重新查询。</remarks>
+        /// <remarks>在宿主网络锁内重新读取配置。新建隔离模式为 Private，桥接与 NAT 模式保留宿主连接；NAT 使用 ICS，可能替换既有共享并改变私有侧 IPv4/DNS。明确失败才恢复共享并删除本次新交换机；结果未知时保留现场。CoreOperationException.Result 保留错误类别，Steps 的 ResourceId 提供失败时已确认的新交换机 GUID；成功调用不返回该 GUID，需重新查询。</remarks>
         /// <param name="name">新交换机显示名称。</param>
         /// <param name="mode">目标连接模式：桥接、ICS NAT 或隔离。</param>
         /// <param name="upstream">桥接/NAT 使用的当前上游网卡身份；隔离模式可为 null。</param>
@@ -708,8 +572,7 @@ namespace ExHyperV.Services
                         break;
 
                     case SwitchMode.Isolated:
-                    default:
-                        await CreateSwitchWmiAsync(name, isExternal: false, null, allowManagementOS: true, created => createdPath = created);
+                        await CreateSwitchWmiAsync(name, isExternal: false, null, allowManagementOS: false, created => createdPath = created);
                         break;
                 }
             }
@@ -774,7 +637,7 @@ namespace ExHyperV.Services
                 resourceXmls.Add(extAllocInstance.GetText(TextFormat.CimDtd20));
             }
 
-            if (allowManagementOS || !isExternal)
+            if (allowManagementOS)
             {
                 string hostSystemPath = GetHostComputerSystemPath(ms);
                 using var intAllocClass = new ManagementClass(ms, new ManagementPath("Msvm_EthernetPortAllocationSettingData"), null);
@@ -1247,7 +1110,10 @@ namespace ExHyperV.Services
             return resp.Data[0];
         }
 
-        private sealed record PortAllocation(string Path, PortConnectionKind Kind, string HostResource, string Xml);
+        private sealed record PortAllocation(string Path, PortConnectionKind Kind, string[] HostResources, string Xml)
+        {
+            internal string HostResource => HostResources.FirstOrDefault() ?? "";
+        }
         private sealed class SwitchPortReadException(string message) : InvalidOperationException(message);
 
         private static async Task<List<PortAllocation>> GetPortAllocationsAsync(ManagementObject switchObj)
@@ -1265,7 +1131,7 @@ namespace ExHyperV.Services
                 var settings = await WmiApi.QueryRelatedAsync(
                     port, "Msvm_EthernetPortAllocationSettingData",
                     p => new PortAllocation(p.Path.Path, DeterminePortType(p),
-                        (p["HostResource"] as string[])?.FirstOrDefault() ?? string.Empty, p.GetText(TextFormat.CimDtd20)),
+                        p["HostResource"] as string[] ?? [], p.GetText(TextFormat.CimDtd20)),
                     "Msvm_ElementSettingData");
                 if (!settings.Success || settings.Data == null || settings.Data.Count == 0)
                     throw new SwitchPortReadException($"Cannot read switch port allocation: {path}. {settings.Error}");
@@ -1343,7 +1209,7 @@ namespace ExHyperV.Services
                 throw new InvalidOperationException("Switch port configuration did not match the requested internal configuration.");
         }
 
-        private static async Task<Guid> GetHostConnectionIdAsync(Guid switchId)
+        private static async Task<HashSet<Guid>> GetHostConnectionIdsAsync(Guid switchId)
         {
             // 沿实际连接关系定位宿主 vNIC，不使用可重名或独立改名的 ElementName。
             var endpoints = await WmiApi.QueryAsync(
@@ -1367,6 +1233,12 @@ namespace ExHyperV.Services
                     ids.UnionWith(ports.Data ?? []);
                 }
             }
+            return ids;
+        }
+
+        private static async Task<Guid> GetHostConnectionIdAsync(Guid switchId)
+        {
+            var ids = await GetHostConnectionIdsAsync(switchId);
             if (ids.Count > 1) throw new CoreOperationException(ApiResponse.Fail(
                 "此交换机连接多个宿主网卡，需要明确选择。", kind: ApiErrorKind.AmbiguousTarget));
             return ids.SingleOrDefault();
@@ -1388,45 +1260,37 @@ namespace ExHyperV.Services
         /// <summary>读取接入指定交换机的宿主和虚拟机网卡。</summary>
         /// <returns>已读取的端点列表；部分查询错误会被省略或转为空列表。</returns>
         /// <param name="switchName">交换机显示名称；重名时使用查询首项。</param>
-        /// <remarks>每个端点返回显示名称、MAC 和一个择优 IPv4 地址。</remarks>
+        /// <remarks>每个端点返回稳定身份、实际接通状态、MAC 与地址列表。</remarks>
         public static async Task<List<SwitchEndpointInfo>> GetFullSwitchNetworkStateAsync(string switchName)
         {
+            var allAdapters = new List<SwitchEndpointInfo>();
             try
             {
-                var allAdapters = new List<SwitchEndpointInfo>();
 
                 // 找到 Switch 对象路径，用于过滤端口
                 string safe = WmiApi.Escape(switchName);
                 var switchResp = await WmiApi.QueryAsync(
-                    $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE ElementName = '{safe}'",
-                    obj => obj.Path.Path,
-                    WmiScope.HyperV);
+                    $"SELECT Name FROM Msvm_VirtualEthernetSwitch WHERE ElementName = '{safe}'",
+                    obj => obj["Name"]?.ToString(), WmiScope.HyperV);
+                if (!Guid.TryParse(switchResp.Data?.FirstOrDefault(), out var switchGuid)) return allAdapters;
 
-                if (!switchResp.Success || switchResp.Data == null || switchResp.Data.Count == 0)
-                    return allAdapters;
-
-                string switchPath = switchResp.Data[0];
-
-                // 从路径提取 Switch GUID（Name 字段）
-                var guidMatch = System.Text.RegularExpressions.Regex.Match(
-                    switchPath, @",Name=""([^""]+)""", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                string switchGuid = guidMatch.Success ? guidMatch.Groups[1].Value : string.Empty;
-
-                // 查所有 VM 的 Msvm_SyntheticEthernetPort，过滤连接到此 Switch 的
-                var vmAdapters = await GetVmAdaptersOnSwitchAsync(switchGuid, switchName);
+                var vmAdapters = await GetVmAdaptersOnSwitchAsync(switchGuid);
                 allAdapters.AddRange(vmAdapters);
 
                 // 查 ManagementOS 的 Internal 端口
-                var hostAdapter = await GetHostAdapterOnSwitchAsync(switchName);
-                if (hostAdapter != null)
-                    allAdapters.Add(hostAdapter);
+                var hostIds = await GetHostConnectionIdsAsync(switchGuid);
+                if (hostIds.Count == 0) return allAdapters;
+                foreach (var port in ProjectHostPorts(hostIds, await ReadHostInterfacesAsync()))
+                    allAdapters.Add(new() { IsManagementOs = true, ConnectionId = port.ConnectionId, SwitchId = switchGuid,
+                        Name = port.Name, MacAddress = port.MacAddress ?? "", IsConnected = port.LinkUp,
+                        IpAddress = port.Ipv4Addresses.FirstOrDefault() ?? "", IpAddresses = [.. port.Ipv4Addresses, .. port.Ipv6Addresses] });
 
                 return allAdapters;
             }
             catch (Exception ex)
             {
                 CoreDiagnostics.Report("SwitchStateReadFailed", error: ex);
-                return new List<SwitchEndpointInfo>();
+                return allAdapters;
             }
         }
     }

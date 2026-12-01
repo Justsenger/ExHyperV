@@ -96,6 +96,7 @@ internal sealed partial class VmQueryEngine
                 return boot.HasData ? Done(boot.Data.Select((b, i) => Row(id.ToString("D") + ":" + i, id,
                     ("Order", i), ("Name", b.Name), ("Kind", b.Kind), ("Description", b.Description)))) : Forward(boot);
             case "Gpu": return await BuildGpuAsync().ConfigureAwait(false);
+            case "GpuAdapterPerformance": return await BuildGpuAdapterPerformanceAsync().ConfigureAwait(false);
             case "PcieDevices": return await BuildPcieAsync().ConfigureAwait(false);
             case "SerialPorts": return BuildSerialPorts();
             case "Checkpoints": return BuildCheckpoints();
@@ -168,7 +169,7 @@ internal sealed partial class VmQueryEngine
             var a = allocations.Rows.Where(r => r.Key.StartsWith(port.Key + "\\", StringComparison.OrdinalIgnoreCase)).ToArray();
             var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             if (a.Length > 1) throw new InvalidDataException("同一网卡存在多个连接资源。");
-            values["IsConnected"] = a.Length == 0 ? false : a[0]["EnabledState"] == null ? null : Convert.ToUInt16(a[0]["EnabledState"]) == 2;
+            values["IsConnected"] = a.Length == 0 || a[0].Strings("HostResource").Length == 0 ? false : a[0]["EnabledState"] == null ? null : VmNetworkService.ConnectionEnabled(a[0].Text("EnabledState"), a[0].Strings("HostResource"));
             string switchId = a.Length == 0 ? "" : RefId(a[0].Strings("HostResource").FirstOrDefault() ?? "", "Name");
             values["SwitchId"] = Guid.TryParse(switchId, out var sid) ? sid : VmNetworkFields.SwitchId.Make(VmQueryValueState.NotApplicable, null, allocations.Time, "没有连接目标交换机。");
             values["SwitchName"] = switchId.Length == 0 ? VmNetworkFields.SwitchName.Make(VmQueryValueState.NotApplicable, null, allocations.Time, "没有连接目标交换机。")
@@ -186,8 +187,8 @@ internal sealed partial class VmQueryEngine
         foreach (var port in ports.Rows)
         {
             string mac = MacAddress.Format(port.Text("Address"));
-            string key = port.Key.Split('\\').Last();
-            var matches = guest.Rows.Where(g => g.Key.Split('\\').Last().Equals(key, StringComparison.OrdinalIgnoreCase)).ToArray();
+            string? key = VmQueryService.NetworkDeviceKey(port.Key);
+            var matches = guest.Rows.Where(g => key != null && VmQueryService.NetworkDeviceKey(g.Key) == key).ToArray();
             string[] ips; string source;
             if (ArpSnoopService.Instance.TryGetIp(mac, out var observed)) { ips = [observed]; source = "HostArp"; }
             else if (matches.SelectMany(g => g.Strings("IPAddresses")).Any()) { ips = matches.SelectMany(g => g.Strings("IPAddresses")).Distinct().ToArray(); source = "Guest"; }
@@ -221,11 +222,14 @@ internal sealed partial class VmQueryEngine
                 if (name.Length == 0) name = resource;
                 var assignment = VmGpuService.BuildGpuAssignments([(adapter.Key, name)], host.Data ?? []).Single();
                 var row = Row(adapter.Key, id, ("HostDeviceInstanceId", assignment.HostDeviceInstanceId), ("Name", assignment.Name),
-                    ("Manu", assignment.Manu), ("Vendor", assignment.Vendor), ("DriverVersion", assignment.DriverVersion), ("MemoryBytes", assignment.MemoryBytes));
+                    ("Manu", assignment.Manu), ("Vendor", assignment.Vendor), ("DriverVersion", assignment.DriverVersion),
+                    ("MemoryBytes", assignment.MemoryBytes), ("SharedSystemMemoryBytes", assignment.SharedSystemMemoryBytes));
                 foreach (var field in request.Fields.Where(f => f.Source == "Gpu"))
                 {
                     if (!host.HasData) row.Values[field.Property] = Failure(field, Forward(host));
-                    else if (assignment.HostDeviceInstanceId.Length == 0 || field == VmGpuFields.MemoryBytes && !assignment.MemoryBytes.HasValue)
+                    else if (assignment.HostDeviceInstanceId.Length == 0
+                        || (field == VmGpuFields.MemoryBytes && !assignment.MemoryBytes.HasValue)
+                        || (field == VmGpuFields.SharedSystemMemoryBytes && !assignment.SharedSystemMemoryBytes.HasValue))
                         row.Values[field.Property] = field.Make(VmQueryValueState.Unavailable, null, raw.Time, "未能确认宿主 GPU 对应关系或容量；不以首张卡代替。");
                 }
                 rows.Add(row);

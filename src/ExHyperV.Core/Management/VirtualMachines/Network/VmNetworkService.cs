@@ -156,7 +156,7 @@ public static partial class VmNetworkService
             var allocationsTask = WmiApi.QueryAsync(
                 $"SELECT EnabledState, InstanceID, HostResource, Parent FROM Msvm_EthernetPortAllocationSettingData WHERE InstanceID LIKE 'Microsoft:{vmId:D}%'",
                 obj => new NetworkAllocationSnapshot(obj["InstanceID"]?.ToString() ?? string.Empty, obj["Parent"]?.ToString(),
-                    obj["EnabledState"]?.ToString() == "2", obj["HostResource"] as string[] ?? []));
+                    ConnectionEnabled(obj["EnabledState"]?.ToString(), obj["HostResource"] as string[]), obj["HostResource"] as string[] ?? []));
             await Task.WhenAll(portsTask, emulatedPortsTask, allocationsTask);
             var ports = await portsTask;
             var emulated = await emulatedPortsTask;
@@ -185,9 +185,8 @@ public static partial class VmNetworkService
                     adapter.IsConnected = allocation.IsConnected;
                     if (allocation.HostResources.Length > 0)
                     {
-                        string? switchGuid = allocation.HostResources[0].Split('"').Reverse().Skip(1).FirstOrDefault();
-                        adapter.SwitchId = Guid.TryParse(switchGuid, out var parsedSwitchId) ? parsedSwitchId : null;
-                        var switchName = await GetSwitchNameByGuidAsync(switchGuid);
+                        adapter.SwitchId = TargetSwitchId(allocation.HostResources[0]);
+                        var switchName = await GetSwitchNameByGuidAsync(adapter.SwitchId?.ToString("D"));
                         if (!switchName.Success) return QueryFailure<List<VmNetworkAdapter>, string?>(switchName);
                         adapter.SwitchIdentity = switchName.Data ?? string.Empty;
                     }
@@ -205,6 +204,8 @@ public static partial class VmNetworkService
                 }
                 adapters.Add(adapter);
             }
+            var addresses = await FillDynamicIpsAsync(vmId, adapters);
+            if (!addresses.Success) CoreDiagnostics.Report("AdapterAddressLookupFailed", details: addresses.Error);
             return ApiResponse<List<VmNetworkAdapter>>.Ok(adapters);
         }
         catch (Exception ex)
@@ -214,6 +215,17 @@ public static partial class VmNetworkService
     });
 
     private sealed record NetworkPortSnapshot(string Id, string Path, string Name, string? Address, bool IsStaticMac);
+    internal static Guid? TargetSwitchId(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !path.Contains("Msvm_VirtualEthernetSwitch.", StringComparison.OrdinalIgnoreCase)) return null;
+        var key = System.Text.RegularExpressions.Regex.Match(path, @"[.,]\s*Name\s*=\s*""([^""]+)""",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return Guid.TryParse(key.Groups[1].Value, out var id) ? id : null;
+    }
+
+    internal static bool ConnectionEnabled(string? enabledState, string[]? targets) =>
+        enabledState == "2" && targets?.Any(path => !string.IsNullOrWhiteSpace(path)) == true;
+
     private sealed record NetworkAllocationSnapshot(string Id, string? Parent, bool IsConnected, string[] HostResources);
 
     private static Task<ApiResponse<List<NetworkPortSnapshot>>> QueryPortsAsync(string className, Guid vmId) =>
@@ -269,30 +281,45 @@ public static partial class VmNetworkService
         ApiResponse? guestError = null;
         foreach (var adapter in adapters)
         {
-            var ownership = await ValidateAdapterOwnershipAsync(vmId, adapter.Id);
-            if (!ownership.Success) return ownership;
-            var reported = adapter.IpAddresses ?? [];
-            if (reported.Count == 0)
+            try
             {
-                string path = $"{PortSettingClass(adapter.Id)}.InstanceID=\"{WmiApi.Escape(adapter.Id)}\"";
-                var guest = await WmiApi.QueryAsync(
-                    $"ASSOCIATORS OF {{{path}}} WHERE AssocClass=Msvm_SettingDataComponent ResultClass=Msvm_GuestNetworkAdapterConfiguration",
-                    obj => obj["IPAddresses"] as string[] ?? []);
-                if (!guest.Success) guestError ??= Failure(guest);
-                else reported = (guest.Data ?? []).SelectMany(addresses => addresses).ToList();
+                var result = await ReadAdapterIpsAsync(vmId, adapter);
+                if (!result.Success) guestError ??= result;
             }
-            var resolution = VmIpService.ResolveAdapterAddresses(adapter.HasReportedMac ? adapter.MacAddress : null, reported);
-            adapter.IpAddresses = resolution.Addresses;
-            foreach (string address in reported)
-                if (System.Net.IPAddress.TryParse(address, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
-                    && !adapter.IpAddresses.Contains(ip.ToString())) adapter.IpAddresses.Add(ip.ToString());
-            if (!resolution.RequiresLookup) continue;
-            var lookup = await VmIpService.LookupAsync(vmId, adapter.MacAddress);
-            if (!lookup.Success) return Failure(lookup);
-            if (lookup.HasData)
-                adapter.IpAddresses = lookup.Data.Where(ip => ip.Association != VmIpAddressAssociation.VirtualMachine)
-                    .Select(ip => ip.Address).Distinct().ToList();
+            catch (Exception ex)
+            {
+                guestError ??= ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
+            }
         }
+        return guestError ?? ApiResponse.Ok();
+    }
+
+    private static async Task<ApiResponse> ReadAdapterIpsAsync(Guid vmId, VmNetworkAdapter adapter)
+    {
+        ApiResponse? guestError = null;
+        var ownership = await ValidateAdapterOwnershipAsync(vmId, adapter.Id);
+        if (!ownership.Success) return ownership;
+        var reported = adapter.IpAddresses ?? [];
+        if (reported.Count == 0)
+        {
+            string path = $"{PortSettingClass(adapter.Id)}.InstanceID=\"{WmiApi.Escape(adapter.Id)}\"";
+            var guest = await WmiApi.QueryAsync(
+                $"ASSOCIATORS OF {{{path}}} WHERE AssocClass=Msvm_SettingDataComponent ResultClass=Msvm_GuestNetworkAdapterConfiguration",
+                obj => obj["IPAddresses"] as string[] ?? []);
+            if (!guest.Success) guestError ??= Failure(guest);
+            else reported = (guest.Data ?? []).SelectMany(addresses => addresses).ToList();
+        }
+        var resolution = VmIpService.ResolveAdapterAddresses(adapter.HasReportedMac ? adapter.MacAddress : null, reported);
+        adapter.IpAddresses = resolution.Addresses;
+        foreach (string address in reported)
+            if (System.Net.IPAddress.TryParse(address, out var ip) && !adapter.IpAddresses.Contains(ip.ToString())) adapter.IpAddresses.Add(ip.ToString());
+        if (!resolution.RequiresLookup) return guestError ?? ApiResponse.Ok();
+        var lookup = await VmIpService.LookupAsync(vmId, adapter.MacAddress);
+        if (!lookup.Success) return Failure(lookup);
+        if (lookup.HasData)
+            adapter.IpAddresses = adapter.IpAddresses.Concat(lookup.Data.Where(ip => ip.Association == VmIpAddressAssociation.MacAddress ||
+                ip.Association == VmIpAddressAssociation.GuestAdapter && string.Equals(ip.AdapterId, adapter.Id, StringComparison.OrdinalIgnoreCase))
+                .Select(ip => ip.Address)).Distinct().ToList();
         return guestError ?? ApiResponse.Ok();
     }
 
