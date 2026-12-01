@@ -25,3 +25,88 @@
 <p align="center">
   <strong>English</strong> &nbsp;|&nbsp; <a href="README_zh.md">简体中文</a> &nbsp;|&nbsp; <a href="README_zh-TW.md">繁體中文</a>
 </p>
+
+## About
+
+ExHyperV is a Hyper-V desktop management platform built with WinUI 3, covering a wide range of features for working with Hyper-V virtual machines.
+
+If you want to integrate it into your own apps, we provide [ExHyperV.Core](src/ExHyperV.Core/) along with its [API documentation](https://exhyperv.com/api/). For AI agents, we also offer [ExHyperV.Mcp](src/ExHyperV.Mcp/README.md) for fast and convenient VM control. For remote users and command-line servers, combining [ExHyperV.Server](src/ExHyperV.Server/README.md) with [ExHyperV.WoW](src/ExHyperV.WoW/) + [WinOnWeb](https://github.com/Justsenger/WinOnWeb) gives you a great experience!
+
+Due to limited personal time and hardware environments, some scenarios may not be covered yet. If you run into issues, feel free to report them via [Issues](https://github.com/Justsenger/ExHyperV/issues) or join our groups for further help.
+
+[Download](https://github.com/Justsenger/ExHyperV/releases/latest) | [Online Demo](https://exhyperv.com/desktop/)
+
+<p align="center">
+  <img alt="ExHyperV preview" src=".github/assets/preview.png" width="100%" />
+</p>
+
+## Architecture
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/modules-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/modules-light.svg" />
+    <img alt="ExHyperV Architecture" src=".github/assets/modules-light.svg" width="100%" />
+  </picture>
+</p>
+
+## License
+
+| Module | License | Description |
+| --- | --- | --- |
+| `ExHyperV.App` | [GPL-3.0](LICENSE) | WinUI 3 desktop application and tests |
+| `ExHyperV.Core` | [MIT](src/ExHyperV.Core/LICENSE) | Core management library and tests |
+| `ExHyperV.Mcp` | [MIT](src/ExHyperV.Mcp/LICENSE) | MCP server and tests |
+| `ExHyperV.Server` | [MIT](src/ExHyperV.Server/LICENSE) | Remote management server and tests |
+| `ExHyperV.WoW` | [GPL-3.0](LICENSE) | Web application |
+
+By submitting a Pull Request to this repository, you agree to the [Contributor License Agreement (CLA)](CLA.md).
+
+## 🎖️ Sponsors
+
+Thank you to all our sponsors for your support! Your generosity powers ExHyperV's continuous updates.
+
+### 👑 神
+<a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/神-User--1A4FE-black?style=for-the-badge&logo=kingstontechnology&logoColor=FFD700&labelColor=black&color=FFD700" width="300px" /></a> <a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/神-ANONYMOUS-333333?style=for-the-badge&logo=cyberdefenders&logoColor=C0C0C0&labelColor=black&color=C0C0C0" width="300px" /></a>
+<a href="https://github.com/Soryux"><img src="https://img.shields.io/badge/神-Soryux-black?style=for-the-badge&logo=kingstontechnology&logoColor=FFD700&labelColor=black&color=FFD700" width="300px" /></a>
+
+---
+
+### 🌌 传说
+![](https://img.shields.io/badge/传说-USER--09837-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF)
+<a href="https://github.com/PIKACHUIM"><img src="https://img.shields.io/badge/传说-PIKACHUIM-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF" /></a>
+![](https://img.shields.io/badge/传说-USER--d6636-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF)
+![](https://img.shields.io/badge/传说-Ermo-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF)
+
+---
+
+### 🏅 达人
+![](https://img.shields.io/badge/达人-User--6b017-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-死都不怕还怕活着？-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-LinearKF-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-User--7bdd5-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-Glushkov-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-Cz-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-User--05ddd-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-User--呱叽呱叽-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-User--.Hello-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-User--a7b11-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+
+
+---
+
+### 🔹 初心
+![](https://img.shields.io/badge/初心-癞蛤蟆-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-激进娘-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--FaTM-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+<a href="mailto:miooiio@outlook.jp"><img src="https://img.shields.io/badge/初心-User--53EDF-0078D4?style=flat-square&logo=hyperledger&logoColor=white" /></a>
+![](https://img.shields.io/badge/初心-User--56652-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--2b965-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-苏芸晴或i-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-tiwatezhanshen-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--_tpuJ-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--e9738-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--1ab90-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-EFP001-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-侠魔-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--8d19f-0078D4?style=flat-square&logo=hyperledger&logoColor=white)

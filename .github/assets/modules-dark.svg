@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 396" width="900" height="396" role="img" aria-label="ExHyperV Modules">
+  <defs>
+    <style>
+      .h1 {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+        font-weight: 600;
+        fill: #f0f6fc;
+        letter-spacing: -0.3px;
+        text-anchor: middle;
+      }
+      .pkg {
+        font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
+        font-weight: 400;
+        fill: #8b949e;
+        font-size: 12.5px;
+        text-anchor: middle;
+      }
+      .ext {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+        font-weight: 500;
+        fill: #c9d1d9;
+        font-size: 14px;
+        text-anchor: middle;
+      }
+      .tag {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+        font-weight: 500;
+        fill: #8b949e;
+        font-size: 12px;
+        text-anchor: middle;
+      }
+    </style>
+  </defs>
+
+  <!-- Right paired group container (Web + WinOnWeb + Server) -->
+  <rect x="614" y="16" width="262" height="264" rx="12" fill="#161b22" fill-opacity="0.35" stroke="#30363d" stroke-width="1"/>
+
+  <!-- ================= CONNECTORS ================= -->
+  <!-- Desktop <-> Web (Fluent UI) -->
+  <path d="M 150 106 L 150 71 Q 150 61 160 61 L 632 61" fill="none" stroke="#484f58" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <circle cx="150" cy="106" r="3" fill="#58a6ff"/>
+  <circle cx="632" cy="61" r="3" fill="#58a6ff"/>
+  <rect x="404" y="48" width="88" height="26" rx="13" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+  <text x="448" y="65" class="tag">Fluent UI</text>
+
+  <!-- Engine -> Desktop -->
+  <line x1="150" y1="312" x2="150" y2="206" stroke="#30363d" stroke-width="1.5"/>
+  <polygon points="150,200 146,208 154,208" fill="#58a6ff"/>
+  <circle cx="150" cy="312" r="3" fill="#58a6ff"/>
+
+  <!-- Engine -> Agent -->
+  <line x1="448" y1="312" x2="448" y2="206" stroke="#30363d" stroke-width="1.5"/>
+  <polygon points="448,200 444,208 452,208" fill="#58a6ff"/>
+  <circle cx="448" cy="312" r="3" fill="#58a6ff"/>
+
+  <!-- Engine -> Server -->
+  <line x1="744" y1="312" x2="744" y2="269" stroke="#30363d" stroke-width="1.5"/>
+  <polygon points="744,263 740,271 748,271" fill="#58a6ff"/>
+  <circle cx="744" cy="312" r="3" fill="#58a6ff"/>
+
+  <!-- Server <-> WinOnWeb -->
+  <line x1="744" y1="204" x2="744" y2="173" stroke="#484f58" stroke-width="1.5"/>
+  <polygon points="744,168 740.5,175 747.5,175" fill="#8b949e"/>
+  <polygon points="744,206 740.5,199 747.5,199" fill="#8b949e"/>
+
+  <!-- WinOnWeb <-> Web -->
+  <line x1="744" y1="126" x2="744" y2="95" stroke="#484f58" stroke-width="1.5"/>
+  <polygon points="744,90 740.5,97 747.5,97" fill="#8b949e"/>
+  <polygon points="744,128 740.5,121 747.5,121" fill="#8b949e"/>
+
+  <!-- ================= BOTTOM FOUNDATION: Library / ExHyperV.Core ================= -->
+  <rect x="24" y="312" width="852" height="68" rx="10" fill="#161b22" stroke="#388bfd" stroke-opacity="0.65" stroke-width="1.25"/>
+  <text x="450" y="343" class="h1" font-size="19">Library</text>
+  <text x="450" y="363" class="pkg">ExHyperV.Core</text>
+
+  <!-- ================= LEFT NODE: Desktop / ExHyperV.App ================= -->
+  <rect x="24" y="106" width="252" height="94" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.25"/>
+  <text x="150" y="150" class="h1" font-size="19">Desktop</text>
+  <text x="150" y="171" class="pkg">ExHyperV.App</text>
+
+  <!-- ================= CENTER NODE: Agent / ExHyperV.Mcp ================= -->
+  <rect x="322" y="106" width="252" height="94" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.25"/>
+  <text x="448" y="150" class="h1" font-size="19">Agent</text>
+  <text x="448" y="171" class="pkg">ExHyperV.Mcp</text>
+
+  <!-- ================= RIGHT TOP NODE: Web / ExHyperV.WoW ================= -->
+  <rect x="632" y="32" width="224" height="58" rx="9" fill="#161b22" stroke="#388bfd" stroke-opacity="0.55" stroke-width="1.25"/>
+  <text x="744" y="59" class="h1" font-size="17">Web</text>
+  <text x="744" y="77" class="pkg">ExHyperV.WoW</text>
+
+  <!-- ================= RIGHT MIDDLE BRIDGE: WinOnWeb ================= -->
+  <rect x="650" y="128" width="188" height="40" rx="8" fill="#0d1117" stroke="#6e7681" stroke-width="1.25" stroke-dasharray="4 3"/>
+  <text x="744" y="153" class="ext">WinOnWeb</text>
+
+  <!-- ================= RIGHT BOTTOM NODE: Server / ExHyperV.Server ================= -->
+  <rect x="632" y="206" width="224" height="58" rx="9" fill="#161b22" stroke="#388bfd" stroke-opacity="0.55" stroke-width="1.25"/>
+  <text x="744" y="233" class="h1" font-size="17">Server</text>
+  <text x="744" y="251" class="pkg">ExHyperV.Server</text>
+</svg>

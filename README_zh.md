@@ -27,19 +27,27 @@
 </p>
 
 ## 介绍
-ExHyperV 是基于 WinUI 3 打造的 Hyper-V 桌面管理平台，涵盖了个人用户使用 Hyper-V 虚拟机的海量功能。同时，也提供了 AI Agent 使用的 [MCP](src/ExHyperV.Mcp/)。
-对于希望集成到工作流的用户，我们还提供了 [ExHyperV.Core](src/ExHyperV.Core/) 和对应的 [API 文档](https://exhyperv.com/api/)。
+ExHyperV 是基于 WinUI 3 打造的 Hyper-V 桌面管理平台，涵盖了使用 Hyper-V 虚拟机的海量功能。
 
-访问 [ExHyperV.com](https://exhyperv.com) 可获取[系统图鉴（建设中）](https://exhyperv.com/os/)以及软件的在线交互体验。
+如果您希望集成到自己应用中，我们提供了 [ExHyperV.Core](src/ExHyperV.Core/) 和对应的 [API 文档](https://exhyperv.com/api/)。对于 AI Agent，我们还提供了优秀的 [ExHyperV.Mcp](src/ExHyperV.Mcp/README_zh.md) 用于方便快捷地操作虚拟机。对于远程用户和命令行服务器，尝试将 [ExHyperV.Server](src/ExHyperV.Server/README.md) 以及 [ExHyperV.WoW](src/ExHyperV.WoW/) + [WinOnWeb](https://github.com/Justsenger/WinOnWeb) 组合将带来不错的体验！
 
-由于个人精力和硬件环境有限，部分场景可能尚未覆盖。如果在使用中遇到问题或有希望优先支持的功能，欢迎通过 [Issues](https://github.com/Justsenger/ExHyperV/issues) 反馈，或加入群组获得进一步的帮助。
+由于个人精力和硬件环境有限，部分场景可能尚未覆盖。如果在使用中遇到问题，欢迎通过 [Issues](https://github.com/Justsenger/ExHyperV/issues) 反馈，或加入群组获得进一步的帮助。
 
-## 下载
+[下载](https://github.com/Justsenger/ExHyperV/releases/latest) | [在线体验](https://exhyperv.com/desktop/)
 
-前往 [GitHub Releases](https://github.com/Justsenger/ExHyperV/releases/latest) 获取最新版安装包（提供 x64 与 ARM64 版本）。
+<p align="center">
+  <img alt="ExHyperV 界面预览" src=".github/assets/preview.png" width="100%" />
+</p>
 
-- **系统要求**：Windows 10 / Windows 11（x64 或 ARM64）
-- **运行权限**：需以管理员权限运行（如尚未开启 Hyper-V，应用内提供一键启用功能）
+## 架构
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/modules-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/modules-light.svg" />
+    <img alt="ExHyperV 架构" src=".github/assets/modules-light.svg" width="100%" />
+  </picture>
+</p>
 
 ## 许可证
 
@@ -48,6 +56,8 @@ ExHyperV 是基于 WinUI 3 打造的 Hyper-V 桌面管理平台，涵盖了个�
 | `ExHyperV.App` | [GPL-3.0](LICENSE) | WinUI 3 桌面应用及对应测试 |
 | `ExHyperV.Core` | [MIT](src/ExHyperV.Core/LICENSE) | 核心管理库及对应测试 |
 | `ExHyperV.Mcp` | [MIT](src/ExHyperV.Mcp/LICENSE) | MCP 服务及对应测试 |
+| `ExHyperV.Server` | [MIT](src/ExHyperV.Server/LICENSE) | 远程管理服务及对应测试 |
+| `ExHyperV.WoW` | [GPL-3.0](LICENSE) | 网页端应用 |
 
 向本仓库提交 Pull Request 即视为同意 [贡献者许可协议（CLA）](CLA.md)。
 
