@@ -19,12 +19,16 @@ internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
         ushort X = 0, ushort Y = 0, short Wheel = 0)
     {
         internal int Identity => Kind == 1 ? Code + (Extended ? 256 : 0)
-            : Kind == 2 && Code != 0 ? 512 + Code : 0;
+            : Kind is 2 or 10 && Code != 0 ? 512 + Code
+            : Kind == 9 && Code != 0 ? 1024 + Code : 0;
         internal bool IsRelease => Identity != 0 && !Down;
     }
 
     internal bool Key(ushort code, bool extended, bool down)
         => code is > 0 and <= 255 && Submit(new(1, code, extended, down));
+
+    internal bool UnicodeKey(ushort code, bool down)
+        => code != 0 && Submit(new(9, code, false, down));
 
     internal bool Pointer(ushort x, ushort y, ConsolePointerButton button, bool down, short wheel)
     {
@@ -34,6 +38,14 @@ internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
         bool release = button != ConsolePointerButton.None && !down;
         if (!release && (x >= Width || y >= Height)) return false;
         return Submit(new(2, (ushort)button, false, down, x, y, wheel));
+    }
+
+    internal bool RelativePointer(short dx, short dy, ConsolePointerButton button, bool down, short wheel)
+    {
+        if (button is not (ConsolePointerButton.None or ConsolePointerButton.Left or ConsolePointerButton.Right or ConsolePointerButton.Middle)
+            || wheel is < -255 or > 255 || (wheel != 0 && button != ConsolePointerButton.None)
+            || (down && button == ConsolePointerButton.None) || Width <= 0 || Height <= 0) return false;
+        return Submit(new(10, (ushort)button, false, down, unchecked((ushort)dx), unchecked((ushort)dy), wheel));
     }
 
     private bool Submit(Command command)
@@ -78,7 +90,8 @@ internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
         // Explicit focus loss ends the gesture; discard its not-yet-sent presses.
         pending.Clear();
         foreach (int id in pressed.Order())
-            pending.Enqueue(id > 512 ? new(2, (ushort)(id - 512), false, false, pointerX, pointerY)
+            pending.Enqueue(id >= 1024 ? new(9, (ushort)(id - 1024), false, false)
+                : id > 512 ? new(2, (ushort)(id - 512), false, false, pointerX, pointerY)
                 : new(1, (ushort)(id & 255), id > 255, false));
         Flush();
     }
@@ -100,6 +113,22 @@ internal sealed class ConsoleInputBuffer(ConsoleInputSender send)
             data[2] = command.Extended ? (byte)1 : (byte)0;
             data[3] = command.Down ? (byte)1 : (byte)0;
             length = 4;
+        }
+        else if (command.Kind == 9)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(data, command.Code);
+            data[2] = command.Down ? (byte)1 : (byte)0;
+            data[3] = 0;
+            length = 4;
+        }
+        else if (command.Kind == 10)
+        {
+            if (Width <= 0 || Height <= 0) return false;
+            BinaryPrimitives.WriteInt16LittleEndian(data, unchecked((short)command.X));
+            BinaryPrimitives.WriteInt16LittleEndian(data[2..], unchecked((short)command.Y));
+            BinaryPrimitives.WriteUInt16LittleEndian(data[4..], (ushort)(command.Code | (command.Down ? 8 : 0)));
+            BinaryPrimitives.WriteInt16LittleEndian(data[6..], command.Wheel);
+            length = 8;
         }
         else
         {

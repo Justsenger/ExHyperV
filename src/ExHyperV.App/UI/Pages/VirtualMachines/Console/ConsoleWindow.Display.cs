@@ -35,6 +35,13 @@ public sealed partial class ConsoleWindow
     private long bitmapSequence;
     private uint? capturedPointer;
     private ConsolePointerButton pressedButtons;
+    private readonly ConsoleTouchTracker touchTracker = new();
+    private readonly DispatcherTimer touchHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(ConsoleTouchTracker.DefaultHoldDelayMs) };
+    private readonly DispatcherTimer relativeExitTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private ConsoleRelativeMouseHost? relativeMouseHost;
+    private bool relativeMouseActive, relativeAutoSuppressed;
+    private int hiddenCursorMouseMoves;
+    private long lastMouseClickTick;
     private bool keyboardCaptured;
     private ConsoleKeyboardHook? keyboardHook;
     private IConsoleInput? Input => active && view == View.Connected && sessionState.CanInput && Granted(ConsoleCapabilities.Input) ? connection?.Input : null;
@@ -90,7 +97,8 @@ public sealed partial class ConsoleWindow
     {
         if (liveSize == (width, height)) return;
         liveSize = (width, height);
-        if ((IsEnhanced || zoom == 0) && !manualWindowSize && !fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
+        bool autoEnhanced = IsEnhanced && DisplayModes == null && fixedSize == null;
+        if (!autoEnhanced && (IsEnhanced || zoom == 0) && !manualWindowSize && !fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
             FitWindowToAspect(width, height);
         else if (ShouldAutoResizeGuest() && ViewportNeedsGuestResize(width, height))
             ScheduleAutoGuestResize();
@@ -277,6 +285,12 @@ public sealed partial class ConsoleWindow
 
     private void DisposeDisplay()
     {
+        touchHoldTimer.Stop();
+        touchTracker.Reset();
+        relativeExitTimer.Stop();
+        relativeMouseActive = false;
+        relativeMouseHost?.Dispose();
+        relativeMouseHost = null;
         keyboardHook?.Dispose();
         keyboardHook = null;
         ClearFrame();
@@ -307,33 +321,20 @@ public sealed partial class ConsoleWindow
 
     private bool ShouldAutoResizeGuest() =>
         !closing && view == View.Connected && IsEnhanced && CanChangeDisplay && DisplayModes == null &&
-        !suppressAutoGuestResize && connection?.Video?.SupportsResize == true &&
-        (manualWindowSize || fullscreen || windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Maximized);
+        connection?.Video?.SupportsResize == true &&
+        fixedSize == null;
 
     private bool TryGetViewportPixelSize(out int width, out int height)
     {
         width = height = 0;
-        if (Root.XamlRoot is not { } root || Viewport.ActualWidth <= 0 || Viewport.ActualHeight <= 0) return false;
-        double scale = layoutScale > 0 ? layoutScale : root.RasterizationScale;
-        if (scale <= 0) scale = 1.0;
-        int rawW = (int)Math.Round(Viewport.ActualWidth * scale);
-        int rawH = (int)Math.Round(Viewport.ActualHeight * scale);
-        if (rawW <= 0 || rawH <= 0) return false;
-        const ulong MaxBufferBytes = 64UL * 1024 * 1024 - 64;
-        if ((ulong)rawW * (ulong)rawH * 4UL > MaxBufferBytes)
-        {
-            double shrink = Math.Sqrt(MaxBufferBytes / ((double)rawW * rawH * 4.0));
-            rawW = (int)Math.Floor(rawW * shrink);
-            rawH = (int)Math.Floor(rawH * shrink);
-        }
-        width = Math.Clamp(rawW & ~1, 320, 8192);
-        height = Math.Clamp(rawH & ~1, 200, 8192);
-        return true;
+        return Root.XamlRoot is not null &&
+            ConsoleDisplayPolicy.TryComputeViewportPixelSize(Viewport.ActualWidth, Viewport.ActualHeight, HostScaleFactor(), out width, out height);
     }
 
     private bool ViewportNeedsGuestResize(int frameW, int frameH) =>
         TryGetViewportPixelSize(out int targetW, out int targetH) &&
-        (Math.Abs(frameW - targetW) > 4 || Math.Abs(frameH - targetH) > 4);
+        (Math.Abs(frameW - targetW) > 4 || Math.Abs(frameH - targetH) > 4 ||
+         appliedGuestScale != EffectiveDesktopScale(targetW));
 
     private void ScheduleAutoGuestResize(bool resetAttempts = true)
     {
@@ -351,9 +352,16 @@ public sealed partial class ConsoleWindow
     {
         autoResizeTimer.Stop();
         if (!ShouldAutoResizeGuest() || !TryGetViewportPixelSize(out int targetW, out int targetH)) return;
-        if (liveSize is { } live && Math.Abs(live.Width - targetW) <= 4 && Math.Abs(live.Height - targetH) <= 4) return;
+        uint targetScale = EffectiveDesktopScale(targetW);
+        if (liveSize is { } live && Math.Abs(live.Width - targetW) <= 4 && Math.Abs(live.Height - targetH) <= 4 &&
+            appliedGuestScale == targetScale)
+            return;
         userResizePending = false;
-        if (connection?.Video?.Resize(targetW, targetH, EffectiveDesktopScale(targetW)) == true) return;
+        if (connection?.Video?.Resize(targetW, targetH, targetScale) == true)
+        {
+            appliedGuestScale = targetScale;
+            return;
+        }
         if (++autoResizeAttempts < 6)
         {
             autoResizeTimer.Interval = TimeSpan.FromMilliseconds(400);
@@ -366,10 +374,18 @@ public sealed partial class ConsoleWindow
     private void RestoreEnhancedGuestSizeIfNeeded()
     {
         if (closing || view != View.Connected || !IsEnhanced || !CanChangeDisplay || DisplayModes != null ||
-            connection?.Video?.SupportsResize != true || liveSize == requestedSize)
+            connection?.Video?.SupportsResize != true)
             return;
+        if (fixedSize is not { } target)
+        {
+            ScheduleAutoGuestResize();
+            return;
+        }
+        uint scale = EffectiveDesktopScale(target.Width);
+        if (liveSize == target && appliedGuestScale == scale) return;
         userResizePending = false;
-        connection.Video.Resize(requestedSize.Width, requestedSize.Height, EffectiveDesktopScale(requestedSize.Width));
+        if (connection.Video.Resize(target.Width, target.Height, scale))
+            appliedGuestScale = scale;
     }
 
     private void SizeSurface()
@@ -378,16 +394,9 @@ public sealed partial class ConsoleWindow
         bool fit = IsEnhanced || zoom == 0;
         var bars = fit ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         Scroll.HorizontalScrollBarVisibility = Scroll.VerticalScrollBarVisibility = bars;
-        double factor = fit
-            ? Math.Min(Viewport.ActualWidth / size.Width, Viewport.ActualHeight / size.Height)
-            : zoom / (100 * (Root.XamlRoot?.RasterizationScale ?? 1));
-        double width = size.Width * factor;
-        double height = size.Height * factor;
-        if (fit && Math.Abs(width - Viewport.ActualWidth) <= 1.5 && Math.Abs(height - Viewport.ActualHeight) <= 1.5)
-        {
-            width = Viewport.ActualWidth;
-            height = Viewport.ActualHeight;
-        }
+        (double width, double height) = ConsoleDisplayPolicy.ComputeSurfaceDipSize(
+            size.Width, size.Height, Viewport.ActualWidth, Viewport.ActualHeight,
+            HostScaleFactor(), zoom, fit, preferExactPixelMatch: IsEnhanced);
         Surface.Width = width;
         Surface.Height = height;
         CursorClip.Rect = new(0, 0, width, height);
@@ -410,11 +419,16 @@ public sealed partial class ConsoleWindow
             if (renderWorker?.Enqueue(UpdateSize) != true) UpdateSize();
         }
         UpdateCursor();
+        if (relativeMouseActive && TryComputeSurfaceCenterClipRect(out int cl, out int ct, out int cr, out int cb))
+            relativeMouseHost?.UpdateClipRect(cl, ct, cr, cb);
     }
 
     private ConsoleCursor? cursorShape;
     private ConsoleCursorState? cursorState;
     private bool hasNativeShape, receivedShape;
+    private double cursorHostScale, cursorGuestScale;
+
+    private double CurrentGuestCursorScale() => IsEnhanced ? appliedGuestScale / 100.0 : 1.0;
 
     private void UpdateCursorShape()
     {
@@ -422,10 +436,14 @@ public sealed partial class ConsoleWindow
         RemoteCursor.Source = null;
         if (cursorShape is { } shape && ValidShape(shape) && cursorState != null)
         {
-            var image = new WriteableBitmap(shape.Width, shape.Height);
+            double hostRaster = HostScaleFactor();
+            var metrics = ConsoleDisplayPolicy.ComputeCursorMetrics(
+                shape.Width, shape.Height, shape.HotX, shape.HotY,
+                hostRaster, ConsoleSurface.GetHostCursorFactor(hostRaster), CurrentGuestCursorScale());
+            var data = ConsoleDisplayPolicy.ScaleBgraCursor(shape.Width, shape.Height, shape.Pixels, metrics.Width, metrics.Height);
+            var image = new WriteableBitmap(metrics.Width, metrics.Height);
             using var pixels = image.PixelBuffer.AsStream();
             // WriteableBitmap uses premultiplied BGRA.
-            var data = shape.Pixels.ToArray();
             for (int i = 0; i < data.Length; i += 4)
                 for (int c = 0; c < 3; c++) data[i + c] = (byte)((data[i + c] * data[i + 3] + 127) / 255);
             pixels.Write(data);
@@ -433,6 +451,11 @@ public sealed partial class ConsoleWindow
             RemoteCursor.Source = image;
         }
         UpdateCursor();
+#if DEBUG
+        AppDiagnostics.Write("RelativeMouse", "CursorShape",
+            $"shape={(cursorShape is { } cs ? $"{cs.Width}x{cs.Height}" : "null")} rel={relativeMouseActive} active={active} kbd={keyboardCaptured} sup={relativeAutoSuppressed}");
+#endif
+        SyncAutoRelativeMouse(fromCursorChange: true);
     }
 
     private static bool ValidShape(ConsoleCursor s) => s.Width is > 0 and <= 384 && s.Height is > 0 and <= 384 &&
@@ -441,8 +464,11 @@ public sealed partial class ConsoleWindow
     private void UpdateCursor()
     {
         RemoteCursor.Visibility = Visibility.Collapsed;
+        if (relativeMouseActive) { Surface.SetBlankCursor(true); hasNativeShape = false; return; }
         bool interactive = Input != null;
         if (view != View.Connected) { Surface.ResetCursor(); hasNativeShape = false; return; }
+        double hostRaster = HostScaleFactor();
+        double guestScale = CurrentGuestCursorScale();
         if (cursorState is { } state)
         {
             Surface.SetBlankCursor(interactive && (state.Composited || !state.Visible || (cursorShape is { } s && ValidShape(s))));
@@ -450,17 +476,25 @@ public sealed partial class ConsoleWindow
             if (state.Composited || !state.Visible || state.CoordinateSpace != ConsoleCoordinateSpace.DesktopPixels ||
                 liveSize is not { } size || cursorShape is not { } shape || !ValidShape(shape)) return;
             if (RemoteCursor.Source == null) { UpdateCursorShape(); return; }
+            var metrics = ConsoleDisplayPolicy.ComputeCursorMetrics(
+                shape.Width, shape.Height, shape.HotX, shape.HotY,
+                hostRaster, ConsoleSurface.GetHostCursorFactor(hostRaster), guestScale);
             double sx = Surface.Width / size.Width, sy = Surface.Height / size.Height;
-            RemoteCursor.Width = shape.Width * sx;
-            RemoteCursor.Height = shape.Height * sy;
-            Canvas.SetLeft(RemoteCursor, (state.X - (double)shape.HotX) * sx);
-            Canvas.SetTop(RemoteCursor, (state.Y - (double)shape.HotY) * sy);
+            RemoteCursor.Width = metrics.DipWidth;
+            RemoteCursor.Height = metrics.DipHeight;
+            Canvas.SetLeft(RemoteCursor, state.X * sx - metrics.DipHotX);
+            Canvas.SetTop(RemoteCursor, state.Y * sy - metrics.DipHotY);
             RemoteCursor.Visibility = Visibility.Visible;
         }
         else if (interactive && cursorShape is { } legacy && ValidShape(legacy))
         {
-            if (!hasNativeShape) Surface.SetRemoteCursor(legacy.Width, legacy.Height, legacy.HotX, legacy.HotY, legacy.Pixels);
-            hasNativeShape = true;
+            if (!hasNativeShape || Math.Abs(cursorHostScale - hostRaster) > 0.01 || Math.Abs(cursorGuestScale - guestScale) > 0.01)
+            {
+                Surface.SetRemoteCursor(legacy.Width, legacy.Height, legacy.HotX, legacy.HotY, legacy.Pixels, hostRaster, guestScale);
+                cursorHostScale = hostRaster;
+                cursorGuestScale = guestScale;
+                hasNativeShape = true;
+            }
         }
         else { Surface.SetBlankCursor(interactive && receivedShape); hasNativeShape = false; }
     }
@@ -569,6 +603,7 @@ public sealed partial class ConsoleWindow
     private void ReleaseInputAndFocusToolbar()
     {
         if (closing) return;
+        relativeAutoSuppressed = true;
         ReleaseInput();
         if (fullscreen) { Capsule.Visibility = Visibility.Visible; Pin.Focus(FocusState.Programmatic); }
         else Switcher.Focus(FocusState.Programmatic);
@@ -604,6 +639,9 @@ public sealed partial class ConsoleWindow
 
     private void ForgetInput()
     {
+        touchHoldTimer.Stop();
+        touchTracker.Reset();
+        SetRelativeMouseActive(false);
         keyboardCaptured = false;
         capturedPointer = null;
         pressedButtons = ConsolePointerButton.None;
@@ -633,30 +671,64 @@ public sealed partial class ConsoleWindow
     }
 
     private bool PointOnScreen(PointerRoutedEventArgs e, out ushort x, out ushort y)
+        => TryGetGuestPoint(e, out _, out x, out y, allowOutside: false);
+
+    private bool TryGetGuestPoint(PointerRoutedEventArgs e, out Windows.Foundation.Point dip, out ushort x, out ushort y, bool allowOutside)
     {
+        dip = default;
         x = y = 0;
         if (liveSize is not { } size || Input == null || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0) return false;
-        var p = e.GetCurrentPoint(Surface).Position;
-        if (capturedPointer != e.Pointer.PointerId &&
-            (p.X < 0 || p.Y < 0 || p.X >= Surface.ActualWidth || p.Y >= Surface.ActualHeight)) return false;
-        x = (ushort)Math.Clamp(p.X * size.Width / Surface.ActualWidth, 0, size.Width - 1);
-        y = (ushort)Math.Clamp(p.Y * size.Height / Surface.ActualHeight, 0, size.Height - 1);
+        dip = e.GetCurrentPoint(Surface).Position;
+        if (!allowOutside && capturedPointer != e.Pointer.PointerId &&
+            (dip.X < 0 || dip.Y < 0 || dip.X >= Surface.ActualWidth || dip.Y >= Surface.ActualHeight)) return false;
+        x = (ushort)Math.Clamp(dip.X * size.Width / Surface.ActualWidth, 0, size.Width - 1);
+        y = (ushort)Math.Clamp(dip.Y * size.Height / Surface.ActualHeight, 0, size.Height - 1);
         return true;
+    }
+
+    private (ushort X, ushort Y) ClampToLiveScreen(ushort x, ushort y)
+    {
+        if (liveSize is not { } size || size.Width <= 0 || size.Height <= 0) return (x, y);
+        return ((ushort)Math.Min(x, size.Width - 1), (ushort)Math.Min(y, size.Height - 1));
     }
 
     private void OnPointerEntered(object sender, PointerRoutedEventArgs e)
     {
+        if (relativeMouseActive) return;
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch &&
+            (touchTracker.IsOtherTouchBlocked(e.Pointer.PointerId) || touchTracker.ShouldConsumePointer(e.Pointer.PointerId)))
+            return;
         if (PointOnScreen(e, out var x, out var y)) Input?.SendPointer(x, y);
     }
 
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+        {
+            HandleTouchMoved(e);
+            return;
+        }
         // WinUI reports additional button transitions during a chord as movements.
         var kind = e.GetCurrentPoint(Surface).Properties.PointerUpdateKind;
         if (PointerButton(kind) != ConsolePointerButton.None)
         {
             PointerButtonChanged(e, kind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.RightButtonPressed);
             return;
+        }
+        if (relativeMouseActive)
+        {
+            e.Handled = true;
+            return;
+        }
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && receivedShape && cursorShape == null &&
+            keyboardCaptured && !relativeAutoSuppressed && Input is { SupportsRelativePointer: true } &&
+            PointOnScreen(e, out _, out _))
+        {
+            if (++hiddenCursorMouseMoves >= 2)
+            {
+                SyncAutoRelativeMouse(fromCursorChange: false);
+                if (relativeMouseActive) { e.Handled = true; return; }
+            }
         }
         if (PointOnScreen(e, out var x, out var y)) Input?.SendPointer(x, y);
     }
@@ -669,8 +741,158 @@ public sealed partial class ConsoleWindow
         _ => ConsolePointerButton.None
     };
 
-    private void OnPointerPressed(object sender, PointerRoutedEventArgs e) => PointerButtonChanged(e, true);
-    private void OnPointerReleased(object sender, PointerRoutedEventArgs e) => PointerButtonChanged(e, false);
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+        {
+            HandleTouchPressed(e);
+            return;
+        }
+        if (touchTracker.IsActive)
+        {
+            touchHoldTimer.Stop();
+            touchTracker.Reset();
+        }
+        PointerButtonChanged(e, true);
+    }
+
+    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+        {
+            HandleTouchEnded(e, canceled: false);
+            return;
+        }
+        PointerButtonChanged(e, false);
+    }
+
+    private void HandleTouchPressed(PointerRoutedEventArgs e)
+    {
+        if (touchTracker.IsActive) { e.Handled = true; return; }
+        if (!TryGetGuestPoint(e, out var dip, out ushort x, out ushort y, allowOutside: false) || Input is not { } input) return;
+        if (!touchTracker.Begin(e.Pointer.PointerId, dip.X, dip.Y, x, y)) { e.Handled = true; return; }
+
+        Surface.Focus(FocusState.Programmatic);
+        if (!keyboardCaptured) { keyboardCaptured = true; SyncLocks(); }
+        SyncKeyboardHook();
+        if (Surface.CapturePointer(e.Pointer)) capturedPointer = e.Pointer.PointerId;
+        input.SendPointer(x, y);
+        touchHoldTimer.Stop();
+        touchHoldTimer.Start();
+        e.Handled = true;
+    }
+
+    private void HandleTouchMoved(PointerRoutedEventArgs e)
+    {
+        uint id = e.Pointer.PointerId;
+        if (!touchTracker.ShouldConsumePointer(id))
+        {
+            if (touchTracker.IsActive) e.Handled = true;
+            return;
+        }
+        if (Input is not { } input || !TryGetGuestPoint(e, out var dip, out ushort x, out ushort y, allowOutside: true))
+        {
+            touchHoldTimer.Stop();
+            touchTracker.Reset();
+            return;
+        }
+
+        switch (touchTracker.Move(id, dip.X, dip.Y, x, y))
+        {
+            case ConsoleTouchMoveAction.StartLeftDrag:
+                touchHoldTimer.Stop();
+                var (sx, sy) = ClampToLiveScreen(touchTracker.StartX, touchTracker.StartY);
+                input.SendPointer(sx, sy);
+                pressedButtons |= ConsolePointerButton.Left;
+                if (input.SendPointer(sx, sy, ConsolePointerButton.Left, true))
+                {
+                    input.SendPointer(x, y);
+                }
+                else
+                {
+                    pressedButtons &= ~ConsolePointerButton.Left;
+                    input.ReleaseAllInputs();
+                }
+                break;
+            case ConsoleTouchMoveAction.ContinueLeftDrag:
+                input.SendPointer(x, y);
+                break;
+        }
+        e.Handled = true;
+    }
+
+    private void HandleTouchEnded(PointerRoutedEventArgs e, bool canceled)
+    {
+        uint id = e.Pointer.PointerId;
+        if (!touchTracker.ShouldConsumePointer(id))
+        {
+            if (touchTracker.IsActive) e.Handled = true;
+            return;
+        }
+
+        touchHoldTimer.Stop();
+        ushort? gx = null, gy = null;
+        if (!canceled && TryGetGuestPoint(e, out _, out ushort mx, out ushort my, allowOutside: true))
+        {
+            gx = mx;
+            gy = my;
+        }
+
+        var result = touchTracker.End(id, gx, gy, canceled);
+        if (Input is { } input)
+        {
+            switch (result.Kind)
+            {
+                case ConsoleTouchEndKind.EmitLeftClick:
+                    var (cx, cy) = ClampToLiveScreen(result.X, result.Y);
+                    EmitTouchClick(input, cx, cy, ConsolePointerButton.Left);
+                    break;
+                case ConsoleTouchEndKind.ReleaseLeftDrag:
+                    var (rx, ry) = ClampToLiveScreen(result.X, result.Y);
+                    pressedButtons &= ~ConsolePointerButton.Left;
+                    if (!input.SendPointer(rx, ry, ConsolePointerButton.Left, false))
+                    {
+                        pressedButtons = ConsolePointerButton.None;
+                        input.ReleaseAllInputs();
+                    }
+                    break;
+            }
+        }
+
+        if (capturedPointer == id)
+        {
+            capturedPointer = null;
+            Surface.ReleasePointerCapture(e.Pointer);
+        }
+        e.Handled = true;
+    }
+
+    private void OnTouchHoldTick(object? sender, object e)
+    {
+        touchHoldTimer.Stop();
+        if (closing || Input is not { } input)
+        {
+            touchTracker.Reset();
+            return;
+        }
+        if (touchTracker.TryTriggerHold(out ushort x, out ushort y))
+        {
+            var (rx, ry) = ClampToLiveScreen(x, y);
+            EmitTouchClick(input, rx, ry, ConsolePointerButton.Right);
+        }
+    }
+
+    private void EmitTouchClick(IConsoleInput input, ushort x, ushort y, ConsolePointerButton button)
+    {
+        input.SendPointer(x, y);
+        if (!input.SendPointer(x, y, button, true))
+            return;
+        if (!input.SendPointer(x, y, button, false))
+        {
+            pressedButtons = ConsolePointerButton.None;
+            input.ReleaseAllInputs();
+        }
+    }
 
     private void PointerButtonChanged(PointerRoutedEventArgs e, bool down)
     {
@@ -684,26 +906,49 @@ public sealed partial class ConsoleWindow
         else pressedButtons &= ~button;
         if (down)
         {
-            Surface.Focus(FocusState.Programmatic);
-            if (!keyboardCaptured) { keyboardCaptured = true; SyncLocks(); }
-            SyncKeyboardHook();
-            if (Surface.CapturePointer(e.Pointer)) capturedPointer = e.Pointer.PointerId;
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse)
+            {
+                relativeAutoSuppressed = false;
+                lastMouseClickTick = Environment.TickCount64;
+            }
+            if (!relativeMouseActive)
+            {
+                Surface.Focus(FocusState.Programmatic);
+                if (!keyboardCaptured) { keyboardCaptured = true; SyncLocks(); }
+                SyncKeyboardHook();
+                if (Surface.CapturePointer(e.Pointer)) capturedPointer = e.Pointer.PointerId;
+            }
         }
-        if (!input.SendPointer(x, y, button, down) && !down)
+        bool sent = relativeMouseActive && input.SupportsRelativePointer
+            ? input.SendRelativePointer(0, 0, button, down)
+            : input.SendPointer(x, y, button, down);
+        if (!sent && !down)
         {
             pressedButtons = ConsolePointerButton.None;
             Input?.ReleaseAllInputs();
         }
         if (!down && !properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && !properties.IsMiddleButtonPressed)
         {
-            capturedPointer = null;
-            Surface.ReleasePointerCapture(e.Pointer);
+            if (capturedPointer != null)
+            {
+                capturedPointer = null;
+                Surface.ReleasePointerCapture(e.Pointer);
+            }
         }
         e.Handled = true;
     }
 
+    private void OnPointerCanceled(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+            HandleTouchEnded(e, canceled: true);
+        OnCaptureLost(sender, e);
+    }
+
     private void OnCaptureLost(object sender, PointerRoutedEventArgs e)
     {
+        if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+            HandleTouchEnded(e, canceled: true);
         if (capturedPointer == e.Pointer.PointerId)
         {
             capturedPointer = null;
@@ -720,9 +965,106 @@ public sealed partial class ConsoleWindow
         while (delta != 0)
         {
             short step = (short)Math.Clamp(delta, -120, 120);
-            if (Input?.SendPointer(x, y, wheel: step) != true) break;
+            bool sent = relativeMouseActive && Input is { SupportsRelativePointer: true } rel
+                ? rel.SendRelativePointer(0, 0, wheel: step)
+                : Input?.SendPointer(x, y, wheel: step) == true;
+            if (!sent) break;
             delta -= step;
         }
         e.Handled = true;
+    }
+
+    private bool TryComputeSurfaceCenterClipRect(out int left, out int top, out int right, out int bottom)
+    {
+        left = top = right = bottom = 0;
+        if (Root.XamlRoot is null || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0) return false;
+        var centerDip = Surface.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(Surface.ActualWidth / 2.0, Surface.ActualHeight / 2.0));
+        double scale = HostScaleFactor();
+        int clientX = (int)Math.Round(centerDip.X * scale);
+        int clientY = (int)Math.Round(centerDip.Y * scale);
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        if (!ConsoleRelativeMouseHost.TryClientToScreen(hwnd, clientX, clientY, out int sx, out int sy)) return false;
+        left = sx;
+        top = sy;
+        right = sx + 1;
+        bottom = sy + 1;
+        return true;
+    }
+
+    private void SetRelativeMouseActive(bool enable)
+    {
+        relativeExitTimer.Stop();
+        if (enable)
+        {
+            if (relativeMouseActive || closing || !active || !keyboardCaptured || Input is not { SupportsRelativePointer: true }) return;
+            if (!TryComputeSurfaceCenterClipRect(out int l, out int t, out int r, out int b)) return;
+            relativeMouseHost ??= new(
+                WinRT.Interop.WindowNative.GetWindowHandle(this),
+                OnRawMouseDelta,
+                () => DispatcherQueue.TryEnqueue(() => { if (!closing) SetRelativeMouseActive(false); }));
+            if (relativeMouseHost.SetActive(true, l, t, r, b))
+            {
+                relativeMouseActive = true;
+                hiddenCursorMouseMoves = 0;
+                Surface.SetBlankCursor(true);
+#if DEBUG
+                AppDiagnostics.Write("RelativeMouse", "Enabled", $"clip=({l},{t},{r},{b})");
+#endif
+            }
+            return;
+        }
+
+        bool wasActive = relativeMouseActive;
+        relativeMouseActive = false;
+        hiddenCursorMouseMoves = 0;
+        relativeMouseHost?.SetActive(false);
+#if DEBUG
+        if (wasActive) AppDiagnostics.Write("RelativeMouse", "Disabled", $"cursor={(cursorShape != null)} active={active} kbd={keyboardCaptured}");
+#endif
+        if (wasActive && !closing) UpdateCursor();
+    }
+
+    private void SyncAutoRelativeMouse(bool fromCursorChange)
+    {
+        if (cursorShape != null)
+        {
+            hiddenCursorMouseMoves = 0;
+            relativeAutoSuppressed = false;
+            if (relativeMouseActive)
+            {
+                if (!relativeExitTimer.IsEnabled) relativeExitTimer.Start();
+            }
+            return;
+        }
+
+        relativeExitTimer.Stop();
+
+        if (!receivedShape || !active || !keyboardCaptured || relativeAutoSuppressed || Input is not { SupportsRelativePointer: true })
+        {
+            if (relativeMouseActive) SetRelativeMouseActive(false);
+            return;
+        }
+
+        if (!relativeMouseActive)
+        {
+            bool recentClick = fromCursorChange && (Environment.TickCount64 - lastMouseClickTick) < 1500;
+            if (recentClick || hiddenCursorMouseMoves >= 2)
+                SetRelativeMouseActive(true);
+        }
+    }
+
+    private void OnRelativeExitTick(object? sender, object e)
+    {
+        relativeExitTimer.Stop();
+        if (closing || !relativeMouseActive) return;
+        if (cursorShape != null) SetRelativeMouseActive(false);
+    }
+
+    private void OnRawMouseDelta(int dx, int dy)
+    {
+        if (!relativeMouseActive || closing || Input is not { SupportsRelativePointer: true } input) return;
+        short sdx = (short)Math.Clamp(dx, short.MinValue, short.MaxValue);
+        short sdy = (short)Math.Clamp(dy, short.MinValue, short.MaxValue);
+        if (sdx != 0 || sdy != 0) input.SendRelativePointer(sdx, sdy);
     }
 }

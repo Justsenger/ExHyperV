@@ -286,7 +286,7 @@ public sealed class ConsoleSocketTests
     }
 
     [TestMethod]
-    public async Task ConsoleH264StreamsAnnexBAndCompensatesStationaryFramesWithLosslessBgra()
+    public async Task ConsoleH264StreamsAnnexBAndCompensatesStationaryFramesWithLosslessDeflate()
     {
         Assert.IsNull(ConsoleH264Encoder.TryCreate(32, 24));
         Assert.IsNull(ConsoleH264Encoder.TryCreate(127, 128));
@@ -305,6 +305,13 @@ public sealed class ConsoleSocketTests
                 buf[i + 3] = 255;
             }
             return buf;
+        }
+        static byte[] InflatePayload(byte[] packet)
+        {
+            using var decoder = new DeflateStream(new MemoryStream(packet, 34, packet.Length - 34), CompressionMode.Decompress);
+            using var raw = new MemoryStream();
+            decoder.CopyTo(raw);
+            return raw.ToArray();
         }
 
         if (ConsoleH264Encoder.IsAvailable)
@@ -345,11 +352,12 @@ public sealed class ConsoleSocketTests
             Assert.AreEqual(1, firstPacket[3] & 1);
             Assert.AreEqual(1L, BinaryPrimitives.ReadInt64LittleEndian(firstPacket.AsSpan(6)));
 
-            // Wait for 300ms idle lossless full refresh on initial full frame.
+            // Wait for 300ms idle lossless full refresh compressed via deflate.
             var idleFull = await ws.Binary();
-            CollectionAssert.AreEqual(new byte[] { 0x45, 0x58, 1, 1, 0, 0 }, idleFull[..6]);
+            CollectionAssert.AreEqual(new byte[] { 0x45, 0x58, 1, 1, 2, 0 }, idleFull[..6]);
+            CollectionAssert.AreEqual(p1, InflatePayload(idleFull));
 
-            // Now emit a small dirty region update and verify dirty lossless BGRA compensation after 300ms idle.
+            // Now emit a small dirty region update and verify dirty lossless deflate compensation after 300ms idle.
             byte[] p2 = MakeFramePixels(99);
             var dirty = new ExHyperV.Services.ConsoleFrameRegion(16, 20, 32, 24);
             console.Capture = () => console.DesktopFrame(width, height, stride, p2, 2, 1, dirty, false);
@@ -361,12 +369,13 @@ public sealed class ConsoleSocketTests
             Assert.AreEqual(2L, BinaryPrimitives.ReadInt64LittleEndian(secondH264.AsSpan(6)));
 
             var idleDirty = await ws.Binary();
-            CollectionAssert.AreEqual(new byte[] { 0x45, 0x58, 1, 0, 0, 0 }, idleDirty[..6]);
+            CollectionAssert.AreEqual(new byte[] { 0x45, 0x58, 1, 0, 2, 0 }, idleDirty[..6]);
             Assert.AreEqual((ushort)16, BinaryPrimitives.ReadUInt16LittleEndian(idleDirty.AsSpan(26)));
             Assert.AreEqual((ushort)20, BinaryPrimitives.ReadUInt16LittleEndian(idleDirty.AsSpan(28)));
             Assert.AreEqual((ushort)32, BinaryPrimitives.ReadUInt16LittleEndian(idleDirty.AsSpan(30)));
             Assert.AreEqual((ushort)24, BinaryPrimitives.ReadUInt16LittleEndian(idleDirty.AsSpan(32)));
-            Assert.AreEqual(34 + 32 * 24 * 4, idleDirty.Length);
+            byte[] decodedDirty = InflatePayload(idleDirty);
+            Assert.AreEqual(32 * 24 * 4, decodedDirty.Length);
         }
         else
         {

@@ -96,6 +96,11 @@ EXHV_API void EXHV_CALL exhv_destroy(void* connection);
  * (0=S16LE,1=F32LE), u32 payloadBytes, followed by interleaved PCM bytes matching
  * the active audio input format.
  * input 8: u32 nativeCursorMode (0=composite cursor in frames, 1=emit kind-11 cursor updates).
+ * input 9 (Enhanced mode with server Unicode capability): u16 unicodeCode (UTF-16 code unit, non-zero),
+ * u8 down (0=release, 1=down), u8 reserved (0).
+ * input 10 (Enhanced mode with server HasRelativeMouseEvent capability): i16 dx, i16 dy,
+ * u16 buttons, i16 wheel. Buttons 0=move,1=left,2=right,4=middle,8=down modifier. Wheel -255..255.
+ * Callback kind 1 (connected): a bit 0 indicates relative pointer capability (enhanced && HasRelativeMouseEvent).
  */
 EXHV_API int EXHV_CALL exhv_send(void* connection, uint32_t kind,
     const uint8_t* data, uint32_t length);

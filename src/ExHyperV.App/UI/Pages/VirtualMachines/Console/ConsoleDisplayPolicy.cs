@@ -1,0 +1,220 @@
+namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
+
+internal readonly record struct CursorScaleMetrics(
+    int Width,
+    int Height,
+    int HotX,
+    int HotY,
+    double DipWidth,
+    double DipHeight,
+    double DipHotX,
+    double DipHotY);
+
+internal static class ConsoleDisplayPolicy
+{
+    private const int DefaultCursorBaseSize = 32;
+    private const int ReferenceDesktopWidth = 960;
+    private const ulong MaxFrameBufferBytes = 64UL * 1024 * 1024 - 64;
+    private static readonly int[] ScaleSteps = [300, 250, 225, 200, 175, 150, 125, 100];
+
+    internal static int HostDisplayScalePercent(double rasterizationScale)
+    {
+        double safe = rasterizationScale > 0 ? rasterizationScale : 1.0;
+        return Math.Clamp((int)Math.Round(safe * 4.0) * 25, 100, 300);
+    }
+
+    internal static uint ResolveDesktopScale(int width, int requestedDesktopScale, double hostRasterizationScale)
+    {
+        if (requestedDesktopScale >= 100)
+            return (uint)Math.Clamp(requestedDesktopScale, 100, 500);
+
+        int hostPercent = HostDisplayScalePercent(hostRasterizationScale);
+        int safeWidth = Math.Max(320, width);
+        foreach (int step in ScaleSteps)
+        {
+            if (step <= hostPercent && (long)safeWidth * 100 >= (long)step * ReferenceDesktopWidth)
+                return (uint)step;
+        }
+        return 100u;
+    }
+
+    internal static (int Width, int Height) ComputeDefaultAutoSize(double rasterizationScale, (int Width, int Height) aspect)
+    {
+        double scale = rasterizationScale > 0 ? rasterizationScale : 1.0;
+        int w = Math.Clamp(((int)Math.Round(1024.0 * scale)) & ~1, 1024, 8192);
+        int aw = Math.Max(1, aspect.Width);
+        int ah = Math.Max(1, aspect.Height);
+        int h = Math.Clamp(((int)Math.Round(w * (double)ah / aw)) & ~1, 200, 8192);
+        return ClampBufferBytes(w, h);
+    }
+
+    internal static bool TryComputeViewportPixelSize(double viewportDipWidth, double viewportDipHeight, double rasterizationScale, out int width, out int height)
+    {
+        width = height = 0;
+        if (viewportDipWidth <= 0 || viewportDipHeight <= 0) return false;
+        double scale = rasterizationScale > 0 ? rasterizationScale : 1.0;
+        int rawW = (int)Math.Floor(viewportDipWidth * scale + 0.05);
+        int rawH = (int)Math.Floor(viewportDipHeight * scale + 0.05);
+        if (rawW <= 0 || rawH <= 0) return false;
+        (width, height) = ClampBufferBytes(rawW, rawH);
+        return true;
+    }
+
+    private static (int Width, int Height) ClampBufferBytes(int rawW, int rawH)
+    {
+        if ((ulong)rawW * (ulong)rawH * 4UL > MaxFrameBufferBytes)
+        {
+            double shrink = Math.Sqrt(MaxFrameBufferBytes / ((double)rawW * rawH * 4.0));
+            rawW = (int)Math.Floor(rawW * shrink);
+            rawH = (int)Math.Floor(rawH * shrink);
+        }
+        return (Math.Clamp(rawW & ~1, 320, 8192), Math.Clamp(rawH & ~1, 200, 8192));
+    }
+
+    internal static (int Width, int Height) ComputeRestoredViewportSize(
+        int frameW, int frameH, double rasterizationScale, bool matchFramePixels,
+        int minViewW, int maxViewW, int minViewH, int maxViewH)
+    {
+        double scale = rasterizationScale > 0 ? rasterizationScale : 1.0;
+        int targetW = matchFramePixels ? frameW : (int)Math.Round(1024 * scale);
+        int viewW = Math.Clamp(targetW, minViewW, maxViewW);
+        int viewH = (int)Math.Round(viewW * (double)frameH / frameW);
+        if (viewH > maxViewH)
+        {
+            viewH = maxViewH;
+            viewW = Math.Clamp((int)Math.Round(viewH * (double)frameW / frameH), minViewW, maxViewW);
+            viewH = Math.Clamp((int)Math.Round(viewW * (double)frameH / frameW), minViewH, maxViewH);
+        }
+        else if (viewH < minViewH)
+        {
+            viewH = minViewH;
+            viewW = Math.Clamp((int)Math.Round(viewH * (double)frameW / frameH), minViewW, maxViewW);
+        }
+        return (viewW, viewH);
+    }
+
+    internal static (double Width, double Height) ComputeSurfaceDipSize(
+        int frameW, int frameH, double viewportDipW, double viewportDipH,
+        double rasterScale, int zoom, bool fitToViewport, bool preferExactPixelMatch)
+    {
+        double safeScale = rasterScale > 0 ? rasterScale : 1.0;
+        if (fitToViewport && preferExactPixelMatch)
+        {
+            double exactDipW = frameW / safeScale;
+            double exactDipH = frameH / safeScale;
+            double diffPxW = (viewportDipW - exactDipW) * safeScale;
+            double diffPxH = (viewportDipH - exactDipH) * safeScale;
+            if (diffPxW is >= -0.05 and <= 4.5 && diffPxH is >= -0.05 and <= 4.5)
+                return (exactDipW, exactDipH);
+        }
+
+        double factor = fitToViewport
+            ? Math.Min(viewportDipW / frameW, viewportDipH / frameH)
+            : zoom / (100.0 * safeScale);
+        double width = frameW * factor;
+        double height = frameH * factor;
+        if (fitToViewport && Math.Abs(width - viewportDipW) <= 1.5 && Math.Abs(height - viewportDipH) <= 1.5)
+        {
+            width = viewportDipW;
+            height = viewportDipH;
+        }
+        return (width, height);
+    }
+
+    internal static double ComputeHostCursorFactor(double hostRasterScale, int systemMetricsCursorPx, int cursorBaseSize)
+    {
+        double safeScale = hostRasterScale > 0 ? hostRasterScale : 1.0;
+        double dpiCursorPx = systemMetricsCursorPx >= 16 ? systemMetricsCursorPx : DefaultCursorBaseSize * safeScale;
+        int normalizedBase = cursorBaseSize is >= 16 and <= 256 ? cursorBaseSize : DefaultCursorBaseSize;
+        return (dpiCursorPx / DefaultCursorBaseSize) * ((double)normalizedBase / DefaultCursorBaseSize);
+    }
+
+    internal static double EstimateGuestCursorFactor(int width, int height, double fallbackGuestScale)
+    {
+        if (width == height && width >= DefaultCursorBaseSize && width % 8 == 0)
+            return (double)width / DefaultCursorBaseSize;
+        if (width < DefaultCursorBaseSize && height < DefaultCursorBaseSize)
+            return 1.0;
+        return fallbackGuestScale > 0.5 ? fallbackGuestScale : 1.0;
+    }
+
+    internal static CursorScaleMetrics ComputeCursorMetrics(
+        int width, int height, int hotX, int hotY,
+        double hostRasterScale, double hostCursorFactor, double fallbackGuestScale)
+    {
+        double safeRaster = hostRasterScale > 0 ? hostRasterScale : 1.0;
+        double guestFactor = EstimateGuestCursorFactor(width, height, fallbackGuestScale);
+        double pixelFactor = hostCursorFactor / guestFactor;
+
+        int dstW = Math.Clamp((int)Math.Round(width * pixelFactor), 1, 384);
+        int dstH = Math.Clamp((int)Math.Round(height * pixelFactor), 1, 384);
+        int dstHotX = Math.Clamp((int)Math.Round(hotX * ((double)dstW / width)), 0, dstW - 1);
+        int dstHotY = Math.Clamp((int)Math.Round(hotY * ((double)dstH / height)), 0, dstH - 1);
+
+        double dipFactor = pixelFactor / safeRaster;
+        return new(dstW, dstH, dstHotX, dstHotY,
+            width * dipFactor, height * dipFactor,
+            hotX * dipFactor, hotY * dipFactor);
+    }
+
+    internal static byte[] ScaleBgraCursor(int srcW, int srcH, ReadOnlySpan<byte> srcBgra, int dstW, int dstH)
+    {
+        if (srcW == dstW && srcH == dstH)
+            return srcBgra.ToArray();
+
+        byte[] dst = new byte[dstW * dstH * 4];
+        for (int dy = 0; dy < dstH; dy++)
+        {
+            double sy = Math.Clamp(((dy + 0.5) * srcH / dstH) - 0.5, 0.0, srcH - 1.0);
+            int y0 = (int)Math.Floor(sy);
+            int y1 = Math.Min(y0 + 1, srcH - 1);
+            double fy = sy - y0;
+            double wy0 = 1.0 - fy;
+
+            int dstRow = dy * dstW * 4;
+            int srcRow0 = y0 * srcW * 4;
+            int srcRow1 = y1 * srcW * 4;
+
+            for (int dx = 0; dx < dstW; dx++)
+            {
+                double sx = Math.Clamp(((dx + 0.5) * srcW / dstW) - 0.5, 0.0, srcW - 1.0);
+                int x0 = (int)Math.Floor(sx);
+                int x1 = Math.Min(x0 + 1, srcW - 1);
+                double fx = sx - x0;
+                double wx0 = 1.0 - fx;
+
+                double w00 = wx0 * wy0;
+                double w10 = fx * wy0;
+                double w01 = wx0 * fy;
+                double w11 = fx * fy;
+
+                int i00 = srcRow0 + x0 * 4;
+                int i10 = srcRow0 + x1 * 4;
+                int i01 = srcRow1 + x0 * 4;
+                int i11 = srcRow1 + x1 * 4;
+
+                double a00 = srcBgra[i00 + 3], a10 = srcBgra[i10 + 3], a01 = srcBgra[i01 + 3], a11 = srcBgra[i11 + 3];
+                double outA = a00 * w00 + a10 * w10 + a01 * w01 + a11 * w11;
+                int outIdx = dstRow + dx * 4;
+                if (outA <= 0.5) continue;
+
+                // Blend in premultiplied space so transparent edges cannot bleed dark RGB fringes.
+                double pw00 = (a00 / 255.0) * w00;
+                double pw10 = (a10 / 255.0) * w10;
+                double pw01 = (a01 / 255.0) * w01;
+                double pw11 = (a11 / 255.0) * w11;
+
+                double pb = srcBgra[i00] * pw00 + srcBgra[i10] * pw10 + srcBgra[i01] * pw01 + srcBgra[i11] * pw11;
+                double pg = srcBgra[i00 + 1] * pw00 + srcBgra[i10 + 1] * pw10 + srcBgra[i01 + 1] * pw01 + srcBgra[i11 + 1] * pw11;
+                double pr = srcBgra[i00 + 2] * pw00 + srcBgra[i10 + 2] * pw10 + srcBgra[i01 + 2] * pw01 + srcBgra[i11 + 2] * pw11;
+
+                double invAlpha = 255.0 / outA;
+                dst[outIdx] = (byte)Math.Clamp((int)Math.Round(pb * invAlpha), 0, 255);
+                dst[outIdx + 1] = (byte)Math.Clamp((int)Math.Round(pg * invAlpha), 0, 255);
+                dst[outIdx + 2] = (byte)Math.Clamp((int)Math.Round(pr * invAlpha), 0, 255);
+                dst[outIdx + 3] = (byte)Math.Clamp((int)Math.Round(outA), 1, 255);
+            }
+        }
+        return dst;
+    }
+}

@@ -57,6 +57,12 @@ public partial interface IConsoleInput
     /// <returns>序列被接受到发送队列时为 true；未连接或队列无法接收时为 false。</returns>
     /// <remarks>一次调用发送完整的 Pause 特殊扫描码序列。</remarks>
     bool SendPause();
+    /// <summary>发送一个 Unicode UTF-16 字符按键的按下或释放事件，独立于来宾键盘布局。</summary>
+    /// <param name="unicodeCode">非零 UTF-16 编码单元（1 至 65535）。</param>
+    /// <param name="down">true 表示按下，false 表示释放。</param>
+    /// <returns>Core 接受输入时为 true。基本会话、来宾不支持 Unicode 输入、参数无效或队列暂不能接收时为 false。</returns>
+    /// <remarks>仅增强会话且协商支持 RDP Unicode 输入时可用。适合非美式键盘布局或剪贴板不可用时直接输入字符。</remarks>
+    bool SendUnicodeKey(ushort unicodeCode, bool down);
     /// <summary>让来宾的键盘锁定状态与调用方提供的状态一致。</summary>
     /// <param name="flags">当前开启的锁定键，可用 | 组合。None 表示全部关闭。</param>
     /// <returns>同步请求被接受到发送队列时为 true；未连接、标志无效或队列无法接收时为 false。</returns>

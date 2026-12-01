@@ -39,6 +39,7 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
     private GpuBridgeSession? gpuSession;
     private bool gpuCpuForced;
     private ulong gpuEpochBump;
+    private bool relativePointerSupported;
 
     /// <summary>创建尚未启动的控制台连接并同步校验选项；原生组件在 Start 后加载。</summary>
     /// <param name="options">本地虚拟机连接选项；不能为空且须满足尺寸、缩放和超时限制。</param>
@@ -175,6 +176,7 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
                 audioOutputAvailable = false;
                 audioInputAvailable = false;
                 audioInputFormat = null;
+                relativePointerSupported = false;
             }
             // A Disconnected subscriber can safely await/perform disposal: native cleanup is finished.
             CoreDiagnostics.Report("ConsoleDisconnected", error == 0 ? TraceEventType.Information : TraceEventType.Error,
@@ -193,7 +195,13 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
         switch (kind)
         {
             case 1:
-                lock (gate) { if (stopping || state == ConsoleConnectionState.Connected) return; state = ConsoleConnectionState.Connected; audioStartStamp = Stopwatch.GetTimestamp(); }
+                lock (gate)
+                {
+                    if (stopping || state == ConsoleConnectionState.Connected) return;
+                    state = ConsoleConnectionState.Connected;
+                    relativePointerSupported = enhanced && (a & 1u) != 0;
+                    audioStartStamp = Stopwatch.GetTimestamp();
+                }
                 CoreDiagnostics.Report("ConsoleConnected", TraceEventType.Information, vmId: options.VmId);
                 Raise(Connected);
                 break;
@@ -316,6 +324,22 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
         }
     }
 
+    /// <summary>发送一个 Unicode UTF-16 字符按键的按下或释放事件，独立于来宾键盘布局。</summary>
+    /// <param name="unicodeCode">非零 UTF-16 编码单元（1 至 65535）。</param>
+    /// <param name="down">true 为按下，false 为释放。</param>
+    /// <returns>已加入发送队列时为 true。基本会话、无效编码、未连接或底层不支持时为 false。</returns>
+    public bool SendUnicodeKey(ushort unicodeCode, bool down)
+    {
+        if (!enhanced || unicodeCode == 0) return false;
+        lock (gate)
+        {
+            if (!CanSendInput) return false;
+            bool accepted = inputs.UnicodeKey(unicodeCode, down);
+            ScheduleInputRetry();
+            return accepted;
+        }
+    }
+
     /// <summary>发送 Pause 键专用的 E1 输入序列；该序列不同于 Num Lock 的普通扫描码。</summary>
     /// <returns>是否已将 Pause 的特殊 E1 输入序列加入发送队列。</returns>
     public bool SendPause() => Send(6, ReadOnlySpan<byte>.Empty);
@@ -344,6 +368,22 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
         {
             if (!CanSendInput) return false;
             bool accepted = inputs.Pointer(x, y, button, down, wheel);
+            ScheduleInputRetry();
+            return accepted;
+        }
+    }
+
+    public bool SupportsRelativePointer
+    {
+        get { lock (gate) return CanSendInput && relativePointerSupported; }
+    }
+
+    public bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0)
+    {
+        lock (gate)
+        {
+            if (!CanSendInput || !relativePointerSupported) return false;
+            bool accepted = inputs.RelativePointer(dx, dy, button, down, wheel);
             ScheduleInputRetry();
             return accepted;
         }

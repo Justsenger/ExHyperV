@@ -33,7 +33,6 @@ public sealed partial class ConsoleWindow : Window
     private readonly DispatcherTimer autoResizeTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
     private readonly DispatcherTimer fpsTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private int autoResizeAttempts;
-    private bool suppressAutoGuestResize;
     private readonly record struct PendingAutoResize(SizeInt32 From, SizeInt32 To, long ExpiresAt);
     private static AppAppearance Appearance => ((App)Application.Current).Appearance;
 
@@ -67,6 +66,8 @@ public sealed partial class ConsoleWindow : Window
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
         autoResizeTimer.Tick += (_, _) => OnAutoResizeTick();
         fpsTimer.Tick += (_, _) => UpdateFpsReadout();
+        touchHoldTimer.Tick += OnTouchHoldTick;
+        relativeExitTimer.Tick += OnRelativeExitTick;
         Localize();
         Render();
     }
@@ -206,7 +207,6 @@ public sealed partial class ConsoleWindow : Window
         if (stateChanged && state == OverlappedPresenterState.Restored && !closing && !fullscreen && viewportReady)
         {
             pendingAutoResizes.Clear();
-            suppressAutoGuestResize = false;
             if (!manualWindowSize)
             {
                 FitWindowToAspect();
@@ -232,8 +232,8 @@ public sealed partial class ConsoleWindow : Window
             return;
         }
         pendingAutoResizes.Clear();
+        fixedSize = null;
         manualWindowSize = true;
-        suppressAutoGuestResize = false;
         ScheduleAutoGuestResize();
     }
 
@@ -261,14 +261,19 @@ public sealed partial class ConsoleWindow : Window
             return;
         }
 
+        bool enhancedDynamic = TargetEnhanced && DisplayModes == null && fixedSize == null && frameWidth is not > 0;
         (int w, int h) = frameWidth is > 0 && frameHeight is > 0
             ? (frameWidth.Value, frameHeight.Value)
-            : liveSize is { } live
-                ? live
-                : TargetEnhanced ? requestedSize : (1024, 768);
+            : fixedSize is { } preset && TargetEnhanced && DisplayModes == null
+                ? preset
+                : enhancedDynamic
+                    ? requestedSize
+                    : liveSize is { } live
+                        ? live
+                        : TargetEnhanced ? requestedSize : (1024, 768);
         if (w <= 0 || h <= 0) return;
 
-        double scale = layoutScale > 0 ? layoutScale : root.RasterizationScale;
+        double scale = HostScaleFactor();
         double titleDip = TitleStrip.ActualHeight > 0 ? TitleStrip.ActualHeight : 40;
 
         var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
@@ -293,19 +298,9 @@ public sealed partial class ConsoleWindow : Window
         int minViewH = Math.Max(200, minOuterH - frameAndTitleH);
         int maxViewH = Math.Max(minViewH, work.Height - frameAndTitleH);
 
-        int viewW = Math.Clamp((int)Math.Round(1024 * scale), minViewW, maxViewW);
-        int viewH = (int)Math.Round(viewW * (double)h / w);
-        if (viewH > maxViewH)
-        {
-            viewH = maxViewH;
-            viewW = Math.Clamp((int)Math.Round(viewH * (double)w / h), minViewW, maxViewW);
-            viewH = Math.Clamp((int)Math.Round(viewW * (double)h / w), minViewH, maxViewH);
-        }
-        else if (viewH < minViewH)
-        {
-            viewH = minViewH;
-            viewW = Math.Clamp((int)Math.Round(viewH * (double)w / h), minViewW, maxViewW);
-        }
+        bool matchFramePixels = TargetEnhanced && DisplayModes == null && fixedSize != null;
+        (int viewW, int viewH) = ConsoleDisplayPolicy.ComputeRestoredViewportSize(
+            w, h, scale, matchFramePixels, minViewW, maxViewW, minViewH, maxViewH);
 
         int targetOuterW = viewW + frameW;
         int targetOuterH = viewH + frameAndTitleH;
@@ -344,14 +339,39 @@ public sealed partial class ConsoleWindow : Window
             windowed.PreferredMinimumWidth = (int)Math.Ceiling(760 * scale);
             windowed.PreferredMinimumHeight = (int)Math.Ceiling(440 * scale);
             SizeSurface();
+            hasNativeShape = false;
+            UpdateCursorShape();
+            if (view == View.Connected && IsEnhanced && CanChangeDisplay && DisplayModes == null)
+            {
+                if (fixedSize is { } preset && desktopScale == 0 && connection?.Video?.SupportsResize == true)
+                {
+                    uint nextScale = EffectiveDesktopScale(preset.Width);
+                    if (nextScale != appliedGuestScale && connection.Video.Resize(preset.Width, preset.Height, nextScale))
+                        appliedGuestScale = nextScale;
+                }
+                else
+                {
+                    ScheduleAutoGuestResize();
+                }
+            }
         }
         double inset = Math.Max(0, AppWindow.TitleBar.RightInset / scale);
         if (CaptionInset.Width.Value != inset) CaptionInset.Width = new GridLength(inset);
-        double limit = Math.Clamp(Root.ActualWidth - inset - Actions.ActualWidth - 44, 96, 248);
+        const double MinDragDip = 56;
+        if (Actions.ActualWidth > 0)
+        {
+            double minClientDip = Math.Max(760, Math.Ceiling(Switcher.MinWidth + Actions.ActualWidth + inset + MinDragDip + 16));
+            int frameW = AppWindow.Size.Width >= AppWindow.ClientSize.Width ? AppWindow.Size.Width - AppWindow.ClientSize.Width : 0;
+            int minOuterPx = (int)Math.Ceiling(minClientDip * scale) + frameW;
+            if (windowed.PreferredMinimumWidth != minOuterPx) windowed.PreferredMinimumWidth = minOuterPx;
+        }
+        double limit = Math.Clamp(Root.ActualWidth - inset - Actions.ActualWidth - MinDragDip - 16, 96, 248);
         if (Switcher.MaxWidth != limit) Switcher.MaxWidth = limit;
         var end = Actions.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(Actions.ActualWidth, 0));
-        RectInt32[] rects = !fullscreen && end.X > 0 && TitleStrip.ActualHeight > 0
-            ? [new RectInt32(0, 0, (int)Math.Ceiling(end.X * scale), (int)Math.Ceiling(TitleStrip.ActualHeight * scale))]
+        int topPx = (int)Math.Round(5 * scale);
+        int bottomPx = (int)Math.Ceiling(Math.Max(0, TitleStrip.ActualHeight - 5) * scale);
+        RectInt32[] rects = !fullscreen && end.X > 0 && bottomPx > topPx
+            ? [new RectInt32(0, topPx, (int)Math.Ceiling(end.X * scale), bottomPx - topPx)]
             : [];
         if (!interactiveRects.SequenceEqual(rects))
         {
@@ -412,7 +432,6 @@ public sealed partial class ConsoleWindow : Window
     {
         ReleaseInput();
         fullscreen = value;
-        suppressAutoGuestResize = false;
         updatingFullscreen = true;
         try
         {

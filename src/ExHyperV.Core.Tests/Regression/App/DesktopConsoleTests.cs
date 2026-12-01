@@ -260,6 +260,115 @@ public sealed class DesktopConsoleTests
         NativeTheme.SyncResolved(0, 0, highContrast: true, systemDark: false);
     }
 
+    [TestMethod]
+    public void EnhancedAutoHiDpiAlignsPixelsAndScaleFromHostMonitor()
+    {
+        Assert.AreEqual((2048, 1152), ConsoleDisplayPolicy.ComputeDefaultAutoSize(2.0, (1280, 720)));
+        Assert.AreEqual((1536, 864), ConsoleDisplayPolicy.ComputeDefaultAutoSize(1.5, (1280, 720)));
+        Assert.AreEqual(200u, ConsoleDisplayPolicy.ResolveDesktopScale(2048, 0, 2.0));
+        Assert.AreEqual(200u, ConsoleDisplayPolicy.ResolveDesktopScale(1920, 0, 2.0));
+        Assert.AreEqual(125u, ConsoleDisplayPolicy.ResolveDesktopScale(1280, 0, 2.0));
+        Assert.AreEqual(150u, ConsoleDisplayPolicy.ResolveDesktopScale(2560, 0, 1.5));
+        Assert.AreEqual(175u, ConsoleDisplayPolicy.ResolveDesktopScale(1280, 175, 2.0));
+
+        Assert.IsTrue(ConsoleDisplayPolicy.TryComputeViewportPixelSize(1024.0, 576.5, 2.0, out int vpW, out int vpH));
+        Assert.AreEqual((2048, 1152), (vpW, vpH));
+
+        // Exact 1:1 physical pixel size stays unstretched even when viewport has sub-pixel remainder.
+        var (dipW, dipH) = ConsoleDisplayPolicy.ComputeSurfaceDipSize(2048, 1152, 1024.0, 576.5, 2.0, 0, true, true);
+        Assert.AreEqual(1024.0, dipW, 1e-6);
+        Assert.AreEqual(576.0, dipH, 1e-6);
+
+        // Fixed preset fits Restored viewport 1:1 by physical pixels while Auto targets 1024 * hostScale.
+        Assert.AreEqual((1920, 1080),
+            ConsoleDisplayPolicy.ComputeRestoredViewportSize(1920, 1080, 2.0, true, 1488, 2848, 800, 1800));
+        Assert.AreEqual((2048, 1152),
+            ConsoleDisplayPolicy.ComputeRestoredViewportSize(1280, 720, 2.0, false, 1488, 2848, 800, 1800));
+    }
+
+    [TestMethod]
+    public void CursorSizeNormalizesToHostMetricsWithoutDarkEdgeHalo()
+    {
+        double hostFactorDefault = ConsoleDisplayPolicy.ComputeHostCursorFactor(2.0, 64, 32);
+        var from100Guest = ConsoleDisplayPolicy.ComputeCursorMetrics(32, 32, 6, 4, 2.0, hostFactorDefault, 1.0);
+        Assert.AreEqual((64, 64, 12, 8), (from100Guest.Width, from100Guest.Height, from100Guest.HotX, from100Guest.HotY));
+        Assert.AreEqual(32.0, from100Guest.DipWidth, 1e-6);
+
+        var from200Guest = ConsoleDisplayPolicy.ComputeCursorMetrics(64, 64, 12, 8, 2.0, hostFactorDefault, 2.0);
+        Assert.AreEqual((64, 64, 12, 8), (from200Guest.Width, from200Guest.Height, from200Guest.HotX, from200Guest.HotY));
+
+        var from200GuestOn100Host = ConsoleDisplayPolicy.ComputeCursorMetrics(64, 64, 12, 8, 1.0, 1.0, 2.0);
+        Assert.AreEqual((32, 32, 6, 4), (from200GuestOn100Host.Width, from200GuestOn100Host.Height, from200GuestOn100Host.HotX, from200GuestOn100Host.HotY));
+
+        var fromTightBasic = ConsoleDisplayPolicy.ComputeCursorMetrics(16, 20, 0, 0, 2.0, hostFactorDefault, 1.0);
+        Assert.AreEqual((32, 40), (fromTightBasic.Width, fromTightBasic.Height));
+
+        double hostFactorAccessibility = ConsoleDisplayPolicy.ComputeHostCursorFactor(2.0, 64, 48);
+        var accessible = ConsoleDisplayPolicy.ComputeCursorMetrics(32, 32, 0, 0, 2.0, hostFactorAccessibility, 1.0);
+        Assert.AreEqual((96, 96), (accessible.Width, accessible.Height));
+
+        // 2x2 white-and-transparent straight BGRA upscaled to 4x4 must preserve pure white RGB at blended edges.
+        byte[] src =
+        [
+            255, 255, 255, 255,   0, 0, 0, 0,
+            255, 255, 255, 255,   0, 0, 0, 0
+        ];
+        byte[] scaled = ConsoleDisplayPolicy.ScaleBgraCursor(2, 2, src, 4, 4);
+        for (int i = 0; i < scaled.Length; i += 4)
+        {
+            if (scaled[i + 3] > 0)
+            {
+                Assert.AreEqual(255, scaled[i]);
+                Assert.AreEqual(255, scaled[i + 1]);
+                Assert.AreEqual(255, scaled[i + 2]);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void TouchGesturesMapTapLongPressDragAndCancelCleanly()
+    {
+        var tracker = new ConsoleTouchTracker();
+
+        // 1. Quick tap with minor jitter emits a left click at initial coordinates.
+        Assert.IsTrue(tracker.Begin(1, 100, 200, 320, 480));
+        Assert.AreEqual(ConsoleTouchMoveAction.Ignore, tracker.Move(1, 104, 203, 324, 483));
+        Assert.AreEqual(new ConsoleTouchEndResult(ConsoleTouchEndKind.EmitLeftClick, 320, 480),
+            tracker.End(1, 325, 484, canceled: false));
+        Assert.IsFalse(tracker.IsActive);
+
+        // 2. Long-press within drag threshold triggers right-click and ignores trailing finger lift.
+        Assert.IsTrue(tracker.Begin(2, 150, 150, 400, 300));
+        Assert.AreEqual(ConsoleTouchMoveAction.Ignore, tracker.Move(2, 155, 152, 406, 302));
+        Assert.IsTrue(tracker.IsOtherTouchBlocked(99));
+        Assert.IsFalse(tracker.Begin(99, 10, 10, 20, 20));
+        Assert.AreEqual(ConsoleTouchMoveAction.Ignore, tracker.Move(99, 50, 50, 60, 60));
+        Assert.IsTrue(tracker.TryTriggerHold(out ushort holdX, out ushort holdY));
+        Assert.AreEqual((400, 300), (holdX, holdY));
+        Assert.IsFalse(tracker.TryTriggerHold(out _, out _));
+        Assert.AreEqual(ConsoleTouchMoveAction.Ignore, tracker.Move(2, 175, 175, 450, 350));
+        Assert.AreEqual(new ConsoleTouchEndResult(ConsoleTouchEndKind.CompleteRightHold, 400, 300),
+            tracker.End(2, 450, 350, canceled: false));
+        Assert.IsFalse(tracker.IsActive);
+
+        // 3. Moving past drag threshold promotes to left drag and blocks hold timeout.
+        Assert.IsTrue(tracker.Begin(3, 50, 50, 100, 100));
+        Assert.AreEqual(ConsoleTouchMoveAction.StartLeftDrag, tracker.Move(3, 62, 50, 124, 100));
+        Assert.IsFalse(tracker.TryTriggerHold(out _, out _));
+        Assert.AreEqual(ConsoleTouchMoveAction.ContinueLeftDrag, tracker.Move(3, 80, 70, 160, 140));
+        Assert.AreEqual(new ConsoleTouchEndResult(ConsoleTouchEndKind.ReleaseLeftDrag, 160, 140),
+            tracker.End(3, 160, 140, canceled: false));
+
+        // 4. Canceling while dragging still releases the left button; canceling pending tap emits nothing.
+        Assert.IsTrue(tracker.Begin(4, 20, 20, 40, 40));
+        Assert.AreEqual(new ConsoleTouchEndResult(ConsoleTouchEndKind.Cancel, 40, 40),
+            tracker.End(4, null, null, canceled: true));
+        Assert.IsTrue(tracker.Begin(5, 20, 20, 40, 40));
+        Assert.AreEqual(ConsoleTouchMoveAction.StartLeftDrag, tracker.Move(5, 40, 20, 80, 40));
+        Assert.AreEqual(new ConsoleTouchEndResult(ConsoleTouchEndKind.ReleaseLeftDrag, 80, 40),
+            tracker.End(5, null, null, canceled: true));
+    }
+
     private sealed class DelayedConnection : IConsoleConnection
     {
         internal readonly TaskCompletionSource Disconnecting = new(TaskCreationOptions.RunContinuationsAsynchronously);

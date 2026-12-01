@@ -82,6 +82,8 @@ static BOOL input_valid(UINT32 kind,const BYTE* b,UINT32 n) {
     case 5:return n==4&&!(get32(b)&~15u);
     case 7:return console_audio_input_valid(b,n);
     case 8:return n==4&&get32(b)<=1u;
+    case 9:return n==4&&get16(b)!=0&&b[2]<=1&&b[3]==0;
+    case 10:{if(n!=8)return FALSE;UINT16 buttons=get16(b+4);INT16 wheel=(INT16)get16(b+6);return !(buttons&~15)&&((buttons&7)==0||(buttons&7)==1||(buttons&7)==2||(buttons&7)==4)&&buttons!=8&&(!wheel||buttons==0)&&wheel>=-255&&wheel<=255;}
     default:return FALSE;
     }
 }
@@ -95,7 +97,9 @@ int EXHV_CALL exhv_send(void* handle,UINT32 kind,const BYTE* b,UINT32 n) {
     }
     if(!InterlockedCompareExchange(&c->connected,0,0))return 0;
     if(kind==7)return console_audio_send(c,b,n)?1:0;
-    if((kind<=2||kind==6)&&!InterlockedCompareExchange(&c->displayReady,0,0))return 0;
+    if((kind<=2||kind==6||kind==9||kind==10)&&!InterlockedCompareExchange(&c->displayReady,0,0))return 0;
+    if(kind==9&&(!c->enhanced||!freerdp_settings_get_bool(c->common.context.settings,FreeRDP_UnicodeInput)))return 0;
+    if(kind==10&&(!c->enhanced||!freerdp_settings_get_bool(c->common.context.settings,FreeRDP_HasRelativeMouseEvent)))return 0;
     if(kind==2){EnterCriticalSection(&c->outputGate);BOOL inside=get16(b)<c->frameWidth&&get16(b+2)<c->frameHeight;LeaveCriticalSection(&c->outputGate);if(!inside)return 0;}
     if(kind==3&&(!c->enhanced||!InterlockedCompareExchange(&c->resizeReady,0,0)))return 0;
     if(kind==4){EnterCriticalSection(&c->clipGate);BOOL ready=c->enhanced&&c->clipReady;LeaveCriticalSection(&c->clipGate);if(!ready)return 0;}
@@ -117,6 +121,19 @@ static BOOL process_input(ConsoleContext* c) {
             free(entry.data);
             entry=*next;memset(next,0,sizeof(*next));c->head=(c->head+1)%INPUT_COUNT;c->count--;c->inputBytes-=entry.size;
         }
+        // Coalesce back-to-back pure relative mouse moves by summing deltas without loss.
+        while(entry.kind==10&&!(get16(entry.data+4)&7)&&(INT16)get16(entry.data+6)==0&&c->count>0){
+            ConsoleInput* next=&c->input[c->head];
+            if(next->kind!=10||(get16(next->data+4)&7)||(INT16)get16(next->data+6)!=0)break;
+            INT32 sumX=(INT32)(INT16)get16(entry.data)+(INT32)(INT16)get16(next->data);
+            INT32 sumY=(INT32)(INT16)get16(entry.data+2)+(INT32)(INT16)get16(next->data+2);
+            if(sumX<-32768)sumX=-32768;else if(sumX>32767)sumX=32767;
+            if(sumY<-32768)sumY=-32768;else if(sumY>32767)sumY=32767;
+            put16(entry.data,(UINT16)(INT16)sumX);
+            put16(entry.data+2,(UINT16)(INT16)sumY);
+            UINT32 nextSize=next->size;
+            free(next->data);memset(next,0,sizeof(*next));c->head=(c->head+1)%INPUT_COUNT;c->count--;c->inputBytes-=nextSize;
+        }
         LeaveCriticalSection(&c->inputGate);
         BYTE* b=entry.data;BOOL ok=TRUE;rdpContext* ctx=&c->common.context;
         if(entry.kind==1){UINT16 flags=(b[2]?KBD_FLAGS_EXTENDED:0)|(b[3]?KBD_FLAGS_DOWN:KBD_FLAGS_RELEASE);ok=freerdp_input_send_keyboard_event(ctx->input,flags,get16(b));}
@@ -124,6 +141,12 @@ static BOOL process_input(ConsoleContext* c) {
             EnterCriticalSection(&c->outputGate);x=(UINT16)MIN(x,c->frameWidth-1);y=(UINT16)MIN(y,c->frameHeight-1);LeaveCriticalSection(&c->outputGate);console_cursor_position(c,x,y);
             UINT16 flags=PTR_FLAGS_MOVE;if(wheel)flags=PTR_FLAGS_WHEEL|((UINT16)wheel&0x01ff);else if(buttons&7)flags=((buttons&1)?PTR_FLAGS_BUTTON1:(buttons&2)?PTR_FLAGS_BUTTON2:PTR_FLAGS_BUTTON3)|((buttons&8)?PTR_FLAGS_DOWN:0);
             ok=freerdp_input_send_mouse_event(ctx->input,flags,x,y);
+        }else if(entry.kind==10){
+            if(freerdp_settings_get_bool(ctx->settings,FreeRDP_HasRelativeMouseEvent)){
+                INT16 dx=(INT16)get16(b),dy=(INT16)get16(b+2);UINT16 buttons=get16(b+4);INT16 wheel=(INT16)get16(b+6);
+                UINT16 flags=PTR_FLAGS_MOVE;if(wheel)flags=PTR_FLAGS_WHEEL|((UINT16)wheel&0x01ff);else if(buttons&7)flags=((buttons&1)?PTR_FLAGS_BUTTON1:(buttons&2)?PTR_FLAGS_BUTTON2:PTR_FLAGS_BUTTON3)|((buttons&8)?PTR_FLAGS_DOWN:0);
+                ok=freerdp_input_send_rel_mouse_event(ctx->input,flags,dx,dy);
+            }
         }else if(entry.kind==3){
             UINT resizeResult=ERROR_NOT_READY;
             EnterCriticalSection(&c->displayGate);
@@ -137,6 +160,12 @@ static BOOL process_input(ConsoleContext* c) {
         }else if(entry.kind==4){(void)console_clip_set(c,b,entry.size,entry.revision);}
         else if(entry.kind==5){ok=freerdp_input_send_focus_in_event(ctx->input,(UINT16)get32(b));}
         else if(entry.kind==6){ok=freerdp_input_send_keyboard_pause_event(ctx->input);}
+        else if(entry.kind==9){
+            if(freerdp_settings_get_bool(ctx->settings,FreeRDP_UnicodeInput)){
+                UINT16 flags=b[2]?KBD_FLAGS_DOWN:KBD_FLAGS_RELEASE;
+                ok=freerdp_input_send_unicode_keyboard_event(ctx->input,flags,get16(b));
+            }
+        }
         free(b);if(!ok)return FALSE;
     }
 }
@@ -173,7 +202,8 @@ static void notify_login(ConsoleContext* c){
     if(InterlockedCompareExchange(&c->connectedNotified,0,0)&&InterlockedCompareExchange(&c->loginComplete,0,0)&&InterlockedCompareExchange(&c->loginNotified,1,0)==0)console_emit(c,2,NULL,0,0,0);
 }
 static void connection_ready(ConsoleContext* c){
-    InterlockedExchange(&c->connected,TRUE);console_emit(c,1,NULL,0,0,0);
+    UINT32 caps=(c->enhanced&&freerdp_settings_get_bool(c->common.context.settings,FreeRDP_HasRelativeMouseEvent))?1u:0u;
+    InterlockedExchange(&c->connected,TRUE);console_emit(c,1,NULL,0,caps,0);
     // Input may be accepted from Connected itself. Other notifications wait
     // until that callback returns, including logon received during activation.
     InterlockedExchange(&c->connectedNotified,TRUE);notify_login(c);SetEvent(c->outputReady);
@@ -321,6 +351,7 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     // In this headless client GrabMouse only enables remote pointer-position
     // callbacks; no native window or host mouse capture exists.
     SET_BOOL(GrabMouse,TRUE);
+    SET_BOOL(HasRelativeMouseEvent,isEnhanced);
     char systemPath[MAX_PATH+32];UINT length=GetSystemDirectoryA(systemPath,MAX_PATH);if(!length||length>=MAX_PATH)ok=FALSE;else{strcat(systemPath,"\\secur32.dll");SET_STR(SspiModule,systemPath);}
     const char* fbr[]={"exhv-fbr"};const char* gfx[]={"rdpgfx"};const char* disp[]={"disp"};const char* clip[]={"cliprdr"};
     const char* snd[]={"rdpsnd","sys:exhv-audio","latency:200"};const char* mic[]={"audin","sys:exhv-audio"};
@@ -430,6 +461,7 @@ static DWORD WINAPI h264_com_selftest_thread(void* param){
 UINT32 EXHV_CALL exhv_selftest(void){
     BYTE key[]={30,0,0,1};if(!input_valid(1,key,4))return 1;key[2]=2;if(input_valid(1,key,4))return 2;
     BYTE pointer[8]={0};put16(pointer+4,8);if(input_valid(2,pointer,8))return 3;put16(pointer+4,0);put16(pointer+6,(UINT16)-120);if(!input_valid(2,pointer,8))return 4;
+    if(!input_valid(10,pointer,8))return 73;put16(pointer+4,8);if(input_valid(10,pointer,8))return 74;
     BYTE resize[12]={0};put32(resize,8192);put32(resize+4,8192);put32(resize+8,100);if(input_valid(3,resize,12))return 5;
     if(!input_valid(6,NULL,0)||input_valid(6,key,1))return 56;BYTE toggles[4]={15,0,0,0};if(!input_valid(5,toggles,4))return 57;toggles[0]=16;if(input_valid(5,toggles,4))return 58;
     BYTE nc[4]={1,0,0,0};if(!input_valid(8,nc,4))return 71;nc[0]=2;if(input_valid(8,nc,4))return 72;
@@ -498,13 +530,21 @@ UINT32 EXHV_CALL exhv_selftest(void){
     if(!actual)return 53;
     if(freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_AudioPlayback)||freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_AudioCapture)){exhv_destroy(actual);return 69;}
     BYTE basicPcm[20]={0};put32(basicPcm,48000);put16(basicPcm+4,2);put16(basicPcm+6,0);put32(basicPcm+8,8);
-    InterlockedExchange(&actual->connected,TRUE);BOOL basicRejected=!exhv_send(actual,7,basicPcm,sizeof(basicPcm));InterlockedExchange(&actual->connected,FALSE);
-    if(!basicRejected){exhv_destroy(actual);return 70;}
+    BYTE unicodeA[4]={0x41,0x00,1,0};BYTE unicodeZero[4]={0,0,1,0};BYTE unicodeBad[4]={0x41,0x00,2,0};
+    InterlockedExchange(&actual->connected,TRUE);InterlockedExchange(&actual->displayReady,TRUE);
+    BOOL basicRejected=!exhv_send(actual,7,basicPcm,sizeof(basicPcm));
+    BOOL basicUnicodeRejected=!exhv_send(actual,9,unicodeA,sizeof(unicodeA));
+    InterlockedExchange(&actual->displayReady,FALSE);InterlockedExchange(&actual->connected,FALSE);
+    if(!basicRejected||!basicUnicodeRejected){exhv_destroy(actual);return 70;}
     if(!pre_connect(actual->common.context.instance)){exhv_destroy(actual);return 54;}exhv_stop(actual);stopped=exhv_run(actual);exhv_destroy(actual);if(stopped)return 55;
     if(exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_NO_CLIPBOARD,1024,768,100,2000,selftest_callback,NULL)||
         exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_MASK+1u,1024,768,100,2000,selftest_callback,NULL))return 71;
     actual=exhv_create("12345678-1234-1234-1234-123456789abc",EXHV_SESSION_MASK,1024,768,100,2000,selftest_callback,NULL);
     if(!actual)return 72;
+    InterlockedExchange(&actual->connected,TRUE);InterlockedExchange(&actual->displayReady,TRUE);
+    BOOL enhUnicodeOk=exhv_send(actual,9,unicodeA,sizeof(unicodeA))&&!exhv_send(actual,9,unicodeZero,sizeof(unicodeZero))&&!exhv_send(actual,9,unicodeBad,sizeof(unicodeBad));
+    InterlockedExchange(&actual->displayReady,FALSE);InterlockedExchange(&actual->connected,FALSE);
+    if(!enhUnicodeOk){exhv_destroy(actual);return 87;}
     rdpSettings* optOutSettings=actual->common.context.settings;
     if(!freerdp_settings_get_bool(optOutSettings,FreeRDP_DynamicResolutionUpdate)||
         freerdp_settings_get_bool(optOutSettings,FreeRDP_RedirectClipboard)||

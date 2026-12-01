@@ -38,4 +38,15 @@ public partial interface IConsoleInput
     /// <param name="button">Left、Right 或 Middle，默认左键。</param>
     /// <returns>true 表示已接受完整点击；false 时本次按下与释放均未入队。底层拥塞时 Core 继续发送；断连仍可能中止尚未发出的事件。</returns>
     bool SendClick(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.Left);
+    /// <summary>指示当前连接是否支持原生相对鼠标位移输入（增强会话且协商支持 RDP 相对指针时为 true）。</summary>
+    bool SupportsRelativePointer => false;
+    /// <summary>发送一次相对鼠标位移、按键或垂直滚轮输入。</summary>
+    /// <param name="dx">水平相对位移增量（有符号像素值）。</param>
+    /// <param name="dy">垂直相对位移增量（有符号像素值）。</param>
+    /// <param name="button">本次按下或释放的一个按键；移动和滚轮使用 None。</param>
+    /// <param name="down">true 为按下，false 为释放；button 为 None 时必须为 false。</param>
+    /// <param name="wheel">垂直滚轮增量，-255～255；非零时 button 必须为 None，down 为 false。</param>
+    /// <returns>Core 接受输入时为 true；连接不支持相对鼠标或参数不合法时为 false。</returns>
+    bool SendRelativePointer(short dx, short dy, ConsolePointerButton button = ConsolePointerButton.None,
+        bool down = false, short wheel = 0) => false;
 }

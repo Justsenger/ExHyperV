@@ -39,7 +39,7 @@ internal sealed class ConsoleMediaGroup
         this.video = video;
         Encoding = encoding;
         Regions = regions;
-        if (encoding == "h264" && ConsoleCoreGpuSource.Wrap(video) is { } provider)
+        if (encoding == "h264" && ConsoleH264Encoder.HardwareAvailable && ConsoleCoreGpuSource.Wrap(video) is { } provider)
         {
             try { gpu = provider.OpenDelivery(); gpu.Available += GpuAvailable; }
             catch (Exception) { gpu?.Dispose(); gpu = null; cpuFallback = true; }
@@ -235,7 +235,7 @@ internal sealed class ConsoleMediaGroup
         }
         finally { full?.Dispose(); delta?.Dispose(); }
         ConsolePacket Build(bool complete) => Regions && !idle && (Encoding == "bgra" || !complete && (frame.DirtyRegions.Count > 1 || frame.MoveRegions.Count > 0)) ? ConsoleWire.Regions(frame, complete)
-            : ConsoleWire.Video(frame, idle ? "bgra" : Encoding == "h264" ? "deflate" : Encoding,
+            : ConsoleWire.Video(frame, idle || Encoding == "h264" ? "deflate" : Encoding,
                 frame.BaseSequence, frame.Width, frame.Height, complete, idle && !complete ? idleRegion : null);
     }
 }

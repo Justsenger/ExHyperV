@@ -42,6 +42,7 @@ internal sealed partial class ConsoleIpcSession
             foreach (var key in events) { w.Write(key.ScanCode); w.Write(key.Extended); w.Write(key.Down); }
         });
     public bool SendPause() => InputMessage(IpcMessage.InputPause);
+    public bool SendUnicodeKey(ushort unicodeCode, bool down) => false;
     public bool ReleaseAllInputs() => InputMessage(IpcMessage.ReleaseAllInputs);
     public bool SynchronizeKeyboard(ConsoleKeyboardToggleState flags) => InputMessage(IpcMessage.InputSyncLocks, w => w.Write((uint)flags));
     public bool SendPointer(ushort x, ushort y, ConsolePointerButton button = ConsolePointerButton.None, bool down = false, short wheel = 0) =>

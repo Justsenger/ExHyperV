@@ -68,7 +68,7 @@ public sealed partial class ConsoleWindow
         Power.IsEnabled = !busyPower && powerState is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.Running;
         PowerDrop.IsEnabled = running && !turnOffPending;
         Tip(Power, L10n.Get(!running ? "Dash_Power_Start" : SavePrimary ? "Dash_Power_SaveState" : "Dash_Power_ShutDown"));
-        var displayedSize = connected ? liveSize ?? (IsEnhanced ? requestedSize : null) : (IsEnhanced ? requestedSize : null);
+        var displayedSize = connected ? liveSize ?? (IsEnhanced ? ResolvePreferredEnhancedSize() : null) : (IsEnhanced ? ResolvePreferredEnhancedSize() : null);
         ResolutionLabel.Text = displayedSize is { } size ? L10n.Format("Console_Size", size.Width, size.Height) : "-";
         bool canResize = running && connected && CanChangeDisplay && (DisplayModes != null || connection?.Video?.SupportsResize == true);
         Resolution.IsEnabled = canResize;
@@ -94,8 +94,8 @@ public sealed partial class ConsoleWindow
         Tip(Audio, L10n.Get(connected && playback == null
             ? "Console_AudioDisabledInSettings"
             : muted ? "Console_Unmute" : "Console_Mute"));
-        bool micReady = connected && sessionState.CanInput && capture?.IsAvailable == true;
-        bool micLive = micReady && capture?.IsCapturing == true;
+        bool micReady = connected && CanSendMicrophone && capture != null;
+        bool micLive = micReady && capture!.IsEnabled;
         Mic.IsEnabled = micReady;
         MicIcon.Glyph = micLive ? "\uE720" : "\uF781";
         Mic.Background = micLive ? SelectedFill : null;
@@ -103,9 +103,7 @@ public sealed partial class ConsoleWindow
             ? "Console_MicEnhancedOnly"
             : capture == null
                 ? "Console_MicDisabledInSettings"
-                : !capture.IsAvailable
-                    ? "Console_MicWaitingGuest"
-                    : micLive ? "Console_MicMute" : "Console_MicUnmute"));
+                : micLive ? "Console_MicMute" : "Console_MicUnmute"));
         Sas.IsEnabled = CapsuleSas.IsEnabled = connected && sessionState.CanInput;
         Screenshot.IsEnabled = connected && sessionState.Allows(ConsoleCapabilities.Video);
         AccessText.Text = connected && !sessionState.CanInput ? L10n.Get("Console_ViewOnly") : "";
@@ -292,7 +290,6 @@ public sealed partial class ConsoleWindow
                     appliedModeId = applied.Id;
                     requestedSize = (applied.Width, applied.Height);
                     ResetWindowFit();
-                    suppressAutoGuestResize = fullscreen || windowed.State != Microsoft.UI.Windowing.OverlappedPresenterState.Restored;
                     SetFrameSize(applied.Width, applied.Height);
                     RememberDisplay();
                     Render();
@@ -300,23 +297,53 @@ public sealed partial class ConsoleWindow
                 })));
             return;
         }
-        ShowCompactFlyout(Resolution, Resolutions.Select(size => new CompactMenuOption(
-            L10n.Format("Console_SizeChoice", size.Width, size.Height),
-            size == current,
-            true,
-            () =>
+        var menuOptions = new List<CompactMenuOption>(Resolutions.Length + 1)
+        {
+            new(L10n.Get("Common_Auto"), fixedSize == null, true, () =>
             {
                 if (!CanChangeDisplay || source != connection) return;
-                userResizePending = true;
-                if (connection?.Video?.Resize(size.Width, size.Height, EffectiveDesktopScale(size.Width)) != true) { ResizeRejected(); return; }
-                requestedSize = size;
+                fixedSize = null;
+                requestedSize = (1280, 720);
                 ResetWindowFit();
-                suppressAutoGuestResize = fullscreen || windowed.State != Microsoft.UI.Windowing.OverlappedPresenterState.Restored;
-                if (!suppressAutoGuestResize) FitWindowToAspect(size.Width, size.Height);
+                if (!fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
+                    FitWindowToAspect();
+                var target = ResolvePreferredEnhancedSize();
+                requestedSize = target;
                 RememberDisplay();
+                userResizePending = false;
+                uint scale = EffectiveDesktopScale(target.Width);
+                if (connection?.Video?.Resize(target.Width, target.Height, scale) == true)
+                    appliedGuestScale = scale;
+                else
+                    ScheduleAutoGuestResize();
                 Render();
                 FocusGuestSurface();
-            })));
+            }, SeparatorAfter: true)
+        };
+        foreach (var size in Resolutions)
+        {
+            var chosen = size;
+            menuOptions.Add(new(
+                L10n.Format("Console_SizeChoice", chosen.Width, chosen.Height),
+                fixedSize == chosen,
+                true,
+                () =>
+                {
+                    if (!CanChangeDisplay || source != connection) return;
+                    fixedSize = chosen;
+                    requestedSize = chosen;
+                    ResetWindowFit();
+                    uint scale = EffectiveDesktopScale(chosen.Width);
+                    userResizePending = true;
+                    if (connection?.Video?.Resize(chosen.Width, chosen.Height, scale) != true) { ResizeRejected(); return; }
+                    appliedGuestScale = scale;
+                    FitWindowToAspect(chosen.Width, chosen.Height);
+                    RememberDisplay();
+                    Render();
+                    FocusGuestSurface();
+                }));
+        }
+        ShowCompactFlyout(Resolution, menuOptions);
     }
 
     private void OnZoomMenu(object sender, RoutedEventArgs args)
@@ -331,17 +358,22 @@ public sealed partial class ConsoleWindow
                 {
                     if (!CanChangeDisplay) return;
                     desktopScale = value;
-                    if (value == 0) suppressAutoGuestResize = false;
                     RememberDisplay();
                     if (zoom != 0) { zoom = 0; SizeSurface(); }
-                    var current = liveSize ?? requestedSize;
+                    var current = liveSize ?? ResolvePreferredEnhancedSize();
                     userResizePending = true;
+                    uint scale = EffectiveDesktopScale(current.Width);
                     if (connection?.Video?.SupportsResize == true
-                        && !connection.Video.Resize(current.Width, current.Height, EffectiveDesktopScale(current.Width)))
+                        && !connection.Video.Resize(current.Width, current.Height, scale))
                     {
                         ResizeRejected();
                     }
+                    else
+                    {
+                        appliedGuestScale = scale;
+                    }
                     if (value == 0) ScheduleAutoGuestResize();
+                    UpdateCursor();
                     Render();
                     FocusGuestSurface();
                 },
@@ -517,8 +549,8 @@ public sealed partial class ConsoleWindow
 
     private void OnMicToggle(object sender, RoutedEventArgs args)
     {
-        if (!CanSendMicrophone || capture is not { IsAvailable: true }) return;
-        capture.SetEnabled(!capture.IsCapturing);
+        if (!CanSendMicrophone || capture == null) return;
+        capture.SetEnabled(!capture.IsEnabled);
         Render();
         FocusGuestSurface();
     }

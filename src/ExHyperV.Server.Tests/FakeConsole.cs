@@ -93,6 +93,7 @@ internal class FakeConsole : IConsoleConnection, IConsoleVideoSource, IConsoleIn
     public ConsoleFrame CaptureFrame() => Capture?.Invoke() ?? NewFrame(100, true, 99);
     private bool Log(string value) { Inputs.Add(value); return true; }
     public bool SendKey(ushort scanCode, bool extended, bool down) => Log($"key {scanCode} {extended} {down}");
+    public bool SendUnicodeKey(ushort unicodeCode, bool down) => Log($"unicode {unicodeCode} {down}");
     public bool SendKeys(IReadOnlyList<ConsoleKeyEvent> events)
     { KeyBatch = events.ToArray(); return Log($"keys {events.Count} {events[0].ScanCode}"); }
     public bool SendPause() => Log("pause");

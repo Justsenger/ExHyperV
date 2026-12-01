@@ -48,21 +48,12 @@ namespace ExHyperV.Services
                     var targetPath = settingsResp.Data[0];
                     if (string.IsNullOrWhiteSpace(targetPath)) return null;
 
-                    // 按 guest 当前分辨率的真实比例把请求尺寸缩进边界框，消除接口烤入的黑边
+                    // 按 guest 当前分辨率的真实比例把请求尺寸缩进边界框，同时不放大超过来宾实际分辨率
                     var (reqW, reqH) = FitToGuestAspect(vmId, desiredWidth, desiredHeight);
                     if (!IsValidDimension(reqW) || !IsValidDimension(reqH)) return null;
-                    long byteLength = (long)reqW * reqH * 2;
-                    if (byteLength > Array.MaxLength) return null;
 
                     using var svc = WmiApi.GetVirtualSystemManagementService();
-                    using var inParams = svc.GetMethodParameters("GetVirtualSystemThumbnailImage");
-                    inParams["TargetSystem"] = targetPath;
-                    inParams["WidthPixels"] = (ushort)reqW;
-                    inParams["HeightPixels"] = (ushort)reqH;
-                    using var outParams = svc.InvokeMethod("GetVirtualSystemThumbnailImage", inParams, null);
-                    if (outParams == null || outParams["ReturnValue"] is not uint result || result != 0) return null;
-                    return outParams["ImageData"] is byte[] rawBytes
-                        ? VmScreenshotImage.FromHyperVThumbnail(rawBytes, reqW, reqH) : null;
+                    return CaptureThumbnailWithFallback(svc, targetPath, reqW, reqH);
                 }
                 catch (Exception ex)
                 {
@@ -70,6 +61,56 @@ namespace ExHyperV.Services
                     return null;
                 }
             });
+        }
+
+        private static readonly int[] FallbackMaxDims = [1280, 1024, 800, 640];
+
+        private static VmScreenshotImage? CaptureThumbnailWithFallback(
+            ManagementObject svc,
+            string targetPath,
+            int reqW,
+            int reqH)
+        {
+            var (image, resultCode) = TryCaptureRaw(svc, targetPath, reqW, reqH);
+            if (image != null) return image;
+            // 32775 = Invalid parameter：请求尺寸同时大于 guest 宽高时自动降档适配。
+            if (resultCode != 32775) return null;
+
+            int maxDim = Math.Max(reqW, reqH);
+            foreach (int cap in FallbackMaxDims)
+            {
+                if (cap >= maxDim) continue;
+                double scale = (double)cap / maxDim;
+                int w = Math.Max(1, (int)Math.Round(reqW * scale));
+                int h = Math.Max(1, (int)Math.Round(reqH * scale));
+                var (fallback, code) = TryCaptureRaw(svc, targetPath, w, h);
+                if (fallback != null) return fallback;
+                if (code != 32775) return null;
+            }
+
+            return null;
+        }
+
+        private static (VmScreenshotImage? Image, uint? ReturnCode) TryCaptureRaw(
+            ManagementObject svc,
+            string targetPath,
+            int width,
+            int height)
+        {
+            if (!IsValidDimension(width) || !IsValidDimension(height)) return (null, null);
+            long byteLength = (long)width * height * 2;
+            if (byteLength > Array.MaxLength) return (null, null);
+
+            using var inParams = svc.GetMethodParameters("GetVirtualSystemThumbnailImage");
+            inParams["TargetSystem"] = targetPath;
+            inParams["WidthPixels"] = (ushort)width;
+            inParams["HeightPixels"] = (ushort)height;
+            using var outParams = svc.InvokeMethod("GetVirtualSystemThumbnailImage", inParams, null);
+            if (outParams == null || outParams["ReturnValue"] is not uint result) return (null, null);
+            if (result != 0) return (null, result);
+            return (outParams["ImageData"] is byte[] rawBytes
+                ? VmScreenshotImage.FromHyperVThumbnail(rawBytes, width, height)
+                : null, 0u);
         }
 
         internal static async Task<VmScreenshotImage?> CaptureAsync(string vmName, int desiredWidth, int desiredHeight)
@@ -136,14 +177,19 @@ namespace ExHyperV.Services
 
                 if (!resp.HasData) return (maxW, maxH);
                 var (gw2, gh2) = resp.Data;
-                if (gw2 <= 0 || gh2 <= 0) return (maxW, maxH);
-
-                double scale = Math.Min((double)maxW / gw2, (double)maxH / gh2);
-                int reqW = Math.Clamp((int)Math.Round(gw2 * scale), 1, maxW);
-                int reqH = Math.Clamp((int)Math.Round(gh2 * scale), 1, maxH);
-                return (reqW, reqH);
+                return FitBoundsToGuestResolution(gw2, gh2, maxW, maxH);
             }
             catch { return (maxW, maxH); }
+        }
+
+        internal static (int w, int h) FitBoundsToGuestResolution(int guestW, int guestH, int maxW, int maxH)
+        {
+            if (guestW <= 0 || guestH <= 0 || maxW <= 0 || maxH <= 0) return (maxW, maxH);
+            // Hyper-V GetVirtualSystemThumbnailImage 在宽高同时大于来宾分辨率时会返回 32775；不向上放大超出原生像素。
+            double scale = Math.Min(1.0, Math.Min((double)maxW / guestW, (double)maxH / guestH));
+            int reqW = Math.Clamp((int)Math.Round(guestW * scale), 1, maxW);
+            int reqH = Math.Clamp((int)Math.Round(guestH * scale), 1, maxH);
+            return (reqW, reqH);
         }
     }
 }

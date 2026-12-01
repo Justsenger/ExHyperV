@@ -37,32 +37,38 @@ public sealed partial class ConsoleWindow
     private Action? detachSessionEvents;
     private int retryBudget;
     private (int Width, int Height) requestedSize = (1280, 720);
+    private (int Width, int Height)? fixedSize;
     private (int Width, int Height)? liveSize;
     private int zoom;
     private int desktopScale;
+    private uint appliedGuestScale = 100;
     private VmConsoleFeatures enhancedFeatures = new();
-    private sealed record DisplayPreferences((int Width, int Height) Size, int Zoom, int DesktopScale, bool Muted, ConsoleSessionMode Mode);
+    private sealed record DisplayPreferences((int Width, int Height)? FixedSize, (int Width, int Height) Size, int Zoom, int DesktopScale, bool Muted, ConsoleSessionMode Mode);
     private static readonly Dictionary<Guid, DisplayPreferences> Preferences = [];
 
     private bool TargetEnhanced => sessionState.Target == ConsoleSessionMode.RdpEnhanced;
 
-    private int HostDisplayScalePercent()
+    private double HostScaleFactor()
     {
-        double scale = layoutScale > 0 ? layoutScale : (Root.XamlRoot?.RasterizationScale ?? 1.0);
-        return Math.Clamp((int)Math.Round(scale * 4.0) * 25, 100, 300);
+        if (layoutScale > 0) return layoutScale;
+        if (Root.XamlRoot is { RasterizationScale: > 0 } root) return root.RasterizationScale;
+        double hwndScale = ConsoleSurface.GetDpiScaleForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        return hwndScale > 0 ? hwndScale : 1.0;
     }
 
     private uint EffectiveDesktopScale(int? width = null) =>
-        desktopScale >= 100
-            ? (uint)Math.Clamp(desktopScale, 100, 500)
-            : (uint)((width ?? requestedSize.Width) >= 1920 ? HostDisplayScalePercent() : 100);
+        ConsoleDisplayPolicy.ResolveDesktopScale(width ?? requestedSize.Width, desktopScale, HostScaleFactor());
 
-    private void RememberDisplay() => Preferences[vm.Id] = new(requestedSize, zoom, desktopScale, muted, sessionState.Preference);
+    private (int Width, int Height) ResolvePreferredEnhancedSize() =>
+        fixedSize ?? (TryGetViewportPixelSize(out int vpW, out int vpH)
+            ? (vpW, vpH)
+            : ConsoleDisplayPolicy.ComputeDefaultAutoSize(HostScaleFactor(), requestedSize));
+
+    private void RememberDisplay() => Preferences[vm.Id] = new(fixedSize, requestedSize, zoom, desktopScale, muted, sessionState.Preference);
 
     private void ResetWindowFit(bool preserveManual = false)
     {
         if (!preserveManual) manualWindowSize = false;
-        suppressAutoGuestResize = false;
         userResizePending = false;
         autoResizeTimer.Stop();
     }
@@ -75,6 +81,7 @@ public sealed partial class ConsoleWindow
         enhancedAvailable = false;
         liveSize = null;
         Preferences.TryGetValue(vm.Id, out var preferences);
+        fixedSize = preferences?.FixedSize;
         requestedSize = preferences?.Size ?? (1280, 720);
         zoom = preferences?.Zoom ?? 0;
         desktopScale = preferences?.DesktopScale ?? 0;
@@ -298,10 +305,14 @@ public sealed partial class ConsoleWindow
         var snapshot = mode == ConsoleSessionMode.External ? Catalog.Inspect(id) : null;
         extensionStatus = snapshot != null && !ConsoleExtensionCatalog.Ready(snapshot);
         if (extensionStatus) { SetView(View.Disconnected); return; }
+        var initialSize = mode == ConsoleSessionMode.RdpEnhanced ? ResolvePreferredEnhancedSize() : requestedSize;
+        if (mode == ConsoleSessionMode.RdpEnhanced) requestedSize = initialSize;
+        uint initialScale = mode == ConsoleSessionMode.RdpEnhanced ? EffectiveDesktopScale(initialSize.Width) : 100u;
+        appliedGuestScale = initialScale;
         var options = new ConsoleConnectionOptions
         {
-            VmId = id, Width = requestedSize.Width, Height = requestedSize.Height,
-            DesktopScale = mode == ConsoleSessionMode.RdpEnhanced ? EffectiveDesktopScale(requestedSize.Width) : 100u,
+            VmId = id, Width = initialSize.Width, Height = initialSize.Height,
+            DesktopScale = initialScale,
             HostCursor = true, RedirectClipboard = features.Clipboard && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.Clipboard),
             RedirectAudioOutput = features.AudioOutput && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.AudioOutput),
             RedirectAudioInput = features.AudioInput && sessionState.FallbackLimit.HasFlag(ConsoleCapabilities.AudioInput)
@@ -366,10 +377,15 @@ public sealed partial class ConsoleWindow
             retryPending = false;
             SetView(View.Connected);
             frames?.Start();
+            ScheduleAutoGuestResize();
             UpdateCursor();
             if (!FocusGuestSurface()) DispatcherQueue.TryEnqueue(() => FocusGuestSurface());
         });
-        void Login() => Post(() => { if (Surface.FocusState != FocusState.Unfocused) SyncLocks(); });
+        void Login() => Post(() =>
+        {
+            ScheduleAutoGuestResize();
+            if (Surface.FocusState != FocusState.Unfocused) SyncLocks();
+        });
         void Disconnected(ConsoleDisconnectInfo info) => Post(() =>
         {
             Diagnostics.AppDiagnostics.Write("Console", "Disconnected", $"vmId={id:D} backend={backend} code={info.ErrorCode}");
@@ -519,6 +535,7 @@ public sealed partial class ConsoleWindow
         if (sessionState.ActiveBackend == mode.ToString() && view == View.Connected) { Render(); FocusGuestSurface(); return; }
         extensionStatus = false;
         ResetWindowFit();
+        if (viewportReady) FitWindowToAspect();
         retryPending = false;
         retryBudget = StartupRetryLimit;
         reconnect = true;
@@ -534,7 +551,11 @@ public sealed partial class ConsoleWindow
     {
         bool notifyUser = userResizePending;
         userResizePending = false;
-        if (liveSize is { } size) requestedSize = size;
+        if (liveSize is { } size)
+        {
+            requestedSize = size;
+            if (fixedSize != null) fixedSize = size;
+        }
         RememberDisplay();
         if (notifyUser) Notify(L10n.Get("Console_ResizeRejected"));
         Render();

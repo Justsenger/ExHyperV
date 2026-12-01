@@ -20,6 +20,7 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
     private readonly Lock gate = new();
 
     private ActiveCapture? active;
+    private bool enabled;
     private bool disposed;
 
     internal ConsoleCapture(IConsoleAudioInput input, DispatcherQueue dispatcher, Action changed, Action<string> notify)
@@ -31,6 +32,11 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         input.AvailabilityChanged += OnAvailability;
     }
 
+    internal bool IsEnabled
+    {
+        get { lock (gate) return enabled && !disposed; }
+    }
+
     internal bool IsAvailable => !disposed && input.IsAvailable && input.Format != null;
 
     internal bool IsCapturing
@@ -38,40 +44,27 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         get { lock (gate) return active != null && !disposed; }
     }
 
-    internal void SetEnabled(bool enabled)
+    internal void SetEnabled(bool value)
     {
-        if (!enabled)
+        if (!value)
         {
             Stop();
             return;
         }
 
-        ActiveCapture? previous = null;
-        string? warning = null;
+        if (waveInGetNumDevs() == 0)
+        {
+            notify(L10n.Get("Console_MicUnavailable"));
+            changed();
+            return;
+        }
+
         lock (gate)
         {
-            if (disposed || active != null) return;
-            var format = input.Format;
-            if (!input.IsAvailable || format == null)
-            {
-                warning = L10n.Get("Console_MicWaitingGuest");
-            }
-            else if (waveInGetNumDevs() == 0)
-            {
-                warning = L10n.Get("Console_MicUnavailable");
-            }
-            else
-            {
-                if (!TryStartCapture(format, out active))
-                {
-                    warning = L10n.Get("Console_MicFailed");
-                }
-            }
-            previous = null;
+            if (disposed || enabled) return;
+            enabled = true;
         }
-        previous?.Dispose();
-        if (warning != null) notify(warning);
-        changed();
+        SyncCapture(fromDispatcher: true);
     }
 
     internal void Stop()
@@ -79,6 +72,7 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         ActiveCapture? existing;
         lock (gate)
         {
+            enabled = false;
             existing = active;
             active = null;
         }
@@ -86,31 +80,57 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         if (!disposed) dispatcher.TryEnqueue(() => { if (!disposed) changed(); });
     }
 
-    private void OnAvailability(bool available)
+    private void OnAvailability(bool available) => SyncCapture(fromDispatcher: false);
+
+    private void SyncCapture(bool fromDispatcher)
     {
         ActiveCapture? toDispose = null;
-        if (!available)
+        string? warning = null;
+        bool retry = false;
+
+        lock (gate)
         {
-            lock (gate)
+            if (disposed) return;
+            var format = enabled && input.IsAvailable ? input.Format : null;
+            if (format == null)
             {
                 toDispose = active;
                 active = null;
             }
-        }
-        else
-        {
-            var currentFormat = input.Format;
-            lock (gate)
+            else if (active != null && active.Format != format)
             {
-                if (active != null && currentFormat != null && active.Format != currentFormat)
+                toDispose = active;
+                active = null;
+                retry = true;
+            }
+            else if (active == null)
+            {
+                if (waveInGetNumDevs() == 0)
                 {
-                    toDispose = active;
-                    active = null;
+                    enabled = false;
+                    warning = L10n.Get("Console_MicUnavailable");
+                }
+                else if (!TryStartCapture(format, out active))
+                {
+                    enabled = false;
+                    warning = L10n.Get("Console_MicFailed");
                 }
             }
         }
+
         toDispose?.Dispose();
-        dispatcher.TryEnqueue(() => { if (!disposed) changed(); });
+        if (retry)
+        {
+            SyncCapture(fromDispatcher);
+            return;
+        }
+        if (warning != null)
+        {
+            if (fromDispatcher) notify(warning);
+            else dispatcher.TryEnqueue(() => { if (!disposed) notify(warning); });
+        }
+        if (fromDispatcher) changed();
+        else if (!disposed) dispatcher.TryEnqueue(() => { if (!disposed) changed(); });
     }
 
     private bool TryStartCapture(ConsoleAudioFormat format, out ActiveCapture? started)
@@ -205,6 +225,7 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         {
             if (disposed) return;
             disposed = true;
+            enabled = false;
             existing = active;
             active = null;
         }

@@ -91,8 +91,9 @@
             <ScrollViewer x:Name="Scroll" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" ZoomMode="Disabled">
                 <local:ConsoleSurface x:Name="Surface" IsTabStop="True" UseSystemFocusVisuals="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" GotFocus="OnSurfaceFocus" LostFocus="OnSurfaceBlur"
+                             ManipulationMode="None"
                              PointerEntered="OnPointerEntered" PointerPressed="OnPointerPressed" PointerMoved="OnPointerMoved" PointerReleased="OnPointerReleased"
-                             PointerCaptureLost="OnCaptureLost" PreviewKeyDown="OnGuestKeyDown" PreviewKeyUp="OnGuestKeyUp">
+                             PointerCanceled="OnPointerCanceled" PointerCaptureLost="OnCaptureLost" PreviewKeyDown="OnGuestKeyDown" PreviewKeyUp="OnGuestKeyUp">
                     <Grid Background="Transparent">
                         <SwapChainPanel x:Name="GpuScreen" Visibility="Collapsed" IsHitTestVisible="False"/>
                         <Image x:Name="Screen" Stretch="Fill" Visibility="Collapsed" IsHitTestVisible="False"/>

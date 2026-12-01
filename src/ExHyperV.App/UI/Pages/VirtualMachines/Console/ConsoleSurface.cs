@@ -38,7 +38,36 @@ internal sealed partial class ConsoleSurface : UserControl
         DestroyRemoteHandle();
     }
 
-    public void SetRemoteCursor(int width, int height, int hotX, int hotY, byte[]? bgraPixels)
+    internal static double GetDpiScaleForWindow(nint hwnd)
+    {
+        if (hwnd == 0) return 1.0;
+        uint dpi = GetDpiForWindow(hwnd);
+        return dpi >= 96 ? dpi / 96.0 : 1.0;
+    }
+
+    internal static double GetHostCursorFactor(double hostRasterScale)
+    {
+        double safe = hostRasterScale > 0 ? hostRasterScale : 1.0;
+        uint dpi = (uint)Math.Clamp(Math.Round(96.0 * safe), 96, 480);
+        int smCursor = GetSystemMetricsForDpi(13, dpi);
+        int baseSize = ReadCursorBaseSize();
+        return ConsoleDisplayPolicy.ComputeHostCursorFactor(safe, smCursor, baseSize);
+    }
+
+    private static int ReadCursorBaseSize()
+    {
+        const uint RrfRtRegDword = 0x00000010;
+        nint hKeyCurrentUser = unchecked((nint)0x80000001u);
+        uint value = 0;
+        uint size = sizeof(uint);
+        return RegGetValueW(hKeyCurrentUser, @"Control Panel\Cursors", "CursorBaseSize",
+            RrfRtRegDword, out _, out value, ref size) == 0
+            ? unchecked((int)value)
+            : 32;
+    }
+
+    public void SetRemoteCursor(int width, int height, int hotX, int hotY, byte[]? bgraPixels,
+        double hostRasterScale = 1.0, double guestScale = 1.0)
     {
         if (bgraPixels == null || width <= 0 || height <= 0 || width > 384 || height > 384
             || hotX < 0 || hotY < 0 || hotX >= width || hotY >= height
@@ -48,7 +77,11 @@ internal sealed partial class ConsoleSurface : UserControl
             return;
         }
 
-        var (handle, cursor) = CreateRemoteCursor(width, height, hotX, hotY, bgraPixels);
+        var metrics = ConsoleDisplayPolicy.ComputeCursorMetrics(
+            width, height, hotX, hotY, hostRasterScale, GetHostCursorFactor(hostRasterScale), guestScale);
+        byte[] scaled = ConsoleDisplayPolicy.ScaleBgraCursor(width, height, bgraPixels, metrics.Width, metrics.Height);
+
+        var (handle, cursor) = CreateRemoteCursor(metrics.Width, metrics.Height, metrics.HotX, metrics.HotY, scaled);
         if (cursor == null || handle == 0)
         {
             if (handle != 0) DestroyIcon(handle);
@@ -221,6 +254,17 @@ internal sealed partial class ConsoleSurface : UserControl
 
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int nIndex);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetricsForDpi(int nIndex, uint dpi);
+
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RegGetValueW(
+        nint hkey, string? lpSubKey, string? lpValue, uint dwFlags,
+        out uint pdwType, out uint pvData, ref uint pcbData);
 
     [LibraryImport("user32.dll")]
     private static partial nint CreateCursor(
