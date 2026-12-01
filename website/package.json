@@ -12,6 +12,7 @@
     "exhyperv-wow:sync": "node scripts/sync-exhyperv-wow.mjs",
     "predev": "node scripts/sync-winonweb.mjs && node scripts/sync-exhyperv-wow.mjs",
     "dev": "node scripts/start.mjs",
+    "https:trust": "node scripts/trust-dev-https.mjs",
     "prebuild": "node scripts/sync-winonweb.mjs && node scripts/sync-exhyperv-wow.mjs",
     "build": "node scripts/sync-core-api.mjs && astro build",
     "api:sync": "node scripts/sync-core-api.mjs",
