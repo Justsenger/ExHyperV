@@ -52,10 +52,10 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
     }
 
     [McpServerTool(Name = "server_task_release", Title = "Release Finished Protocol Task", Destructive = false, OpenWorld = false)]
-    [Description("Remove a finished MCP Tasks record after reading its result. Underlying Core operations and handles remain managed via core_operation_status and core_object_release.")]
-    public CallToolResult ReleaseTask(string taskId)
+    [Description("Remove a finished MCP Tasks record after reading its result. Cross-process interrupted tasks require verified=true after checking actual resource state. Underlying Core operations and handles remain managed via core_operation_status and core_object_release.")]
+    public CallToolResult ReleaseTask(string taskId, [Description("Confirm that actual resource state has been verified so an interrupted cross-process task record can be removed.")] bool verified = false)
     {
-        tasks.Release(taskId);
+        tasks.Release(taskId, verified);
         return ToolReply.Result(new { success = true });
     }
 

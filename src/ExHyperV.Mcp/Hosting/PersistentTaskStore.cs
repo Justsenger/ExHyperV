@@ -92,7 +92,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         return Task.CompletedTask;
     }
 
-    public void Release(string taskId)
+    public void Release(string taskId, bool verified = false)
     {
         lock (gate)
         {
@@ -106,7 +106,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             if (!File.Exists(FileName(taskId))) return;
             if (OwnerAlive(taskId[..32])) throw new InvalidOperationException(L.Get("Task_ReleaseOwnerProcess"));
             info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(FileName(taskId)))!;
-            if (!Terminal(info.Status)) throw new InvalidOperationException(L.Get("Task_InterruptedKeepReceipt"));
+            if (!Terminal(info.Status) && !verified) throw new InvalidOperationException(L.Get("Task_InterruptedKeepReceipt"));
             File.Delete(FileName(taskId));
         }
     }
@@ -135,7 +135,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         foreach (string file in Directory.EnumerateFiles(directory, "*.json").Where(file => DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromDays(7)))
         {
             var info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file))!;
-            if (Terminal(info.Status) && !OwnerAlive(info.TaskId[..32])) File.Delete(file);
+            if (!OwnerAlive(info.TaskId[..32])) File.Delete(file);
         }
     }
     private bool OwnerAlive(string id)

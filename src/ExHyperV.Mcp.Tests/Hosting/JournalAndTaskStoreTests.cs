@@ -67,12 +67,25 @@ public sealed class JournalAndTaskStoreTests
     public async Task ProtocolTasksSurviveRestartWithoutReplayingWork()
     {
         string taskId;
+        string staleTaskId;
         using (var store = new PersistentTaskStore(directory))
+        {
             taskId = (await store.CreateTaskAsync()).TaskId;
+            staleTaskId = (await store.CreateTaskAsync()).TaskId;
+        }
+        File.SetLastWriteTimeUtc(Path.Combine(directory, staleTaskId + ".json"), DateTime.UtcNow.AddDays(-8));
+
         using var restarted = new PersistentTaskStore(directory);
         var status = await restarted.GetTaskAsync(taskId);
         Assert.AreEqual(McpTaskStatus.Failed, status!.Status);
         Assert.AreEqual(ExHyperV.Mcp.Localization.L.Get("Task_OwnerExited"), status.Error!.Value.GetProperty("message").GetString());
+
+        Assert.Throws<InvalidOperationException>(() => restarted.Release(taskId));
+        restarted.Release(taskId, verified: true);
+        Assert.IsNull(await restarted.GetTaskAsync(taskId));
+
+        _ = await restarted.CreateTaskAsync();
+        Assert.IsNull(await restarted.GetTaskAsync(staleTaskId));
     }
 
     [TestMethod]
