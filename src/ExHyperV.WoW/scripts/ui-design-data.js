@@ -31,6 +31,185 @@ export const MERGED_SUBNAV_GROUPS = {
   ]
 };
 
+export function parseStorageSizeGb(sizeStr) {
+  const raw = String(sizeStr || '').replace(/,/g, '').trim();
+  if (!raw) return null;
+  const match = raw.match(/(\d+(?:\.\d+)?)\s*(TB|GB|MB)/i);
+  if (!match) {
+    const numOnly = Number.parseFloat(raw);
+    return Number.isFinite(numOnly) && numOnly > 0 ? numOnly : null;
+  }
+  const num = Number.parseFloat(match[1]);
+  const unit = match[2].toUpperCase();
+  if (!Number.isFinite(num) || num <= 0) return null;
+  if (unit === 'TB') return num * 1024;
+  if (unit === 'MB') return num / 1024;
+  return num;
+}
+
+export function normalizeStorageVhdMeta(item) {
+  const raw = String(item?.vhdType || item?.vhdFormat || '').trim();
+  if (
+    raw === 'Differencing' ||
+    raw.includes('差异') ||
+    raw.includes('差分') ||
+    Boolean(item?.parentPath) ||
+    /\.(avhdx|avhd)$/i.test(String(item?.path || item?.displayName || ''))
+  ) {
+    return { vhdType: 'Differencing', label: '差异' };
+  }
+  if (raw === 'Fixed' || raw.includes('固定')) {
+    return { vhdType: 'Fixed', label: '固定大小' };
+  }
+  return { vhdType: 'Dynamic', label: '动态扩展' };
+}
+
+export function formatVmSummaryConfigText(vm) {
+  if (!vm) return '';
+  const cores = Math.max(0, Number(vm.cores) || 0);
+  const memNum = Number(vm.memoryGb) || 0;
+  const memText = memNum > 0 ? `${Number.isInteger(memNum) ? memNum : memNum.toFixed(1)} GB` : '0 GB';
+  const disks = Array.isArray(vm.disks) ? vm.disks : [];
+  const diskSpecs = disks
+    .filter((d) => d && d.driveType !== 'DvdDrive')
+    .map((d) => {
+      const cap = String(d.capacityText || d.fileSizeText || '').trim();
+      return cap && cap !== '---' ? cap : '';
+    })
+    .filter(Boolean)
+    .slice(0, 3);
+  const parts = [`${cores} 核`, memText];
+  if (diskSpecs.length > 0) parts.push(diskSpecs.join(' + '));
+  return parts.join(' / ');
+}
+
+export function storageItemsToVmDisks(items = [], prevDisks = []) {
+  if (!Array.isArray(items)) return [];
+  return items.map((item, idx) => {
+    const prev =
+      prevDisks.find((d) => d.key === item.id || (item.path && d.path === item.path)) ||
+      prevDisks[idx] ||
+      {};
+    const isDvd = item.driveType === 'DvdDrive';
+    const isPhysical = item.diskType === 'Physical';
+    const vhdMeta = normalizeStorageVhdMeta(item);
+    const slotLoc = `${item.controllerType || 'SCSI'} ${item.controllerNumber ?? 0}:${item.controllerLocation ?? idx}`;
+    const extLabel = /\.vhd$/i.test(item.path || '') ? 'VHD' : 'VHDX';
+    const capGb = parseStorageSizeGb(item.capacityText || item.sizeText) || 0;
+    const fileGb = parseStorageSizeGb(item.sizeText) || 0;
+    const ratio = capGb > 0 && fileGb > 0 ? Math.min(1, Math.max(0.002, fileGb / capGb)) : prev.ratio || 0.25;
+    return {
+      ...prev,
+      key: item.id || prev.key || `disk-${idx}`,
+      title: item.displayName || (isDvd ? '光驱' : '虚拟磁盘.vhdx'),
+      subtitle: isDvd ? (item.hasIsoMedia ? 'ISO 映像' : '空光驱') : isPhysical ? '物理直通' : `${vhdMeta.label}磁盘`,
+      driveType: item.driveType || 'HardDisk',
+      diskType: item.diskType || 'Virtual',
+      vhdType: isDvd ? 'ISO' : isPhysical ? 'Physical' : vhdMeta.vhdType,
+      controllerType: item.controllerType || 'SCSI',
+      controllerNumber: item.controllerNumber ?? 0,
+      controllerLocation: item.controllerLocation ?? idx,
+      controllerLoc: slotLoc,
+      vhdFormat: isDvd || isPhysical ? prev.vhdFormat || '' : `${vhdMeta.vhdType === 'Fixed' ? '固定' : vhdMeta.vhdType === 'Differencing' ? '差异' : '动态'} ${extLabel}`,
+      glyph: isDvd ? '\uE958' : isPhysical ? '\uEC59' : '\uEDA2',
+      fileSizeText: item.sizeText || prev.fileSizeText || '',
+      capacityText: item.capacityText || item.sizeText || prev.capacityText || '',
+      ratio,
+      readRate: item.readRate || prev.readRate || '0 B/s',
+      writeRate: item.writeRate || prev.writeRate || '0 B/s',
+      readIops: item.readIops ?? prev.readIops ?? 0,
+      writeIops: item.writeIops ?? prev.writeIops ?? 0,
+      queueLength: item.queueLength ?? prev.queueLength ?? 0,
+      diskNumber: item.diskNumber ?? prev.diskNumber,
+      serialNumber: item.serialNumber ?? prev.serialNumber,
+      physicalInfo: isPhysical
+        ? item.physicalInfo || prev.physicalInfo || {
+            model: item.displayName || `PhysicalDrive${item.diskNumber ?? idx}`,
+            diskNumber: item.diskNumber ?? idx,
+            serialNumber: item.serialNumber || '未取得',
+            capacityText: item.sizeText || item.capacityText || '---',
+            readRate: item.readRate || prev.readRate || '18.4 MB/s',
+            writeRate: item.writeRate || prev.writeRate || '6.2 MB/s',
+            readIops: item.readIops ?? 320,
+            writeIops: item.writeIops ?? 84,
+            queueLength: item.queueLength ?? 1
+          }
+        : undefined,
+      isPassthroughStale: Boolean(item.isPassthroughStale),
+      parentPath: item.parentPath || '',
+      basePath: item.basePath || prev.basePath || '',
+      diffDepth:
+        item.diffDepth ??
+        prev.diffDepth ??
+        (vhdMeta.vhdType === 'Differencing' || Boolean(item.parentPath) || /\.(avhdx|avhd)$/i.test(item.path || '')
+          ? 1
+          : 0),
+      hasIsoMedia: Boolean(item.hasIsoMedia),
+      path: item.path || ''
+    };
+  });
+}
+
+export function formatNicMacColon(raw = '') {
+  const clean = String(raw).replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+  if (clean.length === 12) {
+    return clean.match(/.{1,2}/g).join(':');
+  }
+  return raw || '00:15:5D:01:2A:0B';
+}
+
+export function createNicAdapterState(raw = {}, idx = 0) {
+  const macRaw = raw.macAddress || raw.mac || `00:15:5D:01:2A:${(0x0b + idx).toString(16).toUpperCase().padStart(2, '0')}`;
+  const isConnected = raw.isConnected !== undefined ? Boolean(raw.isConnected) : Boolean(raw.switchName || (raw.subtitle && raw.subtitle !== '未连接'));
+  const switchName = isConnected ? String(raw.switchName || raw.subtitle || 'Default Switch') : '';
+  return {
+    id: raw.id || raw.key || `nic-${idx + 1}`,
+    name: raw.name || raw.title || (idx === 0 ? '网络适配器' : `网络适配器 ${idx + 1}`),
+    isConnected,
+    switchName,
+    macAddress: formatNicMacColon(macRaw),
+    isStaticMac: Boolean(raw.isStaticMac),
+    ipv4: Array.isArray(raw.ipv4) ? raw.ipv4 : raw.ipv4 ? [raw.ipv4] : ['172.24.118.94'],
+    ipv6: Array.isArray(raw.ipv6) ? raw.ipv6 : raw.ipv6 ? [raw.ipv6] : ['fe80::215:5dff:fe01:2a0b'],
+    vlanMode: raw.vlanMode || 'Off',
+    accessVlanId: Number(raw.accessVlanId ?? 20),
+    nativeVlanId: Number(raw.nativeVlanId ?? 1),
+    trunkAllowedVlans: raw.trunkAllowedVlans || '10, 20, 30-40',
+    pvlanMode: raw.pvlanMode || 'Isolated',
+    pvlanPrimaryId: Number(raw.pvlanPrimaryId ?? 100),
+    pvlanSecondaryId: Number(raw.pvlanSecondaryId ?? 101),
+    bandwidthLimitMbps: Number(raw.bandwidthLimitMbps ?? 0),
+    stormLimit: Number(raw.stormLimit ?? 0),
+    macSpoofing: Boolean(raw.macSpoofing),
+    dhcpGuard: Boolean(raw.dhcpGuard),
+    routerGuard: Boolean(raw.routerGuard),
+    teamingAllowed: Boolean(raw.teamingAllowed),
+    monitorMode: raw.monitorMode || 'None',
+    vmqEnabled: raw.vmqEnabled !== undefined ? Boolean(raw.vmqEnabled) : true,
+    sriovEnabled: Boolean(raw.sriovEnabled),
+    ipsecOffloadEnabled: raw.ipsecOffloadEnabled !== undefined ? Boolean(raw.ipsecOffloadEnabled) : true,
+    expanded: idx === 0,
+    activeSubTab: 'connection',
+    advDrawerOpen: false
+  };
+}
+
+export function networkItemsToVmAdapters(list = [], prevList = []) {
+  return (Array.isArray(list) ? list : []).map((nic, i) => {
+    const prev = prevList.find((a) => a.key === (nic.id || nic.key)) || prevList[i] || {};
+    const connected = Boolean(nic.isConnected);
+    const macVal = String(nic.macAddress ?? nic.mac ?? prev.mac ?? '').replace(/[^0-9A-Fa-f]/g, '');
+    return {
+      ...prev,
+      key: nic.id || nic.key || `net-${i}`,
+      title: nic.name || nic.title || prev.title || '网络适配器',
+      isConnected: connected,
+      subtitle: connected ? (nic.switchName || nic.subtitle || '虚拟交换机') : '未连接',
+      mac: macVal || prev.mac || ''
+    };
+  });
+}
+
 export const VM_ITEMS = [
   {
     id: 'vm-test',
@@ -43,7 +222,9 @@ export const VM_ITEMS = [
     cores: 12,
     memoryGb: 2.0,
     usedMemoryGb: 1.4,
-    configText: '12 核 / 2 GB / 128 GB + 128 GB',
+    configText: '12 核 / 2 GB / 128 GB + 128 GB + 1,863.0 GB',
+    generation: 2,
+    gen: 2,
     generationText: '',
     versionText: '',
     osText: 'Windows',
@@ -131,6 +312,8 @@ export const VM_ITEMS = [
     memoryGb: 8.0,
     usedMemoryGb: 4.6,
     configText: '8 核 / 8 GB / 128 GB',
+    generation: 2,
+    gen: 2,
     generationText: '',
     versionText: '',
     osText: 'Windows',
@@ -152,14 +335,44 @@ export const VM_ITEMS = [
       {
         key: 'disk-arm-0',
         title: 'Windows11-ARM64.vhdx',
-        subtitle: '动态磁盘',
-        glyph: '\uEC59',
+        subtitle: '动态扩展磁盘',
+        controllerType: 'SCSI',
+        controllerNumber: 0,
+        controllerLocation: 0,
+        controllerLoc: 'SCSI 0:0',
+        vhdFormat: '动态 VHDX',
+        glyph: '\uEDA2',
         fileSizeText: '36.8 GB',
         capacityText: '128 GB',
         shrinkFloorGb: 128,
         partitionMode: 'ntfs',
         ratio: 0.287,
+        readRate: '2.4 MB/s',
+        writeRate: '640 KB/s',
+        readIops: 96,
+        writeIops: 28,
         path: 'D:\\Hyper-V\\Virtual Hard Disks\\Windows11-ARM64.vhdx'
+      }
+    ],
+    storageItems: [
+      {
+        id: 'st-arm-0',
+        driveType: 'HardDisk',
+        diskType: 'Virtual',
+        vhdType: 'Dynamic',
+        vhdFormat: '动态扩展',
+        displayName: 'Windows11-ARM64.vhdx',
+        sizeText: '36.8 GB',
+        capacityText: '128 GB',
+        shrinkFloorGb: 128,
+        partitionMode: 'ntfs',
+        controllerType: 'SCSI',
+        controllerNumber: 0,
+        controllerLocation: 0,
+        path: 'D:\\Hyper-V\\Virtual Hard Disks\\Windows11-ARM64.vhdx',
+        hasIsoMedia: false,
+        isPassthroughStale: false,
+        expanded: false
       }
     ],
     adapters: [
@@ -399,7 +612,6 @@ export const MEMORY_SECTIONS = [
     titleEn: 'Page Sizing',
     titleEnShort: 'Pages',
     fields: [
-      { id: 'BackingPageSize', title: '后备页大小', kind: 'choice', value: '0', options: [['0', '默认 (4 KB)'], ['1', '大页 (2 MB)'], ['2', '巨大页 (1 GB)']], desc: '设置宿主机分配物理内存的页面大小。大页和巨页可降低地址转换开销，提升大内存负载性能。' },
       { id: 'DynMemOperationAlignment', title: '动态内存操作对齐', kind: 'choice', value: '1', options: [['0', '禁用'], ['1', '标准'], ['2', '大'], ['3', '巨大']], desc: '设置动态内存热增减时的边界对齐粒度，用于减少内存碎片，一般保持默认即可。' },
       { id: 'MaxMemoryBlocksPerNumaNode', title: '每个 NUMA 节点的内存块上限', kind: 'text', value: '131072', unit: 'MiB', span2: true, desc: '限制单个虚拟 NUMA 节点可分配的最大内存容量（MiB），用于配合虚拟 NUMA 拓扑减少跨节点访问。' }
     ]
@@ -410,6 +622,7 @@ export const MEMORY_SECTIONS = [
     titleEnShort: 'Mapping',
     fields: [
       { id: 'BackingType', title: '内存后备方式', kind: 'choice', value: '0', options: [['0', '物理后备'], ['1', '虚拟后备'], ['2', '混合（按节点配置）']], disabledOptions: ['2'], desc: '选择虚拟机内存由物理内存直接映射还是通过虚拟后备管理，会影响大页、冷热页提示及压缩存储。' },
+      { id: 'BackingPageSize', title: '后备页大小', kind: 'choice', value: '0', options: [['0', '默认 (4 KB)'], ['1', '大页 (2 MB)'], ['2', '巨大页 (1 GB)']], desc: '设置宿主机分配物理内存的页面大小。大页和巨页可降低地址转换开销，提升大内存负载性能。' },
       { id: 'EnableColdHint', title: '冷页提示', kind: 'toggle', value: false, desc: '允许向宿主机标记长时间未访问的内存页，便于优先回收或置换。' },
       { id: 'EnableHotHint', title: '热页提示', kind: 'toggle', value: false, desc: '允许向宿主机标记高频访问的内存页，尽量保留在高速物理内存中。' },
       { id: 'EnableEpf', title: '扩展页错误（EPF）', kind: 'toggle', value: false, desc: '启用扩展页错误（EPF）机制，辅助虚拟化环境下的内存访问与缺页调度。' },
@@ -468,6 +681,7 @@ export const INITIAL_STORAGE_ITEMS = [
     diskType: 'Virtual',
     vhdType: 'Differencing',
     vhdFormat: '差异',
+    diffDepth: 1,
     displayName: 'win11_dev_diff.vhdx',
     sizeText: '4.2 GB',
     capacityText: '128 GB',
@@ -525,6 +739,17 @@ export const INITIAL_STORAGE_ITEMS = [
     expanded: false
   }
 ];
+
+// Keep initial VM_ITEMS storage/disks/summary strictly consistent with INITIAL_STORAGE_ITEMS from first render.
+VM_ITEMS.forEach((vm) => {
+  if (vm.id === 'vm-test') {
+    vm.storageItems = structuredClone(INITIAL_STORAGE_ITEMS);
+  }
+  if (Array.isArray(vm.storageItems) && vm.storageItems.length > 0) {
+    vm.disks = storageItemsToVmDisks(vm.storageItems, vm.disks);
+    vm.configText = formatVmSummaryConfigText(vm);
+  }
+});
 
 export const HOST_PHYSICAL_DISKS = [
   {

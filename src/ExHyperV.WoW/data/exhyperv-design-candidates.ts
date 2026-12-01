@@ -3,7 +3,18 @@ export interface CandidateItem {
   value: string;
   label: string;
   icon?: string;
+  swatches?: string[];
   active?: boolean;
+}
+
+export interface CandidateStepper {
+  attr: string;
+  key: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  unit?: string;
 }
 
 export interface CandidateSection {
@@ -11,6 +22,7 @@ export interface CandidateSection {
   subhead: string;
   scope?: string;
   columns?: number;
+  stepper?: CandidateStepper;
   items: CandidateItem[];
 }
 
@@ -21,34 +33,21 @@ export interface CandidatePanelConfig {
 }
 
 export const HOST_CANDIDATE_PANEL: CandidatePanelConfig = {
-  title: '总览设计候选',
+  title: '宿主网络调试',
   sections: [
     {
-      id: 'dcpHostCpuDense',
-      subhead: '高核数排版对比 (64+ 线程)',
-      items: [
-        { attr: 'data-host-cpu-dense', value: 'paged-8x4', label: '1. 8×4 翻页（保持圆环清晰）', active: true },
-        { attr: 'data-host-cpu-dense', value: 'compact-8x8', label: '2. 8×8 压缩全览（单页收紧）' }
-      ]
-    },
-    {
-      id: 'dcpHostThreads',
-      subhead: 'CPU 逻辑线程',
+      id: 'dcpSwitchScenario',
+      subhead: '模拟交换机数量',
       columns: 2,
       items: [
-        { attr: 'data-host-mock-threads', value: '4', label: '4 线程' },
-        { attr: 'data-host-mock-threads', value: '8', label: '8 线程' },
-        { attr: 'data-host-mock-threads', value: '12', label: '12 线程', active: true },
-        { attr: 'data-host-mock-threads', value: '16', label: '16 线程' },
-        { attr: 'data-host-mock-threads', value: '24', label: '24 线程' },
-        { attr: 'data-host-mock-threads', value: '32', label: '32 线程' },
-        { attr: 'data-host-mock-threads', value: '64', label: '64 线程' },
-        { attr: 'data-host-mock-threads', value: '128', label: '128 线程' }
+        { attr: 'data-host-switch-scenario', value: 'standard', label: '标准 (7 台)', active: true },
+        { attr: 'data-host-switch-scenario', value: 'minimal', label: '仅默认 (1 台)' },
+        { attr: 'data-host-switch-scenario', value: 'dense', label: '高密度 (12 台)' },
+        { attr: 'data-host-switch-scenario', value: 'empty', label: '空状态' }
       ]
     }
   ],
   mappings: [
-    ['data-host-cpu-dense', 'cpuDenseMode'],
-    ['data-host-mock-threads', 'mockThreads']
+    ['data-host-switch-scenario', 'switchScenario']
   ]
 };

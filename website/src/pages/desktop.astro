@@ -327,6 +327,13 @@ const cleanMode = import.meta.env.PUBLIC_CLEAN_DESKTOP === '1';
 </html>
 
 <style is:global>
+  @font-face {
+    font-family: 'FluentSystemIcons-Regular';
+    src: url('/ui-design/FluentSystemIcons-Regular.ttf?v=4') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+  }
+
   [hidden] {
     display: none !important;
   }
@@ -587,11 +594,5 @@ const cleanMode = import.meta.env.PUBLIC_CLEAN_DESKTOP === '1';
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-  }
-
-  .w11-dcp-icon .fi-svg {
-    width: 1em;
-    height: 1em;
-    display: block;
   }
 </style>

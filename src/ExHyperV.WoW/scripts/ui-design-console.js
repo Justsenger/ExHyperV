@@ -6,7 +6,10 @@ import {
   resolveEnhancedDesktopScale,
   selectInitialConsoleEncoding,
   selectNegotiatedConsoleEncoding,
+  computeAutoViewportResolution,
+  computeExactSurfaceCssDimensions,
   computeScaledSurfaceCssDimensions,
+  computeNormalizedCursorMetrics,
   isH264WebCodecsSupported,
   encodeClipboardTextMessage,
   decodeClipboardTextMessage,
@@ -33,11 +36,16 @@ export function isSessionDisplayReady(session) {
 
 export function resetSessionStreamState(session) {
   if (!session) return;
+  if (session._autoResizeTimer) {
+    clearTimeout(session._autoResizeTimer);
+    session._autoResizeTimer = null;
+  }
   session.liveStreamActive = false;
   session.frameWidth = 0;
   session.frameHeight = 0;
   session.cursorStyle = 'default';
   session.cursorReceived = false;
+  session._cursorAppliedKey = '';
   session.cursorToken = (session.cursorToken || 0) + 1;
 }
 
@@ -249,10 +257,111 @@ export function createConsoleController({
     };
   }
 
-  function stopSessionMicrophone(session) {
+  let micWorkletBlobUrl = null;
+
+  function sendMicAudioFrames(session, ws, sampleRate, startTimeMs, channelArrays) {
+    if (!session.micEnabled || session.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+    const activeFormat = session.capabilities?.audioInputFormat;
+    if (!session.capabilities?.audioInputAvailable || !activeFormat) return;
+    const elapsedTicks = BigInt(Math.max(0, Math.round((performance.now() - startTimeMs) * 10000)));
+    const packet = encodeConsoleAudioInputPacket(activeFormat, channelArrays, sampleRate, elapsedTicks);
+    if (!packet || ws.bufferedAmount >= 65536 || ws.readyState !== WebSocket.OPEN) return;
+    try {
+      if (session.protocol === 2) {
+        if (!session.control?.hasControl) return;
+        const prefixed = new Uint8Array(packet.length + 16);
+        const header = new DataView(prefixed.buffer);
+        header.setBigInt64(0, BigInt(session.control.generation), true);
+        header.setBigInt64(8, BigInt(++session.inputSequence), true);
+        prefixed.set(packet, 16);
+        ws.send(prefixed);
+      } else {
+        ws.send(packet);
+      }
+    } catch {}
+  }
+
+  async function attachAudioWorkletCapture(audioCtx, inputChannels, onChannels) {
+    if (
+      typeof audioCtx.audioWorklet?.addModule !== 'function' ||
+      typeof AudioWorkletNode !== 'function' ||
+      typeof Blob !== 'function' ||
+      typeof URL?.createObjectURL !== 'function'
+    ) {
+      return null;
+    }
+    if (!micWorkletBlobUrl) {
+      const code = [
+        'class ExHyperVMicProcessor extends AudioWorkletProcessor {',
+        '  constructor(opts) {',
+        '    super();',
+        '    const target = Number(opts?.processorOptions?.targetFrames) || 960;',
+        '    const chCount = Math.max(1, Number(opts?.processorOptions?.channelCount) || 1);',
+        '    this._target = target;',
+        '    this._ch = chCount;',
+        '    this._bufs = Array.from({ length: chCount }, () => new Float32Array(target));',
+        '    this._offset = 0;',
+        '    this._stopped = false;',
+        '    this.port.onmessage = (ev) => { if (ev.data === "stop") this._stopped = true; };',
+        '  }',
+        '  process(inputs) {',
+        '    if (this._stopped) return false;',
+        '    const input = inputs[0];',
+        '    if (!input || !input.length) return true;',
+        '    const frames = input[0]?.length || 0;',
+        '    let idx = 0;',
+        '    while (idx < frames) {',
+        '      const take = Math.min(frames - idx, this._target - this._offset);',
+        '      for (let c = 0; c < this._ch; c++) {',
+        '        const src = input[Math.min(c, input.length - 1)];',
+        '        if (src) this._bufs[c].set(src.subarray(idx, idx + take), this._offset);',
+        '      }',
+        '      this._offset += take;',
+        '      idx += take;',
+        '      if (this._offset >= this._target) {',
+        '        const payload = this._bufs;',
+        '        this._bufs = Array.from({ length: this._ch }, () => new Float32Array(this._target));',
+        '        this._offset = 0;',
+        '        this.port.postMessage(payload, payload.map((a) => a.buffer));',
+        '      }',
+        '    }',
+        '    return true;',
+        '  }',
+        '}',
+        'registerProcessor("exhyperv-mic-processor", ExHyperVMicProcessor);'
+      ].join('\n');
+      micWorkletBlobUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    }
+    if (!audioCtx._exhvMicWorkletLoaded) {
+      await audioCtx.audioWorklet.addModule(micWorkletBlobUrl);
+      audioCtx._exhvMicWorkletLoaded = true;
+    }
+    const node = new AudioWorkletNode(audioCtx, 'exhyperv-mic-processor', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      channelCount: inputChannels,
+      processorOptions: {
+        channelCount: inputChannels,
+        targetFrames: Math.max(256, Math.min(2048, Math.round(audioCtx.sampleRate / 50)))
+      }
+    });
+    node.port.onmessage = (ev) => {
+      if (Array.isArray(ev.data)) onChannels(ev.data);
+    };
+    return node;
+  }
+
+  function stopSessionMicHardware(session) {
     if (!session) return;
-    session.micEnabled = false;
     session.micStarting = false;
+    if (session._micWorklet) {
+      try {
+        session._micWorklet.port.postMessage('stop');
+        session._micWorklet.port.onmessage = null;
+        session._micWorklet.disconnect();
+      } catch {}
+      session._micWorklet = null;
+    }
     if (session._micProcessor) {
       try {
         session._micProcessor.onaudioprocess = null;
@@ -286,28 +395,40 @@ export function createConsoleController({
     }
   }
 
+  function stopSessionMicrophone(session) {
+    if (!session) return;
+    session.micEnabled = false;
+    stopSessionMicHardware(session);
+  }
+
   async function startSessionMicrophone(session) {
     if (!session || session.micStarting) return;
     const features = resolveSessionConsoleFeatures(session);
-    const format = session.capabilities?.audioInputFormat;
     if (
       session.connState !== 'connected' ||
       session.mode !== 'enhanced' ||
       !features.audioInput ||
-      !session.capabilities?.audioInputAvailable ||
-      !format
+      session.control?.hasControl === false
     ) {
-      showToast('当前会话尚未就绪或未启用麦克风输入通道', 'warning');
+      showToast('当前会话尚未就绪或未在宿主启用麦克风输入', 'warning');
+      return;
+    }
+    const format = session.capabilities?.audioInputFormat;
+    session.micEnabled = true;
+    if (!session.capabilities?.audioInputAvailable || !format) {
+      render();
+      showToast('宿主麦克风已开启，等待虚拟机打开录音通道');
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
+      session.micEnabled = false;
+      render();
       showToast('当前浏览器环境不支持麦克风采集（需 localhost 或 HTTPS 上下文）', 'error');
       return;
     }
     const ws = session.ws;
     const token = session.connectToken;
     session.micStarting = true;
-    session.micEnabled = true;
     render();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -317,7 +438,13 @@ export function createConsoleController({
           autoGainControl: true
         }
       });
-      if (!session.micEnabled || session.ws !== ws || session.connectToken !== token || session.connState !== 'connected') {
+      if (
+        !session.micEnabled ||
+        session.ws !== ws ||
+        session.connectToken !== token ||
+        session.connState !== 'connected' ||
+        !session.capabilities?.audioInputAvailable
+      ) {
         stream.getTracks().forEach((t) => t.stop());
         session.micStarting = false;
         render();
@@ -334,38 +461,36 @@ export function createConsoleController({
       }
       const source = audioCtx.createMediaStreamSource(stream);
       const inputChannels = Math.max(1, Math.min(2, source.channelCount || 1));
-      const processor = audioCtx.createScriptProcessor(1024, inputChannels, 1);
       const silentGain = audioCtx.createGain();
       silentGain.gain.value = 0;
       const startTimeMs = performance.now();
 
-      processor.onaudioprocess = (ev) => {
-        if (!session.micEnabled || session.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
-        const activeFormat = session.capabilities?.audioInputFormat;
-        if (!session.capabilities?.audioInputAvailable || !activeFormat) return;
-        const chData = [];
-        for (let ch = 0; ch < ev.inputBuffer.numberOfChannels; ch++) {
-          chData.push(ev.inputBuffer.getChannelData(ch));
-        }
-        const elapsedTicks = BigInt(Math.max(0, Math.round((performance.now() - startTimeMs) * 10000)));
-        const packet = encodeConsoleAudioInputPacket(activeFormat, chData, audioCtx.sampleRate, elapsedTicks);
-        if (packet && ws.bufferedAmount < 65536 && ws.readyState === WebSocket.OPEN) {
-          try {
-            if (session.protocol === 2) {
-              if (!session.control?.hasControl) return;
-              const prefixed = new Uint8Array(packet.length + 16);
-              const header = new DataView(prefixed.buffer);
-              header.setBigInt64(0, BigInt(session.control.generation), true);
-              header.setBigInt64(8, BigInt(++session.inputSequence), true);
-              prefixed.set(packet, 16);
-              ws.send(prefixed);
-            } else ws.send(packet);
-          } catch {}
-        }
-      };
+      let workletNode = null;
+      try {
+        workletNode = await attachAudioWorkletCapture(audioCtx, inputChannels, (chData) => {
+          sendMicAudioFrames(session, ws, audioCtx.sampleRate, startTimeMs, chData);
+        });
+      } catch {
+        workletNode = null;
+      }
 
-      source.connect(processor);
-      processor.connect(silentGain);
+      if (workletNode) {
+        source.connect(workletNode);
+        workletNode.connect(silentGain);
+        session._micWorklet = workletNode;
+      } else {
+        const processor = audioCtx.createScriptProcessor(1024, inputChannels, 1);
+        processor.onaudioprocess = (ev) => {
+          const chData = [];
+          for (let ch = 0; ch < ev.inputBuffer.numberOfChannels; ch++) {
+            chData.push(ev.inputBuffer.getChannelData(ch));
+          }
+          sendMicAudioFrames(session, ws, audioCtx.sampleRate, startTimeMs, chData);
+        };
+        source.connect(processor);
+        processor.connect(silentGain);
+        session._micProcessor = processor;
+      }
       silentGain.connect(audioCtx.destination);
       stream.getAudioTracks()[0]?.addEventListener('ended', () => {
         if (session._micStream === stream) {
@@ -378,7 +503,6 @@ export function createConsoleController({
       session._micStream = stream;
       session._micContext = audioCtx;
       session._micSource = source;
-      session._micProcessor = processor;
       session._micGain = silentGain;
       session.micStarting = false;
       render();
@@ -439,12 +563,17 @@ export function createConsoleController({
     }
   }
 
+  function getCurrentDpr() {
+    const raw = typeof window !== 'undefined' ? Number(window.devicePixelRatio) : 1;
+    return Number.isFinite(raw) && raw > 0 ? raw : 1;
+  }
+
   function effectiveSessionScale(session, width) {
     if (!session || session.mode !== 'enhanced') return 100;
     return resolveEnhancedDesktopScale(
       session.desktopScale,
       width,
-      typeof window !== 'undefined' ? window.devicePixelRatio : 1
+      getCurrentDpr()
     );
   }
 
@@ -454,6 +583,96 @@ export function createConsoleController({
       width: Math.max(320, Number.parseInt(wStr, 10) || 1280),
       height: Math.max(240, Number.parseInt(hStr, 10) || 720)
     };
+  }
+
+  function resolveTargetResolution(session) {
+    if (!session || session.mode === 'basic') {
+      return { width: 1024, height: 768 };
+    }
+    if (session.resolution && session.resolution !== 'auto') {
+      return parseResolutionTuple(session.resolution);
+    }
+    const rect = viewport?.getBoundingClientRect?.();
+    const cssW = Number(rect?.width) || Number(viewport?.clientWidth) || 1280;
+    const cssH = Number(rect?.height) || Number(viewport?.clientHeight) || 720;
+    const aspect = session.frameWidth > 0 && session.frameHeight > 0
+      ? { width: session.frameWidth, height: session.frameHeight }
+      : { width: 1280, height: 720 };
+    return computeAutoViewportResolution(cssW, cssH, getCurrentDpr(), aspect);
+  }
+
+  function refreshSessionCursorStyle(session, msg) {
+    if (!session) return;
+    const ws = session.ws;
+    const token = session.connectToken;
+    const cursorToken = (session.cursorToken = (session.cursorToken || 0) + 1);
+    if (!msg?.visible) {
+      session.cursorStyle = session.cursorReceived ? 'none' : 'default';
+      session._cursorAppliedKey = '';
+      if (session.id === consoleState.activeVmId && screenSurface) {
+        screenSurface.style.cursor = session.liveStreamActive ? session.cursorStyle : '';
+      }
+      return;
+    }
+    session.cursorReceived = true;
+    const dpr = getCurrentDpr();
+    const guestScale = session.mode === 'enhanced'
+      ? effectiveSessionScale(session, session.frameWidth || resolveTargetResolution(session).width)
+      : 100;
+    session._cursorAppliedKey = `${dpr}:${guestScale}`;
+    const resolved = resolveRemoteCursorStyle(msg, { devicePixelRatio: dpr, guestScale });
+    if (typeof resolved === 'string') {
+      session.cursorStyle = resolved;
+      if (session.id === consoleState.activeVmId && screenSurface) {
+        screenSurface.style.cursor = session.liveStreamActive ? resolved : '';
+      }
+    } else if (resolved && typeof resolved.then === 'function') {
+      void resolved.then((cssValue) => {
+        if (token !== session.connectToken || session.ws !== ws || cursorToken !== session.cursorToken) return;
+        session.cursorStyle = cssValue || 'default';
+        if (session.id === consoleState.activeVmId && screenSurface) {
+          screenSurface.style.cursor = session.liveStreamActive ? session.cursorStyle : '';
+        }
+      });
+    }
+  }
+
+  function clearAutoGuestResizeTimer(session) {
+    if (session?._autoResizeTimer) {
+      clearTimeout(session._autoResizeTimer);
+      session._autoResizeTimer = null;
+    }
+  }
+
+  function scheduleAutoGuestResize(session) {
+    if (!session || session !== activeSession() || !consoleState.isOpen) return;
+    if (
+      session.mode !== 'enhanced' ||
+      session.resolution !== 'auto' ||
+      !session.liveStreamActive ||
+      session.connState !== 'connected' ||
+      session.capabilities?.supportsResize === false ||
+      session.control?.hasControl === false
+    ) {
+      return;
+    }
+    clearAutoGuestResizeTimer(session);
+    session._autoResizeTimer = setTimeout(() => {
+      session._autoResizeTimer = null;
+      if (!consoleState.isOpen || session !== activeSession() || session.resolution !== 'auto') return;
+      if (!session.liveStreamActive || session.connState !== 'connected') return;
+      const { width, height } = resolveTargetResolution(session);
+      const scale = effectiveSessionScale(session, width);
+      if (
+        width === session.frameWidth &&
+        height === session.frameHeight &&
+        scale === session._lastSentDesktopScale
+      ) {
+        return;
+      }
+      session._lastSentDesktopScale = scale;
+      sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale });
+    }, 180);
   }
 
   async function resolveLiveConnection(session) {
@@ -504,11 +723,13 @@ export function createConsoleController({
   }
 
   function formatResText(resKey) {
-    return String(resKey || '1280x720').replace('x', ' × ');
+    if (!resKey || resKey === 'auto') return '自动';
+    return String(resKey).replace('x', ' × ');
   }
 
   function formatHeaderResText(resKey) {
-    return String(resKey || '1280x720').replace(/\s*x\s*/i, '×');
+    if (!resKey || resKey === 'auto') return '自动';
+    return String(resKey).replace(/\s*x\s*/i, '×');
   }
 
   function escapeHtml(text) {
@@ -548,6 +769,28 @@ export function createConsoleController({
     const ro = new ResizeObserver(() => notifyDragSpacerRect());
     ro.observe(dragSpacer);
   }
+
+  function handleViewportMetricsChange() {
+    const session = activeSession();
+    if (!consoleState.isOpen || !session) return;
+    scheduleAutoGuestResize(session);
+    if (session.liveStreamActive && session.remoteShape && !session.remotePosition) {
+      const dpr = getCurrentDpr();
+      const guestScale = session.mode === 'enhanced'
+        ? effectiveSessionScale(session, session.frameWidth || resolveTargetResolution(session).width)
+        : 100;
+      if (session._cursorAppliedKey !== `${dpr}:${guestScale}`) {
+        refreshSessionCursorStyle(session, session.remoteShape);
+      }
+    }
+    render();
+  }
+
+  if (viewport && typeof ResizeObserver !== 'undefined') {
+    const viewportRo = new ResizeObserver(() => handleViewportMetricsChange());
+    viewportRo.observe(viewport);
+  }
+  window?.addEventListener?.('resize', () => handleViewportMetricsChange());
 
   function startSessionConnecting(session, targetMode) {
     closeSessionSocket(session);
@@ -608,10 +851,11 @@ export function createConsoleController({
           hasDecompressionStream: typeof DecompressionStream !== 'undefined'
         });
         session.activeEncoding = initialEncoding;
-        const { width, height } = parseResolutionTuple(session.resolution);
+        const { width, height } = resolveTargetResolution(session);
         const scale = targetMode === 'enhanced'
-          ? resolveEnhancedDesktopScale(session.desktopScale, width, typeof window !== 'undefined' ? window.devicePixelRatio : 1)
+          ? effectiveSessionScale(session, width)
           : 100;
+        session._lastSentDesktopScale = scale;
         const features = resolveSessionConsoleFeatures(session);
         session.rights = conn.rights;
         session.protocol = conn.protocol === 2 ? 2 : 1;
@@ -651,8 +895,17 @@ export function createConsoleController({
             if (packet.kind === 'h264') {
               session.activeEncoding = 'h264';
               session.h264Hardware = Boolean(packet.isHardware);
-            } else if (packet.encoding !== 'regions' && !(session.activeEncoding === 'h264' && packet.encoding === 'bgra')) {
+            } else if (
+              packet.encoding !== 'regions' &&
+              !(session.activeEncoding === 'h264' && (packet.encoding === 'bgra' || packet.encoding === 'deflate'))
+            ) {
               session.activeEncoding = packet.encoding;
+            }
+            if (sizeChanged && session.remoteShape && !session.remotePosition) {
+              const expectedCursorKey = `${getCurrentDpr()}:${session.mode === 'enhanced' ? effectiveSessionScale(session, session.frameWidth) : 100}`;
+              if (session._cursorAppliedKey !== expectedCursorKey) {
+                refreshSessionCursorStyle(session, session.remoteShape);
+              }
             }
             if (session.connState === 'connecting') {
               session.connState = 'connected';
@@ -714,8 +967,23 @@ export function createConsoleController({
               if (msg.result?.activeMode?.id) displayModes.value = msg.result.activeMode.id;
             } else if (msg.type === 'capabilities') {
               session.capabilities = msg;
-              if (!msg.audioInputAvailable && (session.micEnabled || session.micStarting)) {
-                stopSessionMicrophone(session);
+              const capFeatures = resolveSessionConsoleFeatures(session);
+              if (!msg.audioInputAvailable || !msg.audioInputFormat) {
+                if (session._micStream || session.micStarting) {
+                  stopSessionMicHardware(session);
+                }
+              } else if (
+                session.micEnabled &&
+                !session._micStream &&
+                !session.micStarting &&
+                session.connState === 'connected' &&
+                capFeatures.audioInput &&
+                session.control?.hasControl !== false
+              ) {
+                void startSessionMicrophone(session);
+              }
+              if (msg.supportsResize !== false && session.resolution === 'auto' && session.mode === 'enhanced') {
+                scheduleAutoGuestResize(session);
               }
               if (Array.isArray(msg.supportedEncodings) && session.serverUrl) {
                 serverSupportedEncodingsCache.set(session.serverUrl, msg.supportedEncodings);
@@ -749,30 +1017,7 @@ export function createConsoleController({
               session.remoteShape = msg.visible ? msg : null;
               render();
               if (session.remotePosition) return;
-              const cursorToken = (session.cursorToken = (session.cursorToken || 0) + 1);
-              if (!msg.visible) {
-                session.cursorStyle = session.cursorReceived ? 'none' : 'default';
-                if (session.id === consoleState.activeVmId && screenSurface) {
-                  screenSurface.style.cursor = session.liveStreamActive ? session.cursorStyle : '';
-                }
-              } else {
-                session.cursorReceived = true;
-                const resolved = resolveRemoteCursorStyle(msg);
-                if (typeof resolved === 'string') {
-                  session.cursorStyle = resolved;
-                  if (session.id === consoleState.activeVmId && screenSurface) {
-                    screenSurface.style.cursor = session.liveStreamActive ? resolved : '';
-                  }
-                } else if (resolved && typeof resolved.then === 'function') {
-                  void resolved.then((cssValue) => {
-                    if (token !== session.connectToken || session.ws !== ws || cursorToken !== session.cursorToken) return;
-                    session.cursorStyle = cssValue || 'default';
-                    if (session.id === consoleState.activeVmId && screenSurface) {
-                      screenSurface.style.cursor = session.liveStreamActive ? session.cursorStyle : '';
-                    }
-                  });
-                }
-              }
+              refreshSessionCursorStyle(session, msg);
             } else if (msg.type === 'clipboard') {
               const text = decodeClipboardTextMessage(msg);
               if (text !== null) {
@@ -892,10 +1137,20 @@ export function createConsoleController({
       const pos = session.remotePosition, shape = session.remoteShape;
       remotePointer.hidden = !(session.liveStreamActive && pos?.visible && !pos.composited && pos.coordinateSpace === 'DesktopPixels' && shape?.png && session.frameWidth);
       if (!remotePointer.hidden) {
+        const guestScale = session.mode === 'enhanced' ? effectiveSessionScale(session, session.frameWidth) : 100;
+        const metrics = computeNormalizedCursorMetrics(
+          shape.width,
+          shape.height,
+          shape.hotX,
+          shape.hotY,
+          getCurrentDpr(),
+          guestScale
+        );
         remotePointer.src = 'data:image/png;base64,' + shape.png;
-        remotePointer.style.left = ((pos.x - shape.hotX) * 100 / session.frameWidth) + '%';
-        remotePointer.style.top = ((pos.y - shape.hotY) * 100 / session.frameHeight) + '%';
-        remotePointer.style.width = (shape.width * 100 / session.frameWidth) + '%';
+        remotePointer.style.left = `calc(${(pos.x * 100) / session.frameWidth}% - ${metrics.dipHotX}px)`;
+        remotePointer.style.top = `calc(${(pos.y * 100) / session.frameHeight}% - ${metrics.dipHotY}px)`;
+        remotePointer.style.width = `${metrics.dipWidth}px`;
+        remotePointer.style.height = `${metrics.dipHeight}px`;
       }
     }
     const connected = session.connState === 'connected';
@@ -1009,7 +1264,7 @@ export function createConsoleController({
 
     const features = resolveSessionConsoleFeatures(session);
     const caps = session.capabilities;
-    const audioOutBlocked = !connected || !isEnhanced || !features.audioOutput || (caps && caps.audioOutputAvailable === false);
+    const audioOutBlocked = !connected || !isEnhanced || !features.audioOutput;
     if (audioBtn) {
       audioBtn.disabled = audioOutBlocked;
       audioBtn.classList.toggle('is-checked', !audioOutBlocked && isMuted);
@@ -1017,16 +1272,17 @@ export function createConsoleController({
         ? '仅增强会话支持音频输出'
         : !features.audioOutput
           ? '已在「高级 -> 控制台」关闭声音输出'
-          : (caps && caps.audioOutputAvailable === false)
-            ? '来宾音频输出通道未就绪'
+          : !connected
+            ? '等待连接就绪'
             : isMuted
-              ? '已静音（点击开启音频）'
-              : '音频开启（点击静音）';
+              ? '宿主音频已静音（点击取消静音）'
+              : '宿主音频开启中（点击静音）';
     }
     if (audioIcon) audioIcon.innerHTML = isMuted ? '&#xEB4B;' : '&#xEB43;';
 
-    const micReady = connected && (!control || control.hasControl) && isEnhanced && features.audioInput && Boolean(caps?.audioInputAvailable && caps?.audioInputFormat);
+    const micReady = connected && (!control || control.hasControl) && isEnhanced && features.audioInput;
     const micActive = Boolean(session.micEnabled);
+    const guestMicChannelOpen = Boolean(caps?.audioInputAvailable && caps?.audioInputFormat);
     if (micBtn) {
       micBtn.hidden = !isEnhanced;
       micBtn.disabled = !micReady;
@@ -1036,10 +1292,12 @@ export function createConsoleController({
         : !features.audioInput
           ? '已在「高级 -> 控制台」关闭麦克风输入'
           : !micReady
-            ? '等待连接或来宾音频输入通道就绪'
-            : micActive
-              ? '麦克风输入开启中（点击静音）'
-              : '麦克风已静音（点击开启并发送到虚拟机）';
+            ? '等待连接或控制权就绪'
+            : !micActive
+              ? '宿主麦克风已静音（点击开启并允许虚拟机录音）'
+              : guestMicChannelOpen
+                ? '宿主麦克风开启中，正在向虚拟机传输录音（点击静音）'
+                : '宿主麦克风已开启，等待虚拟机请求录音（点击静音）';
     }
     if (micIcon) micIcon.innerHTML = micActive ? '&#xE720;' : '&#xF781;';
 
@@ -1086,14 +1344,31 @@ export function createConsoleController({
     if (screenSurface) {
       screenSurface.classList.toggle('is-captured', connected && session.inputCaptured);
       screenSurface.style.cursor = showLiveCanvas ? (session.remotePosition ? 'none' : session.cursorStyle || 'default') : '';
+      const dpr = getCurrentDpr();
       if (useViewportZoom) {
         const rw = showLiveCanvas && session.frameWidth ? session.frameWidth : (parseResolutionTuple(isEnhanced ? session.resolution : '1024x768').width);
         const rh = showLiveCanvas && session.frameHeight ? session.frameHeight : (parseResolutionTuple(isEnhanced ? session.resolution : '1024x768').height);
-        const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
         const scaled = computeScaledSurfaceCssDimensions(rw, rh, zoomVal, dpr);
         screenSurface.style.width = `${scaled.width}px`;
         screenSurface.style.height = `${scaled.height}px`;
         crispCanvas = scaled.crisp;
+      } else if (showLiveCanvas && liveCanvas?.width > 0 && liveCanvas?.height > 0 && viewport) {
+        const vpRect = viewport.getBoundingClientRect?.();
+        const exact = computeExactSurfaceCssDimensions(
+          liveCanvas.width,
+          liveCanvas.height,
+          Number(vpRect?.width) || Number(viewport.clientWidth) || 0,
+          Number(vpRect?.height) || Number(viewport.clientHeight) || 0,
+          dpr
+        );
+        if (exact) {
+          screenSurface.style.width = `${exact.width}px`;
+          screenSurface.style.height = `${exact.height}px`;
+          crispCanvas = Boolean(exact.crisp);
+        } else {
+          screenSurface.style.width = '';
+          screenSurface.style.height = '';
+        }
       } else {
         screenSurface.style.width = '';
         screenSurface.style.height = '';
@@ -1221,7 +1496,7 @@ export function createConsoleController({
       connState: 'stopped',
       scaleMode: vmData.scaleMode || 'fit',
       desktopScale: Number(vmData.desktopScale) >= 100 ? Math.min(500, Math.trunc(Number(vmData.desktopScale))) : 0,
-      resolution: vmData.resolution || '1280x720',
+      resolution: vmData.resolution || 'auto',
       muted: Boolean(vmData.muted),
       inputCaptured: false,
       connectTimer: null,
@@ -1241,6 +1516,9 @@ export function createConsoleController({
       cursorStyle: 'default',
       cursorReceived: false,
       cursorToken: 0,
+      _cursorAppliedKey: '',
+      _lastSentDesktopScale: 0,
+      _autoResizeTimer: null,
       micEnabled: false,
       micStarting: false,
       lastGuestClipboardText: ''
@@ -1274,6 +1552,10 @@ export function createConsoleController({
       closeSessionSocket(s);
     });
     sessions.clear();
+    if (micWorkletBlobUrl && typeof URL?.revokeObjectURL === 'function') {
+      try { URL.revokeObjectURL(micWorkletBlobUrl); } catch {}
+      micWorkletBlobUrl = null;
+    }
     if (renderer) {
       renderer.destroy();
       renderer = null;
@@ -1389,12 +1671,15 @@ export function createConsoleController({
       const session = activeSession();
       if (!session || !nextRes) return;
       session.resolution = nextRes;
+      clearAutoGuestResizeTimer(session);
       if (session.liveStreamActive) {
-        const { width, height } = parseResolutionTuple(nextRes);
-        sendSocketJson(session, { type: 'resize', width, height, desktopScale: effectiveSessionScale(session, width) });
+        const { width, height } = resolveTargetResolution(session);
+        const scale = effectiveSessionScale(session, width);
+        session._lastSentDesktopScale = scale;
+        sendSocketJson(session, { type: 'resize', width, height, desktopScale: scale });
       }
       render();
-      showToast(`已切换分辨率为 ${formatResText(nextRes)}`);
+      showToast(nextRes === 'auto' ? '已开启自动分辨率（1:1 HiDPI 跟随窗口）' : `已切换分辨率为 ${formatResText(nextRes)}`);
     });
   });
 
@@ -1410,12 +1695,14 @@ export function createConsoleController({
         if (session.liveStreamActive) {
           const { width, height } = session.frameWidth > 0 && session.frameHeight > 0
             ? { width: session.frameWidth, height: session.frameHeight }
-            : parseResolutionTuple(session.resolution);
+            : resolveTargetResolution(session);
+          const scale = effectiveSessionScale(session, width);
+          session._lastSentDesktopScale = scale;
           sendSocketJson(session, {
             type: 'resize',
             width,
             height,
-            desktopScale: effectiveSessionScale(session, width)
+            desktopScale: scale
           });
         }
         render();
@@ -1683,7 +1970,7 @@ export function createConsoleController({
     if (session.micEnabled || session.micStarting) {
       stopSessionMicrophone(session);
       render();
-      showToast('麦克风已静音');
+      showToast('宿主麦克风已静音');
     } else {
       void startSessionMicrophone(session);
     }

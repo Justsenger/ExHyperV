@@ -21,733 +21,12 @@ const HOST_SYS = {
   memHistory: [54, 56, 58, 57, 59, 58, 59],
   memPct: 59,
   memNote: '物理内存 16 GB',
+  memSpec: 'LPDDR5 8448 MT/s',
   runningVmCount: 2,
   totalVmCount: 3,
   vmAllocatedRamGb: 6.0,
   vmAllocatedVcpu: 12
 };
-
-const POWER_PLANS = [
-  { id: 'balanced', name: '平衡' },
-  { id: 'high', name: '高性能' },
-  { id: 'ultimate', name: '卓越性能' },
-  { id: 'saver', name: '节能' }
-];
-
-const POWER_SUBGROUPS = [
-  {
-    id: '54533251-82be-4824-96c1-47b60b740d00',
-    name: '处理器电源管理',
-    icon: '&#xE950;',
-    settings: [
-      {
-        id: '893dee8e-2bef-41e0-89c6-b55d0929964c',
-        name: '最小处理器状态',
-        desc: '指定处理器的最小性能状态（百分比）。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 1,
-        unit: '%',
-        defaults: { balanced: [5, 5], high: [100, 100], ultimate: [100, 100], saver: [5, 5] }
-      },
-      {
-        id: 'bc5038f7-23e0-4960-96da-33abaf5935ec',
-        name: '最大处理器状态',
-        desc: '指定处理器的最大性能状态（百分比）。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 1,
-        unit: '%',
-        defaults: { balanced: [100, 100], high: [100, 100], ultimate: [100, 100], saver: [100, 70] }
-      },
-      {
-        id: 'be337238-0d82-4146-a960-4f3749d470c7',
-        name: '处理器性能提升模式',
-        desc: '指定在当前操作情况允许选择高于最大频率的频率时，处理器如何选择目标频率（Turbo Boost）。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '已禁用' },
-          { value: 1, label: '已启用' },
-          { value: 2, label: '高性能' },
-          { value: 3, label: '高效率' },
-          { value: 4, label: '高性能高效率' },
-          { value: 5, label: '积极且有保障' },
-          { value: 6, label: '高效、积极且有保障' }
-        ],
-        defaults: { balanced: [2, 2], high: [2, 2], ultimate: [2, 2], saver: [0, 0] }
-      },
-      {
-        id: '0cc5b647-c1df-4637-891a-dec35c318583',
-        name: '处理器性能核心放置最小核心数量',
-        desc: '指定核心放置机制保留处于活动状态的最小逻辑核心比例（%），设为 100% 可减少虚拟机线程唤醒延迟。',
-        hidden: true,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 1,
-        unit: '%',
-        defaults: { balanced: [25, 10], high: [100, 50], ultimate: [100, 100], saver: [5, 5] }
-      },
-      {
-        id: '93b8b6dc-0698-4d1c-9ee4-0644e900c85d',
-        name: '异类线程调度策略',
-        desc: '指定要在大小核异类处理器系统上使用哪种长期运行线程调度策略。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '所有处理器' },
-          { value: 1, label: '高性能处理器' },
-          { value: 2, label: '首选高性能处理器' },
-          { value: 3, label: '高效处理器' },
-          { value: 4, label: '首选高效处理器' },
-          { value: 5, label: '自动' }
-        ],
-        defaults: { balanced: [2, 5], high: [2, 2], ultimate: [1, 1], saver: [4, 4] }
-      },
-      {
-        id: 'bae08b81-2d5e-4688-ad6a-13243356654b',
-        name: '异类短运行线程调度策略',
-        desc: '指定短运行线程在异类处理器架构上的首选调度类别。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '所有处理器' },
-          { value: 1, label: '高性能处理器' },
-          { value: 2, label: '首选高性能处理器' },
-          { value: 3, label: '高效处理器' },
-          { value: 4, label: '首选高效处理器' },
-          { value: 5, label: '自动' }
-        ],
-        defaults: { balanced: [2, 4], high: [2, 2], ultimate: [1, 1], saver: [4, 3] }
-      },
-      {
-        id: '36687f9e-e3a5-4dbf-b1dc-15eb381c6864',
-        name: '第 1 类处理器能源性能首选项策略',
-        desc: '控制硬件 P-state / EPP 的能耗倾向（0 偏向极致性能，100 偏向最高节能）。',
-        hidden: true,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 1,
-        unit: '%',
-        defaults: { balanced: [33, 50], high: [0, 15], ultimate: [0, 0], saver: [70, 85] }
-      },
-      {
-        id: '5d76a2ca-e8c0-402f-a133-2158492d58ad',
-        name: '处理器闲置禁用',
-        desc: '决定处理器是否允许进入低功耗空闲状态（C-state）。禁用空闲可降低延迟但明显增加功耗与发热。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '启用闲置' },
-          { value: 1, label: '禁用闲置' }
-        ],
-        defaults: { balanced: [0, 0], high: [0, 0], ultimate: [0, 0], saver: [0, 0] }
-      },
-      {
-        id: '94d3a615-a899-4ac5-ae2b-e4d8f634367f',
-        name: '系统散热方式',
-        desc: '指定处理器升温时的散热优先顺序（主动先提高风扇转速，被动先降低处理器性能）。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '被动' },
-          { value: 1, label: '主动' }
-        ],
-        defaults: { balanced: [1, 0], high: [1, 1], ultimate: [1, 1], saver: [0, 0] }
-      },
-      {
-        id: '75b0ae3f-bce0-45a7-8c89-c9611c25e100',
-        name: '处理器最大频率',
-        desc: '限制处理器的最大工作频率（MHz），设为 0 表示不限制上限。',
-        hidden: true,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 100,
-        unit: 'MHz',
-        defaults: { balanced: [0, 0], high: [0, 0], ultimate: [0, 0], saver: [0, 2400] }
-      }
-    ]
-  },
-  {
-    id: '501a4d13-42af-4429-9fd1-a8218c268e20',
-    name: 'PCI Express',
-    icon: '&#xE964;',
-    settings: [
-      {
-        id: 'ee12f906-d277-404b-b6da-e5fa1a576df5',
-        name: '链接状态电源管理',
-        desc: '指定链接空闲时用于可用 PCIe 链接的活动状态电源管理 (ASPM) 策略，显卡直通与外置设备建议设为关闭。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '关闭' },
-          { value: 1, label: '中等电源节省量' },
-          { value: 2, label: '最大电源节省量' }
-        ],
-        defaults: { balanced: [1, 2], high: [0, 1], ultimate: [0, 0], saver: [2, 2] }
-      }
-    ]
-  },
-  {
-    id: '0012ee47-9041-4b5d-9b77-535fba8b1442',
-    name: '硬盘',
-    icon: '&#xEDA2;',
-    settings: [
-      {
-        id: '6738e2c4-e8a5-4a42-b16a-e040e769756e',
-        name: '在此时间后关闭硬盘',
-        desc: '指定硬盘在无读写活动多久后进入断电/休眠状态，设为 0 表示从不关闭（单位为秒）。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 30,
-        unit: '秒',
-        defaults: { balanced: [1200, 600], high: [0, 1200], ultimate: [0, 0], saver: [300, 120] }
-      },
-      {
-        id: 'd639518a-e56d-4345-8af2-b9f32fb26109',
-        name: 'Primary NVMe Idle Timeout',
-        desc: '主 NVMe 固态硬盘进入自主功耗转换前的空闲等待时间（毫秒）。',
-        hidden: true,
-        kind: 'range',
-        min: 0,
-        max: 60000,
-        step: 50,
-        unit: 'ms',
-        defaults: { balanced: [200, 100], high: [500, 200], ultimate: [0, 0], saver: [100, 50] }
-      },
-      {
-        id: '0b2d69d7-a2a1-449c-9680-f91c70521c60',
-        name: 'AHCI Link Power Management - HIPM/DIPM',
-        desc: '配置 SATA/AHCI 控制器的主机与设备发起链接电源管理策略。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: 'Active' },
-          { value: 1, label: 'HIPM' },
-          { value: 2, label: 'HIPM+DIPM' },
-          { value: 3, label: 'DIPM' },
-          { value: 4, label: 'Lowest' }
-        ],
-        defaults: { balanced: [1, 2], high: [0, 1], ultimate: [0, 0], saver: [4, 4] }
-      }
-    ]
-  },
-  {
-    id: '238c9fa8-0aad-41ed-83f4-97be242c8f20',
-    name: '睡眠',
-    icon: '&#xE708;',
-    settings: [
-      {
-        id: '29f6c1db-86da-48c5-9fdb-f2b67b1f44da',
-        name: '在此时间后睡眠',
-        desc: '指定计算机在进入睡眠状态前处于非活动状态的时间，设为 0 表示从不睡眠（单位为秒）。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 60,
-        unit: '秒',
-        defaults: { balanced: [0, 1800], high: [0, 0], ultimate: [0, 0], saver: [900, 600] }
-      },
-      {
-        id: '94ac6d29-73ce-41a6-809f-6363ba21b47e',
-        name: '允许混合睡眠',
-        desc: '启用后睡眠时同时把内存写入休眠文件，在 Hyper-V/S0 待机系统上通常不可用。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '关闭' },
-          { value: 1, label: '启用' }
-        ],
-        defaults: { balanced: [0, 0], high: [0, 0], ultimate: [0, 0], saver: [0, 0] }
-      },
-      {
-        id: '9d7815a6-7ee4-497e-8888-515a05f02364',
-        name: '在此时间后休眠',
-        desc: '指定计算机进入休眠状态前的非活动超时时间，设为 0 表示从不休眠（单位为秒）。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 300,
-        unit: '秒',
-        defaults: { balanced: [0, 604800], high: [0, 0], ultimate: [0, 0], saver: [10800, 3600] }
-      },
-      {
-        id: 'bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d',
-        name: '允许使用唤醒定时器',
-        desc: '控制计划任务或其他唤醒定时器能否把系统从睡眠状态唤醒。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '禁用' },
-          { value: 1, label: '启用' },
-          { value: 2, label: '仅限重要的唤醒定时器' }
-        ],
-        defaults: { balanced: [2, 0], high: [1, 0], ultimate: [1, 1], saver: [0, 0] }
-      },
-      {
-        id: '7bc4a2f9-d8fc-4469-b07b-33eb785aaca0',
-        name: '无人参与系统睡眠超时',
-        desc: '自动唤醒后无用户交互时重新进入睡眠状态的超时时间（秒）。',
-        hidden: true,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 30,
-        unit: '秒',
-        defaults: { balanced: [120, 120], high: [120, 120], ultimate: [0, 0], saver: [120, 60] }
-      }
-    ]
-  },
-  {
-    id: '7516b95f-f776-4464-8c53-06167f40cc99',
-    name: '显示',
-    icon: '&#xE7F4;',
-    settings: [
-      {
-        id: '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e',
-        name: '在此时间后关闭显示',
-        desc: '指定关闭显示器前计算机处于非活动状态的时间，设为 0 表示从不关闭（单位为秒）。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 60,
-        unit: '秒',
-        defaults: { balanced: [900, 300], high: [0, 600], ultimate: [0, 0], saver: [300, 120] }
-      },
-      {
-        id: 'aded5e82-b909-4619-9949-f5d71dac0bcb',
-        name: '显示器亮度',
-        desc: '指定内置显示器的默认亮度百分比。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 5,
-        unit: '%',
-        defaults: { balanced: [70, 50], high: [100, 80], ultimate: [100, 100], saver: [50, 35] }
-      },
-      {
-        id: 'f1fbfde2-a960-4165-9f88-50667911ce96',
-        name: '显示器亮度变暗',
-        desc: '在关闭屏幕前短暂变暗时的目标亮度百分比。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 5,
-        unit: '%',
-        defaults: { balanced: [50, 40], high: [50, 40], ultimate: [50, 50], saver: [30, 20] }
-      },
-      {
-        id: 'fbd9aa66-9553-4097-ba44-ed6e9d65eab8',
-        name: '启用自适应亮度',
-        desc: '根据环境光线传感器或内容变化自动调整显示器亮度。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '关闭' },
-          { value: 1, label: '启用' }
-        ],
-        defaults: { balanced: [1, 1], high: [0, 1], ultimate: [0, 0], saver: [1, 1] }
-      },
-      {
-        id: '8ec4b3a5-6868-48c2-be75-4f3044be88a7',
-        name: '控制台锁定显示关闭超时',
-        desc: '锁屏界面下处于无操作状态多长时间后关闭显示器（秒）。',
-        hidden: true,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 15,
-        unit: '秒',
-        defaults: { balanced: [60, 60], high: [60, 60], ultimate: [0, 0], saver: [30, 30] }
-      }
-    ]
-  },
-  {
-    id: '2a737441-1930-4402-8d77-b2bebba308a3',
-    name: 'USB 设置',
-    icon: '&#xECF0;',
-    settings: [
-      {
-        id: '48e6b7a6-50f5-4782-a5d4-53bb8f07e226',
-        name: 'USB 选择性暂停设置',
-        desc: '允许操作系统在单个 USB 设备空闲时将其挂起，外接加密狗或采集卡断连时建议禁用。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '已禁用' },
-          { value: 1, label: '已启用' }
-        ],
-        defaults: { balanced: [1, 1], high: [0, 1], ultimate: [0, 0], saver: [1, 1] }
-      },
-      {
-        id: 'd4e98f31-5ffe-4ce1-be31-1b38b384c009',
-        name: 'USB 3 链接电源管理',
-        desc: '控制 USB 3.x 主机控制器和设备链接何时进入 U1/U2 节能状态。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '关闭' },
-          { value: 1, label: '中等电源节省量' },
-          { value: 2, label: '最大电源节省量' }
-        ],
-        defaults: { balanced: [1, 2], high: [0, 1], ultimate: [0, 0], saver: [2, 2] }
-      }
-    ]
-  },
-  {
-    id: '4f971e89-eebd-4455-a8de-9e59040e7347',
-    name: '电源按钮和盖子',
-    icon: '&#xE7E8;',
-    settings: [
-      {
-        id: 'a7066653-8d6c-40a8-910e-a1f54b84c7e5',
-        name: '「开始」菜单电源按钮',
-        desc: '指定选择 Windows「开始」菜单默认电源命令时的行为。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '睡眠' },
-          { value: 1, label: '休眠' },
-          { value: 2, label: '关机' }
-        ],
-        defaults: { balanced: [0, 0], high: [0, 0], ultimate: [2, 2], saver: [0, 0] }
-      },
-      {
-        id: '5ca83367-6e45-459f-a27b-476b1d01c936',
-        name: '合上盖子操作',
-        desc: '指定移动设备合上屏幕盖子时执行的电源动作。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '不采取任何操作' },
-          { value: 1, label: '睡眠' },
-          { value: 2, label: '休眠' },
-          { value: 3, label: '关机' }
-        ],
-        defaults: { balanced: [1, 1], high: [0, 1], ultimate: [0, 1], saver: [1, 1] }
-      }
-    ]
-  },
-  {
-    id: 'e73a048d-bf27-4f12-9731-8b2076e8891f',
-    name: '电池',
-    icon: '&#xE83F;',
-    settings: [
-      {
-        id: '8183ba9a-e910-48da-8769-14ae6dc1170a',
-        name: '电池电量水平低',
-        desc: '触发低电量操作与提示通知的电池剩余百分比阈值。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 1,
-        unit: '%',
-        defaults: { balanced: [10, 10], high: [10, 10], ultimate: [10, 10], saver: [15, 15] }
-      },
-      {
-        id: 'd8742dcb-3e6a-4b3c-b3fe-374623cdcf06',
-        name: '低电量操作',
-        desc: '电池电量达到低电量水平时执行的操作。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '不采取任何操作' },
-          { value: 1, label: '睡眠' },
-          { value: 2, label: '休眠' },
-          { value: 3, label: '关机' }
-        ],
-        defaults: { balanced: [0, 0], high: [0, 0], ultimate: [0, 0], saver: [0, 0] }
-      },
-      {
-        id: '9a66d8d7-4ff7-4ef9-b5a2-5a326ca2a469',
-        name: '关键电池电量水平',
-        desc: '触发关键级别电池强制保护动作的电量百分比。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 1,
-        unit: '%',
-        defaults: { balanced: [5, 5], high: [5, 5], ultimate: [5, 5], saver: [5, 5] }
-      },
-      {
-        id: '637ea02f-bbcb-4015-8e2c-a1c7b9c0b546',
-        name: '关键级别电池操作',
-        desc: '电量跌至严重不足阈值时防止数据丢失的系统动作。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '不采取任何操作' },
-          { value: 1, label: '睡眠' },
-          { value: 2, label: '休眠' },
-          { value: 3, label: '关机' }
-        ],
-        defaults: { balanced: [2, 2], high: [2, 2], ultimate: [2, 2], saver: [2, 2] }
-      },
-      {
-        id: 'f3c5027d-cd16-4930-aa6b-90db844a8f00',
-        name: '保留电池电量',
-        desc: '在系统触发低电量保护前通知用户保留的电量水平。',
-        hidden: false,
-        kind: 'range',
-        min: 0,
-        max: 100,
-        step: 1,
-        unit: '%',
-        defaults: { balanced: [7, 7], high: [7, 7], ultimate: [7, 7], saver: [7, 7] }
-      }
-    ]
-  },
-  {
-    id: '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1',
-    name: '无线适配器设置',
-    icon: '&#xE701;',
-    settings: [
-      {
-        id: '12bbebe6-58d6-4636-95bb-3217ef867c1a',
-        name: '节能模式',
-        desc: '调整无线网卡 (Wi-Fi) 射频与信标侦听的功耗等级。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '最高性能' },
-          { value: 1, label: '低节能' },
-          { value: 2, label: '中等节能' },
-          { value: 3, label: '最高节能' }
-        ],
-        defaults: { balanced: [0, 2], high: [0, 0], ultimate: [0, 0], saver: [2, 3] }
-      }
-    ]
-  },
-  {
-    id: '9596fb26-9850-41fd-ac3e-f7c3c00afd4b',
-    name: '多媒体设置',
-    icon: '&#xE714;',
-    settings: [
-      {
-        id: '03680956-93bc-4294-bba6-4e0f09bb717f',
-        name: '共享媒体时',
-        desc: '正在通过网络向局域网其他设备共享媒体文件时是否允许计算机睡眠。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '允许计算机睡眠' },
-          { value: 1, label: '阻止计算机在一段时间不活动后进入睡眠状态' },
-          { value: 2, label: '允许计算机进入离开模式' }
-        ],
-        defaults: { balanced: [1, 0], high: [1, 1], ultimate: [1, 1], saver: [0, 0] }
-      },
-      {
-        id: '34c7b99f-9a6d-4b3c-8dc7-b6693b78cef4',
-        name: '播放视频时',
-        desc: '播放视频内容时偏好画质后处理还是降低功耗。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '优化视频质量' },
-          { value: 1, label: '平衡' },
-          { value: 2, label: '优化节能' }
-        ],
-        defaults: { balanced: [0, 1], high: [0, 0], ultimate: [0, 0], saver: [2, 2] }
-      }
-    ]
-  },
-  {
-    id: '0d7dbae2-4294-402a-ba8e-26777e8488cd',
-    name: '桌面背景设置',
-    icon: '&#xE771;',
-    settings: [
-      {
-        id: '309dce9b-bef4-4119-9921-a851fb12f0f4',
-        name: '幻灯片放映',
-        desc: '控制桌面壁纸幻灯片放映在当前供电模式下是否继续切换。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '可用' },
-          { value: 1, label: '已暂停' }
-        ],
-        defaults: { balanced: [0, 1], high: [0, 0], ultimate: [0, 0], saver: [1, 1] }
-      }
-    ]
-  },
-  {
-    id: '02f815b5-a5cf-4c84-bf20-649d1f75d3d8',
-    name: 'Internet Explorer',
-    icon: '&#xE774;',
-    settings: [
-      {
-        id: '4c793e7d-a264-42e1-87d3-7a0d2f523ccd',
-        name: 'JavaScript 计时器频率',
-        desc: '传统浏览器计时器分辨率设置，节能优先会降低后台计时精度。',
-        hidden: false,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '最大电源节省量' },
-          { value: 1, label: '最高性能' }
-        ],
-        defaults: { balanced: [1, 0], high: [1, 1], ultimate: [1, 1], saver: [0, 0] }
-      }
-    ]
-  },
-  {
-    id: '5fb4938d-1ee8-4b0f-9a3c-5036b0ab995c',
-    name: '图形设置',
-    icon: '&#xE7F4;',
-    settings: [
-      {
-        id: 'dd848b2a-8a5d-4451-9ae2-39cd41658f6c',
-        name: 'GPU 首选项策略',
-        desc: '多显卡环境中混合图形驱动默认偏好的性能策略。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '节能' },
-          { value: 1, label: '正常' },
-          { value: 2, label: '高性能' }
-        ],
-        defaults: { balanced: [1, 0], high: [2, 1], ultimate: [2, 2], saver: [0, 0] }
-      }
-    ]
-  },
-  {
-    id: 'fea3413e-7e05-4911-9a71-700331f1c294',
-    name: '常规系统电源',
-    icon: '&#xE713;',
-    settings: [
-      {
-        id: '0e796bdb-100d-47d6-a2d5-f7d2daa51f51',
-        name: '唤醒时需要密码',
-        desc: '计算机从睡眠或待机恢复时是否要求重新输入登录密码。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '否' },
-          { value: 1, label: '是' }
-        ],
-        defaults: { balanced: [1, 1], high: [1, 1], ultimate: [1, 1], saver: [1, 1] }
-      },
-      {
-        id: 'f15576e8-98b7-4186-b944-eafa664402d9',
-        name: '待机状态下的网络连接性',
-        desc: '控制 S0 现代待机期间是否允许保持后台网络连接。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '禁用' },
-          { value: 1, label: '启用' },
-          { value: 2, label: '由 Windows 管理' }
-        ],
-        defaults: { balanced: [1, 1], high: [1, 1], ultimate: [1, 1], saver: [0, 0] }
-      }
-    ]
-  },
-  {
-    id: 'de830923-a562-41af-a086-e3a2c6bad2da',
-    name: '节能模式设置',
-    icon: '&#xEC0A;',
-    settings: [
-      {
-        id: '5c5bb349-ad29-4ee2-9d0b-2b25270f7a81',
-        name: '节能模式策略',
-        desc: '开启节电模式时采取适度节能或激进节能限制策略。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '常规节能' },
-          { value: 1, label: '激进节能' }
-        ],
-        defaults: { balanced: [0, 0], high: [0, 0], ultimate: [0, 0], saver: [1, 1] }
-      }
-    ]
-  },
-  {
-    id: '2e601130-5351-4d9d-8e04-252966bad054',
-    name: '空闲复原',
-    icon: '&#xE708;',
-    settings: [
-      {
-        id: 'd502f7ee-1dc7-4efd-a55d-f04b6f5c0545',
-        name: '已启用/禁用深度睡眠',
-        desc: '控制平台处理器包与总线空闲复原策略（深度睡眠开关）。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '已禁用' },
-          { value: 1, label: '已启用' }
-        ],
-        defaults: { balanced: [1, 1], high: [0, 1], ultimate: [0, 0], saver: [1, 1] }
-      },
-      {
-        id: 'c36f0eb4-2988-4a70-8eee-0884fc2c2433',
-        name: 'IO 合并超时时间',
-        desc: '磁盘定时器合并唤醒窗口的延迟上限（毫秒）。',
-        hidden: true,
-        kind: 'range',
-        min: 0,
-        max: 4294967295,
-        step: 50,
-        unit: '毫秒',
-        defaults: { balanced: [50, 50], high: [0, 50], ultimate: [0, 0], saver: [100, 100] }
-      }
-    ]
-  },
-  {
-    id: '48672f38-7a9a-4bb2-8bf8-3d85be19de4e',
-    name: '中断路由控制设置',
-    icon: '&#xE964;',
-    settings: [
-      {
-        id: '2bfc24f9-5ea2-4801-8213-3dbae01aa39d',
-        name: '中断路由控制模式',
-        desc: '控制硬件中断是否集中到特定活动处理器核心以减少唤醒抖动。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '默认' },
-          { value: 1, label: '任何未休止处理器' },
-          { value: 2, label: '锁定时处理器 0' },
-          { value: 6, label: '由电源引擎自动均衡' }
-        ],
-        defaults: { balanced: [0, 0], high: [0, 0], ultimate: [0, 0], saver: [1, 1] }
-      }
-    ]
-  },
-  {
-    id: '8619b916-e004-4dd8-9b66-dae86f806698',
-    name: '状态感知电源操作',
-    icon: '&#xE823;',
-    settings: [
-      {
-        id: '82011705-fb95-4d46-8d35-4042b1d20def',
-        name: '用户状态预测模式',
-        desc: '在支持现代待机或存在传感器的设备上配置用户离开状态预测。',
-        hidden: true,
-        kind: 'choice',
-        options: [
-          { value: 0, label: '关闭' },
-          { value: 1, label: '打开' }
-        ],
-        defaults: { balanced: [1, 1], high: [0, 0], ultimate: [0, 0], saver: [1, 1] }
-      }
-    ]
-  }
-];
 
 const SCHEDULER_OPTIONS = [
   { value: 'Classic', label: '经典', fullLabel: '经典调度器' },
@@ -761,18 +40,35 @@ function getSchedulerLabel(value, full = false) {
   return full ? opt.fullLabel : opt.label;
 }
 
-const PATH_PRESETS = {
-  vm: [
-    'C:\\ProgramData\\Microsoft\\Windows\\Hyper-V',
-    'D:\\Hyper-V\\Virtual Machines',
-    'E:\\VMs'
-  ],
-  vhd: [
-    'C:\\Users\\Public\\Documents\\Hyper-V\\Virtual Hard Disks',
-    'D:\\Hyper-V\\Virtual Hard Disks',
-    'E:\\VHDs'
-  ]
-};
+const UNIFIED_VM_PATH_STORAGE_KEY = 'exhyperv.unifiedVmPath';
+const UNIFIED_VM_PATH_PRESETS = [
+  'C:\\Hyper-V',
+  'D:\\Hyper-V',
+  'E:\\Hyper-V'
+];
+
+function readPersistedUnifiedVmPath() {
+  try {
+    const val = typeof localStorage !== 'undefined' ? localStorage.getItem(UNIFIED_VM_PATH_STORAGE_KEY) : '';
+    return val ? val.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function writePersistedUnifiedVmPath(path) {
+  try {
+    if (typeof localStorage !== 'undefined' && path) {
+      localStorage.setItem(UNIFIED_VM_PATH_STORAGE_KEY, path);
+    }
+  } catch {
+    // Ignore storage errors inside restricted sandboxes.
+  }
+}
+
+function resolveInitialUnifiedVmPath() {
+  return readPersistedUnifiedVmPath() || UNIFIED_VM_PATH_PRESETS[0];
+}
 
 const INITIAL_NICS = [
   {
@@ -784,13 +80,34 @@ const INITIAL_NICS = [
     description: 'Intel(R) Ethernet Controller I226-V',
     linkUp: true,
     speed: '2.5 Gbps',
-    ipv4: '192.168.1.100',
+    ipv4: '',
     mac: 'A8-A1-59-7B-2C-10',
+    metric: 25,
+    hasDefaultRoute: true,
     boundSwitch: 'External vSwitch (Bridge)',
-    sendRate: '1.2 Mbps',
-    recvRate: '4.8 Mbps',
-    sendPts: [12, 18, 15, 26, 20, 24, 18],
-    recvPts: [22, 34, 28, 46, 38, 42, 36]
+    sendRate: '2.0 Mbps',
+    recvRate: '8.4 Mbps',
+    sendPts: [14, 22, 18, 28, 22, 26, 20],
+    recvPts: [26, 40, 34, 52, 42, 48, 40]
+  },
+  {
+    id: 'nic-eth-2',
+    name: '以太网 2',
+    media: 'wired',
+    canBridge: true,
+    mediaNote: '万兆有线网口，支持外部直通桥接',
+    description: 'Intel(R) X550 10GbE Dual Port',
+    linkUp: true,
+    speed: '10 Gbps',
+    ipv4: '',
+    mac: 'A8-A1-59-7B-2C-11',
+    metric: 30,
+    hasDefaultRoute: false,
+    boundSwitch: 'External Dedicated (Bridge)',
+    sendRate: '4.4 Mbps',
+    recvRate: '17.8 Mbps',
+    sendPts: [14, 22, 18, 30, 24, 28, 22],
+    recvPts: [28, 42, 34, 56, 46, 52, 44]
   },
   {
     id: 'nic-wifi',
@@ -803,6 +120,8 @@ const INITIAL_NICS = [
     speed: '1.2 Gbps',
     ipv4: '192.168.1.108',
     mac: '4C-D5-77-9A-12-E4',
+    metric: 35,
+    hasDefaultRoute: true,
     boundSwitch: '空闲（可桥接 / NAT）',
     sendRate: '180 Kbps',
     recvRate: '640 Kbps',
@@ -814,12 +133,14 @@ const INITIAL_NICS = [
     name: '手机网络',
     media: 'cellular',
     canBridge: false,
-    mediaNote: '蜂窝 SIM (MBIM)，不可桥接（仅 NAT），按流量计费',
-    description: 'Qualcomm Snapdragon X65 5G Modem',
+    mediaNote: '蜂窝移动网络 (MBIM)，不可桥接（仅 NAT），按流量计费',
+    description: 'Qualcomm Snapdragon Cellular Modem',
     linkUp: true,
-    speed: '5G NR (420 Mbps)',
+    speed: '420 Mbps',
     ipv4: '10.168.42.19',
     mac: '---（Raw IP 无二层 MAC）',
+    metric: 280,
+    hasDefaultRoute: true,
     boundSwitch: 'Default Switch 自动路由备选',
     sendRate: '24 Kbps',
     recvRate: '96 Kbps',
@@ -831,17 +152,19 @@ const INITIAL_NICS = [
     name: 'Clash TUN',
     media: 'tunnel',
     canBridge: false,
-    mediaNote: '三层 Wintun 隧道，不可桥接，可承载宿主路由',
+    mediaNote: '虚拟隧道，不可桥接，可承载宿主路由',
     description: 'Meta / Wintun Userspace Tunnel',
     linkUp: true,
     speed: '虚拟隧道',
     ipv4: '198.18.0.1',
-    mac: '---（三层隧道）',
-    boundSwitch: '宿主路由 / ICS 代理出口',
-    sendRate: '420 Kbps',
-    recvRate: '2.4 Mbps',
-    sendPts: [8, 12, 10, 16, 14, 15, 11],
-    recvPts: [18, 26, 22, 38, 30, 34, 28]
+    mac: '---（无物理 MAC）',
+    metric: 5,
+    hasDefaultRoute: true,
+    boundSwitch: '宿主路由 / NAT 代理出口',
+    sendRate: '1.4 Mbps',
+    recvRate: '6.2 Mbps',
+    sendPts: [10, 16, 13, 21, 17, 19, 15],
+    recvPts: [24, 38, 30, 48, 40, 44, 36]
   }
 ];
 
@@ -849,43 +172,155 @@ const INITIAL_SWITCHES = [
   {
     id: 'sw-ext',
     name: 'External vSwitch',
+    provider: 'WMI',
+    switchKind: 'External',
     mode: 'Bridge',
+    natEngine: 'None',
+    subnetPrefix: null,
     allowManagementOs: true,
     upstream: 'Intel(R) Ethernet Controller I226-V',
-    ipv4: '192.168.1.100',
-    sendRate: '184 Kbps',
-    recvRate: '428 Kbps',
+    hostIpv4: '192.168.1.100',
+    hostMetric: 25,
+    hostHasDefaultRoute: true,
+    hostSendRate: '184 Kbps',
+    hostRecvRate: '428 Kbps',
+    sendRate: '2.0 Mbps',
+    recvRate: '8.4 Mbps',
     sendPts: [18, 34, 24, 58, 30, 42, 36],
     recvPts: [36, 78, 44, 88, 52, 74, 62],
-    endpoints: ['ubuntu-dev'],
+    endpoints: ['ubuntu-dev', 'win11-arm64'],
     expanded: true
+  },
+  {
+    id: 'sw-ext-vm',
+    name: 'External Dedicated',
+    provider: 'WMI',
+    switchKind: 'External',
+    mode: 'Bridge',
+    natEngine: 'None',
+    subnetPrefix: null,
+    allowManagementOs: false,
+    upstream: 'Intel(R) X550 10GbE Dual Port',
+    hostIpv4: '',
+    sendRate: '4.4 Mbps',
+    recvRate: '17.8 Mbps',
+    sendPts: [16, 24, 20, 34, 28, 30, 26],
+    recvPts: [32, 48, 40, 64, 52, 58, 48],
+    endpoints: ['win11-arm64'],
+    expanded: false
   },
   {
     id: 'sw-default',
     name: 'Default Switch',
+    provider: 'HCN',
+    hcnType: 'ICS',
+    hcnFeatures: 'DHCP / DNS 代理',
+    switchKind: 'Internal',
     mode: 'NAT',
+    natEngine: 'HcnManaged',
+    subnetPrefix: '172.30.240.0/20',
     allowManagementOs: true,
-    upstream: '宿主当前活跃网络 (NAT)',
-    ipv4: '172.30.240.1',
-    sendRate: '0.4 Mbps',
+    upstream: '宿主 HCN 动态共享出口',
+    hostIpv4: '172.30.240.1',
+    sendRate: '400 Kbps',
     recvRate: '1.6 Mbps',
     sendPts: [6, 9, 8, 14, 11, 12, 10],
     recvPts: [12, 18, 15, 24, 20, 22, 18],
-    endpoints: ['test', 'win11-arm64', 'ubuntu-dev'],
+    endpoints: ['ubuntu-dev', 'win11-arm64'],
+    expanded: false
+  },
+  {
+    id: 'sw-wsl',
+    name: 'WSL (Hyper-V firewall)',
+    provider: 'HCN',
+    hcnType: 'ICS',
+    hcnFeatures: 'DHCP / DNS 代理 / Hyper-V 防火墙',
+    switchKind: 'Internal',
+    mode: 'NAT',
+    natEngine: 'HcnManaged',
+    subnetPrefix: '172.24.160.0/20',
+    allowManagementOs: true,
+    upstream: 'WSL2 托管动态共享出口',
+    hostIpv4: '172.24.160.1',
+    sendRate: '120 Kbps',
+    recvRate: '540 Kbps',
+    sendPts: [4, 7, 5, 9, 6, 8, 6],
+    recvPts: [9, 14, 11, 18, 13, 16, 12],
+    endpoints: [],
+    expanded: false
+  },
+  {
+    id: 'sw-winnat',
+    name: 'Dev WinNat',
+    provider: 'WMI',
+    switchKind: 'Internal',
+    mode: 'NAT',
+    natEngine: 'WinNat',
+    subnetPrefix: '192.168.50.0/24',
+    allowManagementOs: true,
+    upstream: '宿主 WinNat 规则转发',
+    hostIpv4: '192.168.50.1',
+    sendRate: '280 Kbps',
+    recvRate: '1.1 Mbps',
+    sendPts: [8, 12, 10, 16, 13, 15, 12],
+    recvPts: [16, 24, 19, 30, 25, 28, 22],
+    endpoints: ['test'],
+    expanded: false
+  },
+  {
+    id: 'sw-ics',
+    name: 'ICS Shared Net',
+    provider: 'WMI',
+    switchKind: 'Internal',
+    mode: 'NAT',
+    natEngine: 'IcsShared',
+    subnetPrefix: '192.168.137.0/24',
+    allowManagementOs: true,
+    upstream: '宿主 ICS 共享出口转发',
+    hostIpv4: '192.168.137.1',
+    sendRate: '420 Kbps',
+    recvRate: '2.1 Mbps',
+    sendPts: [6, 10, 8, 15, 12, 13, 10],
+    recvPts: [14, 22, 18, 28, 22, 24, 20],
+    endpoints: ['test'],
+    expanded: false
+  },
+  {
+    id: 'sw-internal',
+    name: 'Host-Only Lab',
+    provider: 'WMI',
+    switchKind: 'Internal',
+    mode: 'Isolated',
+    natEngine: 'None',
+    subnetPrefix: null,
+    allowManagementOs: true,
+    upstream: '宿主与虚拟机二层互通',
+    hostIpv4: '10.20.0.1',
+    hostSendRate: '2.1 Mbps',
+    hostRecvRate: '1.8 Mbps',
+    sendRate: '3.9 Mbps',
+    recvRate: '3.9 Mbps',
+    sendPts: [12, 18, 15, 24, 20, 22, 18],
+    recvPts: [12, 18, 15, 24, 20, 22, 18],
+    endpoints: ['test'],
     expanded: false
   },
   {
     id: 'sw-iso',
     name: 'Lab Isolated',
+    provider: 'WMI',
+    switchKind: 'Private',
     mode: 'Isolated',
+    natEngine: 'None',
+    subnetPrefix: null,
     allowManagementOs: false,
-    upstream: '无上游出口',
-    ipv4: '---',
-    sendRate: '12.4 Mbps',
-    recvRate: '12.8 Mbps',
+    upstream: '仅虚拟机之间二层互通',
+    hostIpv4: '',
+    sendRate: '12.6 Mbps',
+    recvRate: '12.6 Mbps',
     sendPts: [18, 28, 22, 36, 30, 34, 29],
-    recvPts: [20, 30, 24, 38, 32, 36, 31],
-    endpoints: ['ubuntu-dev', 'win11-arm64'],
+    recvPts: [18, 28, 22, 36, 30, 34, 29],
+    endpoints: ['test', 'win11-arm64'],
     expanded: false
   }
 ];
@@ -920,7 +355,7 @@ const INITIAL_DISKS = [
     offline: false,
     readOnly: false,
     canPassthrough: false,
-    pct: 2,
+    pct: 4,
     readRate: '18.4 MB/s',
     writeRate: '6.2 MB/s',
     readPts: [8, 14, 12, 22, 16, 18],
@@ -928,10 +363,26 @@ const INITIAL_DISKS = [
   },
   {
     number: 1,
+    name: 'WDC WD_BLACK SN850X 2TB',
+    sizeText: '1,863.0 GB',
+    serial: 'WD-WCC6Y4K8921A',
+    path: '\\\\.\\PhysicalDrive1',
+    status: '虚拟磁盘数据盘',
+    offline: false,
+    readOnly: false,
+    canPassthrough: false,
+    pct: 14,
+    readRate: '46.8 MB/s',
+    writeRate: '22.4 MB/s',
+    readPts: [22, 34, 29, 44, 38, 47],
+    writePts: [10, 16, 14, 21, 19, 22]
+  },
+  {
+    number: 2,
     name: 'Samsung SSD 990 PRO 2TB',
     sizeText: '1863.02 GB',
     serial: 'S73WNJ0W412089',
-    path: '\\\\.\\PhysicalDrive1',
+    path: '\\\\.\\PhysicalDrive2',
     status: '脱机，可直通',
     offline: true,
     readOnly: false,
@@ -1013,9 +464,8 @@ const INITIAL_VM_GROUPS = [
 
 const HOST_TABS_BASE = [
   { key: 'overview', label: '总览', icon: '&#xE80F;' },
-  { key: 'state', label: '性能', icon: '&#xE9D9;' },
-  { key: 'policy', label: '设置', icon: '&#xE713;' },
-  { key: 'switches', label: '交换机', icon: '&#xE774;' }
+  { key: 'switches', label: '交换机', icon: '&#xE774;' },
+  { key: 'policy', label: '设置', icon: '&#xE713;' }
 ];
 
 const CARD_STYLE_CANDIDATES = ['vm-3row', 'compact-2row', 'kpi-matrix', 'merged-tabs', 'slim-bar'];
@@ -1032,7 +482,10 @@ const CPU_DETAIL_STYLES = [
   'art-blocks'
 ];
 const HIGHLIGHT_STYLES = ['fluent-tint', 'pill-accent', 'elevated-card', 'focus-ring', 'top-accent'];
-const TOPOLOGY_CARD_STYLES = ['baseline-polished', 'legacy'];
+const TOPOLOGY_CARD_STYLES = ['fluent-unified', 'fluent-legend', 'baseline-polished', 'legacy'];
+const TOPOLOGY_EDGE_MODES = ['consumer-color', 'switch-mode'];
+const TOPOLOGY_CHROME_MODES = ['borderless-cols', 'subtle-frame', 'legacy-glow'];
+const TOPOLOGY_LAYOUT_MODES = ['host-center'];
 const MOCK_EXTRA_GPUS = [
   {
     id: 'gpu-1',
@@ -1174,10 +627,71 @@ const MOCK_EXTRA_GPUS = [
   }
 ];
 
-const HOST_LED_HOST_COLOR = 'var(--VmAccentBrush, #4CC2FF)';
-const HOST_LED_GUEST_COLOR = '#60CDFF';
+const HOST_COLOR_SCHEMES = {
+  'fluent-distinct': {
+    dark: {
+      host: '#4CC2FF',
+      guest: '#7E90A8',
+      vms: ['#6CCB5F', '#F2B649', '#A88BF8', '#2DD4BF', '#EC7992', '#A3D64A', '#F09260', '#D686DC', '#D8CB4E', '#67DF96', '#C69BFF', '#F4A2B8']
+    },
+    light: {
+      host: '#0067C0',
+      guest: '#64748B',
+      vms: ['#1E8E3E', '#C57B00', '#744CE0', '#0F8C7E', '#C83E5D', '#5C8D14', '#C75822', '#A240AD', '#9B870C', '#18864B', '#6A44C4', '#B5446E']
+    }
+  },
+  'cool-warm-bipolar': {
+    dark: {
+      host: '#4CC2FF',
+      guest: '#7E90A8',
+      vms: ['#F2B649', '#F08C55', '#E86F88', '#A7CC4E', '#DFCA52', '#D97B9A', '#F5A66B', '#B8BF4D', '#E8836B', '#C9B449', '#ED99A8', '#98C454']
+    },
+    light: {
+      host: '#0067C0',
+      guest: '#64748B',
+      vms: ['#C47700', '#C7581C', '#BE3B58', '#688A16', '#9C860A', '#A83F66', '#B86228', '#787E14', '#C04F35', '#8C7A0E', '#B3536B', '#5A821C']
+    }
+  },
+  'teal-mint-order': {
+    dark: {
+      host: '#4CC2FF',
+      guest: '#7E90A8',
+      vms: ['#5BD178', '#2EC9A7', '#A488F2', '#95D150', '#D482D8', '#E5B24C', '#4EC0C7', '#B69EFF', '#7AD868', '#52C48F', '#8FA2F6', '#CFA2E8']
+    },
+    light: {
+      host: '#0067C0',
+      guest: '#64748B',
+      vms: ['#188A40', '#0C8772', '#6F4BD6', '#568818', '#9A3AA3', '#B87600', '#167A85', '#5D3FC2', '#2E8022', '#127D54', '#5064C8', '#894FA8']
+    }
+  },
+  'spectrum-step': {
+    dark: {
+      host: '#4CC2FF',
+      guest: '#7E90A8',
+      vms: ['#5ECD69', '#A8D44B', '#F0C04A', '#F38D59', '#EC6D8A', '#C97CE6', '#8E88F4', '#37CEAE', '#7CD15A', '#E8A54C', '#E476AF', '#4DBAC6']
+    },
+    light: {
+      host: '#0067C0',
+      guest: '#64748B',
+      vms: ['#1E8E3E', '#5D8D14', '#BA8400', '#C8561B', '#C33A5A', '#983BB8', '#5E4FD4', '#0E8872', '#3A8724', '#BA6D14', '#AF3B7D', '#127885']
+    }
+  },
+  'legacy-winui': {
+    dark: {
+      host: '#287BB1',
+      guest: '#60CDFF',
+      vms: ['#6CCB5F', '#4AA86C', '#348E7B', '#3D7A8A', '#4B6B7F', '#566475', '#5C616B', '#4B5563', '#4B5563', '#4B5563', '#4B5563', '#4B5563']
+    },
+    light: {
+      host: '#0067C0',
+      guest: '#4DA9DA',
+      vms: ['#6CCB5F', '#4AA86C', '#348E7B', '#3D7A8A', '#4B6B7F', '#566475', '#5C616B', '#4B5563', '#4B5563', '#4B5563', '#4B5563', '#4B5563']
+    }
+  }
+};
+const HOST_COLOR_SCHEME_KEYS = Object.keys(HOST_COLOR_SCHEMES);
+const HOST_COLOR_ORDER_MODES = ['host-first-desc', 'host-first-slot', 'vm-desc-host-right', 'host-first-dynamic'];
 const HOST_LED_OTHER_COLOR = '#4B5563';
-const HOST_LED_VM_PALETTE = ['#6CCB5F', '#4AA86C', '#348E7B', '#3D7A8A', '#4B6B7F', '#566475', '#5C616B'];
 const HOST_LED_MOCK_NAMES = [
   'test',
   'win11-arm64',
@@ -1190,84 +704,207 @@ const HOST_LED_MOCK_NAMES = [
   'win10-ltsc-compat-test',
   'freebsd-router-gw',
   'alpine-edge-proxy',
-  'arch-dev-workstation'
+  'arch-dev-workstation',
+  'rocky9-k8s-worker-01',
+  'fedora-wayland-test',
+  'suse-sap-sandbox',
+  'nix-flake-builder',
+  'winserver-2025-ad',
+  'kali-sec-audit',
+  'oracle-db-standby',
+  'centos-stream-mirror',
+  'void-musl-chroot',
+  'gentoo-stage4-ci',
+  'talos-controlplane',
+  'openwrt-mesh-lab'
 ];
+
+function getHostUiThemeMode() {
+  const win = typeof document !== 'undefined' ? document.getElementById('winuiWindow') : null;
+  return win?.getAttribute?.('data-theme') === 'light' ? 'light' : 'dark';
+}
+
+function getHostColorSchemeKey() {
+  return HOST_COLOR_SCHEMES[hostState.colorScheme] ? hostState.colorScheme : 'fluent-distinct';
+}
+
+function getHostColorOrderMode() {
+  return HOST_COLOR_ORDER_MODES.includes(hostState.colorOrder) ? hostState.colorOrder : 'host-first-desc';
+}
+
+function getHostActivePalette() {
+  const scheme = HOST_COLOR_SCHEMES[getHostColorSchemeKey()];
+  const mode = getHostUiThemeMode();
+  return scheme[mode] || scheme.dark;
+}
+
+function getHostColor() {
+  return getHostActivePalette().host;
+}
+
+function getHostGuestColor() {
+  return getHostActivePalette().guest;
+}
+
+function getHostVmPaletteColor(idx) {
+  const pal = getHostActivePalette().vms;
+  const n = pal.length;
+  return pal[(((Number(idx) || 0) % n) + n) % n];
+}
+
+function arrangeHostConsumers({ hostItem = null, vmItems = [], tailItems = [], valueKey = 'gb', slotKey = 'slotIdx', colorOrder = getHostColorOrderMode() }) {
+  const rawVms = (vmItems || []).map((v, idx) => ({ ...v, [slotKey]: Number.isFinite(v[slotKey]) ? v[slotKey] : idx }));
+  const numOf = (it) => Number(it?.[valueKey] || 0);
+  let orderedVms;
+  if (colorOrder === 'host-first-slot') {
+    orderedVms = [...rawVms].sort((a, b) => a[slotKey] - b[slotKey]);
+  } else {
+    orderedVms = [...rawVms].sort((a, b) => (numOf(b) - numOf(a)) || (a[slotKey] - b[slotKey]));
+    if (colorOrder === 'host-first-dynamic') {
+      orderedVms = orderedVms.map((v, rank) => ({ ...v, color: getHostVmPaletteColor(rank) }));
+    }
+  }
+  if (colorOrder === 'vm-desc-host-right') {
+    return [...orderedVms, ...(hostItem ? [hostItem] : []), ...tailItems];
+  }
+  return [...(hostItem ? [hostItem] : []), ...orderedVms, ...tailItems];
+}
+
+function getMockVmName(idx) {
+  const i = Number(idx) || 0;
+  return HOST_LED_MOCK_NAMES[i] || `vm-node-${String(i + 1).padStart(2, '0')}`;
+}
+
 const HOST_VM_CPU_ALLOCATIONS = [
   { name: 'test', running: true, vcpu: 8, pct: 18, weight: 100, limit: 100, reserve: 0, affinity: '绑定 0-7', allowedLps: [0, 1, 2, 3, 4, 5, 6, 7], color: '#FFB900', cpuGroup: '宿主逻辑核心组' },
   { name: 'win11-arm64', running: true, vcpu: 4, pct: 11, weight: 100, limit: 100, reserve: 10, affinity: '自动调度', allowedLps: null, color: '#6CCB5F', cpuGroup: '宿主逻辑核心组' },
   { name: 'ubuntu-dev', running: false, vcpu: 4, pct: 0, weight: 100, limit: 80, reserve: 0, affinity: '自动调度', allowedLps: null, color: '#C299FF', cpuGroup: '未分组' }
 ];
 
-function getRunningLedVms(hostThreads) {
-  const count = hostState.mockVmCount;
-  if (!count) return HOST_VM_CPU_ALLOCATIONS.filter((v) => v.running);
+function getRunningLedVms(hostThreads, numaCount = 1) {
+  const count = Math.max(1, Number(hostState.mockVmCount) || 2);
+  const perNode = Math.max(1, Math.ceil(hostThreads / Math.max(1, numaCount)));
   return Array.from({ length: count }, (_, i) => {
-    const name = HOST_LED_MOCK_NAMES[i] || `vm-node-${i + 1}`;
+    const name = getMockVmName(i);
     const vcpu = Math.min(hostThreads, i % 3 === 0 ? 8 : 4);
-    const hasSubset = i % 2 === 0 && hostThreads >= 8;
-    const allowedLps = hasSubset
-      ? Array.from({ length: Math.max(2, Math.floor(hostThreads * 0.65)) }, (_, k) => (k + i) % hostThreads)
-      : null;
+    let allowedLps = null;
+    if (numaCount >= 2 && i === 0) {
+      allowedLps = Array.from({ length: perNode }, (_, k) => k);
+    } else if (count <= 4) {
+      if (i % 2 === 0 && hostThreads >= 8) {
+        allowedLps = Array.from({ length: Math.max(2, Math.floor(hostThreads * 0.65)) }, (_, k) => (k + i) % hostThreads);
+      }
+    } else {
+      const nodeBase = numaCount >= 2 ? (i % numaCount) * perNode : 0;
+      const nodeSize = numaCount >= 2 ? Math.max(1, Math.min(perNode, hostThreads - nodeBase)) : hostThreads;
+      const isWideVm = i === 1 && hostThreads <= 16;
+      const maxSpan = hostThreads >= 32 ? Math.min(vcpu, 6) : Math.min(vcpu, Math.ceil(nodeSize * 0.55));
+      const span = isWideVm
+        ? nodeSize
+        : Math.min(nodeSize, Math.max(Math.min(nodeSize, 3), maxSpan));
+      const stride = Math.max(2, Math.floor(nodeSize / Math.max(1, Math.ceil(count / Math.max(1, numaCount)))));
+      const offset = (i * stride) % nodeSize;
+      allowedLps = Array.from({ length: span }, (_, k) => nodeBase + ((offset + k) % nodeSize));
+    }
     return {
       name,
       running: true,
       vcpu,
-      pct: Math.max(4, 22 - i * 2),
-      color: i < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[i] : HOST_LED_OTHER_COLOR,
+      pct: Math.max(4, 22 - (i % 10)),
+      color: getHostVmPaletteColor(i),
       allowedLps
     };
   });
+}
+
+function toggleSelectionKey(list, key) {
+  if (!key) return [];
+  const arr = Array.isArray(list) ? list : [];
+  return arr.includes(key) ? arr.filter((k) => k !== key) : [...arr, key];
+}
+
+function toSelectionSet(val) {
+  if (!val) return null;
+  if (val instanceof Set) return val.size ? val : null;
+  if (Array.isArray(val)) return val.length ? new Set(val) : null;
+  return new Set([String(val)]);
+}
+
+function buildActiveFocusSet(selectedList, hoveredKey, validSet = null) {
+  const selected = (Array.isArray(selectedList) ? selectedList : []).filter((k) => !validSet || validSet.has(k));
+  const hasHover = Boolean(hoveredKey && (!validSet || validSet.has(hoveredKey)));
+  if (selected.length === 0 && !hasHover) return null;
+  const focusSet = new Set(selected);
+  if (hasHover) focusSet.add(hoveredKey);
+  return focusSet;
 }
 
 const hostState = {
   cardStyle: 'compact-2row', // 'vm-3row' | 'compact-2row' | 'kpi-matrix' | 'merged-tabs' | 'slim-bar'
   cardContent: 'ops-summary', // 'identity-ready' | 'ops-summary' | 'full-workstation'
   cpuDetailStyle: 'art-ring',
-  cpuDenseMode: 'paged-8x4',
+  cpuLayoutMode: 'bars',
   highlightStyle: 'elevated-card', // 'fluent-tint' | 'pill-accent' | 'elevated-card' | 'focus-ring' | 'top-accent'
   legendPlacement: 'right', // 'right' | 'bottom'
+  hoveredLedLegend: false,
   mockThreads: '12',
-  mockNumaCount: '2',
-  mockVmCount: '2',
+  mockSocketCount: '1',
+  mockNumaCount: '1',
+  mockVmCount: '4',
   overviewResource: 'env',
-  selectedLedVm: null,
+  selectedLedVms: [],
   hoveredLedVm: null,
   hoveredLedLp: null,
   selectedLedLp: null,
-  selectedMemKey: null,
+  selectedMemKeys: [],
   hoveredMemKey: null,
   hoveredMemSeg: null,
-  selectedGpuKey: null,
+  selectedGpuKeys: [],
   hoveredGpuKey: null,
-  selectedStorageKey: null,
+  selectedStorageKeys: [],
   hoveredStorageKey: null,
+  hoveredStorageSeg: null,
+  mockStoragePreset: 'default',
+  storageStyle: 'capacity-hero',
+  storageSpeed: 'off',
+  storageSpeedIdle: 'hide-idle',
+  colorScheme: 'fluent-distinct',
+  colorOrder: 'host-first-desc',
   selectedTopoNode: null,
   hoveredTopoNode: null,
   suppressedHoverTopoNode: null,
+  topoInspector: null, // null | { kind: 'switch', switchId } | { kind: 'create-switch' } | { kind: 'port', portId, adapterId } | { kind: 'host-link', switchId }
+  mockVmAdapters: null,
   topoPanX: 0,
   topoPanY: 0,
   topoZoom: 1,
+  topoRightInset: 0,
   topoAutoFit: true,
   topoFullscreen: false,
-  topoCardStyle: 'baseline-polished',
+  topoLayout: 'host-center',
+  mockNetDirectCount: '3',
+  mockNetBridgeCount: '2',
+  mockNetNatCount: '3',
+  mockNetIsoCount: '2',
+  mockNetVmCount: '3',
+  mockNetVms: null,
+  mockNetPortMeta: null,
+  topoCardStyle: 'fluent-unified',
+  topoEdgeMode: 'consumer-color',
+  topoChrome: 'subtle-frame',
   mockGpuCount: '4',
   selectedGpuEngine: null,
   hoveredGpuEngine: null,
   activeTab: 'overview',
-  policySub: 'scheduler',
-  powerComboOpen: false,
-  powerOpenSettingCombo: null,
-  powerShowHidden: false,
-  powerSearch: '',
-  powerHasBattery: true,
-  powerExpandedGroups: new Set([
-    '54533251-82be-4824-96c1-47b60b740d00',
-    '501a4d13-42af-4429-9fd1-a8218c268e20',
-    '0012ee47-9041-4b5d-9b77-535fba8b1442',
-    '238c9fa8-0aad-41ed-83f4-97be242c8f20'
-  ]),
-  powerValues: {},
-  selectedRail: { kind: 'cpu', idx: 0 }, // 'cpu' | 'mem' | 'nic' | 'switch' | 'gpu' | 'disk'
+  policySub: 'general',
+  switchScenario: 'standard', // 'standard' | 'minimal' | 'dense' | 'empty'
+  switchViewMode: 'detail', // 'detail' | 'create' | 'policy'
+  selectedSwitchId: 'sw-ext',
+  switchSearch: '',
+  switchCreateDraft: { name: '', mode: 'Bridge', upstream: '', allowManagementOs: true },
+  switchEditDrafts: {},
+  switchDeleteConfirmId: null,
+  switchComboOpen: null,
 
   hyperVServiceState: 'ready',
   hyperVEnabled: true,
@@ -1277,17 +914,15 @@ const hostState = {
   isWindowsServer: false,
   isLive: false,
   liveVms: [],
-  powerPlans: [],
   affinityProcs: [],
 
   notice: null,
 
   saved: {
-    powerPlanId: 'high',
     scheduler: 'Core',
     numaSpanning: true,
-    defaultVmPath: PATH_PRESETS.vm[1],
-    defaultVhdPath: PATH_PRESETS.vhd[1],
+    defaultVmPath: resolveInitialUnifiedVmPath(),
+    defaultVhdPath: resolveInitialUnifiedVmPath(),
     enhancedSession: true,
     volumeAutoMount: true,
     macMin: '00-15-5D-01-00-00',
@@ -1295,9 +930,7 @@ const hostState = {
     pciePolicyUnlocked: false,
     serverProductTypeSpoof: false,
     nativeNvme: false,
-    openHclFirmware: false,
-    autoOpenConsole: true,
-    defaultPowerAction: 'Shutdown'
+    openHclFirmware: false
   },
   draft: null,
 
@@ -1338,24 +971,26 @@ function dispatchHostMutation(action, payload, applyDemoFallback, successNotice)
     Promise.resolve(hostActionHandler(action, payload))
       .then((handled) => {
         if (handled === false) {
-          applyDemoFallback?.();
+          if (hostState.isLive) hostState.notice = { severity: 'info', text: '此设置仅供查看' };
+          else applyDemoFallback?.();
         } else if (successNotice) {
           hostState.notice = successNotice;
         }
-        renderHostPage();
+        renderHostAndNetworkPages();
       })
       .catch((err) => {
         hostState.notice = {
           severity: 'error',
           text: err?.message || '宿主机操作失败'
         };
-        renderHostPage();
+        renderHostAndNetworkPages();
       });
     return;
   }
+  if (hostState.isLive) return;
   applyDemoFallback?.();
   if (successNotice) hostState.notice = successNotice;
-  renderHostPage();
+  renderHostAndNetworkPages();
 }
 
 function esc(text) {
@@ -1435,7 +1070,7 @@ function createUsageChartHtml(caption, active, valueText, points = [], isGpu = f
   return `
     <div class="vm-usage-chart" ${styleAttr}>
       <span class="vm-usage-chart-caption">${esc(caption)}</span>
-      ${active && points.length > 1 ? buildChartSvg(points, isGpu) : ''}
+      ${active && Array.isArray(points) && points.length > 1 ? buildChartSvg(points, isGpu) : ''}
       ${active ? `<span class="vm-usage-chart-value">${esc(valueText)}</span>` : ''}
     </div>
   `;
@@ -1444,7 +1079,7 @@ function createUsageChartHtml(caption, active, valueText, points = [], isGpu = f
 function renderSparkThumbSvg(points, active, strokeColor = 'var(--VmAccentBrush)', fillColor = 'var(--VmChartFillBrush)') {
   const w = 52;
   const h = 46;
-  if (!active || points.length < 2) return '';
+  if (!active || !Array.isArray(points) || points.length < 2) return '';
   const step = w / (points.length - 1);
   const coords = points.map((v, idx) => {
     const x = (idx * step).toFixed(1);
@@ -1487,80 +1122,89 @@ function renderTmScaleBar(leftText, rightText) {
   `;
 }
 
-function annularSectorPath(cx, cy, rIn, rOut, startDeg, endDeg, cornerR = 2.5) {
-  const sweep = endDeg - startDeg;
-  if (sweep <= 0.6) return '';
-  const rad = Math.PI / 180;
-  const pt = (r, deg) => [cx + r * Math.cos(deg * rad), cy + r * Math.sin(deg * rad)];
-  const maxCr = Math.min(cornerR, (rOut - rIn) * 0.42, (sweep * rad * rIn) * 0.42);
-  if (maxCr < 0.6) {
-    const [x1, y1] = pt(rOut, startDeg);
-    const [x2, y2] = pt(rOut, endDeg);
-    const [x3, y3] = pt(rIn, endDeg);
-    const [x4, y4] = pt(rIn, startDeg);
-    const large = sweep > 180 ? 1 : 0;
-    return `M${x1.toFixed(2)},${y1.toFixed(2)} A${rOut},${rOut} 0 ${large} 1 ${x2.toFixed(2)},${y2.toFixed(2)} L${x3.toFixed(2)},${y3.toFixed(2)} A${rIn},${rIn} 0 ${large} 0 ${x4.toFixed(2)},${y4.toFixed(2)} Z`;
+function renderHostSegmentedBarHtml({
+  slices,
+  focusKeys = null,
+  attrName = 'data-host-led-vm',
+  getKey = (s) => s.vm ?? s.key,
+  getVal = (s) => s.pct ?? s.val ?? 0
+}) {
+  const focusSet = toSelectionSet(focusKeys);
+  const validSlices = (slices || []).filter((s) => (getVal(s) || 0) > 0);
+  const rawSum = validSlices.reduce((acc, s) => acc + (getVal(s) || 0), 0);
+  const scale = rawSum > 100 ? 100 / rawSum : 1;
+  let renderList = validSlices;
+  if (!focusSet && validSlices.length > 7) {
+    const kept = [];
+    let tailVal = 0;
+    validSlices.forEach((s, idx) => {
+      const scaledVal = (getVal(s) || 0) * scale;
+      if (idx < 6 || scaledVal >= 2) {
+        kept.push(s);
+      } else {
+        tailVal += scaledVal;
+      }
+    });
+    if (tailVal > 0) {
+      kept.push({
+        __isOther: true,
+        vm: '__other__',
+        key: '__other__',
+        color: HOST_LED_OTHER_COLOR,
+        pct: tailVal / scale,
+        val: tailVal / scale
+      });
+    }
+    renderList = kept;
   }
-  const dOut = (maxCr / rOut) / rad;
-  const dIn = (maxCr / rIn) / rad;
-  const [p1x, p1y] = pt(rOut, startDeg + dOut);
-  const [p2x, p2y] = pt(rOut, endDeg - dOut);
-  const [p3x, p3y] = pt(rOut - maxCr, endDeg);
-  const [p4x, p4y] = pt(rIn + maxCr, endDeg);
-  const [p5x, p5y] = pt(rIn, endDeg - dIn);
-  const [p6x, p6y] = pt(rIn, startDeg + dIn);
-  const [p7x, p7y] = pt(rIn + maxCr, startDeg);
-  const [p8x, p8y] = pt(rOut - maxCr, startDeg);
-  const largeOut = (endDeg - dOut) - (startDeg + dOut) > 180 ? 1 : 0;
-  const largeIn = (endDeg - dIn) - (startDeg + dIn) > 180 ? 1 : 0;
-  return [
-    `M${p1x.toFixed(2)},${p1y.toFixed(2)}`,
-    `A${rOut},${rOut} 0 ${largeOut} 1 ${p2x.toFixed(2)},${p2y.toFixed(2)}`,
-    `A${maxCr.toFixed(2)},${maxCr.toFixed(2)} 0 0 1 ${p3x.toFixed(2)},${p3y.toFixed(2)}`,
-    `L${p4x.toFixed(2)},${p4y.toFixed(2)}`,
-    `A${maxCr.toFixed(2)},${maxCr.toFixed(2)} 0 0 1 ${p5x.toFixed(2)},${p5y.toFixed(2)}`,
-    `A${rIn},${rIn} 0 ${largeIn} 0 ${p6x.toFixed(2)},${p6y.toFixed(2)}`,
-    `A${maxCr.toFixed(2)},${maxCr.toFixed(2)} 0 0 1 ${p7x.toFixed(2)},${p7y.toFixed(2)}`,
-    `L${p8x.toFixed(2)},${p8y.toFixed(2)}`,
-    `A${maxCr.toFixed(2)},${maxCr.toFixed(2)} 0 0 1 ${p1x.toFixed(2)},${p1y.toFixed(2)}`,
-    'Z'
-  ].join(' ');
+  const segsHtml = renderList
+    .map((s) => {
+      const isOther = Boolean(s.__isOther);
+      const key = isOther ? '__other__' : getKey(s);
+      const val = isOther ? s.pct * scale : (getVal(s) || 0) * scale;
+      const op = focusSet && !focusSet.has(key) ? 0.14 : 1;
+      const hitAttr = !isOther && key && key !== '__other__' ? ` ${attrName}="${esc(key)}"` : '';
+      return `<div class="host-led-winui-seg${hitAttr ? ' host-slice-clickable' : ''}"${hitAttr} style="width:${Number(val.toFixed(2))}%;background:${s.color};opacity:${op};"></div>`;
+    })
+    .join('');
+  return `<div class="host-led-winui-bar">${segsHtml}</div>`;
 }
 
 function formatCompactRate(sendRate, recvRate, format = hostState.railRateFormat) {
+  if (hostState.isLive && (!sendRate || !recvRate || sendRate === '---' || recvRate === '---')) return '---';
+  const normalizeUnit = (rawUnit) => {
+    const lower = String(rawUnit || 'Kbps').toLowerCase();
+    if (lower === 'gbps') return 'Gbps';
+    if (lower === 'mbps') return 'Mbps';
+    if (lower === 'kbps') return 'Kbps';
+    return 'bps';
+  };
   const parse = (s) => {
-    const m = String(s || '0 Kbps').trim().match(/^([\d.]+)\s*(Kbps|Mbps|Gbps)$/i);
-    return m ? { val: m[1], unit: m[2] } : { val: '0', unit: 'Kbps' };
+    const m = String(s || '0 Kbps').trim().match(/^([\d.]+)\s*(bps|Kbps|Mbps|Gbps)$/i);
+    if (!m) return { val: '0', num: 0, unit: 'Kbps' };
+    const num = parseFloat(m[1]);
+    return { val: m[1], num: Number.isFinite(num) ? num : 0, unit: normalizeUnit(m[2]) };
   };
   const tx = parse(sendRate);
   const rx = parse(recvRate);
-  if (tx.val === '0' && rx.val === '0') return '0 Kbps';
-  const sameUnit = tx.unit.toLowerCase() === rx.unit.toLowerCase();
-  const shortU = (u) => (u[0] || '').toUpperCase();
-  const txStr = sameUnit ? tx.val : `${tx.val}${shortU(tx.unit)}`;
-  const rxStr = sameUnit ? rx.val : `${rx.val}${shortU(rx.unit)}`;
-  const tail = sameUnit ? ` ${rx.unit}` : '';
-  if (format === 'arrow-compact') return `↑ ${txStr} ↓ ${rxStr}${tail}`;
-  if (format === 'slash-compact') return `${txStr} / ${rxStr}${tail}`;
-  return `发 ${txStr} 收 ${rxStr}${tail}`;
+  if (tx.num <= 0 && rx.num <= 0) return '0 Kbps';
+  const txStr = `${tx.val} ${tx.unit}`;
+  const rxStr = `${rx.val} ${rx.unit}`;
+  if (format === 'arrow-compact') return `↑ ${txStr} ↓ ${rxStr}`;
+  if (format === 'slash-compact') return `${txStr} / ${rxStr}`;
+  return `发 ${txStr} 收 ${rxStr}`;
 }
 
 function getSwitchModeLabel(sw, style = hostState.railSwitchSubStyle) {
   const mode = sw.mode || 'Isolated';
-  if (style === 'isolated-3way') {
-    if (mode === 'Bridge') return '桥接';
-    return mode === 'NAT' ? 'NAT' : '隔离';
-  }
-  if (style === 'intranet-3way') {
-    if (mode === 'Bridge') return '桥接';
-    return mode === 'NAT' ? 'NAT' : '仅内网';
-  }
   if (style === 'en-3way') {
     return mode;
   }
-  // 'upstream-3way'（用户初始设计：桥接 / NAT / 无上游）
+  if (mode === 'Unknown') return '未识别';
   if (mode === 'Bridge') return '桥接';
-  return mode === 'NAT' ? 'NAT' : '无上游';
+  if (mode === 'NAT') return 'NAT';
+  if (sw.switchKind === 'Internal' || sw.allowManagementOs) return '内网';
+  return '隔离';
 }
 
 function getNicRailCopy(nic, layout = hostState.railNicLayout) {
@@ -1571,10 +1215,10 @@ function getNicRailCopy(nic, layout = hostState.railNicLayout) {
     tunnel: '虚拟隧道'
   };
   const mediaCap = {
-    wired: nic.linkUp ? `有线 ${nic.speed}` : '有线以太网',
-    wifi: nic.linkUp ? `Wi-Fi ${nic.speed}` : 'Wi-Fi 无线',
-    cellular: '蜂窝移动 计费连接',
-    tunnel: '三层虚拟隧道'
+    wired: nic.linkUp ? `以太网 ${nic.speed}` : '以太网',
+    wifi: nic.linkUp ? `Wi-Fi ${nic.speed}` : 'Wi-Fi',
+    cellular: '蜂窝网络 计费连接',
+    tunnel: '虚拟隧道'
   };
   if (layout === 'media-name-rate') {
     return { title: mediaTitles[nic.media] || '网络适配器', sub: nic.name };
@@ -1608,16 +1252,34 @@ function getSwitchRailCopy(sw, layout = hostState.railSwitchLayout) {
 // ============================================================================
 // Host Memory Object Model (Step 1: Pure Object Ownership without Diagrams)
 // ============================================================================
+function getMockMemHardwareSpec(sockets, numaCount, totalThreads) {
+  if (sockets === 1 && numaCount === 1) {
+    if (totalThreads <= 4) return 'DDR4 2666 MT/s (2 根)';
+    if (totalThreads <= 8) return 'DDR4 3200 MT/s (2 根)';
+    if (totalThreads <= 12) return 'LPDDR5 8448 MT/s';
+    if (totalThreads <= 16) return 'DDR5 4800 MT/s (2 根)';
+    if (totalThreads <= 24) return 'DDR5 5600 MT/s (2 根)';
+    if (totalThreads <= 32) return 'DDR5 6000 MT/s (4 根)';
+    if (totalThreads <= 64) return 'DDR5 5200 MT/s (4 根)';
+    return 'DDR5 4800 MT/s (8 根)';
+  }
+  return totalThreads <= 64 ? 'DDR5 4800 MT/s (8 根)' : 'DDR5 4800 MT/s (12 根)';
+}
+
 function buildHostMemoryBreakdown() {
+  const hostColor = getHostColor();
+  const colorOrder = getHostColorOrderMode();
+
   if (hostState.isLive) {
     const totalGb = Math.max(1, Number(HOST_SYS.memoryGb) || 16);
     const rawUsed = Number(HOST_SYS.usedMemoryGb || 0);
     const inUseGb = Number(Math.min(totalGb - 0.1, Math.max(0.1, rawUsed)).toFixed(1));
     const freeGb = Number(Math.max(0.1, totalGb - inUseGb).toFixed(1));
 
-    const liveRunning = (hostState.liveVms || []).filter((v) => v.running);
-    const sortedVms = liveRunning
-      .map((vm) => {
+    const liveRunning = [...(hostState.liveVms || []).filter((v) => v.running)]
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    const vmsStable = liveRunning
+      .map((vm, slotIdx) => {
         const assignedGb = Number(Math.max(0.1, vm.memoryGb || 0).toFixed(1));
         const isDyn = Boolean(vm.memoryRaw?.DynamicMemoryEnabled);
         const pressureRaw = vm.memoryRaw?.CurrentPressure ?? vm.pressurePct;
@@ -1629,6 +1291,9 @@ function buildHostMemoryBreakdown() {
         return {
           key: `vm:${vm.name}`,
           name: vm.name,
+          slotIdx,
+          kind: 'vm',
+          color: getHostVmPaletteColor(slotIdx),
           modeText: vm.memoryRaw ? (isDyn ? '动态' : '固定') : '已分配',
           gb: assignedGb,
           pressurePct,
@@ -1636,13 +1301,8 @@ function buildHostMemoryBreakdown() {
           remoteMb,
           sharePct: Math.max(1, Math.round((assignedGb / totalGb) * 100))
         };
-      })
-      .sort((a, b) => b.gb - a.gb)
-      .map((item, idx) => ({
-        ...item,
-        kind: 'vm',
-        color: idx < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[idx] : HOST_LED_OTHER_COLOR
-      }));
+      });
+    const sortedVms = arrangeHostConsumers({ hostItem: null, vmItems: vmsStable, valueKey: 'gb', colorOrder });
     const vmSumGb = Number(sortedVms.reduce((s, item) => s + item.gb, 0).toFixed(1));
     const hostGb = Number(Math.max(0, inUseGb - vmSumGb).toFixed(1));
     const hostSharePct = hostGb > 0 ? Math.max(1, Math.round((hostGb / totalGb) * 100)) : 0;
@@ -1653,7 +1313,7 @@ function buildHostMemoryBreakdown() {
       name: '宿主',
       gb: hostGb,
       sharePct: hostSharePct,
-      color: HOST_LED_HOST_COLOR,
+      color: hostColor,
       kind: 'host',
       modeText: '系统',
       nodeIndices: [0]
@@ -1668,13 +1328,16 @@ function buildHostMemoryBreakdown() {
       modeText: '可用',
       nodeIndices: [0]
     };
-    const consumers = [
-      ...(hostGb > 0 ? [hostItem] : []),
-      ...sortedVms.map((v) => ({ ...v, nodeIndices: [0] }))
-    ];
+    const consumers = arrangeHostConsumers({
+      hostItem: hostGb > 0 ? hostItem : null,
+      vmItems: vmsStable.map((v) => ({ ...v, nodeIndices: [0] })),
+      valueKey: 'gb',
+      colorOrder
+    });
+    const liveNodeLabel = String(HOST_SYS.memSpec || '').trim() || '系统内存池';
     const node = {
       nodeIdx: 0,
-      label: 'NUMA 0',
+      label: liveNodeLabel,
       hasRemote: sortedVms.some((v) => v.remoteMb > 0),
       totalGb,
       inUseGb,
@@ -1701,22 +1364,26 @@ function buildHostMemoryBreakdown() {
     };
   }
 
-  const numaCount = Math.max(1, Math.min(8, Number(hostState.mockNumaCount) || 2));
+  const numaCount = Math.max(1, Math.min(8, Number(hostState.mockNumaCount) || 1));
+  const mockSocketCount = Math.max(1, Math.min(2, Number(hostState.mockSocketCount) || 1));
+  const mockThreadCount = Math.max(numaCount, Number(hostState.mockThreads) || HOST_SYS.threads || 12);
+  const singleNodeLabel = getMockMemHardwareSpec(mockSocketCount, numaCount, mockThreadCount) || '系统内存池';
   const vmCount = Math.max(1, Number(hostState.mockVmCount) || HOST_SYS.runningVmCount || 2);
   const vmsBase = Array.from({ length: vmCount }, (_, i) => {
-    const name = HOST_LED_MOCK_NAMES[i] || `vm-node-${String(i + 1).padStart(2, '0')}`;
+    const name = getMockVmName(i);
     const isDynamic = i % 2 === 1;
     const pressurePct = [78, 54, 86, 62, 71, 45][i % 6];
     return {
       key: `vm:${name}`,
       name,
       idx: i,
+      slotIdx: i,
       kind: 'vm',
       modeText: isDynamic ? '动态' : '固定',
       pressurePct,
       remoteMb: numaCount >= 2 && i === 2 ? 384 : 0,
       smartPagingMb: i === 3 && vmCount >= 4 ? 128 : 0,
-      color: i < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[i] : HOST_LED_OTHER_COLOR,
+      color: getHostVmPaletteColor(i),
       weight: Math.max(0.45, 1.5 - i * 0.055)
     };
   });
@@ -1757,6 +1424,7 @@ function buildHostMemoryBreakdown() {
       return {
         key: vm.key,
         name: vm.name,
+        slotIdx: vm.slotIdx,
         kind: 'vm',
         modeText: vm.modeText,
         pressurePct: vm.pressurePct,
@@ -1788,7 +1456,7 @@ function buildHostMemoryBreakdown() {
       name: '宿主',
       kind: 'host',
       modeText: '系统',
-      color: HOST_LED_HOST_COLOR,
+      color: hostColor,
       gb: hostGb,
       sharePct: Math.max(1, Math.round((hostGb / totalGb) * 100))
     };
@@ -1802,10 +1470,15 @@ function buildHostMemoryBreakdown() {
       sharePct: freePct
     };
 
-    const consumers = [hostNodeItem, ...vmConsumers.sort((a, b) => b.gb - a.gb)];
+    const consumers = arrangeHostConsumers({
+      hostItem: hostNodeItem,
+      vmItems: vmConsumers,
+      valueKey: 'gb',
+      colorOrder
+    });
     return {
       nodeIdx: nIdx,
-      label: `NUMA ${nIdx}`,
+      label: numaCount > 1 ? `NUMA ${nIdx}` : singleNodeLabel,
       hasRemote: vmConsumers.some((v) => v.remoteMb > 0),
       totalGb,
       inUseGb,
@@ -1833,6 +1506,7 @@ function buildHostMemoryBreakdown() {
           vmMap.set(c.key, {
             key: c.key,
             name: c.name,
+            slotIdx: c.slotIdx,
             kind: 'vm',
             modeText: c.modeText,
             pressurePct: c.pressurePct,
@@ -1848,16 +1522,19 @@ function buildHostMemoryBreakdown() {
         }
       });
   });
-  const sortedVms = Array.from(vmMap.values())
-    .sort((a, b) => b.gb - a.gb)
-    .map((v) => ({ ...v, sharePct: Math.max(1, Math.round((v.gb / totalGb) * 100)) }));
+  const sortedVms = arrangeHostConsumers({
+    hostItem: null,
+    vmItems: Array.from(vmMap.values()),
+    valueKey: 'gb',
+    colorOrder
+  }).map((v) => ({ ...v, sharePct: Math.max(1, Math.round((v.gb / totalGb) * 100)) }));
 
   const hostItem = {
     key: '__host__',
     name: '宿主',
     gb: hostGb,
     sharePct: Math.max(1, Math.round((hostGb / totalGb) * 100)),
-    color: HOST_LED_HOST_COLOR,
+    color: hostColor,
     kind: 'host',
     modeText: '系统',
     nodeIndices: rawNodes.map((n) => n.nodeIdx)
@@ -1886,13 +1563,15 @@ function buildHostMemoryBreakdown() {
   };
 }
 
-function renderHostMemoryLegendSidebar(mem, focusKey) {
+function renderHostMemoryLegendSidebar(mem, focusSet, hoveredKey) {
+  const selectedSet = new Set(hostState.selectedMemKeys || []);
+  const isMultiNuma = (mem.nodes || []).length > 1;
   const makeChip = (it, extraCls = '') => {
-    const nodeSummary = (it.nodeIndices || []).map((idx) => `NUMA ${idx}`).join(' / ');
+    const nodeSummary = isMultiNuma ? (it.nodeIndices || []).map((idx) => `NUMA ${idx}`).join(' / ') : '';
     const tipText = nodeSummary ? `${it.name} (${it.gb.toFixed(1)} GB / ${nodeSummary})` : `${it.name} (${it.gb.toFixed(1)} GB)`;
     return `
       <button type="button"
-        class="host-led-chip ${extraCls} ${hostState.selectedMemKey === it.key ? 'is-selected' : ''} ${focusKey === it.key ? 'is-hovered' : ''}"
+        class="host-led-chip ${extraCls} ${selectedSet.has(it.key) ? 'is-selected' : ''} ${hoveredKey === it.key ? 'is-hovered' : ''}"
         data-mem-key="${esc(it.key)}"
         title="${esc(tipText)}"
         style="--led-color:${it.color};">
@@ -1914,19 +1593,19 @@ function renderHostMemoryLegendSidebar(mem, focusKey) {
   `;
 }
 
-function renderHostMemoryOverview(mem, focusKey, hlCls) {
-  const focusMeta = focusKey ? mem.orderedItems.find((it) => it.key === focusKey) : null;
+function renderHostMemoryOverview(mem, focusKeys, hoveredKey, hlCls) {
+  const focusSet = toSelectionSet(focusKeys);
   const nodeCount = mem.nodes.length;
   const countCls = nodeCount <= 4 ? `is-mem-count-${nodeCount}` : 'is-mem-count-many';
 
   const cardsHtml = mem.nodes
     .map((node) => {
-      const focusedNodeItem = focusKey ? node.barItems.find((it) => it.key === focusKey) : null;
-      const nodeHasFocus = !focusKey || Boolean(focusedNodeItem);
-      const headReading = focusMeta
-        ? `${focusedNodeItem ? focusedNodeItem.gb.toFixed(1) : '0.0'} / ${node.totalGb.toFixed(1)} GB`
+      const matchedItems = focusSet ? node.barItems.filter((it) => focusSet.has(it.key)) : [];
+      const nodeHasFocus = !focusSet || matchedItems.length > 0;
+      const focusedGb = matchedItems.reduce((sum, it) => sum + (it.gb || 0), 0);
+      const headReading = focusSet
+        ? `${focusedGb.toFixed(1)} / ${node.totalGb.toFixed(1)} GB`
         : `${node.inUseGb.toFixed(1)} / ${node.totalGb.toFixed(1)} GB`;
-      const headColor = focusMeta && focusedNodeItem && focusMeta.kind !== 'free' ? focusMeta.color : '';
 
       const poolTipJson = JSON.stringify({
         kind: 'pool',
@@ -1951,8 +1630,8 @@ function renderHostMemoryOverview(mem, focusKey, hlCls) {
       const segmentsHtml = node.barItems
         .map((c) => {
           const isFree = c.kind === 'free';
-          const isFocused = !isFree && focusKey === c.key;
-          const isDimmed = Boolean(focusKey) && !isFocused;
+          const isFocused = !isFree && Boolean(focusSet && focusSet.has(c.key));
+          const isDimmed = Boolean(focusSet) && !isFocused;
           const pct = node.totalGb > 0 ? (c.gb / node.totalGb) * 100 : 0;
           const segId = `${node.nodeIdx}:${c.key}`;
           const cls = [
@@ -1963,7 +1642,7 @@ function renderHostMemoryOverview(mem, focusKey, hlCls) {
           ].filter(Boolean).join(' ');
           const bgStyle = isFree ? '' : `background:${c.color};`;
           const keyAttr = isFree ? '' : ` data-mem-key="${esc(c.key)}"`;
-          return `<div class="${cls}"${keyAttr} data-mem-seg="${esc(segId)}" data-mem-tip="${esc(poolTipJson)}" style="width:${Math.max(1.5, pct).toFixed(2)}%;${bgStyle}"></div>`;
+          return `<div class="${cls}"${keyAttr} data-mem-seg="${esc(segId)}" data-mem-tip="${esc(poolTipJson)}" style="width:${Math.max(0.8, pct).toFixed(2)}%;${bgStyle}"></div>`;
         })
         .join('');
 
@@ -1978,7 +1657,7 @@ function renderHostMemoryOverview(mem, focusKey, hlCls) {
               </div>
             </div>
             <div class="host-share-reading-col">
-              <span class="host-share-reading" style="${headColor ? `color:${headColor};` : ''}">${esc(headReading)}</span>
+              <span class="host-share-reading">${esc(headReading)}</span>
             </div>
           </div>
 
@@ -1991,7 +1670,7 @@ function renderHostMemoryOverview(mem, focusKey, hlCls) {
   return `
     <div class="host-rel-wrap is-legend-right ${hlCls}">
       <div class="host-share-stage is-mem-stage ${countCls}">${cardsHtml}</div>
-      ${renderHostMemoryLegendSidebar(mem, focusKey)}
+      ${renderHostMemoryLegendSidebar(mem, focusSet, hoveredKey)}
     </div>
   `;
 }
@@ -1999,7 +1678,63 @@ function renderHostMemoryOverview(mem, focusKey, hlCls) {
 const CPU_PERF_BOLT_PATH = 'M9.5 1.5L3.8 8.8h3.7L6.5 14.5l5.7-7.3H8.5l1-5.7z';
 const CPU_EFF_LEAF_PATH = 'M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z';
 
-function getCpuCoreTypeMeta(lp, totalThreads, rawType) {
+function parseHostSysCpuInfo(rawCpu) {
+  const text = String(rawCpu || '').trim() || 'Unknown CPU';
+  const multiMatch = text.match(/^(.*?)\s*(?:×|x)\s*(\d+)$/i);
+  if (multiMatch) {
+    return {
+      baseModel: multiMatch[1].trim() || text,
+      socketCount: Math.max(1, Number(multiMatch[2]) || 1),
+      displayTitle: text
+    };
+  }
+  return { baseModel: text, socketCount: 1, displayTitle: text };
+}
+
+function getMockCpuHardwareProfile(sockets, numaCount, totalThreads) {
+  if (sockets === 1 && numaCount === 1) {
+    if (totalThreads <= 4) {
+      return { model: 'Intel(R) Core(TM) i3-9100 CPU @ 3.60GHz', hybrid: false, effCount: 0, effFirst: false };
+    }
+    if (totalThreads <= 8) {
+      return { model: 'Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz', hybrid: false, effCount: 0, effFirst: false };
+    }
+    if (totalThreads <= 12) {
+      return { model: 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz', hybrid: true, effCount: 4, effFirst: true };
+    }
+    if (totalThreads <= 16) {
+      return { model: 'Intel(R) Core(TM) i5-13400', hybrid: true, effCount: 4, effFirst: false };
+    }
+    if (totalThreads <= 24) {
+      return { model: 'Intel(R) Core(TM) i7-13700K', hybrid: true, effCount: 8, effFirst: false };
+    }
+    if (totalThreads <= 32) {
+      return { model: 'Intel(R) Core(TM) i9-14900K', hybrid: true, effCount: 16, effFirst: false };
+    }
+    if (totalThreads <= 64) {
+      return { model: 'AMD Ryzen Threadripper 7970X 32-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+    }
+    return { model: 'AMD EPYC 9554P 64-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+  }
+
+  if (sockets === 1) {
+    if (totalThreads <= 4) return { model: 'AMD EPYC 4124P 4-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+    if (totalThreads <= 8) return { model: 'AMD EPYC 7262 8-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+    if (totalThreads <= 16) return { model: 'AMD EPYC 9124 16-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+    if (totalThreads <= 32) return { model: 'AMD EPYC 9224 24-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+    if (totalThreads <= 64) return { model: 'AMD EPYC 9354P 32-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+    return { model: 'AMD EPYC 9554P 64-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+  }
+
+  const perSocket = totalThreads / Math.max(1, sockets);
+  if (perSocket <= 4) return { model: 'AMD EPYC 4124P 4-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+  if (perSocket <= 8) return { model: 'AMD EPYC 7262 8-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+  if (perSocket <= 16) return { model: 'AMD EPYC 9124 16-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+  if (perSocket <= 32) return { model: 'AMD EPYC 9354 32-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+  return { model: 'AMD EPYC 9554 64-Core Processor', hybrid: false, effCount: 0, effFirst: false };
+}
+
+function getCpuCoreTypeMeta(lp, totalThreads, rawType, hwProfile = null) {
   let resolved = null;
   if (rawType === 1 || (typeof rawType === 'string' && /^(performance|p)$/i.test(rawType))) {
     resolved = 'performance';
@@ -2007,9 +1742,11 @@ function getCpuCoreTypeMeta(lp, totalThreads, rawType) {
     resolved = 'efficient';
   } else if (rawType === 0 || (typeof rawType === 'string' && rawType.trim().toLowerCase() === 'unknown')) {
     resolved = 'unknown';
-  } else if (rawType == null && totalThreads > 4 && totalThreads < 48) {
-    const effCount = totalThreads <= 12 ? 4 : Math.floor(totalThreads / 3);
-    resolved = lp < effCount ? 'efficient' : 'performance';
+  } else if (rawType == null && hwProfile?.hybrid && hwProfile.effCount > 0 && hwProfile.effCount < totalThreads) {
+    const isEffLp = hwProfile.effFirst
+      ? lp < hwProfile.effCount
+      : lp >= totalThreads - hwProfile.effCount;
+    resolved = isEffLp ? 'efficient' : 'performance';
   } else {
     resolved = 'unknown';
   }
@@ -2032,31 +1769,68 @@ function getCpuCoreTypeMeta(lp, totalThreads, rawType) {
 // ============================================================================
 // Host GPU Overview (3 Redesign Candidates + Legacy Comparison)
 // ============================================================================
+function parseGpuVramGb(vramStr) {
+  const m = String(vramStr || '').trim().match(/^([\d.]+)\s*(TB|GB|MB)$/i);
+  if (!m) return 0;
+  const v = parseFloat(m[1]) || 0;
+  const u = m[2].toUpperCase();
+  if (u === 'TB') return v * 1024;
+  if (u === 'MB') return v / 1024;
+  return v;
+}
+
+function normalizeMockGpuCount(raw, fallback = 4) {
+  if (raw === '' || raw === null || raw === undefined) return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(16, Math.round(n)));
+}
+
 function getEffectiveHostGpus() {
   const base = Array.isArray(hostState.gpus) && hostState.gpus.length ? hostState.gpus : INITIAL_GPUS;
   if (hostState.isLive) return base;
-  const targetCount = Math.max(1, Math.min(8, Number(hostState.mockGpuCount) || 4));
-  const pool = [...base, ...MOCK_EXTRA_GPUS.map((g) => structuredClone(g))];
-  return pool.slice(0, targetCount);
+  const targetCount = normalizeMockGpuCount(hostState.mockGpuCount, 4);
+  if (targetCount === 0) return [];
+  const basePool = [...base, ...MOCK_EXTRA_GPUS.map((g) => structuredClone(g))];
+  if (targetCount <= basePool.length) {
+    return basePool.slice(0, targetCount);
+  }
+  const extras = [];
+  for (let idx = basePool.length; idx < targetCount; idx++) {
+    const tpl = MOCK_EXTRA_GPUS[(idx - basePool.length) % MOCK_EXTRA_GPUS.length];
+    const clone = structuredClone(tpl);
+    clone.id = `gpu-${idx}`;
+    clone.instanceId = `${String(tpl.instanceId || `PCI\\GPU\\${idx}`).replace(/\\\d+$/, '')}\\${idx}`;
+    const offset = ((idx % 4) + 1) * 2 * (idx % 2 === 0 ? 1 : -1);
+    const shift = (arr, fallback) => (arr || fallback).map((v) => Math.max(0, Math.min(100, v + offset)));
+    clone.pct = Math.max(4, Math.min(92, (tpl.pct || 20) + offset));
+    clone.pts3d = shift(tpl.pts3d, [12, 16, 18, 15, 19, 16]);
+    clone.ptsCopy = shift(tpl.ptsCopy, [3, 4, 5, 4, 5, 4]);
+    clone.ptsEnc = shift(tpl.ptsEnc, [0, 0, 0, 0, 0, 0]);
+    clone.ptsDec = shift(tpl.ptsDec, [4, 5, 6, 5, 6, 5]);
+    extras.push(clone);
+  }
+  return [...basePool, ...extras];
 }
 
 function buildHostGpuBreakdown() {
   const gpus = getEffectiveHostGpus();
   const multiGpu = gpus.length > 1;
   const singleGpu = !multiGpu;
+  const hostColor = getHostColor();
+  const colorOrder = getHostColorOrderMode();
 
   if (hostState.isLive) {
-    const runningVms = (hostState.liveVms || []).filter((v) => v.running);
-    const vmColorByName = new Map(
-      runningVms.map((v, i) => [v.name, i < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[i] : HOST_LED_OTHER_COLOR])
-    );
+    const runningVms = [...(hostState.liveVms || []).filter((v) => v.running)]
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    const vmSlotByName = new Map(runningVms.map((v, i) => [v.name, i]));
     const cards = gpus.map((gpu, gpuIdx) => {
       const totalD3 = Math.round(gpu.pts3d?.at(-1) ?? gpu.pct ?? 0);
       const totalCopy = Math.round(gpu.ptsCopy?.at(-1) ?? 0);
       const totalEnc = Math.round(gpu.ptsEnc?.at(-1) ?? 0);
       const totalDec = Math.round(gpu.ptsDec?.at(-1) ?? 0);
       const assignedList = Array.isArray(gpu.assignedVms) ? gpu.assignedVms : [];
-      const consumers = [];
+      const vmConsumers = [];
       let vmD3Sum = 0;
       let vmCopySum = 0;
       let vmEncSum = 0;
@@ -2065,6 +1839,7 @@ function buildHostGpuBreakdown() {
       assignedList.forEach((vmName, idx) => {
         const v = runningVms.find((x) => x.name === vmName);
         if (!v) return;
+        const slotIdx = vmSlotByName.has(vmName) ? vmSlotByName.get(vmName) : idx;
         const tel = v.telemetry || {};
         const d3 = Math.round(tel.gpu3dPct || 0);
         const copy = Math.round(tel.gpuCopyPct || 0);
@@ -2074,13 +1849,14 @@ function buildHostGpuBreakdown() {
         vmCopySum += copy;
         vmEncSum += enc;
         vmDecSum += dec;
-        consumers.push({
+        vmConsumers.push({
           key: `vm:${vmName}`,
           name: vmName,
+          slotIdx,
           kind: 'vm',
           roleTag: 'GPU-PV 分区',
           shortRole: 'GPU-PV',
-          color: vmColorByName.get(vmName) || (idx < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[idx] : HOST_LED_OTHER_COLOR),
+          color: getHostVmPaletteColor(slotIdx),
           engines: { d3, copy, enc, dec },
           peakPct: Math.max(d3, copy, enc, dec),
           active: true
@@ -2095,29 +1871,41 @@ function buildHostGpuBreakdown() {
         dec: Math.max(0, totalDec - vmDecSum)
       };
 
-      consumers.unshift({
+      const hostConsumer = {
         key: '__host__',
         name: '宿主',
         kind: 'host',
         roleTag: '宿主桌面与系统合成',
         shortRole: '桌面合成',
-        color: HOST_LED_HOST_COLOR,
+        color: hostColor,
         engines: hostEngines,
         peakPct: Math.max(hostEngines.d3 || 0, hostEngines.copy || 0, hostEngines.enc || 0, hostEngines.dec || 0),
         active: true
+      };
+      const consumers = arrangeHostConsumers({
+        hostItem: hostConsumer,
+        vmItems: vmConsumers,
+        valueKey: 'peakPct',
+        colorOrder
       });
+      const resolvedColorMap = new Map(consumers.map((c) => [c.key, c.color]));
 
       const engines = [
         { id: 'd3', label: '3D 渲染', total: Math.min(100, Math.max(totalD3, vmD3Sum)) },
         { id: 'copy', label: '数据复制', total: Math.min(100, Math.max(totalCopy, vmCopySum)) },
         { id: 'enc', label: '视频编码', total: Math.min(100, Math.max(totalEnc, vmEncSum)) },
         { id: 'dec', label: '视频解码', total: Math.min(100, Math.max(totalDec, vmDecSum)) }
-      ].map((eng) => ({
-        ...eng,
-        slices: consumers
+      ].map((eng) => {
+        const hVal = hostEngines[eng.id] || 0;
+        const engVms = vmConsumers
           .filter((c) => (c.engines[eng.id] || 0) > 0)
-          .map((c) => ({ key: c.key, name: c.name, color: c.color, val: c.engines[eng.id] || 0 }))
-      }));
+          .map((c) => ({ key: c.key, name: c.name, slotIdx: c.slotIdx, color: resolvedColorMap.get(c.key) || c.color, val: c.engines[eng.id] || 0 }));
+        const engHost = hVal > 0 ? { key: '__host__', name: '宿主', color: hostColor, val: hVal } : null;
+        return {
+          ...eng,
+          slices: arrangeHostConsumers({ hostItem: engHost, vmItems: engVms, valueKey: 'val', colorOrder })
+        };
+      });
 
       const totalPct = Math.max(...engines.map((e) => e.total), 0);
       const totalWeight = consumers.reduce((s, c) => s + (c.peakPct || 0), 0) || 1;
@@ -2129,13 +1917,37 @@ function buildHostGpuBreakdown() {
         shareRatio: ((c.peakPct || 0) / totalWeight) * totalPct
       }));
 
-      return { gpuIdx, gpu, totalPct, attributable, consumers, engines, shareBar };
+      const dedicatedTotalGb = gpu.vramBytes != null ? gpu.vramBytes / 1073741824 : parseGpuVramGb(gpu.vram);
+      const isUmaGpu = dedicatedTotalGb < 0.5;
+      const vramTotalGb = isUmaGpu
+        ? (gpu.sharedVramBytes != null ? gpu.sharedVramBytes / 1073741824 : Number(Math.max(2, (Number(HOST_SYS.memoryGb) || 16) * 0.5).toFixed(1)))
+        : dedicatedTotalGb;
+      const liveVramUsed = isUmaGpu ? gpu.sharedVramUsedGb : gpu.vramUsedGb;
+      const vramCard = liveVramUsed != null && vramTotalGb > 0
+        ? {
+            label: isUmaGpu ? '共享显存' : '专用显存',
+            isUma: isUmaGpu,
+            totalGb: vramTotalGb,
+            usedGb: Number(Math.min(vramTotalGb, Math.max(0, Number(liveVramUsed) || 0)).toFixed(1)),
+            slices: consumers
+              .filter((c) => (c.vramGb || 0) > 0)
+              .map((c) => ({
+                key: c.key,
+                name: c.name,
+                color: c.color,
+                val: Number((((c.vramGb || 0) / vramTotalGb) * 100).toFixed(2)),
+                vramGb: c.vramGb
+              }))
+          }
+        : null;
+
+      return { gpuIdx, gpu, totalPct, attributable, consumers, engines, shareBar, vramCard };
     });
 
     const hostItem = {
       key: '__host__',
       name: '宿主',
-      color: HOST_LED_HOST_COLOR,
+      color: hostColor,
       peakPct: cards.reduce((m, c) => Math.max(m, c.consumers.find((x) => x.key === '__host__')?.peakPct || 0), 0),
       gpuIndices: cards.map((c) => c.gpuIdx)
     };
@@ -2149,6 +1961,7 @@ function buildHostGpuBreakdown() {
             vmByKey.set(x.key, {
               key: x.key,
               name: x.name,
+              slotIdx: x.slotIdx,
               color: x.color,
               peakPct: x.peakPct ?? 0,
               gpuIndices: [c.gpuIdx]
@@ -2159,18 +1972,27 @@ function buildHostGpuBreakdown() {
           }
         });
     });
-    const vmItems = Array.from(vmByKey.values());
+    const vmItems = arrangeHostConsumers({
+      hostItem: null,
+      vmItems: Array.from(vmByKey.values()),
+      valueKey: 'peakPct',
+      colorOrder
+    });
     const activeIdx = Math.min(cards.length - 1, Math.max(0, Number(hostState.selectedGpuIdx) || 0));
     const activeCard = cards[activeIdx] || cards[0];
     return { cards, activeCard, multiGpu, hostItem, vmItems, orderedItems: [hostItem, ...vmItems] };
   }
 
   const vmCount = Math.max(1, Number(hostState.mockVmCount) || HOST_SYS.runningVmCount || 2);
-  const vms = Array.from({ length: vmCount }, (_, i) => ({
-    key: `vm:${HOST_LED_MOCK_NAMES[i] || `vm-node-${i + 1}`}`,
-    name: HOST_LED_MOCK_NAMES[i] || `vm-node-${i + 1}`,
-    color: i < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[i] : HOST_LED_OTHER_COLOR
-  }));
+  const vms = Array.from({ length: vmCount }, (_, i) => {
+    const name = getMockVmName(i);
+    return {
+      key: `vm:${name}`,
+      name,
+      slotIdx: i,
+      color: getHostVmPaletteColor(i)
+    };
+  });
 
   const cards = gpus.map((gpu, gpuIdx) => {
     const baseD3 = Math.round(gpu.pts3d?.at(-1) ?? gpu.pct ?? 14);
@@ -2187,20 +2009,18 @@ function buildHostGpuBreakdown() {
     }
 
     const hostEngines = gpu.mockHost || { d3: 4, copy: 1, enc: 0, dec: 1 };
-
-    const consumers = [
-      {
-        key: '__host__',
-        name: '宿主',
-        kind: 'host',
-        roleTag: '宿主桌面与系统合成',
-        shortRole: '桌面合成',
-        color: HOST_LED_HOST_COLOR,
-        engines: hostEngines,
-        peakPct: Math.max(hostEngines.d3 || 0, hostEngines.copy || 0, hostEngines.enc || 0, hostEngines.dec || 0),
-        active: true
-      }
-    ];
+    const hostConsumer = {
+      key: '__host__',
+      name: '宿主',
+      kind: 'host',
+      roleTag: '宿主桌面与系统合成',
+      shortRole: '桌面合成',
+      color: hostColor,
+      engines: hostEngines,
+      peakPct: Math.max(hostEngines.d3 || 0, hostEngines.copy || 0, hostEngines.enc || 0, hostEngines.dec || 0),
+      active: true
+    };
+    const rawVmConsumers = [];
 
     if (gpu.partitionable) {
       activePool.forEach((vm, idx) => {
@@ -2209,9 +2029,10 @@ function buildHostGpuBreakdown() {
         const copy = profile ? profile.copy : (idx === 0 ? 2 : idx === 1 ? 1 : (idx % 2 === 0 ? 1 : 0));
         const enc = profile ? profile.enc : (idx === 0 ? 2 : 0);
         const dec = profile ? profile.dec : (idx === 0 ? 2 : idx === 1 ? 5 : (idx % 2 === 1 ? 2 : 0));
-        consumers.push({
+        rawVmConsumers.push({
           key: vm.key,
           name: vm.name,
+          slotIdx: vm.slotIdx,
           kind: 'vm',
           roleTag: 'GPU-PV 分区',
           shortRole: 'GPU-PV',
@@ -2223,6 +2044,14 @@ function buildHostGpuBreakdown() {
       });
     }
 
+    const consumers = arrangeHostConsumers({
+      hostItem: hostConsumer,
+      vmItems: rawVmConsumers,
+      valueKey: 'peakPct',
+      colorOrder
+    });
+    const resolvedColorMap = new Map(consumers.map((c) => [c.key, c.color]));
+
     const sumOrBase = (prop, fallback) =>
       Math.min(100, consumers.reduce((s, c) => s + (c.engines[prop] || 0), 0) || fallback);
 
@@ -2231,17 +2060,17 @@ function buildHostGpuBreakdown() {
       { id: 'copy', label: '数据复制', total: sumOrBase('copy', baseCopy) },
       { id: 'enc', label: '视频编码', total: sumOrBase('enc', baseEnc) },
       { id: 'dec', label: '视频解码', total: sumOrBase('dec', baseDec) }
-    ].map((eng) => ({
-      ...eng,
-      slices: consumers
+    ].map((eng) => {
+      const hVal = hostEngines[eng.id] || 0;
+      const engVms = rawVmConsumers
         .filter((c) => (c.engines[eng.id] || 0) > 0)
-        .map((c) => ({
-          key: c.key,
-          name: c.name,
-          color: c.color,
-          val: c.engines[eng.id] || 0
-        }))
-    }));
+        .map((c) => ({ key: c.key, name: c.name, slotIdx: c.slotIdx, color: resolvedColorMap.get(c.key) || c.color, val: c.engines[eng.id] || 0 }));
+      const engHost = hVal > 0 ? { key: '__host__', name: '宿主', color: hostColor, val: hVal } : null;
+      return {
+        ...eng,
+        slices: arrangeHostConsumers({ hostItem: engHost, vmItems: engVms, valueKey: 'val', colorOrder })
+      };
+    });
 
     const totalPct = Math.max(...engines.map((e) => e.total), 0);
     const totalWeight = consumers.reduce((s, c) => s + (c.peakPct || 0), 0) || 1;
@@ -2253,6 +2082,60 @@ function buildHostGpuBreakdown() {
       shareRatio: ((c.peakPct || 0) / totalWeight) * totalPct
     }));
 
+    const dedicatedTotalGb = gpu.vramBytes != null ? gpu.vramBytes / 1073741824 : parseGpuVramGb(gpu.vram);
+    const isUmaGpu = dedicatedTotalGb < 0.5;
+    const vramLabel = isUmaGpu ? '共享显存' : '专用显存';
+    const vramTotalGb = isUmaGpu
+      ? Number(Math.max(2, (Number(HOST_SYS.memoryGb) || 16) * 0.5).toFixed(1))
+      : dedicatedTotalGb;
+    const hostBaseFactor = isUmaGpu ? 0.16 : 0.08;
+    const hostVramGb = Number(Math.min(vramTotalGb * 0.22, Math.max(0.6, vramTotalGb * hostBaseFactor)).toFixed(1));
+    const budgetCap = isUmaGpu ? 0.52 : 0.85;
+    const maxVmBudget = Math.max(0.2, vramTotalGb * budgetCap - hostVramGb);
+    const vmList = consumers.filter((c) => c.kind === 'vm');
+    const vmBaseWeight = isUmaGpu ? 0.08 : 0.14;
+    const rawVmVram = vmList.map((c, idx) =>
+      Math.max(0.3, vramTotalGb * (vmBaseWeight + Math.min(0.26, (c.peakPct || 6) / 100)) * Math.max(0.45, 1 - idx * 0.08))
+    );
+    const rawSum = rawVmVram.reduce((s, v) => s + v, 0) || 1;
+    const scale = rawSum > maxVmBudget ? maxVmBudget / rawSum : 1;
+    const minPerVm = Math.min(0.2, maxVmBudget / Math.max(1, vmList.length));
+    let vmIdx = 0;
+    consumers.forEach((c) => {
+      if (c.kind === 'host') {
+        c.vramGb = hostVramGb;
+      } else {
+        c.vramGb = Number(Math.max(minPerVm, rawVmVram[vmIdx++] * scale).toFixed(1));
+      }
+    });
+    const vramHostSlice = hostVramGb > 0
+      ? {
+          key: '__host__',
+          name: '宿主',
+          color: hostColor,
+          val: Number(((hostVramGb / vramTotalGb) * 100).toFixed(2)),
+          vramGb: hostVramGb
+        }
+      : null;
+    const vramVmSlices = vmList
+      .filter((c) => (c.vramGb || 0) > 0)
+      .map((c) => ({
+        key: c.key,
+        name: c.name,
+        slotIdx: c.slotIdx,
+        color: c.color,
+        val: Number((((c.vramGb || 0) / vramTotalGb) * 100).toFixed(2)),
+        vramGb: c.vramGb
+      }));
+    const vramSlices = arrangeHostConsumers({
+      hostItem: vramHostSlice,
+      vmItems: vramVmSlices,
+      valueKey: 'vramGb',
+      colorOrder
+    });
+    const vramUsedGb = Number(Math.min(vramTotalGb, vramSlices.reduce((s, x) => s + (x.vramGb || 0), 0)).toFixed(1));
+    const vramCard = { label: vramLabel, isUma: isUmaGpu, totalGb: vramTotalGb, usedGb: vramUsedGb, slices: vramSlices };
+
     return {
       gpuIdx,
       gpu,
@@ -2260,7 +2143,8 @@ function buildHostGpuBreakdown() {
       attributable: true,
       consumers,
       engines,
-      shareBar
+      shareBar,
+      vramCard
     };
   });
 
@@ -2269,7 +2153,7 @@ function buildHostGpuBreakdown() {
   const hostItem = {
     key: '__host__',
     name: '宿主',
-    color: HOST_LED_HOST_COLOR,
+    color: hostColor,
     peakPct: hostPeakGlobal,
     gpuIndices: cards.map((c) => c.gpuIdx)
   };
@@ -2283,6 +2167,7 @@ function buildHostGpuBreakdown() {
           vmByKey.set(x.key, {
             key: x.key,
             name: x.name,
+            slotIdx: x.slotIdx,
             color: x.color,
             peakPct: x.peakPct ?? 0,
             gpuIndices: [c.gpuIdx]
@@ -2293,7 +2178,12 @@ function buildHostGpuBreakdown() {
         }
       });
   });
-  const vmItems = Array.from(vmByKey.values());
+  const vmItems = arrangeHostConsumers({
+    hostItem: null,
+    vmItems: Array.from(vmByKey.values()),
+    valueKey: 'peakPct',
+    colorOrder
+  });
 
   return {
     cards,
@@ -2305,7 +2195,8 @@ function buildHostGpuBreakdown() {
   };
 }
 
-function renderHostGpuLegendSidebar(gpuData, focusKey) {
+function renderHostGpuLegendSidebar(gpuData, hoveredKey) {
+  const selectedSet = new Set(hostState.selectedGpuKeys || []);
   const makeChip = (it) => {
     const gList = (it.gpuIndices || []).map((idx) => `GPU ${idx}`).join(' / ');
     const tipText = it.key === '__host__'
@@ -2313,7 +2204,7 @@ function renderHostGpuLegendSidebar(gpuData, focusKey) {
       : (gList ? `${it.name} (${gList})` : it.name);
     return `
       <button type="button"
-        class="host-led-chip ${hostState.selectedGpuKey === it.key ? 'is-selected' : ''} ${focusKey === it.key ? 'is-hovered' : ''}"
+        class="host-led-chip ${selectedSet.has(it.key) ? 'is-selected' : ''} ${hoveredKey === it.key ? 'is-hovered' : ''}"
         data-gpu-key="${esc(it.key)}"
         title="${esc(tipText)}"
         style="--led-color:${it.color};">
@@ -2335,144 +2226,158 @@ function renderHostGpuLegendSidebar(gpuData, focusKey) {
   `;
 }
 
-function renderHostGpuHeaderHtml(card) {
+function renderHostGpuHeaderHtml(card, isMultiGpu) {
+  const titleHtml = isMultiGpu
+    ? `<span class="host-gpu-head-idx">GPU ${card.gpuIdx}</span><span class="host-gpu-head-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`
+    : `<span class="host-gpu-head-idx host-cpu-single-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`;
   return `
     <div class="host-gpu-head">
       <div class="host-gpu-head-left">
         <div class="host-gpu-head-icon"><span class="fi">&#xF211;</span></div>
         <div class="host-gpu-head-title-row">
-          <span class="host-gpu-head-idx">GPU ${card.gpuIdx}</span>
-          <span class="host-gpu-head-model">${esc(card.gpu.name)}</span>
+          ${titleHtml}
         </div>
       </div>
     </div>
   `;
 }
 
-function renderHostConsumerRingSvgHtml({
-  slices,
-  focusKey = null,
-  rIn = 12,
-  rOut = 24,
-  attrName = 'data-gpu-key',
-  getKey = (s) => s.key,
-  getVal = (s) => s.val,
-  getName = (s) => s.name
-}) {
-  const rMid = (rIn + rOut) / 2;
-  const ringW = rOut - rIn;
-  const positiveSlices = (slices || []).filter((s) => (getVal(s) || 0) > 0);
-  const keptArcs = [];
-  let otherArcPct = 0;
-
-  positiveSlices.forEach((s) => {
-    const key = getKey(s);
-    const val = getVal(s) || 0;
-    const isHost = key === '__host__';
-    const isFocused = Boolean(focusKey && key === focusKey);
-    if (isHost || isFocused || (keptArcs.length < 5 && val >= 2)) {
-      keptArcs.push({ key, val, color: s.color, name: getName(s) });
-    } else {
-      otherArcPct += val;
-    }
-  });
-  if (otherArcPct > 0) {
-    keptArcs.push({ key: '__other__', val: otherArcPct, color: HOST_LED_OTHER_COLOR, name: '其他' });
-  }
-
-  let curDeg = -90;
-  const arcsHtml = keptArcs
-    .map((s) => {
-      const spanDeg = (s.val / 100) * 360;
-      const gap = spanDeg > 5 ? 2.4 : 0;
-      const isSelectable = Boolean(s.key) && s.key !== '__other__';
-      const isFocused = isSelectable && Boolean(focusKey) && s.key === focusKey;
-      const sliceROut = isFocused ? rOut + 2 : rOut;
-      const d = annularSectorPath(29, 29, rIn, sliceROut, curDeg + gap / 2, curDeg + spanDeg - gap / 2, 2.5);
-      curDeg += spanDeg;
-      if (!d) return '';
-      const op = focusKey && s.key !== focusKey ? 0.16 : 1;
-      const cls = ['host-ring-slice', isSelectable ? 'is-selectable' : '', isFocused ? 'is-focused' : ''].filter(Boolean).join(' ');
-      const hitAttr = isSelectable ? ` ${attrName}="${esc(s.key)}"` : '';
-      return `<path class="${cls}" d="${d}" fill="${s.color}" opacity="${op}"${hitAttr} />`;
-    })
-    .join('');
-
-  return `
-    <svg class="host-led-ring-svg" viewBox="0 0 58 58">
-      <circle cx="29" cy="29" r="${rMid}" fill="none" stroke="color-mix(in srgb, var(--TextFillColorPrimaryBrush) 6%, transparent)" stroke-width="${ringW}" />
-      ${arcsHtml}
-    </svg>
-  `;
-}
-
-function renderHostGpuOverview(gpuData, focusKey) {
+function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
+  const focusSet = toSelectionSet(focusKeys);
   const hlCls = `is-hl-${hostState.highlightStyle || 'elevated-card'}`;
   const activeEngKey = hostState.selectedGpuEngine;
   const hasEngSelection = Boolean(activeEngKey);
+  const isMultiGpu = gpuData.cards.length > 1;
 
-  const sectionsHtml = gpuData.cards
+  const sectionsHtml = gpuData.cards.length === 0
+    ? `
+      <section class="host-gpu-section is-empty">
+        <div class="host-gpu-head">
+          <div class="host-gpu-head-left">
+            <div class="host-gpu-head-icon"><span class="fi">&#xF211;</span></div>
+            <div class="host-gpu-head-title-row">
+              <span class="host-gpu-head-idx host-cpu-single-model">未检测到物理 GPU</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    `
+    : gpuData.cards
     .map((card) => {
-      const assignedOnCard = !focusKey || card.consumers.some((c) => c.key === focusKey);
-      const sectionDimmed = !hasEngSelection && Boolean(focusKey) && !assignedOnCard;
+      const assignedOnCard = !focusSet || card.consumers.some((c) => focusSet.has(c.key));
+      const sectionDimmed = !hasEngSelection && Boolean(focusSet) && !assignedOnCard;
+
+      const vramTileHtml = (() => {
+        if (!card.vramCard) return '';
+        const vramFullKey = `${card.gpuIdx}:vram`;
+        const isVramSel = activeEngKey === vramFullKey;
+        const matchedVram = focusSet && card.attributable
+          ? card.vramCard.slices.filter((s) => focusSet.has(s.key) && s.vramGb > 0)
+          : [];
+        const matchedGb = matchedVram.reduce((s, x) => s + (x.vramGb || 0), 0);
+        const vramReading = formatStoragePairReading(
+          focusSet && card.attributable ? matchedGb : card.vramCard.usedGb,
+          card.vramCard.totalGb
+        );
+        const vramBarHtml = renderHostSegmentedBarHtml({
+          slices: card.vramCard.slices,
+          focusKeys: card.attributable ? focusSet : null,
+          attrName: 'data-gpu-key',
+          getKey: (s) => s.key,
+          getVal: (s) => s.val
+        });
+        const isVramHi = hasEngSelection
+          ? isVramSel
+          : Boolean(focusSet && card.attributable && matchedGb > 0);
+        const isVramDim = hasEngSelection
+          ? !isVramSel
+          : Boolean(focusSet && card.attributable && matchedGb === 0);
+        const vramLabel = card.vramCard.label || '专用显存';
+        const vramTipJson = JSON.stringify({
+          gpuIdx: card.gpuIdx,
+          isMultiGpu,
+          id: 'vram',
+          label: vramLabel,
+          sub: vramReading,
+          slices: card.vramCard.slices.map((s) => ({
+            key: s.key,
+            name: s.name,
+            value: `${s.vramGb.toFixed(1)} GB`,
+            color: s.color
+          }))
+        });
+        const vramCls = [
+          'host-cpu-bar-tile',
+          'host-gpu-eng-card',
+          'host-gpu-bar-card',
+          'host-gpu-vram-tile',
+          isVramDim ? 'is-dimmed' : '',
+          isVramHi ? 'is-highlighted' : '',
+          isVramSel ? 'is-core-selected' : ''
+        ].filter(Boolean).join(' ');
+        return `
+          <div class="${vramCls}" data-gpu-eng-card="${vramFullKey}" data-gpu-tip="${esc(vramTipJson)}" style="--led-color:${matchedVram[0]?.color || getHostColor()};">
+            <div class="host-led-tile-head">
+              <span class="host-led-lp-wrap">
+                <span class="host-led-lp">${esc(vramLabel)}</span>
+              </span>
+              <span class="host-led-pct">${esc(vramReading)}</span>
+            </div>
+            ${vramBarHtml}
+          </div>
+        `;
+      })();
 
       const tilesHtml = card.engines
         .map((eng) => {
           const engFullKey = `${card.gpuIdx}:${eng.id}`;
           const isCardSelected = activeEngKey === engFullKey;
-          const focusedSlice = focusKey && card.attributable ? eng.slices.find((s) => s.key === focusKey) : null;
-          const displayPct = focusKey && card.attributable ? (focusedSlice ? focusedSlice.val : 0) : eng.total;
-          const activeColor = focusKey && card.attributable
-            ? (displayPct > 0 ? focusedSlice?.color || '' : 'var(--TextFillColorTertiaryBrush)')
-            : '';
+          const matchedSlices = focusSet && card.attributable ? eng.slices.filter((s) => focusSet.has(s.key) && s.val > 0) : [];
+          const matchedPct = Math.min(100, matchedSlices.reduce((sum, s) => sum + (s.val || 0), 0));
+          const displayPct = focusSet && card.attributable ? matchedPct : eng.total;
 
           const positiveSlices = eng.slices.filter((s) => s.val > 0);
-          const ringSvgHtml = renderHostConsumerRingSvgHtml({
+          const barHtml = renderHostSegmentedBarHtml({
             slices: positiveSlices,
-            focusKey: card.attributable ? focusKey : null,
-            rIn: 12,
-            rOut: 24,
+            focusKeys: card.attributable ? focusSet : null,
             attrName: 'data-gpu-key',
             getKey: (s) => s.key,
-            getVal: (s) => s.val,
-            getName: (s) => s.name
+            getVal: (s) => s.val
           });
 
           const isTileHighlighted = hasEngSelection
             ? isCardSelected
-            : Boolean(focusKey && card.attributable && focusedSlice && focusedSlice.val > 0);
+            : Boolean(focusSet && card.attributable && displayPct > 0);
           const isTileDimmed = hasEngSelection
             ? !isCardSelected
-            : Boolean(focusKey && card.attributable && (!focusedSlice || focusedSlice.val === 0));
+            : Boolean(focusSet && card.attributable && displayPct === 0);
 
           const tipJson = JSON.stringify({
             gpuIdx: card.gpuIdx,
+            isMultiGpu,
             id: eng.id,
             label: eng.label,
             slices: positiveSlices.map((s) => ({ key: s.key, name: s.name, pct: s.val, color: s.color }))
           });
 
           const cls = [
-            'host-led-tile',
-            'is-art',
-            'is-ring',
+            'host-cpu-bar-tile',
             'host-gpu-eng-card',
+            'host-gpu-bar-card',
             isTileDimmed ? 'is-dimmed' : '',
             isTileHighlighted ? 'is-highlighted' : '',
             isCardSelected ? 'is-core-selected' : ''
           ].filter(Boolean).join(' ');
 
           return `
-            <div class="${cls}" data-gpu-eng-card="${engFullKey}" data-gpu-tip="${esc(tipJson)}" style="--led-color:${focusedSlice?.color || HOST_LED_HOST_COLOR};">
-              <div class="host-led-ring-wrap">
-                ${ringSvgHtml}
-                <div class="host-led-ring-meta">
-                  <span class="host-led-lp-wrap">
-                    <span class="host-led-lp">${esc(eng.label)}</span>
-                  </span>
-                  <span class="host-led-pct" style="${activeColor ? `color:${activeColor};` : ''}">${displayPct}%</span>
-                </div>
+            <div class="${cls}" data-gpu-eng-card="${engFullKey}" data-gpu-tip="${esc(tipJson)}" style="--led-color:${matchedSlices[0]?.color || getHostColor()};">
+              <div class="host-led-tile-head">
+                <span class="host-led-lp-wrap">
+                  <span class="host-led-lp">${esc(eng.label)}</span>
+                </span>
+                <span class="host-led-pct">${displayPct}%</span>
               </div>
+              ${barHtml}
             </div>
           `;
         })
@@ -2480,8 +2385,8 @@ function renderHostGpuOverview(gpuData, focusKey) {
 
       return `
         <section class="host-gpu-section ${sectionDimmed ? 'is-dimmed' : ''}" data-gpu-section="${card.gpuIdx}">
-          ${renderHostGpuHeaderHtml(card)}
-          <div class="host-gpu-ring-grid">${tilesHtml}</div>
+          ${renderHostGpuHeaderHtml(card, isMultiGpu)}
+          <div class="host-gpu-bar-grid">${vramTileHtml}${tilesHtml}</div>
         </section>
       `;
     })
@@ -2490,14 +2395,18 @@ function renderHostGpuOverview(gpuData, focusKey) {
   return `
     <div class="host-rel-wrap is-legend-right ${hlCls}">
       <div class="host-gpu-stage">${sectionsHtml}</div>
-      ${renderHostGpuLegendSidebar(gpuData, focusKey)}
+      ${renderHostGpuLegendSidebar(gpuData, hoveredKey)}
     </div>
   `;
 }
 
 // ============================================================================
-// Host Storage Overview (Per-Physical-Disk Host vs VM Read / Write / IOPS / Q)
+// Host Storage Overview (3 Clean Bar Candidates: Capacity + Live IO + Tooltips)
 // ============================================================================
+const STORAGE_STYLE_CANDIDATES = ['cap-plus-io', 'side-by-side', 'capacity-hero'];
+const STORAGE_SPEED_MODES = ['off', 'header-pill', 'footer-row', 'dual-bar'];
+const STORAGE_SPEED_IDLE_MODES = ['hide-idle', 'always'];
+
 function parseStorageRateMb(rateStr) {
   const m = String(rateStr || '0 KB/s').trim().match(/^([\d.]+)\s*(KB\/s|MB\/s|GB\/s)$/i);
   if (!m) return 0;
@@ -2508,6 +2417,23 @@ function parseStorageRateMb(rateStr) {
   return val;
 }
 
+function parseStorageSizeGb(sizeStr) {
+  const cleaned = String(sizeStr || '0 GB').replaceAll(',', '').trim();
+  const m = cleaned.match(/^([\d.]+)\s*(TB|GB|GiB|MB)$/i);
+  if (!m) return 100;
+  const val = parseFloat(m[1]) || 0;
+  const unit = m[2].toUpperCase();
+  if (unit === 'TB') return val * 1024;
+  if (unit === 'MB') return val / 1024;
+  return val || 100;
+}
+
+function formatStorageSizeGb(gb) {
+  const val = Math.max(0, Number(gb) || 0);
+  if (val >= 1000) return `${(val / 1024).toFixed(2)} TB`;
+  return `${val.toFixed(1)} GB`;
+}
+
 function formatStorageRateMb(mb) {
   const val = Math.max(0, Number(mb) || 0);
   if (val <= 0.005) return '0 KB/s';
@@ -2515,145 +2441,803 @@ function formatStorageRateMb(mb) {
   return `${val.toFixed(1)} MB/s`;
 }
 
-function buildHostStorageBreakdown() {
-  if (hostState.isLive) {
-    const diskTotalsByKey = new Map();
-    const addTotal = (key, meta, mb) => {
-      const prev = diskTotalsByKey.get(key) || { ...meta, totalMb: 0 };
-      prev.totalMb = Number((prev.totalMb + mb).toFixed(2));
-      diskTotalsByKey.set(key, prev);
-    };
-    addTotal('__host__', { key: '__host__', name: '宿主', color: HOST_LED_HOST_COLOR }, 0);
+function formatStoragePairReading(usedGb, totalGb) {
+  const usedText = formatStorageSizeGb(usedGb);
+  const totalText = formatStorageSizeGb(totalGb);
+  const usedUnit = usedText.slice(-2);
+  const totalUnit = totalText.slice(-2);
+  return usedUnit === totalUnit ? `${usedText.slice(0, -3)} / ${totalText}` : `${usedText} / ${totalText}`;
+}
 
-    const cards = (hostState.disks || []).map((disk) => {
+const HOST_STORAGE_PRESETS = {
+  default: {
+    defaultVmCount: '4',
+    disks: null
+  },
+  'idle-silent': {
+    defaultVmCount: '4',
+    disks: [
+      {
+        number: 0,
+        name: 'WDC CH SN530 SDBPTPZ-1T00-1024',
+        sizeText: '867.0 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 0,
+        readRate: '0 KB/s',
+        writeRate: '0 KB/s',
+        hostGb: 168.4,
+        assignments: [
+          { vmIdx: 0, actualGb: 32.0 },
+          { vmIdx: 1, actualGb: 24.0 }
+        ]
+      },
+      {
+        number: 1,
+        name: 'WD Blue SN580 NVMe 2TB',
+        sizeText: '1,863.0 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 0,
+        readRate: '0 KB/s',
+        writeRate: '0 KB/s',
+        hostGb: 24.0,
+        assignments: [
+          { vmIdx: 2, actualGb: 51.0 }
+        ]
+      },
+      {
+        number: 2,
+        name: 'Crucial P3 Plus NVMe 4TB',
+        sizeText: '3,726.0 GB',
+        offline: true,
+        canPassthrough: true,
+        pct: 0,
+        readRate: '0 KB/s',
+        writeRate: '0 KB/s'
+      }
+    ]
+  },
+  'single-nvme': {
+    defaultVmCount: '3',
+    disks: [
+      {
+        number: 0,
+        name: 'Micron 2450 NVMe 1TB',
+        sizeText: '953.9 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 18,
+        readRate: '62.4 MB/s',
+        writeRate: '28.5 MB/s',
+        hostGb: 148.0,
+        assignments: [
+          { vmIdx: 0, actualGb: 64.0 },
+          { vmIdx: 1, actualGb: 48.0 },
+          { vmIdx: 2, actualGb: 32.0 }
+        ]
+      }
+    ]
+  },
+  'high-usage': {
+    defaultVmCount: '4',
+    disks: [
+      {
+        number: 0,
+        name: 'Samsung PM9A1 NVMe 512GB',
+        sizeText: '476.9 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 68,
+        readRate: '112.6 MB/s',
+        writeRate: '76.4 MB/s',
+        hostGb: 148.0,
+        assignments: [
+          { vmIdx: 0, actualGb: 112.0 },
+          { vmIdx: 1, actualGb: 98.0 },
+          { vmIdx: 3, actualGb: 86.0 }
+        ]
+      },
+      {
+        number: 1,
+        name: 'WDC WD_BLACK SN850X 2TB',
+        sizeText: '1,863.0 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 24,
+        readRate: '45.0 MB/s',
+        writeRate: '30.2 MB/s',
+        hostGb: 64.0,
+        assignments: [
+          { vmIdx: 2, actualGb: 280.0 }
+        ]
+      }
+    ]
+  },
+  'passthrough-mix': {
+    defaultVmCount: '2',
+    disks: [
+      {
+        number: 0,
+        name: 'WDC CH SN530 1TB',
+        sizeText: '953.9 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 6,
+        readRate: '18.2 MB/s',
+        writeRate: '7.4 MB/s',
+        hostGb: 164.0,
+        assignments: [
+          { vmIdx: 0, actualGb: 56.0 }
+        ]
+      },
+      {
+        number: 1,
+        name: 'Samsung SSD 990 PRO 2TB',
+        sizeText: '1,863.0 GB',
+        offline: true,
+        canPassthrough: false,
+        pct: 42,
+        readRate: '148.5 MB/s',
+        writeRate: '68.0 MB/s',
+        passthroughVmIdx: 1
+      },
+      {
+        number: 2,
+        name: 'WD Ultrastar DC HC310 4TB',
+        sizeText: '3,726.0 GB',
+        offline: true,
+        canPassthrough: true,
+        pct: 0,
+        readRate: '0 KB/s',
+        writeRate: '0 KB/s'
+      }
+    ]
+  },
+  'multi-vm': {
+    defaultVmCount: '8',
+    disks: [
+      {
+        number: 0,
+        name: 'Solidigm P44 Pro 2TB',
+        sizeText: '1,863.0 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 22,
+        readRate: '64.0 MB/s',
+        writeRate: '32.0 MB/s',
+        hostGb: 150.0,
+        assignments: [
+          { vmIdx: 0, actualGb: 142.0 },
+          { vmIdx: 1, actualGb: 210.0 },
+          { vmIdx: 3, actualGb: 118.0 },
+          { vmIdx: 4, actualGb: 164.0 },
+          { vmIdx: 6, actualGb: 96.0 }
+        ]
+      },
+      {
+        number: 1,
+        name: 'Samsung 980 PRO 1TB',
+        sizeText: '931.5 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 18,
+        readRate: '49.4 MB/s',
+        writeRate: '22.8 MB/s',
+        hostGb: 88.0,
+        assignments: [
+          { vmIdx: 2, actualGb: 240.0 },
+          { vmIdx: 5, actualGb: 175.0 },
+          { vmIdx: 7, actualGb: 148.0 }
+        ]
+      }
+    ]
+  },
+  'host-only': {
+    defaultVmCount: '0',
+    disks: [
+      {
+        number: 0,
+        name: 'WDC CH SN530 SDBPTPZ-1T00-1024',
+        sizeText: '867.0 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 4,
+        readRate: '12.0 MB/s',
+        writeRate: '4.8 MB/s',
+        hostGb: 214.0,
+        assignments: []
+      },
+      {
+        number: 1,
+        name: 'WDC WD_BLACK SN850X 2TB',
+        sizeText: '1,863.0 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 1,
+        readRate: '2.4 MB/s',
+        writeRate: '0.8 MB/s',
+        hostGb: 412.0,
+        assignments: []
+      }
+    ]
+  },
+  'enterprise-6disk': {
+    defaultVmCount: '8',
+    disks: [
+      {
+        number: 0,
+        name: 'Micron 7450 PRO 480GB NVMe System Boot',
+        sizeText: '447.1 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 64,
+        readRate: '96.4 MB/s',
+        writeRate: '58.2 MB/s',
+        hostGb: 142.0,
+        assignments: [
+          { vmIdx: 0, actualGb: 152.0 },
+          { vmIdx: 1, actualGb: 122.0 }
+        ]
+      },
+      {
+        number: 1,
+        name: 'Intel Optane SSD P5800X 800GB High Endurance Cache',
+        sizeText: '745.2 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 38,
+        readRate: '185.0 MB/s',
+        writeRate: '124.0 MB/s',
+        hostGb: 48.0,
+        assignments: [
+          { vmIdx: 2, actualGb: 118.0 },
+          { vmIdx: 3, actualGb: 102.0 },
+          { vmIdx: 4, actualGb: 90.0 }
+        ]
+      },
+      {
+        number: 2,
+        name: 'Samsung PM9A3 U.2 Enterprise 1.92TB',
+        sizeText: '1,788.1 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 22,
+        readRate: '74.2 MB/s',
+        writeRate: '42.6 MB/s',
+        hostGb: 64.0,
+        assignments: [
+          { vmIdx: 5, actualGb: 180.0 },
+          { vmIdx: 6, actualGb: 145.0 },
+          { vmIdx: 7, actualGb: 112.0 }
+        ]
+      },
+      {
+        number: 3,
+        name: 'KIOXIA CM6-R Enterprise NVMe 3.84TB',
+        sizeText: '3,576.2 GB',
+        offline: true,
+        canPassthrough: false,
+        pct: 49,
+        readRate: '320.4 MB/s',
+        writeRate: '140.0 MB/s',
+        passthroughVmIdx: 0
+      },
+      {
+        number: 4,
+        name: 'Solidigm D5-P5316 QLC Enterprise 7.68TB',
+        sizeText: '7,152.5 GB',
+        offline: false,
+        canPassthrough: false,
+        pct: 9,
+        readRate: '54.0 MB/s',
+        writeRate: '19.5 MB/s',
+        hostGb: 120.0,
+        assignments: [
+          { vmIdx: 2, actualGb: 2400.0 },
+          { vmIdx: 4, actualGb: 640.0 }
+        ]
+      },
+      {
+        number: 5,
+        name: 'Micron 7450 MAX 1.6TB Standby Pool',
+        sizeText: '1,490.2 GB',
+        offline: true,
+        canPassthrough: true,
+        pct: 0,
+        readRate: '0 KB/s',
+        writeRate: '0 KB/s'
+      }
+    ]
+  }
+};
+
+function buildHostStorageBreakdown() {
+  const activePresetKey = HOST_STORAGE_PRESETS[hostState.mockStoragePreset] ? hostState.mockStoragePreset : 'default';
+  const activePreset = HOST_STORAGE_PRESETS[activePresetKey];
+  const diskList = !hostState.isLive && Array.isArray(activePreset?.disks)
+    ? activePreset.disks
+    : (hostState.disks || []);
+  const hostColor = getHostColor();
+  const colorOrder = getHostColorOrderMode();
+
+  if (hostState.isLive) {
+    const runningVms = [...(hostState.liveVms || []).filter((v) => v.running)]
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    const totalsByKey = new Map();
+    const addSummary = (key, meta, actualGb, ioMb) => {
+      const prev = totalsByKey.get(key) || { ...meta, actualGb: 0, totalMb: 0 };
+      prev.actualGb = Number((prev.actualGb + actualGb).toFixed(1));
+      prev.totalMb = Number((prev.totalMb + ioMb).toFixed(2));
+      totalsByKey.set(key, prev);
+    };
+    addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, 0, 0);
+
+    const cards = diskList.map((disk) => {
+      const sizeGb = Math.max(10, parseStorageSizeGb(disk.sizeText || (disk.sizeGiB ? `${disk.sizeGiB} GB` : '500 GB')));
       const totalRead = parseStorageRateMb(disk.readRate);
       const totalWrite = parseStorageRateMb(disk.writeRate);
       const totalIo = Number((totalRead + totalWrite).toFixed(2));
-      const consumers = [];
-      if (!disk.offline) {
-        consumers.push({
-          key: '__host__',
-          name: '宿主',
-          kind: 'host',
-          roleTag: '宿主存储吞吐',
-          color: HOST_LED_HOST_COLOR,
-          readMb: totalRead,
-          writeMb: totalWrite,
-          totalMb: totalIo,
-          iops: 0,
-          queue: 0
-        });
-        addTotal('__host__', { key: '__host__', name: '宿主', color: HOST_LED_HOST_COLOR }, totalIo);
+      const activePct = Math.max(0, Math.min(100, Math.round(disk.pct || 0)));
+
+      if (disk.offline) {
+        return {
+          disk,
+          sizeGb,
+          usedGb: 0,
+          actualUsedGb: 0,
+          freeGb: sizeGb,
+          activePct: 0,
+          totalRead: 0,
+          totalWrite: 0,
+          totalIo: 0,
+          capConsumers: [],
+          capBarItems: [{ key: '__free__', name: '空闲', kind: 'free', actualGb: sizeGb, color: 'rgba(128, 136, 148, 0.32)' }],
+          ioConsumers: []
+        };
       }
-      return { disk, totalRead, totalWrite, totalIo, activeTotal: totalIo, consumers };
+
+      const vmCapConsumers = [];
+      const vmIoConsumers = [];
+      let vmUsedGb = 0;
+      let vmIoSum = 0;
+      runningVms.forEach((vm, slotIdx) => {
+        const vmDisks = Array.isArray(vm.disks) ? vm.disks : [];
+        const matched = vmDisks.filter((vd) => {
+          const p = String(vd.path || '');
+          const physMatch = p.match(/PhysicalDrive(\d+)/i);
+          if (physMatch) return Number(physMatch[1]) === Number(disk.number);
+          return disk.number === 0;
+        });
+        if (!matched.length) return;
+        const actualGb = Number(matched.reduce((s, d) => s + (Number(d.currentSizeBytes ?? d.fileSizeBytes ?? 0) / 1073741824 || 24), 0).toFixed(1));
+        const readMb = Number(matched.reduce((s, d) => s + (Number(d.readBytesPerSec || 0) / 1048576), 0).toFixed(2));
+        const writeMb = Number(matched.reduce((s, d) => s + (Number(d.writeBytesPerSec || 0) / 1048576), 0).toFixed(2));
+        const ioSum = Number((readMb + writeMb).toFixed(2));
+        const color = getHostVmPaletteColor(slotIdx);
+        vmUsedGb += actualGb;
+        vmIoSum += ioSum;
+        vmCapConsumers.push({ key: `vm:${vm.name}`, name: vm.name, slotIdx, kind: 'vm', color, actualGb });
+        if (ioSum > 0) vmIoConsumers.push({ key: `vm:${vm.name}`, name: vm.name, slotIdx, kind: 'vm', color, readMb, writeMb, totalMb: ioSum, iops: 0, queue: 0 });
+        addSummary(`vm:${vm.name}`, { key: `vm:${vm.name}`, name: vm.name, slotIdx, kind: 'vm', color }, actualGb, ioSum);
+      });
+
+      const hostGb = Number(Math.min(Math.max(12, sizeGb * 0.16), Math.max(0, sizeGb * 0.88 - vmUsedGb)).toFixed(1));
+      const actualUsedGb = Number(Math.min(sizeGb, hostGb + vmUsedGb).toFixed(1));
+      const freeGb = Number(Math.max(0, sizeGb - actualUsedGb).toFixed(1));
+
+      const hostRead = Number(Math.max(0, totalRead * 0.45).toFixed(2));
+      const hostWrite = Number(Math.max(0, totalWrite * 0.45).toFixed(2));
+      const hostIo = Number(Math.max(0, totalIo - vmIoSum > 0 ? totalIo - vmIoSum : hostRead + hostWrite).toFixed(2));
+      addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, hostGb, hostIo);
+
+      const hostCap = { key: '__host__', name: '宿主', kind: 'host', color: hostColor, actualGb: hostGb };
+      const capConsumers = arrangeHostConsumers({
+        hostItem: hostCap,
+        vmItems: vmCapConsumers,
+        valueKey: 'actualGb',
+        colorOrder
+      });
+      const capBarItems = freeGb > 0.05
+        ? [...capConsumers, { key: '__free__', name: '空闲', kind: 'free', color: 'rgba(128, 136, 148, 0.32)', actualGb: freeGb }]
+        : capConsumers;
+      const ioConsumers = arrangeHostConsumers({
+        hostItem: { key: '__host__', name: '宿主', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIo, iops: 0, queue: 0 },
+        vmItems: vmIoConsumers,
+        valueKey: 'totalMb',
+        colorOrder
+      }).filter((c) => c.totalMb > 0);
+
+      return {
+        disk,
+        sizeGb,
+        usedGb: actualUsedGb,
+        actualUsedGb,
+        freeGb,
+        activePct,
+        totalRead,
+        totalWrite,
+        totalIo: Number(Math.max(totalIo, ioConsumers.reduce((s, c) => s + c.totalMb, 0)).toFixed(2)),
+        capConsumers,
+        capBarItems,
+        ioConsumers
+      };
     });
 
-    const hostItem = diskTotalsByKey.get('__host__');
-    return { cards, hostItem, vmItems: [], orderedItems: [hostItem] };
+    const hostItem = totalsByKey.get('__host__');
+    const vmItems = arrangeHostConsumers({
+      hostItem: null,
+      vmItems: runningVms.map((v) => totalsByKey.get(`vm:${v.name}`)).filter(Boolean),
+      valueKey: 'actualGb',
+      colorOrder
+    });
+    return { cards, hostItem, vmItems, orderedItems: [hostItem, ...vmItems] };
   }
 
-  const vmCount = Math.max(1, Number(hostState.mockVmCount) || HOST_SYS.runningVmCount || 2);
-  const vms = Array.from({ length: vmCount }, (_, i) => ({
-    key: `vm:${HOST_LED_MOCK_NAMES[i] || `vm-node-${i + 1}`}`,
-    name: HOST_LED_MOCK_NAMES[i] || `vm-node-${i + 1}`,
-    color: i < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[i] : HOST_LED_OTHER_COLOR
-  }));
+  const rawVmCount = hostState.mockVmCount;
+  const parsedVmCount = rawVmCount === '' || rawVmCount === null || rawVmCount === undefined
+    ? (HOST_SYS.runningVmCount || 2)
+    : Number(rawVmCount);
+  const vmCount = Math.max(0, Number.isFinite(parsedVmCount) ? Math.round(parsedVmCount) : 2);
 
-  const diskTotalsByKey = new Map();
-  const addTotal = (key, meta, mb) => {
-    const prev = diskTotalsByKey.get(key) || { ...meta, totalMb: 0 };
-    prev.totalMb = Number((prev.totalMb + mb).toFixed(2));
-    diskTotalsByKey.set(key, prev);
+  if (activePresetKey !== 'default') {
+    const totalsByKey = new Map();
+    const addSummary = (key, meta, actualGb, ioMb) => {
+      const prev = totalsByKey.get(key) || { ...meta, actualGb: 0, totalMb: 0 };
+      prev.actualGb = Number((prev.actualGb + actualGb).toFixed(1));
+      prev.totalMb = Number((prev.totalMb + ioMb).toFixed(2));
+      totalsByKey.set(key, prev);
+    };
+    addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, 0, 0);
+
+    const onlineNonPtIndexes = diskList
+      .map((d, idx) => (!d.offline && d.passthroughVmIdx === undefined ? idx : -1))
+      .filter((idx) => idx >= 0);
+
+    const presetBaseCount = Math.max(0, Number(activePreset?.defaultVmCount) || 0);
+    const extraCount = Math.max(0, vmCount - presetBaseCount);
+    const extraPerDisk = new Map();
+    for (let e = 0; e < extraCount && onlineNonPtIndexes.length > 0; e++) {
+      const vmIdx = presetBaseCount + e;
+      const targetDiskIdx = onlineNonPtIndexes[e % onlineNonPtIndexes.length];
+      if (!extraPerDisk.has(targetDiskIdx)) extraPerDisk.set(targetDiskIdx, []);
+      extraPerDisk.get(targetDiskIdx).push({
+        vmIdx,
+        actualGb: 36 + ((vmIdx * 7) % 44)
+      });
+    }
+
+    const cards = diskList.map((disk, diskIdx) => {
+      const sizeGb = Math.max(10, parseStorageSizeGb(disk.sizeText));
+      const totalRead = parseStorageRateMb(disk.readRate);
+      const totalWrite = parseStorageRateMb(disk.writeRate);
+      const activePct = Math.max(0, Math.min(100, Math.round(disk.pct || 0)));
+
+      if (disk.offline && disk.passthroughVmIdx !== undefined && vmCount > 0) {
+        const vmIdx = disk.passthroughVmIdx;
+        const name = getMockVmName(vmIdx);
+        const key = `vm:${name}`;
+        const color = getHostVmPaletteColor(vmIdx);
+        const ptConsumer = {
+          key,
+          name,
+          slotIdx: vmIdx,
+          kind: 'vm',
+          color,
+          actualGb: Number(sizeGb.toFixed(1)),
+          passthrough: true
+        };
+        const ptIo = Number((totalRead + totalWrite).toFixed(1));
+        addSummary(key, { key, name, slotIdx: vmIdx, kind: 'vm', color }, ptConsumer.actualGb, ptIo);
+        return {
+          disk,
+          sizeGb,
+          usedGb: sizeGb,
+          actualUsedGb: sizeGb,
+          freeGb: 0,
+          activePct,
+          totalRead,
+          totalWrite,
+          totalIo: ptIo,
+          capConsumers: [ptConsumer],
+          capBarItems: [ptConsumer],
+          ioConsumers: ptIo > 0 ? [{ key, name, slotIdx: vmIdx, kind: 'vm', color, readMb: totalRead, writeMb: totalWrite, totalMb: ptIo, iops: 420, queue: 2 }] : []
+        };
+      }
+
+      if (disk.offline) {
+        return {
+          disk,
+          sizeGb,
+          usedGb: 0,
+          actualUsedGb: 0,
+          freeGb: sizeGb,
+          activePct: 0,
+          totalRead: 0,
+          totalWrite: 0,
+          totalIo: 0,
+          capConsumers: [],
+          capBarItems: [{ key: '__free__', name: '未分配空闲', kind: 'free', actualGb: sizeGb, color: 'rgba(128, 136, 148, 0.25)' }],
+          ioConsumers: []
+        };
+      }
+
+      const hostGb = Number((typeof disk.hostGb === 'number' ? disk.hostGb : 48.0).toFixed(1));
+      const baseAssign = Array.isArray(disk.assignments) ? disk.assignments : [];
+      const activeAssign = vmCount === 0
+        ? []
+        : [...baseAssign.filter((a) => a.vmIdx < vmCount || vmCount >= presetBaseCount), ...(extraPerDisk.get(diskIdx) || [])];
+
+      const rawVmSum = activeAssign.reduce((s, a) => s + Math.max(0.1, Number(a.actualGb) || 0), 0);
+      const maxVmRoom = Math.max(0, sizeGb * 0.94 - hostGb);
+      const scaleFactor = rawVmSum > maxVmRoom && rawVmSum > 0 ? maxVmRoom / rawVmSum : 1;
+
+      const vmCapConsumers = activeAssign.map((a) => {
+        const name = getMockVmName(a.vmIdx);
+        const key = `vm:${name}`;
+        const actualGb = Number(Math.max(0.1, (Number(a.actualGb) || 0) * scaleFactor).toFixed(1));
+        return {
+          key,
+          name,
+          slotIdx: a.vmIdx,
+          kind: 'vm',
+          color: getHostVmPaletteColor(a.vmIdx),
+          actualGb
+        };
+      });
+
+      const vmUsedGb = Number(vmCapConsumers.reduce((s, c) => s + c.actualGb, 0).toFixed(1));
+      const actualUsedGb = Number(Math.min(sizeGb, hostGb + vmUsedGb).toFixed(1));
+      const freeGb = Number(Math.max(0, sizeGb - actualUsedGb).toFixed(1));
+
+      const hostRead = Number((totalRead * (vmCapConsumers.length === 0 ? 1 : disk.number === 0 ? 0.45 : 0.14)).toFixed(1));
+      const hostWrite = Number((totalWrite * (vmCapConsumers.length === 0 ? 1 : disk.number === 0 ? 0.42 : 0.12)).toFixed(1));
+      const hostIoTotal = Number((hostRead + hostWrite).toFixed(1));
+      const vmIoConsumers = [];
+      let remR = Number(Math.max(0, totalRead - hostRead).toFixed(1));
+      let remW = Number(Math.max(0, totalWrite - hostWrite).toFixed(1));
+      vmCapConsumers.forEach((vc, idx) => {
+        const isLast = idx === vmCapConsumers.length - 1;
+        const share = isLast ? 1 : 1 / Math.max(1, vmCapConsumers.length - idx);
+        const r = Number((remR * share).toFixed(1));
+        const w = Number((remW * share).toFixed(1));
+        remR = Math.max(0, Number((remR - r).toFixed(1)));
+        remW = Math.max(0, Number((remW - w).toFixed(1)));
+        const sum = Number((r + w).toFixed(1));
+        if (sum > 0) {
+          vmIoConsumers.push({
+            key: vc.key,
+            name: vc.name,
+            slotIdx: vc.slotIdx,
+            kind: 'vm',
+            color: vc.color,
+            readMb: r,
+            writeMb: w,
+            totalMb: sum,
+            iops: Math.max(24, Math.round(sum * 32)),
+            queue: sum >= 8 ? 2 : 1
+          });
+        }
+      });
+
+      const ioMap = new Map(vmIoConsumers.map((c) => [c.key, c.totalMb]));
+      vmCapConsumers.forEach((c) => addSummary(c.key, c, c.actualGb, ioMap.get(c.key) || 0));
+      addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, hostGb, hostIoTotal);
+
+      const hostCap = hostGb > 0.01 ? { key: '__host__', name: '宿主', kind: 'host', color: hostColor, actualGb: hostGb } : null;
+      const capConsumers = arrangeHostConsumers({
+        hostItem: hostCap,
+        vmItems: vmCapConsumers,
+        valueKey: 'actualGb',
+        colorOrder
+      });
+      const capBarItems = freeGb > 0.05
+        ? [...capConsumers, { key: '__free__', name: '空闲', kind: 'free', color: 'rgba(128, 136, 148, 0.32)', actualGb: freeGb }]
+        : capConsumers;
+      const ioConsumers = arrangeHostConsumers({
+        hostItem: { key: '__host__', name: '宿主', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIoTotal, iops: 120, queue: 1 },
+        vmItems: vmIoConsumers,
+        valueKey: 'totalMb',
+        colorOrder
+      }).filter((c) => c.totalMb > 0);
+
+      return {
+        disk,
+        sizeGb,
+        usedGb: actualUsedGb,
+        actualUsedGb,
+        freeGb,
+        activePct,
+        totalRead,
+        totalWrite,
+        totalIo: Number(ioConsumers.reduce((s, c) => s + c.totalMb, 0).toFixed(1)),
+        capConsumers,
+        capBarItems,
+        ioConsumers
+      };
+    });
+
+    const hostItem = totalsByKey.get('__host__');
+    const vmItems = arrangeHostConsumers({
+      hostItem: null,
+      vmItems: Array.from(totalsByKey.values()).filter((it) => it.kind === 'vm'),
+      valueKey: 'actualGb',
+      colorOrder
+    });
+    return { cards, hostItem, vmItems, orderedItems: [hostItem, ...vmItems] };
+  }
+
+  const vms = Array.from({ length: vmCount }, (_, i) => {
+    const name = getMockVmName(i);
+    return {
+      idx: i,
+      slotIdx: i,
+      key: `vm:${name}`,
+      name,
+      color: getHostVmPaletteColor(i),
+      actualGb: Math.max(16, 56 - ((i * 5) % 34))
+    };
+  });
+
+  const totalsByKey = new Map();
+  const addSummary = (key, meta, actualGb, ioMb) => {
+    const prev = totalsByKey.get(key) || { ...meta, actualGb: 0, totalMb: 0 };
+    prev.actualGb = Number((prev.actualGb + actualGb).toFixed(1));
+    prev.totalMb = Number((prev.totalMb + ioMb).toFixed(2));
+    totalsByKey.set(key, prev);
   };
-  addTotal('__host__', { key: '__host__', name: '宿主', color: HOST_LED_HOST_COLOR }, 0);
-  vms.forEach((vm) => addTotal(vm.key, vm, 0));
+  addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, 0, 0);
+  vms.forEach((vm) => addSummary(vm.key, { ...vm, kind: 'vm' }, 0, 0));
 
-  const cards = (hostState.disks || []).map((disk) => {
+  const onlineDisks = diskList.filter((d) => !d.offline);
+  const hasSecondaryOnline = onlineDisks.length > 1;
+
+  const cards = diskList.map((disk) => {
+    const sizeGb = Math.max(10, parseStorageSizeGb(disk.sizeText));
     const totalRead = parseStorageRateMb(disk.readRate);
     const totalWrite = parseStorageRateMb(disk.writeRate);
     const totalIo = Number((totalRead + totalWrite).toFixed(2));
+    const activePct = Math.max(0, Math.min(100, Math.round(disk.pct || 0)));
 
-    const consumers = [];
-    if (!disk.offline && disk.number === 0) {
-      const hostRead = Number((totalRead * 0.445).toFixed(1));
-      const hostWrite = Number((totalWrite * 0.42).toFixed(1));
-      const hostTotal = Number((hostRead + hostWrite).toFixed(1));
-      consumers.push({
-        key: '__host__',
-        name: '宿主',
-        kind: 'host',
-        roleTag: '宿主系统与文件 IO',
-        color: HOST_LED_HOST_COLOR,
-        readMb: hostRead,
-        writeMb: hostWrite,
-        totalMb: hostTotal,
-        iops: 420,
-        queue: 1
-      });
-      addTotal('__host__', { key: '__host__', name: '宿主', color: HOST_LED_HOST_COLOR }, hostTotal);
+    if (disk.offline) {
+      return {
+        disk,
+        sizeGb,
+        usedGb: 0,
+        actualUsedGb: 0,
+        freeGb: sizeGb,
+        activePct: 0,
+        totalRead: 0,
+        totalWrite: 0,
+        totalIo: 0,
+        capConsumers: [],
+        capBarItems: [{ key: '__free__', name: '未分配空闲', kind: 'free', actualGb: sizeGb, color: 'rgba(128, 136, 148, 0.25)' }],
+        ioConsumers: []
+      };
+    }
 
-      let remRead = Number((totalRead - hostRead).toFixed(1));
-      let remWrite = Number((totalWrite - hostWrite).toFixed(1));
-      vms.forEach((vm, idx) => {
-        const isLast = idx === vms.length - 1;
-        const factor = idx === 0 ? 0.66 : Math.max(0.15, 0.34 / Math.max(1, vms.length - 1));
-        const r = isLast ? Math.max(0, Number(remRead.toFixed(1))) : Number((remRead * factor).toFixed(1));
-        const w = isLast ? Math.max(0, Number(remWrite.toFixed(1))) : Number((remWrite * factor).toFixed(1));
-        if (!isLast) {
-          remRead = Math.max(0, Number((remRead - r).toFixed(1)));
-          remWrite = Math.max(0, Number((remWrite - w).toFixed(1)));
-        }
-        const sum = Number((r + w).toFixed(1));
-        consumers.push({
+    const hostGb = disk.number === 0 ? 168.4 : 24.0;
+    const diskVms = hasSecondaryOnline
+      ? vms.filter((v) => (disk.number === 0 ? v.idx === 0 || v.idx % 4 === 0 : v.idx !== 0 && v.idx % 4 !== 0))
+      : vms;
+
+    const maxVmCap = Math.max(0, sizeGb * 0.86 - hostGb);
+    const rawVmSum = diskVms.reduce((s, v) => s + v.actualGb, 0) || 1;
+    const capScale = rawVmSum > maxVmCap ? maxVmCap / rawVmSum : 1;
+
+    const vmCapConsumers = diskVms.map((v) => {
+      const gb = Number((v.actualGb * capScale).toFixed(1));
+      return {
+        key: v.key,
+        name: v.name,
+        slotIdx: v.slotIdx,
+        kind: 'vm',
+        color: v.color,
+        actualGb: gb
+      };
+    });
+
+    const vmUsedGb = Number(vmCapConsumers.reduce((s, c) => s + c.actualGb, 0).toFixed(1));
+    const actualUsedGb = Number(Math.min(sizeGb, hostGb + vmUsedGb).toFixed(1));
+    const freeGb = Number(Math.max(0, sizeGb - actualUsedGb).toFixed(1));
+
+    const hostRead = Number((totalRead * (disk.number === 0 ? 0.45 : 0.12)).toFixed(1));
+    const hostWrite = Number((totalWrite * (disk.number === 0 ? 0.42 : 0.10)).toFixed(1));
+    const hostIoTotal = Number((hostRead + hostWrite).toFixed(1));
+    const vmIoConsumers = [];
+    const activeIoVms = diskVms.slice(0, Math.min(diskVms.length, 6));
+    let remR = Number(Math.max(0, totalRead - hostRead).toFixed(1));
+    let remW = Number(Math.max(0, totalWrite - hostWrite).toFixed(1));
+
+    activeIoVms.forEach((vm, idx) => {
+      const isLast = idx === activeIoVms.length - 1;
+      const ratio = idx === 0 ? 0.48 : Math.max(0.12, 0.52 / Math.max(1, activeIoVms.length - 1));
+      const r = isLast ? Number(remR.toFixed(1)) : Number((remR * ratio).toFixed(1));
+      const w = isLast ? Number(remW.toFixed(1)) : Number((remW * ratio).toFixed(1));
+      if (!isLast) {
+        remR = Math.max(0, Number((remR - r).toFixed(1)));
+        remW = Math.max(0, Number((remW - w).toFixed(1)));
+      }
+      const sum = Number((r + w).toFixed(1));
+      if (sum > 0) {
+        vmIoConsumers.push({
           key: vm.key,
           name: vm.name,
+          slotIdx: vm.slotIdx,
           kind: 'vm',
-          roleTag: idx % 2 === 0 ? '动态 VHDX' : '固定 VHDX',
           color: vm.color,
           readMb: r,
           writeMb: w,
           totalMb: sum,
-          iops: Math.max(35, Math.round(sum * 34)),
-          queue: sum >= 6 ? 1 : 0
+          iops: Math.max(24, Math.round(sum * 32)),
+          queue: sum >= 8 ? 2 : sum >= 3 ? 1 : 0
         });
-        addTotal(vm.key, vm, sum);
-      });
-    }
+      }
+    });
 
-    const activeTotal = consumers.reduce((s, c) => s + c.totalMb, 0);
+    const ioMap = new Map(vmIoConsumers.map((c) => [c.key, c.totalMb]));
+    vmCapConsumers.forEach((c) => addSummary(c.key, c, c.actualGb, ioMap.get(c.key) || 0));
+    addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, hostGb, hostIoTotal);
+
+    const hostCap = { key: '__host__', name: '宿主', kind: 'host', color: hostColor, actualGb: hostGb };
+    const capConsumers = arrangeHostConsumers({
+      hostItem: hostCap,
+      vmItems: vmCapConsumers,
+      valueKey: 'actualGb',
+      colorOrder
+    });
+    const capBarItems = freeGb > 0.05
+      ? [...capConsumers, { key: '__free__', name: '空闲', kind: 'free', color: 'rgba(128, 136, 148, 0.32)', actualGb: freeGb }]
+      : capConsumers;
+    const ioConsumers = arrangeHostConsumers({
+      hostItem: { key: '__host__', name: '宿主', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIoTotal, iops: disk.number === 0 ? 310 : 95, queue: 1 },
+      vmItems: vmIoConsumers,
+      valueKey: 'totalMb',
+      colorOrder
+    }).filter((c) => c.totalMb > 0);
+
     return {
       disk,
+      sizeGb,
+      usedGb: actualUsedGb,
+      actualUsedGb,
+      freeGb,
+      activePct,
       totalRead,
       totalWrite,
-      totalIo,
-      activeTotal,
-      consumers
+      totalIo: Number(ioConsumers.reduce((s, c) => s + c.totalMb, 0).toFixed(1)),
+      capConsumers,
+      capBarItems,
+      ioConsumers
     };
   });
 
-  const hostItem = diskTotalsByKey.get('__host__');
-  const vmItems = vms.map((v) => diskTotalsByKey.get(v.key)).filter(Boolean);
-
-  return {
-    cards,
-    hostItem,
-    vmItems,
-    orderedItems: [hostItem, ...vmItems]
-  };
+  const hostItem = totalsByKey.get('__host__');
+  const vmItems = arrangeHostConsumers({
+    hostItem: null,
+    vmItems: vms.map((v) => totalsByKey.get(v.key)).filter(Boolean),
+    valueKey: 'actualGb',
+    colorOrder
+  });
+  return { cards, hostItem, vmItems, orderedItems: [hostItem, ...vmItems] };
 }
 
-function renderHostStorageLegendSidebar(storageData, focusKey) {
-  const makeChip = (it) => `
-    <button type="button"
-      class="host-led-chip host-mem-side-chip ${hostState.selectedStorageKey === it.key ? 'is-selected' : ''} ${focusKey === it.key ? 'is-hovered' : ''}"
-      data-storage-key="${esc(it.key)}"
-      title="${esc(it.name)} (${formatStorageRateMb(it.totalMb)})"
-      style="--led-color:${it.color};">
-      <span class="host-led-swatch"></span>
-      <span class="host-led-chip-name">${esc(it.name)}</span>
-      <span class="host-mem-chip-gb">${it.totalMb > 0 ? `${it.totalMb.toFixed(1)}M` : '0'}</span>
-    </button>
-  `;
+function renderHostStorageLegendSidebar(storageData, hoveredKey) {
+  const selectedSet = new Set(hostState.selectedStorageKeys || []);
+  const makeChip = (it) => {
+    const chipReading = formatStorageSizeGb(it.actualGb);
+    const chipTitle = `${it.name}，实占 ${chipReading}，速率 ${formatStorageRateMb(it.totalMb)}`;
+    return `
+      <button type="button"
+        class="host-led-chip ${selectedSet.has(it.key) ? 'is-selected' : ''} ${hoveredKey === it.key ? 'is-hovered' : ''}"
+        data-storage-key="${esc(it.key)}"
+        title="${esc(chipTitle)}"
+        style="--led-color:${it.color};">
+        <span class="host-led-swatch"></span>
+        <span class="host-led-chip-name">${esc(it.name)}</span>
+      </button>
+    `;
+  };
 
   return `
     <div class="host-rel-summary-box">
@@ -2661,129 +3245,451 @@ function renderHostStorageLegendSidebar(storageData, focusKey) {
         ${makeChip(storageData.hostItem)}
       </div>
       <div class="host-led-legend host-led-vm-scroll">
-        ${storageData.vmItems.map((v) => makeChip(v)).join('')}
+        ${storageData.vmItems.length > 0
+          ? storageData.vmItems.map((v) => makeChip(v)).join('')
+          : '<div class="host-gpu-empty-note">当前物理盘暂无虚拟机磁盘</div>'}
       </div>
     </div>
   `;
 }
 
-function renderHostStorageOverview(storageData, focusKey) {
+function buildStorageBarSegmentsHtml({ diskNumber, kind, tipJson, items, totalValue, focusSet, barCls, isIoBar = false }) {
+  const safeTotal = Math.max(0.01, totalValue);
+  let renderItems = items;
+  if (isIoBar && !focusSet && items.length > 6) {
+    const kept = [];
+    let otherMb = 0;
+    items.forEach((it) => {
+      const pct = (it.totalMb / safeTotal) * 100;
+      if (it.kind === 'host' || kept.length < 5 || pct >= 4) {
+        kept.push(it);
+      } else {
+        otherMb += it.totalMb;
+      }
+    });
+    if (otherMb > 0) {
+      kept.push({ key: '__other__', name: '其他低负载虚拟机', kind: 'other', color: HOST_LED_OTHER_COLOR, totalMb: otherMb });
+    }
+    renderItems = kept;
+  }
+
+  const segsHtml = renderItems
+    .map((item) => {
+      const isFree = item.kind === 'free';
+      const isOther = item.kind === 'other';
+      const isSelectable = !isFree && !isOther;
+      const isFocused = isSelectable && Boolean(focusSet && focusSet.has(item.key));
+      const isDimmed = Boolean(focusSet) && !isFocused;
+      const segId = `${kind}:${diskNumber}:${item.key}`;
+      const keyAttr = isSelectable ? ` data-storage-key="${esc(item.key)}"` : '';
+      const val = isIoBar ? item.totalMb : item.actualGb;
+      if (val <= 0) return '';
+      const rawPct = (val / safeTotal) * 100;
+      const cls = [
+        'host-share-seg',
+        isFree ? 'is-free' : '',
+        isFocused ? 'is-focused' : '',
+        isDimmed ? 'is-dimmed' : ''
+      ].filter(Boolean).join(' ');
+      const bgStyle = isFree ? '' : `background:${item.color};`;
+      return `<div class="${cls}"${keyAttr} data-storage-seg="${esc(segId)}" data-storage-tip="${esc(tipJson)}" style="width:${Math.max(0.5, rawPct).toFixed(2)}%;${bgStyle}"></div>`;
+    })
+    .filter(Boolean)
+    .join('');
+
+  return `<div class="host-share-bar ${barCls}">${segsHtml}</div>`;
+}
+
+function getStorageDiskMeta(card, focusSet, orderedItems) {
+  const {
+    disk,
+    sizeGb,
+    actualUsedGb,
+    freeGb,
+    capConsumers,
+    capBarItems,
+    ioConsumers,
+    totalRead,
+    totalWrite,
+    activePct
+  } = card;
+  const matchedCap = focusSet ? capBarItems.filter((c) => c.kind !== 'free' && focusSet.has(c.key)) : [];
+  const matchedIo = focusSet ? ioConsumers.filter((c) => focusSet.has(c.key)) : [];
+  const focusedActualGb = matchedCap.reduce((s, c) => s + (c.actualGb || 0), 0);
+  const focusedRead = matchedIo.reduce((s, c) => s + (c.readMb || 0), 0);
+  const focusedWrite = matchedIo.reduce((s, c) => s + (c.writeMb || 0), 0);
+
+  const isOfflineEmpty = Boolean(disk.offline) && capConsumers.length === 0;
+  const hasFocusMatch = !focusSet || (isOfflineEmpty ? !focusSet : (matchedCap.length > 0 || matchedIo.length > 0));
+  const headCapReading = focusSet
+    ? formatStorageSizeGb(focusedActualGb)
+    : formatStoragePairReading(actualUsedGb, sizeGb);
+  const headIoReading = focusSet
+    ? `${formatStorageRateMb(focusedRead)} / ${formatStorageRateMb(focusedWrite)}`
+    : `${formatStorageRateMb(totalRead)} / ${formatStorageRateMb(totalWrite)}`;
+
+  const singleItem = focusSet && focusSet.size === 1 ? orderedItems.find((it) => focusSet.has(it.key)) : null;
+  const headSubText = isOfflineEmpty
+    ? '已脱机（可直通独占）'
+    : focusSet
+      ? `${singleItem ? singleItem.name : `已选 ${focusSet.size} 项`}  读 ${formatStorageRateMb(focusedRead)}  写 ${formatStorageRateMb(focusedWrite)}`
+      : disk.offline
+        ? `直通独占  读 ${formatStorageRateMb(totalRead)}  写 ${formatStorageRateMb(totalWrite)}`
+        : `空闲 ${formatStorageSizeGb(freeGb)}  读 ${formatStorageRateMb(totalRead)}  写 ${formatStorageRateMb(totalWrite)}`;
+
+  const capTipSlices = capConsumers.map((c) => ({
+    key: c.key,
+    name: c.name,
+    value: formatStorageSizeGb(c.actualGb),
+    color: c.color
+  }));
+  capTipSlices.push({
+    key: '__free__',
+    name: '空闲',
+    value: formatStorageSizeGb(freeGb),
+    color: 'rgba(128, 136, 148, 0.55)',
+    divider: true
+  });
+
+  const capTipJson = JSON.stringify({
+    kind: 'pool',
+    title: `磁盘 ${disk.number}`,
+    sub: formatStoragePairReading(actualUsedGb, sizeGb),
+    slices: capTipSlices
+  });
+
+  const ioTipJson = JSON.stringify({
+    kind: 'pool',
+    title: `磁盘 ${disk.number}`,
+    sub: `实时 IO (${formatStorageRateMb(card.totalIo)} / 活动 ${activePct}%)`,
+    slices: ioConsumers.map((c) => ({
+      key: c.key,
+      name: c.name,
+      value: `读 ${formatStorageRateMb(c.readMb)} / 写 ${formatStorageRateMb(c.writeMb)}`,
+      color: c.color
+    })),
+    emptyText: '当前磁盘无读写吞吐'
+  });
+
+  const roleBadge = disk.number === 0
+    ? '系统盘'
+    : disk.offline && !isOfflineEmpty
+      ? '直通独占盘'
+      : disk.canPassthrough
+        ? '可直通独占'
+        : '数据盘';
+  const vmCountOnDisk = Math.max(0, card.capConsumers.filter((c) => c.kind === 'vm').length);
+  const shareBadge = isOfflineEmpty
+    ? '已脱机'
+    : disk.offline
+      ? 'VM 直通独占'
+      : vmCountOnDisk > 0
+        ? `宿主 + ${vmCountOnDisk} 台 VM`
+        : '仅宿主使用';
+
+  return {
+    hasFocusMatch,
+    isOfflineEmpty,
+    headCapReading,
+    headIoReading,
+    headSubText,
+    focusedGb: focusedActualGb,
+    focusedRead,
+    focusedWrite,
+    capTipJson,
+    ioTipJson,
+    roleBadge,
+    shareBadge
+  };
+}
+
+function renderHostStorageOverview(storageData, focusKeys, hoveredKey) {
+  const focusSet = toSelectionSet(focusKeys);
+  const styleMode = STORAGE_STYLE_CANDIDATES.includes(hostState.storageStyle) ? hostState.storageStyle : 'capacity-hero';
+  const hlCls = `is-hl-${hostState.highlightStyle || 'elevated-card'}`;
+
+  if (styleMode === 'capacity-hero') {
+    const onlineCount = storageData.cards.filter((c) => !(c.disk.offline && c.capConsumers.length === 0)).length;
+    const stageCount = onlineCount > 0 ? onlineCount : storageData.cards.length;
+    const countCls = stageCount <= 4 ? `is-mem-count-${stageCount}` : 'is-mem-count-many';
+    const speedMode = STORAGE_SPEED_MODES.includes(hostState.storageSpeed) ? hostState.storageSpeed : 'off';
+    const idleMode = STORAGE_SPEED_IDLE_MODES.includes(hostState.storageSpeedIdle) ? hostState.storageSpeedIdle : 'hide-idle';
+    const cardsHtml = storageData.cards
+      .map((card) => {
+        const meta = getStorageDiskMeta(card, focusSet, storageData.orderedItems);
+        if (meta.isOfflineEmpty) {
+          return `
+            <div class="host-share-card host-mem-node-card host-storage-hero-card is-offline-disk ${meta.hasFocusMatch ? '' : 'is-dimmed'}">
+              <div class="host-share-card-head">
+                <div class="host-share-card-title-wrap">
+                  <div class="host-share-icon-box"><span class="fi">&#xEDA2;</span></div>
+                  <div class="host-share-title-line">
+                    <span class="host-share-title">磁盘 ${card.disk.number}</span>
+                    <span class="host-share-model" title="${esc(card.disk.name)}">${esc(card.disk.name)}</span>
+                  </div>
+                </div>
+                <div class="host-share-reading-col">
+                  <span class="host-share-reading-sub">已脱机</span>
+                  <span class="host-share-reading">${esc(formatStorageSizeGb(card.sizeGb))}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        const capBarHtml = buildStorageBarSegmentsHtml({
+          diskNumber: card.disk.number,
+          kind: 'cap',
+          tipJson: meta.capTipJson,
+          items: card.capBarItems,
+          totalValue: card.sizeGb,
+          focusSet,
+          barCls: 'is-hero'
+        });
+        const heroReading = meta.headCapReading;
+        const readMb = focusSet ? meta.focusedRead : card.totalRead;
+        const writeMb = focusSet ? meta.focusedWrite : card.totalWrite;
+        const isRateActive = readMb + writeMb >= 0.1;
+        const showRate = speedMode !== 'off' && (idleMode === 'always' || isRateActive);
+        const rateText = `读 ${formatStorageRateMb(readMb)} / 写 ${formatStorageRateMb(writeMb)}`;
+        const headerPillHtml = speedMode === 'header-pill' && showRate
+          ? `<span class="host-storage-rate-pill ${isRateActive ? 'is-active' : 'is-quiet'}">${esc(rateText)}</span>`
+          : '';
+        let extraSpeedHtml = '';
+        if (speedMode === 'footer-row') {
+          const rightRateHtml = showRate
+            ? `<span class="host-storage-hero-rate ${isRateActive ? 'is-active' : 'is-quiet'}">${esc(rateText)}</span>`
+            : '';
+          extraSpeedHtml = `
+            <div class="host-storage-hero-foot">
+              <span>空闲 ${esc(formatStorageSizeGb(card.freeGb))}</span>
+              ${rightRateHtml}
+            </div>
+          `;
+        } else if (speedMode === 'dual-bar') {
+          const ioBarHtml = buildStorageBarSegmentsHtml({
+            diskNumber: card.disk.number,
+            kind: 'io',
+            tipJson: meta.ioTipJson,
+            items: card.ioConsumers,
+            totalValue: Math.max(0.1, card.totalIo),
+            focusSet,
+            barCls: 'is-hero-io',
+            isIoBar: true
+          });
+          const ioRightHtml = showRate
+            ? `<span class="host-storage-hero-rate ${isRateActive ? 'is-active' : 'is-quiet'}">${esc(rateText)}</span>`
+            : '<span class="host-storage-hero-rate is-quiet">静默</span>';
+          extraSpeedHtml = `
+            <div class="host-storage-hero-io">
+              <div class="host-storage-hero-io-head">
+                <span>实时读写分摊</span>
+                ${ioRightHtml}
+              </div>
+              ${ioBarHtml}
+            </div>
+          `;
+        }
+        return `
+          <div class="host-share-card host-mem-node-card host-storage-hero-card ${meta.hasFocusMatch ? '' : 'is-dimmed'}">
+            <div class="host-share-card-head">
+              <div class="host-share-card-title-wrap">
+                <div class="host-share-icon-box"><span class="fi">&#xEDA2;</span></div>
+                <div class="host-share-title-line">
+                  <span class="host-share-title">磁盘 ${card.disk.number}</span>
+                  <span class="host-share-model" title="${esc(card.disk.name)}">${esc(card.disk.name)}</span>
+                  ${headerPillHtml}
+                </div>
+              </div>
+              <div class="host-share-reading-col">
+                <span class="host-share-reading">${esc(heroReading)}</span>
+              </div>
+            </div>
+            ${capBarHtml}
+            ${extraSpeedHtml}
+          </div>
+        `;
+      })
+      .join('');
+    return `
+      <div class="host-rel-wrap is-legend-right ${hlCls}">
+        <div class="host-share-stage is-mem-stage ${countCls}">${cardsHtml}</div>
+        ${renderHostStorageLegendSidebar(storageData, hoveredKey)}
+      </div>
+    `;
+  }
+
+  if (styleMode === 'side-by-side') {
+    const sectionsHtml = storageData.cards
+      .map((card) => {
+        const meta = getStorageDiskMeta(card, focusSet, storageData.orderedItems);
+        const capBarHtml = buildStorageBarSegmentsHtml({
+          diskNumber: card.disk.number,
+          kind: 'cap',
+          tipJson: meta.capTipJson,
+          items: card.capBarItems,
+          totalValue: card.sizeGb,
+          focusSet,
+          barCls: 'is-storage-side'
+        });
+        const ioBarHtml = buildStorageBarSegmentsHtml({
+          diskNumber: card.disk.number,
+          kind: 'io',
+          tipJson: meta.ioTipJson,
+          items: card.ioConsumers,
+          totalValue: Math.max(0.1, card.totalIo),
+          focusSet,
+          barCls: 'is-storage-side',
+          isIoBar: true
+        });
+        const capFootLeft = focusSet
+          ? `所选实占 ${formatStorageSizeGb(meta.focusedGb)} / 总容量 ${formatStorageSizeGb(card.sizeGb)}`
+          : `已用 ${Math.round((card.actualUsedGb / card.sizeGb) * 100)}% / 总容量 ${formatStorageSizeGb(card.sizeGb)}`;
+        const capFootRight = `空闲 ${formatStorageSizeGb(card.freeGb)}`;
+
+        const pairHtml = meta.isOfflineEmpty
+          ? `
+            <div class="host-storage-offline-bar">
+              <span class="fi">&#xEDA2;</span>
+              <span>当前物理盘已脱机（${card.disk.canPassthrough ? '支持直通给单台虚拟机独占访问，不参与宿主文件系统共享' : '当前未联机分配'}）</span>
+            </div>
+          `
+          : `
+            <div class="host-storage-pair-grid">
+              <div class="host-cpu-bar-tile host-storage-metric-tile">
+                <div class="host-led-tile-head">
+                  <span class="host-led-lp">空间分配</span>
+                  <span class="host-led-pct">${esc(meta.headCapReading)}</span>
+                </div>
+                ${capBarHtml}
+                <div class="host-storage-foot">
+                  <span>${esc(capFootLeft)}</span>
+                  <span>${esc(capFootRight)}</span>
+                </div>
+              </div>
+              <div class="host-cpu-bar-tile host-storage-metric-tile">
+                <div class="host-led-tile-head">
+                  <span class="host-led-lp">实时吞吐（读 / 写）</span>
+                  <span class="host-led-pct">${esc(meta.headIoReading)}</span>
+                </div>
+                ${ioBarHtml}
+                <div class="host-storage-foot">
+                  <span>活动时间 ${card.activePct}%</span>
+                  <span>总吞吐 ${formatStorageRateMb(card.totalIo)}</span>
+                </div>
+              </div>
+            </div>
+          `;
+
+        return `
+          <section class="host-cpu-section ${meta.hasFocusMatch ? '' : 'is-dimmed'}">
+            <div class="host-cpu-head">
+              <div class="host-gpu-head-left">
+                <div class="host-gpu-head-icon"><span class="fi">&#xEDA2;</span></div>
+                <div class="host-gpu-head-title-row">
+                  <span class="host-gpu-head-idx">磁盘 ${card.disk.number}</span>
+                  <span class="host-gpu-head-model" title="${esc(card.disk.name)}">${esc(card.disk.name)}</span>
+                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(meta.roleBadge)}</span></span>
+                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(meta.shareBadge)}</span></span>
+                </div>
+              </div>
+              <div class="host-share-reading-col">
+                <span class="host-share-reading">${esc(meta.isOfflineEmpty ? '已脱机' : meta.headCapReading)}</span>
+              </div>
+            </div>
+            ${pairHtml}
+          </section>
+        `;
+      })
+      .join('');
+
+    return `
+      <div class="host-rel-wrap is-legend-right ${hlCls}">
+        <div class="host-share-stage is-cpu-stage">${sectionsHtml}</div>
+        ${renderHostStorageLegendSidebar(storageData, hoveredKey)}
+      </div>
+    `;
+  }
+
+  // Candidate 3 ('cap-plus-io'): Per-disk card with Hero Capacity Bar + Sleek Live IO Bar
   const cardsHtml = storageData.cards
     .map((card) => {
-      const { disk, consumers, activeTotal } = card;
-      const focusedConsumer = focusKey ? consumers.find((c) => c.key === focusKey) : null;
-      const headReading = focusedConsumer
-        ? `${formatStorageRateMb(focusedConsumer.readMb)} / ${formatStorageRateMb(focusedConsumer.writeMb)}`
-        : `${formatStorageRateMb(card.totalRead)} / ${formatStorageRateMb(card.totalWrite)}`;
-      const headSub = focusedConsumer
-        ? `${focusedConsumer.name} 读 / 写`
-        : disk.offline
-          ? '脱机空闲'
-          : '物理盘总 读 / 写';
-      const headColor = focusedConsumer ? focusedConsumer.color : '';
+      const meta = getStorageDiskMeta(card, focusSet, storageData.orderedItems);
+      const capBarHtml = buildStorageBarSegmentsHtml({
+        diskNumber: card.disk.number,
+        kind: 'cap',
+        tipJson: meta.capTipJson,
+        items: card.capBarItems,
+        totalValue: card.sizeGb,
+        focusSet,
+        barCls: 'is-storage-cap'
+      });
+      const ioBarHtml = buildStorageBarSegmentsHtml({
+        diskNumber: card.disk.number,
+        kind: 'io',
+        tipJson: meta.ioTipJson,
+        items: card.ioConsumers,
+        totalValue: Math.max(0.1, card.totalIo),
+        focusSet,
+        barCls: 'is-storage-io',
+        isIoBar: true
+      });
+      const capRightLabel = `已用 ${formatStorageSizeGb(card.actualUsedGb)} / 空闲 ${formatStorageSizeGb(card.freeGb)}`;
 
-      const composeHtml = consumers.length
-        ? consumers
-            .map((c) => {
-              const pct = activeTotal > 0 ? (c.totalMb / activeTotal) * 100 : 0;
-              const isFocused = focusKey === c.key;
-              const isDimmed = Boolean(focusKey) && !isFocused;
-              return `<div class="host-share-seg ${isFocused ? 'is-focused' : ''} ${isDimmed ? 'is-dimmed' : ''}" data-storage-key="${esc(c.key)}" style="width:${Math.max(2, pct).toFixed(2)}%;background:${c.color};" title="${esc(c.name)} ${pct.toFixed(0)}%"></div>`;
-            })
-            .join('')
-        : '';
-
-      const maxRowMb = Math.max(1, ...consumers.map((c) => c.totalMb));
-      const rowsHtml = consumers.length
-        ? consumers
-            .map((c) => {
-              const isFocused = focusKey === c.key;
-              const isDimmed = Boolean(focusKey) && !isFocused;
-              const readW = Math.round((c.readMb / maxRowMb) * 100);
-              const writeW = Math.round((c.writeMb / maxRowMb) * 100);
-              return `
-                <button type="button" class="host-share-row is-storage ${isFocused ? 'is-focused' : ''} ${isDimmed ? 'is-dimmed' : ''}" data-storage-key="${esc(c.key)}">
-                  <div class="host-share-row-left">
-                    <span class="host-share-bar-swatch" style="background:${c.color};"></span>
-                    <span class="host-share-row-name">${esc(c.name)}</span>
-                    <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(c.roleTag)}</span></span>
-                  </div>
-                  <div class="host-storage-bars">
-                    <div class="host-rw-track" title="读 ${formatStorageRateMb(c.readMb)} / 写 ${formatStorageRateMb(c.writeMb)}">
-                      <span class="host-rw-fill is-read" style="width:${Math.max(3, readW * 0.6)}%;background:${c.color};"></span>
-                      <span class="host-rw-fill is-write" style="width:${Math.max(2, writeW * 0.4)}%;background:${c.color};opacity:0.55;"></span>
-                    </div>
-                  </div>
-                  <div class="host-share-row-metrics">
-                    <span class="host-io-pill">读 <b>${formatStorageRateMb(c.readMb)}</b></span>
-                    <span class="host-io-pill">写 <b>${formatStorageRateMb(c.writeMb)}</b></span>
-                    <span class="host-io-pill">IOPS <b>${c.iops}</b></span>
-                    <span class="host-io-pill">队列 <b>${c.queue}</b></span>
-                  </div>
-                </button>
-              `;
-            })
-            .join('')
-        : `
-          <div class="host-storage-idle-note">
+      const bodyBarsHtml = meta.isOfflineEmpty
+        ? `
+          <div class="host-storage-offline-bar">
             <span class="fi">&#xEDA2;</span>
-            <span>${disk.canPassthrough ? '当前磁盘已脱机并处于可直通状态，尚未挂载到任何虚拟机。挂载后将由单台虚拟机独占访问，不与宿主共享。' : '当前无活动虚拟机挂载到此物理盘。'}</span>
+            <span>${card.disk.canPassthrough ? '当前磁盘已脱机并处于可直通状态，尚未挂载到任何虚拟机。挂载后将由单台虚拟机独占访问。' : '当前物理盘处于脱机状态。'}</span>
+          </div>
+        `
+        : `
+          <div class="host-share-bar-section">
+            <div class="host-share-bar-label">
+              <span>空间分配</span>
+              <span>${esc(capRightLabel)}</span>
+            </div>
+            ${capBarHtml}
+          </div>
+          <div class="host-share-bar-section is-io-row">
+            <div class="host-share-bar-label">
+              <span>实时读写 IO 分摊</span>
+              <span>读 ${formatStorageRateMb(focusSet ? meta.focusedRead : card.totalRead)} / 写 ${formatStorageRateMb(focusSet ? meta.focusedWrite : card.totalWrite)} / 活动 ${card.activePct}%</span>
+            </div>
+            ${ioBarHtml}
           </div>
         `;
 
-      const statusBadge = disk.offline
-        ? '已脱机'
-        : consumers.length > 1
-          ? `宿主 + ${consumers.length - 1} 台 VM 共享`
-          : '仅宿主使用';
-
       return `
-        <div class="host-share-card">
+        <div class="host-share-card host-storage-card ${meta.hasFocusMatch ? '' : 'is-dimmed'}">
           <div class="host-share-card-head">
             <div class="host-share-card-title-wrap">
               <div class="host-share-icon-box"><span class="fi">&#xEDA2;</span></div>
               <div class="host-share-title-col">
                 <div class="host-share-title-line">
-                  <span class="host-share-title">磁盘 ${disk.number}</span>
-                  <span class="host-share-model">${esc(disk.name)}</span>
+                  <span class="host-share-title">磁盘 ${card.disk.number}</span>
+                  <span class="host-share-model">${esc(card.disk.name)}</span>
                 </div>
                 <div class="host-share-badges">
-                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(disk.sizeText)}</span></span>
-                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(statusBadge)}</span></span>
-                  ${disk.canPassthrough ? '<span class="vm-badge is-mini"><span class="vm-badge-text">可直通独占</span></span>' : '<span class="vm-badge is-mini"><span class="vm-badge-text">系统盘</span></span>'}
+                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(card.disk.sizeText)}</span></span>
+                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(meta.shareBadge)}</span></span>
+                  <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(meta.roleBadge)}</span></span>
                 </div>
               </div>
             </div>
             <div class="host-share-reading-col">
-              <span class="host-share-reading" style="${headColor ? `color:${headColor};` : ''}">${headReading}</span>
-              <span class="host-share-reading-sub">${esc(headSub)}</span>
+              <span class="host-share-reading">${esc(meta.isOfflineEmpty ? '已脱机' : meta.headCapReading)}</span>
             </div>
           </div>
-
-          ${
-            composeHtml
-              ? `
-            <div class="host-share-bar-section">
-              <div class="host-share-bar-label">
-                <span>物理磁盘 IO 带宽分摊占比</span>
-                <span>总吞吐 ${formatStorageRateMb(activeTotal)}</span>
-              </div>
-              <div class="host-share-bar is-hero">${composeHtml}</div>
-            </div>
-          `
-              : ''
-          }
-
-          <div class="host-share-rows">${rowsHtml}</div>
+          ${bodyBarsHtml}
         </div>
       `;
     })
     .join('');
 
   return `
-    <div class="host-rel-wrap is-legend-right">
+    <div class="host-rel-wrap is-legend-right ${hlCls}">
       <div class="host-share-stage">${cardsHtml}</div>
-      ${renderHostStorageLegendSidebar(storageData, focusKey)}
+      ${renderHostStorageLegendSidebar(storageData, hoveredKey)}
     </div>
   `;
 }
@@ -2791,77 +3697,578 @@ function renderHostStorageOverview(storageData, focusKey) {
 // ============================================================================
 // Host Network Overview (Whole-Host Global Topology Diagram + Zoom/Pan/Full)
 // ============================================================================
-const VM_NET_PORT_MOCK_META = {
-  'test::sw-default': { name: '以太网', tx: '140 Kbps', rx: '620 Kbps', vlan: '未标记' },
-  'win11-arm64::sw-default': { name: '以太网', tx: '260 Kbps', rx: '980 Kbps', vlan: '未标记' },
-  'win11-arm64::sw-iso': { name: '内网网卡', tx: '6.2 Mbps', rx: '6.4 Mbps', vlan: 'VLAN 10' },
-  'ubuntu-dev::sw-ext': { name: 'ens33', tx: '0 Kbps', rx: '0 Kbps', vlan: '未标记' },
-  'ubuntu-dev::sw-default': { name: 'ens34', tx: '0 Kbps', rx: '0 Kbps', vlan: '未标记' },
-  'ubuntu-dev::sw-iso': { name: 'ens35', tx: '0 Kbps', rx: '0 Kbps', vlan: 'VLAN 10' }
+const NET_STRESS_PRESETS = {
+  default: { direct: 3, bridge: 2, nat: 3, iso: 2, vm: 3 },
+  'heavy-tunnel': { direct: 8, bridge: 1, nat: 1, iso: 1, vm: 3 },
+  'heavy-switch': { direct: 3, bridge: 3, nat: 3, iso: 2, vm: 5 },
+  'heavy-vm': { direct: 3, bridge: 2, nat: 2, iso: 1, vm: 10 },
+  'no-bridge': { direct: 4, bridge: 0, nat: 2, iso: 1, vm: 4 },
+  'empty-mix': { direct: 0, bridge: 1, nat: 0, iso: 1, vm: 0 }
 };
 
-function buildHostNetworkTopology() {
-  const nics = (hostState.nics || []).filter((n) => n.linkUp);
+const BRIDGE_NIC_TEMPLATES = [
+  { id: 'nic-eth', name: '以太网', media: 'wired', description: 'Intel(R) Ethernet Controller I226-V', speed: '2.5 Gbps', ipv4: '', hostIpv4: '192.168.1.100', metric: 25, hasDefaultRoute: true, sendRate: '1.2 Mbps', recvRate: '4.8 Mbps' },
+  { id: 'nic-eth-2', name: '以太网 2', media: 'wired', description: 'Intel(R) X550 10GbE Dual Port', speed: '10 Gbps', ipv4: '', hostIpv4: '10.10.2.15', metric: 30, hasDefaultRoute: true, sendRate: '4.6 Mbps', recvRate: '18.2 Mbps' },
+  { id: 'nic-eth-3', name: '万兆光口 3', media: 'wired', description: 'Mellanox ConnectX-6 Dx 25GbE', speed: '25 Gbps', ipv4: '', hostIpv4: '10.20.4.88', metric: 45, hasDefaultRoute: true, sendRate: '12.4 Mbps', recvRate: '42.0 Mbps' },
+  { id: 'nic-eth-4', name: 'USB-C 以太网', media: 'wired', description: 'Realtek USB 2.5GbE Family', speed: '2.5 Gbps', ipv4: '', hostIpv4: '172.16.8.40', metric: 60, hasDefaultRoute: true, sendRate: '640 Kbps', recvRate: '2.1 Mbps' }
+];
+
+const DIRECT_NIC_TEMPLATES = [
+  { id: 'nic-wifi', name: 'WLAN', media: 'wifi', description: 'Qualcomm FastConnect 7800 Wi-Fi 7', speed: '1.2 Gbps', ipv4: '192.168.1.108', metric: 35, hasDefaultRoute: true, sendRate: '180 Kbps', recvRate: '640 Kbps' },
+  { id: 'nic-cell', name: '手机网络', media: 'cellular', description: 'Qualcomm Snapdragon Cellular Modem', speed: '移动宽带', ipv4: '10.168.42.19', metric: 280, hasDefaultRoute: true, sendRate: '24 Kbps', recvRate: '96 Kbps' },
+  { id: 'nic-tun', name: 'Clash TUN', media: 'tunnel', description: 'Meta / Wintun Userspace Tunnel', speed: '虚拟隧道', ipv4: '198.18.0.1', metric: 5, hasDefaultRoute: true, sendRate: '420 Kbps', recvRate: '2.4 Mbps' },
+  { id: 'nic-ts', name: 'Tailscale', media: 'tunnel', description: 'Tailscale WireGuard Mesh', speed: '虚拟隧道', ipv4: '100.88.14.22', metric: 55, hasDefaultRoute: true, sendRate: '110 Kbps', recvRate: '520 Kbps' },
+  { id: 'nic-zt', name: 'ZeroTier', media: 'tunnel', description: 'ZeroTier One Virtual Port', speed: '虚拟隧道', ipv4: '10.147.18.5', metric: 65, hasDefaultRoute: true, sendRate: '48 Kbps', recvRate: '180 Kbps' },
+  { id: 'nic-wg', name: 'WireGuard', media: 'tunnel', description: 'WireGuard Tunnel wg0', speed: '虚拟隧道', ipv4: '10.66.0.2', metric: 15, hasDefaultRoute: true, sendRate: '320 Kbps', recvRate: '1.9 Mbps' },
+  { id: 'nic-wifi2', name: 'WLAN 2', media: 'wifi', description: 'Intel(R) Wi-Fi 6E AX211', speed: '2.4 Gbps', ipv4: '192.168.50.42', metric: 40, hasDefaultRoute: true, sendRate: '92 Kbps', recvRate: '410 Kbps' },
+  { id: 'nic-usb', name: 'USB 以太网', media: 'wired', description: 'ASIX USB to Gigabit Adapter', speed: '1.0 Gbps', ipv4: '192.168.88.101', metric: 48, hasDefaultRoute: true, sendRate: '16 Kbps', recvRate: '64 Kbps' },
+  { id: 'nic-ovpn', name: 'OpenVPN TUN', media: 'tunnel', description: 'TAP-Windows Adapter V9', speed: '虚拟隧道', ipv4: '10.8.0.14', metric: 20, hasDefaultRoute: true, sendRate: '60 Kbps', recvRate: '210 Kbps' },
+  { id: 'nic-ssl', name: '企业 SSL VPN', media: 'tunnel', description: 'Fortinet Virtual SSL Adapter', speed: '虚拟隧道', ipv4: '172.24.10.9', metric: 22, hasDefaultRoute: true, sendRate: '240 Kbps', recvRate: '980 Kbps' }
+];
+
+const STRESS_BRIDGE_SWITCH_DEFS = [
+  { id: 'sw-ext', name: 'External vSwitch', allowManagementOs: true, hostIpv4: '192.168.1.100', sendRate: '184 Kbps', recvRate: '428 Kbps' },
+  { id: 'sw-ext-2', name: 'External Trunk 2', allowManagementOs: true, hostIpv4: '10.10.2.15', sendRate: '1.2 Mbps', recvRate: '4.6 Mbps' },
+  { id: 'sw-ext-3', name: 'External SAN 3', allowManagementOs: true, hostIpv4: '10.20.4.88', sendRate: '8.4 Mbps', recvRate: '21.6 Mbps' },
+  { id: 'sw-ext-4', name: 'External Dedicated 4', allowManagementOs: false, hostIpv4: '', vmSubnetBase: '172.16.8.1', sendRate: '320 Kbps', recvRate: '1.1 Mbps' }
+];
+
+const STRESS_NAT_SWITCH_DEFS = [
+  { id: 'sw-default', name: 'Default Switch', natEngine: 'HcnManaged', subnetPrefix: '172.30.240.0/20', hostIpv4: '172.30.240.1', sendRate: '0.4 Mbps', recvRate: '1.6 Mbps' },
+  { id: 'sw-nat-2', name: 'DevContainer NAT', natEngine: 'WinNat', subnetPrefix: '172.26.16.0/24', hostIpv4: '172.26.16.1', sendRate: '280 Kbps', recvRate: '1.1 Mbps' },
+  { id: 'sw-nat-3', name: 'WSL Hyper-V NAT', natEngine: 'IcsShared', subnetPrefix: '192.168.137.0/24', hostIpv4: '192.168.137.1', sendRate: '520 Kbps', recvRate: '2.8 Mbps' },
+  { id: 'sw-nat-4', name: 'Sandbox NAT', natEngine: 'HcnManaged', subnetPrefix: '192.168.160.0/24', hostIpv4: '192.168.160.1', sendRate: '140 Kbps', recvRate: '610 Kbps' }
+];
+
+const STRESS_ISO_SWITCH_DEFS = [
+  { id: 'sw-iso', name: 'Lab Isolated', switchKind: 'Private', allowManagementOs: false, hostIpv4: '', sendRate: '12.4 Mbps', recvRate: '12.8 Mbps' },
+  { id: 'sw-iso-2', name: 'DMZ Private', switchKind: 'Private', allowManagementOs: false, hostIpv4: '', sendRate: '3.2 Mbps', recvRate: '4.5 Mbps' },
+  { id: 'sw-iso-3', name: 'SAN Storage Net', switchKind: 'Private', allowManagementOs: false, hostIpv4: '', sendRate: '28.0 Mbps', recvRate: '31.4 Mbps' },
+  { id: 'sw-iso-4', name: 'Cluster Heartbeat', switchKind: 'Private', allowManagementOs: false, hostIpv4: '', sendRate: '120 Kbps', recvRate: '124 Kbps' }
+];
+
+const STRESS_VM_DEFS = [
+  { name: 'ubuntu-dev', running: false },
+  { name: 'test', running: true },
+  { name: 'win11-arm64', running: true },
+  { name: 'k8s-master', running: true },
+  { name: 'win-server-2025', running: true },
+  { name: 'proxy-gateway', running: true },
+  { name: 'db-postgres', running: true },
+  { name: 'ci-runner-01', running: false },
+  { name: 'arm-builder', running: true },
+  { name: 'openwrt-lab', running: true },
+  { name: 'fedora-ws', running: true },
+  { name: 'redis-cache', running: false }
+];
+
+function clampNetStressCount(raw, min, max, fallback) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function getNetStressStateCounts() {
+  return {
+    direct: clampNetStressCount(hostState.mockNetDirectCount, 0, 10, 3),
+    bridge: clampNetStressCount(hostState.mockNetBridgeCount, 0, 4, 1),
+    nat: clampNetStressCount(hostState.mockNetNatCount, 0, 4, 1),
+    iso: clampNetStressCount(hostState.mockNetIsoCount, 0, 4, 1),
+    vm: clampNetStressCount(hostState.mockNetVmCount, 0, 12, 3)
+  };
+}
+
+function resolveNetStressPresetKey(counts = getNetStressStateCounts()) {
+  const match = Object.entries(NET_STRESS_PRESETS).find(
+    ([, p]) =>
+      p.direct === counts.direct &&
+      p.bridge === counts.bridge &&
+      p.nat === counts.nat &&
+      p.iso === counts.iso &&
+      p.vm === counts.vm
+  );
+  return match ? match[0] : 'custom';
+}
+
+function syncHostMockNetworkStress() {
+  if (hostState.isLive) return;
+  const counts = getNetStressStateCounts();
+  if (resolveNetStressPresetKey(counts) === 'default') {
+    hostState.nics = structuredClone(INITIAL_NICS);
+    hostState.switches = structuredClone(INITIAL_SWITCHES);
+    hostState.mockNetVms = null;
+    hostState.mockNetPortMeta = null;
+    return;
+  }
+
+  const nextNics = [];
+  for (let i = 0; i < counts.bridge; i++) {
+    const tpl = BRIDGE_NIC_TEMPLATES[i];
+    nextNics.push({
+      id: tpl.id,
+      name: tpl.name,
+      media: tpl.media,
+      canBridge: true,
+      mediaNote: '有线物理网口，支持外部桥接',
+      description: tpl.description,
+      linkUp: true,
+      speed: tpl.speed,
+      ipv4: tpl.ipv4,
+      mac: `A8-A1-59-7B-2C-1${i}`,
+      metric: tpl.metric,
+      hasDefaultRoute: Boolean(tpl.hasDefaultRoute),
+      boundSwitch: `${STRESS_BRIDGE_SWITCH_DEFS[i].name} (Bridge)`,
+      sendRate: tpl.sendRate,
+      recvRate: tpl.recvRate,
+      sendPts: [12, 18, 15, 26, 20, 24, 18],
+      recvPts: [22, 34, 28, 46, 38, 42, 36]
+    });
+  }
+  for (let i = 0; i < counts.direct; i++) {
+    const tpl = DIRECT_NIC_TEMPLATES[i];
+    nextNics.push({
+      id: tpl.id,
+      name: tpl.name,
+      media: tpl.media,
+      canBridge: tpl.media === 'wifi' || tpl.media === 'wired',
+      mediaNote: tpl.media === 'tunnel' ? '虚拟隧道，经宿主路由栈转发' : tpl.media === 'cellular' ? '蜂窝数据模组，仅宿主路由 / NAT' : '宿主活跃出口网口',
+      description: tpl.description,
+      linkUp: true,
+      speed: tpl.speed,
+      ipv4: tpl.ipv4,
+      mac: tpl.media === 'tunnel' || tpl.media === 'cellular' ? '---' : `4C-D5-77-9A-1${i}-E4`,
+      metric: tpl.metric,
+      hasDefaultRoute: Boolean(tpl.hasDefaultRoute),
+      boundSwitch: '宿主路由栈直连',
+      sendRate: tpl.sendRate,
+      recvRate: tpl.recvRate,
+      sendPts: [6, 9, 7, 14, 10, 12, 9],
+      recvPts: [14, 20, 16, 28, 22, 24, 19]
+    });
+  }
+
+  const nextSwitches = [];
+  for (let i = 0; i < counts.bridge; i++) {
+    const swDef = STRESS_BRIDGE_SWITCH_DEFS[i];
+    const nicTpl = BRIDGE_NIC_TEMPLATES[i];
+    nextSwitches.push({
+      id: swDef.id,
+      name: swDef.name,
+      switchKind: 'External',
+      mode: 'Bridge',
+      natEngine: 'None',
+      subnetPrefix: null,
+      allowManagementOs: swDef.allowManagementOs,
+      upstream: nicTpl.description,
+      hostIpv4: swDef.hostIpv4 || '',
+      vmSubnetBase: swDef.vmSubnetBase || '',
+      sendRate: swDef.sendRate,
+      recvRate: swDef.recvRate,
+      sendPts: [18, 34, 24, 58, 30, 42, 36],
+      recvPts: [36, 78, 44, 88, 52, 74, 62],
+      endpoints: [],
+      expanded: i === 0
+    });
+  }
+  for (let i = 0; i < counts.nat; i++) {
+    const swDef = STRESS_NAT_SWITCH_DEFS[i];
+    nextSwitches.push({
+      id: swDef.id,
+      name: swDef.name,
+      switchKind: 'Internal',
+      mode: 'NAT',
+      natEngine: swDef.natEngine || 'HcnManaged',
+      subnetPrefix: swDef.subnetPrefix || null,
+      allowManagementOs: true,
+      upstream: '经宿主 OS NAT 转发',
+      hostIpv4: swDef.hostIpv4 || '',
+      sendRate: swDef.sendRate,
+      recvRate: swDef.recvRate,
+      sendPts: [6, 9, 8, 14, 11, 12, 10],
+      recvPts: [12, 18, 15, 24, 20, 22, 18],
+      endpoints: [],
+      expanded: false
+    });
+  }
+  for (let i = 0; i < counts.iso; i++) {
+    const swDef = STRESS_ISO_SWITCH_DEFS[i];
+    nextSwitches.push({
+      id: swDef.id,
+      name: swDef.name,
+      switchKind: swDef.switchKind || 'Private',
+      mode: 'Isolated',
+      natEngine: 'None',
+      subnetPrefix: null,
+      allowManagementOs: Boolean(swDef.allowManagementOs),
+      upstream: swDef.allowManagementOs ? '宿主与虚拟机二层互通' : '仅虚拟机之间二层互通',
+      hostIpv4: swDef.hostIpv4 || '',
+      sendRate: swDef.sendRate,
+      recvRate: swDef.recvRate,
+      sendPts: [18, 28, 22, 36, 30, 34, 29],
+      recvPts: [20, 30, 24, 38, 32, 36, 31],
+      endpoints: [],
+      expanded: false
+    });
+  }
+
+  const nextVms = STRESS_VM_DEFS.slice(0, counts.vm);
+  const nextPortMeta = {};
+  const bridges = nextSwitches.filter((s) => s.mode === 'Bridge');
+  const nats = nextSwitches.filter((s) => s.mode === 'NAT');
+  const isos = nextSwitches.filter((s) => s.mode === 'Isolated');
+
+  const resolveMockVmPortIp = (sw, vmIdx) => {
+    const raw = String(sw?.hostIpv4 || sw?.vmSubnetBase || sw?.ipv4 || '');
+    const m = raw.match(/^(\d+\.\d+\.\d+)\.\d+$/);
+    if (m) return `${m[1]}.${20 + vmIdx}`;
+    return `10.10.0.${20 + vmIdx}`;
+  };
+
+  const attach = (vm, sw, portName, tx, rx) => {
+    if (!sw) return;
+    if (!sw.endpoints.includes(vm.name)) sw.endpoints.push(vm.name);
+    const vmIdx = nextVms.indexOf(vm);
+    nextPortMeta[`${vm.name}::${sw.id}`] = {
+      name: portName,
+      ip: vm.running ? resolveMockVmPortIp(sw, Math.max(0, vmIdx)) : '---',
+      tx: vm.running ? tx : '0 Kbps',
+      rx: vm.running ? rx : '0 Kbps',
+      vlan: sw.mode === 'Isolated' ? 'VLAN 10' : '未标记'
+    };
+  };
+
+  nextVms.forEach((vm, idx) => {
+    if (!nextSwitches.length) return;
+    if (vm.name === 'ubuntu-dev') {
+      attach(vm, bridges[0] || nextSwitches[0], '网络适配器', '0 Kbps', '0 Kbps');
+      attach(vm, nats[0], '旧版网口', '0 Kbps', '0 Kbps');
+      if (nextPortMeta['ubuntu-dev::' + (nats[0]?.id || '')]) nextPortMeta['ubuntu-dev::' + nats[0].id].isLegacy = true;
+      return;
+    }
+    if (vm.name === 'test') {
+      attach(vm, nats[0] || bridges[0] || isos[0], '以太网', '140 Kbps', '620 Kbps');
+      return;
+    }
+    if (vm.name === 'win11-arm64') {
+      attach(vm, nats[0] || bridges[0], '以太网', '260 Kbps', '980 Kbps');
+      attach(vm, isos[0] || nats[1], '内网网卡', '6.2 Mbps', '6.4 Mbps');
+      return;
+    }
+    const bandDenom = Math.max(1, nextVms.length - 3);
+    const bandPos = Math.min(nextSwitches.length - 1, Math.floor(((idx - 3) * nextSwitches.length) / bandDenom));
+    const primarySw = nextSwitches[bandPos];
+    const primaryLabel = primarySw.mode === 'Bridge' ? '外网桥接' : primarySw.mode === 'NAT' ? 'NAT 网卡' : '内网通道';
+    attach(vm, primarySw, primaryLabel, `${80 + idx * 35} Kbps`, `${320 + idx * 110} Kbps`);
+    if (nextSwitches.length > 1 && idx % 3 === 0) {
+      const neighborIdx = bandPos + 1 < nextSwitches.length ? bandPos + 1 : bandPos - 1;
+      const secSw = nextSwitches[neighborIdx];
+      if (!nextPortMeta[`${vm.name}::${secSw.id}`]) {
+        attach(
+          vm,
+          secSw,
+          secSw.mode === 'Bridge' ? '外网桥接' : secSw.mode === 'NAT' ? 'NAT 口' : '内网通道',
+          `${120 + idx * 25} Kbps`,
+          `${540 + idx * 90} Kbps`
+        );
+      }
+    }
+    if (isos.length > 0 && idx % 2 === 0 && primarySw.mode !== 'Isolated') {
+      const isoIdx = Math.min(isos.length - 1, Math.floor(((idx - 3) * isos.length) / bandDenom));
+      const iSw = isos[isoIdx];
+      if (!nextPortMeta[`${vm.name}::${iSw.id}`]) {
+        attach(vm, iSw, '内网通道', `${(1.4 + (idx % 5) * 0.6).toFixed(1)} Mbps`, `${(2.1 + (idx % 4) * 0.8).toFixed(1)} Mbps`);
+      }
+    }
+  });
+
+  // Ensure every generated switch still displays realistically even if round-robin missed one on small vmCount
+  if (nextVms.length > 0) {
+    nextSwitches.forEach((sw, swIdx) => {
+      if (sw.endpoints.length > 0) return;
+      const vm = nextVms[swIdx % nextVms.length];
+      attach(vm, sw, sw.mode === 'Bridge' ? '桥接口' : sw.mode === 'NAT' ? 'NAT 口' : '内网口', '96 Kbps', '420 Kbps');
+    });
+  }
+
+  hostState.nics = nextNics;
+  hostState.switches = nextSwitches;
+  hostState.mockNetVms = nextVms;
+  hostState.mockNetPortMeta = nextPortMeta;
+}
+
+const VM_NET_PORT_MOCK_META = {
+  'ubuntu-dev::sw-ext': { name: '网络适配器', ip: '---', mac: '00:15:5D:01:2A:01', tx: '0 Kbps', rx: '0 Kbps', vlan: '未标记' },
+  'ubuntu-dev::sw-default': { name: '旧版网口', ip: '---', mac: '00:15:5D:01:2A:02', tx: '0 Kbps', rx: '0 Kbps', isLegacy: true, vlan: '未标记' },
+  'win11-arm64::sw-ext': { name: '网络适配器', ip: '192.168.1.115', mac: '00:15:5D:01:2A:11', tx: '1.8 Mbps', rx: '8.0 Mbps', vlan: '未标记' },
+  'win11-arm64::sw-ext-vm': { name: '万兆网口', ip: '10.10.2.21', mac: '00:15:5D:01:2A:12', tx: '4.4 Mbps', rx: '17.8 Mbps', vlan: '未标记' },
+  'win11-arm64::sw-default': { name: '默认网口', ip: '172.30.240.12', mac: '00:15:5D:01:2A:13', tx: '400 Kbps', rx: '1.6 Mbps', vlan: '未标记' },
+  'win11-arm64::sw-iso': { name: '隔离专网', ip: '10.10.0.12', mac: '00:15:5D:01:2A:14', tx: '6.2 Mbps', rx: '6.4 Mbps', vlan: 'VLAN 10' },
+  'test::sw-winnat': { name: 'WinNat 网口', ip: '192.168.50.11', mac: '00:15:5D:01:2A:21', tx: '280 Kbps', rx: '1.1 Mbps', vlan: '未标记' },
+  'test::sw-ics': { name: 'NAT 共享口', ip: '192.168.137.11', mac: '00:15:5D:01:2A:22', tx: '420 Kbps', rx: '2.1 Mbps', vlan: '未标记' },
+  'test::sw-internal': { name: '宿主内网口', ip: '10.20.0.11', mac: '00:15:5D:01:2A:23', tx: '1.8 Mbps', rx: '2.1 Mbps', vlan: '未标记' },
+  'test::sw-iso': { name: '隔离专网', ip: '10.10.0.11', mac: '00:15:5D:01:2A:24', tx: '6.4 Mbps', rx: '6.2 Mbps', vlan: 'VLAN 10' }
+};
+
+function ensureMockVmAdapters() {
+  if (Array.isArray(hostState.mockVmAdapters)) return hostState.mockVmAdapters;
+  const list = [];
+  let seq = 1;
+  (hostState.switches || []).forEach((sw) => {
+    (sw.endpoints || []).forEach((vmName) => {
+      const meta = VM_NET_PORT_MOCK_META[`${vmName}::${sw.id}`] || {
+        name: '网络适配器',
+        ip: '---',
+        mac: `00:15:5D:01:2B:${String(seq).padStart(2, '0')}`,
+        tx: '0 Kbps',
+        rx: '0 Kbps',
+        vlan: '未标记'
+      };
+      const vlanMatch = String(meta.vlan || '').match(/(\d+)/);
+      list.push({
+        id: `vnic-${seq++}`,
+        portId: `port:${vmName}:vnic-${seq - 1}`,
+        vmName,
+        name: meta.name || '网络适配器',
+        switchId: sw.id,
+        ip: meta.ip || '---',
+        mac: meta.mac || `00:15:5D:01:2B:${String(seq).padStart(2, '0')}`,
+        tx: meta.tx || '0 Kbps',
+        rx: meta.rx || '0 Kbps',
+        vlanId: vlanMatch ? vlanMatch[1] : '',
+        isLegacy: Boolean(meta.isLegacy)
+      });
+    });
+  });
+  hostState.mockVmAdapters = list;
+  return list;
+}
+
+function syncSwitchEndpointsFromAdapters() {
+  if (hostState.isLive || hostState.mockNetVms) return;
+  const adapters = ensureMockVmAdapters();
+  const vmRunningMap = new Map(HOST_VM_CPU_ALLOCATIONS.map((v) => [v.name, Boolean(v.running)]));
+  const validSwitchIds = new Set((hostState.switches || []).map((s) => s.id));
+  adapters.forEach((a) => {
+    if (a.switchId && !validSwitchIds.has(a.switchId)) {
+      a.switchId = null;
+    }
+  });
+  (hostState.switches || []).forEach((sw) => {
+    const matched = adapters.filter((a) => a.switchId === sw.id);
+    sw.endpoints = Array.from(new Set(matched.map((a) => a.vmName)));
+    sw.endpointDetails = matched.map((a) => ({
+      vm: a.vmName,
+      nic: a.name,
+      portId: a.portId,
+      adapterId: a.id,
+      running: vmRunningMap.has(a.vmName) ? vmRunningMap.get(a.vmName) : true,
+      ip: a.ip || '---',
+      mac: a.mac || '---',
+      vlan: a.vlanId ? `VLAN ${a.vlanId}` : ''
+    }));
+  });
+}
+
+function hostInterfaceAddress(nic) {
+  if (nic.ipv4 && nic.ipv4 !== '---') return nic.ipv4;
+  const linkLocal = nic.ipv4Addresses?.find(ip => ip.startsWith('169.254.'));
+  if (!linkLocal) return nic.ipv6 || '---';
+  return nic.media === 'tunnel' ? linkLocal : `${linkLocal} (APIPA)`;
+}
+
+export function buildHostNetworkTopology() {
   const switches = hostState.switches || [];
+  const configuredUplinks = switches.flatMap(sw => sw.uplinks || []);
+  const boundIds = new Set(configuredUplinks.map(n => n.id));
+  const interfaces = new Map(configuredUplinks.map(n => [n.id, n]));
+  for (const nic of hostState.nics || []) interfaces.set(nic.id, nic);
+  const nics = [...interfaces.values()].filter(n => !n.isManagementPort && (n.linkUp || boundIds.has(n.id)));
+  const activeStressVms = !hostState.isLive && Array.isArray(hostState.mockNetVms) ? hostState.mockNetVms : null;
+  const activePortMeta = !hostState.isLive && hostState.mockNetPortMeta ? hostState.mockNetPortMeta : VM_NET_PORT_MOCK_META;
+  const effectiveMockVms = activeStressVms || HOST_VM_CPU_ALLOCATIONS;
 
   const vmMetaByName = hostState.isLive
     ? new Map(
-        (hostState.liveVms || []).map((v, i) => [
-          v.name,
-          {
-            running: Boolean(v.running),
-            color: i < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[i] : HOST_LED_OTHER_COLOR,
-            adapters: v.adapters || []
-          }
-        ])
+        [...(hostState.liveVms || [])]
+          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
+          .map((v, i) => [
+            v.id,
+            {
+              name: v.name,
+              running: Boolean(v.running),
+              color: getHostVmPaletteColor(i),
+              adapters: v.adapters || []
+            }
+          ])
       )
-    : new Map(HOST_VM_CPU_ALLOCATIONS.map((v) => [v.name, v]));
+    : new Map(
+        effectiveMockVms.map((v, i) => [
+          v.name,
+          { ...v, color: v.color || getHostVmPaletteColor(i) }
+        ])
+      );
+
+  const resolveSwitchKind = (sw) => {
+    if (sw?.switchKind === 'External' || sw?.switchKind === 'Internal' || sw?.switchKind === 'Private') {
+      return sw.switchKind;
+    }
+    if (sw?.mode === 'Bridge') return 'External';
+    if (sw?.mode === 'NAT' || sw?.allowManagementOs) return 'Internal';
+    return 'Private';
+  };
+  const resolveSwitchNatEngine = (sw) => {
+    if (sw?.natEngine === 'HcnManaged' || sw?.natEngine === 'WinNat' || sw?.natEngine === 'IcsShared' || sw?.natEngine === 'None') {
+      return sw.natEngine;
+    }
+    return sw?.mode === 'NAT' ? 'HcnManaged' : 'None';
+  };
+  const switchModeAccent = (sw) => {
+    const mode = typeof sw === 'string' ? sw : sw?.mode;
+    if (mode === 'Bridge') return '#3898EC';
+    if (mode === 'NAT') return '#00B7C3';
+    return resolveSwitchKind(sw) === 'Internal' ? '#7C8CFF' : '#9D5CE6';
+  };
+  const buildVmPortItem = ({
+    id,
+    switchId,
+    switchName,
+    mode,
+    switchObj,
+    name,
+    ipText,
+    tx,
+    rx,
+    active,
+    vlan = '未标记',
+    isLegacy = false,
+    sriov = false,
+    isConnected = Boolean(switchId)
+  }) => {
+    const cleanVlan = vlan && vlan !== '未标记' && vlan !== '未启用' && vlan !== 'Untagged' ? vlan : '';
+    const badgeLabel = '虚拟网卡';
+
+    return {
+      id,
+      switchId,
+      switchName,
+      mode,
+      isConnected,
+      icon: '&#xE839;',
+      isSwitchIcon: false,
+      accentColor: isConnected ? switchModeAccent(switchObj || mode) : '#94A3B8',
+      name,
+      subText: !isConnected ? (switchName ? `未连接，目标 ${switchName}` : '未连接')
+        : isLegacy ? 'Legacy Network Adapter' : 'Hyper-V Network Adapter',
+      subRightText: cleanVlan,
+      badgeLabel,
+      ipText: active ? ipText : '---',
+      rateText: active ? formatCompactRate(tx, rx, 'arrow-compact') : hostState.isLive ? '---' : '0 Kbps',
+      tx,
+      rx,
+      active
+    };
+  };
 
   const vmPortsByName = new Map();
-  switches.forEach((sw) => {
-    (sw.endpoints || []).forEach((vmName) => {
-      if (!vmPortsByName.has(vmName)) vmPortsByName.set(vmName, []);
-      if (hostState.isLive) {
-        const vmInfo = vmMetaByName.get(vmName) || { running: false, color: '#6CCB5F', adapters: [] };
-        const matchedAdapters = (vmInfo.adapters || []).filter((a) => a.isConnected && a.subtitle === sw.name);
-        const list = matchedAdapters.length > 0 ? matchedAdapters : [{ title: '网络适配器', sendRate: '0 Kbps', recvRate: '0 Kbps' }];
-        list.forEach((a, i) => {
-          vmPortsByName.get(vmName).push({
-            id: `port:${vmName}:${sw.id}:${i}`,
-            switchId: sw.id,
-            switchName: sw.name,
-            mode: sw.mode,
-            name: a.title || a.name || '网络适配器',
-            tx: vmInfo.running ? a.sendRate || '0 Kbps' : '0 Kbps',
-            rx: vmInfo.running ? a.recvRate || '0 Kbps' : '0 Kbps',
-            active: Boolean(vmInfo.running)
-          });
-        });
-      } else {
-        const meta = VM_NET_PORT_MOCK_META[`${vmName}::${sw.id}`] || {
+  if (hostState.isLive) {
+    (hostState.liveVms || []).forEach((v) => {
+      vmPortsByName.set(v.id, []);
+    });
+  } else {
+    effectiveMockVms.forEach((v) => vmPortsByName.set(v.name, []));
+  }
+
+  if (hostState.isLive) {
+    const byId = new Map(switches.map(sw => [sw.id, sw]));
+    for (const vm of hostState.liveVms || []) {
+      for (const adapter of vm.adapters || []) {
+        const sw = byId.get(adapter.switchId);
+        vmPortsByName.get(vm.id).push(buildVmPortItem({
+          id: `port:${vm.id}:${adapter.deviceId}`, switchId: adapter.switchId, switchName: sw?.name || adapter.switchName,
+          mode: sw?.mode, switchObj: sw, name: adapter.title || adapter.name,
+          ipText: [...(adapter.ips || [])].join('，') || '---',
+          tx: adapter.sendRate, rx: adapter.recvRate, active: vm.running && adapter.isConnected,
+          vlan: adapter.vlanText, isLegacy: adapter.isLegacy, isConnected: adapter.isConnected
+        }));
+      }
+    }
+  } else if (!activeStressVms) {
+    syncSwitchEndpointsFromAdapters();
+    const byId = new Map(switches.map((sw) => [sw.id, sw]));
+    ensureMockVmAdapters().forEach((adapter) => {
+      if (!vmPortsByName.has(adapter.vmName)) vmPortsByName.set(adapter.vmName, []);
+      const sw = adapter.switchId ? byId.get(adapter.switchId) || null : null;
+      const vmInfo = vmMetaByName.get(adapter.vmName) || { running: true, color: '#6CCB5F' };
+      const connected = Boolean(sw);
+      const isActive = Boolean(vmInfo.running && connected);
+      const tx = isActive ? adapter.tx : '0 Kbps';
+      const rx = isActive ? adapter.rx : '0 Kbps';
+      vmPortsByName.get(adapter.vmName).push(
+        buildVmPortItem({
+          id: adapter.portId,
+          switchId: sw?.id || null,
+          switchName: sw?.name || '',
+          mode: sw?.mode || null,
+          switchObj: sw,
+          name: adapter.name,
+          ipText: isActive && adapter.ip && adapter.ip !== '---' ? adapter.ip : connected ? '未获取 IP' : '未连接',
+          tx,
+          rx,
+          active: isActive,
+          vlan: adapter.vlanId ? `VLAN ${adapter.vlanId}` : '未标记',
+          isLegacy: Boolean(adapter.isLegacy),
+          sriov: false,
+          isConnected: connected
+        })
+      );
+    });
+  } else {
+    switches.forEach((sw) => {
+      (sw.endpoints || []).forEach((vmName) => {
+        if (!vmPortsByName.has(vmName)) vmPortsByName.set(vmName, []);
+        const meta = activePortMeta[`${vmName}::${sw.id}`] || {
           name: '虚拟网卡',
+          ip: '---',
           tx: '0 Kbps',
           rx: '0 Kbps',
           vlan: '未标记'
         };
         const vmInfo = vmMetaByName.get(vmName) || { running: true, color: '#6CCB5F' };
-        vmPortsByName.get(vmName).push({
-          id: `port:${vmName}:${sw.id}`,
-          switchId: sw.id,
-          switchName: sw.name,
-          mode: sw.mode,
-          name: meta.name,
-          tx: vmInfo.running ? meta.tx : '0 Kbps',
-          rx: vmInfo.running ? meta.rx : '0 Kbps',
-          active: Boolean(vmInfo.running)
-        });
-      }
+        const tx = vmInfo.running ? meta.tx : '0 Kbps';
+        const rx = vmInfo.running ? meta.rx : '0 Kbps';
+        vmPortsByName.get(vmName).push(
+          buildVmPortItem({
+            id: `port:${vmName}:${sw.id}`,
+            switchId: sw.id,
+            switchName: sw.name,
+            mode: sw.mode,
+            switchObj: sw,
+            name: meta.name,
+            ipText: meta.ip && meta.ip !== '---' ? meta.ip : '未获取 IP',
+            tx,
+            rx,
+            active: Boolean(vmInfo.running),
+            vlan: meta.vlan || '未标记',
+            isLegacy: Boolean(meta.isLegacy),
+            sriov: Boolean(meta.sriov),
+            isConnected: true
+          })
+        );
+      });
     });
-  });
+  }
 
   const cardStyle = TOPOLOGY_CARD_STYLES.includes(hostState.topoCardStyle)
     ? hostState.topoCardStyle
-    : 'baseline-polished';
+    : 'fluent-unified';
+  const edgeMode = TOPOLOGY_EDGE_MODES.includes(hostState.topoEdgeMode)
+    ? hostState.topoEdgeMode
+    : 'consumer-color';
+  const chromeMode = TOPOLOGY_CHROME_MODES.includes(hostState.topoChrome)
+    ? hostState.topoChrome
+    : 'subtle-frame';
+  const isFluent = cardStyle === 'fluent-unified' || cardStyle === 'fluent-legend';
+  const showColHeaders = chromeMode === 'borderless-cols';
 
   const mediaIcons = {
     wired: '&#xE839;',
@@ -2870,151 +4277,591 @@ function buildHostNetworkTopology() {
     tunnel: '&#xE705;'
   };
   const mediaLabels = {
-    wired: '有线网卡',
+    wired: '以太网',
     wifi: 'Wi-Fi',
-    cellular: '蜂窝 5G',
-    tunnel: '三层隧道'
+    cellular: '蜂窝网络',
+    tunnel: '虚拟隧道',
+    other: '网络适配器'
   };
-  const mediaColors = {
-    wired: '#4CC2FF',
-    wifi: '#38BDF8',
-    cellular: '#F59E0B',
-    tunnel: '#10B981'
+  const directTypeLabels = {
+    wired: '以太网',
+    wifi: 'Wi-Fi',
+    cellular: '蜂窝网络',
+    tunnel: '虚拟隧道',
+    other: '网络适配器'
+  };
+  const hostColor = getHostColor();
+  const guestColor = getHostGuestColor();
+  const mediaColors = isFluent
+    ? { wired: hostColor, wifi: hostColor, cellular: guestColor, tunnel: guestColor }
+    : { wired: '#4CC2FF', wifi: '#38BDF8', cellular: '#F59E0B', tunnel: '#10B981' };
+
+  const getSwitchShortBadge = (sw) => {
+    if (sw.mode === 'Unknown') return '未识别';
+    if (sw.mode === 'Bridge') return '桥接';
+    if (sw.mode === 'NAT') return 'NAT';
+    return resolveSwitchKind(sw) === 'Internal' ? '内网' : '隔离';
+  };
+  const getSwitchFootLeft = (sw) => {
+    if (sw.stateError) return sw.stateError;
+    if (sw.mode === 'NAT') {
+      const engine = resolveSwitchNatEngine(sw);
+      return engine === 'WinNat' ? 'WinNat' : engine === 'IcsShared' ? 'ICS' : 'HCN';
+    }
+    return '';
   };
 
-  const hostPorts = switches
+  const nicById = new Map(nics.map((n) => [n.id, n]));
+  const bridgeBindings = new Map();
+  for (const sw of switches.filter(s => s.mode === 'Bridge')) {
+    const ids = hostState.isLive ? (sw.uplinks || []).map(n => n.id)
+      : nics.filter(n => sw.upstream?.includes(n.description)).map(n => n.id).slice(0, 1);
+    bridgeBindings.set(sw.id, ids);
+  }
+  const bridgedNicIds = new Set([...bridgeBindings.values()].flat());
+  const directNics = nics.filter((n) => !bridgedNicIds.has(n.id));
+
+  let natMetricIdx = 0;
+  let isoMetricIdx = 0;
+  const switchHostPorts = hostState.isLive ? switches.flatMap(sw => (sw.hostPorts || []).map(nic => ({
+    id: `hostport:${nic.id}`, interfaceId: nic.id, natSource: sw.natHostPortIds?.includes(nic.id),
+    natEngine: sw.natEngine, upstreamId: sw.upstreamId, defaultRouteNextHop: nic.defaultRouteNextHop, switchId: sw.id, switchName: sw.name, mode: sw.mode, icon: '&#xE839;',
+    accentColor: switchModeAccent(sw), badgeLabel: '虚拟网卡', name: nic.name, subText: nic.description,
+    ipText: hostInterfaceAddress(nic), rateText: formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact'),
+    metric: nic.metric, hasDefaultRoute: nic.hasDefaultRoute, isPrimaryExit: nic.isPrimaryExit,
+    metricText: '', active: nic.linkUp
+  }))) : switches
     .filter((sw) => sw.allowManagementOs)
-    .map((sw) => ({
-      id: `hostport:${sw.id}`,
-      switchId: sw.id,
-      switchName: sw.name,
-      name: `vEthernet (${sw.name})`,
-      ip: sw.ipv4 && sw.ipv4 !== '---' ? sw.ipv4 : '仅二层共享',
+    .map((sw) => {
+      const boundNic = sw.mode === 'Bridge' ? nicById.get(bridgeBindings.get(sw.id)?.[0]) : null;
+      let fallbackMetric = 5000 + natMetricIdx * 10;
+      if (sw.mode === 'Bridge') {
+        fallbackMetric = Number.isFinite(boundNic?.metric) ? boundNic.metric : 25;
+      } else if (sw.mode === 'NAT') {
+        fallbackMetric = 5000 + natMetricIdx * 10;
+        natMetricIdx += 1;
+      } else {
+        fallbackMetric = 5500 + isoMetricIdx * 10;
+        isoMetricIdx += 1;
+      }
+      const metric = Number.isFinite(sw.hostMetric) ? sw.hostMetric : fallbackMetric;
+      const hasDefaultRoute = typeof sw.hostHasDefaultRoute === 'boolean'
+        ? sw.hostHasDefaultRoute
+        : (sw.mode === 'Bridge' && Boolean(boundNic?.hasDefaultRoute));
+      const hostIpVal = sw.hostIpv4 || (sw.ipv4 && sw.ipv4 !== '---' ? sw.ipv4 : '');
+      return {
+        id: `hostport:${sw.id}`,
+        switchId: sw.id,
+        switchName: sw.name,
+        mode: sw.mode,
+        icon: '&#xE839;',
+        isSwitchIcon: false,
+        accentColor: switchModeAccent(sw),
+        badgeLabel: '虚拟网卡',
+        name: `vEthernet (${sw.name})`,
+        subText: sw.hostAdapterDesc || 'Hyper-V Virtual Ethernet Adapter',
+        ipText: hostIpVal || '---',
+        rateText: formatCompactRate(sw.hostSendRate ?? sw.sendRate, sw.hostRecvRate ?? sw.recvRate, 'arrow-compact'),
+        metric,
+        hasDefaultRoute,
+        isPrimaryExit: false,
+        metricText: '',
+        active: true
+      };
+    });
+
+  const directHostPorts = directNics
+    .map((nic, origIdx) => ({
+      id: `hostdirect:${nic.id}`, interfaceId: nic.id, defaultRouteNextHop: nic.defaultRouteNextHop,
+      nicId: `nic:${nic.id}`,
+      icon: mediaIcons[nic.media] || '&#xE774;',
+      isSwitchIcon: false,
+      accentColor: mediaColors[nic.media] || hostColor,
+      badgeLabel: mediaLabels[nic.media] || '网络适配器',
+      name: nic.name,
+      subText: nic.description || '宿主活跃出口网口',
+      ipText: hostInterfaceAddress(nic),
+      rateText: formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact'),
+      metric: Number.isFinite(nic.metric) ? nic.metric : null,
+      hasDefaultRoute: hostState.isLive ? nic.hasDefaultRoute === true : nic.hasDefaultRoute !== false,
+      isPrimaryExit: hostState.isLive && nic.isPrimaryExit,
+      metricText: '',
+      _origIdx: origIdx,
       active: true
     }));
 
+  // Resolve primary internet exit across default-route host interfaces, and display interface metric on every host port
+  const allHostPortsCombined = [...switchHostPorts, ...directHostPorts];
+  const defaultRouteHostPorts = allHostPortsCombined.filter(
+    (p) => p.hasDefaultRoute && Number.isFinite(p.metric)
+  );
+  if (!hostState.isLive && defaultRouteHostPorts.length > 0) {
+    let primaryPort = defaultRouteHostPorts[0];
+    defaultRouteHostPorts.forEach((p) => {
+      if (p.metric < primaryPort.metric) primaryPort = p;
+    });
+    primaryPort.isPrimaryExit = true;
+  }
+  allHostPortsCombined.forEach((p) => {
+    if (!Number.isFinite(p.metric)) return;
+    p.metricText = p.isPrimaryExit ? `默认出口 跃点 ${p.metric}` : `跃点 ${p.metric}`;
+  });
+
   const vmEntries = Array.from(vmPortsByName.entries()).map(([vmName, ports]) => {
-    const vmInfo = vmMetaByName.get(vmName) || { running: true, color: '#6CCB5F' };
+    const vmInfo = vmMetaByName.get(vmName) || { running: true, color: getHostVmPaletteColor(0) };
     return {
       nodeId: `vm:${vmName}`,
       kind: 'vm',
-      name: vmName,
+      name: vmInfo.name || vmName,
       running: Boolean(vmInfo.running),
       color: vmInfo.color,
       ports
     };
   });
 
-  const rightEntries = [
-    {
-      nodeId: 'host-os',
-      kind: 'host',
-      name: '宿主 OS 端口',
-      running: true,
-      color: HOST_LED_HOST_COLOR,
-      ports: hostPorts
-    },
-    ...vmEntries
-  ];
+  const modeRank = (sw) => (sw.mode === 'Bridge' ? 0 : sw.mode === 'NAT' ? 1 : resolveSwitchKind(sw) === 'Internal' ? 2 : 3);
+  const orderedSwitches = [...switches].sort((a, b) => modeRank(a) - modeRank(b));
+  const bridgedNicsOrdered = nics.filter((n) => bridgedNicIds.has(n.id));
+  const bridgeShareSwitchesList = orderedSwitches.filter((sw) => sw.mode === 'Bridge' && sw.allowManagementOs);
+  const shareBridgeCount = bridgeShareSwitchesList.length;
 
-  const getSwitchShortBadge = (sw) =>
-    sw.mode === 'Bridge' ? '外部桥接' : sw.mode === 'NAT' ? 'NAT (HCN)' : '仅内网隔离';
-
-  const layoutPresets = {
-    'baseline-polished': { colW: 256, col1X: 30, col2X: 438, col3X: 846, canvasW: 1132, nicH: 94, swH: 98, vmHeadH: 40, portH: 27, portGap: 4, vmPadBottom: 9 },
-    legacy: { colW: 252, col1X: 32, col2X: 440, col3X: 848, canvasW: 1132, nicH: 88, swH: 92, vmHeadH: 38, portH: 26, portGap: 4, vmPadBottom: 8 }
-  };
-  const preset = layoutPresets[cardStyle] || layoutPresets['baseline-polished'];
-  const { colW, col1X, col2X, col3X, canvasW, nicH, swH, vmHeadH, portH, portGap, vmPadBottom } = preset;
-  const topPad = 24;
-  const bottomPad = 24;
-  const nicGap = 14;
+  const nicH = 88;
+  const nicGap = 12;
+  const swH = 64;
   const swGap = 18;
+  const bridgeCorridorGap = 56;
+  const vmHeadH = 43;
+  const portH = 88;
+  const portGap = 8;
+  const vmPadBottom = 11;
   const vmGap = 14;
+  const topPad = showColHeaders ? 46 : 24;
+  const colHeadY = 12;
+  const bottomPad = 24;
 
-  rightEntries.forEach((entry) => {
-    const portCount = Math.max(1, entry.ports.length);
-    entry.height = vmHeadH + portCount * portH + (portCount - 1) * portGap + vmPadBottom;
+  const sortedSwitchHostPorts = [...switchHostPorts].sort((a, b) => {
+    const ar = a.mode === 'Bridge' ? 0 : a.mode === 'NAT' ? 1 : 2;
+    const br = b.mode === 'Bridge' ? 0 : b.mode === 'NAT' ? 1 : 2;
+    return ar - br;
   });
 
-  const nicTotal = nics.length * nicH + Math.max(0, nics.length - 1) * nicGap;
-  const swTotal = switches.length * swH + Math.max(0, switches.length - 1) * swGap;
-  const vmTotal = rightEntries.reduce((s, r) => s + r.height, 0) + Math.max(0, rightEntries.length - 1) * vmGap;
-  const stageSpan = Math.max(360, nicTotal, swTotal, vmTotal);
-  const canvasH = topPad + stageSpan + bottomPad;
+  const hostPortsCenter = [
+    ...sortedSwitchHostPorts.map((p, idx) => ({
+      ...p,
+      side: 'right',
+      role: p.mode === 'Bridge' ? 'switch-share' : p.mode === 'NAT' && (!hostState.isLive || p.natSource) ? 'switch-nat' : 'switch-internal',
+      _sortGroup: p.mode === 'Bridge' ? 0 : p.mode === 'NAT' ? 2 : 3,
+      _sortIdx: idx
+    })),
+    ...directHostPorts.map((p, idx) => ({
+      ...p,
+      side: 'internal',
+      role: 'direct-nic',
+      _sortGroup: 1,
+      _sortIdx: idx
+    }))
+  ]
+    .sort((a, b) => {
+      const am = Number.isFinite(a.metric) ? a.metric : Number.MAX_SAFE_INTEGER;
+      const bm = Number.isFinite(b.metric) ? b.metric : Number.MAX_SAFE_INTEGER;
+      return am - bm || a._sortGroup - b._sortGroup || a._sortIdx - b._sortIdx;
+    })
+    .map((p, idx) => ({
+      ...p,
+      ly: vmHeadH + idx * (portH + portGap) + Math.round(portH / 2)
+    }));
 
-  let curY = topPad + Math.round((stageSpan - nicTotal) / 2);
-  const nicNodes = nics.map((nic) => {
-    const node = {
+  const natSourcePorts = hostPortsCenter.filter((p) => p.role === 'switch-nat');
+  const exitRoutePorts = hostPortsCenter.filter((p) => p.hasDefaultRoute && Number.isFinite(p.metric));
+  const liveRoutes = hostState.isLive ? exitRoutePorts.map(exit => ({
+    exit, sources: natSourcePorts.filter(source => source.active && exit.active && source !== exit &&
+      !exit.defaultRouteNextHop?.includes(':') && (source.natEngine === 'IcsShared' ? source.upstreamId === exit.interfaceId : true))
+  })).filter(route => route.sources.length) : [];
+  const hasRouteBus = hostState.isLive ? liveRoutes.length > 0 : natSourcePorts.length > 0 && exitRoutePorts.some(p => p.isPrimaryExit);
+  const hostLeftPad = hasRouteBus ? 30 : 10;
+
+  const gap1 = shareBridgeCount >= 3 ? 112 : 96;
+  const col1X = 20;
+  const hostColW = hasRouteBus ? 330 : 310;
+  const bridgedNicW = 288;
+  const bridgedNicX = col1X + hostLeftPad + 1;
+  const swColX = col1X + hostColW + gap1;
+  const swColW = 256;
+  const gap2 = vmEntries.length >= 8 ? 156 : vmEntries.length >= 5 || orderedSwitches.length >= 6 ? 124 : 96;
+  const vmColX = swColX + swColW + gap2;
+  const vmColW = 310;
+  const canvasW = vmColX + vmColW + 20;
+
+  const hostPortCount = Math.max(1, hostPortsCenter.length);
+  const hostHeight = vmHeadH + hostPortCount * portH + (hostPortCount - 1) * portGap + vmPadBottom;
+
+  const internalRoutes = [];
+  if (hostState.isLive) {
+    for (const { exit, sources } of liveRoutes) {
+      const x = hostLeftPad + 1;
+      internalRoutes.push({
+        id: `edge:host-route:${exit.id}`, portId: exit.id, sourceIds: sources.map(p => p.id),
+        isPrimary: exit.isPrimaryExit, color: exit.isPrimaryExit ? '#00B7C3' : '#38BDF8',
+        d: sources.map(p => `M ${x} ${p.ly} H 15 V ${exit.ly} H ${x}`).join(' '),
+        sourceDots: sources.map(p => ({ x, y: p.ly })), endDot: { x, y: exit.ly }
+      });
+    }
+  } else if (hasRouteBus) {
+    const cardLeftX = hostLeftPad + 1;
+    const busX = 15;
+    const primaryExit = exitRoutePorts.find((p) => p.isPrimaryExit) || exitRoutePorts[0];
+    const sourceYs = natSourcePorts.map((p) => p.ly);
+    const trunkMinY = Math.min(...sourceYs, primaryExit.ly);
+    const trunkMaxY = Math.max(...sourceYs, primaryExit.ly);
+    const r = 6;
+    const parts = [];
+    natSourcePorts.forEach((src) => {
+      const targetY = primaryExit.ly;
+      if (Math.abs(targetY - src.ly) < 2) {
+        parts.push(`M ${cardLeftX} ${src.ly} L ${busX} ${src.ly}`);
+      } else {
+        const sy = targetY > src.ly ? 1 : -1;
+        parts.push(`M ${cardLeftX} ${src.ly} L ${busX + r} ${src.ly} Q ${busX} ${src.ly} ${busX} ${src.ly + r * sy}`);
+      }
+    });
+    const lastSrcY = natSourcePorts[natSourcePorts.length - 1].ly;
+    const primaryEntryOriginY = sourceYs.some((y) => y < primaryExit.ly) && sourceYs.some((y) => y > primaryExit.ly)
+      ? trunkMinY + r
+      : lastSrcY;
+    const psy = primaryExit.ly >= primaryEntryOriginY ? 1 : -1;
+    if (trunkMaxY - trunkMinY >= 2 * r) {
+      parts.push(`M ${busX} ${trunkMinY + (trunkMinY === primaryExit.ly ? r : r)} L ${busX} ${trunkMaxY - r}`);
+    }
+    if (Math.abs(primaryExit.ly - lastSrcY) < 2 && natSourcePorts.length === 1) {
+      parts.push(`M ${cardLeftX} ${lastSrcY} L ${cardLeftX} ${primaryExit.ly}`);
+    } else {
+      parts.push(`M ${busX} ${primaryExit.ly - r * psy} Q ${busX} ${primaryExit.ly} ${busX + r} ${primaryExit.ly} L ${cardLeftX} ${primaryExit.ly}`);
+    }
+    internalRoutes.push({
+      id: `edge:host-route:${primaryExit.id}`,
+      portId: primaryExit.id,
+      isPrimary: true,
+      color: '#00B7C3',
+      sourceDots: natSourcePorts.map((s) => ({ x: cardLeftX, y: s.ly })),
+      endDot: { x: cardLeftX, y: primaryExit.ly },
+      d: parts.join(' ')
+    });
+
+    const aboveBackups = exitRoutePorts.filter((p) => p !== primaryExit && p.ly < trunkMinY).sort((a, b) => b.ly - a.ly);
+    const belowBackups = exitRoutePorts.filter((p) => p !== primaryExit && p.ly > trunkMaxY).sort((a, b) => a.ly - b.ly);
+    const midBackups = exitRoutePorts.filter((p) => p !== primaryExit && p.ly >= trunkMinY && p.ly <= trunkMaxY);
+    const backupColor = '#38BDF8';
+
+    let curAboveAnchor = trunkMinY;
+    aboveBackups.forEach((bp) => {
+      const startY = curAboveAnchor === trunkMinY && trunkMinY !== primaryExit.ly && !sourceYs.includes(trunkMinY)
+        ? trunkMinY
+        : curAboveAnchor;
+      const d = `M ${busX} ${startY} L ${busX} ${bp.ly + r} Q ${busX} ${bp.ly} ${busX + r} ${bp.ly} L ${cardLeftX} ${bp.ly}`;
+      internalRoutes.push({
+        id: `edge:host-route:${bp.id}`,
+        portId: bp.id,
+        isPrimary: false,
+        color: backupColor,
+        endDot: { x: cardLeftX, y: bp.ly },
+        d
+      });
+      curAboveAnchor = bp.ly;
+    });
+
+    let curBelowAnchor = trunkMaxY;
+    belowBackups.forEach((bp) => {
+      const d = `M ${busX} ${curBelowAnchor} L ${busX} ${bp.ly - r} Q ${busX} ${bp.ly} ${busX + r} ${bp.ly} L ${cardLeftX} ${bp.ly}`;
+      internalRoutes.push({
+        id: `edge:host-route:${bp.id}`,
+        portId: bp.id,
+        isPrimary: false,
+        color: backupColor,
+        endDot: { x: cardLeftX, y: bp.ly },
+        d
+      });
+      curBelowAnchor = bp.ly;
+    });
+
+    midBackups.forEach((bp) => {
+      const d = `M ${busX} ${bp.ly} L ${cardLeftX} ${bp.ly}`;
+      internalRoutes.push({
+        id: `edge:host-route:${bp.id}`,
+        portId: bp.id,
+        isPrimary: false,
+        color: backupColor,
+        endDot: { x: cardLeftX, y: bp.ly },
+        d
+      });
+    });
+  }
+
+  const nicNodesCenter = [];
+  let nicCurY = topPad;
+  bridgedNicsOrdered.forEach((nic) => {
+    nicNodesCenter.push({
       nodeId: `nic:${nic.id}`,
       nic,
+      isDirect: false,
       icon: mediaIcons[nic.media] || '&#xE774;',
-      mediaLabel: mediaLabels[nic.media] || '网卡',
-      mediaColor: mediaColors[nic.media] || '#4CC2FF',
-      x: col1X,
-      y: curY,
-      w: colW,
+      mediaLabel: mediaLabels[nic.media] || '网络适配器',
+      mediaColor: mediaColors[nic.media] || hostColor,
+      x: bridgedNicX,
+      y: nicCurY,
+      w: bridgedNicW,
       h: nicH,
-      portAnchorX: col1X + colW,
-      portAnchorY: curY + Math.round(nicH / 2)
-    };
-    curY += nicH + nicGap;
-    return node;
+      portAnchorX: bridgedNicX + bridgedNicW,
+      portAnchorY: nicCurY + Math.round(nicH / 2)
+    });
+    nicCurY += nicH + nicGap;
   });
+  const lastBridgeNicBottom = bridgedNicsOrdered.length
+    ? nicNodesCenter[nicNodesCenter.length - 1].y + nicH
+    : topPad - 18;
 
-  curY = topPad + Math.round((stageSpan - swTotal) / 2);
-  const switchNodes = switches.map((sw) => {
-    const modeColor = sw.mode === 'Bridge' ? '#3898EC' : sw.mode === 'NAT' ? '#00B7C3' : '#9D5CE6';
-    const node = {
+  const nicNodeById = new Map(nicNodesCenter.map((n) => [n.nic.id, n]));
+  const bridgeSwitches = orderedSwitches.filter((sw) => sw.mode === 'Bridge');
+  const downstreamSwitches = orderedSwitches.filter((sw) => sw.mode !== 'Bridge');
+  const bridgeSwitchNodes = [];
+  let curY = topPad;
+  bridgeSwitches.forEach((sw) => {
+    const pairedNic = nicNodeById.get(bridgeBindings.get(sw.id)?.[0]);
+    const swY = pairedNic ? Math.max(curY, pairedNic.y + Math.round((nicH - swH) / 2)) : curY;
+    bridgeSwitchNodes.push({
       nodeId: `sw:${sw.id}`,
       sw,
+      subText: '',
+      footLeft: getSwitchFootLeft(sw),
+      modeLabel: getSwitchShortBadge(sw),
+      modeColor: switchModeAccent(sw),
+      portCount: 0,
+      x: swColX,
+      y: swY,
+      w: swColW,
+      h: swH,
+      portInX: swColX,
+      portInY: swY + Math.round(swH / 2),
+      portOutX: swColX + swColW,
+      portOutY: swY + Math.round(swH / 2)
+    });
+    curY = swY + swH + swGap;
+  });
+  const lastBridgeSwBottom = bridgeSwitchNodes.length
+    ? bridgeSwitchNodes[bridgeSwitchNodes.length - 1].y + bridgeSwitchNodes[bridgeSwitchNodes.length - 1].h
+    : topPad - 18;
+
+  const tapClearance = shareBridgeCount > 0 ? 24 + (shareBridgeCount - 1) * 16 + 14 : 18;
+  const naturalHostTopY = bridgeSwitchNodes.length
+    ? Math.max(lastBridgeNicBottom + 18, lastBridgeSwBottom + tapClearance)
+    : topPad;
+  const shareHostPorts = hostPortsCenter.filter((p) => p.role === 'switch-share');
+  const lastSharePortRelY = shareHostPorts.length > 0
+    ? Math.max(...shareHostPorts.map((p) => p.ly))
+    : 0;
+  const naturalDownstreamTopY = bridgeSwitchNodes.length
+    ? Math.max(lastBridgeSwBottom + bridgeCorridorGap, naturalHostTopY + lastSharePortRelY + 26)
+    : topPad;
+
+  const downstreamStackSpan = downstreamSwitches.length
+    ? downstreamSwitches.length * swH + (downstreamSwitches.length - 1) * swGap
+    : 0;
+
+  let finalHostTopY = naturalHostTopY;
+  let downstreamStartY = naturalDownstreamTopY;
+
+  curY = downstreamStartY;
+  const downstreamSwitchNodes = [];
+  downstreamSwitches.forEach((sw) => {
+    const modeColor = switchModeAccent(sw);
+    downstreamSwitchNodes.push({
+      nodeId: `sw:${sw.id}`,
+      sw,
+      subText: '',
+      footLeft: getSwitchFootLeft(sw),
       modeLabel: getSwitchShortBadge(sw),
       modeColor,
-      x: col2X,
+      portCount: 0,
+      x: swColX,
       y: curY,
-      w: colW,
+      w: swColW,
       h: swH,
-      portInX: col2X,
+      portInX: swColX,
       portInY: curY + Math.round(swH / 2),
-      portOutX: col2X + colW,
+      portOutX: swColX + swColW,
       portOutY: curY + Math.round(swH / 2)
-    };
+    });
     curY += swH + swGap;
-    return node;
   });
+  const switchNodesCenter = [...bridgeSwitchNodes, ...downstreamSwitchNodes];
 
-  curY = topPad + Math.round((stageSpan - vmTotal) / 2);
-  const rightNodes = rightEntries.map((entry) => {
-    const ports = entry.ports.length
-      ? entry.ports.map((p, idx) => ({
-          ...p,
-          anchorX: col3X,
-          anchorY: curY + vmHeadH + idx * (portH + portGap) + Math.round(portH / 2)
-        }))
-      : [];
-    const node = {
-      ...entry,
-      x: col3X,
-      y: curY,
-      w: colW,
-      h: entry.height,
-      ports
-    };
+  const hostNodeCenter = {
+    nodeId: 'host-os',
+    kind: 'host',
+    name: '宿主 OS',
+    running: true,
+    color: hostColor,
+    hasRouteBus,
+    internalRoutes,
+    x: col1X,
+    y: finalHostTopY,
+    w: hostColW,
+    h: hostHeight,
+    ports: hostPortsCenter.map((p, idx) => ({
+      ...p,
+      anchorX: col1X + hostColW,
+      anchorY: finalHostTopY + vmHeadH + idx * (portH + portGap) + Math.round(portH / 2)
+    }))
+  };
+
+  const switchMidYById = new Map(switchNodesCenter.map((s) => [s.sw.id, s.y + s.h / 2]));
+  const vmEntriesCenter = vmEntries
+    .map((entry, origIdx) => {
+      const sortedPorts = [...entry.ports].sort((a, b) => {
+        const ay = a.switchId ? (switchMidYById.get(a.switchId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+        const by = b.switchId ? (switchMidYById.get(b.switchId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+        return ay - by;
+      });
+      const connectedYs = sortedPorts
+        .filter((p) => p.switchId)
+        .map((p) => switchMidYById.get(p.switchId))
+        .filter(Number.isFinite);
+      const baryY = connectedYs.length
+        ? connectedYs.reduce((sum, y) => sum + y, 0) / connectedYs.length
+        : Number.MAX_SAFE_INTEGER;
+      const portCount = Math.max(1, sortedPorts.length);
+      return {
+        ...entry,
+        ports: sortedPorts,
+        baryY,
+        _origIdx: origIdx,
+        height: vmHeadH + portCount * portH + (portCount - 1) * portGap + vmPadBottom
+      };
+    })
+    .sort((a, b) => a.baryY - b.baryY || a._origIdx - b._origIdx);
+  const vmSpan = vmEntriesCenter.length
+    ? vmEntriesCenter.reduce((s, r) => s + r.height, 0) + Math.max(0, vmEntriesCenter.length - 1) * vmGap
+    : 88;
+  const switchesSpan = switchNodesCenter.length
+    ? switchNodesCenter[switchNodesCenter.length - 1].y + switchNodesCenter[switchNodesCenter.length - 1].h - topPad
+    : hostHeight;
+  const leftColsMaxBottom = Math.max(
+    nicNodesCenter.length ? nicNodesCenter[nicNodesCenter.length - 1].y + nicNodesCenter[nicNodesCenter.length - 1].h : topPad,
+    hostNodeCenter.y + hostNodeCenter.h,
+    switchNodesCenter.length ? switchNodesCenter[switchNodesCenter.length - 1].y + switchNodesCenter[switchNodesCenter.length - 1].h : topPad
+  );
+  const leftColsSpan = leftColsMaxBottom - topPad;
+  const shiftColumnY = (colNodes, dy) => {
+    if (!dy) return;
+    colNodes.forEach((n) => {
+      n.y += dy;
+      if (Number.isFinite(n.portAnchorY)) n.portAnchorY += dy;
+      if (Number.isFinite(n.portInY)) n.portInY += dy;
+      if (Number.isFinite(n.portOutY)) n.portOutY += dy;
+    });
+  };
+
+  let emptySwY = topPad;
+  let emptyVmY = topPad;
+  let rightStartY = topPad + Math.max(0, Math.round((leftColsSpan - vmSpan) / 2));
+
+  if (bridgeSwitchNodes.length === 0) {
+    const maxAllSpan = Math.max(hostHeight, switchesSpan, vmSpan, 88);
+    const hostShift = Math.max(0, Math.round((maxAllSpan - hostHeight) / 2));
+    const swShift = Math.max(0, Math.round((maxAllSpan - switchesSpan) / 2));
+    if (hostShift > 0) {
+      hostNodeCenter.y += hostShift;
+      hostNodeCenter.ports.forEach((p) => {
+        p.anchorY += hostShift;
+      });
+    }
+    shiftColumnY(switchNodesCenter, swShift);
+    const emptyCenterY = topPad + Math.max(0, Math.round((maxAllSpan - 88) / 2));
+    emptySwY = emptyCenterY;
+    emptyVmY = emptyCenterY;
+    rightStartY = topPad + Math.max(0, Math.round((maxAllSpan - vmSpan) / 2));
+  } else if (vmSpan > leftColsSpan) {
+    const leftShiftY = Math.round((vmSpan - leftColsSpan) / 2);
+    shiftColumnY(nicNodesCenter, leftShiftY);
+    hostNodeCenter.y += leftShiftY;
+    hostNodeCenter.ports.forEach((p) => {
+      p.anchorY += leftShiftY;
+    });
+    shiftColumnY(switchNodesCenter, leftShiftY);
+    emptySwY = topPad + leftShiftY;
+    rightStartY = topPad;
+  } else if (vmEntriesCenter.length === 0) {
+    emptyVmY = topPad + Math.max(0, Math.round((Math.max(leftColsSpan, switchesSpan) - 88) / 2));
+  }
+  curY = rightStartY;
+  const rightNodesCenter = vmEntriesCenter.map((entry) => {
+    const entryTopY = curY;
+    const builtPorts = entry.ports.map((p, idx) => ({
+      ...p,
+      anchorX: vmColX,
+      anchorY: entryTopY + vmHeadH + idx * (portH + portGap) + Math.round(portH / 2)
+    }));
     curY += entry.height + vmGap;
-    return node;
+    return {
+      ...entry,
+      ports: builtPorts,
+      x: vmColX,
+      y: entryTopY,
+      w: vmColW,
+      h: entry.height
+    };
   });
 
-  const edges = [];
-  const primaryNic = nicNodes.find((n) => n.nic.media === 'wired') || nicNodes[0];
+  // Relax dedicated isolated switches downward toward active VM targets when space allows
+  const lastNicBottomRelax = nicNodesCenter.length
+    ? nicNodesCenter[nicNodesCenter.length - 1].y + nicNodesCenter[nicNodesCenter.length - 1].h
+    : topPad;
+  const lastVmBottomRelax = rightNodesCenter.length
+    ? rightNodesCenter[rightNodesCenter.length - 1].y + rightNodesCenter[rightNodesCenter.length - 1].h
+    : topPad;
+  const relaxFloorMax = Math.max(hostNodeCenter.y + hostNodeCenter.h, lastNicBottomRelax, lastVmBottomRelax);
+  for (let i = switchNodesCenter.length - 1; i >= 0; i--) {
+    const swNode = switchNodesCenter[i];
+    if (swNode.sw.allowManagementOs || swNode.sw.mode !== 'Isolated') continue;
+    const prevFloor = i > 0 ? switchNodesCenter[i - 1].y + switchNodesCenter[i - 1].h + swGap : topPad;
+    const nextCeiling = i + 1 < switchNodesCenter.length ? switchNodesCenter[i + 1].y - swGap : relaxFloorMax;
+    const connected = [];
+    rightNodesCenter.forEach((rNode) => {
+      rNode.ports.forEach((p) => {
+        if (p.switchId === swNode.sw.id) connected.push({ y: p.anchorY, running: Boolean(rNode.running) });
+      });
+    });
+    if (!connected.length) continue;
+    const hasRunning = connected.some((c) => c.running);
+    let wSum = 0;
+    let ySum = 0;
+    connected.forEach((c) => {
+      const w = hasRunning ? (c.running ? 1.0 : 0.25) : 1.0;
+      wSum += w;
+      ySum += c.y * w;
+    });
+    const desiredY = Math.round(ySum / Math.max(0.001, wSum) - swNode.h / 2);
+    const minAllowedY = Math.max(swNode.y, prevFloor);
+    const maxAllowedY = Math.max(minAllowedY, nextCeiling - swNode.h);
+    const clampedY = Math.min(maxAllowedY, Math.max(minAllowedY, desiredY));
+    if (clampedY !== swNode.y) {
+      swNode.y = clampedY;
+      swNode.portInY = clampedY + Math.round(swNode.h / 2);
+      swNode.portOutY = clampedY + Math.round(swNode.h / 2);
+    }
+  }
 
-  // Physical NIC -> Virtual Switch
-  switchNodes.forEach((swNode) => {
+  const edgesCenter = [];
+  const bridgeShareNodes = switchNodesCenter.filter((s) => s.sw.mode === 'Bridge' && s.sw.allowManagementOs);
+  const bridgeStackBottom = bridgeSwitchNodes.length
+    ? Math.max(...bridgeSwitchNodes.map((b) => b.y + b.h))
+    : topPad;
+  switchNodesCenter.forEach((swNode) => {
     const { sw } = swNode;
     if (sw.mode === 'Bridge') {
-      const matchedNic =
-        nicNodes.find((n) => sw.upstream && sw.upstream.includes(n.nic.description)) || primaryNic;
-      if (matchedNic) {
-        edges.push({
+      for (const boundId of bridgeBindings.get(sw.id) || []) {
+        const matchedNic = nicNodeById.get(boundId);
+        if (!matchedNic) continue;
+        edgesCenter.push({
           id: `edge:${matchedNic.nodeId}:${swNode.nodeId}`,
           fromId: matchedNic.nodeId,
           toId: swNode.nodeId,
@@ -3023,139 +4870,294 @@ function buildHostNetworkTopology() {
           x2: swNode.portInX,
           y2: swNode.portInY,
           kind: 'bridge',
-          color: swNode.modeColor,
-          active: true,
-          label: formatCompactRate(sw.sendRate, sw.recvRate, 'arrow-compact')
+          color: isFluent && edgeMode === 'consumer-color' ? guestColor : swNode.modeColor,
+          active: matchedNic.nic.linkUp,
+          label: ''
         });
       }
-    } else if (sw.mode === 'NAT') {
-      const natSources = nicNodes.filter((n) => n === primaryNic || n.nic.media === 'tunnel' || n.nic.media === 'cellular');
-      natSources.forEach((nicNode, i) => {
-        const spread = (i - (natSources.length - 1) / 2) * 14;
-        edges.push({
-          id: `edge:${nicNode.nodeId}:${swNode.nodeId}`,
-          fromId: nicNode.nodeId,
-          toId: swNode.nodeId,
-          x1: nicNode.portAnchorX,
-          y1: nicNode.portAnchorY,
-          x2: swNode.portInX,
-          y2: swNode.portInY + spread,
-          kind: 'nat',
-          color: swNode.modeColor,
-          active: nicNode === primaryNic,
-          label: nicNode === primaryNic ? 'NAT 默认出口' : nicNode.nic.media === 'tunnel' ? 'NAT 隧道路由' : 'NAT 备选'
+      for (const hostSharePort of hostNodeCenter.ports.filter(p => p.switchId === sw.id)) {
+        const tapIdx = Math.max(0, bridgeShareNodes.indexOf(swNode));
+        const tapCount = Math.max(1, bridgeShareNodes.length);
+        const loopX = Math.min(swNode.portOutX + gap2 * 0.56, swNode.portOutX + 32 + (tapCount - 1 - tapIdx) * 16);
+        const underY = bridgeStackBottom + 24 + tapIdx * 16;
+        edgesCenter.push({
+          id: `edge:${swNode.nodeId}:${hostSharePort.id}`,
+          fromId: swNode.nodeId,
+          toId: hostNodeCenter.nodeId,
+          toPortId: hostSharePort.id,
+          x1: swNode.portOutX,
+          y1: swNode.y + Math.round(swNode.h * 0.78),
+          x2: hostSharePort.anchorX,
+          y2: hostSharePort.anchorY,
+          swLeftX: swNode.x,
+          loopX,
+          underY,
+          tapIdx,
+          kind: 'switch-to-host',
+          color: hostColor,
+          active: hostSharePort.active,
+          label: ''
         });
-      });
+      }
+    } else {
+      for (const hostPort of hostNodeCenter.ports.filter(p => p.switchId === sw.id)) {
+        edgesCenter.push({
+          id: hostState.isLive ? `edge:${hostPort.id}:${swNode.nodeId}` : `edge:${hostNodeCenter.nodeId}:${swNode.nodeId}`,
+          fromId: hostNodeCenter.nodeId,
+          fromPortId: hostPort.id,
+          toId: swNode.nodeId,
+          x1: hostPort.anchorX,
+          y1: hostPort.anchorY,
+          x2: swNode.portInX,
+          y2: swNode.portInY,
+          kind: hostPort.role === 'switch-nat' ? 'host-nat-out' : 'host-internal',
+          color: swNode.modeColor || hostColor,
+          active: hostPort.active,
+          label: ''
+        });
+      }
     }
-  });
 
-  // Virtual Switch -> Host OS / VM Port
-  switchNodes.forEach((swNode) => {
-    const targets = [];
-    rightNodes.forEach((rNode) => {
+    const vmTargets = [];
+    rightNodesCenter.forEach((rNode) => {
       rNode.ports.forEach((p) => {
-        if (p.switchId === swNode.sw.id) {
-          targets.push({ rightNode: rNode, port: p });
-        }
+        if (p.isConnected && p.switchId === sw.id) vmTargets.push({ rightNode: rNode, port: p });
       });
     });
-
-    targets.forEach((t, idx) => {
-      const spread = targets.length > 1 ? ((idx / (targets.length - 1)) - 0.5) * 44 : 0;
-      const isHostEdge = t.rightNode.kind === 'host';
-      const isActive = isHostEdge || t.rightNode.running;
-      edges.push({
+    swNode.portCount = hostNodeCenter.ports.filter(p => p.switchId === sw.id).length + vmTargets.length;
+    vmTargets.forEach((t, idx) => {
+      const count = vmTargets.length;
+      const spread = count > 1 ? ((idx / (count - 1)) - 0.5) * 28 : 0;
+      const isActive = t.rightNode.running;
+      const nextActive = vmTargets.slice(idx + 1).some((n) => n.rightNode.running);
+      const y1Bias = isActive && nextActive && Math.abs(t.port.anchorY - swNode.portOutY) < 28 ? -6 : 0;
+      const y1 = Math.round(swNode.portOutY + spread + y1Bias);
+      edgesCenter.push({
         id: `edge:${swNode.nodeId}:${t.port.id}`,
         fromId: swNode.nodeId,
         toId: t.rightNode.nodeId,
-        portId: t.port.id,
+        toPortId: t.port.id,
         x1: swNode.portOutX,
-        y1: Math.round(swNode.portOutY + spread),
+        y1,
         x2: t.port.anchorX,
         y2: t.port.anchorY,
-        kind: isHostEdge ? 'host' : isActive ? 'vm-live' : 'vm-off',
-        color: isHostEdge ? HOST_LED_HOST_COLOR : isActive ? swNode.modeColor : 'rgba(148, 163, 184, 0.45)',
+        kind: isActive ? 'vm-live' : 'vm-off',
+        color: !isActive
+          ? 'rgba(148, 163, 184, 0.45)'
+          : edgeMode === 'consumer-color'
+            ? t.rightNode.color
+            : swNode.modeColor,
         active: isActive,
-        label: isHostEdge
-          ? '宿主共享'
-          : isActive
-            ? formatCompactRate(t.port.tx, t.port.rx, 'arrow-compact')
-            : '已关机'
+        label: ''
       });
     });
   });
 
-  const allBounds = [...nicNodes, ...switchNodes, ...rightNodes];
-  const bounds = allBounds.length
-    ? {
-        minX: Math.min(...allBounds.map((n) => n.x)),
-        maxX: Math.max(...allBounds.map((n) => n.x + n.w)),
-        minY: Math.min(...allBounds.map((n) => n.y)),
-        maxY: Math.max(...allBounds.map((n) => n.y + n.h))
-      }
-    : { minX: 24, maxX: canvasW - 24, minY: 20, maxY: canvasH - 20 };
+  const placeholders = [];
+  if (switchNodesCenter.length === 0) {
+    placeholders.push({ nodeId: 'empty:sw', title: (hostState.isLive && hostState.networkIssue) || '暂无虚拟交换机', sub: hostState.isLive ? '' : '可通过右侧压测调节数量', x: swColX, y: emptySwY, w: swColW, h: 88 });
+  }
+  if (rightNodesCenter.length === 0) {
+    placeholders.push({ nodeId: 'empty:vm', title: '暂无虚拟机', sub: hostState.isLive ? '' : '可通过右侧压测调节数量', x: vmColX, y: emptyVmY, w: vmColW, h: 88 });
+  }
+
+  const centerBoundsNodes = [...nicNodesCenter, hostNodeCenter, ...switchNodesCenter, ...rightNodesCenter, ...placeholders];
+  const maxSpan = Math.max(
+    nicNodesCenter.length ? nicNodesCenter[nicNodesCenter.length - 1].y + nicNodesCenter[nicNodesCenter.length - 1].h - topPad : 88,
+    switchNodesCenter.length ? switchNodesCenter[switchNodesCenter.length - 1].y + switchNodesCenter[switchNodesCenter.length - 1].h - topPad : 88,
+    hostNodeCenter.y + hostNodeCenter.h - topPad,
+    rightNodesCenter.length ? rightNodesCenter[rightNodesCenter.length - 1].y + rightNodesCenter[rightNodesCenter.length - 1].h - topPad : 88
+  );
+  const centerBounds = {
+    minX: Math.min(...centerBoundsNodes.map((n) => n.x)),
+    maxX: Math.max(...centerBoundsNodes.map((n) => n.x + n.w)),
+    minY: Math.min(...centerBoundsNodes.map((n) => n.y), showColHeaders ? colHeadY : Infinity),
+    maxY: Math.max(...centerBoundsNodes.map((n) => n.y + n.h))
+  };
 
   return {
+    layoutMode: 'host-center',
     cardStyle,
+    edgeMode,
+    chromeMode,
+    isFluent,
+    showColHeaders,
+    cols: [
+      { title: '宿主机与桥接接入', count: nicNodesCenter.length + hostNodeCenter.ports.length, x: col1X, w: hostColW },
+      { title: '虚拟交换机', count: switchNodesCenter.length, x: swColX, w: swColW },
+      { title: '虚拟机', count: rightNodesCenter.length, x: vmColX, w: vmColW }
+    ],
+    colHeadY,
     canvasW,
-    canvasH,
-    bounds,
-    nicNodes,
-    switchNodes,
-    rightNodes,
-    edges
+    canvasH: Math.max(centerBounds.maxY + bottomPad, topPad + maxSpan + bottomPad),
+    bounds: centerBounds,
+    nicNodes: nicNodesCenter,
+    hostNode: hostNodeCenter,
+    switchNodes: switchNodesCenter,
+    rightNodes: rightNodesCenter,
+    placeholders,
+    edges: edgesCenter
   };
 }
-function computeHostTopoFocusSets(topo, focusId) {
+
+export function computeHostTopoFocusSets(topo, focusId) {
   if (!focusId) return null;
   const activeNodes = new Set([focusId]);
   const activeEdges = new Set();
+  const secondaryNodes = new Set();
+  const secondaryEdges = new Set();
 
-  if (focusId.startsWith('sw:')) {
-    topo.edges.forEach((e) => {
-      if (e.fromId === focusId || e.toId === focusId) {
-        activeEdges.add(e.id);
-        activeNodes.add(e.fromId);
-        activeNodes.add(e.toId);
+  const portOwner = new Map();
+  const portSide = new Map();
+  (topo.hostNode?.ports || []).forEach((p) => {
+    portOwner.set(p.id, topo.hostNode.nodeId);
+    portSide.set(p.id, p.side || 'right');
+  });
+  (topo.rightNodes || []).forEach((r) => {
+    (r.ports || []).forEach((p) => {
+      portOwner.set(p.id, r.nodeId);
+      portSide.set(p.id, 'vm');
+    });
+  });
+
+  const recordEdge = (e, asSecondary = false) => {
+    const edgeSet = asSecondary ? secondaryEdges : activeEdges;
+    const nodeSet = asSecondary ? secondaryNodes : activeNodes;
+    edgeSet.add(e.id);
+    nodeSet.add(e.fromId);
+    nodeSet.add(e.toId);
+    if (e.fromPortId) nodeSet.add(e.fromPortId);
+    if (e.toPortId) nodeSet.add(e.toPortId);
+  };
+
+  const walkDirected = (startId, direction, initialStop = false, firstHopFilter = null, asSecondary = false) => {
+    const queue = [{ id: startId, stopForward: initialStop, isFirst: true }];
+    const visited = new Set([`${direction}:${asSecondary ? 's' : 'p'}:${startId}`]);
+    while (queue.length) {
+      const { id: cur, stopForward, isFirst } = queue.shift();
+      if (!isFirst && cur === 'host-os') continue;
+      if (direction === 'forward' && stopForward) continue;
+      topo.edges.forEach((e) => {
+        if (direction === 'forward' && e.fromId === cur) {
+          if (isFirst && firstHopFilter && !firstHopFilter(e)) return;
+          recordEdge(e, asSecondary);
+          const nextKey = `${direction}:${asSecondary ? 's' : 'p'}:${e.toId}`;
+          if (!visited.has(nextKey)) {
+            visited.add(nextKey);
+            queue.push({ id: e.toId, stopForward: e.kind === 'switch-to-host', isFirst: false });
+          }
+        } else if (direction === 'backward' && e.toId === cur) {
+          if (isFirst && firstHopFilter && !firstHopFilter(e)) return;
+          recordEdge(e, asSecondary);
+          const nextKey = `${direction}:${asSecondary ? 's' : 'p'}:${e.fromId}`;
+          if (!visited.has(nextKey)) {
+            visited.add(nextKey);
+            queue.push({ id: e.fromId, stopForward: false, isFirst: false });
+          }
+        }
+      });
+    }
+  };
+
+  const traceHostNatUpstream = () => {
+    const routes = topo.hostNode?.internalRoutes || [];
+    const exitPorts = (topo.hostNode?.ports || []).filter(p => p.hasDefaultRoute && routes.some(route =>
+      route.portId === p.id && (!route.sourceIds || route.sourceIds.some(id => activeNodes.has(id)))));
+    exitPorts.forEach((p) => {
+      const asSecondary = !p.isPrimaryExit;
+      (asSecondary ? secondaryNodes : activeNodes).add(p.id);
+      (asSecondary ? secondaryEdges : activeEdges).add(`edge:host-route:${p.id}`);
+      if (p.role === 'switch-share') {
+        walkDirected(
+          'host-os',
+          'backward',
+          false,
+          (edge) => edge.kind === 'switch-to-host' && edge.toPortId === p.id,
+          asSecondary
+        );
       }
     });
-  } else if (focusId.startsWith('nic:')) {
-    const adjSwitches = new Set();
-    topo.edges.forEach((e) => {
-      const other = e.fromId === focusId ? e.toId : e.toId === focusId ? e.fromId : null;
-      if (other && other.startsWith('sw:')) {
-        activeEdges.add(e.id);
-        activeNodes.add(other);
-        adjSwitches.add(other);
+  };
+
+  const demoteAndTraceHostNatUpstream = () => {
+    const touchedNat = topo.edges.some(
+      (e) => activeEdges.has(e.id) && e.fromId === 'host-os' && e.kind === 'host-nat-out'
+    );
+    if (!touchedNat || !activeNodes.has('host-os')) return;
+    [...activeEdges].forEach((eid) => {
+      const edgeObj = topo.edges.find((item) => item.id === eid);
+      if (
+        edgeObj &&
+        (edgeObj.kind === 'switch-to-host' ||
+          (edgeObj.kind === 'bridge' &&
+            !topo.edges.some((other) => activeEdges.has(other.id) && other.fromId === edgeObj.toId && other.kind !== 'switch-to-host')))
+      ) {
+        activeEdges.delete(eid);
+        if (edgeObj.toPortId && edgeObj.toPortId !== focusId) activeNodes.delete(edgeObj.toPortId);
       }
     });
-    topo.edges.forEach((e) => {
-      const swEnd = adjSwitches.has(e.fromId) ? e.toId : adjSwitches.has(e.toId) ? e.fromId : null;
-      if (swEnd && !swEnd.startsWith('nic:')) {
-        activeEdges.add(e.id);
-        activeNodes.add(swEnd);
+    (topo.edges || []).forEach((e) => {
+      if (e.kind !== 'switch-to-host' && e.kind !== 'bridge') return;
+      const nid = e.fromId;
+      if (
+        nid !== focusId &&
+        !topo.switchNodes.some((s) => s.nodeId === nid && activeEdges.has(`edge:${s.nodeId}:${focusId}`)) &&
+        !topo.edges.some((other) => activeEdges.has(other.id) && other.fromId === nid && other.kind !== 'switch-to-host' && other.kind !== 'bridge')
+      ) {
+        activeNodes.delete(nid);
       }
     });
-  } else {
-    const adjSwitches = new Set();
-    topo.edges.forEach((e) => {
-      const other = e.fromId === focusId ? e.toId : e.toId === focusId ? e.fromId : null;
-      if (other && other.startsWith('sw:')) {
-        activeEdges.add(e.id);
-        activeNodes.add(other);
-        adjSwitches.add(other);
+    traceHostNatUpstream();
+  };
+
+  const ownerId = portOwner.get(focusId);
+  if (ownerId) {
+    activeNodes.add(ownerId);
+    const touching = topo.edges.filter((e) => e.fromPortId === focusId || e.toPortId === focusId);
+    const side = portSide.get(focusId);
+    if (ownerId === 'host-os') {
+      const hostPort = topo.hostNode.ports.find(p => p.id === focusId);
+      const route = hostPort?.hasDefaultRoute && topo.hostNode.internalRoutes.find(r => r.portId === focusId);
+      if (route) {
+        activeEdges.add(route.id);
+        walkDirected('host-os', 'forward', false, edge => edge.kind === 'host-nat-out' &&
+          (!route.sourceIds || route.sourceIds.includes(edge.fromPortId)));
+      }
+      if (side === 'internal') {
+        return { activeNodes, activeEdges, secondaryNodes, secondaryEdges, isPortFocus: true, focusedPortId: focusId, focusedPortOwner: ownerId };
+      }
+    }
+    touching.forEach((e) => {
+      recordEdge(e);
+      if (e.toPortId === focusId) {
+        if (e.fromId === 'host-os') {
+          activeNodes.add(e.fromPortId || '');
+          if (e.kind === 'host-nat-out') traceHostNatUpstream();
+        } else {
+          walkDirected(e.fromId, 'backward', false, null, false);
+        }
+      }
+      if (e.fromPortId === focusId) {
+        walkDirected(e.toId, 'forward', e.kind === 'switch-to-host');
       }
     });
-    topo.edges.forEach((e) => {
-      const swEnd = adjSwitches.has(e.fromId) ? e.toId : adjSwitches.has(e.toId) ? e.fromId : null;
-      if (swEnd && swEnd.startsWith('nic:')) {
-        activeEdges.add(e.id);
-        activeNodes.add(swEnd);
-      }
-    });
+    if (side === 'vm') demoteAndTraceHostNatUpstream();
+    return { activeNodes, activeEdges, secondaryNodes, secondaryEdges, isPortFocus: true, focusedPortId: focusId, focusedPortOwner: ownerId };
   }
 
-  return { activeNodes, activeEdges };
+  if (focusId === 'host-os') {
+    (topo.hostNode?.ports || []).forEach((p) => activeNodes.add(p.id));
+    walkDirected(focusId, 'forward');
+    walkDirected(focusId, 'backward');
+    traceHostNatUpstream();
+  } else {
+    const matchedVm = (topo.rightNodes || []).find((r) => r.nodeId === focusId);
+    if (matchedVm) (matchedVm.ports || []).forEach((p) => activeNodes.add(p.id));
+    walkDirected(focusId, 'forward');
+    walkDirected(focusId, 'backward', false, null, false);
+    demoteAndTraceHostNatUpstream();
+  }
+  return { activeNodes, activeEdges, secondaryNodes, secondaryEdges, isPortFocus: false, focusedPortId: null, focusedPortOwner: null };
 }
 
 function getHostTopoFocusId() {
@@ -3172,26 +5174,52 @@ function applyHostTopoFocusDom(page) {
   const focusId = getHostTopoFocusId();
   const topo = buildHostNetworkTopology();
   const focusSets = computeHostTopoFocusSets(topo, focusId);
+  const isHostContextFocus = focusId === 'host-os';
 
   stage.querySelectorAll('[data-topo-node]').forEach((el) => {
     const id = el.getAttribute('data-topo-node');
     const isSelected = hostState.selectedTopoNode === id;
     const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(id);
-    const isDimmed = Boolean(focusSets) && !isFocused;
+    const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(id));
+    const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
+    el.setAttribute('aria-pressed', String(isSelected));
     el.classList.toggle('is-selected', isSelected);
     el.classList.toggle('is-focused', isFocused);
+    el.classList.toggle('is-secondary-focused', isSecondary);
     el.classList.toggle('is-dimmed', isDimmed);
+    if (!el.classList.contains('host-topo-port-card')) {
+      el.classList.toggle(
+        'has-active-port',
+        Boolean(focusSets?.isPortFocus) && focusSets.focusedPortOwner === id
+      );
+    }
   });
 
   stage.querySelectorAll('[data-topo-edge]').forEach((el) => {
     const id = el.getAttribute('data-topo-edge');
     const isFocused = Boolean(focusSets) && focusSets.activeEdges.has(id);
-    const isDimmed = Boolean(focusSets) && !isFocused;
+    const isSecondary = !isFocused && Boolean(focusSets?.secondaryEdges?.has(id));
+    const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
     el.classList.toggle('is-focused', isFocused);
+    el.classList.toggle('is-secondary-focused', isSecondary);
+    el.classList.toggle('is-host-context', isFocused && isHostContextFocus && el.classList.contains('is-host-direct'));
     el.classList.toggle('is-dimmed', isDimmed);
     if (isFocused && el.parentNode) {
       el.parentNode.appendChild(el);
     }
+  });
+
+  page.querySelectorAll('[data-topo-legend]').forEach((el) => {
+    const id = el.getAttribute('data-topo-legend');
+    const isSelected = hostState.selectedTopoNode === id;
+    const isHovered = !isSelected && hostState.hoveredTopoNode === id && hostState.hoveredTopoNode !== hostState.suppressedHoverTopoNode;
+    const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(id);
+    const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(id));
+    const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
+    el.classList.toggle('is-selected', isSelected);
+    el.classList.toggle('is-hovered', isHovered || (Boolean(focusSets) && isFocused && !isSelected));
+    el.classList.toggle('is-secondary-focused', isSecondary);
+    el.classList.toggle('is-dimmed', isDimmed);
   });
 }
 
@@ -3211,17 +5239,22 @@ function syncHostTopoViewport(page, forceAutoFit = false) {
   const sh = stage.clientHeight || 0;
 
   if ((hostState.topoAutoFit || forceAutoFit) && sw > 60 && sh > 60) {
+    const rightInset = Math.max(0, Math.min(Math.round(sw * 0.42), Number(hostState.topoRightInset) || 0));
+    const availW = Math.max(220, sw - rightInset);
     const boundsW = Math.max(1, maxX - minX);
     const boundsH = Math.max(1, maxY - minY);
-    const fitZoom = Math.min((sw - 40) / boundsW, (sh - 40) / boundsH);
-    const nextZoom = boundsW <= sw - 40 && boundsH <= sh - 40
+    const topMargin = 22;
+    const bottomMargin = 58;
+    const availH = Math.max(120, sh - topMargin - bottomMargin);
+    const fitZoom = Math.min((availW - 40) / boundsW, availH / boundsH);
+    const nextZoom = boundsW <= availW - 40 && boundsH <= availH
       ? 1
-      : Math.floor(Math.min(1, Math.max(0.45, fitZoom)) * 100) / 100;
+      : Math.floor(Math.min(1, Math.max(0.18, fitZoom)) * 100) / 100;
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
     hostState.topoZoom = nextZoom;
-    hostState.topoPanX = Math.round(sw / 2 - centerX * nextZoom);
-    hostState.topoPanY = Math.round(sh / 2 - centerY * nextZoom);
+    hostState.topoPanX = Math.round(availW / 2 - centerX * nextZoom);
+    hostState.topoPanY = Math.round((topMargin + (sh - bottomMargin)) / 2 - centerY * nextZoom);
     hostState.topoStageW = sw;
     hostState.topoStageH = sh;
   } else if (!hostState.topoAutoFit && sw > 0 && sh > 0) {
@@ -3240,12 +5273,259 @@ function syncHostTopoViewport(page, forceAutoFit = false) {
   if (zoomBtn) zoomBtn.textContent = `${Math.round(z * 100)}%`;
 }
 
+function renderHostNetworkLegendSidebar(topo, focusSets) {
+  const hostNode = topo.hostNode || topo.rightNodes.find((r) => r.kind === 'host');
+  const vmNodes = topo.rightNodes.filter((r) => r.kind === 'vm');
+  const parseRateKbps = (str) => {
+    const m = String(str || '0 Kbps').trim().match(/^([\d.]+)\s*(Kbps|Mbps|Gbps)$/i);
+    if (!m) return 0;
+    const val = parseFloat(m[1]) || 0;
+    const unit = m[2].toUpperCase();
+    if (unit === 'GBPS') return val * 1_000_000;
+    if (unit === 'MBPS') return val * 1_000;
+    return val;
+  };
+  const fmtTotalKbps = (txKbps, rxKbps) => {
+    const sum = txKbps + rxKbps;
+    if (sum < 0.5) return '0 Kbps';
+    if (sum >= 1_000_000) return `${(sum / 1_000_000).toFixed(1)} Gbps`;
+    if (sum >= 1_000) return `${(sum / 1_000).toFixed(1)} Mbps`;
+    return `${Math.round(sum)} Kbps`;
+  };
+  const makeChip = (node, readoutText, extraCls = '') => {
+    const isSelected = hostState.selectedTopoNode === node.nodeId;
+    const isHovered = !isSelected && hostState.hoveredTopoNode === node.nodeId && hostState.hoveredTopoNode !== hostState.suppressedHoverTopoNode;
+    const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(node.nodeId);
+    const isDimmed = Boolean(focusSets) && !isFocused;
+    const cls = [
+      'host-led-chip',
+      'host-mem-side-chip',
+      extraCls,
+      isSelected ? 'is-selected' : '',
+      isHovered || (Boolean(focusSets) && isFocused && !isSelected) ? 'is-hovered' : '',
+      isDimmed ? 'is-dimmed' : ''
+    ].filter(Boolean).join(' ');
+    const tipTitle = `${node.name} (${readoutText})`;
+    return `
+      <button type="button"
+        class="${cls}"
+        data-topo-legend="${esc(node.nodeId)}"
+        title="${esc(tipTitle)}"
+        style="--led-color:${node.color};">
+        <span class="host-led-swatch"></span>
+        <span class="host-led-chip-name">${esc(node.name)}</span>
+        <span class="host-mem-chip-gb">${esc(readoutText)}</span>
+      </button>
+    `;
+  };
+
+  const hostChipHtml = hostNode ? makeChip(hostNode, `${hostNode.ports.length} 端口`) : '';
+  const vmChipsHtml = vmNodes.length
+    ? vmNodes
+        .map((r) => {
+          const readout = !r.running
+            ? '已关机'
+            : fmtTotalKbps(
+                r.ports.reduce((s, p) => s + parseRateKbps(p.tx), 0),
+                r.ports.reduce((s, p) => s + parseRateKbps(p.rx), 0)
+              );
+          return makeChip(r, readout, r.running ? '' : 'is-off');
+        })
+        .join('')
+    : '<div class="host-gpu-empty-note">当前无虚拟机网络端口</div>';
+
+  return `
+    <div class="host-rel-summary-box">
+      <div class="host-led-pin-host">
+        ${hostChipHtml}
+      </div>
+      <div class="host-led-legend host-led-vm-scroll">
+        ${vmChipsHtml}
+      </div>
+    </div>
+  `;
+}
+
+let latestHostTopo = null;
+
+function isCuttableTopoEdge(edge) {
+  if (!edge || hostState.isLive || hostState.mockNetVms) return false;
+  if (edge.kind === 'vm-live' || edge.kind === 'vm-off') return true;
+  if (edge.kind === 'bridge' && String(edge.toId || '').startsWith('sw:')) {
+    const sw = (hostState.switches || []).find((s) => s.id === edge.toId.slice(3));
+    return Boolean(sw && !isHcnSwitch(sw));
+  }
+  if (edge.kind === 'switch-to-host' && String(edge.fromId || '').startsWith('sw:')) {
+    const sw = (hostState.switches || []).find((s) => s.id === edge.fromId.slice(3));
+    return Boolean(sw && !isHcnSwitch(sw));
+  }
+  if ((edge.kind === 'host-internal' || edge.kind === 'host-nat-out') && String(edge.toId || '').startsWith('sw:')) {
+    const sw = (hostState.switches || []).find((s) => s.id === edge.toId.slice(3));
+    return Boolean(sw && !isHcnSwitch(sw));
+  }
+  return false;
+}
+
+function sampleTopoEdgePoints(e) {
+  const pts = [];
+  const evalCubic = (x0, y0, cx1, cy1, cx2, cy2, x3, y3, steps = 14) => {
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      pts.push({
+        x: mt ** 3 * x0 + 3 * mt ** 2 * t * cx1 + 3 * mt * t ** 2 * cx2 + t ** 3 * x3,
+        y: mt ** 3 * y0 + 3 * mt ** 2 * t * cy1 + 3 * mt * t ** 2 * cy2 + t ** 3 * y3
+      });
+    }
+  };
+  if (e.kind === 'switch-to-host' && Number.isFinite(e.underY)) {
+    const cLoopX = Math.round(e.loopX || (e.x1 + 34));
+    const uEndX = Math.round(e.x1 - 18);
+    const returnStartX = Math.round(Math.max(e.x2 + 56, (e.swLeftX || e.x1 - 256) + 12 + (e.tapIdx || 0) * 16));
+    const sSpan = Math.round(Math.max(36, (returnStartX - e.x2) * 0.52));
+    evalCubic(e.x1, e.y1, cLoopX, e.y1, cLoopX, e.underY, uEndX, e.underY, 8);
+    pts.push({ x: returnStartX, y: e.underY });
+    evalCubic(returnStartX, e.underY, returnStartX - sSpan, e.underY, e.x2 + sSpan, e.y2, e.x2, e.y2, 8);
+    return pts;
+  }
+  const dx = Math.max(40, Math.abs(e.x2 - e.x1) * 0.48);
+  const dir = e.x2 >= e.x1 ? 1 : -1;
+  evalCubic(e.x1, e.y1, e.x1 + dir * dx, e.y1, e.x2 - dir * dx, e.y2, e.x2, e.y2, 16);
+  return pts;
+}
+
+function topoSegmentsIntersect(p1, p2, p3, p4) {
+  const ccw = (a, b, c) => (c.y - a.y) * (b.x - a.x) - (b.y - a.y) * (c.x - a.x);
+  const d1 = ccw(p3, p4, p1);
+  const d2 = ccw(p3, p4, p2);
+  const d3 = ccw(p1, p2, p3);
+  const d4 = ccw(p1, p2, p4);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+    return true;
+  }
+  return false;
+}
+
+function topoPolylineCrossesEdge(knifePts, edge) {
+  if (!Array.isArray(knifePts) || knifePts.length < 2) return false;
+  const edgePts = edge._samplePts || (edge._samplePts = sampleTopoEdgePoints(edge));
+  for (let i = 0; i < knifePts.length - 1; i++) {
+    const k1 = knifePts[i];
+    const k2 = knifePts[i + 1];
+    const kMinX = Math.min(k1.x, k2.x);
+    const kMaxX = Math.max(k1.x, k2.x);
+    const kMinY = Math.min(k1.y, k2.y);
+    const kMaxY = Math.max(k1.y, k2.y);
+    for (let j = 0; j < edgePts.length - 1; j++) {
+      const e1 = edgePts[j];
+      const e2 = edgePts[j + 1];
+      if (Math.max(e1.x, e2.x) < kMinX || Math.min(e1.x, e2.x) > kMaxX || Math.max(e1.y, e2.y) < kMinY || Math.min(e1.y, e2.y) > kMaxY) {
+        continue;
+      }
+      if (topoSegmentsIntersect(k1, k2, e1, e2)) return true;
+    }
+  }
+  return false;
+}
+
+function connectVmPortToSwitch(portId, nextSwitchId) {
+  const adapter = ensureMockVmAdapters().find((a) => a.portId === portId);
+  if (!adapter) return false;
+  const nextSw = nextSwitchId ? (hostState.switches || []).find((s) => s.id === nextSwitchId) : null;
+  if ((adapter.switchId || null) === (nextSw?.id || null)) return false;
+  adapter.switchId = nextSw ? nextSw.id : null;
+  if (!nextSw) {
+    adapter.ip = '---';
+    adapter.tx = '0 Kbps';
+    adapter.rx = '0 Kbps';
+  } else {
+    const seed = adapter.id.charCodeAt(adapter.id.length - 1) % 30;
+    if (nextSw.subnetPrefix) {
+      adapter.ip = nextSw.subnetPrefix.replace(/0\/\d+$/, String(12 + seed));
+    } else if (nextSw.mode === 'Bridge') {
+      adapter.ip = `192.168.1.${115 + seed}`;
+    } else {
+      adapter.ip = `10.20.0.${11 + seed}`;
+    }
+    if (adapter.tx === '0 Kbps') adapter.tx = '180 Kbps';
+    if (adapter.rx === '0 Kbps') adapter.rx = '640 Kbps';
+  }
+  syncSwitchEndpointsFromAdapters();
+  return true;
+}
+
+function bindWmiSwitchToNic(switchId, nicId) {
+  const sw = (hostState.switches || []).find((s) => s.id === switchId);
+  const nic = (hostState.nics || []).find((n) => n.id === nicId);
+  if (!sw || isHcnSwitch(sw) || !nic || !nic.canBridge) return { ok: false, reason: '该网卡不支持桥接' };
+  const occupiedBy = (hostState.switches || []).find(
+    (other) => other.id !== sw.id && other.mode === 'Bridge' && other.upstream === nic.description
+  );
+  if (occupiedBy) {
+    return { ok: false, reason: `物理网卡「${nic.name}」已被「${occupiedBy.name}」占用` };
+  }
+  sw.mode = 'Bridge';
+  sw.switchKind = 'External';
+  sw.natEngine = 'None';
+  sw.subnetPrefix = null;
+  sw.upstream = nic.description;
+  delete hostState.switchEditDrafts[sw.id];
+  return { ok: true, sw, nic };
+}
+
+function applyTopoEdgeCut(edge) {
+  if (!isCuttableTopoEdge(edge)) return false;
+  if (edge.kind === 'vm-live' || edge.kind === 'vm-off') {
+    return connectVmPortToSwitch(edge.toPortId, null);
+  }
+  if (edge.kind === 'bridge' && String(edge.toId || '').startsWith('sw:')) {
+    const sw = (hostState.switches || []).find((s) => s.id === edge.toId.slice(3));
+    if (!sw || isHcnSwitch(sw)) return false;
+    sw.mode = 'Isolated';
+    sw.switchKind = sw.allowManagementOs ? 'Internal' : 'Private';
+    sw.natEngine = 'None';
+    sw.subnetPrefix = null;
+    sw.upstream = sw.allowManagementOs ? '宿主与虚拟机二层互通' : '仅虚拟机之间二层互通';
+    delete hostState.switchEditDrafts[sw.id];
+    return true;
+  }
+  if (edge.kind === 'switch-to-host' && String(edge.fromId || '').startsWith('sw:')) {
+    const sw = (hostState.switches || []).find((s) => s.id === edge.fromId.slice(3));
+    if (!sw || isHcnSwitch(sw)) return false;
+    sw.allowManagementOs = false;
+    sw.hostIpv4 = '';
+    delete hostState.switchEditDrafts[sw.id];
+    return true;
+  }
+  if ((edge.kind === 'host-internal' || edge.kind === 'host-nat-out') && String(edge.toId || '').startsWith('sw:')) {
+    const sw = (hostState.switches || []).find((s) => s.id === edge.toId.slice(3));
+    if (!sw || isHcnSwitch(sw)) return false;
+    sw.mode = 'Isolated';
+    sw.switchKind = 'Private';
+    sw.natEngine = 'None';
+    sw.subnetPrefix = null;
+    sw.allowManagementOs = false;
+    sw.hostIpv4 = '';
+    sw.upstream = '仅虚拟机之间二层互通';
+    delete hostState.switchEditDrafts[sw.id];
+    return true;
+  }
+  return false;
+}
+
 function renderHostNetworkOverview() {
   const topo = buildHostNetworkTopology();
-  const cardStyle = topo.cardStyle || 'baseline-polished';
-  const styleCls = `is-style-${cardStyle}`;
+  latestHostTopo = topo;
+  const cardStyle = topo.cardStyle || 'fluent-unified';
+  const styleCls = topo.isFluent ? 'is-style-fluent-unified' : `is-style-${cardStyle}`;
+  const chromeCls = topo.chromeMode === 'borderless-cols'
+    ? 'is-chrome-borderless'
+    : topo.chromeMode === 'subtle-frame'
+      ? 'is-chrome-subtle'
+      : 'is-chrome-legacy';
   const focusId = getHostTopoFocusId();
   const focusSets = computeHostTopoFocusSets(topo, focusId);
+  const isHostContextFocus = focusId === 'host-os';
   const isFullscreen = Boolean(hostState.topoFullscreen);
 
   const orderedEdges = [...topo.edges].sort((a, b) => {
@@ -3254,41 +5534,181 @@ function renderHostNetworkOverview() {
     return af - bf;
   });
 
-  const wiresSvg = orderedEdges
-    .map((e) => {
-      const dx = Math.max(44, Math.abs(e.x2 - e.x1) * 0.48);
-      const d = `M ${e.x1} ${e.y1} C ${e.x1 + dx} ${e.y1}, ${e.x2 - dx} ${e.y2}, ${e.x2} ${e.y2}`;
-      const isFocused = Boolean(focusSets) && focusSets.activeEdges.has(e.id);
-      const isDimmed = Boolean(focusSets) && !isFocused;
-      const cls = ['host-topo-edge', `is-${e.kind}`, isFocused ? 'is-focused' : '', isDimmed ? 'is-dimmed' : '']
-        .filter(Boolean)
-        .join(' ');
-      const dashAttr = e.kind === 'nat' || e.kind === 'vm-off' ? 'stroke-dasharray="4 3"' : '';
-      return `
-        <g class="${cls}" data-topo-edge="${esc(e.id)}">
-          <path class="host-topo-path" d="${d}" stroke="${e.color}" ${dashAttr} />
-          <circle class="host-topo-dot" cx="${e.x1}" cy="${e.y1}" r="3.5" fill="${e.color}" />
-          <circle class="host-topo-dot" cx="${e.x2}" cy="${e.y2}" r="3.5" fill="${e.color}" />
-        </g>
-      `;
-    })
-    .join('');
+  const buildEdgePath = (e) => {
+    if (e.kind === 'switch-to-host' && Number.isFinite(e.underY)) {
+      const cLoopX = Math.round(e.loopX || (e.x1 + 34));
+      const uEndX = Math.round(e.x1 - 18);
+      const returnStartX = Math.round(Math.max(e.x2 + 56, (e.swLeftX || e.x1 - 256) + 12 + (e.tapIdx || 0) * 16));
+      const sSpan = Math.round(Math.max(36, (returnStartX - e.x2) * 0.52));
+      return [
+        `M ${e.x1} ${e.y1}`,
+        `C ${cLoopX} ${e.y1}, ${cLoopX} ${e.underY}, ${uEndX} ${e.underY}`,
+        `L ${returnStartX} ${e.underY}`,
+        `C ${returnStartX - sSpan} ${e.underY}, ${e.x2 + sSpan} ${e.y2}, ${e.x2} ${e.y2}`
+      ].join(' ');
+    }
+    const dx = Math.max(40, Math.abs(e.x2 - e.x1) * 0.48);
+    const dir = e.x2 >= e.x1 ? 1 : -1;
+    return `M ${e.x1} ${e.y1} C ${e.x1 + dir * dx} ${e.y1}, ${e.x2 - dir * dx} ${e.y2}, ${e.x2} ${e.y2}`;
+  };
 
-  const pillsSvg = orderedEdges
-    .filter((e) => (e.kind === 'bridge' || e.kind === 'vm-live') && e.label)
-    .map((e) => {
-      const mx = Math.round((e.x1 + e.x2) / 2);
-      const my = Math.round((e.y1 + e.y2) / 2);
+  const renderEdgeMarkup = (e) => {
+    const d = buildEdgePath(e);
+    const isFocused = Boolean(focusSets) && focusSets.activeEdges.has(e.id);
+    const isSecondary = !isFocused && Boolean(focusSets?.secondaryEdges?.has(e.id));
+    const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
+    const cls = [
+      'host-topo-edge',
+      `is-${e.kind}`,
+      isFocused ? 'is-focused' : '',
+      isSecondary ? 'is-secondary-focused' : '',
+      isDimmed ? 'is-dimmed' : ''
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const dashAttr = !e.active ? 'stroke-dasharray="4 3"' : '';
+    return `
+      <g class="${cls}" data-topo-edge="${esc(e.id)}">
+        <path class="host-topo-path" d="${d}" stroke="${e.color}" ${dashAttr} />
+        <circle class="host-topo-dot" cx="${e.x1}" cy="${e.y1}" r="3.5" fill="${e.color}" />
+        <circle class="host-topo-dot" cx="${e.x2}" cy="${e.y2}" r="3.5" fill="${e.color}" />
+      </g>
+    `;
+  };
+
+  const fgWiresSvg = orderedEdges.map(renderEdgeMarkup).join('');
+
+  const evalCubicPt = (e, t) => {
+    const dx = Math.max(40, Math.abs(e.x2 - e.x1) * 0.48);
+    const c1x = e.x1 + dx;
+    const c2x = e.x2 - dx;
+    const mt = 1 - t;
+    return {
+      x: Math.round(mt ** 3 * e.x1 + 3 * mt ** 2 * t * c1x + 3 * mt * t ** 2 * c2x + t ** 3 * e.x2),
+      y: Math.round(mt ** 3 * e.y1 + 3 * mt ** 2 * t * e.y1 + 3 * mt * t ** 2 * e.y2 + t ** 3 * e.y2)
+    };
+  };
+
+  const pillItems = orderedEdges
+    .filter((e) => e.label && (e.kind === 'switch-to-host' || e.kind === 'host-nat-out' || e.kind === 'host'))
+    .map((e) => ({
+      e,
+      pillW: Math.min(114, Math.max(66, Math.round(e.label.length * 6.4 + 16))),
+      pillH: 19
+    }));
+
+  const placedPillBoxes = [];
+  const hasBoxConflict = (cx, cy, w, h) => {
+    const padX = 4;
+    const padY = 3;
+    const l1 = cx - w / 2 - padX;
+    const r1 = cx + w / 2 + padX;
+    const t1 = cy - h / 2 - padY;
+    const b1 = cy + h / 2 + padY;
+    return placedPillBoxes.some((b) => l1 < b.r && r1 > b.l && t1 < b.b && b1 > b.t);
+  };
+
+  const bridgeEdges = orderedEdges.filter((ed) => ed.kind === 'bridge');
+  const evalBridgeWireYAtX = (be, targetX) => {
+    let bestY = (be.y1 + be.y2) / 2;
+    let bestDx = Infinity;
+    for (let step = 0.05; step <= 0.95; step += 0.05) {
+      const pt = evalCubicPt(be, step);
+      const dx = Math.abs(pt.x - targetX);
+      if (dx < bestDx) {
+        bestDx = dx;
+        bestY = pt.y;
+      }
+    }
+    return bestY;
+  };
+  const hasBridgeWireConflict = (cx, cy, h) => {
+    const halfClear = h / 2 + 10;
+    return bridgeEdges.some((be) => {
+      if (cx < Math.min(be.x1, be.x2) || cx > Math.max(be.x1, be.x2)) return false;
+      return Math.abs(cy - evalBridgeWireYAtX(be, cx)) < halfClear;
+    });
+  };
+
+  const pillsSvg = pillItems
+    .map(({ e, pillW, pillH }) => {
+      let mx;
+      let my;
+      if (e.kind === 'switch-to-host') {
+        if (Number.isFinite(e.laneX)) {
+          mx = Math.round(e.laneX);
+          const frac = e.tapCount > 1 ? 0.24 + (e.tapIdx / (e.tapCount - 1)) * 0.46 : 0.45;
+          my = Math.round(e.y1 + (e.y2 - e.y1) * frac);
+          if (hasBoxConflict(mx, my, pillW, pillH) || hasBridgeWireConflict(mx, my, pillH)) {
+            const steps = [0.22, 0.34, 0.48, 0.62, 0.74, 0.84, 0.14, 0.9];
+            let placedClean = false;
+            for (const step of steps) {
+              const candY = Math.round(e.y1 + (e.y2 - e.y1) * step);
+              if (!hasBoxConflict(mx, candY, pillW, pillH) && !hasBridgeWireConflict(mx, candY, pillH)) {
+                my = candY;
+                placedClean = true;
+                break;
+              }
+            }
+            if (!placedClean) {
+              for (const step of steps) {
+                const candY = Math.round(e.y1 + (e.y2 - e.y1) * step);
+                if (!hasBoxConflict(mx, candY, pillW, pillH)) {
+                  my = candY;
+                  break;
+                }
+              }
+            }
+          }
+        } else {
+          mx = Math.round(e.x1);
+          my = Math.round((e.y1 + e.y2) / 2) - 4;
+        }
+      } else {
+        const baseT = Number.isFinite(e.pillT) ? e.pillT : 0.5;
+        const candidates = [baseT, 0.2, 0.8, 0.34, 0.66, 0.42, 0.58, 0.27, 0.73];
+        const calcConflictArea = (cx, cy, w, h) => {
+          const l1 = cx - w / 2 - 4;
+          const r1 = cx + w / 2 + 4;
+          const t1 = cy - h / 2 - 3;
+          const b1 = cy + h / 2 + 3;
+          return placedPillBoxes.reduce((sum, b) => {
+            const ox = Math.min(r1, b.r) - Math.max(l1, b.l);
+            const oy = Math.min(b1, b.b) - Math.max(t1, b.t);
+            return sum + (ox > 0 && oy > 0 ? ox * oy : 0);
+          }, 0);
+        };
+        let picked = evalCubicPt(e, baseT);
+        let minArea = calcConflictArea(picked.x, picked.y, pillW, pillH);
+        if (minArea > 0) {
+          for (const t of candidates) {
+            const pt = evalCubicPt(e, t);
+            const area = calcConflictArea(pt.x, pt.y, pillW, pillH);
+            if (area === 0) {
+              picked = pt;
+              break;
+            }
+            if (area < minArea) {
+              minArea = area;
+              picked = pt;
+            }
+          }
+        }
+        mx = picked.x;
+        my = picked.y;
+      }
+      placedPillBoxes.push({ l: mx - pillW / 2, r: mx + pillW / 2, t: my - pillH / 2, b: my + pillH / 2 });
       const isFocused = Boolean(focusSets) && focusSets.activeEdges.has(e.id);
-      const isDimmed = Boolean(focusSets) && !isFocused;
-      const cls = ['host-topo-edge-pill', `is-${e.kind}`, isFocused ? 'is-focused' : '', isDimmed ? 'is-dimmed' : '']
+      const isSecondary = !isFocused && Boolean(focusSets?.secondaryEdges?.has(e.id));
+      const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
+      const cls = ['host-topo-edge-pill', topo.isFluent ? 'is-flat' : '', `is-${e.kind}`, isFocused ? 'is-focused' : '', isSecondary ? 'is-secondary-focused' : '', isDimmed ? 'is-dimmed' : '']
         .filter(Boolean)
         .join(' ');
-      const pillW = Math.min(114, Math.max(72, Math.round(e.label.length * 5.2 + 14)));
       const pillX = (-pillW / 2).toFixed(1);
+      const pillRx = topo.isFluent ? 4 : 10;
       return `
         <g class="${cls}" data-topo-edge="${esc(e.id)}" transform="translate(${mx}, ${my})">
-          <rect x="${pillX}" y="-9.5" width="${pillW}" height="19" rx="10" />
+          <rect x="${pillX}" y="-9.5" width="${pillW}" height="19" rx="${pillRx}" />
           <text x="0" y="3.5" text-anchor="middle">${esc(e.label)}</text>
         </g>
       `;
@@ -3296,8 +5716,37 @@ function renderHostNetworkOverview() {
     .join('');
 
   const pathsSvg = `
-    <g class="host-topo-wires-layer">${wiresSvg}</g>
+    <g class="host-topo-wires-layer">${fgWiresSvg}</g>
     <g class="host-topo-pills-layer">${pillsSvg}</g>
+  `;
+
+  const colHeadersHtml = topo.showColHeaders
+    ? (topo.cols || [])
+        .map(
+          (col) => `
+      <div class="host-topo-col-title" style="left:${col.x}px;top:${topo.colHeadY}px;width:${col.w}px;">
+        <span>${esc(col.title)}</span>
+        <span class="host-topo-col-count">${col.count}</span>
+      </div>`
+        )
+        .join('')
+    : '';
+
+  const renderTopoAdapterBodyHtml = ({ icon, isSwitchIcon, title, badge, subText = '', subRightHtml = '', footLeft = '', footRight = '', footLeftError = false, compactTwoRow = false }) => `
+    <div class="host-topo-node-head">
+      <span class="host-topo-node-icon${isSwitchIcon ? ' is-switch' : ''}"><span class="fi">${icon}</span></span>
+      <span class="host-topo-node-title" title="${esc(title)}">${esc(title)}</span>
+      ${badge ? `<span class="vm-badge is-mini"><span class="vm-badge-text">${esc(badge)}</span></span>` : ''}
+    </div>
+    ${compactTwoRow ? '' : `
+    <div class="host-topo-node-sub-row">
+      <span class="host-topo-node-sub" title="${esc(subText)}">${esc(subText)}</span>
+      ${subRightHtml}
+    </div>`}
+    <div class="host-topo-node-foot">
+      <span class="host-topo-meta${footLeftError ? ' is-error' : ''}" title="${esc(footLeft)}">${esc(footLeft)}</span>
+      <span class="host-topo-rate">${esc(footRight)}</span>
+    </div>
   `;
 
   const nicsHtml = topo.nicNodes
@@ -3305,23 +5754,23 @@ function renderHostNetworkOverview() {
       const { nic } = n;
       const isSelected = hostState.selectedTopoNode === n.nodeId;
       const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(n.nodeId);
-      const isDimmed = Boolean(focusSets) && !isFocused;
-      const cls = ['host-topo-node', styleCls, 'is-nic', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : '', isDimmed ? 'is-dimmed' : '']
+      const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(n.nodeId));
+      const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
+      const cls = ['host-topo-node', styleCls, 'is-nic', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : '', isSecondary ? 'is-secondary-focused' : '', isDimmed ? 'is-dimmed' : '']
         .filter(Boolean)
         .join(' ');
       const rateStr = formatCompactRate(nic.sendRate, nic.recvRate, 'arrow-compact');
       return `
-        <div class="${cls}" data-topo-node="${esc(n.nodeId)}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;--topo-accent:${n.mediaColor};">
-          <div class="host-topo-node-head">
-            <span class="host-topo-node-icon"><span class="fi">${n.icon}</span></span>
-            <span class="host-topo-node-title">${esc(nic.name)}</span>
-            <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(n.mediaLabel)}</span></span>
-          </div>
-          <div class="host-topo-node-sub" title="${esc(nic.description)}">${esc(nic.description)}</div>
-          <div class="host-topo-node-foot">
-            <span class="host-topo-meta">${esc(nic.ipv4)}</span>
-            <span class="host-topo-rate">${esc(rateStr)}</span>
-          </div>
+        <div class="${cls}" tabindex="0" role="button" aria-pressed="${isSelected}" data-topo-node="${esc(n.nodeId)}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;--topo-accent:${n.mediaColor};">
+          ${renderTopoAdapterBodyHtml({
+            icon: n.icon,
+            isSwitchIcon: false,
+            title: nic.name,
+            badge: nic.linkUp ? n.mediaLabel : '已断开',
+            subText: nic.description,
+            footLeft: '',
+            footRight: rateStr
+          })}
         </div>
       `;
     })
@@ -3332,61 +5781,151 @@ function renderHostNetworkOverview() {
       const { sw } = s;
       const isSelected = hostState.selectedTopoNode === s.nodeId;
       const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(s.nodeId);
-      const isDimmed = Boolean(focusSets) && !isFocused;
-      const cls = ['host-topo-node', styleCls, 'is-switch', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : '', isDimmed ? 'is-dimmed' : '']
+      const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(s.nodeId));
+      const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
+      const cls = ['host-topo-node', styleCls, 'is-switch', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : '', isSecondary ? 'is-secondary-focused' : '', isDimmed ? 'is-dimmed' : '']
         .filter(Boolean)
         .join(' ');
-      const footLeft = sw.ipv4 && sw.ipv4 !== '---' ? sw.ipv4 : '仅二层交换';
+      const footLeft = s.footLeft || '';
       const rateStr = formatCompactRate(sw.sendRate, sw.recvRate, 'arrow-compact');
       return `
-        <div class="${cls}" data-topo-node="${esc(s.nodeId)}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;--topo-accent:${s.modeColor};">
-          <div class="host-topo-node-head">
-            <span class="host-topo-node-icon is-switch"><span class="fi">&#xE774;</span></span>
-            <span class="host-topo-node-title">${esc(sw.name)}</span>
-            <span class="vm-badge is-mini"><span class="vm-badge-text">${esc(s.modeLabel)}</span></span>
-          </div>
-          <div class="host-topo-node-sub" title="${esc(sw.upstream)}">${esc(sw.upstream)}</div>
-          <div class="host-topo-node-foot">
-            <span class="host-topo-meta" title="${esc(footLeft)}">${esc(footLeft)}</span>
-            <span class="host-topo-rate">${esc(rateStr)}</span>
-          </div>
+        <div class="${cls}" tabindex="0" role="button" aria-pressed="${isSelected}" data-topo-node="${esc(s.nodeId)}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;--topo-accent:${s.modeColor};">
+          ${renderTopoAdapterBodyHtml({
+            icon: '&#xE774;',
+            isSwitchIcon: true,
+            title: sw.name,
+            badge: s.modeLabel,
+            footLeft,
+            footLeftError: Boolean(sw.stateError),
+            footRight: rateStr,
+            compactTwoRow: true
+          })}
         </div>
       `;
     })
     .join('');
 
-  const rightHtml = topo.rightNodes
-    .map((r) => {
-      const isSelected = hostState.selectedTopoNode === r.nodeId;
-      const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(r.nodeId);
-      const isDimmed = Boolean(focusSets) && !isFocused;
-      const cls = ['host-topo-node', styleCls, r.kind === 'host' ? 'is-host' : 'is-vm', !r.running ? 'is-off' : '', isSelected ? 'is-selected' : '', isFocused ? 'is-focused' : '', isDimmed ? 'is-dimmed' : '']
-        .filter(Boolean)
-        .join(' ');
-      const portsHtml = r.ports.length
-        ? r.ports
-            .map(
-              (p) => `
-          <div class="host-topo-port-row ${p.active ? '' : 'is-off'}">
-            <span class="host-topo-port-name" title="${esc(p.name)}">${esc(p.name)}</span>
-            <span class="host-topo-port-rate">${p.active ? (p.ip ? esc(p.ip) : esc(formatCompactRate(p.tx, p.rx, 'arrow-compact'))) : '已关机'}</span>
-          </div>
-        `
-            )
-            .join('')
-        : `<div class="host-topo-port-row is-off"><span class="host-topo-port-name">未开启宿主共享</span></div>`;
+  const renderHostOrVmNodeHtml = (r) => {
+    const isSelected = hostState.selectedTopoNode === r.nodeId;
+    const isFocused = Boolean(focusSets) && focusSets.activeNodes.has(r.nodeId);
+    const isSecondary = !isFocused && Boolean(focusSets?.secondaryNodes?.has(r.nodeId));
+    const isDimmed = Boolean(focusSets) && !isFocused && !isSecondary;
+    const hasActivePort = Boolean(focusSets?.isPortFocus) && focusSets.focusedPortOwner === r.nodeId;
+    const cls = [
+      'host-topo-node',
+      'is-container',
+      styleCls,
+      r.kind === 'host' ? 'is-host' : 'is-vm',
+      r.hasRouteBus ? 'has-route-bus' : '',
+      !r.running ? 'is-off' : '',
+      isSelected ? 'is-selected' : '',
+      isFocused ? 'is-focused' : '',
+      isSecondary ? 'is-secondary-focused' : '',
+      hasActivePort ? 'has-active-port' : '',
+      isDimmed ? 'is-dimmed' : ''
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const internalRoutesSvg = r.kind === 'host' && Array.isArray(r.internalRoutes) && r.internalRoutes.length
+      ? `
+        <svg class="host-topo-internal-svg" width="${r.w}" height="${r.h}">
+          ${r.internalRoutes
+            .map((ir) => {
+              const irFocused = Boolean(focusSets) && focusSets.activeEdges.has(ir.id);
+              const irSecondary = !irFocused && Boolean(focusSets?.secondaryEdges?.has(ir.id));
+              const irDimmed = Boolean(focusSets) && !irFocused && !irSecondary;
+              const irCls = [
+                'host-topo-edge',
+                'host-topo-internal-edge',
+                ir.isPrimary ? 'is-primary' : 'is-backup',
+                irFocused ? 'is-focused' : '',
+                irSecondary ? 'is-secondary-focused' : '',
+                irDimmed ? 'is-dimmed' : ''
+              ]
+                .filter(Boolean)
+                .join(' ');
+              const dots = (ir.sourceDots || [])
+                .map((dt) => `<circle class="host-topo-dot" cx="${dt.x}" cy="${dt.y}" r="3" fill="${ir.color}" />`)
+                .join('');
+              const endDot = ir.endDot
+                ? `<circle class="host-topo-dot" cx="${ir.endDot.x}" cy="${ir.endDot.y}" r="${ir.isPrimary ? 3 : 2.5}" fill="${ir.color}" />`
+                : '';
+              return `
+                <g class="${irCls}" data-topo-edge="${esc(ir.id)}">
+                  <path class="host-topo-path" d="${ir.d}" stroke="${ir.color}" ${ir.isPrimary ? '' : 'stroke-dasharray="3 3"'} />
+                  ${dots}
+                  ${endDot}
+                </g>
+              `;
+            })
+            .join('')}
+        </svg>
+      `
+      : '';
+    const portsHtml = !r.ports.length
+      ? `<div class="host-topo-port-card ${styleCls} is-empty-port"><span>${r.kind === 'host' ? '未连接网络端口' : '未添加网络适配器'}</span></div>`
+      : r.ports
+          .map((p) => {
+            const pSelected = hostState.selectedTopoNode === p.id;
+            const pFocused = Boolean(focusSets) && focusSets.activeNodes.has(p.id);
+            const pSecondary = !pFocused && Boolean(focusSets?.secondaryNodes?.has(p.id));
+            const pDimmed = Boolean(focusSets) && !pFocused && !pSecondary;
+            const pCls = [
+              'host-topo-port-card',
+              styleCls,
+              p.active ? '' : 'is-off',
+              pSelected ? 'is-selected' : '',
+              pFocused ? 'is-focused' : '',
+              pSecondary ? 'is-secondary-focused' : '',
+              pDimmed ? 'is-dimmed' : ''
+            ]
+              .filter(Boolean)
+              .join(' ');
+            const portAccent = p.accentColor || r.color;
+            const subRightVal = p.metricText || p.subRightText || '';
+            const metricHtml = subRightVal
+              ? `<span class="host-topo-metric${p.isPrimaryExit ? ' is-primary' : ''}">${esc(subRightVal)}</span>`
+              : '';
+            return `
+              <div class="${pCls}" tabindex="0" role="button" aria-pressed="${pSelected}" data-topo-node="${esc(p.id)}" style="--topo-accent:${portAccent};">
+                ${renderTopoAdapterBodyHtml({
+                  icon: p.icon || '&#xE839;',
+                  isSwitchIcon: Boolean(p.isSwitchIcon),
+                  title: p.name,
+                  badge: p.badgeLabel || '',
+                  subText: p.subText || p.switchName || '',
+                  subRightHtml: metricHtml,
+                  footLeft: p.ipText || '---',
+                  footRight: p.rateText || ''
+                })}
+              </div>
+            `;
+          })
+          .join('');
 
-      return `
-        <div class="${cls}" data-topo-node="${esc(r.nodeId)}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--topo-accent:${r.color};">
-          <div class="host-topo-node-head">
-            <span class="host-topo-node-swatch" style="background:${r.color};"></span>
-            <span class="host-topo-node-title">${esc(r.name)}</span>
-            <span class="vm-badge is-mini"><span class="vm-badge-text">${r.kind === 'host' ? `${r.ports.length} 端口` : r.running ? '运行中' : '已关机'}</span></span>
-          </div>
-          <div class="host-topo-ports">${portsHtml}</div>
+    return `
+      <div class="${cls}" tabindex="0" role="button" aria-pressed="${isSelected}" data-topo-node="${esc(r.nodeId)}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--topo-accent:${r.color};">
+        ${internalRoutesSvg}
+        <div class="host-topo-node-head host-topo-container-head">
+          <span class="host-topo-node-swatch" style="background:${r.color};"></span>
+          <span class="host-topo-node-title">${esc(r.name)}</span>
+          ${r.kind === 'host' ? '' : `<span class="vm-badge is-mini"><span class="vm-badge-text">${r.running ? '运行中' : '已关机'}</span></span>`}
         </div>
-      `;
-    })
+        <div class="host-topo-ports">${portsHtml}</div>
+      </div>
+    `;
+  };
+
+  const centerHostHtml = topo.hostNode ? renderHostOrVmNodeHtml(topo.hostNode) : '';
+  const rightHtml = topo.rightNodes.map(renderHostOrVmNodeHtml).join('');
+  const placeholdersHtml = (topo.placeholders || [])
+    .map(
+      (p) => `
+      <div class="host-topo-node ${styleCls} is-empty" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;">
+        <div class="host-topo-node-head"><span class="host-topo-node-title">${esc(p.title)}</span></div>
+        <div class="host-topo-node-sub">${esc(p.sub)}</div>
+      </div>`
+    )
     .join('');
 
   const zoomPct = Math.round((Number(hostState.topoZoom) || 1) * 100);
@@ -3394,15 +5933,346 @@ function renderHostNetworkOverview() {
   const panY = Number(hostState.topoPanY) || 0;
   const zoomVal = Number(hostState.topoZoom) || 1;
 
-  return `
-    <div class="host-topo-stage ${styleCls}" id="hostTopoStage">
+  const renderHostTopoInspectorHtml = () => {
+    const insp = hostState.topoInspector;
+    if (!insp) return '';
+
+    const closeBtnHtml = `<button type="button" class="host-topo-drawer-close" data-topo-drawer-close="1" title="关闭" aria-label="关闭"><span class="fi">&#xE711;</span></button>`;
+
+    if (insp.kind === 'create-switch') {
+      const draft = hostState.switchCreateDraft;
+      const availNics = getAvailableUpstreamNics(draft.mode, null);
+      if ((draft.mode === 'Bridge' || draft.mode === 'NAT') && !availNics.some((n) => n.description === draft.upstream)) {
+        draft.upstream = availNics[0]?.description || '';
+      }
+      const validation = validateSwitchConfig(draft, { isCreate: true });
+      const needUpstream = draft.mode === 'Bridge' || draft.mode === 'NAT';
+      return `
+        <div class="host-topo-drawer" data-topo-keep-open="1">
+          <div class="host-topo-drawer-head">
+            <div class="host-topo-drawer-title-wrap">
+              <span class="host-topo-drawer-title">新建交换机</span>
+              <span class="host-sw-pill is-sm is-engine">WMI</span>
+            </div>
+            ${closeBtnHtml}
+          </div>
+          <div class="host-topo-drawer-body">
+            <div class="host-topo-field">
+              <span class="host-topo-field-label">名称</span>
+              <input type="text" class="winui-textbox host-topo-input" id="hostSwCreateNameInput" placeholder="例如：Lab Bridge" value="${esc(draft.name)}" />
+            </div>
+            <div class="host-topo-field">
+              <span class="host-topo-field-label">连接模式</span>
+              <div class="isa-pill-track cols-3 host-topo-pill-track">
+                <button type="button" class="isa-pill-btn ${draft.mode === 'Bridge' ? 'active' : ''}" data-sw-create-mode="Bridge">桥接</button>
+                <button type="button" class="isa-pill-btn ${draft.mode === 'NAT' ? 'active' : ''}" data-sw-create-mode="NAT">NAT</button>
+                <button type="button" class="isa-pill-btn ${draft.mode === 'Isolated' ? 'active' : ''}" data-sw-create-mode="Isolated">仅内网</button>
+              </div>
+            </div>
+            ${
+              needUpstream
+                ? `
+            <div class="host-topo-field">
+              <span class="host-topo-field-label">上游物理网卡</span>
+              ${renderUpstreamComboHtml({
+                comboKey: 'create',
+                selectedDesc: draft.upstream,
+                availNics,
+                actionAttr: 'data-sw-create-upstream-opt'
+              })}
+            </div>
+            `
+                : ''
+            }
+            ${
+              draft.mode !== 'NAT'
+                ? `
+            <div class="host-topo-toggle-row">
+              <span class="host-topo-field-label">${draft.mode === 'Bridge' ? '允许宿主共享网卡' : '允许宿主机接入'}</span>
+              <div class="winui-switch ${draft.allowManagementOs ? 'on' : ''}" data-sw-create-mgmt="1" role="switch" aria-checked="${Boolean(draft.allowManagementOs)}" tabindex="0">
+                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
+              </div>
+            </div>
+            `
+                : ''
+            }
+            <div class="host-sw-validation-bar host-topo-val-bar" id="hostSwCreateError" ${validation.error ? '' : 'hidden'}>
+              <span class="fi">&#xE7BA;</span>
+              <span id="hostSwCreateErrorText">${esc(validation.error)}</span>
+            </div>
+          </div>
+          <div class="host-topo-drawer-foot">
+            <button type="button" class="winui-btn" data-topo-drawer-close="1">取消</button>
+            <button type="button" class="winui-btn primary" id="hostSwCreateSubmitBtn" data-sw-create-submit="1" ${validation.valid ? '' : 'disabled'}>创建</button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (insp.kind === 'switch') {
+      const sw = (hostState.switches || []).find((x) => x.id === insp.switchId);
+      if (!sw) return '';
+      const isHcn = isHcnSwitch(sw);
+      const engineBadge = getSwitchEngineBadge(sw);
+
+      if (isHcn) {
+        return `
+          <div class="host-topo-drawer" data-topo-keep-open="1">
+            <div class="host-topo-drawer-head">
+              <div class="host-topo-drawer-title-wrap">
+                <span class="host-topo-drawer-title" title="${esc(sw.name)}">${esc(sw.name)}</span>
+                <span class="host-sw-pill is-sm is-engine">HCN</span>
+                ${engineBadge ? `<span class="host-sw-pill is-sm is-system">${esc(engineBadge)}</span>` : ''}
+              </div>
+              ${closeBtnHtml}
+            </div>
+            <div class="host-topo-drawer-body">
+              <div class="host-topo-kv-list">
+                <div class="host-topo-kv-row"><span>类型</span><strong>${esc(getSwitchHcnTypeLabel(sw))}</strong></div>
+                <div class="host-topo-kv-row"><span>子网前缀</span><strong class="is-mono">${esc(sw.subnetPrefix || '---')}</strong></div>
+                <div class="host-topo-kv-row"><span>宿主 IPv4</span><strong class="is-mono">${esc(sw.hostIpv4 || '---')}</strong></div>
+                <div class="host-topo-kv-row"><span>网络能力</span><strong>${esc(sw.hcnFeatures || '---')}</strong></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const readOnly = Boolean(hostState.isLive);
+      const draft = getSwitchDraftFor(sw);
+      const activeMode = readOnly ? sw.mode : draft.mode;
+      const activeUpstream = readOnly ? sw.upstream : draft.upstream;
+      const activeMgmt = readOnly ? Boolean(sw.allowManagementOs) : Boolean(draft.allowManagementOs);
+      const availNics = readOnly ? [] : getAvailableUpstreamNics(activeMode, sw.id);
+      if (!readOnly && (activeMode === 'Bridge' || activeMode === 'NAT') && !availNics.some((n) => n.description === activeUpstream)) {
+        draft.upstream = availNics[0]?.description || '';
+      }
+      const dirty = !readOnly && isSwitchDraftDirty(sw);
+      const validation = readOnly ? { valid: true, error: '' } : validateSwitchConfig(draft, { isCreate: false, targetId: sw.id });
+      const needUpstream = activeMode === 'Bridge' || activeMode === 'NAT';
+      const confirmingDelete = hostState.switchDeleteConfirmId === sw.id;
+      const editComboKey = `topo-edit:${sw.id}`;
+      return `
+        <div class="host-topo-drawer" data-topo-keep-open="1">
+          <div class="host-topo-drawer-head">
+            <div class="host-topo-drawer-title-wrap">
+              <span class="host-topo-drawer-title" title="${esc(sw.name)}">${esc(sw.name)}</span>
+              <span class="host-sw-pill is-sm is-engine">WMI</span>
+            </div>
+            ${closeBtnHtml}
+          </div>
+          <div class="host-topo-drawer-body">
+            <div class="host-topo-field">
+              <span class="host-topo-field-label">连接模式</span>
+              <div class="isa-pill-track cols-3 host-topo-pill-track">
+                <button type="button" class="isa-pill-btn ${activeMode === 'Bridge' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:Bridge" ${readOnly ? 'disabled' : ''}>桥接</button>
+                <button type="button" class="isa-pill-btn ${activeMode === 'NAT' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:NAT" ${readOnly ? 'disabled' : ''}>NAT</button>
+                <button type="button" class="isa-pill-btn ${activeMode === 'Isolated' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:Isolated" ${readOnly ? 'disabled' : ''}>仅内网</button>
+              </div>
+            </div>
+            ${
+              needUpstream
+                ? `
+            <div class="host-topo-field" data-sw-edit-target="${esc(sw.id)}">
+              <span class="host-topo-field-label">上游物理网卡</span>
+              ${
+                readOnly
+                  ? `<span class="host-sw-readonly-val">${esc(sw.upstream || '---')}</span>`
+                  : renderUpstreamComboHtml({
+                      comboKey: editComboKey,
+                      selectedDesc: draft.upstream,
+                      availNics,
+                      actionAttr: 'data-sw-edit-upstream-opt'
+                    })
+              }
+            </div>
+            `
+                : ''
+            }
+            ${
+              activeMode !== 'NAT'
+                ? `
+            <div class="host-topo-toggle-row">
+              <span class="host-topo-field-label">${activeMode === 'Bridge' ? '允许宿主共享网卡' : '允许宿主机接入'}</span>
+              <div class="winui-switch ${activeMgmt ? 'on' : ''} ${readOnly ? 'disabled' : ''}" ${readOnly ? 'aria-disabled="true"' : `data-sw-edit-mgmt="${esc(sw.id)}"`} role="switch" aria-checked="${activeMgmt}" tabindex="${readOnly ? -1 : 0}">
+                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
+              </div>
+            </div>
+            `
+                : ''
+            }
+            ${
+              !readOnly && validation.error
+                ? `<div class="host-sw-validation-bar host-topo-val-bar"><span class="fi">&#xE7BA;</span><span>${esc(validation.error)}</span></div>`
+                : ''
+            }
+            ${
+              confirmingDelete
+                ? `<div class="host-topo-note is-warn"><span class="fi">&#xE7BA;</span><span>删除后已接入的虚拟机网卡将变为未连接状态，且无法撤销。</span></div>`
+                : ''
+            }
+            ${
+              sw.subnetPrefix || sw.hostIpv4
+                ? `
+            <div class="host-topo-kv-list">
+              ${sw.subnetPrefix ? `<div class="host-topo-kv-row"><span>子网前缀</span><strong class="is-mono">${esc(sw.subnetPrefix)}</strong></div>` : ''}
+              ${sw.hostIpv4 ? `<div class="host-topo-kv-row"><span>宿主 IPv4</span><strong class="is-mono">${esc(sw.hostIpv4)}</strong></div>` : ''}
+            </div>
+            `
+                : ''
+            }
+          </div>
+          ${
+            !readOnly
+              ? `
+          <div class="host-topo-drawer-foot is-split">
+            <div class="host-topo-foot-left">
+              ${
+                confirmingDelete
+                  ? `
+                <button type="button" class="winui-btn host-sw-danger-btn" data-sw-delete-confirm="${esc(sw.id)}">确认删除</button>
+                <button type="button" class="winui-btn" data-sw-delete-cancel="1">取消</button>
+              `
+                  : `<button type="button" class="winui-btn host-sw-subtle-danger-btn" data-sw-delete-ask="${esc(sw.id)}"><span class="fi" style="font-size:12px;">&#xE74D;</span><span>删除</span></button>`
+              }
+            </div>
+            <div class="host-topo-foot-right">
+              ${dirty ? `<button type="button" class="winui-btn" data-sw-edit-discard="${esc(sw.id)}">还原</button>` : ''}
+              <button type="button" class="winui-btn primary" data-sw-edit-save="${esc(sw.id)}" ${dirty && validation.valid ? '' : 'disabled'}>保存</button>
+            </div>
+          </div>
+          `
+              : ''
+          }
+        </div>
+      `;
+    }
+
+    return '';
+  };
+
+  // Interactive Blender-style node sockets (rendered in top overlay SVG so dots sit crisply on card borders)
+  const topoSockets = [];
+  if (!hostState.isLive && !hostState.mockNetVms) {
+    (topo.nicNodes || []).forEach((n) => {
+      if (!n.nic?.canBridge) return;
+      topoSockets.push({
+        id: `sock:nic:${n.nic.id}`,
+        role: 'nic-out',
+        nicId: n.nic.id,
+        nicName: n.nic.name,
+        x: n.portAnchorX,
+        y: n.portAnchorY,
+        color: n.mediaColor || '#3898EC',
+        connected: true,
+        title: `${n.nic.name}：拖拽端点连接到 WMI 交换机`
+      });
+    });
+    const nicByIdMap = new Map((hostState.nics || []).map((n) => [n.id, n]));
+    (topo.hostNode?.ports || []).forEach((p) => {
+      if (p.role !== 'host-direct') return;
+      const nic = nicByIdMap.get(p.interfaceId || p.nicId) || (hostState.nics || []).find((n) => n.name === p.name && n.description === p.subText);
+      if (!nic || !nic.canBridge) return;
+      topoSockets.push({
+        id: `sock:nic:${nic.id}`,
+        role: 'nic-out',
+        nicId: nic.id,
+        nicName: nic.name,
+        x: p.anchorX,
+        y: p.anchorY,
+        color: p.accentColor || '#3898EC',
+        connected: false,
+        title: `${nic.name}：拖拽端点桥接到 WMI 交换机`
+      });
+    });
+    (topo.switchNodes || []).forEach((s) => {
+      const isHcn = isHcnSwitch(s.sw);
+      if (!isHcn) {
+        topoSockets.push({
+          id: `sock:sw-in:${s.sw.id}`,
+          role: 'sw-in',
+          switchId: s.sw.id,
+          switchName: s.sw.name,
+          x: s.portInX,
+          y: s.portInY,
+          color: s.modeColor || '#3898EC',
+          connected: s.sw.mode === 'Bridge' || Boolean(s.sw.allowManagementOs),
+          title: `${s.sw.name} 上联端点：拖拽连接物理网卡`
+        });
+      }
+      topoSockets.push({
+        id: `sock:sw-out:${s.sw.id}`,
+        role: 'sw-out',
+        switchId: s.sw.id,
+        switchName: s.sw.name,
+        x: s.portOutX,
+        y: s.portOutY,
+        color: s.modeColor || '#3898EC',
+        connected: (s.sw.endpoints || []).length > 0,
+        title: `${s.sw.name} 接入端点：拖拽连接到虚拟机网卡`
+      });
+    });
+    (topo.rightNodes || []).forEach((r) => {
+      (r.ports || []).forEach((p) => {
+        topoSockets.push({
+          id: `sock:vm-in:${p.id}`,
+          role: 'vm-in',
+          portId: p.id,
+          vmName: r.name,
+          portName: p.name,
+          switchId: p.switchId || null,
+          x: p.anchorX,
+          y: p.anchorY,
+          color: p.isConnected ? (p.accentColor || r.color) : '#94A3B8',
+          connected: Boolean(p.isConnected),
+          title: p.isConnected
+            ? `${r.name} / ${p.name}：拖拽端点换线，拉空拆线`
+            : `${r.name} / ${p.name}：拖拽端点接入虚拟交换机`
+        });
+      });
+    });
+  }
+  topo.sockets = topoSockets;
+
+  const socketsSvg = topoSockets
+    .map((sk) => {
+      const cls = ['host-topo-socket', `is-${sk.role}`, sk.connected ? 'is-connected' : 'is-disconnected'].join(' ');
+      return `
+        <g class="${cls}" data-topo-socket="${esc(sk.id)}" style="--sock-color:${sk.color};">
+          <circle class="host-topo-socket-hit" cx="${sk.x}" cy="${sk.y}" r="11"><title>${esc(sk.title)}</title></circle>
+          <circle class="host-topo-socket-ring" cx="${sk.x}" cy="${sk.y}" r="6.5" />
+          <circle class="host-topo-socket-core" cx="${sk.x}" cy="${sk.y}" r="3.6" />
+        </g>
+      `;
+    })
+    .join('');
+
+  const topoInspectorHtml = renderHostTopoInspectorHtml();
+  const isCreateDrawerOpen = hostState.topoInspector?.kind === 'create-switch';
+  const topoAddBtnHtml = !hostState.isLive
+    ? `<button type="button" class="host-topo-add-btn ${isCreateDrawerOpen ? 'is-active' : ''}" id="hostTopoCreateSwitchBtn" data-topo-keep-open="1" title="新建虚拟交换机" aria-label="新建虚拟交换机"><span class="fi">&#xE710;</span></button>`
+    : '';
+
+  const stageHtml = `
+    <div class="host-topo-stage ${styleCls} ${chromeCls}" id="hostTopoStage">
       <div class="host-topo-pan-layer" id="hostTopoPanLayer" data-topo-w="${topo.canvasW}" data-topo-h="${topo.canvasH}" data-topo-minx="${topo.bounds.minX}" data-topo-maxx="${topo.bounds.maxX}" data-topo-miny="${topo.bounds.minY}" data-topo-maxy="${topo.bounds.maxY}" style="width:${topo.canvasW}px;height:${topo.canvasH}px;transform:translate3d(${panX}px, ${panY}px, 0) scale(${zoomVal});">
+        ${colHeadersHtml}
         <svg class="host-topo-svg" width="${topo.canvasW}" height="${topo.canvasH}">${pathsSvg}</svg>
         ${nicsHtml}
+        ${centerHostHtml}
         ${switchesHtml}
         ${rightHtml}
+        ${placeholdersHtml}
+        <svg class="host-topo-overlay-svg" id="hostTopoOverlaySvg" width="${topo.canvasW}" height="${topo.canvasH}">
+          <g class="host-topo-sockets-layer">${socketsSvg}</g>
+          <path class="host-topo-drag-wire" id="hostTopoDragWire" d="" style="display:none" />
+          <circle class="host-topo-drag-dot" id="hostTopoDragDot" cx="0" cy="0" r="4.5" style="display:none" />
+          <polyline class="host-topo-knife-line" id="hostTopoKnifeLine" points="" style="display:none" />
+        </svg>
       </div>
-      <div class="host-topo-controls" data-topo-keep-open="1">
+      ${topoInspectorHtml}
+      ${topoAddBtnHtml}
+      <div class="host-topo-controls ${topo.isFluent ? 'is-fluent' : ''}" data-topo-keep-open="1">
         <button type="button" class="host-topo-ctrl-btn" id="hostTopoZoomOutBtn" data-topo-keep-open="1" title="缩小" aria-label="缩小"><span class="fi">&#xE738;</span></button>
         <button type="button" class="host-topo-ctrl-btn is-readout" id="hostTopoZoomResetBtn" data-topo-keep-open="1" title="重置缩放并居中" aria-label="重置缩放">${zoomPct}%</button>
         <button type="button" class="host-topo-ctrl-btn" id="hostTopoZoomInBtn" data-topo-keep-open="1" title="放大" aria-label="放大"><span class="fi">&#xE710;</span></button>
@@ -3411,315 +6281,317 @@ function renderHostNetworkOverview() {
       </div>
     </div>
   `;
-}
-// ============================================================================
-// Tab 1: 状态 (Task Manager-style Left Rail + Host Telemetry & Inventory)
-// ============================================================================
-function renderResourceTab(overview = false) {
-  const accentMode = isAccentMode();
-  const strokeOf = (fallback) => (accentMode ? 'var(--VmAccentBrush)' : fallback);
-  const fillOf = (fallback) => (accentMode ? 'var(--VmChartFillBrush)' : fallback);
 
-  const memPct = HOST_SYS.memPct ?? Math.round((HOST_SYS.usedMemoryGb / Math.max(0.1, HOST_SYS.memoryGb)) * 100);
-  if (hostState.selectedRail.kind === 'overview') {
-    hostState.selectedRail = { kind: 'cpu', idx: 0 };
+  if (cardStyle === 'fluent-legend') {
+    return `
+      <div class="host-rel-wrap is-legend-right is-topo-legend-layout">
+        ${stageHtml}
+        ${renderHostNetworkLegendSidebar(topo, focusSets)}
+      </div>
+    `;
   }
-  const isSel = (kind, idx) => hostState.selectedRail.kind === kind && hostState.selectedRail.idx === idx;
-
-  const railEntries = [
-    {
-      kind: 'cpu',
-      idx: 0,
-      title: 'CPU',
-      sub: '',
-      stat: `${HOST_SYS.cpuPct}% ${HOST_SYS.curClock}`,
-      active: true,
-      pts: HOST_SYS.cpuHistory,
-      color: '#3898EC',
-      fill: 'rgba(56, 152, 236, 0.22)',
-      tip: HOST_SYS.cpu
-    },
-    {
-      kind: 'mem',
-      idx: 0,
-      title: '内存',
-      sub: '',
-      stat: `${HOST_SYS.usedMemoryGb.toFixed(1)}/${HOST_SYS.memoryGb.toFixed(1)} GB (${memPct}%)`,
-      active: true,
-      pts: HOST_SYS.memHistory,
-      color: '#9D5CE6',
-      fill: 'rgba(157, 92, 230, 0.22)',
-      tip: HOST_SYS.memNote
-    }
-  ];
-
-  // 显卡（宿主端网络和磁盘较多，显卡放在内存之下）
-  hostState.gpus.forEach((g, idx) => {
-    railEntries.push({
-      kind: 'gpu',
-      idx,
-      title: `GPU ${idx}`,
-      sub: g.name,
-      stat: `${g.pct}%`,
-      active: true,
-      pts: g.pts3d,
-      color: '#8B5CF6',
-      fill: 'rgba(139, 92, 246, 0.24)',
-      tip: g.name
-    });
-  });
-
-  // 存储磁盘
-  hostState.disks.forEach((d, idx) => {
-    railEntries.push({
-      kind: 'disk',
-      idx,
-      title: `磁盘 ${d.number}`,
-      sub: d.name,
-      stat: d.offline ? '已脱机' : `${d.pct}%`,
-      active: !d.offline,
-      pts: d.readPts,
-      color: '#6CCB5F',
-      fill: 'rgba(108, 203, 95, 0.22)',
-      tip: `${d.name}\n${d.path}`
-    });
-  });
-
-  // 上游网卡（仅列出已连接的网卡，按有线 / Wi-Fi / 蜂窝 / 隧道区分配色与图标）
-  const nicPalette = {
-    wired: { color: '#46B3E6', fill: 'rgba(70, 179, 230, 0.22)' },
-    wifi: { color: '#38BDF8', fill: 'rgba(56, 189, 248, 0.22)' },
-    cellular: { color: '#F59E0B', fill: 'rgba(245, 158, 11, 0.22)' },
-    tunnel: { color: '#10B981', fill: 'rgba(16, 185, 129, 0.22)' }
-  };
-  hostState.nics.forEach((nic, idx) => {
-    if (!nic.linkUp) return;
-    const pal = nicPalette[nic.media] || nicPalette.wired;
-    const nicCopy = getNicRailCopy(nic);
-    railEntries.push({
-      kind: 'nic',
-      idx,
-      title: nicCopy.title,
-      sub: nicCopy.sub,
-      stat: formatCompactRate(nic.sendRate, nic.recvRate),
-      active: true,
-      pts: nic.recvPts,
-      color: pal.color,
-      fill: pal.fill,
-      tip: `${nic.name} (${nic.mediaNote || ''})\n${nic.description}`
-    });
-  });
-
-  // 虚拟交换机（中游 2.0：支持多维度行结构与类型文案组合对比）
-  hostState.switches.forEach((sw, idx) => {
-    const swCopy = getSwitchRailCopy(sw);
-    railEntries.push({
-      kind: 'switch',
-      idx,
-      title: swCopy.title,
-      sub: swCopy.sub,
-      stat: swCopy.stat,
-      active: true,
-      pts: sw.recvPts,
-      color: '#00B7C3',
-      fill: 'rgba(0, 183, 195, 0.20)',
-      tip: `${sw.name} (${swCopy.modeLabel}，${sw.upstream})`
-    });
-  });
-
-  const railHtml = railEntries
-    .map(
-      (r) => `
-      <button type="button" class="tmw-item ${accentMode ? 'accent-mode' : ''} ${isSel(r.kind, r.idx) ? 'selected' : ''}" data-host-rail="${r.kind}:${r.idx}" title="${esc(r.tip)}">
-        <div class="tmw-thumb">${renderSparkThumbSvg(r.pts, r.active, strokeOf(r.color), fillOf(r.fill))}</div>
-        <div class="tmw-info">
-          <div class="tmw-title-row"><span class="tmw-title">${esc(r.title)}</span></div>
-          ${r.sub ? `<div class="tmw-sub">${esc(r.sub)}</div>` : ''}
-          <div class="tmw-stat">${esc(r.stat)}</div>
-        </div>
-      </button>
-    `
-    )
-    .join('');
-
-  const sel = overview ? { kind: hostState.overviewResource } : hostState.selectedRail;
-  let icon = '&#xF58E;';
-  let rotate = 90;
-  let title = 'CPU';
-  let hwSubtitle = HOST_SYS.cpu;
-  let reading = `${HOST_SYS.cpuPct}%`;
-  let jumpTab = 'policy';
-  let jumpSub = 'scheduler';
-  let jumpLabel = '配置 CPU 调度策略';
+  return stageHtml;
+}
+function renderResourceTab() {
+  const sel = { kind: hostState.overviewResource || 'env' };
   let bodyHtml = '';
 
-  if (overview && sel.kind === 'env') {
+  if (sel.kind === 'env') {
     bodyHtml = renderEnvSectionHtml();
-  } else if (sel.kind === 'cpu' || sel.kind === 'overview') {
-    icon = '&#xF58E;';
-    rotate = 90;
-    title = 'CPU';
-    reading = `${HOST_SYS.cpuPct}%`;
-    if (!overview) {
-      title = HOST_SYS.cpu;
-      hwSubtitle = '';
-      const coreCharts = HOST_SYS.coreHistories
-        .map((pts, i) => {
-          const cur = pts[pts.length - 1] ?? 0;
-          return createUsageChartHtml(String(i), true, `${cur}%`, pts, false, 84);
-        })
-        .join('');
-      const kvItems = [
-        renderTitleFirstKvItemHtml({ title: '核心 / 逻辑处理器', stateText: `${HOST_SYS.cores} 核 / ${HOST_SYS.threads} 线程` }),
-        renderTitleFirstKvItemHtml({ title: '基准 / 当前速度', stateText: `${HOST_SYS.baseClock} / ${HOST_SYS.curClock}` }),
-        renderTitleFirstKvItemHtml({ title: '虚拟化', stateText: hostState.cpuVirtOk ? '已启用' : '未启用', caution: !hostState.cpuVirtOk }),
-        (() => {
-          const hvMeta = getHyperVServiceStateMeta(hostState.hyperVServiceState);
-          return renderTitleFirstKvItemHtml({
-            title: 'Hyper-V 平台',
-            stateText: hvMeta.kvLabel,
-            caution: hvMeta.key !== 'ready'
-          });
-        })(),
-        renderTitleFirstKvItemHtml({ title: '核心调度器', stateText: hostState.saved.scheduler }),
-        renderTitleFirstKvItemHtml({ title: 'NUMA 节点', stateText: `${HOST_SYS.numaNodes}` }),
-        renderTitleFirstKvItemHtml({ title: '系统架构', stateText: HOST_SYS.arch }),
-        renderTitleFirstKvItemHtml({ title: '操作系统', stateText: HOST_SYS.os, copyVal: HOST_SYS.os })
-      ];
-      bodyHtml = `
-        <div class="dt-core-grid">${coreCharts}</div>
-        <div class="dt-kv-grid is-title-first is-2col">${kvItems.join('')}</div>
-      `;
-    } else {
+  } else if (sel.kind === 'cpu') {
       const liveReport = hostState.liveHostThreadReport;
       const liveThreads = Array.isArray(liveReport?.threads) ? liveReport.threads : null;
+      const parsedSys = parseHostSysCpuInfo(HOST_SYS.cpu);
       const hostThreads = liveThreads && liveThreads.length > 0
         ? liveThreads.length
         : Math.max(1, Number(hostState.mockThreads) || HOST_SYS.threads || HOST_SYS.coreHistories.length || 12);
-      const isClassicDegraded = hostState.cpuDetailStyle === 'led-classic';
-      hwSubtitle = '';
+      const mockSocketCount = Math.max(1, Math.min(2, Number(hostState.mockSocketCount) || 1));
+      const mockNumaCount = Math.max(mockSocketCount, Math.min(8, Number(hostState.mockNumaCount) || 1));
+
+      const hostColor = getHostColor();
+      const guestColor = getHostGuestColor();
+      const colorOrder = getHostColorOrderMode();
 
       let runningVms;
       let lpRows;
+      let summaryModelTitle = parsedSys.displayTitle;
+      let socketBaseModel = parsedSys.baseModel;
 
       if (liveThreads && liveThreads.length > 0) {
-        const vmColorMap = new Map();
+        const discoveredNames = [];
         liveThreads.forEach((snap) => {
           (snap.consumers || []).forEach((c) => {
-            if (!c.isHost && c.name && !vmColorMap.has(c.name)) {
-              const color = vmColorMap.size < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[vmColorMap.size] : HOST_LED_OTHER_COLOR;
-              vmColorMap.set(c.name, { name: c.name, running: true, vcpu: 1, pct: 0, color });
+            if (!c.isHost && c.name && !discoveredNames.includes(c.name)) {
+              discoveredNames.push(c.name);
             }
           });
         });
+        discoveredNames.sort((a, b) => a.localeCompare(b));
+        const vmColorMap = new Map();
+        discoveredNames.forEach((name, slotIdx) => {
+          vmColorMap.set(name, { name, slotIdx, running: true, vcpu: 1, pct: 0, color: getHostVmPaletteColor(slotIdx) });
+        });
         runningVms = Array.from(vmColorMap.values());
+        const rawPkgList = liveThreads
+          .map((snap) => snap.packageId ?? snap.socketIndex ?? null)
+          .filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v)))
+          .map((v) => Number(v));
+        const hasPkgIds = rawPkgList.length > 0;
+        const pkgToIdx = new Map(
+          Array.from(new Set(rawPkgList)).sort((a, b) => a - b).map((pkg, idx) => [pkg, idx])
+        );
+        const sortedLiveNumas = Array.from(
+          new Set(liveThreads.map((snap) => Math.max(0, Number(snap.nodeNumber ?? snap.numaNode ?? 0) || 0)))
+        ).sort((a, b) => a - b);
+        const numaRankMap = new Map(sortedLiveNumas.map((n, i) => [n, i]));
+        const fallbackSockets = parsedSys.socketCount;
+
         lpRows = liveThreads.map((snap, idx) => {
           const lp = typeof snap.logicalProcessorIndex === 'number' ? snap.logicalProcessorIndex : idx;
+          const nodeIdx = Math.max(0, Number(snap.nodeNumber ?? snap.numaNode ?? 0) || 0);
+          const rawPkg = snap.packageId ?? snap.socketIndex ?? null;
+          const socketIdx = hasPkgIds && rawPkg !== null && pkgToIdx.has(Number(rawPkg))
+            ? pkgToIdx.get(Number(rawPkg))
+            : Math.min(fallbackSockets - 1, Math.floor(((numaRankMap.get(nodeIdx) || 0) * fallbackSockets) / Math.max(1, sortedLiveNumas.length)));
           const totalPct = Math.min(100, Math.max(0, Math.round(snap.totalUsagePercent || 0)));
-          const slices = [];
           const hostPct = Math.round(snap.hostUsagePercent ?? snap.unattributedUsagePercent ?? 0);
-          if (hostPct > 0 || (snap.consumers || []).length === 0) {
-            slices.push({ vm: '__host__', label: '宿主', pct: Math.max(0, hostPct), color: HOST_LED_HOST_COLOR });
-          }
+          const hostSlice = (hostPct > 0 || (snap.consumers || []).length === 0)
+            ? { vm: '__host__', label: '宿主', pct: Math.max(0, hostPct), color: hostColor }
+            : null;
+          const vmSlices = [];
           let vmUsed = 0;
           (snap.consumers || []).forEach((c) => {
             if (c.isHost) return;
             const p = Math.max(0, Math.round(c.usagePercent || 0));
             if (p <= 0) return;
             const meta = vmColorMap.get(c.name);
-            slices.push({ vm: c.name, label: c.name, pct: p, color: meta?.color || HOST_LED_OTHER_COLOR });
+            vmSlices.push({ vm: c.name, label: c.name, slotIdx: meta?.slotIdx ?? 0, pct: p, color: meta?.color || HOST_LED_OTHER_COLOR });
             vmUsed += p;
           });
           const unattrGuest = Math.round(snap.unattributedGuestUsagePercent || 0);
+          const tailSlices = [];
           if (unattrGuest > 0) {
-            slices.push({ vm: '__guest__', label: '未归属来宾', pct: unattrGuest, color: HOST_LED_GUEST_COLOR });
+            tailSlices.push({ vm: '__guest__', label: '虚拟机', pct: unattrGuest, color: guestColor });
             vmUsed += unattrGuest;
           }
-          const dominant = slices.slice().sort((a, b) => b.pct - a.pct)[0] || { vm: '__host__', label: '宿主', pct: totalPct, color: HOST_LED_HOST_COLOR };
-          return { lp, totalPct, vmUsed, hostPct, slices, dominant, coreMeta: getCpuCoreTypeMeta(lp, hostThreads, snap.coreType) };
+          const slices = arrangeHostConsumers({
+            hostItem: hostSlice,
+            vmItems: vmSlices,
+            tailItems: tailSlices,
+            valueKey: 'pct',
+            colorOrder
+          });
+          const dominant = slices.slice().sort((a, b) => b.pct - a.pct)[0] || { vm: '__host__', label: '宿主', pct: totalPct, color: hostColor };
+          return { lp, socketIdx, nodeIdx, totalPct, vmUsed, hostPct, slices, dominant, coreMeta: getCpuCoreTypeMeta(lp, hostThreads, snap.coreType, null) };
         });
+        const actualSockCount = Math.max(1, new Set(lpRows.map((r) => r.socketIdx)).size);
+        summaryModelTitle = actualSockCount > 1 && !/×|x\d+$/i.test(parsedSys.displayTitle)
+          ? `${socketBaseModel} × ${actualSockCount}`
+          : parsedSys.displayTitle;
       } else if (hostState.isLive) {
-        runningVms = (hostState.liveVms || [])
-          .filter((v) => v.running)
+        const liveSockets = parsedSys.socketCount;
+        const liveNumas = Math.max(liveSockets, Number(HOST_SYS.numaNodes) || 1);
+        runningVms = [...(hostState.liveVms || []).filter((v) => v.running)]
+          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
           .map((v, i) => ({
             name: v.name,
+            slotIdx: i,
             running: true,
             vcpu: v.cores || 1,
             pct: Math.round(v.telemetry?.cpuPct || 0),
-            color: i < HOST_LED_VM_PALETTE.length ? HOST_LED_VM_PALETTE[i] : HOST_LED_OTHER_COLOR
+            color: getHostVmPaletteColor(i)
           }));
         lpRows = Array.from({ length: hostThreads }, (_, lp) => {
+          const nodeIdx = Math.min(liveNumas - 1, Math.floor((lp * liveNumas) / Math.max(1, hostThreads)));
+          const socketIdx = Math.min(liveSockets - 1, Math.floor((nodeIdx * liveSockets) / liveNumas));
           const hist = HOST_SYS.coreHistories[lp] || [0];
           const totalPct = Math.max(0, Math.min(100, Math.round(hist[hist.length - 1] ?? 0)));
-          const slices = [{ vm: '__host__', label: '宿主', pct: totalPct, color: HOST_LED_HOST_COLOR }];
-          return { lp, totalPct, vmUsed: 0, hostPct: totalPct, slices, dominant: slices[0], coreMeta: getCpuCoreTypeMeta(lp, hostThreads, null) };
+          const slices = [{ vm: '__host__', label: '宿主', pct: totalPct, color: hostColor }];
+          return { lp, socketIdx, nodeIdx, totalPct, vmUsed: 0, hostPct: totalPct, slices, dominant: slices[0], coreMeta: getCpuCoreTypeMeta(lp, hostThreads, null, null) };
         });
       } else {
-        runningVms = getRunningLedVms(hostThreads);
-        lpRows = Array.from({ length: hostThreads }, (_, lp) => {
+        const mockThreadCount = Math.max(mockNumaCount, hostThreads);
+        const hwProfile = getMockCpuHardwareProfile(mockSocketCount, mockNumaCount, mockThreadCount);
+        socketBaseModel = hwProfile.model;
+        summaryModelTitle = mockSocketCount > 1 ? `${hwProfile.model} × ${mockSocketCount}` : hwProfile.model;
+        runningVms = getRunningLedVms(mockThreadCount, mockNumaCount).map((vm, slotIdx) => ({ ...vm, slotIdx }));
+        lpRows = Array.from({ length: mockThreadCount }, (_, lp) => {
+          const nodeIdx = Math.min(mockNumaCount - 1, Math.floor((lp * mockNumaCount) / mockThreadCount));
+          const socketIdx = Math.min(mockSocketCount - 1, Math.floor((nodeIdx * mockSocketCount) / mockNumaCount));
           const hist = HOST_SYS.coreHistories[lp] || HOST_SYS.coreHistories[lp % Math.max(1, HOST_SYS.coreHistories.length)] || [12];
-          const rawTotal = Math.max(4, Math.min(96, Math.round((hist[hist.length - 1] ?? 12) + ((lp * 5) % 14))));
-          const slices = [];
+          const eligibleVms = runningVms.filter((v) => !v.allowedLps || v.allowedLps.includes(lp));
+          const vmBoost = Math.min(38, Math.max(0, eligibleVms.length - 2) * 4);
+          const rawTotal = Math.max(6, Math.min(96, Math.round((hist[hist.length - 1] ?? 12) + ((lp * 5) % 14) + vmBoost)));
+          const hostPct = Math.max(2, Math.min(18, Math.round(rawTotal * 0.16)));
+          const vmBudget = Math.max(0, rawTotal - hostPct);
+          const vmSlices = [];
           let vmUsed = 0;
 
-          const eligibleVms = runningVms.filter((v) => !v.allowedLps || v.allowedLps.includes(lp));
-          const vmBudget = Math.max(0, rawTotal - 2);
-          const vmSlices = [];
-          eligibleVms.forEach((vm, idx) => {
-            if (vmUsed >= vmBudget) return;
-            const remain = vmBudget - vmUsed;
-            const share = idx === eligibleVms.length - 1
-              ? Math.min(remain, Math.max(1, Math.round(vmBudget / Math.max(1, eligibleVms.length))))
-              : Math.min(remain, Math.max(1, Math.round((vmBudget / Math.max(1, eligibleVms.length)) * (((lp + idx) % 2 === 0) ? 1.15 : 0.78))));
-            if (share > 0) {
-              vmSlices.push({ vm: vm.name, label: vm.name, pct: share, color: vm.color });
-              vmUsed += share;
-            }
+          if (eligibleVms.length > 0 && vmBudget > 0) {
+            const weights = eligibleVms.map((_, idx) => ((lp + idx * 2) % 4) + 1.5);
+            const weightSum = weights.reduce((s, w) => s + w, 0) || 1;
+            eligibleVms.forEach((vm, idx) => {
+              if (vmUsed >= vmBudget) return;
+              const remain = vmBudget - vmUsed;
+              const rawShare = Math.round((vmBudget * weights[idx]) / weightSum);
+              const share = idx === eligibleVms.length - 1
+                ? remain
+                : Math.min(remain, Math.max(1, rawShare));
+              if (share > 0) {
+                vmSlices.push({ vm: vm.name, label: vm.name, slotIdx: vm.slotIdx, pct: share, color: vm.color });
+                vmUsed += share;
+              }
+            });
+          }
+
+          const finalHostPct = Math.max(2, rawTotal - vmUsed);
+          const slices = arrangeHostConsumers({
+            hostItem: { vm: '__host__', label: '宿主', pct: finalHostPct, color: hostColor },
+            vmItems: vmSlices,
+            valueKey: 'pct',
+            colorOrder
           });
-          const hostPct = Math.max(2, rawTotal - vmUsed);
-          slices.push({ vm: '__host__', label: '宿主', pct: hostPct, color: HOST_LED_HOST_COLOR }, ...vmSlices);
-          const totalPct = Math.min(100, vmUsed + hostPct);
+          const totalPct = Math.min(100, vmUsed + finalHostPct);
           const dominant = slices.slice().sort((a, b) => b.pct - a.pct)[0];
-          return { lp, totalPct, vmUsed, hostPct, slices, dominant, coreMeta: getCpuCoreTypeMeta(lp, hostThreads, null) };
+          return { lp, socketIdx, nodeIdx, totalPct, vmUsed, hostPct: finalHostPct, slices, dominant, coreMeta: getCpuCoreTypeMeta(lp, mockThreadCount, null, hwProfile) };
         });
       }
 
-    const hovered = hostState.hoveredLedVm || hostState.selectedLedVm;
+    const isMockSharedDemo = !liveReport && !hostState.isLive && runningVms.length >= 2;
+    const mockSharedVmNames = isMockSharedDemo
+      ? runningVms.map((v) => String(v.name || '').trim()).filter(Boolean)
+      : [];
+    if (isMockSharedDemo) {
+      lpRows = lpRows.map((row) => {
+        const guestPct = Math.max(0, Math.min(98, row.vmUsed));
+        const hostPct = Math.max(2, row.totalPct - guestPct);
+        const guestItems = guestPct > 0 ? [{ vm: '__guest__', label: '虚拟机', pct: guestPct, color: guestColor }] : [];
+        const slices = arrangeHostConsumers({
+          hostItem: { vm: '__host__', label: '宿主', pct: hostPct, color: hostColor },
+          vmItems: guestItems,
+          valueKey: 'pct',
+          colorOrder
+        });
+        const dominant = slices.slice().sort((a, b) => b.pct - a.pct)[0] || { vm: '__host__', label: '宿主', pct: hostPct, color: hostColor };
+        return { ...row, hostPct, vmUsed: guestPct, slices, dominant };
+      });
+      runningVms = [];
+    }
+
+    const hasUnattributedGuest = lpRows.some((r) => r.slices.some((s) => s.vm === '__guest__' && s.pct > 0));
+    const attributedNames = new Set(runningVms.map((v) => v.name));
+    const sharedVmNames = Array.from(new Set(
+      isMockSharedDemo
+        ? mockSharedVmNames
+        : (hostState.liveVms || [])
+            .filter((v) => v.running && v.name && !attributedNames.has(v.name))
+            .map((v) => String(v.name).trim())
+    )).sort((a, b) => a.localeCompare(b));
+    const isRootSched = liveReport?.schedulerType === 'Root' || liveReport?.schedulerType === 3;
+    const showGuestGroup = hasUnattributedGuest || (sharedVmNames.length >= 2 && !isRootSched);
+    const validVmSet = new Set(['__host__', ...(showGuestGroup ? ['__guest__'] : []), ...runningVms.map((v) => v.name)]);
+    const selectedVmSet = new Set((hostState.selectedLedVms || []).filter((k) => validVmSet.has(k)));
+    const hoveredVmKey = hostState.hoveredLedVm && validVmSet.has(hostState.hoveredLedVm) ? hostState.hoveredLedVm : null;
+    const focusVmSet = buildActiveFocusSet(hostState.selectedLedVms, hoveredVmKey, validVmSet);
     const isRightLegend = hostState.legendPlacement !== 'bottom';
     const hlCls = `is-hl-${hostState.highlightStyle || 'elevated-card'}`;
     if (hostState.selectedLedLp !== null && !lpRows.some((r) => r.lp === hostState.selectedLedLp)) {
       hostState.selectedLedLp = null;
     }
 
-    const hasUnattributedGuest = lpRows.some((r) => r.slices.some((s) => s.vm === '__guest__' && s.pct > 0));
     const hostChipHtml = `
-      <button type="button" class="host-led-chip ${hostState.selectedLedVm === '__host__' ? 'is-selected' : ''} ${hovered === '__host__' ? 'is-hovered' : ''}" data-host-led-vm="__host__" style="--led-color:${HOST_LED_HOST_COLOR};">
+      <button type="button" class="host-led-chip ${selectedVmSet.has('__host__') ? 'is-selected' : ''} ${hoveredVmKey === '__host__' ? 'is-hovered' : ''}" data-host-led-vm="__host__" style="--led-color:${hostColor};">
         <span class="host-led-swatch"></span>
         <span class="host-led-chip-name">宿主</span>
       </button>
     `;
-    const guestChipHtml = hasUnattributedGuest ? `
-      <button type="button" class="host-led-chip ${hostState.selectedLedVm === '__guest__' ? 'is-selected' : ''} ${hovered === '__guest__' ? 'is-hovered' : ''}" data-host-led-vm="__guest__" style="--led-color:${HOST_LED_GUEST_COLOR};">
-        <span class="host-led-swatch"></span>
-        <span class="host-led-chip-name">未归属来宾</span>
+    const guestLimitationTip = '仅根调度器支持查看每台虚拟机占用线程的情况。';
+    const guestInfoIconHtml = `<span class="fi host-led-group-info" data-guest-limit-info="1" data-guest-limit-tip="${esc(guestLimitationTip)}" aria-label="${esc(guestLimitationTip)}">&#xE946;</span>`;
+    const guestInnerHtml = sharedVmNames.length > 0
+      ? `<div class="host-led-pack-well">${sharedVmNames.map((name) => `<span class="host-led-pack-well-item">${esc(name)}</span>`).join('')}</div>`
+      : '';
+    const guestChipHtml = showGuestGroup ? `
+      <button type="button" class="host-led-chip ${sharedVmNames.length > 0 ? 'is-grouped is-pack-recessed-well' : ''} ${selectedVmSet.has('__guest__') ? 'is-selected' : ''} ${hoveredVmKey === '__guest__' ? 'is-hovered' : ''}" data-host-led-vm="__guest__" style="--led-color:${guestColor};">
+        <div class="host-led-chip-head">
+          <span class="host-led-chip-head-left">
+            <span class="host-led-swatch"></span>
+            <span class="host-led-chip-name">虚拟机</span>
+          </span>
+          ${guestInfoIconHtml}
+        </div>
+        ${guestInnerHtml}
       </button>
     ` : '';
-    const vmChipsHtml = runningVms.map((v) => `
-      <button type="button" class="host-led-chip ${hostState.selectedLedVm === v.name ? 'is-selected' : ''} ${hovered === v.name ? 'is-hovered' : ''}" data-host-led-vm="${esc(v.name)}" title="${esc(v.name)}" style="--led-color:${v.color};">
+
+    const aggregateCpuRows = (rows) => {
+      const consumerTotals = new Map();
+      rows.forEach((r) => {
+        r.slices.forEach((s) => {
+          if (s.pct <= 0) return;
+          const prev = consumerTotals.get(s.vm);
+          if (!prev) {
+            consumerTotals.set(s.vm, { key: s.vm, name: s.label, slotIdx: s.slotIdx ?? 0, color: s.color, sum: s.pct });
+          } else {
+            prev.sum += s.pct;
+          }
+        });
+      });
+      const denom = Math.max(1, rows.length);
+      const allList = Array.from(consumerTotals.values())
+        .map((c) => ({
+          key: c.key,
+          name: c.name,
+          slotIdx: c.slotIdx,
+          kind: c.key === '__host__' ? 'host' : c.key === '__guest__' ? 'guest' : 'vm',
+          color: c.color,
+          pct: Math.round(c.sum / denom)
+        }))
+        .filter((c) => c.pct > 0);
+      const hostEntry = allList.find((c) => c.kind === 'host') || null;
+      const vmEntries = allList.filter((c) => c.kind === 'vm');
+      const tailEntries = allList.filter((c) => c.kind === 'guest');
+      const consumers = arrangeHostConsumers({
+        hostItem: hostEntry,
+        vmItems: vmEntries,
+        tailItems: tailEntries,
+        valueKey: 'pct',
+        colorOrder
+      });
+      let totalPct = Math.min(100, consumers.reduce((acc, c) => acc + c.pct, 0));
+      if (totalPct === 0 && rows.length > 0) {
+        totalPct = Math.min(100, Math.round(rows.reduce((acc, r) => acc + r.totalPct, 0) / denom));
+      }
+      return { consumers, totalPct };
+    };
+
+    const globalCpuTotals = new Map();
+    lpRows.forEach((r) => {
+      r.slices.forEach((s) => {
+        if (s.vm === '__host__' || s.vm === '__guest__') return;
+        globalCpuTotals.set(s.vm, (globalCpuTotals.get(s.vm) || 0) + (s.pct || 0));
+      });
+    });
+    const legendVms = arrangeHostConsumers({
+      hostItem: null,
+      vmItems: runningVms.map((v) => ({ ...v, totalPct: globalCpuTotals.get(v.name) || v.pct || 0 })),
+      valueKey: 'totalPct',
+      colorOrder
+    });
+    const vmChipsHtml = legendVms.map((v) => `
+      <button type="button" class="host-led-chip ${selectedVmSet.has(v.name) ? 'is-selected' : ''} ${hoveredVmKey === v.name ? 'is-hovered' : ''}" data-host-led-vm="${esc(v.name)}" title="${esc(v.name)}" style="--led-color:${v.color};">
         <span class="host-led-swatch"></span>
         <span class="host-led-chip-name">${esc(v.name)}</span>
       </button>
     `).join('');
 
+    const hasIndividualVms = Boolean(vmChipsHtml && vmChipsHtml.trim());
     const legendHtml = isRightLegend
       ? `
-        <div class="host-led-pin-host">
+        <div class="host-led-pin-host ${hasIndividualVms ? '' : 'is-no-individual'}">
           ${hostChipHtml}
           ${guestChipHtml}
         </div>
-        <div class="host-led-legend host-led-vm-scroll">
-          ${vmChipsHtml}
-        </div>
+        ${hasIndividualVms ? `<div class="host-led-legend host-led-vm-scroll">${vmChipsHtml}</div>` : ''}
       `
       : `
         <div class="host-led-legend">
@@ -3729,388 +6601,1179 @@ function renderResourceTab(overview = false) {
         </div>
       `;
 
+    const nodeGroupsMap = new Map();
+    lpRows.forEach((r) => {
+      const nIdx = Number.isFinite(r.nodeIdx) ? r.nodeIdx : 0;
+      if (!nodeGroupsMap.has(nIdx)) nodeGroupsMap.set(nIdx, []);
+      nodeGroupsMap.get(nIdx).push(r);
+    });
+    const numaNodes = Array.from(nodeGroupsMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([nodeIdx, rows]) => {
+        const sIdx = Number.isFinite(rows[0]?.socketIdx) ? rows[0].socketIdx : 0;
+        const agg = aggregateCpuRows(rows);
+        return {
+          nodeIdx,
+          socketIdx: sIdx,
+          socketLabel: `CPU ${sIdx}`,
+          label: `NUMA ${nodeIdx}`,
+          rows,
+          consumers: agg.consumers,
+          totalPct: agg.totalPct
+        };
+      });
+
+    const socketGroupsMap = new Map();
+    numaNodes.forEach((node) => {
+      if (!socketGroupsMap.has(node.socketIdx)) socketGroupsMap.set(node.socketIdx, []);
+      socketGroupsMap.get(node.socketIdx).push(node);
+    });
+    const socketsList = Array.from(socketGroupsMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([socketIdx, numas]) => {
+        const rows = numas.flatMap((n) => n.rows);
+        const agg = aggregateCpuRows(rows);
+        return {
+          socketIdx,
+          label: `CPU ${socketIdx}`,
+          model: socketBaseModel,
+          numas,
+          rows,
+          consumers: agg.consumers,
+          totalPct: agg.totalPct
+        };
+      });
+
     const coreFocused = hostState.selectedLedLp !== null;
-    const tiles = lpRows.map((row) => {
+
+    const getFocusedReadingMeta = (aggConsumers, fallbackPct, rows) => {
+      if (!focusVmSet) {
+        return { hasFocus: true, readingText: `${fallbackPct}%` };
+      }
+      const denom = Math.max(1, rows.length);
+      const rawSum = rows.reduce(
+        (acc, r) => acc + r.slices.reduce((sAcc, s) => (focusVmSet.has(s.vm) && s.pct > 0 ? sAcc + s.pct : sAcc), 0),
+        0
+      );
+      const focusedPct = Math.min(100, Math.round(rawSum / denom));
+      const matchedConsumers = aggConsumers.filter((c) => focusVmSet.has(c.key));
+      const hasFocus = rawSum > 0 || matchedConsumers.length > 0;
+      return { hasFocus, readingText: `${focusedPct}%` };
+    };
+
+    const renderThreadTile = (row) => {
       const isCoreSelected = hostState.selectedLedLp === row.lp;
-      const hasHovered = !hovered || row.slices.some((s) => s.vm === hovered && s.pct > 0);
-      const isTileHighlighted = coreFocused ? isCoreSelected : (Boolean(hovered) && hasHovered);
-      const isTileDimmed = coreFocused ? !isCoreSelected : (Boolean(hovered) && !hasHovered);
-      const focusSlice = hovered ? row.slices.find((s) => s.vm === hovered) : row.dominant;
+      const matchedSlices = focusVmSet ? row.slices.filter((s) => focusVmSet.has(s.vm) && s.pct > 0) : [];
+      const hasHovered = !focusVmSet || matchedSlices.length > 0;
+      const isTileHighlighted = coreFocused ? isCoreSelected : (Boolean(focusVmSet) && hasHovered);
+      const isTileDimmed = coreFocused ? !isCoreSelected : (Boolean(focusVmSet) && !hasHovered);
+      const focusSlice = focusVmSet ? (matchedSlices[0] || null) : row.dominant;
       const focusColor = focusSlice?.color || row.dominant.color;
-      const cls = [
-        'host-led-tile',
-        'is-art',
+      const displayPct = focusVmSet
+        ? Math.min(100, matchedSlices.reduce((sum, s) => sum + s.pct, 0))
+        : row.totalPct;
+      const tipSub = row.coreMeta.label || (socketsList.length > 1 || numaNodes.length > 1 ? `CPU ${row.socketIdx} / NUMA ${row.nodeIdx}` : '');
+      const fullTipJson = JSON.stringify({
+        lp: row.lp,
+        totalPct: row.totalPct,
+        coreTypeLabel: tipSub,
+        slices: row.slices.filter((s) => s.pct > 0).map((s) => ({ key: s.vm, label: s.label, pct: s.pct, color: s.color }))
+      });
+
+      const tileCls = [
+        'host-cpu-bar-tile',
         isTileDimmed ? 'is-dimmed' : '',
         isTileHighlighted ? 'is-highlighted' : '',
         isCoreSelected ? 'is-core-selected' : ''
       ].filter(Boolean).join(' ');
-
-      const fullTipJson = JSON.stringify({
-        lp: row.lp,
-        totalPct: row.totalPct,
-        coreTypeLabel: row.coreMeta.label,
-        slices: row.slices.filter((s) => s.pct > 0).map((s) => ({ key: s.vm, label: s.label, pct: s.pct, color: s.color }))
-      });
-      const ringSvgHtml = renderHostConsumerRingSvgHtml({
+      const barHtml = renderHostSegmentedBarHtml({
         slices: row.slices,
-        focusKey: hovered,
-        rIn: 12,
-        rOut: 23,
+        focusKeys: focusVmSet,
         attrName: 'data-host-led-vm',
         getKey: (s) => s.vm,
-        getVal: (s) => s.pct,
-        getName: (s) => s.label
+        getVal: (s) => s.pct
       });
-      const activeSlice = hovered ? row.slices.find((s) => s.vm === hovered) : null;
-      const displayPct = hovered ? (activeSlice ? activeSlice.pct : 0) : row.totalPct;
-      const activeColor = hovered
-        ? (displayPct > 0
-            ? (hovered === '__host__'
-                ? HOST_LED_HOST_COLOR
-                : (runningVms.find((v) => v.name === hovered)?.color || HOST_LED_GUEST_COLOR))
-            : 'var(--TextFillColorTertiaryBrush)')
-        : '';
       return `
-        <div class="${cls}" style="--led-color:${focusColor};" data-led-lp="${row.lp}" data-led-tip="${esc(fullTipJson)}">
-          <div class="host-led-ring-wrap">
-            ${ringSvgHtml}
-            <div class="host-led-ring-meta">
-              <span class="host-led-lp-wrap">
-                <span class="host-led-lp">线程 ${row.lp}</span>
-                ${row.coreMeta.badgeHtml}
-              </span>
-              <span class="host-led-pct" style="${activeColor ? `color:${activeColor};` : ''}">${displayPct}%</span>
-            </div>
+        <div class="${tileCls}" style="--led-color:${focusColor};" data-led-lp="${row.lp}" data-led-tip="${esc(fullTipJson)}">
+          <div class="host-led-tile-head">
+            <span class="host-led-lp-wrap">
+              <span class="host-led-lp">线程 ${row.lp}</span>
+              ${row.coreMeta.badgeHtml}
+            </span>
+            <span class="host-led-pct">${displayPct}%</span>
           </div>
+          ${barHtml}
         </div>
       `;
-    }).join('');
+    };
 
-    const denseMode = hostState.cpuDenseMode === 'compact-8x8' ? 'compact-8x8' : 'paged-8x4';
-    const gridDensityCls =
-      hostThreads <= 4
-        ? 'is-cpu-cols-2'
-        : hostThreads <= 8
-          ? 'is-cpu-cols-4 is-cpu-rows-2'
-          : hostThreads <= 12
-            ? 'is-cpu-cols-4 is-cpu-rows-3'
-            : hostThreads <= 16
-              ? 'is-cpu-cols-4 is-cpu-rows-4'
-              : hostThreads <= 24
-                ? 'is-cpu-cols-6'
-                : hostThreads <= 32
-                  ? 'is-cpu-cols-8'
-                  : denseMode === 'compact-8x8'
-                    ? 'is-cpu-cols-8 is-cpu-dense8'
-                    : 'is-cpu-cols-8 is-cpu-paged';
+    const renderThreadGridHtml = (rows, inNuma = false) => {
+      const len = rows.length;
+      const colCls = 'is-cols-4';
+      const denseCls = len > 16 || inNuma ? 'is-cpu-dense' : '';
+      const numaCls = inNuma ? 'is-in-numa' : '';
+      return `<div class="host-cpu-subgrid ${colCls} ${denseCls} ${numaCls}">${rows.map(renderThreadTile).join('')}</div>`;
+    };
+
+    const isMultiSocket = socketsList.length > 1;
+    const stageInnerHtml = socketsList
+      .map((sock) => {
+        const sockMeta = getFocusedReadingMeta(sock.consumers, sock.totalPct, sock.rows);
+        const hasMultipleNumasInSocket = sock.numas.length > 1;
+        const inlineNumaHtml = isMultiSocket && !hasMultipleNumasInSocket
+          ? `<span class="host-cpu-head-numa">${esc(sock.numas[0].label)}</span>`
+          : '';
+        const headTitleHtml = isMultiSocket
+          ? `<span class="host-gpu-head-idx">${esc(sock.label)}</span><span class="host-gpu-head-model" title="${esc(sock.model)}">${esc(sock.model)}</span>`
+          : `<span class="host-gpu-head-idx host-cpu-single-model" title="${esc(sock.model)}">${esc(sock.model)}</span>`;
+        const bodyHtmlInner = hasMultipleNumasInSocket
+          ? `<div class="host-cpu-numa-list">${sock.numas
+              .map((node) => {
+                const nMeta = getFocusedReadingMeta(node.consumers, node.totalPct, node.rows);
+                return `
+                  <div class="host-cpu-numa-sub ${nMeta.hasFocus ? '' : 'is-dimmed'}" data-cpu-node="${node.nodeIdx}" data-cpu-socket="${sock.socketIdx}">
+                    <div class="host-cpu-numa-subhead">
+                      <span class="host-cpu-numa-title">${esc(node.label)}</span>
+                      <span class="host-cpu-numa-pct">${esc(nMeta.readingText)}</span>
+                    </div>
+                    ${renderThreadGridHtml(node.rows, true)}
+                  </div>
+                `;
+              })
+              .join('')}</div>`
+          : renderThreadGridHtml(sock.rows, false);
+
+        return `
+          <div class="host-cpu-section ${sockMeta.hasFocus ? '' : 'is-dimmed'}" data-cpu-socket="${sock.socketIdx}">
+            <div class="host-cpu-head">
+              <div class="host-gpu-head-left">
+                <div class="host-gpu-head-icon"><span class="fi">&#xF58E;</span></div>
+                <div class="host-gpu-head-title-row">
+                  ${headTitleHtml}
+                  ${inlineNumaHtml}
+                </div>
+              </div>
+              <div class="host-share-reading-col">
+                <span class="host-share-reading">${esc(sockMeta.readingText)}</span>
+              </div>
+            </div>
+            ${bodyHtmlInner}
+          </div>
+        `;
+      })
+      .join('');
+
+    const stageHtml = `<div class="host-share-stage is-cpu-stage">${stageInnerHtml}</div>`;
+
       bodyHtml = `
         <div class="host-rel-wrap ${isRightLegend ? 'is-legend-right' : ''} ${hlCls}">
-          <div class="host-led-tile-grid ${gridDensityCls}">${tiles}</div>
+          ${stageHtml}
           <div class="host-rel-summary-box">
             ${legendHtml}
           </div>
         </div>
       `;
-    }
   } else if (sel.kind === 'mem') {
-    if (!overview) {
-      icon = '&#xEEA0;';
-      rotate = 0;
-      title = '内存';
-      hwSubtitle = HOST_SYS.memNote || `物理内存 ${HOST_SYS.memoryGb.toFixed(1)} GB`;
-      reading = `${HOST_SYS.usedMemoryGb.toFixed(1)} / ${HOST_SYS.memoryGb.toFixed(1)} GB`;
-      jumpTab = 'policy';
-      jumpSub = 'scheduler';
-      jumpLabel = '配置 NUMA 与电源';
-      const kvItems = [
-        renderTitleFirstKvItemHtml({ title: '使用中', stateText: `${HOST_SYS.usedMemoryGb.toFixed(1)} GB` }),
-        renderTitleFirstKvItemHtml({ title: '可用', stateText: `${Math.max(0, HOST_SYS.memoryGb - HOST_SYS.usedMemoryGb).toFixed(1)} GB` }),
-        renderTitleFirstKvItemHtml({ title: '物理总容量', stateText: `${HOST_SYS.memoryGb.toFixed(1)} GB` }),
-        renderTitleFirstKvItemHtml({ title: 'NUMA 跨越', stateText: hostState.saved.numaSpanning ? '开启' : '关闭' }),
-        renderTitleFirstKvItemHtml({ title: '电源方案', stateText: (hostState.powerPlans?.length ? hostState.powerPlans : POWER_PLANS).find((p) => p.id === hostState.saved.powerPlanId)?.name || '平衡' })
-      ];
-      bodyHtml = `
-        ${createUsageChartHtml('内存使用趋势', true, `${memPct}%`, HOST_SYS.memHistory, false, 136)}
-        <div class="dt-kv-grid is-title-first is-2col">${kvItems.join('')}</div>
-      `;
-    } else {
-      const mem = buildHostMemoryBreakdown();
-      const rawFocusKey = hostState.hoveredMemKey || hostState.selectedMemKey;
-      const focusKey = rawFocusKey && mem.orderedItems.some((it) => it.key === rawFocusKey) ? rawFocusKey : null;
-      const hlCls = `is-hl-${hostState.highlightStyle || 'elevated-card'}`;
+    const mem = buildHostMemoryBreakdown();
+    const validMemKeys = new Set(mem.orderedItems.map((it) => it.key));
+    const hoveredMem = hostState.hoveredMemKey && validMemKeys.has(hostState.hoveredMemKey) ? hostState.hoveredMemKey : null;
+    const focusMemSet = buildActiveFocusSet(hostState.selectedMemKeys, hoveredMem, validMemKeys);
+    const hlCls = `is-hl-${hostState.highlightStyle || 'elevated-card'}`;
 
-      bodyHtml = renderHostMemoryOverview(mem, focusKey, hlCls);
-    }
-  } else if (sel.kind === 'nic') {
-    const nic = hostState.nics[sel.idx] || hostState.nics[0];
-    if (!nic) {
-      icon = '&#xE774;';
-      title = '物理网卡';
-      hwSubtitle = '未检测到物理网卡';
-      reading = '---';
-      bodyHtml = `<div style="padding:18px 0;color:var(--text-tertiary);font-size:12.5px;">宿主机未上报可用物理网络适配器</div>`;
-    } else {
-      const mediaIcons = {
-        wired: '&#xE839;',
-        wifi: '&#xE701;',
-        cellular: '&#xEC3B;',
-        tunnel: '&#xE705;'
-      };
-      icon = mediaIcons[nic.media] || '&#xE774;';
-      rotate = 0;
-      title = nic.name;
-      hwSubtitle = nic.description;
-      reading = nic.linkUp ? nic.speed : '未连接';
-      jumpTab = 'switches';
-      jumpSub = 'list';
-      jumpLabel = '管理虚拟交换机';
-      const kvItems = [
-        renderTitleFirstKvItemHtml({ title: '链路状态', stateText: nic.linkUp ? `已连接 (${nic.speed})` : '未连接', caution: !nic.linkUp }),
-        renderTitleFirstKvItemHtml({ title: '介质与桥接能力', stateText: nic.mediaNote || (nic.canBridge ? '支持桥接' : '仅支持 NAT') }),
-        renderTitleFirstKvItemHtml({ title: '当前用途 / 绑定交换机', stateText: nic.boundSwitch }),
-        renderTitleFirstKvItemHtml({ title: 'IPv4 地址', stateText: nic.ipv4, copyVal: nic.ipv4 !== '---' ? nic.ipv4 : '' }),
-        renderTitleFirstKvItemHtml({ title: 'MAC 地址', stateText: nic.mac, copyVal: !nic.mac.startsWith('---') ? nic.mac : '' }),
-        renderTitleFirstKvItemHtml({ title: '适配器名称', stateText: nic.description, copyVal: nic.description })
-      ];
-      bodyHtml = `
-        ${renderTmScaleBar('物理网卡吞吐量', nic.linkUp ? nic.speed : '无链路')}
-        <div class="transfer-charts-grid">
-          ${createUsageChartHtml('发送', nic.linkUp, nic.sendRate, nic.sendPts, false, 136)}
-          ${createUsageChartHtml('接收', nic.linkUp, nic.recvRate, nic.recvPts, false, 136)}
-        </div>
-        <div class="dt-kv-grid is-title-first is-2col" style="margin-top:8px;">${kvItems.join('')}</div>
-      `;
-    }
-  } else if (sel.kind === 'switch') {
-    const sw = hostState.switches[sel.idx] || hostState.switches[0];
-    if (!sw) {
-      icon = '&#xE774;';
-      title = '虚拟交换机';
-      hwSubtitle = '未检测到虚拟交换机';
-      reading = '---';
-      bodyHtml = `<div style="padding:18px 0;color:var(--text-tertiary);font-size:12.5px;">当前宿主机未配置 Hyper-V 虚拟交换机</div>`;
-    } else {
-      const modeLabel = getSwitchModeLabel(sw);
-      icon = '&#xE774;';
-      rotate = 0;
-      title = sw.name;
-      hwSubtitle = sw.upstream;
-      reading = modeLabel;
-      jumpTab = 'switches';
-      jumpSub = 'list';
-      jumpLabel = '管理虚拟交换机';
-      const kvItems = [
-        renderTitleFirstKvItemHtml({ title: '连接模式', stateText: modeLabel }),
-        renderTitleFirstKvItemHtml({ title: '宿主机接入', stateText: sw.allowManagementOs ? '已接入' : '未接入' }),
-        renderTitleFirstKvItemHtml({ title: '宿主端口 IPv4', stateText: sw.ipv4, copyVal: sw.ipv4 !== '---' ? sw.ipv4 : '' }),
-        renderTitleFirstKvItemHtml({ title: '已接入虚拟机', stateText: sw.endpoints.length ? sw.endpoints.join(', ') : '无' }),
-        renderTitleFirstKvItemHtml({ title: '动态 MAC 池', stateText: `${hostState.saved.macMin} → ${hostState.saved.macMax}`, wide: true })
-      ];
-      bodyHtml = `
-        ${renderTmScaleBar('交换机吞吐量', modeLabel)}
-        <div class="transfer-charts-grid">
-          ${createUsageChartHtml('发送', true, sw.sendRate, sw.sendPts, false, 136)}
-          ${createUsageChartHtml('接收', true, sw.recvRate, sw.recvPts, false, 136)}
-        </div>
-        <div class="dt-kv-grid is-title-first is-2col" style="margin-top:8px;">${kvItems.join('')}</div>
-      `;
-    }
+    bodyHtml = renderHostMemoryOverview(mem, focusMemSet, hoveredMem, hlCls);
   } else if (sel.kind === 'gpu') {
-    if (overview) {
-      const gpuData = buildHostGpuBreakdown();
-      const rawFocusKey = hostState.hoveredGpuKey || hostState.selectedGpuKey;
-      const focusKey = rawFocusKey && gpuData.orderedItems.some((it) => it.key === rawFocusKey) ? rawFocusKey : null;
-      bodyHtml = renderHostGpuOverview(gpuData, focusKey);
-    } else {
-      const g = hostState.gpus[sel.idx] || hostState.gpus[0];
-      if (!g) {
-        icon = '&#xF211;';
-        title = 'GPU';
-        hwSubtitle = '未检测到物理 GPU';
-        reading = '---';
-        bodyHtml = `<div style="padding:18px 0;color:var(--text-tertiary);font-size:12.5px;">宿主机未上报可用图形适配器</div>`;
-      } else {
-        icon = '&#xF211;';
-        rotate = 0;
-        title = `GPU ${sel.idx}`;
-        hwSubtitle = g.name;
-        reading = `${g.pct}%`;
-        jumpTab = 'policy';
-        jumpSub = 'compat';
-        jumpLabel = '查看兼容策略';
-        const kvItems = [
-          renderTitleFirstKvItemHtml({ title: '芯片厂商', stateText: g.manu, copyVal: g.manu }),
-          renderTitleFirstKvItemHtml({ title: '板卡厂商', stateText: g.vendor, copyVal: g.vendor }),
-          renderTitleFirstKvItemHtml({ title: '专用显存', stateText: g.vram, copyVal: g.vram }),
-          renderTitleFirstKvItemHtml({ title: '驱动版本', stateText: g.driver, copyVal: g.driver }),
-          renderTitleFirstKvItemHtml({ title: 'GPU-PV 分区', stateText: g.partitionable ? `支持 (已分配 ${g.assignedVms.length} 台 VM)` : '不支持' }),
-          renderTitleFirstKvItemHtml({ title: '分区策略', stateText: hostState.saved.pciePolicyUnlocked ? '已解锁' : '默认策略' }),
-          renderTitleFirstKvItemHtml({ title: '设备实例路径', stateText: g.instanceId, copyVal: g.instanceId, wide: true })
-        ];
-        bodyHtml = `
-          ${renderTmScaleBar('GPU 引擎利用率', '100%')}
-          <div class="gpu-charts-grid">
-            ${createUsageChartHtml('3D', true, `${g.pct}%`, g.pts3d, true, 82)}
-            ${createUsageChartHtml('数据复制', true, `${g.ptsCopy.at(-1)}%`, g.ptsCopy, true, 82)}
-            ${createUsageChartHtml('视频编码', true, `${g.ptsEnc.at(-1)}%`, g.ptsEnc, true, 82)}
-            ${createUsageChartHtml('视频解码', true, `${g.ptsDec.at(-1)}%`, g.ptsDec, true, 82)}
-          </div>
-          <div class="dt-kv-grid is-title-first is-2col" style="margin-top:8px;">${kvItems.join('')}</div>
-        `;
-      }
-    }
-  } else if (overview && sel.kind === 'storage') {
+    const gpuData = buildHostGpuBreakdown();
+    const validGpuKeys = new Set(gpuData.orderedItems.map((it) => it.key));
+    const hoveredGpu = hostState.hoveredGpuKey && validGpuKeys.has(hostState.hoveredGpuKey) ? hostState.hoveredGpuKey : null;
+    const focusGpuSet = buildActiveFocusSet(hostState.selectedGpuKeys, hoveredGpu, validGpuKeys);
+    bodyHtml = renderHostGpuOverview(gpuData, focusGpuSet, hoveredGpu);
+  } else if (sel.kind === 'storage') {
     const storageData = buildHostStorageBreakdown();
-    const rawFocusKey = hostState.hoveredStorageKey || hostState.selectedStorageKey;
-    const focusKey = rawFocusKey && storageData.orderedItems.some((it) => it.key === rawFocusKey) ? rawFocusKey : null;
-    bodyHtml = renderHostStorageOverview(storageData, focusKey);
-  } else if (overview && sel.kind === 'net') {
+    const validStorageKeys = new Set(storageData.orderedItems.map((it) => it.key));
+    const hoveredStorage = hostState.hoveredStorageKey && validStorageKeys.has(hostState.hoveredStorageKey) ? hostState.hoveredStorageKey : null;
+    const focusStorageSet = buildActiveFocusSet(hostState.selectedStorageKeys, hoveredStorage, validStorageKeys);
+    bodyHtml = renderHostStorageOverview(storageData, focusStorageSet, hoveredStorage);
+  } else if (sel.kind === 'net') {
     bodyHtml = renderHostNetworkOverview();
-  } else if (sel.kind === 'disk') {
-    const d = hostState.disks[sel.idx] || hostState.disks[0];
-    if (!d) {
-      icon = '&#xEDA2;';
-      title = '物理磁盘';
-      hwSubtitle = '未检测到物理磁盘';
-      reading = '---';
-      bodyHtml = `<div style="padding:18px 0;color:var(--text-tertiary);font-size:12.5px;">宿主机未上报物理磁盘设备</div>`;
-    } else {
-      icon = '&#xEDA2;';
-      rotate = 0;
-      title = `磁盘 ${d.number}`;
-      hwSubtitle = d.name;
-      reading = d.offline ? '已脱机' : d.sizeText;
-      jumpTab = 'policy';
-      jumpSub = 'storage';
-      jumpLabel = '管理存储策略';
-      const kvItems = [
-        renderTitleFirstKvItemHtml({ title: '磁盘状态', stateText: d.status, caution: d.offline }),
-        renderTitleFirstKvItemHtml({ title: '容量', stateText: d.sizeText }),
-        renderTitleFirstKvItemHtml({ title: '直通资格', stateText: d.canPassthrough ? '支持直通' : '系统盘排除' }),
-        renderTitleFirstKvItemHtml({ title: '只读保护', stateText: d.readOnly ? '只读' : '读写' }),
-        renderTitleFirstKvItemHtml({ title: '自动挂载盘符', stateText: hostState.saved.volumeAutoMount ? '开启' : '关闭' }),
-        renderTitleFirstKvItemHtml({ title: '原生 NVMe 栈', stateText: hostState.saved.nativeNvme ? '已开启' : '关闭' }),
-        renderTitleFirstKvItemHtml({ title: '序列号', stateText: d.serial, copyVal: d.serial }),
-        renderTitleFirstKvItemHtml({ title: '设备路径', stateText: d.path, copyVal: d.path })
-      ];
-      bodyHtml = `
-        ${renderTmScaleBar('活动时间 / 传输速率', d.sizeText)}
-        <div class="transfer-charts-grid">
-          ${createUsageChartHtml('读取', !d.offline, d.readRate, d.readPts, false, 136)}
-          ${createUsageChartHtml('写入', !d.offline, d.writeRate, d.writePts, false, 136)}
-        </div>
-        <div class="dt-kv-grid is-title-first is-2col" style="margin-top:8px;">${kvItems.join('')}</div>
-      `;
-    }
   }
 
-  const identitySingleLine = !hwSubtitle;
-  if (overview) {
-    const activeOverviewKey = ['env', 'cpu', 'mem', 'gpu', 'storage', 'net'].includes(sel.kind) ? sel.kind : 'env';
-    const isTopo = activeOverviewKey === 'net';
-    return `
-      <div class="vm-settings-area${isTopo ? ' is-host-topo-mode' : ''}">
-        <div class="settings-subnav">${[['env', '环境'], ['cpu', 'CPU'], ['mem', '内存'], ['gpu', 'GPU'], ['storage', '存储'], ['net', '网络']].map(([key, label]) =>
-          `<button type="button" class="subnav-btn ${activeOverviewKey === key ? 'selected' : ''}" aria-pressed="${activeOverviewKey === key}" data-overview-resource="${key}"><span>${label}</span></button>`
-        ).join('')}</div>
-        <div class="vm-settings-right">
-          <div class="settings-host-scroll">${bodyHtml}</div>
-        </div>
-      </div>`;
+  const activeOverviewKey = ['env', 'cpu', 'mem', 'gpu', 'storage', 'net'].includes(sel.kind) ? sel.kind : 'env';
+  const isTopo = activeOverviewKey === 'net';
+  return `
+    <div class="vm-settings-area${isTopo ? ' is-host-topo-mode' : ''}">
+      <div class="settings-subnav">${[['env', '环境'], ['cpu', '处理器'], ['mem', '内存'], ['gpu', 'GPU'], ['storage', '存储'], ['net', '网络']].map(([key, label]) =>
+        `<button type="button" class="subnav-btn ${activeOverviewKey === key ? 'selected' : ''}" aria-pressed="${activeOverviewKey === key}" data-overview-resource="${key}"><span>${label}</span></button>`
+      ).join('')}</div>
+      <div class="vm-settings-right">
+        <div class="settings-host-scroll">${bodyHtml}</div>
+      </div>
+    </div>`;
+}
+
+// ============================================================================
+// Tab 2: 宿主网络（虚拟交换机主从管理 + 网络策略）
+// ============================================================================
+const SWITCH_SCENARIO_CANDIDATES = ['standard', 'minimal', 'dense', 'empty'];
+
+function isDefaultVirtualSwitch(sw) {
+  if (!sw) return false;
+  const id = String(sw.id || '').replace(/[{}]/g, '').toLowerCase();
+  return id === 'sw-default' || id === 'c08cb7b8-9b3c-408e-8e30-5e16a3aeb444' || String(sw.name || '').toLowerCase() === 'default switch';
+}
+
+function getSwitchProvider(sw) {
+  if (!sw) return 'WMI';
+  if (sw.provider === 'HCN' || sw.provider === 'WMI') return sw.provider;
+  if (sw.natEngine === 'HcnManaged' || isDefaultVirtualSwitch(sw)) return 'HCN';
+  return 'WMI';
+}
+
+function isHcnSwitch(sw) {
+  return getSwitchProvider(sw) === 'HCN';
+}
+
+function getSwitchHcnTypeLabel(sw) {
+  if (!sw) return '';
+  if (sw.hcnType) return String(sw.hcnType);
+  if (isDefaultVirtualSwitch(sw)) return 'ICS';
+  if (sw.mode === 'Bridge') return 'Transparent';
+  if (sw.mode === 'NAT') return 'NAT';
+  if (sw.switchKind === 'Private') return 'Private';
+  return 'Internal';
+}
+
+function getSwitchEngineBadge(sw) {
+  if (!sw) return '';
+  if (isHcnSwitch(sw)) return getSwitchHcnTypeLabel(sw);
+  if (sw.natEngine === 'WinNat') return 'WinNAT';
+  if (sw.natEngine === 'IcsShared') return 'ICS';
+  return '';
+}
+
+function getSwitchReadOnlyReason(sw) {
+  if (!sw) return '';
+  if (hostState.isLive) return '当前处于远程只读连接模式，无法在此修改宿主机虚拟交换机配置。';
+  if (isHcnSwitch(sw)) return '该交换机由 Windows HCN 网络服务管理，仅支持查看配置与已接入虚拟机，不支持在此编辑或删除。';
+  return '';
+}
+
+function getOccupiedUpstreamSet(excludeSwitchId = null) {
+  const occupied = new Set();
+  (hostState.switches || []).forEach((s) => {
+    if (!s || (excludeSwitchId && s.id === excludeSwitchId)) return;
+    if (s.mode === 'Bridge' || (s.mode === 'NAT' && s.natEngine === 'IcsShared')) {
+      const up = String(s.upstream || '').trim();
+      if (up) occupied.add(up);
+    }
+  });
+  return occupied;
+}
+
+function getAvailableUpstreamNics(mode, excludeSwitchId = null) {
+  if (mode !== 'Bridge' && mode !== 'NAT') return [];
+  const occupied = getOccupiedUpstreamSet(excludeSwitchId);
+  return (hostState.nics || []).filter((nic) => {
+    if (!nic || nic.media === 'tunnel') return false;
+    if (mode === 'Bridge' && !nic.canBridge) return false;
+    const desc = String(nic.description || '').trim();
+    const name = String(nic.name || '').trim();
+    return !occupied.has(desc) && !occupied.has(name);
+  });
+}
+
+function getSwitchDraftFor(sw) {
+  if (!sw) return null;
+  if (!hostState.switchEditDrafts[sw.id]) {
+    hostState.switchEditDrafts[sw.id] = {
+      mode: sw.mode || 'Isolated',
+      upstream: sw.mode === 'Bridge' || sw.mode === 'NAT' ? String(sw.upstream || '') : '',
+      allowManagementOs: Boolean(sw.allowManagementOs)
+    };
   }
-  const isCpu = sel.kind === 'cpu';
-  const canvasHeadHtml = `
-            <div class="tc-canvas-head">
-              <div class="tc-canvas-identity ${identitySingleLine ? 'is-single-line' : ''}">
-                <div class="tc-head-icon-box">
-                  <span class="fi" style="${rotate ? `transform:rotate(${rotate}deg);` : ''}">${icon}</span>
-                </div>
-                <div class="tc-canvas-title-wrap">
-                  <div class="tc-canvas-title-row">
-                    <span class="tc-canvas-title${isCpu ? ' is-model-title' : ''}"${isCpu ? ` title="${esc(title)}"` : ''}>${isCpu ? title.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map(esc).join('<br>') : esc(title)}</span>
-                  </div>
-                  ${hwSubtitle ? `<div class="tc-canvas-sub">${esc(hwSubtitle)}</div>` : ''}
-                </div>
-              </div>
-              <div class="tc-canvas-head-right">
-                <div class="tc-canvas-reading">${esc(reading)}</div>
-              </div>
-            </div>
-    `;
+  return hostState.switchEditDrafts[sw.id];
+}
+
+function isSwitchDraftDirty(sw) {
+  if (!sw) return false;
+  const draft = hostState.switchEditDrafts[sw.id];
+  if (!draft) return false;
+  if (draft.mode !== (sw.mode || 'Isolated')) return true;
+  if (Boolean(draft.allowManagementOs) !== Boolean(sw.allowManagementOs)) return true;
+  if ((draft.mode === 'Bridge' || draft.mode === 'NAT') && String(draft.upstream || '') !== String(sw.upstream || '')) return true;
+  return false;
+}
+
+function validateSwitchConfig(draft, { isCreate = false, targetId = null } = {}) {
+  const mode = draft.mode || 'Isolated';
+  if (isCreate) {
+    const trimmed = String(draft.name || '').trim();
+    if (!trimmed) return { valid: false, error: '请输入交换机名称。' };
+    if ((hostState.switches || []).some((s) => String(s.name || '').trim().toLowerCase() === trimmed.toLowerCase())) {
+      return { valid: false, error: `已存在同名交换机「${trimmed}」。` };
+    }
+  }
+  if (mode === 'NAT') {
+    const existingIcs = (hostState.switches || []).find(
+      (s) => s.id !== targetId && !isHcnSwitch(s) && s.mode === 'NAT' && s.natEngine !== 'WinNat'
+    );
+    if (existingIcs) {
+      return { valid: false, error: `同一时间仅允许存在一个自定义 ICS NAT 交换机（当前已被「${existingIcs.name}」占用）。` };
+    }
+  }
+  if (mode === 'Bridge' || mode === 'NAT') {
+    const avail = getAvailableUpstreamNics(mode, targetId);
+    if (avail.length === 0) {
+      return {
+        valid: false,
+        error: mode === 'Bridge' ? '当前没有空闲的可桥接物理网卡，可切换为仅内网或先释放已有桥接交换机。' : '当前没有可用的上游物理网卡。'
+      };
+    }
+    const up = String(draft.upstream || '').trim();
+    const matched = avail.some((n) => n.description === up || n.name === up);
+    if (!up || !matched) {
+      return { valid: false, error: '请先选择一个未被占用的上游物理网卡。' };
+    }
+  }
+  return { valid: true, error: '' };
+}
+
+function resetSwitchCreateDraft(preferredMode = 'Bridge') {
+  const availBridge = getAvailableUpstreamNics('Bridge', null);
+  const availNat = getAvailableUpstreamNics('NAT', null);
+  let mode = preferredMode;
+  if (mode === 'Bridge' && availBridge.length === 0) mode = 'Isolated';
+  const list = mode === 'Bridge' ? availBridge : mode === 'NAT' ? availNat : [];
+  hostState.switchCreateDraft = {
+    name: '',
+    mode,
+    upstream: list[0]?.description || '',
+    allowManagementOs: mode === 'Bridge'
+  };
+}
+
+function applySwitchScenarioPreset(scenario) {
+  if (!SWITCH_SCENARIO_CANDIDATES.includes(scenario)) return;
+  hostState.switchScenario = scenario;
+  hostState.switchViewMode = 'detail';
+  hostState.switchDeleteConfirmId = null;
+  hostState.switchEditDrafts = {};
+  hostState.switchSearch = '';
+  hostState.mockVmAdapters = null;
+  hostState.topoInspector = null;
+
+  const base = structuredClone(INITIAL_SWITCHES);
+  if (scenario === 'minimal') {
+    hostState.switches = base.filter((s) => s.id === 'sw-default');
+  } else if (scenario === 'empty') {
+    hostState.switches = [];
+  } else if (scenario === 'dense') {
+    const extra = [
+      {
+        id: 'sw-hcn-docker-nat',
+        name: 'nat',
+        provider: 'HCN',
+        hcnType: 'NAT',
+        hcnFeatures: 'WinNAT 容器网络',
+        switchKind: 'Internal',
+        mode: 'NAT',
+        natEngine: 'HcnManaged',
+        subnetPrefix: '172.28.0.0/20',
+        allowManagementOs: true,
+        upstream: '宿主 HCN NAT 路由出口',
+        hostIpv4: '172.28.0.1',
+        sendRate: '1.8 Mbps',
+        recvRate: '4.6 Mbps',
+        sendPts: [10, 14, 12, 18, 15, 16, 14],
+        recvPts: [18, 24, 20, 28, 24, 26, 22],
+        endpoints: ['docker-desktop'],
+        expanded: false
+      },
+      {
+        id: 'sw-vlan-dmz',
+        name: 'DMZ Isolated Net',
+        provider: 'WMI',
+        switchKind: 'Private',
+        mode: 'Isolated',
+        natEngine: 'None',
+        subnetPrefix: '10.40.0.0/24',
+        allowManagementOs: false,
+        upstream: '仅虚拟机之间二层互通',
+        hostIpv4: '',
+        sendRate: '1.2 Mbps',
+        recvRate: '1.5 Mbps',
+        sendPts: [8, 12, 10, 14, 11, 13, 12],
+        recvPts: [10, 14, 12, 16, 13, 15, 14],
+        endpoints: ['edge-gateway', 'waf-proxy'],
+        expanded: false
+      },
+      {
+        id: 'sw-k8s-pod',
+        name: 'K8s Cluster Internal',
+        provider: 'WMI',
+        switchKind: 'Internal',
+        mode: 'Isolated',
+        natEngine: 'None',
+        subnetPrefix: '10.96.0.0/16',
+        allowManagementOs: true,
+        upstream: '宿主与虚拟机二层互通',
+        hostIpv4: '10.96.0.1',
+        sendRate: '6.4 Mbps',
+        recvRate: '5.8 Mbps',
+        sendPts: [22, 26, 24, 30, 28, 25, 27],
+        recvPts: [20, 24, 22, 28, 26, 23, 25],
+        endpoints: ['k8s-ctrl-01', 'k8s-work-01', 'k8s-work-02'],
+        expanded: false
+      },
+      {
+        id: 'sw-storage-iscsi',
+        name: 'Storage iSCSI Fabric',
+        provider: 'WMI',
+        switchKind: 'Private',
+        mode: 'Isolated',
+        natEngine: 'None',
+        subnetPrefix: '10.80.10.0/24',
+        allowManagementOs: false,
+        upstream: '仅虚拟机之间二层互通',
+        hostIpv4: '',
+        sendRate: '42.0 Mbps',
+        recvRate: '38.4 Mbps',
+        sendPts: [40, 48, 44, 52, 46, 50, 48],
+        recvPts: [36, 44, 40, 48, 42, 46, 44],
+        endpoints: ['truenas-core', 'sql-node-01'],
+        expanded: false
+      },
+      {
+        id: 'sw-ci-sandbox',
+        name: 'CI Build Sandbox',
+        provider: 'WMI',
+        switchKind: 'Internal',
+        mode: 'Isolated',
+        natEngine: 'None',
+        subnetPrefix: '10.60.0.0/24',
+        allowManagementOs: true,
+        upstream: '宿主与虚拟机二层互通',
+        hostIpv4: '10.60.0.1',
+        sendRate: '820 Kbps',
+        recvRate: '2.4 Mbps',
+        sendPts: [5, 7, 6, 9, 8, 7, 6],
+        recvPts: [12, 16, 14, 18, 15, 17, 15],
+        endpoints: ['ubuntu-build-runner-01'],
+        expanded: false
+      },
+      {
+        id: 'sw-mirror-lab',
+        name: 'Packet Mirror Lab',
+        provider: 'WMI',
+        switchKind: 'Private',
+        mode: 'Isolated',
+        natEngine: 'None',
+        subnetPrefix: null,
+        allowManagementOs: false,
+        upstream: '仅虚拟机之间二层互通',
+        hostIpv4: '',
+        sendRate: '0 Kbps',
+        recvRate: '0 Kbps',
+        sendPts: [0, 0, 0, 0, 0, 0, 0],
+        recvPts: [0, 0, 0, 0, 0, 0, 0],
+        endpoints: [],
+        expanded: false
+      }
+    ];
+    hostState.switches = [...base, ...extra];
+  } else {
+    hostState.switches = base;
+  }
+
+  hostState.selectedSwitchId = hostState.switches[0]?.id || null;
+  if (hostState.switches[0]) hostState.switches[0].expanded = true;
+}
+
+function getSwitchModeToneClass(sw) {
+  if (!sw) return 'is-iso';
+  if (sw.mode === 'Bridge') return 'is-bridge';
+  if (sw.mode === 'NAT') return 'is-nat';
+  return 'is-iso';
+}
+
+function getSwitchSubtitleLine(sw) {
+  if (!sw) return '';
+  if (sw.mode === 'Bridge') return sw.upstream || '外部物理网卡';
+  if (sw.mode === 'NAT') return sw.subnetPrefix || sw.upstream || 'NAT 网络';
+  return sw.allowManagementOs ? '宿主与虚拟机互通' : '仅虚拟机之间隔离互通';
+}
+
+const MOCK_SWITCH_ENDPOINT_DETAILS = {
+  'sw-ext': [
+    { vm: 'ubuntu-dev', nic: '网络适配器', running: false, ip: '---', mac: '00:15:5D:01:2A:01', vlan: '' },
+    { vm: 'win11-arm64', nic: '网络适配器', running: true, ip: '192.168.1.115', mac: '00:15:5D:01:2A:11', vlan: '' }
+  ],
+  'sw-ext-vm': [
+    { vm: 'win11-arm64', nic: '万兆网口', running: true, ip: '10.10.2.21', mac: '00:15:5D:01:2A:12', vlan: '' }
+  ],
+  'sw-default': [
+    { vm: 'ubuntu-dev', nic: '旧版网口', running: false, ip: '---', mac: '00:15:5D:01:2A:02', vlan: '' },
+    { vm: 'win11-arm64', nic: '默认网口', running: true, ip: '172.30.240.12', mac: '00:15:5D:01:2A:13', vlan: '' }
+  ],
+  'sw-winnat': [
+    { vm: 'test', nic: 'WinNat 网口', running: true, ip: '192.168.50.11', mac: '00:15:5D:01:2A:21', vlan: '' }
+  ],
+  'sw-ics': [
+    { vm: 'test', nic: 'NAT 共享口', running: true, ip: '192.168.137.11', mac: '00:15:5D:01:2A:22', vlan: '' }
+  ],
+  'sw-internal': [
+    { vm: 'test', nic: '宿主内网口', running: true, ip: '10.20.0.11', mac: '00:15:5D:01:2A:23', vlan: '' }
+  ],
+  'sw-iso': [
+    { vm: 'win11-arm64', nic: '隔离专网', running: true, ip: '10.10.0.12', mac: '00:15:5D:01:2A:14', vlan: 'VLAN 10' },
+    { vm: 'test', nic: '隔离专网', running: true, ip: '10.10.0.11', mac: '00:15:5D:01:2A:24', vlan: 'VLAN 10' }
+  ]
+};
+
+function getNicMediaGlyph(media) {
+  if (media === 'wifi') return '&#xE701;';
+  if (media === 'cellular') return '&#xEC3B;';
+  if (media === 'tunnel') return '&#xE704;';
+  return '&#xE839;';
+}
+
+function getSwitchEndpointDetails(sw) {
+  if (!sw) return [];
+  if (Array.isArray(sw.endpointDetails) && sw.endpointDetails.length > 0) return sw.endpointDetails;
+  if (!hostState.isLive && MOCK_SWITCH_ENDPOINT_DETAILS[sw.id]) {
+    return MOCK_SWITCH_ENDPOINT_DETAILS[sw.id];
+  }
+  const eps = Array.isArray(sw.endpoints) ? sw.endpoints : [];
+  return eps.map((name, idx) => ({
+    vm: String(name),
+    nic: '网络适配器',
+    running: true,
+    ip: sw.subnetPrefix ? sw.subnetPrefix.replace(/0\/\d+$/, String(11 + idx)) : '---',
+    mac: `00:15:5D:01:30:${(0x10 + idx).toString(16).toUpperCase().padStart(2, '0')}`,
+    vlan: ''
+  }));
+}
+
+function renderUpstreamComboHtml({ comboKey, selectedDesc, availNics, actionAttr, disabled = false }) {
+  const list = Array.isArray(availNics) ? availNics : [];
+  const selected = list.find((n) => n.description === selectedDesc || n.name === selectedDesc) || list[0] || null;
+  const isOpen = !disabled && hostState.switchComboOpen === comboKey;
+  const isEmpty = list.length === 0;
+  const triggerMainText = selected ? selected.name : '暂无空闲可用网卡';
+  const triggerSubText = selected ? selected.description : '';
+
+  const itemsHtml = list
+    .map((n) => {
+      const isSel = selected && n.description === selected.description;
+      const metaTags = [];
+      if (n.speed) metaTags.push(`<span class="host-sw-combo-tag">${esc(n.speed)}</span>`);
+      if (n.media === 'cellular') metaTags.push('<span class="host-sw-combo-tag is-warn">按流量计费</span>');
+      return `
+        <button type="button" class="winui-combo-item host-sw-combo-item ${isSel ? 'is-selected' : ''}" ${actionAttr}="${esc(n.description)}" role="option" aria-selected="${isSel}">
+          <span class="fi host-sw-combo-item-icon">${getNicMediaGlyph(n.media)}</span>
+          <span class="host-sw-combo-item-body">
+            <span class="host-sw-combo-item-top">
+              <span class="host-sw-combo-item-name">${esc(n.name)}</span>
+              <span class="host-sw-combo-item-tags">${metaTags.join('')}</span>
+            </span>
+            <span class="host-sw-combo-item-desc">${esc(n.description)}</span>
+          </span>
+        </button>
+      `;
+    })
+    .join('');
 
   return `
-    <div class="vm-overview-scroll">
-      <div class="vm-overview-alt-host mode-fill">
-        <div class="tc-shell tm-wide">
-          <div class="tc-left-rail">${railHtml}</div>
-          <div class="tc-right-card">
-            ${canvasHeadHtml}
-            <div class="tc-canvas-body">${bodyHtml}</div>
+    <div class="winui-combo host-sw-combo ${isOpen ? 'is-open' : ''}" data-sw-combo="${esc(comboKey)}">
+      <button type="button" class="winui-combo-trigger host-sw-combo-trigger" data-sw-combo-trigger="${esc(comboKey)}" aria-haspopup="listbox" aria-expanded="${isOpen}" ${disabled || isEmpty ? 'disabled' : ''} title="${esc(selected ? `${selected.name} (${selected.description})` : '暂无空闲可用网卡')}">
+        <span class="host-sw-combo-val">
+          ${selected ? `<span class="fi host-sw-combo-val-icon">${getNicMediaGlyph(selected.media)}</span>` : ''}
+          <span class="host-sw-combo-val-name">${esc(triggerMainText)}</span>
+          ${triggerSubText ? `<span class="host-sw-combo-val-desc">${esc(triggerSubText)}</span>` : ''}
+        </span>
+        <span class="fi winui-combo-chevron">&#xE70D;</span>
+      </button>
+      <div class="winui-combo-flyout host-sw-combo-flyout" role="listbox" ${isOpen ? '' : 'hidden'}>
+        ${itemsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderSwitchCreateFormHtml(compact = false) {
+  const draft = hostState.switchCreateDraft;
+  const availNics = getAvailableUpstreamNics(draft.mode, null);
+  if ((draft.mode === 'Bridge' || draft.mode === 'NAT') && !availNics.some((n) => n.description === draft.upstream)) {
+    draft.upstream = availNics[0]?.description || '';
+  }
+  const validation = validateSwitchConfig(draft, { isCreate: true });
+  const needUpstream = draft.mode === 'Bridge' || draft.mode === 'NAT';
+  const createComboOpen = hostState.switchComboOpen === 'create';
+  const modeNote =
+    draft.mode === 'Bridge'
+      ? '直接桥接到宿主机物理网卡，虚拟机与物理局域网处于同一二层广播域。'
+      : draft.mode === 'NAT'
+        ? '通过宿主机共享网络出口访问外网，同一时间最多配置一个自定义 ICS NAT 交换机。'
+        : draft.allowManagementOs
+          ? '内部网络模式，宿主机与接入的虚拟机可相互通信，但默认不直接连外网。'
+          : '专用隔离模式，仅允许接入同一交换机的虚拟机之间二层通信，完全隔离宿主机。';
+
+  return `
+    <div class="host-sw-form-shell ${compact ? 'is-inline-card' : ''}">
+      <div class="host-sw-detail-head">
+        <div class="host-sw-head-left">
+          <div class="host-sw-head-icon is-create"><span class="fi">&#xE710;</span></div>
+          <div class="host-sw-head-meta">
+            <div class="host-sw-head-title-row">
+              <span class="host-sw-head-title">新建虚拟交换机</span>
+              <span class="host-sw-pill is-engine">WMI</span>
+            </div>
+            <div class="host-sw-head-sub">${esc(modeNote)}</div>
           </div>
+        </div>
+        <div class="host-sw-head-actions">
+          <button type="button" class="winui-btn" data-sw-create-cancel="1">取消</button>
+          <button type="button" class="winui-btn primary" id="hostSwCreateSubmitBtn" data-sw-create-submit="1" ${validation.valid ? '' : 'disabled'}>创建</button>
+        </div>
+      </div>
+
+      <div class="proc-group-stack">
+        <div class="isa-card uniform-1row">
+          <div class="isa-card-row">
+            ${labelHtml('交换机名称', '在宿主机上唯一标识该虚拟交换机的显示名称。')}
+            <input type="text" class="winui-textbox host-sw-name-input" id="hostSwCreateNameInput" placeholder="例如：Lab Bridge 或 Dev Internal" value="${esc(draft.name)}" />
+          </div>
+        </div>
+
+        <div class="isa-card uniform-1row">
+          <div class="isa-card-row">
+            ${labelHtml('连接模式', '桥接直连物理网络，NAT 共享宿主上网，仅内网用于内部互通或完全隔离。')}
+            <div class="isa-pill-track cols-3" style="width:288px;flex-shrink:0;">
+              <button type="button" class="isa-pill-btn ${draft.mode === 'Bridge' ? 'active' : ''}" data-sw-create-mode="Bridge">桥接</button>
+              <button type="button" class="isa-pill-btn ${draft.mode === 'NAT' ? 'active' : ''}" data-sw-create-mode="NAT">NAT</button>
+              <button type="button" class="isa-pill-btn ${draft.mode === 'Isolated' ? 'active' : ''}" data-sw-create-mode="Isolated">仅内网</button>
+            </div>
+          </div>
+        </div>
+
+        ${
+          needUpstream
+            ? `
+          <div class="isa-card uniform-1row host-sw-combo-card ${createComboOpen ? 'has-open-combo' : ''}">
+            <div class="isa-card-row">
+              ${labelHtml('上游物理网卡', draft.mode === 'Bridge' ? '仅列出支持二层桥接且未被其他交换机占用的物理网卡。' : '选择用于 ICS 共享上网的上游物理网卡。')}
+              ${renderUpstreamComboHtml({
+                comboKey: 'create',
+                selectedDesc: draft.upstream,
+                availNics,
+                actionAttr: 'data-sw-create-upstream-opt'
+              })}
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          draft.mode !== 'NAT'
+            ? `
+          <div class="isa-card uniform-1row">
+            <div class="isa-card-row">
+              ${labelHtml(
+                draft.mode === 'Bridge' ? '允许宿主 OS 共享此网卡' : '允许宿主机接入此内网',
+                draft.mode === 'Bridge'
+                  ? '开启后宿主机通过虚拟网卡继续使用该物理口上网，关闭则将该物理口独占分配给虚拟机。'
+                  : '开启为内部网络（宿主机与虚拟机互通），关闭为专用网络（仅虚拟机之间互通）。'
+              )}
+              <div class="winui-switch ${draft.allowManagementOs ? 'on' : ''}" data-sw-create-mgmt="1" role="switch" aria-checked="${Boolean(draft.allowManagementOs)}" tabindex="0">
+                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
+              </div>
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        <div class="host-sw-validation-bar" id="hostSwCreateError" ${validation.error ? '' : 'hidden'}>
+          <span class="fi">&#xE7BA;</span>
+          <span id="hostSwCreateErrorText">${esc(validation.error)}</span>
         </div>
       </div>
     </div>
   `;
 }
 
-// ============================================================================
-// Tab 2: 交换机 (Full-width Flat Virtual Switch Management)
-// ============================================================================
-function renderSwitchesTab() {
-  const cards = hostState.switches
-    .map(
-      (sw) => `
-      <div class="winui-expander ${sw.expanded ? 'expanded' : ''}">
-        <div class="winui-expander-header" data-host-expand="switch:${sw.id}">
-          <div class="host-exp-head">
-            <span class="fi" style="font-size:18px;">&#xE774;</span>
-            <span class="host-exp-title">${esc(sw.name)}</span>
-            <span class="vm-badge"><span class="vm-badge-text">${esc(getSwitchModeLabel(sw))}</span></span>
-            <span class="host-exp-muted">${sw.endpoints.length} 台虚拟机接入</span>
+function renderSwitchInfoGridHtml(sw) {
+  const isHcn = isHcnSwitch(sw);
+  const providerText = isHcn ? 'HCN' : 'WMI';
+  const hostPortText = sw.allowManagementOs ? `vEthernet (${sw.name})` : '未接入宿主机';
+  const hostIpText = sw.hostIpv4 ? sw.hostIpv4 : '---';
+  const subnetText = sw.subnetPrefix || '---';
+  const engineText = isHcn
+    ? getSwitchHcnTypeLabel(sw)
+    : getSwitchEngineBadge(sw) || (sw.mode === 'Bridge' ? '外部桥接' : sw.allowManagementOs ? '内部网络' : '专用隔离');
+  const hcnExtraText = sw.hcnFeatures || sw.upstream || '---';
+  const endpoints = getSwitchEndpointDetails(sw);
+  const endpointsHtml = endpoints.length
+    ? `<div class="host-sw-ep-list">${endpoints
+        .map(
+          (ep) => `
+          <div class="host-sw-ep-item ${ep.running ? '' : 'is-stopped'}">
+            <div class="host-sw-ep-left">
+              <span class="host-sw-ep-dot ${ep.running ? 'is-running' : ''}" title="${ep.running ? '运行中' : '已关机'}"></span>
+              <span class="host-sw-ep-vm">${esc(ep.vm)}</span>
+              <span class="host-sw-ep-nic">${esc(ep.nic)}</span>
+              ${ep.vlan ? `<span class="host-sw-pill is-sm is-engine">${esc(ep.vlan)}</span>` : ''}
+            </div>
+            <div class="host-sw-ep-right">
+              <span class="host-sw-ep-ip">${esc(ep.ip || '---')}</span>
+              <span class="host-sw-ep-mac">${esc(ep.mac || '---')}</span>
+            </div>
           </div>
-          <span class="fi winui-expander-chevron">${sw.expanded ? '&#xE70E;' : '&#xE70D;'}</span>
+        `
+        )
+        .join('')}</div>`
+    : '<span class="host-exp-muted">当前没有已接入的虚拟机网卡</span>';
+
+  return `
+    <div class="isa-card host-sw-info-card">
+      <div class="host-sw-kv-grid">
+        <div class="host-sw-kv-item">
+          <span class="host-sw-kv-k">管理平面</span>
+          <span class="host-sw-kv-v">${esc(providerText)}</span>
         </div>
-        <div class="winui-expander-body">
-          <div class="settings-field-panel">
-            <div class="field-editor-stack">
-              ${labelHtml('连接模式', '桥接：连接物理网卡。NAT：内部共享上网。仅内网：完全隔离内网。')}
-              <select class="winui-select" data-host-sw-mode="${sw.id}">
-                <option value="Bridge" ${sw.mode === 'Bridge' ? 'selected' : ''}>桥接 (Bridge)</option>
-                <option value="NAT" ${sw.mode === 'NAT' ? 'selected' : ''}>NAT</option>
-                <option value="Isolated" ${sw.mode === 'Isolated' ? 'selected' : ''}>仅内网 (Isolated)</option>
-              </select>
-            </div>
-            <div class="field-editor-stack">
-              ${labelHtml('上游物理网卡 / 共享接口', '由 HyperVSwitchService 识别的物理上联适配器。')}
-              <input type="text" class="winui-textbox" value="${esc(sw.upstream)}" readonly />
-            </div>
-            <div class="field-editor-toggle-row">
-              ${labelHtml('允许宿主 OS 共享', '开启后宿主操作系统会通过内部虚拟端口接入该交换机。')}
-              <div class="winui-switch ${sw.allowManagementOs ? 'on' : ''}" data-host-sw-mgmt="${sw.id}">
-                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-                <span class="switch-state-label">${sw.allowManagementOs ? '允许' : '禁止'}</span>
+        <div class="host-sw-kv-item">
+          <span class="host-sw-kv-k">${isHcn ? 'HCN 网络类型' : '网络类型'}</span>
+          <span class="host-sw-kv-v">${esc(engineText)}</span>
+        </div>
+        <div class="host-sw-kv-item">
+          <span class="host-sw-kv-k">子网前缀</span>
+          <span class="host-sw-kv-v is-mono">${esc(subnetText)}</span>
+        </div>
+        <div class="host-sw-kv-item">
+          <span class="host-sw-kv-k">宿主虚拟端口</span>
+          <span class="host-sw-kv-v">${esc(hostPortText)}</span>
+        </div>
+        <div class="host-sw-kv-item">
+          <span class="host-sw-kv-k">宿主端口 IPv4</span>
+          <span class="host-sw-kv-v is-mono">${esc(hostIpText)}</span>
+        </div>
+        ${
+          isHcn
+            ? `
+        <div class="host-sw-kv-item">
+          <span class="host-sw-kv-k">网络能力</span>
+          <span class="host-sw-kv-v">${esc(hcnExtraText)}</span>
+        </div>
+        `
+            : ''
+        }
+      </div>
+      <div class="host-sw-ep-row">
+        <span class="host-sw-kv-k">已接入虚拟机（${endpoints.length}）</span>
+        ${endpointsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderSwitchDetailFormHtml(sw) {
+  if (!sw) {
+    return `
+      <div class="host-sw-empty-panel">
+        <span class="fi host-sw-empty-icon">&#xE774;</span>
+        <div class="host-sw-empty-title">暂无虚拟交换机</div>
+        <div class="host-sw-empty-desc">创建 WMI 虚拟交换机后，即可在虚拟机网络适配器中选择并接入。</div>
+        <button type="button" class="winui-btn primary" data-sw-open-create="1" ${hostState.isLive ? 'disabled' : ''}>新建交换机</button>
+      </div>
+    `;
+  }
+
+  const isHcn = isHcnSwitch(sw);
+  const roReason = getSwitchReadOnlyReason(sw);
+  const engineBadge = getSwitchEngineBadge(sw);
+
+  if (isHcn) {
+    return `
+      <div class="host-sw-form-shell">
+        <div class="host-sw-detail-head">
+          <div class="host-sw-head-left">
+            <div class="host-sw-head-icon ${getSwitchModeToneClass(sw)}"><span class="fi">&#xE774;</span></div>
+            <div class="host-sw-head-meta">
+              <div class="host-sw-head-title-row">
+                <span class="host-sw-head-title">${esc(sw.name)}</span>
+                <span class="host-sw-pill ${getSwitchModeToneClass(sw)}">${esc(getSwitchModeLabel(sw))}</span>
+                <span class="host-sw-pill is-engine">HCN</span>
+                ${engineBadge ? `<span class="host-sw-pill is-system">${esc(engineBadge)}</span>` : ''}
               </div>
-            </div>
-            <div class="field-editor-stack">
-              ${labelHtml('已接入端点', '通过 GetFullSwitchNetworkStateAsync 查到的连接虚拟机。')}
-              <div class="host-inline-tags">
-                ${sw.endpoints.length ? sw.endpoints.map((vm) => `<span class="vm-badge"><span class="vm-badge-text">${esc(vm)}</span></span>`).join('') : '<span class="host-exp-muted">无已连接虚拟机</span>'}
-              </div>
+              <div class="host-sw-head-sub">${esc(getSwitchSubtitleLine(sw))}</div>
             </div>
           </div>
+        </div>
+
+        <div class="host-sw-info-banner">
+          <span class="fi">&#xE946;</span>
+          <span>${esc(roReason)}</span>
+        </div>
+
+        <div class="proc-group-stack">
+          ${renderSwitchInfoGridHtml(sw)}
         </div>
       </div>
-    `
-    )
+    `;
+  }
+
+  const readOnly = Boolean(roReason);
+  const draft = getSwitchDraftFor(sw);
+  const activeMode = readOnly ? sw.mode : draft.mode;
+  const activeUpstream = readOnly ? sw.upstream : draft.upstream;
+  const activeMgmt = readOnly ? Boolean(sw.allowManagementOs) : Boolean(draft.allowManagementOs);
+  const availNics = readOnly ? [] : getAvailableUpstreamNics(activeMode, sw.id);
+  if (!readOnly && (activeMode === 'Bridge' || activeMode === 'NAT') && !availNics.some((n) => n.description === activeUpstream)) {
+    draft.upstream = availNics[0]?.description || '';
+  }
+  const dirty = !readOnly && isSwitchDraftDirty(sw);
+  const validation = readOnly ? { valid: true, error: '' } : validateSwitchConfig(draft, { isCreate: false, targetId: sw.id });
+  const canDelete = !hostState.isLive && !isHcn;
+  const confirmingDelete = hostState.switchDeleteConfirmId === sw.id;
+  const needUpstream = activeMode === 'Bridge' || activeMode === 'NAT';
+  const editComboKey = `edit:${sw.id}`;
+  const editComboOpen = !readOnly && hostState.switchComboOpen === editComboKey;
+  const epNames = Array.from(new Set(getSwitchEndpointDetails(sw).map((e) => e.vm)));
+  const deleteWarnText = epNames.length
+    ? `删除「${sw.name}」后，${epNames.join('、')} 的已接入网卡将自动断开连接，且无法撤销。`
+    : `确定删除虚拟交换机「${sw.name}」吗？该操作无法撤销。`;
+
+  const deleteControlsHtml = canDelete
+    ? confirmingDelete
+      ? `
+        <button type="button" class="winui-btn" data-sw-delete-cancel="1">取消</button>
+        <button type="button" class="winui-btn host-sw-danger-btn" data-sw-delete-confirm="${esc(sw.id)}">确认删除</button>
+      `
+      : `<button type="button" class="winui-btn host-sw-subtle-danger-btn" data-sw-delete-ask="${esc(sw.id)}"><span class="fi" style="font-size:13px;">&#xE74D;</span><span>删除交换机</span></button>`
+    : '';
+
+  const upstreamControlHtml = readOnly
+    ? `<span class="host-sw-readonly-val">${esc(sw.upstream || '---')}</span>`
+    : renderUpstreamComboHtml({
+        comboKey: editComboKey,
+        selectedDesc: draft.upstream,
+        availNics,
+        actionAttr: `data-sw-edit-upstream-opt`
+      });
+
+  return `
+    <div class="host-sw-form-shell">
+      <div class="host-sw-detail-head">
+        <div class="host-sw-head-left">
+          <div class="host-sw-head-icon ${getSwitchModeToneClass(sw)}"><span class="fi">&#xE774;</span></div>
+          <div class="host-sw-head-meta">
+            <div class="host-sw-head-title-row">
+              <span class="host-sw-head-title">${esc(sw.name)}</span>
+              <span class="host-sw-pill ${getSwitchModeToneClass(sw)}">${esc(getSwitchModeLabel(sw))}</span>
+              <span class="host-sw-pill is-engine">WMI</span>
+              ${engineBadge ? `<span class="host-sw-pill is-system">${esc(engineBadge)}</span>` : ''}
+            </div>
+            <div class="host-sw-head-sub">${esc(getSwitchSubtitleLine(sw))}</div>
+          </div>
+        </div>
+        <div class="host-sw-head-actions">${deleteControlsHtml}</div>
+      </div>
+
+      ${
+        confirmingDelete
+          ? `
+        <div class="host-sw-info-banner is-warn">
+          <span class="fi">&#xE7BA;</span>
+          <span>${esc(deleteWarnText)}</span>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        roReason
+          ? `
+        <div class="host-sw-info-banner">
+          <span class="fi">&#xE946;</span>
+          <span>${esc(roReason)}</span>
+        </div>
+      `
+          : ''
+      }
+
+      <div class="proc-group-stack">
+        <div class="isa-card uniform-1row ${readOnly ? 'is-disabled' : ''}">
+          <div class="isa-card-row">
+            ${labelHtml('连接模式', '桥接直连物理网卡，NAT 共享宿主上网，仅内网用于内部或隔离通信。')}
+            <div class="isa-pill-track cols-3" style="width:288px;flex-shrink:0;">
+              <button type="button" class="isa-pill-btn ${activeMode === 'Bridge' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:Bridge" ${readOnly ? 'disabled' : ''}>桥接</button>
+              <button type="button" class="isa-pill-btn ${activeMode === 'NAT' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:NAT" ${readOnly ? 'disabled' : ''}>NAT</button>
+              <button type="button" class="isa-pill-btn ${activeMode === 'Isolated' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:Isolated" ${readOnly ? 'disabled' : ''}>仅内网</button>
+            </div>
+          </div>
+        </div>
+
+        ${
+          needUpstream
+            ? `
+          <div class="isa-card uniform-1row host-sw-combo-card ${readOnly ? 'is-disabled' : ''} ${editComboOpen ? 'has-open-combo' : ''}" data-sw-edit-target="${esc(sw.id)}">
+            <div class="isa-card-row">
+              ${labelHtml('上游物理网卡 / 共享接口', '该交换机对外连接所使用的宿主机物理网卡或转发出口。')}
+              ${upstreamControlHtml}
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          activeMode !== 'NAT'
+            ? `
+          <div class="isa-card uniform-1row ${readOnly ? 'is-disabled' : ''}">
+            <div class="isa-card-row">
+              ${labelHtml(
+                activeMode === 'Bridge' ? '允许宿主 OS 共享此网卡' : '允许宿主机接入此内网',
+                activeMode === 'Bridge'
+                  ? '开启后宿主机通过虚拟端口继续使用该物理网卡，关闭则由虚拟机独占。'
+                  : '开启为内部网络（宿主机与虚拟机互通），关闭为专用隔离网络。'
+              )}
+              <div class="winui-switch ${activeMgmt ? 'on' : ''} ${readOnly ? 'disabled' : ''}" ${readOnly ? 'aria-disabled="true"' : `data-sw-edit-mgmt="${esc(sw.id)}"`} role="switch" aria-checked="${activeMgmt}" tabindex="${readOnly ? -1 : 0}">
+                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
+              </div>
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          !readOnly && validation.error
+            ? `
+          <div class="host-sw-validation-bar">
+            <span class="fi">&#xE7BA;</span>
+            <span>${esc(validation.error)}</span>
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          dirty
+            ? `
+          <div class="host-sw-dirty-bar">
+            <span class="host-sw-dirty-text">存在未保存的连接配置更改</span>
+            <div class="host-sw-dirty-actions">
+              <button type="button" class="winui-btn" data-sw-edit-discard="${esc(sw.id)}">放弃</button>
+              <button type="button" class="winui-btn primary" data-sw-edit-save="${esc(sw.id)}" ${validation.valid ? '' : 'disabled'}>保存更改</button>
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        ${renderSwitchInfoGridHtml(sw)}
+      </div>
+    </div>
+  `;
+}
+
+function renderNetworkPolicyDetailHtml() {
+  const macDirty = isGroupDirty(['macMin', 'macMax']);
+  const isDefaultMac =
+    hostState.draft.macMin === '00-15-5D-01-00-00' &&
+    hostState.draft.macMax === '00-15-5D-01-FF-FF' &&
+    hostState.saved.macMin === '00-15-5D-01-00-00' &&
+    hostState.saved.macMax === '00-15-5D-01-FF-FF';
+
+  const occupiedMap = new Map();
+  (hostState.switches || []).forEach((s) => {
+    if (s.mode === 'Bridge' || (s.mode === 'NAT' && s.natEngine === 'IcsShared')) {
+      occupiedMap.set(String(s.upstream || '').trim(), s.name);
+    }
+  });
+
+  const allNics = hostState.nics || [];
+  const primaryExitNic = allNics
+    .filter((n) => n.hasDefaultRoute && Number.isFinite(Number(n.metric)))
+    .sort((a, b) => Number(a.metric) - Number(b.metric))[0];
+
+  const nicRows = allNics
+    .map((n) => {
+      const isTunnel = n.media === 'tunnel';
+      const isPrimary = primaryExitNic && primaryExitNic.id === n.id;
+      const bound = occupiedMap.get(String(n.description || '').trim()) || occupiedMap.get(String(n.name || '').trim()) || '';
+      const statusHtml = isTunnel
+        ? '<span class="host-sw-pill is-sm is-engine">虚拟隧道</span>'
+        : bound
+          ? `<span class="host-sw-pill is-sm is-bridge">已绑定：${esc(bound)}</span>`
+          : '<span class="host-sw-pill is-sm is-free">空闲可用</span>';
+      const capText = isTunnel ? '不可桥接' : n.canBridge ? '支持桥接 / NAT' : '仅支持 NAT';
+      const metricTag = Number.isFinite(Number(n.metric))
+        ? `<span class="host-sw-nic-cap">${isPrimary ? `默认出口 跃点 ${n.metric}` : `跃点 ${n.metric}`}</span>`
+        : '';
+      const meteredTag = n.media === 'cellular' ? '<span class="host-sw-pill is-sm is-warn">按流量计费</span>' : '';
+      return `
+        <div class="host-sw-nic-row">
+          <div class="host-sw-nic-left">
+            <span class="host-sw-nic-icon"><span class="fi">${getNicMediaGlyph(n.media)}</span></span>
+            <div class="host-sw-nic-info">
+              <div class="host-sw-nic-name-row">
+                <span class="host-sw-nic-name">${esc(n.name)}</span>
+                ${isPrimary ? '<span class="host-sw-pill is-sm is-bridge">默认出口</span>' : ''}
+                ${meteredTag}
+              </div>
+              <span class="host-sw-nic-desc">${esc(n.description)}</span>
+            </div>
+          </div>
+          <div class="host-sw-nic-meta">
+            ${metricTag}
+            <span class="host-sw-nic-cap">${esc(capText)}</span>
+            ${statusHtml}
+          </div>
+        </div>
+      `;
+    })
     .join('');
 
   return `
-    <div class="host-flat-scroll">
-      <div class="host-toolbar">
-        <button type="button" class="winui-btn primary" id="hostAddSwitchBtn">新建交换机</button>
-        <button type="button" class="winui-btn" id="hostRefreshSwitchesBtn">刷新</button>
+    <div class="host-sw-form-shell">
+      <div class="host-sw-detail-head">
+        <div class="host-sw-head-left">
+          <div class="host-sw-head-icon is-policy"><span class="fi">&#xE713;</span></div>
+          <div class="host-sw-head-meta">
+            <div class="host-sw-head-title-row">
+              <span class="host-sw-head-title">网络策略</span>
+            </div>
+            <div class="host-sw-head-sub">管理宿主全局动态 MAC 地址分配池与物理上联适配器占用状态。</div>
+          </div>
+        </div>
       </div>
-      <div class="host-exp-list">${cards}</div>
+
+      <div class="proc-group-stack">
+        <div class="isa-card uniform-1row">
+          <div class="isa-card-row">
+            ${labelHtml('全局动态 MAC 地址池', '设置虚拟机使用动态 MAC 地址时的分配范围。局域网内有多台 Hyper-V 宿主机时，建议错开号段避免地址冲突。')}
+            <div class="host-mac-row" style="flex-shrink:0;">
+              <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMinInput" maxlength="17" value="${esc(hostState.draft.macMin)}" />
+              <span class="host-mac-arrow">→</span>
+              <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMaxInput" maxlength="17" value="${esc(hostState.draft.macMax)}" />
+              <button type="button" class="winui-btn" id="hostResetMacBtn" ${isDefaultMac ? 'disabled' : ''}>恢复默认</button>
+              <button type="button" class="winui-btn primary" id="hostSaveMacBtn" ${macDirty ? '' : 'disabled'}>保存</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="isa-card host-sw-info-card">
+          <div class="host-sw-kv-k" style="margin-bottom:4px;">宿主机适配器与出口状态</div>
+          <div class="host-sw-nic-list">${nicRows}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSwitchesTab() {
+  const all = hostState.switches || [];
+  const q = String(hostState.switchSearch || '').trim().toLowerCase();
+  const filtered = q
+    ? all.filter(
+        (s) =>
+          String(s.name || '').toLowerCase().includes(q) ||
+          String(s.upstream || '').toLowerCase().includes(q) ||
+          String(getSwitchProvider(s)).toLowerCase().includes(q) ||
+          String(getSwitchEngineBadge(s)).toLowerCase().includes(q) ||
+          String(getSwitchModeLabel(s)).toLowerCase().includes(q)
+      )
+    : all;
+
+  const viewMode = ['detail', 'create', 'policy'].includes(hostState.switchViewMode) ? hostState.switchViewMode : 'detail';
+  if (viewMode === 'detail' && !all.some((s) => s.id === hostState.selectedSwitchId)) {
+    hostState.selectedSwitchId = all[0]?.id || null;
+  }
+  const activeSw = all.find((s) => s.id === hostState.selectedSwitchId) || null;
+
+  const renderSwitchListItem = (sw) => {
+    const isSel = viewMode === 'detail' && activeSw?.id === sw.id;
+    const eng = getSwitchEngineBadge(sw);
+    const dirtyDot = !isHcnSwitch(sw) && isSwitchDraftDirty(sw) ? '<span class="host-sw-item-dot" title="有未保存更改"></span>' : '';
+    return `
+      <button type="button" class="host-sw-list-item ${isSel ? 'selected' : ''}" data-sw-select="${esc(sw.id)}">
+        <div class="host-sw-item-top">
+          <span class="host-sw-item-icon ${getSwitchModeToneClass(sw)}"><span class="fi">&#xE774;</span></span>
+          <span class="host-sw-item-name" title="${esc(sw.name)}">${esc(sw.name)}</span>
+          ${dirtyDot}
+        </div>
+        <div class="host-sw-item-bottom">
+          <div class="host-sw-item-badges">
+            <span class="host-sw-pill is-sm ${getSwitchModeToneClass(sw)}">${esc(getSwitchModeLabel(sw))}</span>
+            ${eng ? `<span class="host-sw-pill is-sm is-engine">${esc(eng)}</span>` : ''}
+          </div>
+          <span class="host-sw-item-count">${sw.endpoints.length} 台 VM</span>
+        </div>
+      </button>
+    `;
+  };
+
+  const wmiList = filtered.filter((s) => !isHcnSwitch(s));
+  const hcnList = filtered.filter((s) => isHcnSwitch(s));
+  const listGroups = [];
+  if (wmiList.length) {
+    listGroups.push(`
+      <div class="host-sw-list-group-head">
+        <span>WMI 交换机（${wmiList.length}）</span>
+      </div>
+      ${wmiList.map(renderSwitchListItem).join('')}
+    `);
+  }
+  if (hcnList.length) {
+    listGroups.push(`
+      <div class="host-sw-list-group-head ${wmiList.length ? 'has-top-gap' : ''}">
+        <span>HCN 交换机（${hcnList.length}）</span>
+        <span class="host-sw-list-group-tag">仅查看</span>
+      </div>
+      ${hcnList.map(renderSwitchListItem).join('')}
+    `);
+  }
+
+  const listItemsHtml = listGroups.length
+    ? listGroups.join('')
+    : `<div class="host-sw-list-empty">${q ? '没有匹配的虚拟交换机' : '暂无交换机'}</div>`;
+
+  const rightContentHtml =
+    viewMode === 'create'
+      ? renderSwitchCreateFormHtml(false)
+      : viewMode === 'policy'
+        ? renderNetworkPolicyDetailHtml()
+        : renderSwitchDetailFormHtml(activeSw);
+
+  return `
+    <div class="host-sw-master-shell">
+      <div class="host-sw-list-pane">
+        <div class="host-sw-list-head">
+          <div class="vm-search-grid" style="flex:1;min-width:0;">
+            <input type="text" class="vm-search-input" id="hostSwSearchInput" placeholder="搜索交换机..." value="${esc(hostState.switchSearch)}" />
+            <span class="fi vm-search-icon">&#xE721;</span>
+          </div>
+          <button type="button" class="vm-add-btn ${viewMode === 'create' ? 'active' : ''}" data-sw-open-create="1" title="新建虚拟交换机" aria-label="新建虚拟交换机" ${hostState.isLive ? 'disabled' : ''}>
+            <span class="fi">&#xE710;</span>
+          </button>
+        </div>
+        <div class="host-sw-list-scroll">${listItemsHtml}</div>
+        <div class="host-sw-list-footer">
+          <button type="button" class="host-sw-policy-btn ${viewMode === 'policy' ? 'selected' : ''}" data-sw-open-policy="1">
+            <span class="host-sw-policy-icon"><span class="fi">&#xE713;</span></span>
+            <span class="host-sw-policy-text">
+              <span class="host-sw-policy-title">网络策略</span>
+              <span class="host-sw-policy-sub">MAC 池与物理网卡</span>
+            </span>
+          </button>
+        </div>
+      </div>
+      <div class="host-sw-detail-pane">
+        <div class="host-sw-detail-scroll">
+          ${rightContentHtml}
+        </div>
+      </div>
     </div>
   `;
 }
@@ -4314,10 +7977,10 @@ function renderEnvSectionHtml() {
 // ============================================================================
 // Tab 4: 设置 (Left Subnav + Single-Row WinUI Settings Cards)
 // ============================================================================
-function policySwitchCardHtml(key, title, desc, { span2 = false, disabled = false } = {}) {
+function policySwitchCardHtml(key, title, desc, { disabled = false } = {}) {
   const on = Boolean(hostState.draft[key]);
   return `
-    <div class="isa-card uniform-1row ${span2 ? 'span-2' : ''} ${disabled ? 'is-disabled' : ''}">
+    <div class="isa-card uniform-1row ${disabled ? 'is-disabled' : ''}">
       <div class="isa-card-row">
         ${labelHtml(title, desc)}
         <div class="winui-switch ${on ? 'on' : ''} ${disabled ? 'disabled' : ''}" data-host-draft-switch="${key}" role="switch" aria-checked="${on}" tabindex="${disabled ? -1 : 0}">
@@ -4328,318 +7991,18 @@ function policySwitchCardHtml(key, title, desc, { span2 = false, disabled = fals
   `;
 }
 
-function findPowerSettingDef(subId, setId) {
-  const group = POWER_SUBGROUPS.find((g) => g.id === subId);
-  const setting = group?.settings.find((s) => s.id === setId);
-  return group && setting ? { group, setting } : null;
-}
-
-function getPowerSettingValue(planId, subId, setting, mode) {
-  const planMap = hostState.powerValues[planId];
-  const key = `${subId}::${setting.id}`;
-  if (planMap && planMap[key] && typeof planMap[key][mode] === 'number') {
-    return planMap[key][mode];
-  }
-  const pair = setting.defaults?.[planId] || setting.defaults?.balanced || [0, 0];
-  return mode === 'dc' ? pair[1] : pair[0];
-}
-
-function setPowerSettingValue(planId, subId, setId, mode, val) {
-  const found = findPowerSettingDef(subId, setId);
-  if (!found) return false;
-  const { setting } = found;
-  let next = Number(val);
-  if (!Number.isFinite(next)) return false;
-  next = Math.trunc(next);
-  if (setting.kind === 'range') {
-    next = Math.max(setting.min, Math.min(setting.max, next));
-  }
-  const planMap = (hostState.powerValues[planId] ??= {});
-  const key = `${subId}::${setId}`;
-  const curAc = getPowerSettingValue(planId, subId, setting, 'ac');
-  const curDc = getPowerSettingValue(planId, subId, setting, 'dc');
-  planMap[key] = {
-    ac: mode === 'ac' ? next : curAc,
-    dc: mode === 'dc' ? next : curDc
-  };
-  return true;
-}
-
-function getFilteredPowerState() {
-  const q = String(hostState.powerSearch || '').trim().toLowerCase();
-  const showHidden = Boolean(hostState.powerShowHidden);
-  let visibleCount = 0;
-  let totalCount = 0;
-  const groups = [];
-
-  for (const group of POWER_SUBGROUPS) {
-    const allowedInGroup = group.settings.filter((s) => showHidden || !s.hidden);
-    totalCount += allowedInGroup.length;
-    if (allowedInGroup.length === 0) continue;
-
-    const groupMatch = q && group.name.toLowerCase().includes(q);
-    const matchedSettings = q && !groupMatch
-      ? allowedInGroup.filter(
-          (s) =>
-            s.name.toLowerCase().includes(q) ||
-            (s.desc && s.desc.toLowerCase().includes(q)) ||
-            (s.unit && s.unit.toLowerCase().includes(q))
-        )
-      : allowedInGroup;
-
-    if (matchedSettings.length === 0) continue;
-    visibleCount += matchedSettings.length;
-    groups.push({ group, settings: matchedSettings, forcedOpen: Boolean(q) });
-  }
-
-  return { groups, visibleCount, totalCount };
-}
-
-function renderPowerEditorHtml(planId, subId, setting, mode) {
-  const value = getPowerSettingValue(planId, subId, setting, mode);
-  if (setting.kind === 'choice') {
-    const options = setting.options || [];
-    const selectedOpt = options.find((o) => o.value === value);
-    const label = selectedOpt ? selectedOpt.label : `自定义 (${value})`;
-    const comboKey = `${subId}::${setting.id}::${mode}`;
-    const isOpen = hostState.powerOpenSettingCombo === comboKey;
-    const optionItems = options
-      .map(
-        (o) => `
-          <button type="button" class="winui-combo-item ${o.value === value ? 'is-selected' : ''}" data-host-power-option="${esc(comboKey)}::${o.value}" role="option" aria-selected="${o.value === value}">
-            <span>${esc(o.label)}</span>
-          </button>
-        `
-      )
-      .join('');
-    return `
-      <div class="winui-combo ${isOpen ? 'is-open' : ''}" data-host-power-combo="${esc(comboKey)}">
-        <button type="button" class="winui-combo-trigger" data-host-power-combo-trigger="${esc(comboKey)}" aria-haspopup="listbox" aria-expanded="${isOpen}" title="${esc(label)}">
-          <span>${esc(label)}</span>
-          <span class="fi winui-combo-chevron">&#xE70D;</span>
-        </button>
-        <div class="winui-combo-flyout" role="listbox" ${isOpen ? '' : 'hidden'}>
-          ${optionItems}
-        </div>
-      </div>
-    `;
-  }
-
-  const numKey = `${subId}::${setting.id}::${mode}`;
-  const atMin = value <= setting.min;
-  const atMax = value >= setting.max;
-  return `
-    <div class="host-power-num-box" data-host-power-numbox="${esc(numKey)}">
-      <button type="button" class="host-power-num-step" data-host-power-step="${esc(numKey)}::-1" title="减少" ${atMin ? 'disabled' : ''}>
-        <span class="fi">&#xE738;</span>
-      </button>
-      <input type="text" inputmode="numeric" class="host-power-num-input" data-host-power-num="${esc(numKey)}" value="${value}" aria-label="${esc(setting.name)} (${mode.toUpperCase()})" />
-      <span class="host-power-num-unit">${esc(setting.unit || '')}</span>
-      <button type="button" class="host-power-num-step" data-host-power-step="${esc(numKey)}::1" title="增加" ${atMax ? 'disabled' : ''}>
-        <span class="fi">&#xE710;</span>
-      </button>
-    </div>
-  `;
-}
-
-function renderPowerSubgroupsHtml() {
-  const planId = hostState.draft.powerPlanId || 'balanced';
-  const { groups } = getFilteredPowerState();
-  const hasBattery = Boolean(hostState.powerHasBattery);
-
-  if (groups.length === 0) {
-    return `
-      <div class="host-power-expander">
-        <div class="host-power-empty">未找到匹配的电源设置，请调整关键词或开启「显示隐藏项」。</div>
-      </div>
-    `;
-  }
-
-  return groups
-    .map(({ group, settings, forcedOpen }) => {
-      const isOpen = forcedOpen || hostState.powerExpandedGroups.has(group.id);
-      const rowsHtml = isOpen
-        ? settings
-            .map((setting) => {
-              const hasOpenCombo =
-                hostState.powerOpenSettingCombo === `${group.id}::${setting.id}::ac` ||
-                hostState.powerOpenSettingCombo === `${group.id}::${setting.id}::dc`;
-              const rangeNote =
-                setting.kind === 'range'
-                  ? `范围：${setting.min}–${setting.max}${setting.unit ? ' ' + setting.unit : ''}${setting.unit === '秒' ? '（0 为从不）' : ''}`
-                  : '';
-              const descText = [setting.desc, rangeNote].filter(Boolean).join(' ');
-              const infoBtn = descText
-                ? `<button type="button" class="setting-info-btn" data-info-desc="${esc(descText)}" title="${esc(descText)}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
-                : '';
-              const hiddenTag = setting.hidden ? '<span class="host-power-hidden-tag">隐藏项</span>' : '';
-              const controlsHtml = hasBattery
-                ? `
-                  <div class="host-power-dual-cols">
-                    <div class="host-power-slot">
-                      <span class="host-power-slot-mini"><span class="fi">&#xE83E;</span><span>接通电源 (AC)</span></span>
-                      ${renderPowerEditorHtml(planId, group.id, setting, 'ac')}
-                    </div>
-                    <div class="host-power-slot">
-                      <span class="host-power-slot-mini"><span class="fi">&#xE83F;</span><span>使用电池 (DC)</span></span>
-                      ${renderPowerEditorHtml(planId, group.id, setting, 'dc')}
-                    </div>
-                  </div>
-                `
-                : `
-                  <div class="host-power-single-col">
-                    ${renderPowerEditorHtml(planId, group.id, setting, 'ac')}
-                  </div>
-                `;
-              return `
-                <div class="host-power-row ${hasOpenCombo ? 'has-open-combo' : ''}">
-                  <div class="host-power-row-label">
-                    <div class="setting-label-grid">
-                      <span class="setting-label-title">${esc(setting.name)}</span>
-                      ${hiddenTag}
-                      ${infoBtn}
-                    </div>
-                    ${rangeNote ? `<div class="host-power-row-meta">${esc(rangeNote)}</div>` : ''}
-                  </div>
-                  ${controlsHtml}
-                </div>
-              `;
-            })
-            .join('')
-        : '';
-
-      return `
-        <div class="host-power-expander ${isOpen ? 'is-open' : ''}">
-          <button type="button" class="host-power-exp-header" data-host-power-group="${esc(group.id)}" aria-expanded="${isOpen}">
-            <span class="host-power-exp-left">
-              <span class="fi host-power-exp-icon">${group.icon}</span>
-              <span class="host-power-exp-title">${esc(group.name)}</span>
-              <span class="host-power-count-pill">${settings.length} 项</span>
-            </span>
-            <span class="fi host-power-exp-chevron">&#xE70D;</span>
-          </button>
-          ${
-            isOpen
-              ? `
-                <div class="host-power-exp-body">
-                  ${
-                    hasBattery
-                      ? `
-                        <div class="host-power-col-head">
-                          <span>设置项</span>
-                          <div class="host-power-dual-cols">
-                            <span class="host-power-col-badge"><span class="fi">&#xE83E;</span><span>接通电源 (AC)</span></span>
-                            <span class="host-power-col-badge"><span class="fi">&#xE83F;</span><span>使用电池 (DC)</span></span>
-                          </div>
-                        </div>
-                      `
-                      : ''
-                  }
-                  ${rowsHtml}
-                </div>
-              `
-              : ''
-          }
-        </div>
-      `;
-    })
-    .join('');
-}
-
-function renderPowerPolicySectionHtml() {
-  const plansList = hostState.powerPlans?.length ? hostState.powerPlans : POWER_PLANS;
-  const activePlan = plansList.find((p) => p.id === hostState.draft.powerPlanId) || plansList[0];
-  const comboItems = plansList.map(
-    (p) => `
-      <button type="button" class="winui-combo-item ${p.id === activePlan.id ? 'is-selected' : ''}" data-host-power-plan="${p.id}" role="option" aria-selected="${p.id === activePlan.id}">
-        <span>${esc(p.name)}</span>
-      </button>
-    `
-  ).join('');
-  const { groups, visibleCount, totalCount } = getFilteredPowerState();
-  const allExpanded = groups.length > 0 && groups.every((g) => g.forcedOpen || hostState.powerExpandedGroups.has(g.group.id));
-
-  return `
-    <div class="proc-group-stack">
-      <div class="isa-grid-2x2">
-        <div class="isa-card uniform-1row span-2">
-          <div class="isa-card-row">
-            ${labelHtml('电源方案', '枚举当前 Windows 电源计划并切换活动方案，在下方查看并修改所有子组电源参数。')}
-            <div class="winui-combo ${hostState.powerComboOpen ? 'is-open' : ''}" id="hostPowerPlanCombo">
-              <button type="button" class="winui-combo-trigger" id="hostPowerPlanTrigger" aria-haspopup="listbox" aria-expanded="${hostState.powerComboOpen}">
-                <span>${esc(activePlan.name)}</span>
-                <span class="fi winui-combo-chevron">&#xE70D;</span>
-              </button>
-              <div class="winui-combo-flyout" role="listbox" ${hostState.powerComboOpen ? '' : 'hidden'}>
-                ${comboItems}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="isa-card span-2 host-power-toolbar-card">
-          <div class="host-power-toolbar">
-            <div class="host-power-search-wrap">
-              <span class="fi host-power-search-icon">&#xE721;</span>
-              <input type="text" class="winui-textbox host-power-search-input" id="hostPowerSearchInput" placeholder="筛选电源设置、子组或说明..." value="${esc(hostState.powerSearch)}" />
-              <button type="button" class="host-power-search-clear" id="hostPowerSearchClear" title="清空筛选" ${hostState.powerSearch ? '' : 'hidden'}>
-                <span class="fi">&#xE711;</span>
-              </button>
-            </div>
-            <div class="host-power-toolbar-right">
-              <button type="button" class="winui-btn" id="hostPowerToggleAllBtn" ${groups.length === 0 ? 'disabled' : ''}>
-                ${allExpanded ? '全部折叠' : '全部展开'}
-              </button>
-              <div class="host-power-hidden-switch" id="hostPowerShowHiddenWrap" title="开启后显示 Windows 默认隐藏的系统底层电源设置项">
-                <span class="host-power-hidden-label">显示隐藏项</span>
-                <span class="host-power-count-pill" id="hostPowerCountPill">${visibleCount} / ${totalCount}</span>
-                <div class="winui-switch ${hostState.powerShowHidden ? 'on' : ''}" id="hostPowerShowHiddenSwitch" role="switch" aria-checked="${hostState.powerShowHidden}" tabindex="0">
-                  <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="host-power-subgroups" id="hostPowerSubgroups">
-        ${renderPowerSubgroupsHtml()}
-      </div>
-    </div>
-  `;
-}
-
-function updatePowerSubgroupsDom(page) {
-  const subgroupsEl = page.querySelector('#hostPowerSubgroups');
-  if (!subgroupsEl) return;
-  const { groups, visibleCount, totalCount } = getFilteredPowerState();
-  subgroupsEl.innerHTML = renderPowerSubgroupsHtml();
-  const pill = page.querySelector('#hostPowerCountPill');
-  if (pill) pill.textContent = `${visibleCount} / ${totalCount}`;
-  const clearBtn = page.querySelector('#hostPowerSearchClear');
-  if (clearBtn) clearBtn.hidden = !hostState.powerSearch;
-  const toggleAllBtn = page.querySelector('#hostPowerToggleAllBtn');
-  if (toggleAllBtn) {
-    const allExpanded = groups.length > 0 && groups.every((g) => g.forcedOpen || hostState.powerExpandedGroups.has(g.group.id));
-    toggleAllBtn.textContent = allExpanded ? '全部折叠' : '全部展开';
-    toggleAllBtn.disabled = groups.length === 0;
-  }
-}
-
 function renderPolicyTab() {
   const subnav = [
-    { key: 'scheduler', label: 'CPU 调度' },
-    { key: 'power', label: '电源方案' },
-    { key: 'paths', label: '默认目录' },
-    { key: 'storage', label: '存储策略' },
-    { key: 'mac', label: '网络策略' },
-    { key: 'compat', label: '兼容策略' },
-    { key: 'preferences', label: '会话偏好' }
+    { key: 'general', label: '常规' },
+    { key: 'scheduler', label: '处理器调度' },
+    { key: 'compat', label: '高级' }
   ];
 
-  const activeSub = subnav.some((s) => s.key === hostState.policySub) ? hostState.policySub : 'scheduler';
+  const activeSub = subnav.some((s) => s.key === hostState.policySub) ? hostState.policySub : 'general';
   const subHtml = subnav
     .map(
       (s) => `
-      <button type="button" class="subnav-btn ${activeSub === s.key ? 'selected' : ''}" data-host-policy-sub="${s.key}">
+      <button type="button" class="subnav-btn ${activeSub === s.key ? 'selected' : ''}" aria-pressed="${activeSub === s.key}" data-host-policy-sub="${s.key}">
         <span>${esc(s.label)}</span>
       </button>
     `
@@ -4647,7 +8010,23 @@ function renderPolicyTab() {
     .join('');
 
   let contentHtml = '';
-  if (activeSub === 'scheduler') {
+  if (activeSub === 'general') {
+    contentHtml = `
+      <div class="proc-group-stack">
+        <div class="isa-card uniform-1row">
+          <div class="isa-card-row">
+            ${labelHtml('虚拟机默认位置', '新建与导入虚拟机时的统一存放目录，配置文件与新建虚拟硬盘将保存在同一文件夹内。')}
+            <div class="host-path-row" style="width:360px;flex-shrink:0;">
+              <input type="text" class="winui-textbox" style="height:36px;" value="${esc(hostState.draft.defaultVmPath)}" readonly />
+              <button type="button" class="winui-btn" data-host-pick="vm">选择</button>
+            </div>
+          </div>
+        </div>
+        ${policySwitchCardHtml('enhancedSession', '增强会话模式', '主机侧许可：允许虚拟机控制台通过增强会话连接。')}
+        ${policySwitchCardHtml('volumeAutoMount', '插入磁盘自动挂载盘符', '控制 Windows 检测到新磁盘或新分区时是否自动分配盘符并挂载。关闭后，新接入的卷不会自动显示盘符，需要手动分配。')}
+      </div>
+    `;
+  } else if (activeSub === 'scheduler') {
     const schedBtns = SCHEDULER_OPTIONS.map(
       (o) => `<button type="button" class="isa-pill-btn ${hostState.draft.scheduler === o.value ? 'active' : ''}" data-host-sched="${o.value}">${esc(o.label)}</button>`
     ).join('');
@@ -4699,107 +8078,25 @@ function renderPolicyTab() {
       .join('');
     contentHtml = `
       <div class="proc-group-stack">
-        <div class="isa-grid-2x2">
-          <div class="isa-card uniform-1row span-2">
-            <div class="isa-card-row">
-              ${labelHtml('调度器', '经典 / 核心 / 根三种 Hyper-V CPU 调度模式，更改后需重启宿主生效。')}
-              <div class="isa-pill-track cols-3" style="width:310px;flex-shrink:0;">${schedBtns}</div>
-            </div>
-          </div>
-          <div class="isa-card span-2">
-            <div class="host-sched-guide">${schedGuideHtml}</div>
-          </div>
-          ${policySwitchCardHtml('numaSpanning', 'NUMA 跨越', '仅对多 NUMA 节点处理器生效。开启后允许虚拟机跨节点分配内存，但会增加内存延迟。', { span2: true })}
-        </div>
-      </div>
-    `;
-  } else if (activeSub === 'power') {
-    contentHtml = renderPowerPolicySectionHtml();
-  } else if (activeSub === 'paths') {
-    contentHtml = `
-      <div class="proc-group-stack">
-        <div class="isa-grid-2x2">
-          <div class="isa-card uniform-1row span-2">
-            <div class="isa-card-row">
-              ${labelHtml('新建虚拟机默认位置', '新建虚拟机配置文件 (.vmcx) 的默认存放目录。')}
-              <div class="host-path-row" style="width:360px;flex-shrink:0;">
-                <input type="text" class="winui-textbox" style="height:36px;" value="${esc(hostState.draft.defaultVmPath)}" readonly />
-                <button type="button" class="winui-btn" data-host-pick="vm">选择</button>
-              </div>
-            </div>
-          </div>
-          <div class="isa-card uniform-1row span-2">
-            <div class="isa-card-row">
-              ${labelHtml('新建虚拟硬盘默认位置', '新建虚拟磁盘文件 (.vhdx) 的默认存放目录。')}
-              <div class="host-path-row" style="width:360px;flex-shrink:0;">
-                <input type="text" class="winui-textbox" style="height:36px;" value="${esc(hostState.draft.defaultVhdPath)}" readonly />
-                <button type="button" class="winui-btn" data-host-pick="vhd">选择</button>
-              </div>
-            </div>
+        <div class="isa-card uniform-1row">
+          <div class="isa-card-row">
+            ${labelHtml('调度器', '经典 / 核心 / 根三种 Hyper-V CPU 调度模式，更改后需重启宿主生效。')}
+            <div class="isa-pill-track cols-3" style="width:310px;flex-shrink:0;">${schedBtns}</div>
           </div>
         </div>
-      </div>
-    `;
-  } else if (activeSub === 'storage') {
-    contentHtml = `
-      <div class="proc-group-stack">
-        <div class="isa-grid-2x2">
-          ${policySwitchCardHtml('volumeAutoMount', '插入磁盘自动挂载盘符', '控制 Windows 检测到新磁盘或新分区时是否自动分配盘符并挂载。关闭后，新接入的卷不会自动显示盘符，需要手动分配。')}
-          ${policySwitchCardHtml('nativeNvme', '主机原生 NVMe', '绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。仅支持 Build 26100 及以上系统，需重启宿主生效，部分设备可能不兼容。')}
+        <div class="isa-card">
+          <div class="host-sched-guide">${schedGuideHtml}</div>
         </div>
-      </div>
-    `;
-  } else if (activeSub === 'mac') {
-    const macDirty = isGroupDirty(['macMin', 'macMax']);
-    const isDefaultMac =
-      hostState.draft.macMin === '00-15-5D-01-00-00' &&
-      hostState.draft.macMax === '00-15-5D-01-FF-FF' &&
-      hostState.saved.macMin === '00-15-5D-01-00-00' &&
-      hostState.saved.macMax === '00-15-5D-01-FF-FF';
-    contentHtml = `
-      <div class="proc-group-stack">
-        <div class="isa-grid-2x2">
-          <div class="isa-card uniform-1row span-2">
-            <div class="isa-card-row">
-              ${labelHtml('全局动态 MAC 地址池', '设置虚拟机使用动态 MAC 地址时的分配范围。局域网内有多台 Hyper-V 宿主机时，建议错开号段避免地址冲突。')}
-              <div class="host-mac-row" style="flex-shrink:0;">
-                <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMinInput" maxlength="17" value="${esc(hostState.draft.macMin)}" />
-                <span class="host-mac-arrow">→</span>
-                <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMaxInput" maxlength="17" value="${esc(hostState.draft.macMax)}" />
-                <button type="button" class="winui-btn" id="hostResetMacBtn" ${isDefaultMac ? 'disabled' : ''}>恢复默认</button>
-                <button type="button" class="winui-btn primary" id="hostSaveMacBtn" ${macDirty ? '' : 'disabled'}>保存</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  } else if (activeSub === 'compat') {
-    contentHtml = `
-      <div class="proc-group-stack">
-        <div class="isa-grid-2x2">
-          ${policySwitchCardHtml('pciePolicyUnlocked', '解锁消费级硬件限制', '关闭 RequireSecureDeviceAssignment 和 RequireSupportedDeviceAssignment 两项检查，使消费级硬件或未认证设备也能显卡分区或设备直通。')}
-          ${policySwitchCardHtml('openHclFirmware', '从文件加载 OpenHCL 固件', '允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境。')}
-          ${policySwitchCardHtml('serverProductTypeSpoof', '切换系统为服务器版本', '将系统内核的产品标识切换为 ServerNT，用于解锁原生 PCIe 直通等服务器专属能力，更改后需重启宿主生效。部分没有为服务器系统设计的驱动，可能会在系统引导时蓝屏无法启动，或无法正常工作，需谨慎开启。', { span2: true })}
-        </div>
+        ${policySwitchCardHtml('numaSpanning', 'NUMA 跨越', '仅对多 NUMA 节点处理器生效。开启后允许虚拟机跨节点分配内存，但会增加内存延迟。')}
       </div>
     `;
   } else {
     contentHtml = `
       <div class="proc-group-stack">
-        <div class="isa-grid-2x2">
-          ${policySwitchCardHtml('enhancedSession', '增强会话模式', '主机侧许可：允许虚拟机控制台通过增强会话连接。')}
-          ${policySwitchCardHtml('autoOpenConsole', '启动后自动打开控制台', '单台虚拟机从关机状态启动成功后，自动打开连接窗口。')}
-          <div class="isa-card uniform-1row span-2">
-            <div class="isa-card-row">
-              ${labelHtml('默认电源按钮动作', '点击运行中虚拟机主电源按钮时的默认动作。')}
-              <div class="isa-pill-track" style="width:220px;flex-shrink:0;">
-                <button type="button" class="isa-pill-btn ${hostState.draft.defaultPowerAction === 'Shutdown' ? 'active' : ''}" data-host-power-action="Shutdown">关机</button>
-                <button type="button" class="isa-pill-btn ${hostState.draft.defaultPowerAction === 'Save' ? 'active' : ''}" data-host-power-action="Save">保存状态</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        ${policySwitchCardHtml('pciePolicyUnlocked', '解锁消费级硬件限制', '关闭 RequireSecureDeviceAssignment 和 RequireSupportedDeviceAssignment 两项检查，使消费级硬件或未认证设备也能显卡分区或设备直通。')}
+        ${policySwitchCardHtml('nativeNvme', '主机原生 NVMe', '绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。仅支持 Build 26100 及以上系统，需重启宿主生效，部分设备可能不兼容。')}
+        ${policySwitchCardHtml('openHclFirmware', '从文件加载 OpenHCL 固件', '允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境。')}
+        ${policySwitchCardHtml('serverProductTypeSpoof', '切换系统为服务器版本', '将系统内核的产品标识切换为 ServerNT，用于解锁原生 PCIe 直通等服务器专属能力，更改后需重启宿主生效。部分没有为服务器系统设计的驱动，可能会在系统引导时蓝屏无法启动，或无法正常工作，需谨慎开启。')}
       </div>
     `;
   }
@@ -4819,8 +8116,6 @@ function getHostTabs() {
 function renderBodyByActiveTab() {
   switch (hostState.activeTab) {
     case 'overview':
-      return renderResourceTab(true);
-    case 'state':
       return renderResourceTab();
     case 'switches':
       return renderSwitchesTab();
@@ -4845,11 +8140,28 @@ const HOST_MOCK_PRESETS = {
   'heavy-20vm': { threads: '96', gpuCount: '4', numaCount: '2', vmCount: '20' }
 };
 
+const HOST_CPU_PROFILES = {
+  '1p-1n-12t': { sockets: '1', numaCount: '1', threads: '12' },
+  '1p-2n-32t': { sockets: '1', numaCount: '2', threads: '32' },
+  '2p-2n-32t': { sockets: '2', numaCount: '2', threads: '32' },
+  '2p-4n-64t': { sockets: '2', numaCount: '4', threads: '64' },
+  '2p-8n-128t': { sockets: '2', numaCount: '8', threads: '128' }
+};
+
+const CPU_LAYOUT_CANDIDATES = ['bars'];
+const CPU_MOCK_THREAD_OPTIONS = [4, 8, 12, 16, 24, 32, 64, 128];
+const CPU_MOCK_NUMA_OPTIONS = [1, 2, 4, 8];
+
 export function getHostOverviewCandidate() {
   const curThreads = String(hostState.mockThreads || '12');
-  const curGpuCount = String(hostState.mockGpuCount || '4');
-  const curNumaCount = String(hostState.mockNumaCount || '2');
+  const curGpuCount = String(normalizeMockGpuCount(hostState.mockGpuCount, 4));
+  const curSocketCount = String(hostState.mockSocketCount || '1');
+  const curNumaCount = String(hostState.mockNumaCount || '1');
   const curVmCount = String(hostState.mockVmCount || '2');
+  const curCpuLayout = CPU_LAYOUT_CANDIDATES.includes(hostState.cpuLayoutMode) ? hostState.cpuLayoutMode : 'bars';
+  const cpuProfile = Object.entries(HOST_CPU_PROFILES).find(
+    ([, p]) => p.sockets === curSocketCount && p.numaCount === curNumaCount && p.threads === curThreads
+  )?.[0] || 'custom';
   const mockPreset = Object.entries(HOST_MOCK_PRESETS).find(
     ([, p]) => p.threads === curThreads && p.gpuCount === curGpuCount && p.numaCount === curNumaCount && p.vmCount === curVmCount
   )?.[0] || 'custom';
@@ -4857,15 +8169,35 @@ export function getHostOverviewCandidate() {
     cardStyle: hostState.cardStyle,
     cardContent: hostState.cardContent,
     cpuDetailStyle: hostState.cpuDetailStyle,
-    cpuDenseMode: hostState.cpuDenseMode === 'compact-8x8' ? 'compact-8x8' : 'paged-8x4',
+    cpuLayoutMode: curCpuLayout,
+    cpuProfile,
     highlightStyle: hostState.highlightStyle || 'elevated-card',
     legendPlacement: hostState.legendPlacement || 'right',
-    topoCardStyle: hostState.topoCardStyle || 'baseline-polished',
+    topoLayout: 'host-center',
+    netStressPreset: resolveNetStressPresetKey(),
+    mockNetDirectCount: String(clampNetStressCount(hostState.mockNetDirectCount, 0, 10, 3)),
+    mockNetBridgeCount: String(clampNetStressCount(hostState.mockNetBridgeCount, 0, 4, 1)),
+    mockNetNatCount: String(clampNetStressCount(hostState.mockNetNatCount, 0, 4, 1)),
+    mockNetIsoCount: String(clampNetStressCount(hostState.mockNetIsoCount, 0, 4, 1)),
+    mockNetVmCount: String(clampNetStressCount(hostState.mockNetVmCount, 0, 12, 3)),
+    topoCardStyle: hostState.topoCardStyle || 'fluent-unified',
+    topoEdgeMode: TOPOLOGY_EDGE_MODES.includes(hostState.topoEdgeMode) ? hostState.topoEdgeMode : 'consumer-color',
+    topoChrome: TOPOLOGY_CHROME_MODES.includes(hostState.topoChrome) ? hostState.topoChrome : 'subtle-frame',
     mockThreads: curThreads,
     mockGpuCount: curGpuCount,
+    mockSocketCount: curSocketCount,
     mockNumaCount: curNumaCount,
     mockVmCount: curVmCount,
-    mockPreset
+    mockPreset,
+    mockStoragePreset: HOST_STORAGE_PRESETS[hostState.mockStoragePreset] ? hostState.mockStoragePreset : 'default',
+    storageStyle: STORAGE_STYLE_CANDIDATES.includes(hostState.storageStyle) ? hostState.storageStyle : 'capacity-hero',
+    storageSpeed: STORAGE_SPEED_MODES.includes(hostState.storageSpeed) ? hostState.storageSpeed : 'off',
+    storageSpeedIdle: STORAGE_SPEED_IDLE_MODES.includes(hostState.storageSpeedIdle) ? hostState.storageSpeedIdle : 'hide-idle',
+    colorScheme: getHostColorSchemeKey(),
+    colorOrder: getHostColorOrderMode(),
+    overviewResource: hostState.overviewResource || 'env',
+    switchScenario: SWITCH_SCENARIO_CANDIDATES.includes(hostState.switchScenario) ? hostState.switchScenario : 'standard',
+    uiTheme: getHostUiThemeMode()
   };
 }
 
@@ -4882,10 +8214,84 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       hostState.cpuDetailStyle = payloadOrPlacement;
       hostState.activeTab = 'overview';
       hostState.overviewResource = 'cpu';
+    } else if (CPU_LAYOUT_CANDIDATES.includes(payloadOrPlacement)) {
+      hostState.cpuLayoutMode = payloadOrPlacement;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'cpu';
     }
   } else if (payloadOrPlacement && typeof payloadOrPlacement === 'object') {
     if (TOPOLOGY_CARD_STYLES.includes(payloadOrPlacement.topoCardStyle)) {
       hostState.topoCardStyle = payloadOrPlacement.topoCardStyle;
+      hostState.topoAutoFit = true;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'net';
+    }
+    if (TOPOLOGY_EDGE_MODES.includes(payloadOrPlacement.topoEdgeMode)) {
+      hostState.topoEdgeMode = payloadOrPlacement.topoEdgeMode;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'net';
+    }
+    if (TOPOLOGY_CHROME_MODES.includes(payloadOrPlacement.topoChrome)) {
+      hostState.topoChrome = payloadOrPlacement.topoChrome;
+      hostState.topoAutoFit = true;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'net';
+    }
+    if (TOPOLOGY_LAYOUT_MODES.includes(payloadOrPlacement.topoLayout)) {
+      hostState.topoLayout = payloadOrPlacement.topoLayout;
+      hostState.topoAutoFit = true;
+      hostState.selectedTopoNode = null;
+      hostState.hoveredTopoNode = null;
+      hostState.suppressedHoverTopoNode = null;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'net';
+    }
+    if (typeof payloadOrPlacement.topoViewportRightInset === 'number' && Number.isFinite(payloadOrPlacement.topoViewportRightInset)) {
+      hostState.topoRightInset = Math.max(0, Math.round(payloadOrPlacement.topoViewportRightInset));
+      if (Object.keys(payloadOrPlacement).length === 1) {
+        const page = typeof document !== 'undefined' ? document.getElementById('pageHost') : null;
+        if (page && isHostNetworkTopologyActive()) {
+          hostState.topoAutoFit = true;
+          syncHostTopoViewport(page, true);
+        }
+        return;
+      }
+    }
+    let netStressChanged = false;
+    if (payloadOrPlacement.netStressPreset && NET_STRESS_PRESETS[payloadOrPlacement.netStressPreset]) {
+      const p = NET_STRESS_PRESETS[payloadOrPlacement.netStressPreset];
+      hostState.mockNetDirectCount = String(p.direct);
+      hostState.mockNetBridgeCount = String(p.bridge);
+      hostState.mockNetNatCount = String(p.nat);
+      hostState.mockNetIsoCount = String(p.iso);
+      hostState.mockNetVmCount = String(p.vm);
+      netStressChanged = true;
+    }
+    if (payloadOrPlacement.mockNetDirectCount !== undefined) {
+      hostState.mockNetDirectCount = String(clampNetStressCount(payloadOrPlacement.mockNetDirectCount, 0, 10, 3));
+      netStressChanged = true;
+    }
+    if (payloadOrPlacement.mockNetBridgeCount !== undefined) {
+      hostState.mockNetBridgeCount = String(clampNetStressCount(payloadOrPlacement.mockNetBridgeCount, 0, 4, 1));
+      netStressChanged = true;
+    }
+    if (payloadOrPlacement.mockNetNatCount !== undefined) {
+      hostState.mockNetNatCount = String(clampNetStressCount(payloadOrPlacement.mockNetNatCount, 0, 4, 1));
+      netStressChanged = true;
+    }
+    if (payloadOrPlacement.mockNetIsoCount !== undefined) {
+      hostState.mockNetIsoCount = String(clampNetStressCount(payloadOrPlacement.mockNetIsoCount, 0, 4, 1));
+      netStressChanged = true;
+    }
+    if (payloadOrPlacement.mockNetVmCount !== undefined) {
+      hostState.mockNetVmCount = String(clampNetStressCount(payloadOrPlacement.mockNetVmCount, 0, 12, 3));
+      netStressChanged = true;
+    }
+    if (netStressChanged) {
+      syncHostMockNetworkStress();
+      hostState.selectedTopoNode = null;
+      hostState.hoveredTopoNode = null;
+      hostState.suppressedHoverTopoNode = null;
       hostState.topoAutoFit = true;
       hostState.activeTab = 'overview';
       hostState.overviewResource = 'net';
@@ -4901,10 +8307,29 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       hostState.activeTab = 'overview';
       hostState.overviewResource = 'cpu';
     }
-    if (payloadOrPlacement.cpuDenseMode === 'paged-8x4' || payloadOrPlacement.cpuDenseMode === 'compact-8x8') {
-      hostState.cpuDenseMode = payloadOrPlacement.cpuDenseMode;
+    if (CPU_LAYOUT_CANDIDATES.includes(payloadOrPlacement.cpuLayoutMode)) {
+      hostState.cpuLayoutMode = 'bars';
+      hostState.selectedLedLp = null;
+      hostState.hoveredLedLp = null;
       hostState.activeTab = 'overview';
-      hostState.overviewResource = 'cpu';
+      if (hostState.overviewResource !== 'cpu' && hostState.overviewResource !== 'mem') {
+        hostState.overviewResource = 'cpu';
+      }
+    }
+    if (payloadOrPlacement.cpuProfile && HOST_CPU_PROFILES[payloadOrPlacement.cpuProfile]) {
+      const prof = HOST_CPU_PROFILES[payloadOrPlacement.cpuProfile];
+      hostState.mockSocketCount = prof.sockets;
+      hostState.mockNumaCount = prof.numaCount;
+      hostState.mockThreads = prof.threads;
+      hostState.selectedLedLp = null;
+      hostState.hoveredLedLp = null;
+      hostState.selectedMemKeys = [];
+      hostState.hoveredMemKey = null;
+      hostState.hoveredMemSeg = null;
+      hostState.activeTab = 'overview';
+      if (hostState.overviewResource !== 'cpu' && hostState.overviewResource !== 'mem') {
+        hostState.overviewResource = 'cpu';
+      }
     }
     if (payloadOrPlacement.legendPlacement === 'right' || payloadOrPlacement.legendPlacement === 'bottom') {
       hostState.legendPlacement = payloadOrPlacement.legendPlacement;
@@ -4915,9 +8340,9 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       hostState.highlightStyle = payloadOrPlacement.highlightStyle;
       hostState.activeTab = 'overview';
       hostState.overviewResource = 'cpu';
-      if (!hostState.selectedLedVm && !hostState.hoveredLedVm) {
+      if ((!hostState.selectedLedVms || hostState.selectedLedVms.length === 0) && !hostState.hoveredLedVm) {
         const firstVm = getMockRunningVms(hostState.mockVmCount)[0];
-        hostState.selectedLedVm = firstVm ? firstVm.name : '__host__';
+        hostState.selectedLedVms = [firstVm ? firstVm.name : '__host__'];
       }
     }
     if (payloadOrPlacement.mockPreset && HOST_MOCK_PRESETS[payloadOrPlacement.mockPreset]) {
@@ -4925,56 +8350,168 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       hostState.mockThreads = p.threads;
       hostState.mockGpuCount = p.gpuCount;
       hostState.mockNumaCount = p.numaCount;
+      hostState.mockSocketCount = Number(p.numaCount) >= 2 ? '2' : '1';
       hostState.mockVmCount = p.vmCount;
       hostState.selectedLedLp = null;
-      hostState.selectedLedVm = null;
+      hostState.selectedLedVms = [];
       hostState.hoveredLedVm = null;
-      hostState.selectedGpuKey = null;
+      hostState.selectedGpuKeys = [];
       hostState.hoveredGpuKey = null;
       hostState.selectedGpuEngine = null;
       hostState.hoveredGpuEngine = null;
-      hostState.selectedMemKey = null;
+      hostState.selectedMemKeys = [];
       hostState.hoveredMemKey = null;
       hostState.hoveredMemSeg = null;
+      hostState.selectedStorageKeys = [];
+      hostState.hoveredStorageKey = null;
       hostState.activeTab = 'overview';
-      if (!['cpu', 'mem', 'gpu'].includes(hostState.overviewResource)) {
+      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
         hostState.overviewResource = 'gpu';
       }
     }
-    if (payloadOrPlacement.mockGpuCount) {
-      hostState.mockGpuCount = String(Math.max(1, Math.min(8, Number(payloadOrPlacement.mockGpuCount) || 4)));
-      hostState.selectedGpuKey = null;
+    if (payloadOrPlacement.mockGpuCount !== undefined && payloadOrPlacement.mockGpuCount !== null && payloadOrPlacement.mockGpuCount !== '') {
+      hostState.mockGpuCount = String(normalizeMockGpuCount(payloadOrPlacement.mockGpuCount, 4));
+      hostState.selectedGpuKeys = [];
       hostState.hoveredGpuKey = null;
       hostState.selectedGpuEngine = null;
       hostState.hoveredGpuEngine = null;
       hostState.activeTab = 'overview';
       hostState.overviewResource = 'gpu';
     }
+    if (payloadOrPlacement.mockSocketCount) {
+      const sockets = Math.max(1, Math.min(2, Number(payloadOrPlacement.mockSocketCount) || 1));
+      hostState.mockSocketCount = String(sockets);
+      const curNuma = Math.max(sockets, Number(hostState.mockNumaCount) || 1);
+      const nextNuma = CPU_MOCK_NUMA_OPTIONS.find((n) => n >= curNuma) || 8;
+      hostState.mockNumaCount = String(nextNuma);
+      if ((Number(hostState.mockThreads) || 0) < nextNuma) {
+        hostState.mockThreads = String(CPU_MOCK_THREAD_OPTIONS.find((t) => t >= nextNuma) || 128);
+      }
+      hostState.selectedLedLp = null;
+      hostState.hoveredLedLp = null;
+      hostState.activeTab = 'overview';
+      if (hostState.overviewResource !== 'cpu' && hostState.overviewResource !== 'mem') {
+        hostState.overviewResource = 'cpu';
+      }
+    }
     if (payloadOrPlacement.mockNumaCount) {
-      hostState.mockNumaCount = String(Math.max(1, Math.min(8, Number(payloadOrPlacement.mockNumaCount) || 2)));
-      hostState.selectedMemKey = null;
+      const nextNuma = Math.max(1, Math.min(8, Number(payloadOrPlacement.mockNumaCount) || 1));
+      hostState.mockNumaCount = String(nextNuma);
+      if ((Number(hostState.mockSocketCount) || 1) > nextNuma) {
+        hostState.mockSocketCount = String(nextNuma >= 2 ? 2 : 1);
+      }
+      if ((Number(hostState.mockThreads) || 0) < nextNuma) {
+        hostState.mockThreads = String(CPU_MOCK_THREAD_OPTIONS.find((t) => t >= nextNuma) || 128);
+      }
+      hostState.selectedMemKeys = [];
       hostState.hoveredMemKey = null;
       hostState.hoveredMemSeg = null;
+      hostState.selectedLedLp = null;
+      hostState.hoveredLedLp = null;
       hostState.activeTab = 'overview';
-      hostState.overviewResource = 'mem';
+      if (hostState.overviewResource !== 'cpu' && hostState.overviewResource !== 'mem') {
+        hostState.overviewResource = 'cpu';
+      }
     }
     if (payloadOrPlacement.mockThreads) {
-      hostState.mockThreads = String(payloadOrPlacement.mockThreads);
+      const nextThreads = Math.max(1, Number(payloadOrPlacement.mockThreads) || 12);
+      hostState.mockThreads = String(nextThreads);
+      const curNuma = Math.max(1, Math.min(8, Number(hostState.mockNumaCount) || 1));
+      if (curNuma > nextThreads) {
+        const clampedNuma = [...CPU_MOCK_NUMA_OPTIONS].reverse().find((n) => n <= nextThreads) || 1;
+        hostState.mockNumaCount = String(clampedNuma);
+        if ((Number(hostState.mockSocketCount) || 1) > clampedNuma) {
+          hostState.mockSocketCount = String(clampedNuma >= 2 ? 2 : 1);
+        }
+      }
       hostState.selectedLedLp = null;
+      hostState.hoveredLedLp = null;
       hostState.activeTab = 'overview';
-      hostState.overviewResource = 'cpu';
-    }
-    if (payloadOrPlacement.mockVmCount) {
-      hostState.mockVmCount = String(payloadOrPlacement.mockVmCount);
-      hostState.selectedLedVm = null;
-      hostState.hoveredLedVm = null;
-      hostState.selectedGpuKey = null;
-      hostState.hoveredGpuKey = null;
-      hostState.selectedMemKey = null;
-      hostState.hoveredMemKey = null;
-      hostState.activeTab = 'overview';
-      if (!['cpu', 'mem', 'gpu'].includes(hostState.overviewResource)) {
+      if (hostState.overviewResource !== 'cpu' && hostState.overviewResource !== 'mem') {
         hostState.overviewResource = 'cpu';
+      }
+    }
+    if (payloadOrPlacement.mockStoragePreset && HOST_STORAGE_PRESETS[payloadOrPlacement.mockStoragePreset]) {
+      const spKey = payloadOrPlacement.mockStoragePreset;
+      const sp = HOST_STORAGE_PRESETS[spKey];
+      hostState.mockStoragePreset = spKey;
+      if (payloadOrPlacement.mockVmCount === undefined) {
+        hostState.mockVmCount = String(sp.defaultVmCount ?? '2');
+      }
+      hostState.selectedStorageKeys = [];
+      hostState.hoveredStorageKey = null;
+      hostState.hoveredStorageSeg = null;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'storage';
+    }
+    if (STORAGE_STYLE_CANDIDATES.includes(payloadOrPlacement.storageStyle)) {
+      hostState.storageStyle = payloadOrPlacement.storageStyle;
+      hostState.hoveredStorageSeg = null;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'storage';
+    }
+    if (STORAGE_SPEED_MODES.includes(payloadOrPlacement.storageSpeed)) {
+      hostState.storageSpeed = payloadOrPlacement.storageSpeed;
+      hostState.storageStyle = 'capacity-hero';
+      hostState.hoveredStorageSeg = null;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'storage';
+    }
+    if (STORAGE_SPEED_IDLE_MODES.includes(payloadOrPlacement.storageSpeedIdle)) {
+      hostState.storageSpeedIdle = payloadOrPlacement.storageSpeedIdle;
+      hostState.hoveredStorageSeg = null;
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = 'storage';
+    }
+    if (payloadOrPlacement.colorScheme && HOST_COLOR_SCHEMES[payloadOrPlacement.colorScheme]) {
+      hostState.colorScheme = payloadOrPlacement.colorScheme;
+      hostState.activeTab = 'overview';
+      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+        hostState.overviewResource = 'storage';
+      }
+    }
+    if (payloadOrPlacement.colorOrder && HOST_COLOR_ORDER_MODES.includes(payloadOrPlacement.colorOrder)) {
+      hostState.colorOrder = payloadOrPlacement.colorOrder;
+      hostState.activeTab = 'overview';
+      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+        hostState.overviewResource = 'storage';
+      }
+    }
+    if (['env', 'cpu', 'mem', 'gpu', 'storage', 'net'].includes(payloadOrPlacement.overviewResource)) {
+      hostState.activeTab = 'overview';
+      hostState.overviewResource = payloadOrPlacement.overviewResource;
+      if (hostState.overviewResource !== 'gpu') hostState.selectedGpuEngine = null;
+      if (hostState.overviewResource !== 'net') hostState.topoFullscreen = false;
+      else hostState.topoAutoFit = true;
+    }
+    if (SWITCH_SCENARIO_CANDIDATES.includes(payloadOrPlacement.switchScenario)) {
+      applySwitchScenarioPreset(payloadOrPlacement.switchScenario);
+      hostState.activeTab = 'switches';
+      hostState.topoFullscreen = false;
+    }
+    if (payloadOrPlacement.uiTheme === 'dark' || payloadOrPlacement.uiTheme === 'light') {
+      hostState.activeTab = 'overview';
+      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+        hostState.overviewResource = 'storage';
+      }
+    }
+    if (payloadOrPlacement.mockVmCount !== undefined && payloadOrPlacement.mockVmCount !== null && payloadOrPlacement.mockVmCount !== '') {
+      const nextVmStr = String(Math.max(0, Number(payloadOrPlacement.mockVmCount) || 0));
+      hostState.mockVmCount = nextVmStr;
+      if (hostState.mockStoragePreset === 'host-only' && Number(nextVmStr) > 0 && !payloadOrPlacement.mockStoragePreset) {
+        hostState.mockStoragePreset = 'default';
+      }
+      hostState.selectedLedVms = [];
+      hostState.hoveredLedVm = null;
+      hostState.selectedGpuKeys = [];
+      hostState.hoveredGpuKey = null;
+      hostState.selectedMemKeys = [];
+      hostState.hoveredMemKey = null;
+      hostState.selectedStorageKeys = [];
+      hostState.hoveredStorageKey = null;
+      hostState.activeTab = 'overview';
+      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+        hostState.overviewResource = 'storage';
       }
     }
   } else {
@@ -4986,43 +8523,7 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
 
 let hostNoticeTimer = null;
 
-export function renderHostPage() {
-  const page = document.getElementById('pageHost');
-  if (!page) return;
-
-  const scrollSelectors = ['.tc-left-rail', '.tc-right-card', '.tc-canvas-body', '.vm-overview-scroll', '.settings-host-scroll', '.host-flat-scroll', '.host-led-legend', '.host-led-vm-scroll', '.host-led-tile-grid', '.host-share-stage', '.host-gpu-stage'];
-  const savedScrolls = scrollSelectors.map((sel) => {
-    const el = page.querySelector?.(sel);
-    return el ? { sel, top: el.scrollTop, left: el.scrollLeft } : null;
-  });
-
-  const isTopoActive = hostState.activeTab === 'overview' && hostState.overviewResource === 'net';
-  const isTopoFullscreen = Boolean(hostState.topoFullscreen) && isTopoActive;
-  if (!isTopoActive) {
-    hostState.topoFullscreen = false;
-  }
-  const winEl = typeof document !== 'undefined' ? document.getElementById('winuiWindow') : null;
-  if (winEl && typeof winEl.classList?.toggle === 'function') {
-    winEl.classList.toggle('is-host-topo-fullscreen', isTopoFullscreen);
-  }
-
-
-  const tabs = getHostTabs();
-  if (!tabs.some((t) => t.key === hostState.activeTab)) {
-    hostState.activeTab = tabs[0].key;
-  }
-
-  const tabsHtml = tabs
-    .map(
-      (t) => `
-      <button type="button" class="vm-tab-btn ${hostState.activeTab === t.key ? 'selected' : ''}" data-host-tab="${t.key}">
-        <span class="fi" style="font-size:15px;">${t.icon}</span>
-        <span>${esc(t.label)}</span>
-      </button>
-    `
-    )
-    .join('');
-
+function buildHostNoticeOverlaysHtml() {
   if (hostNoticeTimer) {
     clearTimeout(hostNoticeTimer);
     hostNoticeTimer = null;
@@ -5066,6 +8567,53 @@ export function renderHostPage() {
       `;
     }
   }
+  return { toastHtml, bannerHtml };
+}
+
+function renderHostAndNetworkPages() {
+  const pageHost = typeof document !== 'undefined' ? document.getElementById('pageHost') : null;
+  if (pageHost && !pageHost.hidden) renderHostPage();
+}
+
+export function renderHostPage() {
+  const page = document.getElementById('pageHost');
+  if (!page) return;
+
+  const scrollSelectors = ['.tc-left-rail', '.tc-right-card', '.tc-canvas-body', '.vm-overview-scroll', '.settings-host-scroll', '.host-flat-scroll', '.host-sw-list-scroll', '.host-sw-detail-scroll', '.host-topo-drawer-body', '.host-led-legend', '.host-led-vm-scroll', '.host-led-tile-grid', '.host-share-stage', '.host-gpu-stage'];
+  const focusedNode = document.activeElement?.getAttribute?.('data-topo-node');
+  const savedScrolls = scrollSelectors.map((sel) => {
+    const el = page.querySelector?.(sel);
+    return el ? { sel, top: el.scrollTop, left: el.scrollLeft } : null;
+  });
+
+  const isTopoActive = hostState.activeTab === 'overview' && hostState.overviewResource === 'net';
+  const isTopoFullscreen = Boolean(hostState.topoFullscreen) && isTopoActive;
+  if (!isTopoActive) {
+    hostState.topoFullscreen = false;
+  }
+  const winEl = typeof document !== 'undefined' ? document.getElementById('winuiWindow') : null;
+  if (winEl && typeof winEl.classList?.toggle === 'function') {
+    winEl.classList.toggle('is-host-topo-fullscreen', isTopoFullscreen);
+  }
+
+
+  const tabs = getHostTabs();
+  if (!tabs.some((t) => t.key === hostState.activeTab)) {
+    hostState.activeTab = tabs[0].key;
+  }
+
+  const tabsHtml = tabs
+    .map(
+      (t) => `
+      <button type="button" class="vm-tab-btn ${hostState.activeTab === t.key ? 'selected' : ''}" data-host-tab="${t.key}">
+        <span class="fi" style="font-size:15px;">${t.icon}</span>
+        <span>${esc(t.label)}</span>
+      </button>
+    `
+    )
+    .join('');
+
+  const { toastHtml, bannerHtml } = buildHostNoticeOverlaysHtml();
 
   page.innerHTML = `
     <div class="vm-pagetabs host-pagetabs">${tabsHtml}</div>
@@ -5074,6 +8622,7 @@ export function renderHostPage() {
     ${toastHtml}
   `;
 
+  if (focusedNode) page.querySelector(`[data-topo-node="${CSS.escape(focusedNode)}"]`)?.focus({ preventScroll: true });
   savedScrolls.forEach((entry) => {
     if (!entry) return;
     const el = page.querySelector?.(entry.sel);
@@ -5108,22 +8657,32 @@ function getHostLedTooltipEl() {
   return tip;
 }
 
-function renderLedTooltipRowsHtml(slices, activeKey = null, labelProp = 'name', emptyText = '暂无负载') {
+function renderLedTooltipRowsHtml(slices, activeKeys = null, labelProp = 'name', emptyText = '暂无负载') {
   if (!slices.length) return `<div class="host-led-tip-empty">${esc(emptyText)}</div>`;
+  const activeSet = toSelectionSet(activeKeys);
   return slices
     .map((s) => {
       const rowKey = s.key ?? s.vm ?? null;
-      const isActive = Boolean(activeKey && rowKey && rowKey === activeKey);
+      const isActive = Boolean(activeSet && rowKey && activeSet.has(rowKey));
       const name = s[labelProp] ?? s.label ?? s.name ?? '';
       const dotHtml = s.color ? `<span class="host-led-tip-dot" style="background:${s.color};"></span>` : '';
       const valText = s.value !== undefined ? String(s.value) : `${s.pct}%`;
+      const rowCls = [
+        'host-led-tip-row',
+        isActive ? 'is-active' : '',
+        s.divider ? 'is-divided' : ''
+      ].filter(Boolean).join(' ');
+      const valCls = [
+        'host-led-tip-pct',
+        s.warn === 'crit' ? 'is-crit' : (s.warn === 'warn' || s.warn === true ? 'is-warn' : '')
+      ].filter(Boolean).join(' ');
       return `
-        <div class="host-led-tip-row${isActive ? ' is-active' : ''}">
+        <div class="${rowCls}">
           <span class="host-led-tip-left">
             ${dotHtml}
             <span class="host-led-tip-name">${esc(name)}</span>
           </span>
-          <span class="host-led-tip-pct">${esc(valText)}</span>
+          <span class="${valCls}">${esc(valText)}</span>
         </div>
       `;
     })
@@ -5133,7 +8692,7 @@ function renderLedTooltipRowsHtml(slices, activeKey = null, labelProp = 'name', 
 function syncHostLedTooltip(page) {
   const tip = getHostLedTooltipEl();
   if (!tip) return;
-  if (hostState.activeTab !== 'overview' || !['cpu', 'mem', 'gpu'].includes(hostState.overviewResource)) {
+  if (hostState.activeTab !== 'overview' || !['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
     tip.hidden = true;
     tip.classList.remove('is-pinned');
     return;
@@ -5146,7 +8705,7 @@ function syncHostLedTooltip(page) {
       tip.classList.remove('is-pinned');
       return;
     }
-    const escEng = CSS?.escape ? CSS.escape(activeEng) : activeEng;
+    const escEng = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(activeEng) : String(activeEng).replace(/["\\]/g, '\\$&');
     const engCard = page?.querySelector?.(`[data-gpu-eng-card="${escEng}"]`);
     const rawGpuTip = engCard?.getAttribute?.('data-gpu-tip');
     if (!engCard || !rawGpuTip) {
@@ -5166,12 +8725,15 @@ function syncHostLedTooltip(page) {
       if (accent) tip.style.setProperty('--VmAccentBrush', accent);
     }
     tip.classList.toggle('is-pinned', hostState.hoveredGpuEngine === null && hostState.selectedGpuEngine !== null);
-    const activeGpuConsumer = hostState.hoveredGpuKey || hostState.selectedGpuKey;
+    const activeGpuConsumers = buildActiveFocusSet(hostState.selectedGpuKeys, hostState.hoveredGpuKey);
     try {
       const parsed = JSON.parse(rawGpuTip);
       const slices = Array.isArray(parsed.slices) ? parsed.slices : [];
-      const rowsHtml = renderLedTooltipRowsHtml(slices, activeGpuConsumer, 'name');
-      tip.innerHTML = `<div class="host-led-tip-head is-split${slices.length === 0 ? ' is-empty' : ''}"><span>${esc(parsed.label)}</span><span class="host-led-tip-core">GPU ${parsed.gpuIdx}</span></div>${rowsHtml}`;
+      const rowsHtml = renderLedTooltipRowsHtml(slices, activeGpuConsumers, 'name');
+      const tipRight = parsed.sub || (parsed.isMultiGpu ? `GPU ${parsed.gpuIdx}` : '');
+      const tipHeadCls = tipRight ? 'host-led-tip-head is-split' : 'host-led-tip-head';
+      const tipRightHtml = tipRight ? `<span class="host-led-tip-core">${esc(tipRight)}</span>` : '';
+      tip.innerHTML = `<div class="${tipHeadCls}${slices.length === 0 ? ' is-empty' : ''}"><span>${esc(parsed.label)}</span>${tipRightHtml}</div>${rowsHtml}`;
     } catch {
       tip.textContent = rawGpuTip;
     }
@@ -5186,45 +8748,78 @@ function syncHostLedTooltip(page) {
     return;
   }
 
-  let anchorEl = null;
+  const showSegPoolTooltip = (segVal, attrName, tipAttrName, activeSelectedList, hoveredKey) => {
+    const escSeg = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(segVal) : String(segVal).replace(/["\\]/g, '\\$&');
+    const anchorEl = page?.querySelector?.(`[${attrName}="${escSeg}"]`);
+    const rawTip = anchorEl?.getAttribute?.(tipAttrName);
+    if (!anchorEl || !rawTip) return false;
+    if (typeof getComputedStyle === 'function') {
+      const accent = getComputedStyle(anchorEl).getPropertyValue('--VmAccentBrush').trim();
+      if (accent) tip.style.setProperty('--VmAccentBrush', accent);
+    }
+    let posEl = anchorEl;
+    const explicitKey = anchorEl.getAttribute?.('data-storage-key') || anchorEl.getAttribute?.('data-mem-key');
+    const segConsumer = explicitKey || (segVal && !segVal.startsWith('dimm:') ? segVal.slice(segVal.indexOf(':') + 1) : null);
+    const activeConsumers = buildActiveFocusSet(activeSelectedList, segConsumer || hoveredKey);
+    try {
+      const parsed = JSON.parse(rawTip);
+      const slices = Array.isArray(parsed.slices) ? parsed.slices : [];
+      if (parsed.kind === 'pool') {
+        posEl = anchorEl.closest?.('.host-share-bar') || anchorEl;
+      }
+      const rowsHtml = renderLedTooltipRowsHtml(
+        slices,
+        parsed.kind === 'pool' ? activeConsumers : null,
+        'name',
+        parsed.emptyText || '暂无负载'
+      );
+      const subWarnCls = parsed.subWarn === 'crit' ? ' is-crit' : (parsed.subWarn === 'warn' ? ' is-warn' : '');
+      const headHtml = parsed.sub
+        ? `<div class="host-led-tip-head is-split${slices.length === 0 ? ' is-empty' : ''}"><span>${esc(parsed.title)}</span><span class="host-led-tip-core${subWarnCls}">${esc(parsed.sub)}</span></div>`
+        : `<div class="host-led-tip-head${slices.length === 0 ? ' is-empty' : ''}">${esc(parsed.title)}</div>`;
+      tip.innerHTML = `${headHtml}${rowsHtml}`;
+    } catch {
+      tip.textContent = rawTip;
+    }
+    tip.hidden = false;
+    const rect = posEl.getBoundingClientRect?.();
+    if (rect) {
+      const tipRect = tip.getBoundingClientRect();
+      const left = Math.max(8, Math.min(window.innerWidth - tipRect.width - 8, rect.left + rect.width / 2 - tipRect.width / 2));
+      const top = rect.top - tipRect.height - 6 >= 8 ? rect.top - tipRect.height - 6 : rect.bottom + 6;
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.round(top)}px`;
+    }
+    return true;
+  };
+
   if (hostState.hoveredMemSeg !== null && hostState.overviewResource === 'mem') {
-    anchorEl = page?.querySelector?.(`[data-mem-seg="${CSS?.escape ? CSS.escape(hostState.hoveredMemSeg) : hostState.hoveredMemSeg}"]`);
-    const rawMemTip = anchorEl?.getAttribute?.('data-mem-tip');
-    if (anchorEl && rawMemTip) {
-      if (typeof getComputedStyle === 'function') {
-        const accent = getComputedStyle(anchorEl).getPropertyValue('--VmAccentBrush').trim();
-        if (accent) tip.style.setProperty('--VmAccentBrush', accent);
-      }
-      let posEl = anchorEl;
-      const segConsumer = hostState.hoveredMemSeg && !hostState.hoveredMemSeg.startsWith('dimm:')
-        ? hostState.hoveredMemSeg.slice(hostState.hoveredMemSeg.indexOf(':') + 1)
-        : null;
-      const activeMemConsumer = segConsumer || hostState.hoveredMemKey || hostState.selectedMemKey;
-      try {
-        const parsed = JSON.parse(rawMemTip);
-        const slices = Array.isArray(parsed.slices) ? parsed.slices : [];
-        if (parsed.kind === 'pool') {
-          posEl = anchorEl.closest?.('.host-share-bar') || anchorEl;
-        }
-        const rowsHtml = renderLedTooltipRowsHtml(
-          slices,
-          parsed.kind === 'pool' ? activeMemConsumer : null,
-          'name',
-          parsed.emptyText || '暂无负载'
-        );
-        const headHtml = parsed.sub
-          ? `<div class="host-led-tip-head is-split${slices.length === 0 ? ' is-empty' : ''}"><span>${esc(parsed.title)}</span><span class="host-led-tip-core">${esc(parsed.sub)}</span></div>`
-          : `<div class="host-led-tip-head${slices.length === 0 ? ' is-empty' : ''}">${esc(parsed.title)}</div>`;
-        tip.innerHTML = `${headHtml}${rowsHtml}`;
-      } catch {
-        tip.textContent = rawMemTip;
-      }
+    if (showSegPoolTooltip(hostState.hoveredMemSeg, 'data-mem-seg', 'data-mem-tip', hostState.selectedMemKeys, hostState.hoveredMemKey)) {
+      return;
+    }
+  }
+
+  if (hostState.hoveredStorageSeg !== null && hostState.overviewResource === 'storage') {
+    if (showSegPoolTooltip(hostState.hoveredStorageSeg, 'data-storage-seg', 'data-storage-tip', hostState.selectedStorageKeys, hostState.hoveredStorageKey)) {
+      return;
+    }
+  }
+
+  if (hostState.overviewResource === 'cpu' && hostState.hoveredLedLegend) {
+    const infoEl = page?.querySelector?.('[data-guest-limit-info][data-guest-limit-tip]');
+    const limitText = infoEl?.getAttribute?.('data-guest-limit-tip') || '';
+    if (infoEl && limitText) {
+      tip.classList.remove('is-pinned');
+      tip.innerHTML = `<div class="host-led-tip-note is-single">${esc(limitText)}</div>`;
       tip.hidden = false;
-      const rect = posEl.getBoundingClientRect?.();
+      const rect = infoEl.getBoundingClientRect?.();
       if (rect) {
         const tipRect = tip.getBoundingClientRect();
-        const left = Math.max(8, Math.min(window.innerWidth - tipRect.width - 8, rect.left + rect.width / 2 - tipRect.width / 2));
-        const top = rect.top - tipRect.height - 6 >= 8 ? rect.top - tipRect.height - 6 : rect.bottom + 6;
+        const leftRoom = rect.left - tipRect.width - 10;
+        const left = leftRoom >= 8
+          ? leftRoom
+          : Math.max(8, Math.min(window.innerWidth - tipRect.width - 8, rect.left + rect.width / 2 - tipRect.width / 2));
+        const top = Math.max(8, Math.min(window.innerHeight - tipRect.height - 8, rect.top + rect.height / 2 - tipRect.height / 2));
         tip.style.left = `${Math.round(left)}px`;
         tip.style.top = `${Math.round(top)}px`;
       }
@@ -5248,7 +8843,7 @@ function syncHostLedTooltip(page) {
     return;
   }
   const rect = tile.getBoundingClientRect?.();
-  const gridRect = page?.querySelector?.('.host-led-tile-grid')?.getBoundingClientRect?.();
+  const gridRect = page?.querySelector?.('.host-share-stage, .host-led-tile-grid')?.getBoundingClientRect?.();
   if (rect && gridRect && (rect.bottom < gridRect.top || rect.top > gridRect.bottom)) {
     tip.hidden = true;
     tip.classList.remove('is-pinned');
@@ -5259,11 +8854,11 @@ function syncHostLedTooltip(page) {
     if (accent) tip.style.setProperty('--VmAccentBrush', accent);
   }
   tip.classList.toggle('is-pinned', hostState.hoveredLedLp === null && hostState.selectedLedLp !== null);
-  const activeCpuConsumer = hostState.hoveredLedVm || hostState.selectedLedVm;
+  const activeCpuConsumers = buildActiveFocusSet(hostState.selectedLedVms, hostState.hoveredLedVm);
   try {
     const parsed = JSON.parse(rawTip);
     const slices = Array.isArray(parsed.slices) ? parsed.slices : [];
-    const rowsHtml = renderLedTooltipRowsHtml(slices, activeCpuConsumer, 'label');
+    const rowsHtml = renderLedTooltipRowsHtml(slices, activeCpuConsumers, 'label');
     const leftMeta = parsed.coreTypeLabel
       ? `<span class="host-led-tip-left"><span>线程 ${parsed.lp}</span><span class="host-led-tip-core">${esc(parsed.coreTypeLabel)}</span></span>`
       : `<span>线程 ${parsed.lp}</span>`;
@@ -5317,6 +8912,21 @@ export function initHostPage(options = {}) {
   if (!page || page.dataset.bound === 'true') return;
   page.dataset.bound = 'true';
 
+  page.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && hostState.topoInspector) {
+      hostState.topoInspector = null;
+      hostState.selectedTopoNode = null;
+      hostState.switchDeleteConfirmId = null;
+      hostState.switchComboOpen = null;
+      hostState.topoRightInset = 0;
+      renderHostPage();
+      return;
+    }
+    if (['Enter', ' '].includes(e.key) && e.target.matches('[data-topo-node]')) {
+      e.preventDefault();
+      if (!e.repeat) e.target.click();
+    }
+  });
   let topoDragging = false;
   let topoJustDragged = false;
   let topoPointerId = null;
@@ -5325,14 +8935,250 @@ export function initHostPage(options = {}) {
   let topoDragOrigX = 0;
   let topoDragOrigY = 0;
 
+  let topoKnifeActive = false;
+  let topoKnifePointerId = null;
+  let topoKnifePoints = [];
+  let topoKnifeHitEdgeIds = new Set();
+
+  let topoWireDrag = null;
+
+  const clientToTopoCanvas = (stage, clientX, clientY) => {
+    const rect = stage.getBoundingClientRect();
+    const z = Number(hostState.topoZoom) || 1;
+    const px = Number(hostState.topoPanX) || 0;
+    const py = Number(hostState.topoPanY) || 0;
+    return {
+      x: (clientX - rect.left - px) / z,
+      y: (clientY - rect.top - py) / z
+    };
+  };
+
+  const getValidTargetSockets = (sourceSock) => {
+    const allSocks = latestHostTopo?.sockets || [];
+    if (!sourceSock) return [];
+    if (sourceSock.role === 'vm-in') return allSocks.filter((s) => s.role === 'sw-out');
+    if (sourceSock.role === 'sw-out') return allSocks.filter((s) => s.role === 'vm-in');
+    if (sourceSock.role === 'nic-out') return allSocks.filter((s) => s.role === 'sw-in');
+    if (sourceSock.role === 'sw-in') return allSocks.filter((s) => s.role === 'nic-out');
+    return [];
+  };
+
+  const findSnapTargetSocket = (sourceSock, cx, cy, validTargets) => {
+    const z = Number(hostState.topoZoom) || 1;
+    const snapRadius = Math.max(24, 28 / z);
+    let best = null;
+    let bestDist = snapRadius;
+    for (const cand of validTargets) {
+      const d = Math.hypot(cand.x - cx, cand.y - cy);
+      if (d < bestDist) {
+        bestDist = d;
+        best = cand;
+      }
+    }
+    if (best) return best;
+    // Also allow dropping directly on the target node body (just like Blender node auto-snap)
+    if (sourceSock.role === 'vm-in') {
+      const swNode = (latestHostTopo?.switchNodes || []).find(
+        (s) => cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h
+      );
+      if (swNode) return validTargets.find((t) => t.switchId === swNode.sw.id) || null;
+    } else if (sourceSock.role === 'nic-out') {
+      const swNode = (latestHostTopo?.switchNodes || []).find(
+        (s) => !isHcnSwitch(s.sw) && cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h
+      );
+      if (swNode) return validTargets.find((t) => t.switchId === swNode.sw.id) || null;
+    } else if (sourceSock.role === 'sw-out') {
+      for (const r of latestHostTopo?.rightNodes || []) {
+        if (cx < r.x || cx > r.x + r.w || cy < r.y || cy > r.y + r.h) continue;
+        let closestPort = null;
+        let minDy = 36;
+        for (const p of r.ports || []) {
+          const dy = Math.abs(p.anchorY - cy);
+          if (dy < minDy) {
+            minDy = dy;
+            closestPort = p;
+          }
+        }
+        if (closestPort) return validTargets.find((t) => t.portId === closestPort.id) || null;
+      }
+    }
+    return null;
+  };
+
+  const distPointToSeg = (px, py, x1, y1, x2, y2) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  };
+
+  const activeTouchPointers = new Map();
+  let topoPinchState = null;
+
+  const startTopoPinch = (stage) => {
+    const pts = [...activeTouchPointers.values()];
+    if (pts.length < 2) return;
+    const rect = stage.getBoundingClientRect();
+    const p1 = pts[0];
+    const p2 = pts[1];
+    const dist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const midX = (p1.x + p2.x) / 2 - rect.left;
+    const midY = (p1.y + p2.y) / 2 - rect.top;
+    const startZoom = Number(hostState.topoZoom) || 1;
+    const startPanX = Number(hostState.topoPanX) || 0;
+    const startPanY = Number(hostState.topoPanY) || 0;
+    topoPinchState = {
+      startDist: dist,
+      startZoom,
+      worldX: (midX - startPanX) / startZoom,
+      worldY: (midY - startPanY) / startZoom
+    };
+    topoDragging = false;
+    topoPointerId = null;
+    topoJustDragged = true;
+    stage.classList.remove('is-dragging');
+  };
+
+  const resetTopoWireVisuals = (stage) => {
+    if (!stage) return;
+    stage.classList.remove('is-wiring');
+    const dragWire = stage.querySelector('#hostTopoDragWire');
+    if (dragWire) {
+      dragWire.setAttribute('d', '');
+      dragWire.style.display = 'none';
+      dragWire.classList.remove('is-snapped');
+    }
+    const dragDot = stage.querySelector('#hostTopoDragDot');
+    if (dragDot) {
+      dragDot.style.display = 'none';
+    }
+    stage.querySelectorAll('.is-detaching').forEach((el) => el.classList.remove('is-detaching'));
+    stage.querySelectorAll('[data-topo-socket]').forEach((el) => {
+      el.classList.remove('is-source', 'is-valid-target', 'is-snap-target');
+    });
+  };
+
+  const updateTopoWireVisuals = (stage, drag, clientX, clientY) => {
+    const pt = clientToTopoCanvas(stage, clientX, clientY);
+    const snap = findSnapTargetSocket(drag.sourceSock, pt.x, pt.y, drag.validTargets);
+    drag.snapTarget = snap;
+    const tx = snap ? snap.x : pt.x;
+    const ty = snap ? snap.y : pt.y;
+    const sx = drag.sourceSock.x;
+    const sy = drag.sourceSock.y;
+    const isLeftward = drag.sourceSock.role === 'vm-in' || drag.sourceSock.role === 'sw-in';
+    const dx = Math.max(42, Math.abs(tx - sx) * 0.48);
+    const c1x = isLeftward ? sx - dx : sx + dx;
+    const c2x = isLeftward ? tx + dx : tx - dx;
+    const wireColor = snap ? snap.color || drag.sourceSock.color : drag.sourceSock.color;
+    const dragWire = stage.querySelector('#hostTopoDragWire');
+    if (dragWire) {
+      dragWire.setAttribute('d', `M ${sx} ${sy} C ${c1x} ${sy}, ${c2x} ${ty}, ${tx} ${ty}`);
+      dragWire.setAttribute('stroke', wireColor);
+      dragWire.classList.toggle('is-snapped', Boolean(snap));
+      dragWire.style.display = '';
+    }
+    const dragDot = stage.querySelector('#hostTopoDragDot');
+    if (dragDot) {
+      dragDot.setAttribute('cx', tx.toFixed(1));
+      dragDot.setAttribute('cy', ty.toFixed(1));
+      dragDot.setAttribute('fill', wireColor);
+      dragDot.style.display = '';
+    }
+    stage.querySelectorAll('[data-topo-socket]').forEach((el) => {
+      el.classList.toggle('is-snap-target', Boolean(snap && el.getAttribute('data-topo-socket') === snap.id));
+    });
+  };
+
+  page.addEventListener('contextmenu', (e) => {
+    if (e.target.closest?.('#hostTopoStage') && !e.target.closest('[data-topo-keep-open]')) {
+      e.preventDefault();
+    }
+  });
+
   page.addEventListener('pointerdown', (e) => {
     const stage = e.target.closest?.('#hostTopoStage');
     if (!stage) return;
+
+    // Multi-touch tracking for pinch-to-zoom & two-finger pan
+    if (e.pointerType === 'touch' && !e.target.closest('[data-topo-keep-open]')) {
+      activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouchPointers.size >= 2) {
+        if (topoWireDrag) {
+          topoWireDrag = null;
+          resetTopoWireVisuals(stage);
+        }
+        startTopoPinch(stage);
+        try {
+          stage.setPointerCapture(e.pointerId);
+        } catch {}
+        return;
+      }
+    }
+
+    // Right-click: Blender-style scissors knife cut
+    if (e.button === 2) {
+      if (hostState.isLive || hostState.mockNetVms || e.target.closest('[data-topo-keep-open]')) return;
+      e.preventDefault();
+      topoKnifeActive = true;
+      topoKnifePointerId = e.pointerId;
+      topoKnifeHitEdgeIds = new Set();
+      const pt = clientToTopoCanvas(stage, e.clientX, e.clientY);
+      topoKnifePoints = [pt];
+      stage.classList.add('is-knife-cutting');
+      try {
+        stage.setPointerCapture(e.pointerId);
+      } catch {}
+      return;
+    }
+
     if (e.button !== 0 && e.button !== 1) return;
+
+    // Left-click on a socket dot: Blender-style wire drag-to-connect
+    const sockEl = e.button === 0 ? e.target.closest?.('[data-topo-socket]') : null;
+    if (sockEl && !hostState.isLive && !hostState.mockNetVms) {
+      const sockId = sockEl.getAttribute('data-topo-socket');
+      const sourceSock = (latestHostTopo?.sockets || []).find((s) => s.id === sockId);
+      if (sourceSock) {
+        e.preventDefault();
+        e.stopPropagation();
+        const validTargets = getValidTargetSockets(sourceSock);
+        const validSet = new Set(validTargets.map((s) => s.id));
+        topoWireDrag = {
+          sourceSock,
+          validTargets,
+          pointerId: e.pointerId,
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          moved: false,
+          snapTarget: null
+        };
+        stage.classList.add('is-wiring');
+        stage.querySelectorAll('[data-topo-socket]').forEach((el) => {
+          const id = el.getAttribute('data-topo-socket');
+          el.classList.toggle('is-source', id === sourceSock.id);
+          el.classList.toggle('is-valid-target', validSet.has(id));
+          el.classList.remove('is-snap-target');
+        });
+        if (sourceSock.role === 'vm-in' && sourceSock.connected && sourceSock.switchId) {
+          const oldEdgeId = `edge:sw:${sourceSock.switchId}:${sourceSock.portId}`;
+          stage.querySelector(`[data-topo-edge="${CSS.escape(oldEdgeId)}"]`)?.classList.add('is-detaching');
+        }
+        updateTopoWireVisuals(stage, topoWireDrag, e.clientX, e.clientY);
+        try {
+          stage.setPointerCapture(e.pointerId);
+        } catch {}
+        return;
+      }
+    }
+
     if (
       e.target.closest('button') ||
       e.target.closest('input') ||
       e.target.closest('[data-topo-keep-open]') ||
+      e.target.closest('[data-topo-socket]') ||
       e.target.closest('[data-topo-node]')
     ) {
       return;
@@ -5347,10 +9193,63 @@ export function initHostPage(options = {}) {
   });
 
   page.addEventListener('pointermove', (e) => {
-    if (!topoDragging) return;
     const stage = page.querySelector?.('#hostTopoStage');
+    if (!stage) return;
+
+    if (e.pointerType === 'touch' && activeTouchPointers.has(e.pointerId)) {
+      activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (topoPinchState && activeTouchPointers.size >= 2) {
+        const pts = [...activeTouchPointers.values()];
+        const rect = stage.getBoundingClientRect();
+        const p1 = pts[0];
+        const p2 = pts[1];
+        const dist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+        const midX = (p1.x + p2.x) / 2 - rect.left;
+        const midY = (p1.y + p2.y) / 2 - rect.top;
+        const nextZoom = Math.min(1.85, Math.max(0.18, Number((topoPinchState.startZoom * (dist / topoPinchState.startDist)).toFixed(3))));
+        hostState.topoAutoFit = false;
+        hostState.topoZoom = nextZoom;
+        hostState.topoPanX = midX - topoPinchState.worldX * nextZoom;
+        hostState.topoPanY = midY - topoPinchState.worldY * nextZoom;
+        syncHostTopoViewport(page);
+        return;
+      }
+    }
+
+    if (topoKnifeActive) {
+      const pt = clientToTopoCanvas(stage, e.clientX, e.clientY);
+      const last = topoKnifePoints[topoKnifePoints.length - 1];
+      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 3) {
+        topoKnifePoints.push(pt);
+        const knifeLine = stage.querySelector('#hostTopoKnifeLine');
+        if (knifeLine) {
+          knifeLine.setAttribute('points', topoKnifePoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+          knifeLine.style.display = '';
+        }
+        const hitIds = new Set();
+        (latestHostTopo?.edges || []).forEach((edge) => {
+          if (isCuttableTopoEdge(edge) && topoPolylineCrossesEdge(topoKnifePoints, edge)) {
+            hitIds.add(edge.id);
+          }
+        });
+        topoKnifeHitEdgeIds = hitIds;
+        stage.querySelectorAll('[data-topo-edge]').forEach((el) => {
+          el.classList.toggle('is-knife-hit', hitIds.has(el.getAttribute('data-topo-edge')));
+        });
+      }
+      return;
+    }
+
+    if (topoWireDrag) {
+      const distMoved = Math.hypot(e.clientX - topoWireDrag.startClientX, e.clientY - topoWireDrag.startClientY);
+      if (distMoved > 4) topoWireDrag.moved = true;
+      updateTopoWireVisuals(stage, topoWireDrag, e.clientX, e.clientY);
+      return;
+    }
+
+    if (!topoDragging) return;
     const panLayer = page.querySelector?.('#hostTopoPanLayer');
-    if (!stage || !panLayer) return;
+    if (!panLayer) return;
     const dx = e.clientX - topoDragStartX;
     const dy = e.clientY - topoDragStartY;
     if (!topoJustDragged && Math.hypot(dx, dy) > 4) {
@@ -5370,10 +9269,138 @@ export function initHostPage(options = {}) {
   });
 
   const endTopoDrag = (e) => {
+    const stage = page.querySelector?.('#hostTopoStage');
+
+    if (e.pointerType === 'touch' && activeTouchPointers.has(e.pointerId)) {
+      activeTouchPointers.delete(e.pointerId);
+      if (topoPinchState) {
+        if (activeTouchPointers.size < 2) {
+          topoPinchState = null;
+          if (activeTouchPointers.size === 1) {
+            const [remId, remPt] = [...activeTouchPointers.entries()][0];
+            topoDragging = true;
+            topoPointerId = remId;
+            topoDragStartX = remPt.x;
+            topoDragStartY = remPt.y;
+            topoDragOrigX = Number(hostState.topoPanX) || 0;
+            topoDragOrigY = Number(hostState.topoPanY) || 0;
+          }
+        }
+        try {
+          stage?.releasePointerCapture(e.pointerId);
+        } catch {}
+        return;
+      }
+    }
+
+    if (topoKnifeActive) {
+      topoKnifeActive = false;
+      const hitIds = new Set(topoKnifeHitEdgeIds);
+      // Also allow quick right-click directly on a wire to snip it
+      if (hitIds.size === 0 && topoKnifePoints.length > 0) {
+        const clickPt = topoKnifePoints[0];
+        const z = Number(hostState.topoZoom) || 1;
+        const clickTol = Math.max(8, 11 / z);
+        for (const edge of latestHostTopo?.edges || []) {
+          if (!isCuttableTopoEdge(edge)) continue;
+          const pts = edge._samplePts || (edge._samplePts = sampleTopoEdgePoints(edge));
+          let hit = false;
+          for (let i = 0; i < pts.length - 1; i++) {
+            if (distPointToSeg(clickPt.x, clickPt.y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) <= clickTol) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit) {
+            hitIds.add(edge.id);
+            break;
+          }
+        }
+      }
+      topoKnifePoints = [];
+      topoKnifeHitEdgeIds = new Set();
+      if (stage) {
+        stage.classList.remove('is-knife-cutting');
+        const knifeLine = stage.querySelector('#hostTopoKnifeLine');
+        if (knifeLine) {
+          knifeLine.setAttribute('points', '');
+          knifeLine.style.display = 'none';
+        }
+        stage.querySelectorAll('.is-knife-hit').forEach((el) => el.classList.remove('is-knife-hit'));
+        try {
+          if (topoKnifePointerId != null) stage.releasePointerCapture(topoKnifePointerId);
+        } catch {}
+      }
+      topoKnifePointerId = null;
+
+      if (hitIds.size > 0) {
+        let cutCount = 0;
+        (latestHostTopo?.edges || []).forEach((edge) => {
+          if (hitIds.has(edge.id) && applyTopoEdgeCut(edge)) cutCount++;
+        });
+        if (cutCount > 0) {
+          hostState.notice = { severity: 'success', text: cutCount === 1 ? '已剪断 1 条连线' : `已剪断 ${cutCount} 条连线` };
+          renderHostAndNetworkPages();
+        }
+      }
+      return;
+    }
+
+    if (topoWireDrag) {
+      const drag = topoWireDrag;
+      topoWireDrag = null;
+      resetTopoWireVisuals(stage);
+      if (stage) {
+        try {
+          stage.releasePointerCapture(drag.pointerId);
+        } catch {}
+      }
+      if (drag.moved) topoJustDragged = true;
+
+      const src = drag.sourceSock;
+      const dst = drag.snapTarget;
+      if (dst) {
+        if ((src.role === 'vm-in' && dst.role === 'sw-out') || (src.role === 'sw-out' && dst.role === 'vm-in')) {
+          const vmSock = src.role === 'vm-in' ? src : dst;
+          const swSock = src.role === 'sw-out' ? src : dst;
+          if (connectVmPortToSwitch(vmSock.portId, swSock.switchId)) {
+            hostState.notice = {
+              severity: 'success',
+              text: `已将「${vmSock.vmName} / ${vmSock.portName}」接入「${swSock.switchName}」`
+            };
+            renderHostAndNetworkPages();
+          }
+        } else if ((src.role === 'nic-out' && dst.role === 'sw-in') || (src.role === 'sw-in' && dst.role === 'nic-out')) {
+          const nicSock = src.role === 'nic-out' ? src : dst;
+          const swSock = src.role === 'sw-in' ? src : dst;
+          const res = bindWmiSwitchToNic(swSock.switchId, nicSock.nicId);
+          if (res.ok) {
+            hostState.notice = {
+              severity: 'success',
+              text: `已将「${res.sw.name}」桥接到物理网卡「${res.nic.name}」`
+            };
+            renderHostAndNetworkPages();
+          } else if (res.reason) {
+            hostState.notice = { severity: 'error', text: res.reason };
+            renderHostPage();
+          }
+        }
+      } else if (drag.moved && src.role === 'vm-in' && src.connected) {
+        // Blender-style pull-off input socket to disconnect
+        if (connectVmPortToSwitch(src.portId, null)) {
+          hostState.notice = {
+            severity: 'success',
+            text: `已断开「${src.vmName} / ${src.portName}」的连线`
+          };
+          renderHostAndNetworkPages();
+        }
+      }
+      return;
+    }
+
     if (!topoDragging) return;
     topoDragging = false;
     topoPointerId = null;
-    const stage = page.querySelector?.('#hostTopoStage');
     if (stage) {
       stage.classList.remove('is-dragging');
       try {
@@ -5388,12 +9415,19 @@ export function initHostPage(options = {}) {
     'wheel',
     (e) => {
       const stage = e.target.closest?.('#hostTopoStage');
-      if (!stage) return;
+      if (!stage || e.target.closest('[data-topo-keep-open]')) return;
       e.preventDefault();
       const rect = stage.getBoundingClientRect();
       const curZoom = Number(hostState.topoZoom) || 1;
-      const step = e.deltaY < 0 ? 0.1 : -0.1;
-      const nextZoom = Math.min(1.85, Math.max(0.45, Number((curZoom + step).toFixed(2))));
+      let nextZoom;
+      if (e.ctrlKey) {
+        // Precision touchpad pinch-to-zoom
+        const factor = Math.exp(-e.deltaY * 0.01);
+        nextZoom = Math.min(1.85, Math.max(0.18, Number((curZoom * factor).toFixed(3))));
+      } else {
+        const step = e.deltaY < 0 ? 0.1 : -0.1;
+        nextZoom = Math.min(1.85, Math.max(0.18, Number((curZoom + step).toFixed(2))));
+      }
       if (nextZoom === curZoom) return;
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
@@ -5424,6 +9458,7 @@ export function initHostPage(options = {}) {
         hostState.hoveredLedLp !== null ||
         hostState.selectedLedLp !== null ||
         hostState.hoveredMemSeg !== null ||
+        hostState.hoveredStorageSeg !== null ||
         hostState.hoveredGpuEngine !== null ||
         hostState.selectedGpuEngine !== null
       ) {
@@ -5434,7 +9469,7 @@ export function initHostPage(options = {}) {
   );
 
   page.addEventListener('mouseover', (e) => {
-    if (topoDragging) return;
+    if (topoDragging || topoWireDrag || topoKnifeActive || topoPinchState) return;
     let tipDirty = false;
     let pageDirty = false;
 
@@ -5442,6 +9477,12 @@ export function initHostPage(options = {}) {
     const nextMemSeg = memSeg ? memSeg.getAttribute('data-mem-seg') : null;
     if (hostState.hoveredMemSeg !== nextMemSeg) {
       hostState.hoveredMemSeg = nextMemSeg;
+      tipDirty = true;
+    }
+    const storageSeg = e.target.closest?.('[data-storage-seg]');
+    const nextStorageSeg = storageSeg ? storageSeg.getAttribute('data-storage-seg') : null;
+    if (hostState.hoveredStorageSeg !== nextStorageSeg) {
+      hostState.hoveredStorageSeg = nextStorageSeg;
       tipDirty = true;
     }
     const lpTile = e.target.closest?.('[data-led-lp]');
@@ -5457,11 +9498,17 @@ export function initHostPage(options = {}) {
       tipDirty = true;
     }
 
+    const infoTarget = e.target.closest?.('[data-guest-limit-info]');
     const target = e.target.closest?.('[data-host-led-vm]');
     const nextVm = target ? target.getAttribute('data-host-led-vm') : null;
+    const nextLedLegend = Boolean(infoTarget);
     if (hostState.hoveredLedVm !== nextVm) {
       hostState.hoveredLedVm = nextVm;
       pageDirty = true;
+    }
+    if (Boolean(hostState.hoveredLedLegend) !== nextLedLegend) {
+      hostState.hoveredLedLegend = nextLedLegend;
+      tipDirty = true;
     }
     const memTarget = e.target.closest?.('[data-mem-key]');
     const nextMem = memTarget ? memTarget.getAttribute('data-mem-key') : null;
@@ -5482,8 +9529,8 @@ export function initHostPage(options = {}) {
       pageDirty = true;
     }
 
-    const topoTarget = e.target.closest?.('[data-topo-node]');
-    const nextTopo = topoTarget ? topoTarget.getAttribute('data-topo-node') : null;
+    const topoTarget = e.target.closest?.('[data-topo-node], [data-topo-legend]');
+    const nextTopo = topoTarget ? (topoTarget.getAttribute('data-topo-node') || topoTarget.getAttribute('data-topo-legend')) : null;
     if (hostState.suppressedHoverTopoNode && nextTopo !== hostState.suppressedHoverTopoNode) {
       hostState.suppressedHoverTopoNode = null;
     }
@@ -5494,15 +9541,17 @@ export function initHostPage(options = {}) {
 
     if (pageDirty) {
       renderHostPage();
-    } else if (tipDirty) {
+    }
+    if (pageDirty || tipDirty) {
       syncHostLedTooltip(page);
     }
   });
 
   page.addEventListener('mouseleave', () => {
     let changed = false;
-    if (hostState.hoveredLedVm) {
+    if (hostState.hoveredLedVm || hostState.hoveredLedLegend) {
       hostState.hoveredLedVm = null;
+      hostState.hoveredLedLegend = false;
       changed = true;
     }
     if (hostState.hoveredMemKey) {
@@ -5524,6 +9573,10 @@ export function initHostPage(options = {}) {
     }
     if (hostState.hoveredMemSeg !== null) {
       hostState.hoveredMemSeg = null;
+      syncHostLedTooltip(page);
+    }
+    if (hostState.hoveredStorageSeg !== null) {
+      hostState.hoveredStorageSeg = null;
       syncHostLedTooltip(page);
     }
     if (hostState.hoveredLedLp !== null) {
@@ -5576,7 +9629,7 @@ export function initHostPage(options = {}) {
       const stage = page.querySelector?.('#hostTopoStage');
       const curZoom = Number(hostState.topoZoom) || 1;
       const step = e.target.closest('#hostTopoZoomInBtn') ? 0.15 : -0.15;
-      const nextZoom = Math.min(1.85, Math.max(0.45, Number((curZoom + step).toFixed(2))));
+      const nextZoom = Math.min(1.85, Math.max(0.18, Number((curZoom + step).toFixed(2))));
       if (stage && nextZoom !== curZoom) {
         const cx = (stage.clientWidth || 0) / 2;
         const cy = (stage.clientHeight || 0) / 2;
@@ -5599,28 +9652,103 @@ export function initHostPage(options = {}) {
       return;
     }
 
-    const topoNode = e.target.closest?.('[data-topo-node]');
+    if (e.target.closest('#hostTopoCreateSwitchBtn')) {
+      e.stopPropagation();
+      if (hostState.isLive) return;
+      if (hostState.topoInspector?.kind === 'create-switch') {
+        hostState.topoInspector = null;
+        hostState.topoRightInset = 0;
+        renderHostPage();
+        return;
+      }
+      hostState.selectedTopoNode = null;
+      hostState.switchDeleteConfirmId = null;
+      hostState.switchComboOpen = null;
+      resetSwitchCreateDraft('Bridge');
+      hostState.topoInspector = { kind: 'create-switch' };
+      hostState.topoRightInset = 316;
+      renderHostPage();
+      requestAnimationFrame(() => {
+        page.querySelector('#hostSwCreateNameInput')?.focus();
+      });
+      return;
+    }
+
+    if (e.target.closest('[data-topo-drawer-close]')) {
+      e.stopPropagation();
+      hostState.topoInspector = null;
+      hostState.selectedTopoNode = null;
+      hostState.switchDeleteConfirmId = null;
+      hostState.switchComboOpen = null;
+      hostState.topoRightInset = 0;
+      renderHostPage();
+      return;
+    }
+
+    if (e.target.closest('[data-topo-socket]')) {
+      topoJustDragged = false;
+      return;
+    }
+
+    const topoNode = e.target.closest?.('[data-topo-node], [data-topo-legend]');
     if (topoNode) {
       if (topoJustDragged) {
         topoJustDragged = false;
         return;
       }
       e.stopPropagation();
-      const nodeId = topoNode.getAttribute('data-topo-node');
+      const nodeId = topoNode.getAttribute('data-topo-node') || topoNode.getAttribute('data-topo-legend');
+      const isSwNode = nodeId && nodeId.startsWith('sw:');
       if (hostState.selectedTopoNode === nodeId) {
         hostState.selectedTopoNode = null;
         hostState.suppressedHoverTopoNode = nodeId;
+        if (hostState.topoInspector) {
+          hostState.topoInspector = null;
+          hostState.switchDeleteConfirmId = null;
+          hostState.switchComboOpen = null;
+          hostState.topoRightInset = 0;
+          renderHostPage();
+          return;
+        }
       } else {
         hostState.selectedTopoNode = nodeId;
         hostState.suppressedHoverTopoNode = null;
+        hostState.switchDeleteConfirmId = null;
+        hostState.switchComboOpen = null;
+        if (isSwNode) {
+          hostState.topoInspector = { kind: 'switch', switchId: nodeId.slice(3) };
+          hostState.topoRightInset = 316;
+          renderHostPage();
+          return;
+        }
+        if (hostState.topoInspector) {
+          hostState.topoInspector = null;
+          hostState.topoRightInset = 0;
+          renderHostPage();
+          return;
+        }
       }
       applyHostTopoFocusDom(page);
+      return;
+    }
+
+    if (e.target.closest('[data-topo-keep-open]')) {
       return;
     }
 
     if (e.target.closest('#hostTopoStage')) {
       if (topoJustDragged) {
         topoJustDragged = false;
+        return;
+      }
+      if (hostState.topoInspector) {
+        hostState.topoInspector = null;
+        hostState.selectedTopoNode = null;
+        hostState.suppressedHoverTopoNode = null;
+        hostState.switchDeleteConfirmId = null;
+        hostState.switchComboOpen = null;
+        hostState.topoRightInset = 0;
+        renderHostPage();
         return;
       }
       if (hostState.selectedTopoNode || hostState.suppressedHoverTopoNode) {
@@ -5634,7 +9762,7 @@ export function initHostPage(options = {}) {
     const ledChip = e.target.closest('[data-host-led-vm]');
     if (ledChip) {
       const vmKey = ledChip.getAttribute('data-host-led-vm');
-      hostState.selectedLedVm = hostState.selectedLedVm === vmKey ? null : vmKey;
+      hostState.selectedLedVms = toggleSelectionKey(hostState.selectedLedVms, vmKey);
       hostState.selectedLedLp = null;
       if (hostState.hoveredLedVm !== vmKey) hostState.hoveredLedVm = null;
       renderHostPage();
@@ -5646,7 +9774,7 @@ export function initHostPage(options = {}) {
       const lpNum = Number(lpTile.getAttribute('data-led-lp'));
       if (Number.isFinite(lpNum)) {
         hostState.selectedLedLp = hostState.selectedLedLp === lpNum ? null : lpNum;
-        hostState.selectedLedVm = null;
+        hostState.selectedLedVms = [];
         renderHostPage();
         return;
       }
@@ -5655,13 +9783,13 @@ export function initHostPage(options = {}) {
     if (
       hostState.activeTab === 'overview' &&
       hostState.overviewResource === 'cpu' &&
-      (hostState.selectedLedLp !== null || hostState.selectedLedVm !== null) &&
+      (hostState.selectedLedLp !== null || (hostState.selectedLedVms || []).length > 0) &&
       !e.target.closest('button') &&
       !e.target.closest('[data-led-lp]') &&
       !e.target.closest('[data-host-led-vm]')
     ) {
       hostState.selectedLedLp = null;
-      hostState.selectedLedVm = null;
+      hostState.selectedLedVms = [];
       hostState.hoveredLedVm = null;
       hostState.hoveredLedLp = null;
       renderHostPage();
@@ -5671,7 +9799,7 @@ export function initHostPage(options = {}) {
     const memChip = e.target.closest('[data-mem-key]');
     if (memChip) {
       const memKey = memChip.getAttribute('data-mem-key');
-      hostState.selectedMemKey = hostState.selectedMemKey === memKey ? null : memKey;
+      hostState.selectedMemKeys = toggleSelectionKey(hostState.selectedMemKeys, memKey);
       if (hostState.hoveredMemKey !== memKey) hostState.hoveredMemKey = null;
       renderHostPage();
       return;
@@ -5680,12 +9808,12 @@ export function initHostPage(options = {}) {
     if (
       hostState.activeTab === 'overview' &&
       hostState.overviewResource === 'mem' &&
-      hostState.selectedMemKey !== null &&
+      (hostState.selectedMemKeys || []).length > 0 &&
       !e.target.closest('button') &&
       !e.target.closest('[data-mem-key]') &&
       !e.target.closest('[data-mem-seg]')
     ) {
-      hostState.selectedMemKey = null;
+      hostState.selectedMemKeys = [];
       hostState.hoveredMemKey = null;
       renderHostPage();
       return;
@@ -5694,7 +9822,7 @@ export function initHostPage(options = {}) {
     const gpuChip = e.target.closest('[data-gpu-key]');
     if (gpuChip) {
       const gpuKey = gpuChip.getAttribute('data-gpu-key');
-      hostState.selectedGpuKey = hostState.selectedGpuKey === gpuKey ? null : gpuKey;
+      hostState.selectedGpuKeys = toggleSelectionKey(hostState.selectedGpuKeys, gpuKey);
       hostState.selectedGpuEngine = null;
       if (hostState.hoveredGpuKey !== gpuKey) hostState.hoveredGpuKey = null;
       renderHostPage();
@@ -5705,7 +9833,7 @@ export function initHostPage(options = {}) {
     if (gpuEngCard) {
       const engId = gpuEngCard.getAttribute('data-gpu-eng-card');
       hostState.selectedGpuEngine = hostState.selectedGpuEngine === engId ? null : engId;
-      hostState.selectedGpuKey = null;
+      hostState.selectedGpuKeys = [];
       renderHostPage();
       return;
     }
@@ -5713,13 +9841,13 @@ export function initHostPage(options = {}) {
     if (
       hostState.activeTab === 'overview' &&
       hostState.overviewResource === 'gpu' &&
-      (hostState.selectedGpuEngine !== null || hostState.selectedGpuKey !== null) &&
+      (hostState.selectedGpuEngine !== null || (hostState.selectedGpuKeys || []).length > 0) &&
       !e.target.closest('button') &&
       !e.target.closest('[data-gpu-key]') &&
       !e.target.closest('[data-gpu-eng-card]')
     ) {
       hostState.selectedGpuEngine = null;
-      hostState.selectedGpuKey = null;
+      hostState.selectedGpuKeys = [];
       hostState.hoveredGpuKey = null;
       hostState.hoveredGpuEngine = null;
       renderHostPage();
@@ -5729,7 +9857,7 @@ export function initHostPage(options = {}) {
     const storageChip = e.target.closest('[data-storage-key]');
     if (storageChip) {
       const storageKey = storageChip.getAttribute('data-storage-key');
-      hostState.selectedStorageKey = hostState.selectedStorageKey === storageKey ? null : storageKey;
+      hostState.selectedStorageKeys = toggleSelectionKey(hostState.selectedStorageKeys, storageKey);
       if (hostState.hoveredStorageKey !== storageKey) hostState.hoveredStorageKey = null;
       renderHostPage();
       return;
@@ -5738,11 +9866,11 @@ export function initHostPage(options = {}) {
     if (
       hostState.activeTab === 'overview' &&
       hostState.overviewResource === 'storage' &&
-      hostState.selectedStorageKey !== null &&
+      (hostState.selectedStorageKeys || []).length > 0 &&
       !e.target.closest('button') &&
       !e.target.closest('[data-storage-key]')
     ) {
-      hostState.selectedStorageKey = null;
+      hostState.selectedStorageKeys = [];
       hostState.hoveredStorageKey = null;
       renderHostPage();
       return;
@@ -5750,7 +9878,7 @@ export function initHostPage(options = {}) {
 
     const tabBtn = e.target.closest('[data-host-tab]');
     if (tabBtn) {
-      hostState.activeTab = tabBtn.getAttribute('data-host-tab') || 'state';
+      hostState.activeTab = tabBtn.getAttribute('data-host-tab') || 'overview';
       if (hostState.activeTab !== 'overview') hostState.topoFullscreen = false;
       renderHostPage();
       return;
@@ -5768,6 +9896,7 @@ export function initHostPage(options = {}) {
       hostState.hoveredGpuEngine = null;
       if (hostState.overviewResource !== 'gpu') hostState.selectedGpuEngine = null;
       hostState.hoveredStorageKey = null;
+      hostState.hoveredStorageSeg = null;
       hostState.hoveredTopoNode = null;
       hostState.suppressedHoverTopoNode = null;
       if (hostState.overviewResource !== 'net') hostState.topoFullscreen = false;
@@ -5777,17 +9906,9 @@ export function initHostPage(options = {}) {
       return;
     }
 
-    const railBtn = e.target.closest('[data-host-rail]');
-    if (railBtn) {
-      const [kind, idxStr] = (railBtn.getAttribute('data-host-rail') || 'cpu:0').split(':');
-      hostState.selectedRail = { kind, idx: Number(idxStr) || 0 };
-      renderHostPage();
-      return;
-    }
-
     const jumpBtn = e.target.closest('[data-host-jump]');
     if (jumpBtn) {
-      const [tab, section] = (jumpBtn.getAttribute('data-host-jump') || 'policy:platform').split(':');
+      const [tab, section] = (jumpBtn.getAttribute('data-host-jump') || 'policy:general').split(':');
       hostState.activeTab = tab === 'switches' ? 'switches' : 'policy';
       if (hostState.activeTab === 'policy' && section) {
         hostState.policySub = section;
@@ -5798,7 +9919,7 @@ export function initHostPage(options = {}) {
 
     const policySubBtn = e.target.closest('[data-host-policy-sub]');
     if (policySubBtn) {
-      hostState.policySub = policySubBtn.getAttribute('data-host-policy-sub') || 'scheduler';
+      hostState.policySub = policySubBtn.getAttribute('data-host-policy-sub') || 'general';
       renderHostPage();
       return;
     }
@@ -5857,45 +9978,9 @@ export function initHostPage(options = {}) {
       return;
     }
 
-    const swMgmt = e.target.closest('[data-host-sw-mgmt]');
-    if (swMgmt) {
-      const id = swMgmt.getAttribute('data-host-sw-mgmt');
-      const sw = hostState.switches.find((x) => x.id === id);
-      if (sw) {
-        sw.allowManagementOs = !sw.allowManagementOs;
-        hostState.notice = { severity: 'success', text: '已应用' };
-        renderHostPage();
-      }
-      return;
-    }
-
-    if (e.target.closest('#hostAddSwitchBtn')) {
-      const idx = hostState.switches.length + 1;
-      const swName = `Custom Switch ${idx}`;
-      dispatchHostMutation(
-        'createSwitch',
-        { name: swName, mode: 'Isolated' },
-        () => {
-          hostState.switches.push({
-            id: `sw-custom-${idx}`,
-            name: swName,
-            switchKind: 'Private',
-            natEngine: 'None',
-            subnetPrefix: null,
-            mode: 'Isolated',
-            allowManagementOs: false,
-            upstream: '无宿主机或外网连接',
-            ipv4: '---',
-            sendRate: '0 Kbps',
-            recvRate: '0 Kbps',
-            sendPts: [0, 0, 0, 0, 0, 0, 0],
-            recvPts: [0, 0, 0, 0, 0, 0, 0],
-            endpoints: [],
-            expanded: true
-          });
-        },
-        { severity: 'success', text: `已新建专用交换机 ${swName}` }
-      );
+    if (e.target.closest('#hostRefreshSwitchesBtn')) {
+      if (hostState.isLive) dispatchHostMutation('refreshNetwork', {}, null, null);
+      else renderHostAndNetworkPages();
       return;
     }
 
@@ -5918,148 +10003,35 @@ export function initHostPage(options = {}) {
       return;
     }
 
-    if (e.target.closest('#hostPowerPlanTrigger')) {
-      e.stopPropagation();
-      hostState.powerOpenSettingCombo = null;
-      hostState.powerComboOpen = !hostState.powerComboOpen;
-      renderHostPage();
-      return;
-    }
-
-    const powerPlanBtn = e.target.closest('[data-host-power-plan]');
-    if (powerPlanBtn) {
-      const next = powerPlanBtn.getAttribute('data-host-power-plan') || 'high';
-      hostState.powerComboOpen = false;
-      hostState.powerOpenSettingCombo = null;
-      dispatchHostMutation(
-        'powerPlan',
-        { planId: next },
-        () => {
-          hostState.draft.powerPlanId = next;
-          hostState.saved.powerPlanId = next;
-        },
-        { severity: 'success', text: '已应用' }
-      );
-      return;
-    }
-
-    if (e.target.closest('#hostPowerShowHiddenWrap')) {
-      hostState.powerShowHidden = !hostState.powerShowHidden;
-      hostState.powerOpenSettingCombo = null;
-      renderHostPage();
-      return;
-    }
-
-    if (e.target.closest('#hostPowerSearchClear')) {
-      hostState.powerSearch = '';
-      hostState.powerOpenSettingCombo = null;
-      renderHostPage();
-      page.querySelector('#hostPowerSearchInput')?.focus();
-      return;
-    }
-
-    if (e.target.closest('#hostPowerToggleAllBtn')) {
-      const { groups } = getFilteredPowerState();
-      const allExpanded = groups.length > 0 && groups.every((g) => g.forcedOpen || hostState.powerExpandedGroups.has(g.group.id));
-      if (allExpanded) {
-        hostState.powerExpandedGroups.clear();
-      } else {
-        groups.forEach((g) => hostState.powerExpandedGroups.add(g.group.id));
-      }
-      hostState.powerOpenSettingCombo = null;
-      renderHostPage();
-      return;
-    }
-
-    const powerGroupBtn = e.target.closest('[data-host-power-group]');
-    if (powerGroupBtn) {
-      const gid = powerGroupBtn.getAttribute('data-host-power-group');
-      if (gid) {
-        if (hostState.powerExpandedGroups.has(gid)) {
-          hostState.powerExpandedGroups.delete(gid);
-        } else {
-          hostState.powerExpandedGroups.add(gid);
-        }
-        hostState.powerOpenSettingCombo = null;
-        renderHostPage();
-      }
-      return;
-    }
-
-    const powerComboTrigger = e.target.closest('[data-host-power-combo-trigger]');
-    if (powerComboTrigger) {
-      e.stopPropagation();
-      const key = powerComboTrigger.getAttribute('data-host-power-combo-trigger');
-      hostState.powerComboOpen = false;
-      hostState.powerOpenSettingCombo = hostState.powerOpenSettingCombo === key ? null : key;
-      renderHostPage();
-      return;
-    }
-
-    const powerOptBtn = e.target.closest('[data-host-power-option]');
-    if (powerOptBtn) {
-      const raw = powerOptBtn.getAttribute('data-host-power-option') || '';
-      const [subId, setId, mode, valStr] = raw.split('::');
-      const planId = hostState.draft.powerPlanId || 'balanced';
-      hostState.powerOpenSettingCombo = null;
-      if (subId && setId && mode && setPowerSettingValue(planId, subId, setId, mode, Number(valStr))) {
-        hostState.notice = { severity: 'success', text: '已应用' };
-      }
-      renderHostPage();
-      return;
-    }
-
-    const powerStepBtn = e.target.closest('[data-host-power-step]');
-    if (powerStepBtn && !powerStepBtn.disabled) {
-      const raw = powerStepBtn.getAttribute('data-host-power-step') || '';
-      const [subId, setId, mode, dirStr] = raw.split('::');
-      const found = findPowerSettingDef(subId, setId);
-      const planId = hostState.draft.powerPlanId || 'balanced';
-      if (found) {
-        const cur = getPowerSettingValue(planId, subId, found.setting, mode);
-        const dir = Number(dirStr) || 0;
-        const next = cur + dir * (found.setting.step || 1);
-        if (setPowerSettingValue(planId, subId, setId, mode, next)) {
-          hostState.notice = { severity: 'success', text: '已应用' };
-          renderHostPage();
-        }
-      }
-      return;
-    }
-
-    let closedAnyPowerCombo = false;
-    if (hostState.powerComboOpen && !e.target.closest('#hostPowerPlanCombo')) {
-      hostState.powerComboOpen = false;
-      closedAnyPowerCombo = true;
-    }
-    if (hostState.powerOpenSettingCombo && !e.target.closest('[data-host-power-combo]')) {
-      hostState.powerOpenSettingCombo = null;
-      closedAnyPowerCombo = true;
-    }
-    if (closedAnyPowerCombo) {
-      renderHostPage();
-    }
-
-    const powerActionBtn = e.target.closest('[data-host-power-action]');
-    if (powerActionBtn) {
-      const next = powerActionBtn.getAttribute('data-host-power-action') || 'Shutdown';
-      hostState.draft.defaultPowerAction = next;
-      hostState.saved.defaultPowerAction = next;
-      hostState.notice = { severity: 'success', text: '已应用' };
-      renderHostPage();
-      return;
-    }
-
     const pickBtn = e.target.closest('[data-host-pick]');
     if (pickBtn) {
-      const kind = pickBtn.getAttribute('data-host-pick');
-      const presets = kind === 'vm' ? PATH_PRESETS.vm : PATH_PRESETS.vhd;
-      const key = kind === 'vm' ? 'defaultVmPath' : 'defaultVhdPath';
-      const next = presets[(presets.indexOf(hostState.draft[key]) + 1) % presets.length];
-      hostState.draft[key] = next;
-      hostState.saved[key] = next;
-      hostState.notice = { severity: 'success', text: '已应用' };
-      renderHostPage();
+      const current = hostState.draft.defaultVmPath;
+      const next = UNIFIED_VM_PATH_PRESETS[(UNIFIED_VM_PATH_PRESETS.indexOf(current) + 1) % UNIFIED_VM_PATH_PRESETS.length];
+      const applyUnified = () => {
+        writePersistedUnifiedVmPath(next);
+        hostState.draft.defaultVmPath = next;
+        hostState.saved.defaultVmPath = next;
+        hostState.draft.defaultVhdPath = next;
+        hostState.saved.defaultVhdPath = next;
+      };
+      if (typeof hostActionHandler === 'function') {
+        Promise.resolve(hostActionHandler('defaultUnifiedVmPath', { path: next }))
+          .then((handled) => {
+            applyUnified();
+            if (handled !== false) {
+              hostState.notice = { severity: 'success', text: '已同时更新配置与虚拟硬盘默认路径。' };
+            }
+            renderHostPage();
+          })
+          .catch((err) => {
+            hostState.notice = { severity: 'error', text: err?.message || '宿主机操作失败' };
+            renderHostPage();
+          });
+      } else {
+        applyUnified();
+        hostState.notice = { severity: 'success', text: '已同时更新配置与虚拟硬盘默认路径。' };
+        renderHostPage();
+      }
       return;
     }
 
@@ -6141,18 +10113,16 @@ export function initHostPage(options = {}) {
 
   if (typeof document !== 'undefined') {
     document.addEventListener('click', (e) => {
-      let dirty = false;
-      if (hostState.powerComboOpen && !e.target.closest('#hostPowerPlanCombo')) {
-        hostState.powerComboOpen = false;
-        dirty = true;
+      if (hostState.switchComboOpen && !e.target.closest('[data-sw-combo]')) {
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
       }
-      if (hostState.powerOpenSettingCombo && !e.target.closest('[data-host-power-combo]')) {
-        hostState.powerOpenSettingCombo = null;
-        dirty = true;
-      }
-      if (dirty) renderHostPage();
     });
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && hostState.switchComboOpen) {
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
+      }
       if (e.key === 'Escape' && hostState.topoFullscreen) {
         hostState.topoFullscreen = false;
         hostState.topoAutoFit = true;
@@ -6169,77 +10139,414 @@ export function initHostPage(options = {}) {
     });
   }
 
-  let powerComposing = false;
-  page.addEventListener('compositionstart', (e) => {
-    if (e.target.id === 'hostPowerSearchInput') powerComposing = true;
-  });
-  page.addEventListener('compositionend', (e) => {
-    if (e.target.id === 'hostPowerSearchInput') {
-      powerComposing = false;
-      hostState.powerSearch = e.target.value;
-      updatePowerSubgroupsDom(page);
-    }
-  });
+  function bindSwitchWorkspaceEvents(rootEl) {
+    if (!rootEl || rootEl.dataset.swBound === 'true') return;
+    rootEl.dataset.swBound = 'true';
 
-  page.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('[data-host-power-num]')) {
-      e.preventDefault();
-      e.target.blur();
-      return;
-    }
-    if ((e.key === ' ' || e.key === 'Enter') && e.target.id === 'hostPowerShowHiddenSwitch') {
-      e.preventDefault();
-      hostState.powerShowHidden = !hostState.powerShowHidden;
-      hostState.powerOpenSettingCombo = null;
-      renderHostPage();
-    }
-  });
-
-  page.addEventListener('change', (e) => {
-    if (e.target.matches('[data-host-power-num]')) {
-      const rawKey = e.target.getAttribute('data-host-power-num') || '';
-      const [subId, setId, mode] = rawKey.split('::');
-      const planId = hostState.draft.powerPlanId || 'balanced';
-      const parsed = Number(String(e.target.value || '').trim());
-      if (!Number.isFinite(parsed) || parsed < 0) {
-        hostState.notice = { severity: 'error', text: '请输入有效的非负整数数值。' };
-        renderHostPage();
+    rootEl.addEventListener('click', (e) => {
+      if (e.target.closest('#hostNoticeCloseBtn')) {
+        hostState.notice = null;
+        renderHostAndNetworkPages();
         return;
       }
-      if (setPowerSettingValue(planId, subId, setId, mode, parsed)) {
-        hostState.notice = { severity: 'success', text: '已应用' };
-        renderHostPage();
+
+      const comboTrigger = e.target.closest('[data-sw-combo-trigger]');
+      if (comboTrigger && !comboTrigger.disabled) {
+        e.stopPropagation();
+        const key = comboTrigger.getAttribute('data-sw-combo-trigger');
+        hostState.switchComboOpen = hostState.switchComboOpen === key ? null : key;
+        renderHostAndNetworkPages();
+        return;
       }
-      return;
-    }
-    if (e.target.id === 'hostPowerPlanSelect') {
-      hostState.draft.powerPlanId = e.target.value;
-      hostState.saved.powerPlanId = e.target.value;
-      hostState.notice = { severity: 'success', text: '已应用' };
-      renderHostPage();
-    } else if (e.target.id === 'hostPowerActionSelect') {
-      hostState.draft.defaultPowerAction = e.target.value;
-      hostState.saved.defaultPowerAction = e.target.value;
-      hostState.notice = { severity: 'success', text: '已应用' };
-      renderHostPage();
-    } else if (e.target.matches('[data-host-sw-mode]')) {
-      const id = e.target.getAttribute('data-host-sw-mode');
-      const sw = hostState.switches.find((x) => x.id === id);
-      if (sw) {
-        sw.mode = e.target.value;
-        hostState.notice = { severity: 'success', text: '已应用' };
-        renderHostPage();
+
+      const createUpstreamOpt = e.target.closest('[data-sw-create-upstream-opt]');
+      if (createUpstreamOpt) {
+        hostState.switchCreateDraft.upstream = createUpstreamOpt.getAttribute('data-sw-create-upstream-opt') || '';
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
+        return;
       }
-    }
-  });
+
+      const editUpstreamOpt = e.target.closest('[data-sw-edit-upstream-opt]');
+      if (editUpstreamOpt) {
+        const card = editUpstreamOpt.closest('[data-sw-edit-target]');
+        const id = card?.getAttribute('data-sw-edit-target');
+        const sw = hostState.switches.find((x) => x.id === id);
+        if (sw && !getSwitchReadOnlyReason(sw)) {
+          getSwitchDraftFor(sw).upstream = editUpstreamOpt.getAttribute('data-sw-edit-upstream-opt') || '';
+        }
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      const swSelectBtn = e.target.closest('[data-sw-select]');
+      if (swSelectBtn) {
+        hostState.selectedSwitchId = swSelectBtn.getAttribute('data-sw-select');
+        hostState.switchViewMode = 'detail';
+        hostState.switchDeleteConfirmId = null;
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      if (e.target.closest('[data-sw-open-policy]')) {
+        hostState.switchViewMode = 'policy';
+        hostState.switchDeleteConfirmId = null;
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      if (e.target.closest('[data-sw-open-create]')) {
+        if (hostState.isLive) return;
+        hostState.switchViewMode = 'create';
+        hostState.switchDeleteConfirmId = null;
+        hostState.switchComboOpen = null;
+        resetSwitchCreateDraft('Bridge');
+        renderHostAndNetworkPages();
+        requestAnimationFrame(() => {
+          rootEl.querySelector('#hostSwCreateNameInput')?.focus();
+        });
+        return;
+      }
+
+      if (e.target.closest('[data-sw-create-cancel]')) {
+        hostState.switchViewMode = 'detail';
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      const createModeBtn = e.target.closest('[data-sw-create-mode]');
+      if (createModeBtn) {
+        const nextMode = createModeBtn.getAttribute('data-sw-create-mode') || 'Bridge';
+        const avail = getAvailableUpstreamNics(nextMode, null);
+        hostState.switchCreateDraft.mode = nextMode;
+        hostState.switchCreateDraft.upstream = avail[0]?.description || '';
+        hostState.switchCreateDraft.allowManagementOs = nextMode === 'Bridge' || nextMode === 'NAT';
+        hostState.switchComboOpen = null;
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      if (e.target.closest('[data-sw-create-mgmt]')) {
+        hostState.switchCreateDraft.allowManagementOs = !hostState.switchCreateDraft.allowManagementOs;
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      if (e.target.closest('[data-sw-create-submit]')) {
+        const draft = hostState.switchCreateDraft;
+        const v = validateSwitchConfig(draft, { isCreate: true });
+        if (!v.valid) {
+          hostState.notice = { severity: 'error', text: v.error };
+          renderHostAndNetworkPages();
+          return;
+        }
+        const swName = String(draft.name || '').trim();
+        const mode = draft.mode;
+        const newId = `sw-custom-${Date.now()}`;
+        const allowMgmt = mode === 'NAT' ? true : Boolean(draft.allowManagementOs);
+        dispatchHostMutation(
+          'createSwitch',
+          { name: swName, mode, upstream: draft.upstream, allowManagementOs: allowMgmt },
+          () => {
+            const newSw = {
+              id: newId,
+              name: swName,
+              provider: 'WMI',
+              switchKind: mode === 'Bridge' ? 'External' : allowMgmt ? 'Internal' : 'Private',
+              mode,
+              natEngine: mode === 'NAT' ? 'IcsShared' : 'None',
+              subnetPrefix: mode === 'NAT' ? '192.168.137.0/24' : null,
+              allowManagementOs: allowMgmt,
+              upstream:
+                mode === 'Bridge'
+                  ? draft.upstream
+                  : mode === 'NAT'
+                    ? draft.upstream || '宿主 ICS 共享出口转发'
+                    : allowMgmt
+                      ? '宿主与虚拟机二层互通'
+                      : '仅虚拟机之间二层互通',
+              hostIpv4: mode === 'NAT' ? '192.168.137.1' : allowMgmt ? '192.168.1.120' : '',
+              sendRate: '0 Kbps',
+              recvRate: '0 Kbps',
+              sendPts: [0, 0, 0, 0, 0, 0, 0],
+              recvPts: [0, 0, 0, 0, 0, 0, 0],
+              endpoints: [],
+              expanded: true
+            };
+            hostState.switches.forEach((s) => { s.expanded = false; });
+            hostState.switches.unshift(newSw);
+            hostState.selectedSwitchId = newId;
+            hostState.switchViewMode = 'detail';
+            if (hostState.topoInspector?.kind === 'create-switch') {
+              hostState.topoInspector = { kind: 'switch', switchId: newId };
+              hostState.selectedTopoNode = `sw:${newId}`;
+              hostState.topoRightInset = 316;
+            }
+          },
+          { severity: 'success', text: `已创建虚拟交换机「${swName}」` }
+        );
+        return;
+      }
+
+      const editModeBtn = e.target.closest('[data-sw-edit-mode]');
+      if (editModeBtn && !editModeBtn.disabled) {
+        const [id, nextMode] = (editModeBtn.getAttribute('data-sw-edit-mode') || '').split(':');
+        const sw = hostState.switches.find((x) => x.id === id);
+        if (sw && !getSwitchReadOnlyReason(sw)) {
+          const draft = getSwitchDraftFor(sw);
+          draft.mode = nextMode;
+          const avail = getAvailableUpstreamNics(nextMode, sw.id);
+          if (!avail.some((n) => n.description === draft.upstream)) {
+            draft.upstream = avail[0]?.description || '';
+          }
+          if (nextMode === 'NAT') draft.allowManagementOs = true;
+          renderHostAndNetworkPages();
+        }
+        return;
+      }
+
+      const editMgmtSw = e.target.closest('[data-sw-edit-mgmt]');
+      if (editMgmtSw && !editMgmtSw.classList.contains('disabled')) {
+        const id = editMgmtSw.getAttribute('data-sw-edit-mgmt');
+        const sw = hostState.switches.find((x) => x.id === id);
+        if (sw && !getSwitchReadOnlyReason(sw)) {
+          const draft = getSwitchDraftFor(sw);
+          draft.allowManagementOs = !draft.allowManagementOs;
+          renderHostAndNetworkPages();
+        }
+        return;
+      }
+
+      const discardBtn = e.target.closest('[data-sw-edit-discard]');
+      if (discardBtn) {
+        const id = discardBtn.getAttribute('data-sw-edit-discard');
+        if (id) delete hostState.switchEditDrafts[id];
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      const saveBtn = e.target.closest('[data-sw-edit-save]');
+      if (saveBtn && !saveBtn.disabled) {
+        const id = saveBtn.getAttribute('data-sw-edit-save');
+        const sw = hostState.switches.find((x) => x.id === id);
+        if (!sw || getSwitchReadOnlyReason(sw)) return;
+        const draft = getSwitchDraftFor(sw);
+        const v = validateSwitchConfig(draft, { isCreate: false, targetId: sw.id });
+        if (!v.valid) {
+          hostState.notice = { severity: 'error', text: v.error };
+          renderHostAndNetworkPages();
+          return;
+        }
+        dispatchHostMutation(
+          'updateSwitch',
+          { id: sw.id, mode: draft.mode, upstream: draft.upstream, allowManagementOs: draft.allowManagementOs },
+          () => {
+            sw.mode = draft.mode;
+            sw.allowManagementOs = draft.mode === 'NAT' ? true : Boolean(draft.allowManagementOs);
+            sw.switchKind = sw.mode === 'Bridge' ? 'External' : sw.allowManagementOs ? 'Internal' : 'Private';
+            sw.natEngine = sw.mode === 'NAT' ? 'IcsShared' : 'None';
+            sw.subnetPrefix = sw.mode === 'NAT' ? '192.168.137.0/24' : null;
+            sw.upstream =
+              sw.mode === 'Bridge'
+                ? draft.upstream
+                : sw.mode === 'NAT'
+                  ? draft.upstream || '宿主 ICS 共享出口转发'
+                  : sw.allowManagementOs
+                    ? '宿主与虚拟机二层互通'
+                    : '仅虚拟机之间二层互通';
+            delete hostState.switchEditDrafts[sw.id];
+          },
+          { severity: 'success', text: `已保存「${sw.name}」的连接配置` }
+        );
+        return;
+      }
+
+      const delAskBtn = e.target.closest('[data-sw-delete-ask]');
+      if (delAskBtn) {
+        hostState.switchDeleteConfirmId = delAskBtn.getAttribute('data-sw-delete-ask');
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      if (e.target.closest('[data-sw-delete-cancel]')) {
+        hostState.switchDeleteConfirmId = null;
+        renderHostAndNetworkPages();
+        return;
+      }
+
+      const delConfirmBtn = e.target.closest('[data-sw-delete-confirm]');
+      if (delConfirmBtn) {
+        const id = delConfirmBtn.getAttribute('data-sw-delete-confirm');
+        const idx = hostState.switches.findIndex((x) => x.id === id);
+        if (idx >= 0 && !isHcnSwitch(hostState.switches[idx])) {
+          const removedName = hostState.switches[idx].name;
+          dispatchHostMutation(
+            'deleteSwitch',
+            { id },
+            () => {
+              hostState.switches.splice(idx, 1);
+              delete hostState.switchEditDrafts[id];
+              hostState.switchDeleteConfirmId = null;
+              hostState.selectedSwitchId = hostState.switches[Math.min(idx, hostState.switches.length - 1)]?.id || null;
+              syncSwitchEndpointsFromAdapters();
+              if (hostState.topoInspector?.switchId === id) {
+                hostState.topoInspector = null;
+                hostState.selectedTopoNode = null;
+                hostState.topoRightInset = 0;
+              }
+            },
+            { severity: 'success', text: `已删除虚拟交换机「${removedName}」` }
+          );
+        }
+        return;
+      }
+
+      if (rootEl.id === 'pageNetwork') {
+        if (e.target.closest('#hostResetMacBtn')) {
+          const minMac = '00-15-5D-01-00-00';
+          const maxMac = '00-15-5D-01-FF-FF';
+          dispatchHostMutation(
+            'macRange',
+            { minMac, maxMac },
+            () => {
+              hostState.draft.macMin = minMac;
+              hostState.draft.macMax = maxMac;
+              applyKeys(['macMin', 'macMax']);
+            },
+            { severity: 'success', text: '已恢复默认 MAC 地址池。' }
+          );
+          return;
+        }
+        if (e.target.closest('#hostSaveMacBtn')) {
+          const norm = (v) => String(v || '').trim().toUpperCase().replace(/:/g, '-');
+          const macRe = /^([0-9A-F]{2}-){5}[0-9A-F]{2}$/;
+          const minMac = norm(hostState.draft.macMin);
+          const maxMac = norm(hostState.draft.macMax);
+          if (!macRe.test(minMac) || !macRe.test(maxMac)) {
+            hostState.notice = {
+              severity: 'error',
+              text: 'MAC 地址格式无效，请输入有效的 12 位十六进制地址（格式 XX-XX-XX-XX-XX-XX）。'
+            };
+            renderHostAndNetworkPages();
+            return;
+          }
+          if (minMac.replace(/-/g, '') > maxMac.replace(/-/g, '')) {
+            hostState.notice = {
+              severity: 'error',
+              text: 'MAC 地址范围无效：起始地址不能大于结束地址。'
+            };
+            renderHostAndNetworkPages();
+            return;
+          }
+          dispatchHostMutation(
+            'macRange',
+            { minMac, maxMac },
+            () => {
+              hostState.draft.macMin = minMac;
+              hostState.draft.macMax = maxMac;
+              applyKeys(['macMin', 'macMax']);
+            },
+            { severity: 'success', text: '全局动态 MAC 地址池已更新。' }
+          );
+          return;
+        }
+      }
+    });
+
+    rootEl.addEventListener('change', (e) => {
+      if (e.target.matches('[data-sw-create-upstream]')) {
+        hostState.switchCreateDraft.upstream = e.target.value;
+        renderHostAndNetworkPages();
+        return;
+      }
+      if (e.target.matches('[data-sw-edit-upstream]')) {
+        const id = e.target.getAttribute('data-sw-edit-upstream');
+        const sw = hostState.switches.find((x) => x.id === id);
+        if (sw && !getSwitchReadOnlyReason(sw)) {
+          getSwitchDraftFor(sw).upstream = e.target.value;
+          renderHostAndNetworkPages();
+        }
+      }
+    });
+
+    rootEl.addEventListener('input', (e) => {
+      if (e.target.id === 'hostSwCreateNameInput') {
+        hostState.switchCreateDraft.name = e.target.value;
+        const v = validateSwitchConfig(hostState.switchCreateDraft, { isCreate: true });
+        const submitBtn = rootEl.querySelector('#hostSwCreateSubmitBtn');
+        const errBox = rootEl.querySelector('#hostSwCreateError');
+        const errText = rootEl.querySelector('#hostSwCreateErrorText');
+        if (submitBtn) submitBtn.disabled = !v.valid;
+        if (errBox) errBox.hidden = !v.error;
+        if (errText) errText.textContent = v.error;
+        return;
+      }
+      if (e.target.id === 'hostSwSearchInput') {
+        hostState.switchSearch = e.target.value;
+        const listEl = rootEl.querySelector('.host-sw-list-scroll');
+        if (listEl) {
+          const q = String(hostState.switchSearch || '').trim().toLowerCase();
+          const all = hostState.switches || [];
+          const filtered = q
+            ? all.filter(
+                (s) =>
+                  String(s.name || '').toLowerCase().includes(q) ||
+                  String(s.upstream || '').toLowerCase().includes(q) ||
+                  String(getSwitchModeLabel(s)).toLowerCase().includes(q)
+              )
+            : all;
+          listEl.innerHTML = filtered.length
+            ? filtered
+                .map((sw) => {
+                  const isSel = hostState.switchViewMode === 'detail' && hostState.selectedSwitchId === sw.id;
+                  const eng = getSwitchEngineBadge(sw);
+                  const dirtyDot = isSwitchDraftDirty(sw) ? '<span class="host-sw-item-dot" title="有未保存更改"></span>' : '';
+                  return `
+                    <button type="button" class="host-sw-list-item ${isSel ? 'selected' : ''}" data-sw-select="${esc(sw.id)}">
+                      <div class="host-sw-item-top">
+                        <span class="host-sw-item-icon ${getSwitchModeToneClass(sw)}"><span class="fi">&#xE774;</span></span>
+                        <span class="host-sw-item-name" title="${esc(sw.name)}">${esc(sw.name)}</span>
+                        ${dirtyDot}
+                      </div>
+                      <div class="host-sw-item-bottom">
+                        <div class="host-sw-item-badges">
+                          <span class="host-sw-pill is-sm ${getSwitchModeToneClass(sw)}">${esc(getSwitchModeLabel(sw))}</span>
+                          ${eng ? `<span class="host-sw-pill is-sm is-engine">${esc(eng)}</span>` : ''}
+                        </div>
+                        <span class="host-sw-item-count">${sw.endpoints.length} 台 VM</span>
+                      </div>
+                    </button>
+                  `;
+                })
+                .join('')
+            : `<div class="host-sw-list-empty">${q ? '没有匹配的虚拟交换机' : '暂无交换机'}</div>`;
+        }
+        return;
+      }
+      if (rootEl.id === 'pageNetwork' && (e.target.id === 'hostMacMinInput' || e.target.id === 'hostMacMaxInput')) {
+        if (e.target.id === 'hostMacMinInput') hostState.draft.macMin = e.target.value;
+        else hostState.draft.macMax = e.target.value;
+        const dirty = isGroupDirty(['macMin', 'macMax']);
+        const isDefaultMac =
+          hostState.draft.macMin === '00-15-5D-01-00-00' &&
+          hostState.draft.macMax === '00-15-5D-01-FF-FF' &&
+          hostState.saved.macMin === '00-15-5D-01-00-00' &&
+          hostState.saved.macMax === '00-15-5D-01-FF-FF';
+        const saveMacBtn = rootEl.querySelector('#hostSaveMacBtn');
+        const resetMacBtn = rootEl.querySelector('#hostResetMacBtn');
+        if (saveMacBtn) saveMacBtn.disabled = !dirty;
+        if (resetMacBtn) resetMacBtn.disabled = isDefaultMac;
+      }
+    });
+  }
+
+  bindSwitchWorkspaceEvents(page);
 
   page.addEventListener('input', (e) => {
-    if (e.target.id === 'hostPowerSearchInput') {
-      if (powerComposing) return;
-      hostState.powerSearch = e.target.value;
-      updatePowerSubgroupsDom(page);
-      return;
-    }
     if (e.target.id === 'hostMacMinInput' || e.target.id === 'hostMacMaxInput') {
       if (e.target.id === 'hostMacMinInput') hostState.draft.macMin = e.target.value;
       else hostState.draft.macMax = e.target.value;
@@ -6259,6 +10566,10 @@ export function initHostPage(options = {}) {
   renderHostPage();
 }
 
+export function getHostDefaultVmPath() {
+  return hostState?.draft?.defaultVmPath || hostState?.saved?.defaultVmPath || resolveInitialUnifiedVmPath();
+}
+
 export function setHostActionHandler(fn) {
   hostActionHandler = typeof fn === 'function' ? fn : null;
 }
@@ -6266,9 +10577,13 @@ export function setHostActionHandler(fn) {
 export function applyLiveHostSnapshot(snapshot) {
   if (!snapshot) return;
   hostState.isLive = true;
+  hostState.networkIssue = snapshot.networkIssue || '';
   if (snapshot.sys) Object.assign(HOST_SYS, snapshot.sys);
   if (snapshot.saved) {
     Object.assign(hostState.saved, snapshot.saved);
+    const unifiedDefault = resolveInitialUnifiedVmPath();
+    hostState.saved.defaultVmPath = unifiedDefault;
+    hostState.saved.defaultVhdPath = unifiedDefault;
     hostState.draft = structuredClone(hostState.saved);
   }
   if (typeof snapshot.hyperVServiceState === 'string') hostState.hyperVServiceState = snapshot.hyperVServiceState;
@@ -6277,8 +10592,6 @@ export function applyLiveHostSnapshot(snapshot) {
   if (typeof snapshot.gpuPvOk === 'boolean') hostState.gpuPvOk = snapshot.gpuPvOk;
   if (typeof snapshot.iommuOk === 'boolean') hostState.iommuOk = snapshot.iommuOk;
   if (typeof snapshot.isWindowsServer === 'boolean') hostState.isWindowsServer = snapshot.isWindowsServer;
-  if (typeof snapshot.powerHasBattery === 'boolean') hostState.powerHasBattery = snapshot.powerHasBattery;
-  if (Array.isArray(snapshot.powerPlans)) hostState.powerPlans = snapshot.powerPlans;
   if (Array.isArray(snapshot.nics)) hostState.nics = snapshot.nics;
   if (Array.isArray(snapshot.switches)) hostState.switches = snapshot.switches;
   if (Array.isArray(snapshot.gpus)) hostState.gpus = snapshot.gpus;
@@ -6297,8 +10610,10 @@ export function applyLiveHostSnapshot(snapshot) {
 
 export function applyLiveHostTelemetry(snapshot) {
   if (!snapshot) return;
+  if ('networkIssue' in snapshot) hostState.networkIssue = snapshot.networkIssue;
   if (snapshot.sys) Object.assign(HOST_SYS, snapshot.sys);
   if (Array.isArray(snapshot.nics)) hostState.nics = snapshot.nics;
+  if (Array.isArray(snapshot.switches)) hostState.switches = snapshot.switches;
   if (Array.isArray(snapshot.gpus)) hostState.gpus = snapshot.gpus;
   if (Array.isArray(snapshot.disks)) hostState.disks = snapshot.disks;
   if (Array.isArray(snapshot.liveVms)) hostState.liveVms = snapshot.liveVms;
@@ -6311,7 +10626,6 @@ export function resetHostToDemo() {
   hostActionHandler = null;
   hostState.isLive = false;
   hostState.liveVms = [];
-  hostState.powerPlans = [];
   hostState.affinityProcs = [];
   Object.assign(HOST_SYS, structuredClone(DEMO_HOST_SNAPSHOT.sys));
   hostState.saved = structuredClone(DEMO_HOST_SNAPSHOT.saved);
@@ -6330,13 +10644,43 @@ export function resetHostToDemo() {
   hostState.iommuOk = DEMO_HOST_SNAPSHOT.iommuOk;
   hostState.isWindowsServer = DEMO_HOST_SNAPSHOT.isWindowsServer;
   hostState.liveHostThreadReport = null;
-  hostState.cpuDenseMode = 'paged-8x4';
+  hostState.cpuLayoutMode = 'bars';
   hostState.mockThreads = '12';
   hostState.mockGpuCount = '4';
-  hostState.mockNumaCount = '2';
-  hostState.mockVmCount = '2';
+  hostState.mockSocketCount = '1';
+  hostState.mockNumaCount = '1';
+  hostState.mockVmCount = '4';
+  hostState.selectedLedVms = [];
+  hostState.hoveredLedVm = null;
+  hostState.hoveredLedLp = null;
+  hostState.selectedLedLp = null;
+  hostState.selectedMemKeys = [];
+  hostState.hoveredMemKey = null;
+  hostState.hoveredMemSeg = null;
+  hostState.selectedGpuKeys = [];
+  hostState.hoveredGpuKey = null;
+  hostState.selectedGpuEngine = null;
+  hostState.hoveredGpuEngine = null;
+  hostState.selectedStorageKeys = [];
+  hostState.hoveredStorageKey = null;
+  hostState.hoveredStorageSeg = null;
+  hostState.mockStoragePreset = 'default';
+  hostState.storageStyle = 'capacity-hero';
+  hostState.storageSpeed = 'off';
+  hostState.storageSpeedIdle = 'hide-idle';
+  hostState.topoLayout = 'host-center';
+  hostState.mockNetDirectCount = '3';
+  hostState.mockNetBridgeCount = '2';
+  hostState.mockNetNatCount = '3';
+  hostState.mockNetIsoCount = '2';
+  hostState.mockNetVmCount = '3';
+  hostState.mockNetVms = null;
+  hostState.mockNetPortMeta = null;
+  hostState.topoCardStyle = 'fluent-unified';
+  hostState.topoEdgeMode = 'consumer-color';
+  hostState.topoChrome = 'subtle-frame';
+  hostState.colorScheme = 'fluent-distinct';
+  hostState.colorOrder = 'host-first-desc';
   hostState.notice = null;
-
-  const page = typeof document !== 'undefined' ? document.getElementById('pageHost') : null;
-  if (page && !page.hidden) renderHostPage();
+  renderHostAndNetworkPages();
 }

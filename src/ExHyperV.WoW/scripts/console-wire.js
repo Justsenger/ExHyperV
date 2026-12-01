@@ -184,6 +184,50 @@ export function selectNegotiatedConsoleEncoding({
   return 'png';
 }
 
+export function computeAutoViewportResolution(cssWidth, cssHeight, devicePixelRatio = 1, aspect = { width: 1280, height: 720 }) {
+  const rawDpr = Number(devicePixelRatio);
+  const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
+  const maxBytes = 64 * 1024 * 1024 - 64;
+  let rawW;
+  let rawH;
+  if (Number(cssWidth) > 0 && Number(cssHeight) > 0) {
+    rawW = Math.floor(Number(cssWidth) * dpr + 0.05);
+    rawH = Math.floor(Number(cssHeight) * dpr + 0.05);
+  } else {
+    const aw = Math.max(1, Number(aspect?.width) || 1280);
+    const ah = Math.max(1, Number(aspect?.height) || 720);
+    rawW = Math.max(1024, Math.round(1024 * dpr));
+    rawH = Math.round((rawW * ah) / aw);
+  }
+  if (rawW * rawH * 4 > maxBytes) {
+    const shrink = Math.sqrt(maxBytes / (rawW * rawH * 4));
+    rawW = Math.floor(rawW * shrink);
+    rawH = Math.floor(rawH * shrink);
+  }
+  return {
+    width: Math.max(320, Math.min(8192, rawW & ~1)),
+    height: Math.max(200, Math.min(8192, rawH & ~1))
+  };
+}
+
+export function computeExactSurfaceCssDimensions(frameWidth, frameHeight, viewportCssWidth, viewportCssHeight, devicePixelRatio = 1) {
+  const fw = Math.trunc(Number(frameWidth) || 0);
+  const fh = Math.trunc(Number(frameHeight) || 0);
+  const vw = Number(viewportCssWidth) || 0;
+  const vh = Number(viewportCssHeight) || 0;
+  const rawDpr = Number(devicePixelRatio);
+  const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
+  if (fw <= 0 || fh <= 0 || vw <= 0 || vh <= 0) return null;
+  const exactCssW = fw / dpr;
+  const exactCssH = fh / dpr;
+  const diffPxW = (vw - exactCssW) * dpr;
+  const diffPxH = (vh - exactCssH) * dpr;
+  if (diffPxW >= -0.05 && diffPxW <= 4.5 && diffPxH >= -0.05 && diffPxH <= 4.5) {
+    return { width: exactCssW, height: exactCssH, crisp: true };
+  }
+  return null;
+}
+
 export function computeScaledSurfaceCssDimensions(guestWidth, guestHeight, zoomVal, devicePixelRatio = 1) {
   const w = Math.max(1, Math.round(Number(guestWidth) || 1));
   const h = Math.max(1, Math.round(Number(guestHeight) || 1));
@@ -343,6 +387,23 @@ export function createConsoleRenderer(canvas, options = {}) {
   let scratchBuffer = null;
   let scratchBytes = null;
   let scratch32 = null;
+  let moveScratchCanvas = null;
+  let moveScratchCtx = null;
+
+  function ensureMoveScratchCanvas(width, height) {
+    if (!moveScratchCanvas) {
+      if (typeof OffscreenCanvas !== 'undefined') moveScratchCanvas = new OffscreenCanvas(width, height);
+      else if (typeof document !== 'undefined' && typeof document.createElement === 'function') moveScratchCanvas = document.createElement('canvas');
+      else return null;
+      moveScratchCtx = moveScratchCanvas.getContext?.('2d', { alpha: false }) || null;
+      if (!moveScratchCtx) { moveScratchCanvas = null; return null; }
+    }
+    if (moveScratchCanvas.width !== width || moveScratchCanvas.height !== height) {
+      moveScratchCanvas.width = width;
+      moveScratchCanvas.height = height;
+    }
+    return { canvas: moveScratchCanvas, ctx: moveScratchCtx };
+  }
 
   // Non-blocking decode & coalesced render queues.
   let nextOrderId = 0;
@@ -709,8 +770,18 @@ export function createConsoleRenderer(canvas, options = {}) {
       clearPendingDraws();
       const context = ensureCanvasSize(packet.width, packet.height);
       if (!context) return;
-      const base = packet.moves.length ? context.getImageData(0, 0, packet.width, packet.height) : null;
-      for (const m of packet.moves) context.putImageData(base, m.x - m.sx, m.y - m.sy, m.sx, m.sy, m.width, m.height);
+      if (packet.moves.length) {
+        const scratch = typeof context.drawImage === 'function' ? ensureMoveScratchCanvas(packet.width, packet.height) : null;
+        if (scratch) {
+          scratch.ctx.drawImage(canvas, 0, 0, packet.width, packet.height);
+          for (const m of packet.moves) {
+            context.drawImage(scratch.canvas, m.sx, m.sy, m.width, m.height, m.x, m.y, m.width, m.height);
+          }
+        } else {
+          const base = context.getImageData(0, 0, packet.width, packet.height);
+          for (const m of packet.moves) context.putImageData(base, m.x - m.sx, m.y - m.sy, m.sx, m.sy, m.width, m.height);
+        }
+      }
       for (const r of packet.dirty) context.putImageData(convertToReusableImageData(r.pixels, r.width, r.height), r.x, r.y);
       painted(packet.sequence);
       return;
@@ -838,6 +909,8 @@ export function createConsoleRenderer(canvas, options = {}) {
     decodeQueue.length = 0;
     clearPendingDraws();
     resetH264Decoder();
+    moveScratchCtx = null;
+    moveScratchCanvas = null;
     if (rafId) {
       cancelFrame(rafId);
       rafId = 0;
@@ -985,20 +1058,49 @@ export const CTRL_ALT_DEL_SEQUENCE = [
 ];
 
 const MAX_BROWSER_CURSOR_PX = 128;
+const ENHANCED_SCALE_STEPS = [300, 250, 225, 200, 175, 150, 125, 100];
 
-function formatCssCursorUrl(dataUrl, hotX, hotY) {
+function formatCssCursorUrl(dataUrl, hotX, hotY, dpr = 1) {
+  if (dpr > 1) return `image-set(url("${dataUrl}") ${dpr}x) ${hotX} ${hotY}, default`;
   return `url("${dataUrl}") ${hotX} ${hotY}, default`;
 }
 
-async function downscaleCursorDataUrl(dataUrl, width, height, hotX, hotY) {
+export function estimateGuestCursorFactor(width, height, guestScale = 1) {
+  const w = Math.trunc(Number(width) || 0);
+  const h = Math.trunc(Number(height) || 0);
+  if (w === h && w >= 32 && w % 8 === 0) return w / 32;
+  if (w < 32 && h < 32) return 1;
+  const fallback = Number(guestScale);
+  return Number.isFinite(fallback) && fallback > 0.5 ? fallback : 1;
+}
+
+export function computeNormalizedCursorMetrics(width, height, hotX, hotY, devicePixelRatio = 1, guestScale = 1) {
+  const w = Math.max(1, Math.trunc(Number(width) || 1));
+  const h = Math.max(1, Math.trunc(Number(height) || 1));
+  const safeHotX = Math.max(0, Math.min(w - 1, Math.trunc(Number(hotX) || 0)));
+  const safeHotY = Math.max(0, Math.min(h - 1, Math.trunc(Number(hotY) || 0)));
+  const rawDpr = Number(devicePixelRatio);
+  const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
+  const guestFactor = estimateGuestCursorFactor(w, h, guestScale);
+  const pixelFactor = dpr / guestFactor;
+  const targetWidth = Math.max(1, Math.min(MAX_BROWSER_CURSOR_PX, Math.round(w * pixelFactor)));
+  const targetHeight = Math.max(1, Math.min(MAX_BROWSER_CURSOR_PX, Math.round(h * pixelFactor)));
+  const targetHotX = Math.max(0, Math.min(targetWidth - 1, Math.round((safeHotX * targetWidth) / w)));
+  const targetHotY = Math.max(0, Math.min(targetHeight - 1, Math.round((safeHotY * targetHeight) / h)));
+  const dipWidth = w / guestFactor;
+  const dipHeight = h / guestFactor;
+  const dipHotX = safeHotX / guestFactor;
+  const dipHotY = safeHotY / guestFactor;
+  return { targetWidth, targetHeight, targetHotX, targetHotY, dipWidth, dipHeight, dipHotX, dipHotY, guestFactor, dpr };
+}
+
+async function scaleCursorDataUrl(dataUrl, width, height, metrics) {
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
     return 'default';
   }
-  const scale = MAX_BROWSER_CURSOR_PX / Math.max(width, height);
-  const scaledW = Math.max(1, Math.min(MAX_BROWSER_CURSOR_PX, Math.round(width * scale)));
-  const scaledH = Math.max(1, Math.min(MAX_BROWSER_CURSOR_PX, Math.round(height * scale)));
-  const scaledHotX = Math.max(0, Math.min(scaledW - 1, Math.round((hotX * scaledW) / width)));
-  const scaledHotY = Math.max(0, Math.min(scaledH - 1, Math.round((hotY * scaledH) / height)));
+  const { targetWidth, targetHeight, targetHotX, targetHotY, dipWidth, dipHeight, dipHotX, dipHotY, dpr } = metrics;
+  const cssHotX = dpr > 1 ? Math.max(0, Math.min(Math.max(1, Math.round(dipWidth)) - 1, Math.round(dipHotX))) : targetHotX;
+  const cssHotY = dpr > 1 ? Math.max(0, Math.min(Math.max(1, Math.round(dipHeight)) - 1, Math.round(dipHotY))) : targetHotY;
   try {
     const img = new Image();
     await new Promise((resolve, reject) => {
@@ -1007,29 +1109,41 @@ async function downscaleCursorDataUrl(dataUrl, width, height, hotX, hotY) {
       img.src = dataUrl;
     });
     const canvas = document.createElement('canvas');
-    canvas.width = scaledW;
-    canvas.height = scaledH;
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
     const context = canvas.getContext('2d');
     if (!context) return 'default';
-    context.drawImage(img, 0, 0, scaledW, scaledH);
-    return formatCssCursorUrl(canvas.toDataURL('image/png'), scaledHotX, scaledHotY);
+    context.drawImage(img, 0, 0, targetWidth, targetHeight);
+    return formatCssCursorUrl(canvas.toDataURL('image/png'), cssHotX, cssHotY, dpr);
   } catch {
     return 'default';
   }
 }
 
-export function resolveRemoteCursorStyle(msg) {
+export function resolveRemoteCursorStyle(msg, options = {}) {
   if (!msg || !msg.visible || !msg.png) return null;
   const width = Math.trunc(Number(msg.width) || 0);
   const height = Math.trunc(Number(msg.height) || 0);
   if (width <= 0 || height <= 0) return 'default';
-  const hotX = Math.max(0, Math.min(width - 1, Math.trunc(Number(msg.hotX) || 0)));
-  const hotY = Math.max(0, Math.min(height - 1, Math.trunc(Number(msg.hotY) || 0)));
+  const metrics = computeNormalizedCursorMetrics(
+    width,
+    height,
+    msg.hotX,
+    msg.hotY,
+    options?.devicePixelRatio ?? 1,
+    options?.guestScale ?? 1
+  );
   const dataUrl = `data:image/png;base64,${msg.png}`;
-  if (width <= MAX_BROWSER_CURSOR_PX && height <= MAX_BROWSER_CURSOR_PX) {
-    return formatCssCursorUrl(dataUrl, hotX, hotY);
+  if (metrics.targetWidth === width && metrics.targetHeight === height && width <= MAX_BROWSER_CURSOR_PX && height <= MAX_BROWSER_CURSOR_PX) {
+    const hotX = metrics.dpr > 1
+      ? Math.max(0, Math.min(Math.max(1, Math.round(metrics.dipWidth)) - 1, Math.round(metrics.dipHotX)))
+      : metrics.targetHotX;
+    const hotY = metrics.dpr > 1
+      ? Math.max(0, Math.min(Math.max(1, Math.round(metrics.dipHeight)) - 1, Math.round(metrics.dipHotY)))
+      : metrics.targetHotY;
+    return formatCssCursorUrl(dataUrl, hotX, hotY, metrics.dpr);
   }
-  return downscaleCursorDataUrl(dataUrl, width, height, hotX, hotY);
+  return scaleCursorDataUrl(dataUrl, width, height, metrics);
 }
 
 export function hostDisplayScalePercent(devicePixelRatio) {
@@ -1043,7 +1157,12 @@ export function resolveEnhancedDesktopScale(desktopScale, width, devicePixelRati
   if (requested >= 100) {
     return Math.min(500, requested);
   }
-  return Number(width) >= 1920 ? hostDisplayScalePercent(devicePixelRatio) : 100;
+  const hostPercent = hostDisplayScalePercent(devicePixelRatio);
+  const safeWidth = Math.max(320, Number(width) || 320);
+  for (const step of ENHANCED_SCALE_STEPS) {
+    if (step <= hostPercent && safeWidth * 100 >= step * 960) return step;
+  }
+  return 100;
 }
 
 export const MAX_AUDIO_INPUT_PACKET_BYTES = 1024 * 1024;

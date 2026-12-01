@@ -1,16 +1,6 @@
 ---
 import '../styles/ui-design.css';
 import VmConsoleView from './VmConsoleView.astro';
-import { HOST_CANDIDATE_PANEL } from '../data/exhyperv-design-candidates';
-const swatches = [
-  ['蓝色', '#4CC2FF'],
-  ['紫色', '#B69CFF'],
-  ['粉色', '#F39BC1'],
-  ['橙色', '#FFB36B'],
-  ['黄色', '#F2D66D'],
-  ['绿色', '#7BDCB5'],
-  ['青色', '#64D8E4']
-];
 ---
 <div class="ui-workbench-page">
   <!-- 1:1 ExHyperV.App Application Window -->
@@ -43,7 +33,7 @@ const swatches = [
             <span class="nav-label">虚拟机</span>
           </div>
           <div class="nav-item" data-nav-target="host">
-            <span class="fi fi-fluent" style="font-size:16px;">&#xE977;</span>
+            <span class="fi fi-vec" id="navHostIcon" style="font-size:16px;"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;"><path d="M5.5 2H14.5A3.3 3.3 0 0 1 17.8 5.3V11.1A3.3 3.3 0 0 1 14.5 14.4H5.5A3.3 3.3 0 0 1 2.2 11.1V5.3A3.3 3.3 0 0 1 5.5 2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.8 17.75H16.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             <span class="nav-label">宿主</span>
           </div>
         </div>
@@ -91,7 +81,11 @@ const swatches = [
                     <div class="vm-monitor-neck"></div>
                     <div class="vm-monitor-base"></div>
                     <div class="vm-monitor-screen">
-                      <div class="vm-monitor-inner"></div>
+                      <img class="vm-monitor-fallback-os" id="vmMonitorFallbackOs" src="/ui-design/os/Windows.svg" alt="OS" draggable="false" hidden />
+                      <div class="vm-monitor-inner" id="vmMonitorInner"></div>
+                      <span class="vm-monitor-zoom-badge" id="vmMonitorZoomBadge" aria-hidden="true" hidden>
+                        <span class="fi">&#xE740;</span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -205,6 +199,7 @@ const swatches = [
             <!-- Row 2A: DashboardScroll (状态) -->
             <div class="vm-overview-scroll" id="vmOverviewScroll">
               <div class="vm-overview-stack" id="vmOverviewOriginal" hidden>
+                <div id="vmOverviewScreenOriginalHost" hidden></div>
                 <!-- Card 1: CPU & Memory Resource Card -->
                 <div class="vm-overview-card">
                   <div class="metric-selectors-grid">
@@ -273,9 +268,20 @@ const swatches = [
                 </button>
               </div>
             </div>
+
+            <!-- Scheme A: Floating Hover HD Screen Popover (Image-only) -->
+            <div class="vm-screen-hover-popover" id="vmScreenHoverPopover" role="img" aria-label="虚拟机高清画面悬浮预览" hidden>
+              <div class="vm-screen-stage is-popover" id="vmScreenHoverStage"></div>
+            </div>
           </div>
 
           <div class="vm-add-view" id="vmAddView" hidden></div>
+          <div class="vm-empty-view" id="vmEmptyView" hidden>
+            <div class="vm-empty-box">
+              <div class="vm-empty-icon"><span class="fi">&#xE7F4;</span></div>
+              <div class="vm-empty-text">看起来还没有虚拟机，在左上角点击 + 添加吧！</div>
+            </div>
+          </div>
         </div>
 
         <!-- ==================== Page 2: HostPage.xaml ==================== -->
@@ -333,6 +339,37 @@ const swatches = [
       </div>
     </div>
 
+    <!-- Scheme B: Click-to-Inspect Crisp HD Screen Lightbox Dialog -->
+    <div class="winui-dialog-backdrop" id="vmScreenLightbox" hidden>
+      <div class="winui-dialog vm-screen-lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="vmScreenLightboxTitle">
+        <div class="vm-screen-lightbox-head">
+          <div class="vm-screen-lightbox-identity">
+            <span class="vm-screen-live-dot" aria-hidden="true"></span>
+            <span class="winui-dialog-title" id="vmScreenLightboxTitle">test</span>
+            <span class="vm-screen-meta-pill" id="vmScreenLightboxMeta">1280 × 720</span>
+          </div>
+          <div class="vm-screen-lightbox-actions">
+            <button type="button" class="winui-btn vm-screen-head-btn" id="vmScreenLightboxRefreshBtn">
+              <span class="fi">&#xE72C;</span>
+              <span>刷新画面</span>
+            </button>
+            <button type="button" class="winui-btn accent vm-screen-head-btn" id="vmScreenLightboxConnectBtn">
+              <span class="fi">&#xE8A7;</span>
+              <span>连接控制台</span>
+            </button>
+            <button type="button" class="winui-floating-banner-close" id="vmScreenLightboxCloseBtn" title="关闭预览 (Esc)" aria-label="关闭预览">
+              <span class="fi" style="font-size:12px;">&#xE711;</span>
+            </button>
+          </div>
+        </div>
+        <div class="vm-screen-stage is-lightbox" id="vmScreenLightboxStage"></div>
+        <div class="vm-screen-lightbox-foot">
+          <span id="vmScreenLightboxNote">当前通过基本会话显存抓取，无需建立完整桌面连接即可看清界面文字</span>
+          <span class="vm-screen-lightbox-kbd">按 Esc 关闭</span>
+        </div>
+      </div>
+    </div>
+
     <!-- SettingInfoButton Flyout (SettingInfoButton.cs lines 24-25) -->
     <div class="setting-info-flyout" id="settingInfoFlyout" hidden></div>
 
@@ -367,39 +404,6 @@ const swatches = [
 
   <!-- Fallback VM Console Modal (used only when opened standalone outside WinOnWeb desktop) -->
   <VmConsoleView />
-
-  <!-- Right-side Floating Design Candidates Panel -->
-  <aside
-    class="design-candidates-panel"
-    id="designCandidatesPanel"
-    data-dcp-mappings={JSON.stringify(HOST_CANDIDATE_PANEL.mappings)}
-    data-has-static={HOST_CANDIDATE_PANEL.sections.length > 0 ? 'true' : 'false'}
-    hidden={HOST_CANDIDATE_PANEL.sections.length === 0}
-  >
-    <div class="dcp-header" id="dcpHeader">
-      <div class="dcp-title" id="dcpTitle">{HOST_CANDIDATE_PANEL.title}</div>
-    </div>
-    {HOST_CANDIDATE_PANEL.sections.map((sec) => (
-      <>
-        <div class="dcp-subheader" data-dcp-scope={sec.scope || ''}>{sec.subhead}</div>
-        <div class="dcp-list" id={sec.id} data-dcp-scope={sec.scope || ''}>
-          {sec.items.map((item) => (
-            <button
-              class={`dcp-chip ${item.active ? 'active' : ''}`}
-              type="button"
-              {...{ [item.attr]: item.value }}
-            >
-              <span class="dcp-chip-main">
-                {item.icon && <span class="fi dcp-chip-icon" aria-hidden="true">{item.icon}</span>}
-                <span>{item.label}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </>
-    ))}
-    <div id="dcpDynamicSections"></div>
-  </aside>
 </div>
 
 <script>

@@ -839,6 +839,402 @@ test('ExHyperV WoW uses standalone local-machine mock hardware without connectin
   }
 });
 
+test('host storage overview renders 100% physical disk usage without overcommit or planned capacity', () => {
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  try {
+    const fakePageHost = {
+      hidden: false,
+      dataset: {},
+      innerHTML: '',
+      contains: () => false,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+    };
+    globalThis.window = {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    globalThis.document = {
+      activeElement: null,
+      addEventListener: () => {},
+      getElementById: (id) => (id === 'pageHost' ? fakePageHost : null),
+    };
+
+    uiHostMod.setHostOverviewCandidate({ storageStyle: 'capacity-hero', mockVmCount: '2' });
+    assert.ok(fakePageHost.innerHTML.includes('224.4 / 867.0 GB'));
+    assert.ok(fakePageHost.innerHTML.includes('75.0 GB / 1.82 TB'));
+    assert.ok(fakePageHost.innerHTML.includes('56.0 GB'));
+    assert.ok(!fakePageHost.innerHTML.includes('host-storage-seg-group'));
+    assert.ok(!fakePageHost.innerHTML.includes('host-storage-limit-wall'));
+    assert.ok(!fakePageHost.innerHTML.includes('超出实体'));
+    assert.ok(!fakePageHost.innerHTML.includes('上限'));
+    assert.ok(!fakePageHost.innerHTML.includes('host-share-reading-sub">空闲'));
+
+    uiHostMod.setHostOverviewCandidate({ storageStyle: 'capacity-hero', mockVmCount: '16' });
+    assert.ok(!fakePageHost.innerHTML.includes('host-storage-limit-wall'));
+    assert.ok(!fakePageHost.innerHTML.includes('host-storage-overflow-zone'));
+    assert.ok(!fakePageHost.innerHTML.includes('超出实体'));
+
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'high-usage' });
+    assert.ok(fakePageHost.innerHTML.includes('444.0 / 476.9 GB'));
+    assert.ok(fakePageHost.innerHTML.includes('Samsung PM9A1 NVMe 512GB'));
+
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'passthrough-mix' });
+    assert.ok(fakePageHost.innerHTML.includes('Samsung SSD 990 PRO 2TB'));
+    assert.ok(fakePageHost.innerHTML.includes('1.82 / 1.82 TB'));
+    assert.ok(fakePageHost.innerHTML.includes('已脱机'));
+
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'host-only' });
+    assert.ok(fakePageHost.innerHTML.includes('当前物理盘暂无虚拟机磁盘'));
+    assert.equal(uiHostMod.getHostOverviewCandidate().mockVmCount, '0');
+
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'enterprise-6disk' });
+    assert.ok(fakePageHost.innerHTML.includes('Solidigm D5-P5316 QLC Enterprise 7.68TB'));
+
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'default', overviewResource: 'storage', mockVmCount: '4', colorScheme: 'cool-warm-bipolar', colorOrder: 'host-first-desc' });
+    assert.ok(fakePageHost.innerHTML.includes('#4CC2FF'));
+    assert.ok(fakePageHost.innerHTML.includes('#F2B649'));
+
+    uiHostMod.setHostOverviewCandidate({ colorOrder: 'vm-desc-host-right' });
+    const hostSegIdx = fakePageHost.innerHTML.indexOf('data-storage-key="__host__"');
+    const vmSegIdx = fakePageHost.innerHTML.indexOf('data-storage-key="vm:');
+    assert.ok(vmSegIdx >= 0 && hostSegIdx > vmSegIdx, 'vm-desc-host-right places VM bars before Host bar');
+
+    uiHostMod.setHostOverviewCandidate({ colorOrder: 'host-first-desc', storageSpeed: 'header-pill', storageSpeedIdle: 'hide-idle', mockStoragePreset: 'default' });
+    assert.ok(fakePageHost.innerHTML.includes('host-storage-rate-pill is-active'));
+
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'idle-silent' });
+    assert.ok(!fakePageHost.innerHTML.includes('host-storage-rate-pill'));
+
+    uiHostMod.setHostOverviewCandidate({ storageSpeedIdle: 'always' });
+    assert.ok(fakePageHost.innerHTML.includes('host-storage-rate-pill is-quiet'));
+    assert.ok(fakePageHost.innerHTML.includes('0 KB/s'));
+
+    uiHostMod.setHostOverviewCandidate({ storageSpeed: 'footer-row', storageSpeedIdle: 'hide-idle', mockStoragePreset: 'default' });
+    assert.ok(fakePageHost.innerHTML.includes('host-storage-hero-foot'));
+
+    uiHostMod.setHostOverviewCandidate({ storageSpeed: 'dual-bar' });
+    assert.ok(fakePageHost.innerHTML.includes('host-storage-hero-io'));
+
+    uiHostMod.setHostOverviewCandidate({
+      overviewResource: 'net',
+      mockVmCount: '4',
+      netStressPreset: 'default',
+      colorScheme: 'fluent-distinct',
+      topoCardStyle: 'fluent-unified',
+      topoEdgeMode: 'consumer-color',
+      topoChrome: 'subtle-frame'
+    });
+    assert.ok(fakePageHost.innerHTML.includes('is-style-fluent-unified'));
+    assert.ok(fakePageHost.innerHTML.includes('is-chrome-subtle'));
+    assert.ok(fakePageHost.innerHTML.includes('>桥接<'));
+    assert.ok(fakePageHost.innerHTML.includes('宿主 OS') && !fakePageHost.innerHTML.includes('宿主 OS（路由与端口）') && !fakePageHost.innerHTML.includes('5 端口'));
+    const baseTopo = uiHostMod.buildHostNetworkTopology();
+    assert.equal(baseTopo.layoutMode, 'host-center');
+    assert.equal(baseTopo.cols.length, 3, 'collapses redundant direct-NIC copies into a clean 3-column layout');
+    assert.equal(baseTopo.nicNodes.length, 2, 'keeps only bridged L2 physical NICs upstream outside Host OS');
+    assert.ok(baseTopo.nicNodes.every((n) => !n.nic.ipv4), 'bridged L2 physical NICs do not hold unbound IPv4 addresses');
+    assert.equal(baseTopo.switchNodes.length, 7, 'showcases all 7 virtual switch archetypes in unified Col 2');
+    assert.ok(
+      fakePageHost.innerHTML.includes('>桥接<') &&
+      fakePageHost.innerHTML.includes('>NAT<') &&
+      fakePageHost.innerHTML.includes('>内网<') &&
+      fakePageHost.innerHTML.includes('>隔离<') &&
+      !fakePageHost.innerHTML.includes('>外部桥接<') &&
+      !fakePageHost.innerHTML.includes('>仅内部<') &&
+      !fakePageHost.innerHTML.includes('>专用隔离<'),
+      'renders concise scheme-C 2-3 char switch badges (桥接 / NAT / 内网 / 隔离) across all archetypes'
+    );
+    assert.ok(baseTopo.hostNode && baseTopo.switchNodes[0] && baseTopo.hostNode.x < baseTopo.switchNodes[0].x);
+    assert.ok(!baseTopo.edges.some((e) => e.kind === 'host-uplink'), 'eliminates redundant self-to-self direct NIC wires');
+    const allHostPortIds = baseTopo.hostNode.ports.map((p) => p.id);
+    assert.deepEqual(
+      allHostPortIds,
+      [
+        'hostdirect:nic-tun',
+        'hostport:sw-ext',
+        'hostdirect:nic-wifi',
+        'hostdirect:nic-cell',
+        'hostport:sw-default',
+        'hostport:sw-winnat',
+        'hostport:sw-ics',
+        'hostport:sw-internal'
+      ],
+      'sorts every Host OS interface uniformly by ascending interface metric'
+    );
+    assert.ok(
+      fakePageHost.innerHTML.includes('默认出口 跃点 5') &&
+      !fakePageHost.innerHTML.includes('主出口') &&
+      fakePageHost.innerHTML.includes('跃点 25') &&
+      fakePageHost.innerHTML.includes('跃点 5000') &&
+      fakePageHost.innerHTML.includes('跃点 5500'),
+      'displays route metric on every Host OS port and uses clear 默认出口 terminology'
+    );
+    const extSwitchNode = baseTopo.switchNodes.find((s) => s.sw.id === 'sw-ext');
+    const switchToHostEdge = baseTopo.edges.find((e) => e.kind === 'switch-to-host');
+    assert.ok(
+      extSwitchNode && switchToHostEdge && switchToHostEdge.x1 === extSwitchNode.portOutX && Number.isFinite(switchToHostEdge.underY),
+      'switch-to-host exits strictly from the switch right output edge before returning to Host OS'
+    );
+    const internalSwNode = baseTopo.switchNodes.find((s) => s.sw.id === 'sw-internal');
+    const isoSwNode = baseTopo.switchNodes.find((s) => s.sw.id === 'sw-iso');
+    const isoTargetYs = baseTopo.rightNodes.flatMap((r) => r.ports.filter((p) => p.switchId === 'sw-iso').map((p) => p.anchorY));
+    const isoMidY = isoTargetYs.reduce((s, y) => s + y, 0) / Math.max(1, isoTargetYs.length);
+    assert.ok(
+      internalSwNode && isoSwNode && isoTargetYs.length === 2 &&
+      isoSwNode.y >= internalSwNode.y + internalSwNode.h + 18 &&
+      Math.abs((isoSwNode.y + isoSwNode.h / 2) - isoMidY) < 40,
+      'places dedicated Private switch below Internal switch aligned cleanly toward its VM consumers'
+    );
+    assert.ok(baseTopo.edges.some((e) => e.kind === 'host-nat-out' && e.fromId === 'host-os' && e.toId === 'sw:sw-default'), 'Host OS routes solid NAT edge forward into Default Switch');
+    assert.ok(baseTopo.edges.some((e) => e.kind === 'host-internal' && e.fromId === 'host-os' && e.toId === 'sw:sw-internal'), 'Internal no-NAT switch connects vEthernet port via dedicated host-internal L2 edge');
+    assert.ok(baseTopo.edges.some((e) => e.kind === 'switch-to-host' && e.fromId === 'sw:sw-ext' && e.toId === 'host-os'), 'External vSwitch connects shared vEthernet port into Host OS via smooth return path');
+    assert.ok(!baseTopo.edges.some((e) => e.kind === 'nat'), 'eliminates backwards dashed NAT shortcuts');
+    const ethFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'nic:nic-eth');
+    assert.ok(ethFocus.activeNodes.has('sw:sw-ext') && ethFocus.activeNodes.has('host-os') && !ethFocus.activeNodes.has('sw:sw-default'), 'bridged Ethernet focus stops at Host OS shared port without spilling into Default Switch');
+    const hostOsFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'host-os');
+    assert.ok(hostOsFocus.activeEdges.has('edge:sw:sw-ext:hostport:sw-ext') && hostOsFocus.activeEdges.has('edge:host-os:sw:sw-default'), 'host-os focus highlights both shared vEthernet ports and NAT forwarding');
+    const natFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'sw:sw-default');
+    assert.ok(
+      natFocus.activeNodes.has('hostdirect:nic-tun') &&
+      !natFocus.secondaryNodes.has('hostdirect:nic-tun') &&
+      natFocus.secondaryNodes.has('hostdirect:nic-wifi') &&
+      !natFocus.activeNodes.has('hostport:sw-ext') &&
+      natFocus.secondaryNodes.has('hostport:sw-ext') &&
+      natFocus.secondaryEdges.has('edge:nic:nic-eth:sw:sw-ext'),
+      'NAT focus strongly highlights primary lowest-metric exit while demoting backup routes to secondary dashed state'
+    );
+    const internalSwFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'sw:sw-internal');
+    assert.ok(
+      internalSwFocus.activeNodes.has('hostport:sw-internal') &&
+      internalSwFocus.activeNodes.has('vm:test') &&
+      !internalSwFocus.activeNodes.has('nic:nic-eth') &&
+      !internalSwFocus.activeNodes.has('sw:sw-ext') &&
+      !internalSwFocus.activeNodes.has('hostdirect:nic-tun') &&
+      !internalSwFocus.activeNodes.has('hostdirect:nic-wifi'),
+      'Internal no-NAT switch focus stays isolated to its vEthernet port and VM without falsely highlighting Host internet exits'
+    );
+    assert.ok(fakePageHost.innerHTML.includes('stroke="#6CCB5F"'), 'consumer-color paints Switch -> test edge in Fluent green');
+    assert.ok(fakePageHost.innerHTML.includes('以太网') && fakePageHost.innerHTML.includes('Wi-Fi') && fakePageHost.innerHTML.includes('蜂窝网络') && fakePageHost.innerHTML.includes('虚拟隧道'), 'uses clean standard media badges on adapters');
+    assert.ok(!fakePageHost.innerHTML.includes('三层隧道') && !fakePageHost.innerHTML.includes('蜂窝 5G'), 'removes imprecise L3 tunnel and hardcoded 5G assumptions');
+    assert.ok(fakePageHost.innerHTML.includes('↑ 1.4 Mbps ↓ 6.2 Mbps') && fakePageHost.innerHTML.includes('↑ 4.4 Mbps ↓ 17.8 Mbps') && fakePageHost.innerHTML.includes('↑ 400 Kbps ↓ 1.6 Mbps') && !fakePageHost.innerHTML.includes('420K'), 'renders full independent numeric values, realistic conservation math, and complete units on every rate');
+    const pillsMarkup = fakePageHost.innerHTML.match(/<g class="host-topo-pills-layer">([\s\S]*?)<\/svg>/)?.[1] || '';
+    assert.ok(!/(Kbps|Mbps|Gbps|宿主共用|NAT 转发|宿主内网)/.test(pillsMarkup), 'removes all floating pill labels from wires so curves stay clean and uniform');
+    assert.ok(
+      !fakePageHost.innerHTML.includes('marker-end') &&
+      !fakePageHost.innerHTML.includes('hostTopoArrow') &&
+      !fakePageHost.innerHTML.includes('hostTopoInternalArrow'),
+      'renders arrow-free symmetric connector wires with endpoint dots on both ends'
+    );
+    assert.ok(
+      Array.isArray(baseTopo.hostNode.internalRoutes) &&
+      baseTopo.hostNode.internalRoutes.length === 4 &&
+      fakePageHost.innerHTML.includes('host-topo-internal-svg') &&
+      natFocus.activeEdges.has('edge:host-route:hostdirect:nic-tun') &&
+      natFocus.secondaryEdges.has('edge:host-route:hostdirect:nic-wifi'),
+      'renders Host OS internal routing bus connecting NAT gateway to primary solid exit and dashed backup exits'
+    );
+    assert.ok(
+      baseTopo.switchNodes.every((s) => s.h === 64) &&
+      !fakePageHost.innerHTML.includes('桥接上联，宿主共享') &&
+      !fakePageHost.innerHTML.includes('宿主 HCN 自动 NAT 转发') &&
+      fakePageHost.innerHTML.includes('>HCN<') &&
+      fakePageHost.innerHTML.includes('>WinNat<') &&
+      fakePageHost.innerHTML.includes('>ICS<'),
+      'renders switches as compact 64px 2-row nodes displaying concise NAT engine tags (HCN/WinNat/ICS) on Row 2 left only'
+    );
+    assert.ok(
+      fakePageHost.innerHTML.includes('host-topo-container') &&
+      fakePageHost.innerHTML.includes('host-topo-port-card') &&
+      !/00:15:5D/.test(fakePageHost.innerHTML) &&
+      !/ens3\d/.test(fakePageHost.innerHTML) &&
+      !fakePageHost.innerHTML.includes('静态 MAC') &&
+      fakePageHost.innerHTML.includes('Hyper-V Network Adapter') &&
+      fakePageHost.innerHTML.includes('Legacy Network Adapter') &&
+      !fakePageHost.innerHTML.includes('>旧版网卡<') &&
+      !fakePageHost.innerHTML.includes('>SR-IOV<') &&
+      !fakePageHost.innerHTML.includes('2.5 Gbps') &&
+      !fakePageHost.innerHTML.includes('接入端口') &&
+      fakePageHost.innerHTML.includes('VLAN 10') &&
+      fakePageHost.innerHTML.includes('0 Kbps') &&
+      fakePageHost.innerHTML.includes('Hyper-V Virtual Ethernet Adapter') &&
+      fakePageHost.innerHTML.includes('虚拟网卡') &&
+      !fakePageHost.innerHTML.includes('连入 Default Switch') &&
+      !fakePageHost.innerHTML.includes('宿主机 NAT 转发网关') &&
+      !fakePageHost.innerHTML.includes('>NAT 网关<'),
+      'uses authentic Hyper-V VM adapter names/capabilities and shares unified 3-row Host/VM adapter cards without extra VM MAC fields'
+    );
+    const vmIsoPortFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'port:win11-arm64:sw-iso');
+    assert.ok(
+      vmIsoPortFocus.activeNodes.has('port:win11-arm64:sw-iso') &&
+      vmIsoPortFocus.activeNodes.has('vm:win11-arm64') &&
+      vmIsoPortFocus.activeNodes.has('sw:sw-iso') &&
+      !vmIsoPortFocus.activeNodes.has('port:win11-arm64:sw-default') &&
+      !vmIsoPortFocus.activeNodes.has('sw:sw-default'),
+      'clicking a single VM port traces only that port and switch without lighting up sibling ports on the same VM'
+    );
+    const hostTunPortFocus = uiHostMod.computeHostTopoFocusSets(baseTopo, 'hostdirect:nic-tun');
+    assert.ok(
+      hostTunPortFocus.activeNodes.has('hostdirect:nic-tun') &&
+      hostTunPortFocus.activeNodes.has('sw:sw-default') &&
+      hostTunPortFocus.activeNodes.has('sw:sw-winnat') &&
+      hostTunPortFocus.activeNodes.has('sw:sw-ics') &&
+      !hostTunPortFocus.activeNodes.has('hostdirect:nic-wifi') &&
+      !hostTunPortFocus.activeNodes.has('sw:sw-ext') &&
+      !hostTunPortFocus.activeNodes.has('sw:sw-internal'),
+      'clicking a single Host port traces downstream NAT switches without lighting up unrelated sibling Host ports or non-NAT internal switches'
+    );
+
+    uiHostMod.setHostOverviewCandidate({ topoChrome: 'borderless-cols' });
+    assert.ok(fakePageHost.innerHTML.includes('is-chrome-borderless'));
+    assert.ok(fakePageHost.innerHTML.includes('host-topo-col-title'));
+
+    uiHostMod.setHostOverviewCandidate({ topoCardStyle: 'fluent-legend' });
+    assert.ok(fakePageHost.innerHTML.includes('is-topo-legend-layout'));
+    assert.ok(fakePageHost.innerHTML.includes('data-topo-legend="host-os"'));
+    assert.ok(fakePageHost.innerHTML.includes('data-topo-legend="vm:test"'));
+
+    uiHostMod.setHostOverviewCandidate({ topoEdgeMode: 'switch-mode' });
+    assert.ok(!fakePageHost.innerHTML.includes('stroke="#6CCB5F"'), 'switch-mode reverts VM edge color to switch mode accent');
+
+    uiHostMod.setHostOverviewCandidate({ topoCardStyle: 'fluent-unified', topoEdgeMode: 'consumer-color', netStressPreset: 'heavy-switch' });
+    const heavySwitchTopo = uiHostMod.buildHostNetworkTopology();
+    assert.equal(heavySwitchTopo.switchNodes.length, 8, 'heavy-switch generates 3 Bridge + 3 NAT + 2 Isolated switches in unified Col 3');
+    const maxBridgePortY = Math.max(...heavySwitchTopo.hostNode.ports.filter((p) => p.role === 'switch-share').map((p) => p.anchorY));
+    const firstNatSwitch = heavySwitchTopo.switchNodes.find((s) => s.sw.mode === 'NAT');
+    assert.ok(firstNatSwitch && firstNatSwitch.y > maxBridgePortY, 'multi-bridge host ports sit completely above downstream NAT switches');
+    const shareEdges = heavySwitchTopo.edges.filter((e) => e.kind === 'switch-to-host');
+    assert.ok(shareEdges.every((e) => !Number.isFinite(e.laneX) && e.label === ''), 'switch-to-host taps use the same pill-free side Bezier curves as Switch-to-VM links');
+    const maxShareUnderY = Math.max(...shareEdges.map((e) => e.underY || 0));
+    assert.ok(maxShareUnderY <= heavySwitchTopo.hostNode.y - 12, 'multi-bridge U-turn lanes stay strictly above Host OS container top border');
+
+    uiHostMod.setHostOverviewCandidate({ netStressPreset: 'heavy-tunnel' });
+    const heavyTunnelTopo = uiHostMod.buildHostNetworkTopology();
+    assert.ok(
+      heavyTunnelTopo.nicNodes.length === 1 && heavyTunnelTopo.hostNode.ports.length === 10,
+      'heavy-tunnel places all 8 direct/tunnel interfaces directly inside Host OS without duplicate left cards'
+    );
+
+    uiHostMod.setHostOverviewCandidate({ netStressPreset: 'empty-mix' });
+    const emptyMixTopo = uiHostMod.buildHostNetworkTopology();
+    assert.equal(emptyMixTopo.rightNodes.length, 0);
+    assert.ok(fakePageHost.innerHTML.includes('暂无虚拟机'), '0-VM stress test renders clean empty-column placeholder card');
+
+    uiHostMod.setHostOverviewCandidate({ mockNetDirectCount: '10', mockNetBridgeCount: '4', mockNetNatCount: '4', mockNetIsoCount: '4', mockNetVmCount: '12' });
+    const maxStressTopo = uiHostMod.buildHostNetworkTopology();
+    assert.equal(maxStressTopo.nicNodes.length, 4);
+    assert.equal(maxStressTopo.hostNode.ports.length, 17);
+    assert.equal(maxStressTopo.switchNodes.length, 12);
+    assert.equal(maxStressTopo.rightNodes.length, 12);
+    assert.ok(!fakePageHost.innerHTML.includes('999999'), 'mock throughput formatting avoids JS float precision artifacts');
+    uiHostMod.setHostOverviewCandidate({ mockNetDirectCount: '3', mockNetBridgeCount: '1', mockNetNatCount: '1', mockNetIsoCount: '1', mockNetVmCount: '12' });
+    const twelveVmTopo = uiHostMod.buildHostNetworkTopology();
+    assert.ok(twelveVmTopo.hostNode.y > 120, '12-VM stress centers Host/NIC/Switch stacks vertically against taller VM column');
+  } finally {
+    uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'default', storageStyle: 'capacity-hero', storageSpeed: 'off', storageSpeedIdle: 'hide-idle', netStressPreset: 'default', topoCardStyle: 'fluent-unified', topoEdgeMode: 'consumer-color', topoChrome: 'subtle-frame', colorScheme: 'fluent-distinct', colorOrder: 'host-first-desc', mockVmCount: '4' });
+    globalThis.window = prevWindow;
+    globalThis.document = prevDocument;
+  }
+});
+
+test('Live network inventory preserves unplugged bindings, separate host ports and disconnected VM targets', async () => {
+  const adapter = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/server-adapter.js'));
+  const nic = (id, fields) => adapter.mapHostInterface({
+    ConnectionId: id, Name: id, MediaKind: 'Wired', LinkUp: true, Description: 'same hardware', ...fields
+  });
+  const usb = nic('{ABC}', { LinkUp: false });
+  const lan = nic('LAN', { InterfaceMetric: 25, Ipv4Addresses: ['169.254.201.143'], HasApipa: true, HasDefaultRoute: false });
+  const wifi = nic('WLAN', { InterfaceMetric: 5000, HasDefaultRoute: true, EffectiveRouteMetric: 10000, IsPrimaryExit: true });
+  const hostPorts = [nic('P1', { InterfaceMetric: 15 }), nic('P2', {})];
+  const makeSwitch = (id, mode, uplinks, ports) => ({
+    id, name: id, mode, switchKind: mode === 'Bridge' ? 'External' : 'Internal', uplinks,
+    hostPorts: ports, allowManagementOs: ports.length > 0, endpoints: [], natEngine: 'None'
+  });
+  const empty = { id: 'guest2', name: 'test', running: false, adapters: [] };
+  const guest = { id: 'guest1', name: 'test', running: true, adapters: [
+    { deviceId: 'n1', title: 'NIC', isConnected: false, switchId: 'ext', vlanText: 'VLAN 5' }
+  ] };
+  try {
+    uiHostMod.applyLiveHostSnapshot({ nics: [usb, lan, wifi], switches: [
+      makeSwitch('ext', 'Bridge', [usb], []), makeSwitch('lab', 'Isolated', [], hostPorts),
+      { ...makeSwitch('broken', 'Unknown', [], []), stateError: '端口读取失败' }
+    ], liveVms: [guest, empty] });
+    const topo = uiHostMod.buildHostNetworkTopology();
+    assert.deepEqual(topo.nicNodes.map(n => n.nic.id), ['abc']);
+    assert.ok(topo.edges.some(e => e.fromId === 'nic:abc' && e.toId === 'sw:ext' && !e.active));
+    assert.equal(topo.edges.filter(e => e.kind === 'switch-to-host').length, 0);
+    assert.equal(topo.edges.filter(e => e.toId === 'sw:lab').length, 2);
+    assert.equal(topo.rightNodes.find(n => n.nodeId === 'vm:guest2').ports.length, 0);
+    const port = topo.rightNodes.find(n => n.nodeId === 'vm:guest1').ports[0];
+    assert.equal(port.switchId, 'ext');
+    assert.ok(!topo.edges.some(e => e.toPortId === port.id));
+    assert.match(topo.hostNode.ports.find(p => p.id === 'hostdirect:lan').ipText, /APIPA/);
+    assert.equal(topo.hostNode.ports.find(p => p.id === 'hostport:p2').metric, null);
+    assert.deepEqual(topo.hostNode.ports.filter(p => p.isPrimaryExit).map(p => p.id), ['hostdirect:wlan']);
+    assert.ok(!uiHostMod.computeHostTopoFocusSets(topo, 'hostdirect:lan').activeEdges.size);
+    assert.equal(topo.switchNodes.find(n => n.sw.id === 'broken').footLeft, '端口读取失败');
+  } finally { uiHostMod.resetHostToDemo(); }
+});
+
+test('VM inventory polling keeps identity and target while a detached or removed adapter changes', async () => {
+  const { createServerAdapter } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/server-adapter.js'));
+  const gateway = createServerAdapter();
+  gateway.state.mode = 'live';
+  gateway.state.vmQueryHandle = 'query';
+  Object.defineProperty(gateway.client, 'isConnected', { value: true });
+  const raw = { Id: 'vm', Name: 'test', NetworkAdapters: [
+    { DeviceId: '{A1}', SwitchId: '{B1}', SwitchName: 'test switch', IsConnected: false, IsLegacy: true,
+      IpAddresses: ['192.0.2.1', '2001:db8::1'], VlanMode: 'Access', AccessVlanId: 8 }
+  ] };
+  gateway.client.call = async () => [raw];
+  const [vm] = await gateway.refreshVmList();
+  assert.deepEqual(vm.adapters.map(a => [a.deviceId, a.switchId, a.isConnected, a.isLegacy, a.vlanText]), [['a1', 'b1', false, true, 'VLAN 8']]);
+  assert.deepEqual(vm.adapters[0].ipv4, ['192.0.2.1']);
+  delete raw.NetworkAdapters;
+  assert.equal((await gateway.refreshVmList())[0].adapters.length, 1);
+  raw.NetworkAdapters = [];
+  assert.equal((await gateway.refreshVmList())[0].adapters.length, 0);
+});
+
+test('Live readings retain genuine zero, missing samples and gigabit peaks', async () => {
+  const { mapHostInterface, applyNetworkReading } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/server-adapter.js'));
+  const nic = mapHostInterface({ ConnectionId: '{ABCD}', ConnectionProfileName: 'Office' });
+  assert.equal(nic.id, 'abcd');
+  assert.equal(nic.ipv4, '');
+  assert.deepEqual(nic.sendPts, []);
+  const sample = (state, time, rate) => applyNetworkReading(nic, {
+    sample: { state, observedAtUtc: time },
+    throughput: rate == null ? null : { bytesSentPerSec: rate, bytesReceivedPerSec: rate }
+  });
+  sample('WarmingUp', '1');
+  sample('Valid', '2', 0);
+  assert.equal(nic.sendRate, '0 Kbps');
+  sample('Unavailable', '3');
+  assert.equal(nic.sendRate, '---');
+  sample('Valid', '4', 312500000);
+  sample('Valid', '4', 312500000);
+  assert.deepEqual(nic.sendPts, [null, 0, null, 2500]);
+  const { networkTraceSvg } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/network-chart.js'));
+  const svg = networkTraceSvg(nic.sendPts, 2500);
+  assert.equal((svg.match(/<circle/g) || []).length, 2);
+  assert.ok(!svg.includes('<polyline'));
+});
+
+test('Live VM adapter details accept scalar and array addresses and expose only display controls', async () => {
+  const devices = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/ui-design-devices.js'));
+  const host = { innerHTML: '', querySelectorAll: () => [] };
+  const state = { liveExpandedNic: { 'guest/n1': true } };
+  const vm = { id: 'guest', running: true, adapters: [{ deviceId: 'n1', name: 'NIC', isConnected: true,
+    macAddress: '', ipv4: '192.0.2.1', ipv6: ['2001:db8::1', '2001:db8::2'] }] };
+  devices.renderNetworkWorkbench(host, { isLive: true, vm, state, renderTitleFirstKvItemHtml: v => v.stateText });
+  assert.match(host.innerHTML, /192\.0\.2\.1/);
+  assert.match(host.innerHTML, /2001:db8::1，2001:db8::2/);
+  assert.match(host.innerHTML, /只读/);
+  assert.doesNotMatch(host.innerHTML, /data-nic-(apply|remove|open-policy)/);
+});
+
 test('createTmTooltipController preserves visible tooltip across preserveDuring DOM rebuilds without flickering', () => {
   const prevWindow = globalThis.window;
   const prevDocument = globalThis.document;
@@ -1111,10 +1507,24 @@ test('console-wire resolves host cursor CSS strings and safely guards oversize o
   assert.equal(wire.hostDisplayScalePercent(1.5), 150);
   assert.equal(wire.hostDisplayScalePercent(2.25), 225);
   assert.equal(wire.hostDisplayScalePercent(4), 300);
-  assert.equal(wire.resolveEnhancedDesktopScale(0, 1280, 2), 100);
+  assert.equal(wire.resolveEnhancedDesktopScale(0, 1280, 2), 125);
   assert.equal(wire.resolveEnhancedDesktopScale(0, 1920, 2), 200);
   assert.equal(wire.resolveEnhancedDesktopScale(175, 1280, 2), 175);
   assert.equal(wire.resolveEnhancedDesktopScale(600, 1280, 1), 500);
+  assert.deepEqual(wire.computeAutoViewportResolution(960, 540, 2), { width: 1920, height: 1080 });
+  assert.deepEqual(wire.computeAutoViewportResolution(1280, 720, 1.5), { width: 1920, height: 1080 });
+  assert.deepEqual(wire.computeExactSurfaceCssDimensions(1920, 1080, 960, 540, 2), { width: 960, height: 540, crisp: true });
+  const hiDpiCursor = wire.computeNormalizedCursorMetrics(64, 64, 10, 6, 2, 200);
+  assert.equal(hiDpiCursor.dipWidth, 32);
+  assert.equal(hiDpiCursor.dipHotX, 5);
+  assert.equal(hiDpiCursor.dipHotY, 3);
+  assert.equal(
+    wire.resolveRemoteCursorStyle(
+      { type: 'cursor', visible: true, width: 64, height: 64, hotX: 10, hotY: 6, png: 'AQI=' },
+      { devicePixelRatio: 2, guestScale: 200 },
+    ),
+    'image-set(url("data:image/png;base64,AQI=") 2x) 5 3, default',
+  );
 });
 
 test('console-wire decodes H.264 type-3 packets, swaps unaligned BGRA fast, and selects optimal encodings', async () => {
@@ -1454,6 +1864,38 @@ test('console v2 reconstructs moves from the displayed base and rejects malforme
     assert.equal(wire.parseConsoleBinaryPacket(bad, 2), null, 'field at ' + offset);
   }
   assert.equal(wire.parseConsoleBinaryPacket(delta.subarray(0, -1), 2), null);
+
+  // When drawImage + OffscreenCanvas exist, region moves blit on GPU scratch canvas without getImageData readback.
+  const prevOffscreen = globalThis.OffscreenCanvas;
+  try {
+    const drawOps = [];
+    let readbackCount = 0;
+    const scratchCtx = {
+      drawImage(...args) { drawOps.push(['scratch', ...args]); }
+    };
+    globalThis.OffscreenCanvas = class {
+      constructor(w, h) { this.width = w; this.height = h; }
+      getContext() { return scratchCtx; }
+    };
+    const gpuCanvas = {
+      width: 5,
+      height: 1,
+      getContext: () => ({
+        putImageData() {},
+        getImageData() { readbackCount++; return { width: 5, data: new Uint8ClampedArray(20) }; },
+        drawImage(...args) { drawOps.push(['main', ...args]); }
+      })
+    };
+    const gpuRenderer = wire.createConsoleRenderer(gpuCanvas);
+    gpuRenderer.enqueueVideo(wire.parseConsoleBinaryPacket(full, 2));
+    gpuRenderer.enqueueVideo(wire.parseConsoleBinaryPacket(delta, 2));
+    assert.equal(readbackCount, 0);
+    assert.equal(drawOps.filter(([target]) => target === 'scratch').length, 1);
+    assert.equal(drawOps.filter(([target]) => target === 'main').length, 2);
+    gpuRenderer.destroy();
+  } finally {
+    globalThis.OffscreenCanvas = prevOffscreen;
+  }
 });
 
 test('console client negotiates scoped v2 and preserves requested rights when connecting to v1', async () => {
@@ -1500,6 +1942,8 @@ test('console controller resets frame dimensions across Basic to Enhanced switch
   const prevDocument = globalThis.document;
   const prevWindow = globalThis.window;
   const prevWebSocket = globalThis.WebSocket;
+  const prevVideoDecoder = globalThis.VideoDecoder;
+  const prevEncodedVideoChunk = globalThis.EncodedVideoChunk;
   const prevRaf = globalThis.requestAnimationFrame;
   const prevCancelRaf = globalThis.cancelAnimationFrame;
 
@@ -1712,6 +2156,194 @@ test('console controller resets frame dimensions across Basic to Enhanced switch
     globalThis.document = prevDocument;
     globalThis.window = prevWindow;
     globalThis.WebSocket = prevWebSocket;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancelRaf;
+  }
+});
+
+test('console controller defaults auto HiDPI, preserves H264 across idle deflate, and treats audio toggles as host switches', async () => {
+  const { createConsoleController } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/ui-design-console.js'));
+  const zlib = await import('node:zlib');
+
+  const prevDocument = globalThis.document;
+  const prevWindow = globalThis.window;
+  const prevWebSocket = globalThis.WebSocket;
+  const prevVideoDecoder = globalThis.VideoDecoder;
+  const prevEncodedVideoChunk = globalThis.EncodedVideoChunk;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+
+  const elements = new Map();
+  const sockets = [];
+  let rafSeq = 0;
+
+  function makeClassList() {
+    const set = new Set();
+    return {
+      toggle(name, force) { if (force === undefined) { if (set.has(name)) set.delete(name); else set.add(name); } else if (force) set.add(name); else set.delete(name); },
+      add(name) { set.add(name); },
+      remove(name) { set.delete(name); },
+      contains(name) { return set.has(name); }
+    };
+  }
+
+  function makeElement(id = '') {
+    const listeners = new Map();
+    const attrs = new Map();
+    const el = {
+      id,
+      hidden: false,
+      disabled: false,
+      style: { setProperty() {} },
+      dataset: {},
+      textContent: '',
+      innerHTML: '',
+      value: '',
+      title: '',
+      classList: makeClassList(),
+      parentElement: { hidden: false },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatch(type, event = {}) {
+        const ev = { target: el, preventDefault() {}, stopPropagation() {}, ...event };
+        for (const fn of listeners.get(type) || []) fn(ev);
+      },
+      click() { this.dispatch('click'); },
+      focus() {},
+      hasAttribute(name) { return attrs.has(name); },
+      setAttribute(name, val) { attrs.set(name, String(val)); },
+      getAttribute(name) { return attrs.get(name) ?? null; },
+      closest() { return null; },
+      replaceChildren() {},
+      getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720 }; },
+      querySelector() { return makeElement(`${id}:child`); },
+      querySelectorAll() { return []; }
+    };
+    if (id === 'consoleLiveCanvas') {
+      el.width = 0;
+      el.height = 0;
+      el.getContext = () => ({
+        createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+        putImageData() {},
+        clearRect() {}
+      });
+    }
+    return el;
+  }
+
+  function elById(id) {
+    if (!elements.has(id)) elements.set(id, makeElement(id));
+    return elements.get(id);
+  }
+
+  class MockWebSocket {
+    static OPEN = 1;
+    static CLOSED = 3;
+    constructor(url) {
+      this.url = url;
+      this.readyState = MockWebSocket.OPEN;
+      this.bufferedAmount = 0;
+      this.sent = [];
+      this._listeners = new Map();
+      sockets.push(this);
+    }
+    addEventListener(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(fn);
+    }
+    send(data) { this.sent.push(JSON.parse(String(data))); }
+    close() {
+      this.readyState = MockWebSocket.CLOSED;
+      for (const fn of this._listeners.get('close') || []) fn({});
+    }
+    emitJson(obj) { this.onmessage?.({ data: JSON.stringify(obj) }); }
+    emitDeflateFrame(width, height, seq) {
+      const compressed = zlib.deflateRawSync(new Uint8Array(width * height * 4));
+      const buf = new ArrayBuffer(34 + compressed.length);
+      const view = new DataView(buf);
+      const u8 = new Uint8Array(buf);
+      u8[0] = 0x45; u8[1] = 0x58; u8[2] = 1; u8[3] = 1; u8[4] = 2; u8[5] = 0;
+      view.setBigInt64(6, BigInt(seq), true);
+      view.setBigInt64(14, 0n, true);
+      view.setUint16(22, width, true);
+      view.setUint16(24, height, true);
+      view.setUint16(30, width, true);
+      view.setUint16(32, height, true);
+      u8.set(compressed, 34);
+      this.onmessage?.({ data: buf });
+    }
+  }
+
+  globalThis.document = { getElementById: elById, addEventListener() {} };
+  globalThis.window = { devicePixelRatio: 1.5, innerWidth: 1920, innerHeight: 1080, addEventListener() {} };
+  globalThis.WebSocket = MockWebSocket;
+  globalThis.VideoDecoder = class {
+    static async isConfigSupported() { return { supported: true }; }
+    configure() {}
+    decode() {}
+    close() {}
+  };
+  globalThis.EncodedVideoChunk = class {};
+  globalThis.requestAnimationFrame = () => ++rafSeq;
+  globalThis.cancelAnimationFrame = () => {};
+
+  let controller;
+  try {
+    controller = createConsoleController({
+      getVm: () => ({ id: 'vm-1', name: 'Win11', running: true, generation: 2, mode: 'enhanced', serverMode: 'live', serverUrl: 'https://remote.example.test:5191' }),
+      getAllVms: () => [],
+      getAdvSettings: () => ({ consoleSupport: true, consoleAudioOutput: true, consoleAudioInput: true }),
+      getServerConnection: async () => ({
+        mode: 'live',
+        serverUrl: 'https://remote.example.test:5191',
+        backendId: 'RdpEnhanced',
+        protocol: 1
+      })
+    });
+
+    await new Promise((r) => setTimeout(r, 0));
+    controller.open();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(sockets.length, 1);
+    const ws = sockets[0];
+    assert.match(ws.url, /width=1920/);
+    assert.match(ws.url, /height=1080/);
+    assert.match(ws.url, /desktopScale=150/);
+
+    ws.emitJson({ type: 'state', state: 'Connected' });
+    ws.emitJson({
+      type: 'capabilities',
+      supportedEncodings: ['h264', 'deflate', 'bgra', 'png'],
+      activeEncoding: 'h264',
+      audioOutputAvailable: false,
+      audioInputAvailable: false
+    });
+
+    const audioBtn = elById('consoleAudioBtn');
+    const micBtn = elById('consoleMicBtn');
+    const qualityBtn = elById('consoleQualityBtn');
+
+    // Host audio output and microphone toggles remain usable even when guest audio channels are not currently open.
+    assert.equal(audioBtn.disabled, false);
+    assert.equal(micBtn.disabled, false);
+    micBtn.click();
+    assert.equal(micBtn.classList.contains('is-recording'), true);
+    micBtn.click();
+    assert.equal(micBtn.classList.contains('is-recording'), false);
+
+    // 300ms idle lossless deflate compensation must not overwrite active H.264 indicator.
+    ws.emitDeflateFrame(2, 2, 1);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.match(qualityBtn.title, /H\.264/);
+  } finally {
+    controller?.close();
+    globalThis.document = prevDocument;
+    globalThis.window = prevWindow;
+    globalThis.WebSocket = prevWebSocket;
+    globalThis.VideoDecoder = prevVideoDecoder;
+    globalThis.EncodedVideoChunk = prevEncodedVideoChunk;
     globalThis.requestAnimationFrame = prevRaf;
     globalThis.cancelAnimationFrame = prevCancelRaf;
   }

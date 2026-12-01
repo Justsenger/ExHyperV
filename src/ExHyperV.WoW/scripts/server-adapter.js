@@ -94,6 +94,57 @@ export function formatBitRate(bytesPerSec) {
   return `${Math.round(bits)} bps`;
 }
 
+const networkId = (value) => String(value ?? '').trim().replace(/^\{|\}$/g, '').toLowerCase();
+const ipList = (value) => Array.isArray(value) ? value.filter(Boolean) : value ? [String(value)] : [];
+const appendNetworkPoint = (series, point) => [...(series || []).slice(-59), point];
+
+function previousNetworkSample(previous) {
+  return {
+    sample: previous?.sample ?? null,
+    sendPts: previous?.sendPts ?? [], recvPts: previous?.recvPts ?? [],
+    sendRate: previous?.sendRate ?? '---', recvRate: previous?.recvRate ?? '---'
+  };
+}
+
+export function mapHostInterface(raw, previous) {
+  const field = (key) => pickField(raw, key);
+  const id = networkId(field('ConnectionId'));
+  const ipv4Addresses = ipList(field('Ipv4Addresses'));
+  const ipv6Addresses = ipList(field('Ipv6Addresses'));
+  const linkSpeedBps = field('LinkSpeed') ?? null;
+  return {
+    id, connectionId: id, deviceId: field('DeviceId'), name: field('Name') || id, description: field('Description') || '',
+    media: String(field('MediaKind') || 'Other').toLowerCase(), mediaNote: field('MediaKind'),
+    linkUp: field('LinkUp') === true, canBridge: field('CanBridge') === true, linkSpeedBps,
+    speed: linkSpeedBps > 0 ? formatBitRate(linkSpeedBps / 8) : '---',
+    interfaceIndex: field('InterfaceIndex'), metric: field('InterfaceMetric') ?? null,
+    interfaceMetric: field('InterfaceMetric') ?? null, hasDefaultRoute: field('HasDefaultRoute') ?? null,
+    effectiveRouteMetric: field('EffectiveRouteMetric') ?? null, defaultRouteNextHop: field('DefaultRouteNextHop'),
+    isPrimaryExit: field('IsPrimaryExit') === true, isManagementPort: field('IsManagementPort') === true,
+    hasApipa: field('HasApipa') === true, ipv4Addresses, ipv6Addresses,
+    ipv4: ipv4Addresses.find(ip => !ip.startsWith('169.254.')) || '', ipv6: ipv6Addresses[0] || '',
+    mac: field('MacAddress') || '---', connectionProfileName: field('ConnectionProfileName'),
+    hasInternetAccess: field('InternetAccessKnown') ? field('HasInternetAccess') : null,
+    ...previousNetworkSample(previous?.linkUp === (field('LinkUp') === true) ? previous : null)
+  };
+}
+
+export function applyNetworkReading(target, reading, packetTime) {
+  const sample = pickField(reading, 'sample') || { state: 'Unavailable', observedAtUtc: packetTime };
+  const state = pickField(sample, 'state');
+  const observedAtUtc = pickField(sample, 'observedAtUtc');
+  if (observedAtUtc && target.sample?.observedAtUtc === observedAtUtc && target.sample?.state === state) return;
+  target.sample = { state, observedAtUtc };
+  const throughput = pickField(reading, 'throughput');
+  const valid = state === 'Valid' || state === 1;
+  for (const [direction, property] of [['send', 'bytesSentPerSec'], ['recv', 'bytesReceivedPerSec']]) {
+    const rate = pickField(throughput, property);
+    const measured = valid && Number.isFinite(rate) && rate >= 0;
+    target[direction + 'Rate'] = measured ? formatBitRate(rate) : '---';
+    target[direction + 'Pts'] = appendNetworkPoint(target[direction + 'Pts'], measured ? rate * 8 / 1e6 : null);
+  }
+}
+
 function pushSeries(arr, val, maxLen = 20) {
   const list = Array.isArray(arr) ? arr.slice(-(maxLen - 1)) : [];
   const n = Number(val);
@@ -282,7 +333,21 @@ export function createServerAdapter(hooks = {}) {
     });
     const capBytes = capBytesRaw ?? pickField(stat, 'MaxSize', 'maxSize') ?? (capGbRaw ? capGbRaw * 1024 ** 3 : null);
     const fileBytes = fileBytesRaw ?? pickField(stat, 'CurrentSize', 'currentSize');
-    const vhdType = String(pickField(st, 'VhdType', 'vhdType') || pickField(stat, 'DiskType', 'diskType') || (isDvd ? 'ISO' : 'Dynamic'));
+    const parentPath = String(pickField(st, 'ParentPath', 'parentPath') || '');
+    const basePath = String(pickField(st, 'BasePath', 'basePath') || '');
+    const isCheckpointAvhd = !isDvd && !isPhysical && /\.(avhdx|avhd)$/i.test(pathVal);
+    const rawVhdType = String(pickField(st, 'VhdType', 'vhdType') || pickField(stat, 'DiskType', 'diskType') || (isDvd ? 'ISO' : 'Dynamic'));
+    const vhdType = !isDvd && !isPhysical && (isCheckpointAvhd || Boolean(parentPath)) && !rawVhdType.toLowerCase().includes('fixed')
+      ? 'Differencing'
+      : rawVhdType;
+    const rawDiffDepth = pickField(st, 'DiffDepth', 'diffDepth', 'ChainDepth', 'chainDepth');
+    const diffDepth = !isDvd && !isPhysical
+      ? rawDiffDepth != null && Number.isFinite(Number(rawDiffDepth))
+        ? Math.max(0, Number(rawDiffDepth))
+        : vhdType === 'Differencing' || Boolean(parentPath) || isCheckpointAvhd
+          ? 1
+          : 0
+      : 0;
     const vhdFormat = String(
       pickField(st, 'VhdFormat', 'vhdFormat') || (pathVal.toLowerCase().endsWith('.vhd') ? 'VHD' : 'VHDX')
     )
@@ -310,7 +375,6 @@ export function createServerAdapter(hooks = {}) {
     const writeRate = prevDisk?.writeRate || (stat ? formatRateBytes(pickField(stat, 'WriteBytesPerSecond')) : '0 B/s');
     const key = String(pickField(st, 'SelectionToken', 'selectionToken') || prevDisk?.key || `disk-${ctrlType}-${ctrlNum}-${ctrlLoc}`);
     const serialNumber = String(pickField(st, 'SerialNumber', 'serialNumber') || '');
-    const parentPath = String(pickField(st, 'ParentPath', 'parentPath') || '');
     const isStale = Boolean(pickField(st, 'IsPassthroughStale', 'isPassthroughStale'));
 
     const diskView = {
@@ -337,6 +401,8 @@ export function createServerAdapter(hooks = {}) {
       writeIops: stat ? Number(pickField(stat, 'WriteOperationsPerSecond') || 0) : 0,
       queueLength: stat ? Number(pickField(stat, 'QueueLength') || 0) : 0,
       parentPath,
+      basePath,
+      diffDepth,
       hasIsoMedia,
       isPassthroughStale: isStale,
       physicalInfo: isPhysical
@@ -365,6 +431,8 @@ export function createServerAdapter(hooks = {}) {
       sizeText: fileSizeText,
       capacityText: capText,
       parentPath,
+      basePath,
+      diffDepth,
       controllerType: ctrlType,
       controllerNumber: ctrlNum,
       controllerLocation: ctrlLoc,
@@ -391,14 +459,16 @@ export function createServerAdapter(hooks = {}) {
     const diskType = isPhysical ? 'Physical' : 'Virtual';
     const maxSize = Number(pickField(stat, 'MaxSize', 'maxSize') || 0);
     const curSize = Number(pickField(stat, 'CurrentSize', 'currentSize') || 0);
-    const vhdLabel = mapDiskTypeLabel(rawDiskType, isIso);
+    const isCheckpointAvhd = !isIso && !isPhysical && /\.(avhdx|avhd)$/i.test(rawPath);
     const vhdType = rawDiskType.toLowerCase().includes('fixed')
       ? 'Fixed'
-      : rawDiskType.toLowerCase().includes('diff')
+      : rawDiskType.toLowerCase().includes('diff') || isCheckpointAvhd
         ? 'Differencing'
         : isIso
           ? 'ISO'
           : 'Dynamic';
+    const vhdLabel = mapDiskTypeLabel(vhdType === 'Differencing' ? 'Differencing' : rawDiskType, isIso);
+    const diffDepth = vhdType === 'Differencing' ? 1 : 0;
     const vhdFormat = rawPath.toLowerCase().endsWith('.vhd') ? 'VHD' : 'VHDX';
     const capText = maxSize > 0 ? formatBytesCompact(maxSize) : '---';
     const fileSizeText = curSize > 0 ? formatBytesCompact(curSize) : isIso ? capText : '---';
@@ -433,6 +503,8 @@ export function createServerAdapter(hooks = {}) {
       writeIops: Number(pickField(stat, 'WriteOperationsPerSecond') || 0),
       queueLength: Number(pickField(stat, 'QueueLength') || 0),
       parentPath: '',
+      basePath: '',
+      diffDepth,
       hasIsoMedia: isIso && Boolean(rawPath),
       isPassthroughStale: false,
       physicalInfo: isPhysical
@@ -461,6 +533,8 @@ export function createServerAdapter(hooks = {}) {
       sizeText: fileSizeText,
       capacityText: capText,
       parentPath: '',
+      basePath: '',
+      diffDepth,
       controllerType: 'SCSI',
       controllerNumber: 0,
       controllerLocation: idx,
@@ -475,6 +549,75 @@ export function createServerAdapter(hooks = {}) {
     };
 
     return { diskView, storageItem };
+  }
+
+  function mapVmAdapters(raw, prevAdapters) {
+    const hostSwitches = Array.isArray(adapterState.liveHostSnapshot?.switches)
+      ? adapterState.liveHostSnapshot.switches
+      : [];
+    if (!Array.isArray(raw)) return prevAdapters;
+    return raw.map(n => {
+      const key = networkId(pickField(n, 'DeviceId'));
+      const prevNet = prevAdapters.find((a) => a.key === key);
+      const isConn = Boolean(pickField(n, 'IsConnected', 'isConnected'));
+      const switchNameRaw = String(pickField(n, 'SwitchName', 'switchName') || '');
+      const switchId = networkId(pickField(n, 'SwitchId'));
+      const connectedReal = isConn && Boolean(switchId);
+      const swObj = connectedReal ? hostSwitches.find((s) => s.id === switchId) : null;
+      const rawMac = String(pickField(n, 'MacAddress', 'macAddress') || '');
+      const nicName = String(pickField(n, 'Name', 'name') || '网络适配器');
+      const vlanRaw = String(pickField(n, 'VlanMode', 'vlanMode') || 'Unknown');
+      const vlanMode = vlanRaw === 'Untagged' ? 'Off' : vlanRaw;
+      const accessVlanId = Number(pickField(n, 'AccessVlanId', 'accessVlanId') || 0);
+      const trunkArr = pickField(n, 'TrunkAllowedVlanIds', 'trunkAllowedVlanIds');
+      const limitBps = Number(pickField(n, 'BandwidthLimitBitsPerSecond', 'bandwidthLimitBitsPerSecond') || 0);
+      const ips = Array.isArray(pickField(n, 'IpAddresses', 'ipAddresses'))
+        ? pickField(n, 'IpAddresses', 'ipAddresses')
+        : prevNet?.ips || [];
+      return {
+        key,
+        id: key, deviceId: key, switchId,
+        name: nicName,
+        title: nicName,
+        isConnected: connectedReal,
+        switchName: switchId ? switchNameRaw : '',
+        switchType: connectedReal ? mapSwitchTypeLabel(swObj?.mode || 'Unknown') : '—',
+        subtitle: connectedReal ? switchNameRaw : '未连接',
+        mac: rawMac,
+        macAddress: rawMac,
+        isStaticMac: Boolean(pickField(n, 'IsStaticMac', 'isStaticMac')),
+        isLegacy: Boolean(pickField(n, 'IsLegacy', 'isLegacy')),
+        vlanMode,
+        accessVlanId,
+        nativeVlanId: Number(pickField(n, 'NativeVlanId', 'nativeVlanId') ?? 0),
+        trunkAllowedVlans: Array.isArray(trunkArr) ? trunkArr.join(',') : '',
+        pvlanMode: String(pickField(n, 'PvlanMode', 'pvlanMode') || 'Isolated'),
+        pvlanPrimaryId: Number(pickField(n, 'PvlanPrimaryId', 'pvlanPrimaryId') ?? 0),
+        pvlanSecondaryId: Number(pickField(n, 'PvlanSecondaryId', 'pvlanSecondaryId') ?? 0),
+        vlanText: vlanMode === 'Access' && accessVlanId > 0 ? `VLAN ${accessVlanId}` : vlanMode === 'Trunk' ? 'VLAN Trunk' : vlanMode === 'Private' ? 'PVLAN' : '未启用',
+        bandwidthLimitMbps: limitBps > 0 ? Math.round(limitBps / 1_000_000) : 0,
+        macSpoofing: Boolean(pickField(n, 'MacSpoofingAllowed', 'macSpoofingAllowed')),
+        teamingAllowed: Boolean(pickField(n, 'TeamingAllowed', 'teamingAllowed')),
+        dhcpGuard: Boolean(pickField(n, 'DhcpGuardEnabled', 'dhcpGuardEnabled')),
+        routerGuard: Boolean(pickField(n, 'RouterGuardEnabled', 'routerGuardEnabled')),
+        monitorMode: String(pickField(n, 'MonitorMode', 'monitorMode') || 'None'),
+        stormLimit: Number(pickField(n, 'StormLimit', 'stormLimit') || 0),
+        sriovEnabled: Boolean(pickField(n, 'SriovEnabled', 'sriovEnabled')),
+        vmqEnabled: Boolean(pickField(n, 'VmqEnabled', 'vmqEnabled')),
+        ipsecOffloadEnabled: Boolean(pickField(n, 'IpsecOffloadEnabled', 'ipsecOffloadEnabled')),
+        ips,
+        ipv4: ips.filter((x) => x && !x.includes(':')),
+        ipv6: ips.filter((x) => x && x.includes(':')),
+        sendRate: prevNet?.sendRate || '---',
+        recvRate: prevNet?.recvRate || '---',
+        txRate: prevNet?.txRate || '---',
+        rxRate: prevNet?.rxRate || '---',
+        sendPts: prevNet?.sendPts || [],
+        recvPts: prevNet?.recvPts || [],
+        expanded: false,
+        _raw: n
+      };
+    });
   }
 
   function mapVmInstance(rawVm, existingVm) {
@@ -516,56 +659,8 @@ export function createServerAdapter(hooks = {}) {
     const disks = pairs.map((p) => p.diskView);
     const storageItems = pairs.map((p) => p.storageItem);
 
-    const rawNets = Array.isArray(pickField(rawVm, 'NetworkAdapters', 'networkAdapters'))
-      ? pickField(rawVm, 'NetworkAdapters', 'networkAdapters')
-      : [];
-    const prevAdapters = Array.isArray(existingVm?.adapters) ? existingVm.adapters : [];
-    const hostSwitches = Array.isArray(adapterState.liveHostSnapshot?.switches)
-      ? adapterState.liveHostSnapshot.switches
-      : [];
-    const adapters = rawNets.map((net, idx) => {
-      const key = String(pickField(net, 'DeviceId', 'deviceId') || `net-${idx}`);
-      const prevNet = prevAdapters.find((a) => a.key === key) || prevAdapters[idx];
-      const ips = Array.isArray(pickField(net, 'IpAddresses', 'ipAddresses')) ? pickField(net, 'IpAddresses', 'ipAddresses') : [];
-      const isConn = Boolean(pickField(net, 'IsConnected', 'isConnected'));
-      const switchNameRaw = String(pickField(net, 'SwitchName', 'switchName') || '');
-      const connectedReal = isConn && Boolean(switchNameRaw) && switchNameRaw !== '未连接';
-      const swObj = connectedReal ? hostSwitches.find((s) => s.name === switchNameRaw) : null;
-      const sendBpsRaw = Number(pickField(net, 'SendBytesPerSecond', 'sendBytesPerSecond') || 0);
-      const recvBpsRaw = Number(pickField(net, 'ReceiveBytesPerSecond', 'receiveBytesPerSecond') || 0);
-      const sendRate = prevNet?.sendRate || formatBitRate(sendBpsRaw);
-      const recvRate = prevNet?.recvRate || formatBitRate(recvBpsRaw);
-      const vlanMode = String(pickField(net, 'VlanMode', 'vlanMode') || 'Off');
-      const accessVlanId = Number(pickField(net, 'AccessVlanId', 'accessVlanId') || 0);
-      const macStr = String(pickField(net, 'MacAddress', 'macAddress') || '');
-      const adapterTitle = String(pickField(net, 'Name', 'name') || '网络适配器');
-      return {
-        key,
-        id: key,
-        name: adapterTitle,
-        title: adapterTitle,
-        isConnected: connectedReal,
-        switchName: connectedReal ? switchNameRaw : '',
-        switchType: connectedReal ? mapSwitchTypeLabel(swObj?.mode || prevNet?.switchType || 'NAT') : '—',
-        subtitle: connectedReal ? switchNameRaw : '未连接',
-        mac: macStr,
-        macAddress: macStr,
-        isStaticMac: Boolean(pickField(net, 'IsStaticMac', 'isStaticMac')),
-        vlanMode: vlanMode === 'Unknown' ? 'Off' : vlanMode,
-        accessVlanId,
-        vlanText: vlanMode === 'Access' && accessVlanId > 0 ? `VLAN ${accessVlanId}` : vlanMode === 'Trunk' ? 'Trunk' : '未启用',
-        ips: ips.length > 0 ? ips : prevNet?.ips || [],
-        ipv4: ips.find((x) => x && !x.includes(':')) || prevNet?.ipv4 || '',
-        ipv6: ips.find((x) => x && x.includes(':')) || prevNet?.ipv6 || '',
-        sendRate,
-        recvRate,
-        txRate: sendRate,
-        rxRate: recvRate,
-        sendPts: prevNet?.sendPts || [0, 0, 0, 0, 0, 0, 0],
-        recvPts: prevNet?.recvPts || [0, 0, 0, 0, 0, 0, 0],
-        _raw: net
-      };
-    });
+    const rawNets = pickField(rawVm, 'NetworkAdapters');
+    const adapters = mapVmAdapters(rawNets, existingVm?.adapters || cachedDetail?.networkAdapters || []);
 
     const rawGpus = Array.isArray(pickField(rawVm, 'AssignedGpus', 'assignedGpus'))
       ? pickField(rawVm, 'AssignedGpus', 'assignedGpus')
@@ -614,7 +709,7 @@ export function createServerAdapter(hooks = {}) {
       configText: configParts.join(' / '),
       generationText: '',
       gpuText: String(pickField(rawVm, 'GpuName', 'gpuName') || gpus[0]?.title || ''),
-      ipWhenRunning: prev?.ipWhenRunning || ip || adapters.flatMap((a) => a.ips).find((x) => x && !x.includes(':')) || '---',
+      ipWhenRunning: ip || adapters.flatMap((a) => a.ips).find((x) => x && !x.includes(':')) || '---',
       ipv6WhenRunning: adapters.flatMap((a) => a.ips).find((x) => x && x.includes(':')) || '',
       macAddress: mac,
       gpus,
@@ -643,6 +738,12 @@ export function createServerAdapter(hooks = {}) {
     };
   }
 
+  function updateSwitchEndpoints(switches, vms) {
+    for (const sw of switches || []) {
+      sw.endpoints = vms.filter(vm => vm.adapters.some(a => a.isConnected && a.switchId === sw.id)).map(vm => vm.name);
+    }
+  }
+
   async function refreshVmList() {
     if (adapterState.mode !== 'live' || !client.isConnected) return [];
     if (!hasToolset('vm')) return [];
@@ -659,6 +760,7 @@ export function createServerAdapter(hooks = {}) {
       if (adapterState.liveHostSnapshot?.sys) {
         const snap = adapterState.liveHostSnapshot;
         snap.liveVms = next;
+        updateSwitchEndpoints(snap.switches, next);
         snap.sys.runningVmCount = next.filter((v) => v.running).length;
         snap.sys.totalVmCount = next.length;
         snap.sys.vmAllocatedRamGb = Number(next.reduce((sum, v) => sum + (v.running ? v.memoryGb || 0 : 0), 0).toFixed(1));
@@ -680,6 +782,68 @@ export function createServerAdapter(hooks = {}) {
     }
   }
 
+  async function readNetworkInventory() {
+    try {
+      const value = await client.call('M:ExHyperV.Services.HyperVSwitchService.GetNetworkInfoAsync');
+      return { value };
+    } catch (error) {
+      return { value: null, issue: error?.message || '宿主网络清单读取失败' };
+    }
+  }
+
+  function mapNetworkInventory({ value: netInfoTuple, issue }) {
+    const switchesRaw = Array.isArray(pickField(netInfoTuple, 'Item1', 'item1')) ? pickField(netInfoTuple, 'Item1', 'item1') : [];
+    const upstreamsRaw = Array.isArray(pickField(netInfoTuple, 'Item2', 'item2')) ? pickField(netInfoTuple, 'Item2', 'item2') : [];
+
+    const previous = adapterState.liveHostSnapshot;
+    const oldInterfaces = new Map([...(previous?.nics || []), ...(previous?.switches || []).flatMap(s => s.hostPorts || [])]
+      .map(n => [n.id, n]));
+    const mapNic = raw => mapHostInterface(raw, oldInterfaces.get(networkId(pickField(raw, 'ConnectionId'))));
+    const mappedSwitches = switchesRaw.map((raw) => {
+      const field = key => pickField(raw, key);
+      const id = networkId(field('Id'));
+      const old = previous?.switches?.find(s => s.id === id);
+      const stateError = field('StateError') || '';
+      const kind = field('SwitchKind') || 'Unknown';
+      const reportedMode = field('SwitchType');
+      const mode = stateError && (kind === 'Unknown' || reportedMode === 'Bridge' && !field('Uplinks')?.length)
+        ? 'Unknown' : reportedMode || 'Unknown';
+      const hostPorts = (field('HostPorts') || []).map(n => ({ ...mapNic(n), boundSwitch: field('SwitchName'), mediaNote: '宿主管理接口' }));
+      const uplinks = (field('Uplinks') || []).map(mapNic);
+      const upstream = field('Upstream');
+      const upstreamName = uplinks.map(n => n.name).join('，') || pickField(upstream, 'Name') || '';
+      return {
+        id, name: field('SwitchName'), mode, switchKind: kind, stateError,
+        natEngine: field('NatEngine') || 'None', subnetPrefix: field('SubnetPrefix') || null,
+        desc: mapSwitchTypeLabel(mode), allowManagementOs: field('AllowManagementOS') === true,
+        upstream: upstreamName || '---', upstreamName, upstreamId: networkId(pickField(upstream, 'ConnectionId')),
+        natHostPortIds: (field('NatHostPortIds') || []).map(networkId),
+        uplinks, hostPorts, hostIpv4: hostPorts.flatMap(n => n.ipv4Addresses).join('，'),
+        expanded: old?.expanded ?? false, endpoints: [], ...previousNetworkSample(old)
+      };
+    });
+    updateSwitchEndpoints(mappedSwitches, adapterState.liveVms);
+    const mappedNics = upstreamsRaw.map(mapNic);
+    for (const nic of mappedNics) {
+      const bound = mappedSwitches.filter(sw => sw.uplinks.some(n => n.id === nic.id));
+      nic.boundSwitch = bound.map(s => s.name).join('，') || '空闲';
+      nic.isBound = bound.length > 0;
+    }
+
+    return { nics: mappedNics, switches: mappedSwitches, networkIssue: issue || (netInfoTuple ? '' : '宿主网络清单读取失败') };
+  }
+
+  let networkPoll;
+  function pollNetworkInventory() {
+    const snapshot = adapterState.liveHostSnapshot;
+    if (!snapshot || networkPoll || !hasToolset('host')) return;
+    networkPoll = readNetworkInventory().then(raw => {
+      if (adapterState.mode !== 'live' || snapshot !== adapterState.liveHostSnapshot) return;
+      Object.assign(snapshot, mapNetworkInventory(raw));
+      hooks.onHostTelemetryTick?.(snapshot);
+    }).finally(() => { networkPoll = null; });
+  }
+
   async function refreshHostSnapshot() {
     if (adapterState.mode !== 'live' || !client.isConnected) return null;
     if (!hasToolset('host')) return null;
@@ -699,15 +863,13 @@ export function createServerAdapter(hooks = {}) {
       opticalDrivesRaw,
       netInfoTuple,
       cpuGroupsRaw,
-      powerPlans,
-      activePlanId,
-      hasBattery,
       affinityProcs,
       pcieInfoRes,
       vmGroupsRes,
       serverProduct,
       nativeNvme,
-      openHcl
+      openHcl,
+      memSpec
     ] = await Promise.all([
       safeCall('M:ExHyperV.Services.HostSystemInfoService.GetSystemInfoAsync'),
       safeCall('M:ExHyperV.Services.HostSystemInfoService.TryReadHostMemoryMiB'),
@@ -721,17 +883,15 @@ export function createServerAdapter(hooks = {}) {
       safeCall('M:ExHyperV.Services.HostGpuService.GetHostGpusAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostDiskService.GetHostDisksAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostDiskService.GetHostOpticalDrivesAsync', {}, []),
-      safeCall('M:ExHyperV.Services.HyperVSwitchService.GetNetworkInfoAsync'),
+      readNetworkInventory(),
       safeCall('M:ExHyperV.Services.HostCpuGroupService.GetAllAsync(System.Threading.CancellationToken)', {}, []),
-      safeCall('M:ExHyperV.Services.HostPowerPlanService.GetPowerPlans', {}, []),
-      safeCall('M:ExHyperV.Services.HostPowerPlanService.GetActivePowerPlanId', {}, ''),
-      safeCall('M:ExHyperV.Services.HostPowerPlanService.HasBattery', {}, false),
       safeCall('M:ExHyperV.Services.HostProcessorService.GetAffinityProcessorsAsync', {}, []),
       safeCall('M:ExHyperV.Services.HostPcieService.GetPCIeInfoAsync', {}, null),
       safeCall('M:ExHyperV.Services.VmGroupService.ReadAsync', {}, null),
       safeCall('M:ExHyperV.Services.HostProductTypeService.IsServerSystem', {}, false),
       safeCall('M:ExHyperV.Services.HostNvmeService.IsNativeNvmeEnabled', {}, false),
-      safeCall('M:ExHyperV.Services.HostOpenHclService.IsFirmwareLoadFromFileEnabled', {}, false)
+      safeCall('M:ExHyperV.Services.HostOpenHclService.IsFirmwareLoadFromFileEnabled', {}, false),
+      safeCall('M:ExHyperV.Services.HostSystemInfoService.GetMemoryDisplaySpecAsync', {}, '')
     ]);
 
     const totalMiB = pickField(memTuple, 'Item2', 'TotalMiB', 'item2') ?? 0;
@@ -752,9 +912,6 @@ export function createServerAdapter(hooks = {}) {
     else if (!hvReady && vmmsState && vmmsState !== 'Running') hvServiceState = 'vmms-stopped';
     else if (!hvReady) hvServiceState = 'unknown';
 
-    const switchesRaw = Array.isArray(pickField(netInfoTuple, 'Item1', 'item1')) ? pickField(netInfoTuple, 'Item1', 'item1') : [];
-    const upstreamsRaw = Array.isArray(pickField(netInfoTuple, 'Item2', 'item2')) ? pickField(netInfoTuple, 'Item2', 'item2') : [];
-
     const mappedGpus = (Array.isArray(gpusRaw) ? gpusRaw : []).map((g, idx) => {
       const memBytes = pickField(g, 'MemoryBytes', 'memoryBytes');
       const instanceId = String(pickField(g, 'InstanceId', 'instanceId') || `gpu-${idx}`);
@@ -769,6 +926,7 @@ export function createServerAdapter(hooks = {}) {
         manu: String(pickField(g, 'Manu', 'manu', 'Vendor', 'vendor') || ''),
         vendor: String(pickField(g, 'Vendor', 'vendor', 'Manu', 'manu') || ''),
         vram: memBytes != null ? formatBytesCompact(memBytes) : '未知显存',
+        vramBytes: memBytes != null ? Number(memBytes) : null,
         driver: String(pickField(g, 'DriverVersion', 'driverVersion') || '---'),
         instanceId,
         partitionable: Boolean(pickField(g, 'IsPartitionable', 'isPartitionable')),
@@ -826,66 +984,6 @@ export function createServerAdapter(hooks = {}) {
       canPassthrough: true,
       unavailabilityReason: ''
     }));
-
-    const mappedSwitches = switchesRaw.map((sw, idx) => {
-      const swName = String(pickField(sw, 'SwitchName', 'switchName') || `交换机 ${idx + 1}`);
-      const swId = String(pickField(sw, 'Id', 'id') || `sw-${idx}`);
-      const modeVal = String(pickField(sw, 'SwitchType', 'switchType') || 'Isolated');
-      const kindVal = String(pickField(sw, 'SwitchKind', 'switchKind') || 'Private');
-      const upstreamObj = pickField(sw, 'Upstream', 'upstream');
-      const upstreamName = upstreamObj ? String(pickField(upstreamObj, 'DisplayName', 'displayName', 'Name', 'name') || '') : '';
-      const endpoints = adapterState.liveVms
-        .filter((vm) => (vm.adapters || []).some((a) => a.subtitle === swName))
-        .map((vm) => vm.name);
-      return {
-        id: swId,
-        name: swName,
-        switchKind: kindVal,
-        natEngine: String(pickField(sw, 'NatEngine', 'natEngine') || 'None'),
-        subnetPrefix: pickField(sw, 'SubnetPrefix', 'subnetPrefix') || null,
-        mode: modeVal,
-        desc: mapSwitchTypeLabel(modeVal),
-        allowManagementOs: Boolean(pickField(sw, 'AllowManagementOS', 'allowManagementOS')),
-        upstream: upstreamName || '无宿主或外网连接',
-        upstreamName,
-        ipv4: String(pickField(sw, 'SubnetPrefix', 'subnetPrefix') || '---'),
-        sendRate: '0 Kbps',
-        recvRate: '0 Kbps',
-        sendPts: [0, 0, 0, 0, 0, 0, 0],
-        recvPts: [0, 0, 0, 0, 0, 0, 0],
-        endpoints,
-        expanded: idx === 0
-      };
-    });
-
-    const mappedNics = upstreamsRaw.map((nic, idx) => {
-      const rawKind = String(pickField(nic, 'MediaKind', 'mediaKind') || 'Wired');
-      const media = rawKind.toLowerCase();
-      const linkSpeedBps = Number(pickField(nic, 'LinkSpeed', 'linkSpeed') || 0);
-      const nicName = String(pickField(nic, 'Name', 'name') || `网卡 ${idx + 1}`);
-      const nicDesc = String(pickField(nic, 'Description', 'description') || '');
-      const boundSw = mappedSwitches.find(
-        (sw) => sw.upstreamName && (sw.upstreamName === nicName || sw.upstreamName === nicDesc)
-      );
-      return {
-        id: String(pickField(nic, 'ConnectionId', 'connectionId') || `nic-${idx}`),
-        deviceId: String(pickField(nic, 'DeviceId', 'deviceId') || ''),
-        name: nicName,
-        media: media === 'wireless' ? 'wifi' : media,
-        canBridge: Boolean(pickField(nic, 'CanBridge', 'canBridge')),
-        mediaNote: rawKind,
-        description: nicDesc,
-        boundSwitch: boundSw ? boundSw.name : '空闲',
-        linkUp: Boolean(pickField(nic, 'LinkUp', 'linkUp')),
-        speed: linkSpeedBps > 0 ? formatBitRate(linkSpeedBps / 8) : '---',
-        sendRate: '0 Kbps',
-        recvRate: '0 Kbps',
-        sendPts: [0, 0, 0, 0, 0, 0, 0],
-        recvPts: [0, 0, 0, 0, 0, 0, 0],
-        ipv4: String(pickField(nic, 'ConnectionProfileName', 'connectionProfileName') || '---'),
-        mac: String(pickField(nic, 'MacAddress', 'macAddress') || '---')
-      };
-    });
 
     const mapPcieGlyph = (cls) => {
       const c = String(cls || '').toLowerCase();
@@ -985,6 +1083,7 @@ export function createServerAdapter(hooks = {}) {
       memHistory: adapterState.liveHostSnapshot?.sys?.memHistory || [memPct, memPct, memPct, memPct, memPct, memPct, memPct],
       memPct,
       memNote: pickField(sysInfo, 'MemCap', 'memCap') || `物理内存 ${totalGb.toFixed(1)} GB`,
+      memSpec: String(memSpec || '').trim(),
       runningVmCount: adapterState.liveVms.filter((v) => v.running).length,
       totalVmCount: adapterState.liveVms.length,
       vmAllocatedRamGb: Number(adapterState.liveVms.reduce((sum, v) => sum + (v.running ? v.memoryGb || 0 : 0), 0).toFixed(1)),
@@ -1002,28 +1101,20 @@ export function createServerAdapter(hooks = {}) {
       iommuOk: Boolean(iommuEnabled),
       isWindowsServer: Boolean(serverProduct),
       saved: {
-        powerPlanId: String(activePlanId || 'balanced'),
         scheduler: String(schedRunning || 'Core'),
         numaSpanning: Boolean(numaSpanning),
         defaultVmPath: String(pickField(hostSettings, 'DefaultVirtualMachinePath', 'defaultVirtualMachinePath') || ''),
         defaultVhdPath: String(pickField(hostSettings, 'DefaultVirtualHardDiskPath', 'defaultVirtualHardDiskPath') || ''),
         enhancedSession: Boolean(pickField(hostSettings, 'EnhancedSessionModeEnabled', 'enhancedSessionModeEnabled')),
         volumeAutoMount: Boolean(autoMount),
-        macMin: formatDashedMac(pickField(hostSettings, 'MinimumMacAddress', 'minimumMacAddress') || '00-15-5D-01-00-00'),
-        macMax: formatDashedMac(pickField(hostSettings, 'MaximumMacAddress', 'maximumMacAddress') || '00-15-5D-01-FF-FF'),
+        macMin: formatDashedMac(pickField(hostSettings, 'MinimumMacAddress', 'minimumMacAddress')) || '---',
+        macMax: formatDashedMac(pickField(hostSettings, 'MaximumMacAddress', 'maximumMacAddress')) || '---',
         pciePolicyUnlocked: Boolean(pciePolicyRelaxed),
         serverProductTypeSpoof: Boolean(serverProduct),
         nativeNvme: Boolean(nativeNvme),
-        openHclFirmware: Boolean(openHcl),
-        autoOpenConsole: false,
-        defaultPowerAction: 'Shutdown'
+        openHclFirmware: Boolean(openHcl)
       },
-      powerHasBattery: Boolean(hasBattery),
-      powerPlans: Array.isArray(powerPlans)
-        ? powerPlans.map((p) => ({ id: String(pickField(p, 'Id', 'id')), name: String(pickField(p, 'Name', 'name')) }))
-        : [],
-      nics: mappedNics,
-      switches: mappedSwitches,
+      ...mapNetworkInventory(netInfoTuple),
       gpus: mappedGpus,
       disks: mappedDisks,
       opticalDrives: mappedOpticalDrives,
@@ -1036,8 +1127,8 @@ export function createServerAdapter(hooks = {}) {
 
     adapterState.liveVms.forEach((vm) => {
       (vm.adapters || []).forEach((a) => {
-        if (a.isConnected && a.subtitle) {
-          const sw = mappedSwitches.find((s) => s.name === a.subtitle);
+        if (a.isConnected && a.switchId) {
+          const sw = snapshot.switches.find((s) => s.id === a.switchId);
           if (sw) a.switchType = mapSwitchTypeLabel(sw.mode);
         }
       });
@@ -1122,19 +1213,14 @@ export function createServerAdapter(hooks = {}) {
         });
       }
 
-      if (h.network && typeof h.network === 'object' && !h.network.issue) {
-        snap.nics.forEach((nic) => {
-          const entry = h.network[nic.id];
-          const tp = entry?.reading?.throughput;
-          if (tp) {
-            const send = Number(tp.bytesSentPerSec || 0);
-            const recv = Number(tp.bytesReceivedPerSec || 0);
-            nic.sendRate = formatBitRate(send);
-            nic.recvRate = formatBitRate(recv);
-            nic.sendPts = pushSeries(nic.sendPts, Math.min(100, Math.round((send * 8) / 1e6)));
-            nic.recvPts = pushSeries(nic.recvPts, Math.min(100, Math.round((recv * 8) / 1e6)));
-          }
-        });
+      if ('network' in h) {
+        const entries = h.network || {};
+        const byId = new Map(Object.entries(entries).map(([key, entry]) => [networkId(entry?.connectionId || key), entry]));
+        const bySwitch = new Map(Object.entries(entries.switches || {}).map(([id, entry]) => [networkId(id), entry]));
+        for (const nic of [...snap.nics, ...snap.switches.flatMap(sw => sw.hostPorts)]) {
+          applyNetworkReading(nic, byId.get(nic.id)?.reading, msg.timestamp);
+        }
+        for (const sw of snap.switches) applyNetworkReading(sw, bySwitch.get(sw.id)?.reading, msg.timestamp);
       }
 
       if (h.hostThreads && Array.isArray(h.hostThreads.threads)) {
@@ -1236,26 +1322,18 @@ export function createServerAdapter(hooks = {}) {
             const sendEntry = Object.entries(nVals).find(([k]) => k.toLowerCase().includes('sendbytes'))?.[1];
             const recvEntry = Object.entries(nVals).find(([k]) => k.toLowerCase().includes('receivebytes'))?.[1];
             const macVal = String(Object.entries(nVals).find(([k]) => k.toLowerCase().includes('macaddress'))?.[1]?.value || '');
-            const devPart = String(row.key || '').split('\\').pop()?.toLowerCase() || '';
-            const adapter =
-              vm.adapters.find((a) => devPart && a.key.toLowerCase() === devPart) ||
-              vm.adapters.find((a) => macVal && a.mac.toLowerCase() === macVal.toLowerCase()) ||
-              vm.adapters[idx];
+            const reportedId = Object.entries(nVals).find(([k]) => k.toLowerCase().endsWith('deviceid'))?.[1]?.value;
+            const deviceId = networkId(reportedId || row.key);
+            const matchingMac = vm.adapters.filter(a => macVal && a.mac.replace(/[^a-f0-9]/gi, '').toLowerCase() === macVal.replace(/[^a-f0-9]/gi, '').toLowerCase());
+            const adapter = vm.adapters.find(a => a.deviceId === deviceId) || (!reportedId && matchingMac.length === 1 ? matchingMac[0] : null);
             if (adapter) {
-              if (isValidSample(sendEntry)) {
-                const sendBps = Number(sendEntry.value || 0);
-                adapter.sendRate = formatBitRate(sendBps);
-                adapter.txRate = adapter.sendRate;
-                adapter.sendPts = pushSeries(adapter.sendPts, Math.min(100, Math.round((sendBps * 8) / 1e6)));
-              }
-              if (isValidSample(recvEntry)) {
-                const recvBps = Number(recvEntry.value || 0);
-                adapter.recvRate = formatBitRate(recvBps);
-                adapter.rxRate = adapter.recvRate;
-                adapter.recvPts = pushSeries(adapter.recvPts, Math.min(100, Math.round((recvBps * 8) / 1e6)));
+              for (const [direction, alias, entry] of [['send', 'tx', sendEntry], ['recv', 'rx', recvEntry]]) {
+                const value = isValidSample(entry) ? entry.value : null;
+                adapter[direction + 'Rate'] = adapter[alias + 'Rate'] = value == null ? '---' : formatBitRate(value);
+                adapter[direction + 'Pts'] = appendNetworkPoint(adapter[direction + 'Pts'], value == null ? null : value * 8 / 1e6);
               }
               if (typeof row.observedIPv4 === 'string' && row.observedIPv4) {
-                adapter.ipv4 = row.observedIPv4;
+                adapter.ipv4 = [...new Set([row.observedIPv4, ...ipList(adapter.ipv4)])];
                 if (!adapter.ips.includes(row.observedIPv4)) adapter.ips = [row.observedIPv4, ...adapter.ips];
                 vm.ipWhenRunning = row.observedIPv4;
               }
@@ -1412,6 +1490,7 @@ export function createServerAdapter(hooks = {}) {
       livePollTimer = setInterval(() => {
         if (adapterState.mode === 'live' && client.isConnected) {
           void refreshVmList();
+          pollNetworkInventory();
         }
       }, 4000);
       emitStateChange();
@@ -1488,9 +1567,12 @@ export function createServerAdapter(hooks = {}) {
           type: payload.type
         });
         break;
-      case 'powerPlan':
-        await client.call('M:ExHyperV.Services.HostPowerPlanService.SetActivePowerPlan(System.Guid)', {
-          planId: payload.planId
+      case 'defaultUnifiedVmPath':
+        await client.call('M:ExHyperV.Services.HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync(System.String)', {
+          path: payload.path
+        });
+        await client.call('M:ExHyperV.Services.HostDiskService.SetDefaultVirtualHardDiskPathAsync(System.String)', {
+          path: payload.path
         });
         break;
       case 'defaultVmPath':
@@ -1537,6 +1619,8 @@ export function createServerAdapter(hooks = {}) {
         await client.call('M:ExHyperV.Services.HostOpenHclService.SetFirmwareLoadFromFileEnabled(System.Boolean)', {
           enabled: Boolean(payload.enabled)
         });
+        break;
+      case 'refreshNetwork':
         break;
       case 'macRange':
         await client.call('M:ExHyperV.Services.HostNetworkService.SetDynamicMacAddressRangeAsync(System.String,System.String)', {
@@ -1794,7 +1878,7 @@ export function createServerAdapter(hooks = {}) {
       return {
         id: String(pickField(n, 'Id', 'id') || `cp-${idx}`),
         parentId: pickField(n, 'ParentId', 'parentId') || null,
-        name: String(pickField(n, 'Name', 'name') || '检查点'),
+        name: String(pickField(n, 'Name', 'name') || '快照'),
         date: dateStr,
         type: rawType === 'Origin' ? 'Origin' : rawType === 'Current' ? 'Current' : 'Snapshot',
         isCurrent,
@@ -1861,7 +1945,7 @@ export function createServerAdapter(hooks = {}) {
         safeCall('M:ExHyperV.Services.VmProcessorService.GetVmProcessorAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmMemoryService.GetVmMemorySettingsAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.CpuAffinityService.ReadStateAsync(System.Guid)', args, null),
-        safeCall('M:ExHyperV.Services.VmNetworkService.GetNetworkAdaptersAsync(System.Guid)', args, []),
+        safeCall('M:ExHyperV.Services.VmNetworkService.GetNetworkAdaptersAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmSecurityService.GetSecuritySettingsAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmSecurityService.GetVtpmStateAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmSerialPortService.GetSerialPortsAsync(System.Guid)', args, []),
@@ -1906,71 +1990,7 @@ export function createServerAdapter(hooks = {}) {
       const memValues = pickField(memRes, 'Values', 'values') || memRes || null;
       const procStates = pickField(procRes, 'States', 'states') || null;
       const memStates = pickField(memRes, 'States', 'states') || null;
-      const prevAdapters = Array.isArray(vm?.adapters) ? vm.adapters : [];
-      const hostSwitches = Array.isArray(adapterState.liveHostSnapshot?.switches)
-        ? adapterState.liveHostSnapshot.switches
-        : [];
-      const networkAdapters = (Array.isArray(netAdaptersRes) ? netAdaptersRes : []).map((n, idx) => {
-        const key = String(pickField(n, 'DeviceId', 'deviceId') || prevAdapters[idx]?.key || `net-${idx}`);
-        const prevNet = prevAdapters.find((a) => a.key === key) || prevAdapters[idx];
-        const isConn = Boolean(pickField(n, 'IsConnected', 'isConnected'));
-        const switchNameRaw = String(pickField(n, 'SwitchName', 'switchName') || '');
-        const connectedReal = isConn && Boolean(switchNameRaw) && switchNameRaw !== '未连接';
-        const swObj = connectedReal ? hostSwitches.find((s) => s.name === switchNameRaw) : null;
-        const rawMac = String(pickField(n, 'MacAddress', 'macAddress') || '');
-        const nicName = String(pickField(n, 'Name', 'name') || '网络适配器');
-        const vlanRaw = String(pickField(n, 'VlanMode', 'vlanMode') || 'Off');
-        const vlanMode = vlanRaw === 'Unknown' || vlanRaw === 'Untagged' ? 'Off' : vlanRaw;
-        const accessVlanId = Number(pickField(n, 'AccessVlanId', 'accessVlanId') || 0);
-        const trunkArr = pickField(n, 'TrunkAllowedVlanIds', 'trunkAllowedVlanIds');
-        const limitBps = Number(pickField(n, 'BandwidthLimitBitsPerSecond', 'bandwidthLimitBitsPerSecond') || 0);
-        const ips = Array.isArray(pickField(n, 'IpAddresses', 'ipAddresses'))
-          ? pickField(n, 'IpAddresses', 'ipAddresses')
-          : prevNet?.ips || [];
-        return {
-          key,
-          id: key,
-          name: nicName,
-          title: nicName,
-          isConnected: connectedReal,
-          switchName: connectedReal ? switchNameRaw : '',
-          switchType: connectedReal ? mapSwitchTypeLabel(swObj?.mode || prevNet?.switchType || 'NAT') : '—',
-          subtitle: connectedReal ? switchNameRaw : '未连接',
-          mac: rawMac,
-          macAddress: rawMac,
-          isStaticMac: Boolean(pickField(n, 'IsStaticMac', 'isStaticMac')),
-          isLegacy: Boolean(pickField(n, 'IsLegacy', 'isLegacy')),
-          vlanMode,
-          accessVlanId,
-          nativeVlanId: Number(pickField(n, 'NativeVlanId', 'nativeVlanId') || 1),
-          trunkAllowedVlans: Array.isArray(trunkArr) ? trunkArr.join(',') : '',
-          pvlanMode: String(pickField(n, 'PvlanMode', 'pvlanMode') || 'Isolated'),
-          pvlanPrimaryId: Number(pickField(n, 'PvlanPrimaryId', 'pvlanPrimaryId') || 100),
-          pvlanSecondaryId: Number(pickField(n, 'PvlanSecondaryId', 'pvlanSecondaryId') || 101),
-          vlanText: vlanMode === 'Access' && accessVlanId > 0 ? `VLAN ${accessVlanId}` : vlanMode === 'Trunk' ? 'Trunk' : '未启用',
-          bandwidthLimitMbps: limitBps > 0 ? Math.round(limitBps / 1_000_000) : 0,
-          macSpoofing: Boolean(pickField(n, 'MacSpoofingAllowed', 'macSpoofingAllowed')),
-          teamingAllowed: Boolean(pickField(n, 'TeamingAllowed', 'teamingAllowed')),
-          dhcpGuard: Boolean(pickField(n, 'DhcpGuardEnabled', 'dhcpGuardEnabled')),
-          routerGuard: Boolean(pickField(n, 'RouterGuardEnabled', 'routerGuardEnabled')),
-          monitorMode: String(pickField(n, 'MonitorMode', 'monitorMode') || 'None'),
-          stormLimit: Number(pickField(n, 'StormLimit', 'stormLimit') || 0),
-          sriovEnabled: Boolean(pickField(n, 'SriovEnabled', 'sriovEnabled')),
-          vmqEnabled: Boolean(pickField(n, 'VmqEnabled', 'vmqEnabled')),
-          ipsecOffloadEnabled: Boolean(pickField(n, 'IpsecOffloadEnabled', 'ipsecOffloadEnabled')),
-          ips,
-          ipv4: ips.find((x) => x && !x.includes(':')) || prevNet?.ipv4 || '',
-          ipv6: ips.find((x) => x && x.includes(':')) || prevNet?.ipv6 || '',
-          sendRate: prevNet?.sendRate || '0 bps',
-          recvRate: prevNet?.recvRate || '0 bps',
-          txRate: prevNet?.txRate || '0 bps',
-          rxRate: prevNet?.rxRate || '0 bps',
-          sendPts: prevNet?.sendPts || [0, 0, 0, 0, 0, 0, 0],
-          recvPts: prevNet?.recvPts || [0, 0, 0, 0, 0, 0, 0],
-          expanded: false,
-          _raw: n
-        };
-      });
+      const networkAdapters = mapVmAdapters(netAdaptersRes, vm?.adapters || []);
 
       const serialPorts = (Array.isArray(serialRes) ? serialRes : []).map((p, idx) => ({
         portNumber: Number(pickField(p, 'PortNumber', 'portNumber') || idx + 1),
@@ -2026,7 +2046,10 @@ export function createServerAdapter(hooks = {}) {
       if (vm) {
         vm.disks = disks;
         vm.storageItems = storageItems;
-        if (networkAdapters.length > 0) vm.adapters = networkAdapters;
+        if (Array.isArray(netAdaptersRes)) {
+          vm.adapters = networkAdapters;
+          updateSwitchEndpoints(adapterState.liveHostSnapshot?.switches, adapterState.liveVms);
+        }
         if (procValues) vm.processorRaw = procValues;
         if (memValues) vm.memoryRaw = memValues;
         const diskSpecs = disks.slice(0, 3).map((d) => d.capacityText).filter((t) => t && t !== '---');

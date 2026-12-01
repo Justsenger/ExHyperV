@@ -16,8 +16,13 @@ import {
   INITIAL_VTPM_BY_VM,
   INITIAL_PCIE_DEVICES,
   HOST_PCIE_DEVICES,
-  CHECKPOINT_NODES
+  CHECKPOINT_NODES,
+  storageItemsToVmDisks,
+  formatVmSummaryConfigText,
+  createNicAdapterState,
+  networkItemsToVmAdapters
 } from './ui-design-data.js';
+import { networkScale, networkTraceSvg } from './network-chart.js';
 import { createServerAdapter } from './server-adapter.js';
 import { renderRemotePage } from './remote-page.js';
 
@@ -32,12 +37,32 @@ export function initUiDesignWorkbench() {
     cpuDetailStyle: 'art-ring',
     highlightStyle: 'elevated-card',
     legendPlacement: 'right',
-    topoCardStyle: 'baseline-polished',
-    cpuDenseMode: 'paged-8x4',
+    topoLayout: 'host-center',
+    netStressPreset: 'default',
+    mockNetDirectCount: '3',
+    mockNetBridgeCount: '1',
+    mockNetNatCount: '1',
+    mockNetIsoCount: '1',
+    mockNetVmCount: '3',
+    topoCardStyle: 'fluent-unified',
+    topoEdgeMode: 'consumer-color',
+    topoChrome: 'subtle-frame',
+    cpuLayoutMode: 'bars',
+    cpuProfile: '1p-1n-12t',
     mockThreads: '12',
     mockGpuCount: '4',
-    mockNumaCount: '2',
-    mockVmCount: '2'
+    mockSocketCount: '1',
+    mockNumaCount: '1',
+    mockVmCount: '4',
+    mockStoragePreset: 'default',
+    storageStyle: 'capacity-hero',
+    storageSpeed: 'off',
+    storageSpeedIdle: 'hide-idle',
+    colorScheme: 'fluent-distinct',
+    colorOrder: 'host-first-desc',
+    overviewResource: 'net',
+    switchScenario: 'standard',
+    uiTheme: 'dark'
   };
 
   let computeMod = null;
@@ -110,7 +135,6 @@ export function initUiDesignWorkbench() {
             return true;
           },
           onVmPowerChanged: () => {
-            syncStandaloneHostRailPanel();
             notifyParentHostState();
             renderVmList();
             renderDashboardSummary();
@@ -153,7 +177,6 @@ export function initUiDesignWorkbench() {
         mod.initHostPage({
           onRender: () => {
             layoutDynamicGrids();
-            syncDesignCandidatesPanel();
             notifyParentHostState();
           }
         });
@@ -174,22 +197,91 @@ export function initUiDesignWorkbench() {
     return checkpointModPromise;
   }
 
+  const UNIFIED_VM_PATH_KEY = 'exhyperv.unifiedVmPath';
+  const UNIFIED_VM_PATH_FALLBACKS = ['C:\\Hyper-V', 'D:\\Hyper-V', 'E:\\Hyper-V'];
+
+  function resolveAppDefaultVmPath() {
+    const fromHost = hostMod?.getHostDefaultVmPath?.();
+    if (fromHost) return fromHost;
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(UNIFIED_VM_PATH_KEY) : '';
+      if (saved && saved.trim()) return saved.trim();
+    } catch {
+      // Ignore storage access failures in restricted environments.
+    }
+    return UNIFIED_VM_PATH_FALLBACKS[0];
+  }
+
+  function getRecommendedSecureBootTemplate(osName) {
+    return String(osName || 'Windows') === 'Windows' ? 'MicrosoftWindows' : 'MicrosoftUEFICertificateAuthority';
+  }
+
   const state = {
     navTarget: 'vm',
     selectedVmId: VM_ITEMS[0].id,
     vmAddOpen: false,
-    vmAddMode: 'create',
     vmAddLevel: 'basic', // 'basic' | 'advanced'
+    vmAddStep: 1, // 1: 准备安装媒介 | 2: 配置虚拟机 | 3: 创建虚拟机 | 4: 安装系统
+    vmAddError: '',
+    vmAddConfigExpanded: false,
+    vmAddHostArch: 'arm64', // 'arm64' | 'x64'
+    vmAddDropVariant: 'pair', // 'pair' | 'stack' | 'frameless'
+    vmAddProgressVariant: 'flow-energy', // 'flow-energy' | 'ring-focus' | 'win11-line' | 'horizontal-stepper' | 'split-card' | 'bento-summary' | 'stage-console'
+    vmAddFlowIconMode: 'screen-inside', // 'media-to-os' | 'merge-to-os' | 'stack-fusion' | 'screen-inside'
+    vmAddCompareAll: false,
+    vmAddCompareFlowIcons: false,
+    vmAddCreate: {
+      runToken: 0,
+      status: 'idle', // 'idle' | 'creating' | 'success' | 'error'
+      simOutcome: 'success', // 'success' | 'name-conflict' | 'disk-error' | 'tpm-error'
+      loopPreview: false,
+      startedAt: 0,
+      elapsedMs: 0,
+      progress: 0,
+      createdVmId: '',
+      actualName: '',
+      nameAdjusted: false,
+      homeDir: '',
+      diskPath: '',
+      switchLabel: '',
+      stages: [],
+      failedStageTitle: '',
+      errorMessage: '',
+      errorHint: '',
+      rollbackSummary: '',
+      retainedPaths: []
+    },
+    vmAddInstall: {
+      runToken: 0,
+      phase: 'config', // 'config' | 'installing' | 'done' | 'error'
+      sourceKey: '',
+      edition: '',
+      language: '',
+      multiLangDemo: false,
+      username: 'Admin',
+      password: '',
+      showPassword: false,
+      bypassChecks: true,
+      autoLogon: true,
+      loopPreview: false,
+      progress: 0,
+      stageText: '',
+      errorMessage: ''
+    },
     vmAddDraft: {
       osKey: 'win11', // 'win11' | 'win10' | 'linux' | 'other'
-      tier: 'balanced', // 'light' | 'balanced' | 'high'
+      osType: 'Windows', // matched from OS_TYPES
+      sourceFile: '', // selected or dropped file path
+      sourceKind: '', // '' | 'iso' | 'disk' | 'esd' | 'empty'
       name: 'Windows 11',
-      path: 'D:\\Hyper-V\\VMs',
+      path: resolveAppDefaultVmPath(),
+      manualPathEdited: false,
       diskMode: 'iso', // 'iso' | 'existing' | 'empty'
       isoPath: '',
-      diskSizeGb: 128,
+      diskSizeGb: 64,
+      diskType: 'Dynamic', // 'Dynamic' | 'Fixed'
       existingDiskPath: '',
-      createDiffDisk: true,
+      createDiffDisk: false,
       cpuCount: 4,
       memoryGb: 8,
       switchName: 'Default Switch',
@@ -198,11 +290,14 @@ export function initUiDesignWorkbench() {
       generation: 2,
       version: '12.3',
       secureBoot: true,
+      secureBootTemplate: 'MicrosoftWindows',
       tpm: true,
-      dynamicMemory: true,
+      dynamicMemory: false,
+      nestedVirtualization: false,
+      snapshotsEnabled: true,
       isolation: 'Disabled',
+      igvmPath: '',
       storeDisksWithVm: true,
-      separateDiskPath: 'D:\\Hyper-V\\Virtual Hard Disks',
       importSource: ''
     },
     searchQuery: '',
@@ -236,13 +331,16 @@ export function initUiDesignWorkbench() {
     enShort: false,
     selectedResource: 'cpu', // 'cpu' | 'mem'
     overviewLayout: 'tm-adaptive', // 'tm-adaptive' | 'original'
+    vmScreenPreviewMode: 'hover', // 'hover' | 'click' | 'overview'
+    vmScreenPreviewOpen: false,
+    vmScreenRefreshSeq: 1,
     stressDataMode: false,
-    tcSelected: { kind: 'gpu', idx: 0 },
+    tcSelected: { kind: 'mem', idx: 0 },
     selectedDeviceTab: 0,    // 0: 显卡, 1: 存储, 2: 网卡
     selectedGpuIdx: 0,
     selectedDiskIdx: 0,
     selectedNetIdx: 0,
-    processorSectionIdx: 2,
+    processorSectionIdx: 0,
     memorySectionIdx: 0,
     affinityMask: new Set([0, 1, 2, 3, 4, 5, 6, 7]),
     storageItems: structuredClone(INITIAL_STORAGE_ITEMS),
@@ -414,7 +512,6 @@ export function initUiDesignWorkbench() {
     singleChartHeight: 136,
     diskCandidate: 'a', // 'a' | 'b' | 'c'
     isoChartMode: 'single', // 'single' | 'dual'
-    diffParentMode: 'wide', // 'wide' | 'top-right'
     storageAddVariant: 'pivot-2x3', // 'pivot-2x3' | 'pivot-3x2' | 'matrix-card'
     diskCapLayout: 'header-edge-6', // 'header-edge-6' | 'header-edge-8' | 'header-edge' | 'bar-only' | 'bar-pct'
     diskPreviewMode: 'virtual', // 'virtual' | 'fixed' | 'differencing' | 'iso' | 'physical' | 'stale'
@@ -435,6 +532,7 @@ export function initUiDesignWorkbench() {
       weightPresetMode: false
     },
     computeByVm: {},
+    memoryByVm: {},
     bootEntriesByVm: {},
     checkpointNodesByVm: {},
     checkpointEnabledByVm: {},
@@ -489,6 +587,209 @@ export function initUiDesignWorkbench() {
       MEMORY_SECTIONS.flatMap((s) => (s.fields || []).map((f) => [f.id, { value: f.value, savedValue: f.savedValue ?? f.value }]))
     )
   };
+
+  function getEffectiveVmCores(vm) {
+    if (!vm) return 12;
+    return state.computeByVm?.[vm.id]?.saved?.Count ?? vm.cores ?? 12;
+  }
+
+  function ensureMemoryStateForVm(vm) {
+    if (!vm?.id) return null;
+    if (!state.memoryByVm) state.memoryByVm = {};
+    if (!state.memoryByVm[vm.id]) {
+      const map = {};
+      for (const sec of MEMORY_SECTIONS) {
+        for (const f of sec.fields || []) {
+          const snap = demoSnapshots.memoryFields[f.id];
+          const val = snap ? snap.value : f.value;
+          map[f.id] = { value: val, savedValue: snap ? snap.savedValue : val };
+        }
+      }
+      const startupMib = String(Math.max(32, Math.round((Number(vm.memoryGb) || 2) * 1024)));
+      map.Startup = { value: startupMib, savedValue: startupMib };
+      state.memoryByVm[vm.id] = map;
+    }
+    return state.memoryByVm[vm.id];
+  }
+
+  function syncMemorySectionFieldsFromVm(vm) {
+    const map = ensureMemoryStateForVm(vm);
+    if (!map) return;
+    for (const sec of MEMORY_SECTIONS) {
+      for (const f of sec.fields || []) {
+        const entry = map[f.id];
+        if (entry) {
+          f.value = entry.value;
+          f.savedValue = entry.savedValue;
+        }
+      }
+    }
+  }
+
+  function saveMemorySectionFieldsToVm(vm) {
+    if (!vm?.id) return;
+    const map = ensureMemoryStateForVm(vm) || {};
+    for (const sec of MEMORY_SECTIONS) {
+      for (const f of sec.fields || []) {
+        map[f.id] = { value: f.value, savedValue: f.savedValue ?? f.value };
+      }
+    }
+    state.memoryByVm[vm.id] = map;
+  }
+
+  function syncProcessorFieldsFromVm(vm) {
+    if (!vm?.id) return;
+    const countVal = String(getEffectiveVmCores(vm));
+    const countF = getProcessorField('Count');
+    if (countF) {
+      countF.value = countVal;
+      countF.savedValue = countVal;
+    }
+    const isaSaved = state.isaByVm?.[vm.id]?.saved;
+    const nestedF = getProcessorField('ExposeVirtualizationExtensions');
+    if (nestedF && isaSaved) {
+      nestedF.value = Boolean(isaSaved.nested);
+      nestedF.savedValue = Boolean(isaSaved.nested);
+    }
+  }
+
+  function buildDemoBootEntriesForVm(vm) {
+    const isGen1 = Number(vm?.generation ?? vm?.gen ?? 2) === 1;
+    const entries = [];
+    if (!isGen1) {
+      entries.push({ id: `boot-${vm.id}-efi`, name: '固件文件', description: '\\EFI\\Microsoft\\Boot\\bootmgfw.efi', glyph: '\uE74C' });
+    }
+    (vm?.disks || []).forEach((d, idx) => {
+      if (d.driveType === 'DvdDrive') {
+        entries.push({ id: `boot-${vm.id}-dvd-${idx}`, name: 'DVD 驱动器', description: d.title || '光驱', glyph: '\uE958' });
+      } else {
+        entries.push({ id: `boot-${vm.id}-disk-${idx}`, name: '硬盘驱动器', description: d.title || '虚拟磁盘.vhdx', glyph: '\uEDA2' });
+      }
+    });
+    (vm?.adapters || []).forEach((a, idx) => {
+      entries.push({ id: `boot-${vm.id}-net-${idx}`, name: a.title || '网络适配器', description: a.subtitle || 'Default Switch', glyph: '\uE774' });
+    });
+    return entries.length > 0 ? entries : structuredClone(demoSnapshots.bootEntries);
+  }
+
+  function ensureDemoBootEntriesForVm(vm) {
+    if (!vm?.id) return structuredClone(demoSnapshots.bootEntries);
+    if (!state.bootEntriesByVm[vm.id]) {
+      state.bootEntriesByVm[vm.id] = buildDemoBootEntriesForVm(vm);
+    }
+    return state.bootEntriesByVm[vm.id];
+  }
+
+  function ensureDemoAdvSettingsForVm(vm) {
+    if (!vm?.id) return structuredClone(demoSnapshots.advSettings);
+    if (!state.advSettingsByVm[vm.id]) {
+      const cloned = structuredClone(demoSnapshots.advSettings);
+      if (Number(vm.generation ?? vm.gen ?? 2) === 1) {
+        cloned.secureBoot = false;
+        cloned.tpmEnabled = false;
+        cloned.encryptState = false;
+        cloned.shielding = false;
+      }
+      state.advSettingsByVm[vm.id] = cloned;
+    }
+    return state.advSettingsByVm[vm.id];
+  }
+
+  function ensureDemoCheckpointsForVm(vm) {
+    if (!vm?.id) return structuredClone(CHECKPOINT_NODES);
+    if (!state.checkpointNodesByVm[vm.id]) {
+      const firstDisk = (vm.disks || []).find((d) => d.driveType !== 'DvdDrive' && d.diskType !== 'Physical');
+      const baseTitle = String(firstDisk?.title || vm.name || 'VM').replace(/\.(a?vhdx?|vhd)$/i, '');
+      const ext = /\.vhd$/i.test(String(firstDisk?.title || '')) ? 'vhd' : 'vhdx';
+      const nodes = structuredClone(CHECKPOINT_NODES).map((n) => ({
+        ...n,
+        diskName: String(n.diskName || 'Win11-Dev.vhdx')
+          .replace(/^Win11-Dev/i, baseTitle)
+          .replace(/\.vhdx$/i, `.${ext}`)
+          .replace(/\.avhdx$/i, `.a${ext}`)
+      }));
+      state.checkpointNodesByVm[vm.id] = nodes;
+    }
+    return state.checkpointNodesByVm[vm.id];
+  }
+
+  function hydrateDemoVm(vm) {
+    if (!vm || !vm.id || serverAdapter.isLive) return;
+    if (!Array.isArray(state.storageItemsByVm[vm.id])) {
+      if (vm.id === 'vm-test') {
+        state.storageItemsByVm[vm.id] = structuredClone(INITIAL_STORAGE_ITEMS);
+      } else if (Array.isArray(vm.storageItems) && vm.storageItems.length > 0) {
+        state.storageItemsByVm[vm.id] = structuredClone(vm.storageItems);
+      } else {
+        state.storageItemsByVm[vm.id] = (vm.disks || []).map((d, idx) => ({
+          id: d.key || `st-${vm.id}-${idx}`,
+          driveType: d.driveType || 'HardDisk',
+          diskType: d.diskType || 'Virtual',
+          vhdType: d.vhdType || (String(d.vhdFormat || '').includes('差') ? 'Differencing' : String(d.vhdFormat || '').includes('固') ? 'Fixed' : 'Dynamic'),
+          vhdFormat: d.vhdFormat || '动态扩展',
+          displayName: d.title || '虚拟磁盘.vhdx',
+          sizeText: d.fileSizeText || d.capacityText || '',
+          capacityText: d.capacityText || '',
+          parentPath: d.parentPath || '',
+          basePath: d.basePath || '',
+          diffDepth: d.diffDepth,
+          controllerType: d.controllerType || (Number(vm.generation ?? vm.gen ?? 2) === 1 ? 'IDE' : 'SCSI'),
+          controllerNumber: d.controllerNumber ?? 0,
+          controllerLocation: d.controllerLocation ?? idx,
+          path: d.path || '',
+          hasIsoMedia: Boolean(d.hasIsoMedia),
+          isPassthroughStale: Boolean(d.isPassthroughStale),
+          expanded: false
+        }));
+      }
+    }
+    vm.storageItems = state.storageItemsByVm[vm.id];
+    vm.disks = storageItemsToVmDisks(state.storageItemsByVm[vm.id], vm.disks || []);
+
+    if (!Array.isArray(state.networkAdaptersByVm[vm.id])) {
+      state.networkAdaptersByVm[vm.id] = (vm.adapters || []).map((a, idx) => createNicAdapterState(a, idx));
+    }
+    vm.adapters = networkItemsToVmAdapters(state.networkAdaptersByVm[vm.id], vm.adapters || []);
+
+    if (!Array.isArray(state.gpuAssignmentsByVm[vm.id])) {
+      state.gpuAssignmentsByVm[vm.id] = Array.isArray(vm.gpus) ? structuredClone(vm.gpus) : [];
+    }
+    if (!state.isaByVm[vm.id]) {
+      const initIsa = {
+        nested: true,
+        legacyOs: false,
+        migrationEnabled: false,
+        migrationMode: 'MinimumFeatureSet',
+        cpuBrand: ''
+      };
+      state.isaByVm[vm.id] = { saved: { ...initIsa }, draft: { ...initIsa } };
+    }
+    ensureMemoryStateForVm(vm);
+    vm.configText = formatVmSummaryConfigText(vm);
+  }
+
+  function hydrateDemoVms(vms) {
+    if (serverAdapter.isLive || !Array.isArray(vms)) return;
+    vms.forEach((vm) => hydrateDemoVm(vm));
+  }
+
+  function activateDemoVm(vmId) {
+    if (serverAdapter.isLive) return;
+    const vm = activeVms.find((v) => v.id === vmId) || activeVms[0];
+    if (!vm) return;
+    hydrateDemoVm(vm);
+    state.storageItems = state.storageItemsByVm[vm.id] || [];
+    state.bootEntries = ensureDemoBootEntriesForVm(vm);
+    state.advSettings = ensureDemoAdvSettingsForVm(vm);
+    state.checkpointNodes = ensureDemoCheckpointsForVm(vm);
+    state.checkpointEnabled = state.checkpointEnabledByVm[vm.id] ?? true;
+    if (!state.checkpointNodes.some((n) => n.id === state.checkpointSelectedId)) {
+      const curNode = state.checkpointNodes.find((n) => n.type === 'Current') || state.checkpointNodes[state.checkpointNodes.length - 1];
+      state.checkpointSelectedId = curNode?.id || '';
+    }
+    syncMemorySectionFieldsFromVm(vm);
+    syncProcessorFieldsFromVm(vm);
+  }
 
   const getVm = () => activeVms.find((v) => v.id === state.selectedVmId) || activeVms[0] || EMPTY_LIVE_VM;
 
@@ -560,10 +861,7 @@ export function initUiDesignWorkbench() {
     state.checkpointNodesByVm[vmId] = structuredClone(detail.checkpointNodes || []);
     state.checkpointEnabledByVm[vmId] = detail.checkpointsEnabled !== false;
     state.serialPortsByVm[vmId] = structuredClone(detail.serialPorts || []);
-    if (Array.isArray(detail.networkAdapters)) {
-      state.networkAdaptersByVm[vmId] = structuredClone(detail.networkAdapters);
-      if (vm) vm.adapters = structuredClone(detail.networkAdapters);
-    }
+    if (vm) state.networkAdaptersByVm[vmId] = vm.adapters;
 
     if (detail.vtpm) {
       const rawHosts = detail.vtpm.AuthorizedHosts ?? detail.vtpm.authorizedHosts;
@@ -729,6 +1027,7 @@ export function initUiDesignWorkbench() {
           if (!wasDirty) f.value = nextVal;
         }
       }
+      saveMemorySectionFieldsToVm(vm);
     }
 
     if (detail.affinityState) {
@@ -807,29 +1106,7 @@ export function initUiDesignWorkbench() {
       } else {
         state.storageItemsByVm[vm.id] = vm.storageItems?.length ? vm.storageItems : vm.disks || [];
       }
-      if (Array.isArray(cachedDetail?.networkAdapters) && cachedDetail.networkAdapters.length > 0) {
-        const mergedNics = cachedDetail.networkAdapters.map((cn, idx) => {
-          const liveAdp = (vm.adapters || []).find((a) => a.key === cn.key || a.key === cn.id) || (vm.adapters || [])[idx];
-          return liveAdp
-            ? {
-                ...cn,
-                sendRate: liveAdp.sendRate || cn.sendRate,
-                recvRate: liveAdp.recvRate || cn.recvRate,
-                txRate: liveAdp.txRate || cn.txRate,
-                rxRate: liveAdp.rxRate || cn.rxRate,
-                sendPts: liveAdp.sendPts || cn.sendPts,
-                recvPts: liveAdp.recvPts || cn.recvPts,
-                ips: liveAdp.ips?.length ? liveAdp.ips : cn.ips,
-                ipv4: liveAdp.ipv4 || cn.ipv4,
-                ipv6: liveAdp.ipv6 || cn.ipv6
-              }
-            : cn;
-        });
-        vm.adapters = mergedNics;
-        state.networkAdaptersByVm[vm.id] = structuredClone(mergedNics);
-      } else {
-        state.networkAdaptersByVm[vm.id] = vm.adapters || [];
-      }
+      state.networkAdaptersByVm[vm.id] = vm.adapters;
     });
     if (serverAdapter.isLive) {
       hostMod?.applyLiveHostTelemetry?.({
@@ -912,6 +1189,7 @@ export function initUiDesignWorkbench() {
         state.storageItemsByVm = structuredClone(demoSnapshots.storageItemsByVm);
         state.networkAdaptersByVm = structuredClone(demoSnapshots.networkAdaptersByVm);
         state.computeByVm = structuredClone(demoSnapshots.computeByVm);
+        state.memoryByVm = {};
         state.isaByVm = structuredClone(demoSnapshots.isaByVm);
         state.bootEntries = structuredClone(demoSnapshots.bootEntries);
         state.serialPortsByVm = structuredClone(demoSnapshots.serialPortsByVm);
@@ -943,6 +1221,8 @@ export function initUiDesignWorkbench() {
             }
           }
         }
+        hydrateDemoVms(activeVms);
+        activateDemoVm(state.selectedVmId);
         hostMod?.resetHostToDemo?.();
         renderVmList();
         renderDashboardSummary();
@@ -1090,12 +1370,12 @@ export function initUiDesignWorkbench() {
     `;
   }
 
-  function createUsageChartHtml(caption, active, valueText, points = [], isGpu = false, customHeight = null) {
+  function createUsageChartHtml(caption, active, valueText, points = [], isGpu = false, customHeight = null, scale = null) {
     const styleAttr = customHeight ? `style="height:${customHeight}px;"` : '';
     return `
       <div class="vm-usage-chart" ${styleAttr}>
         <span class="vm-usage-chart-caption">${caption}</span>
-        ${active && points.length > 1 ? buildChartSvg(points, isGpu) : ''}
+        ${active && scale ? networkTraceSvg(points, scale) : active && points.length > 1 ? buildChartSvg(points, isGpu) : ''}
         ${active ? `<span class="vm-usage-chart-value">${valueText}</span>` : ''}
       </div>
     `;
@@ -1263,28 +1543,538 @@ export function initUiDesignWorkbench() {
     };
   }
 
+  let renamingVmId = null;
+  let renamingGroupId = null;
+  let vmGroupBadgeMode = 'collapsed'; // 'collapsed' | 'always' | 'off'
+
+  const vmGroupsState = [
+    {
+      id: 'grp-dev',
+      name: '开发环境',
+      collapsed: false,
+      vmIds: activeVms[1] ? [activeVms[1].id] : []
+    }
+  ];
+
+  function findGroupForVm(vmId) {
+    return vmGroupsState.find((g) => g.vmIds.includes(vmId)) || null;
+  }
+
+  function moveVmToGroup(vmId, targetGroupId) {
+    vmGroupsState.forEach((g) => {
+      g.vmIds = g.vmIds.filter((id) => id !== vmId);
+    });
+    if (targetGroupId) {
+      const target = vmGroupsState.find((g) => g.id === targetGroupId);
+      if (target && !target.vmIds.includes(vmId)) {
+        target.vmIds.push(vmId);
+        target.collapsed = false;
+      }
+    }
+    renderVmList();
+  }
+
+  function createGroupWithOptionalVm(name, vmId = null) {
+    const clean = String(name || '').trim() || `新建分组 ${vmGroupsState.length + 1}`;
+    const newGrp = {
+      id: `grp-${Date.now().toString(16)}`,
+      name: clean,
+      collapsed: false,
+      vmIds: []
+    };
+    vmGroupsState.push(newGrp);
+    if (vmId) moveVmToGroup(vmId, newGrp.id);
+    else renderVmList();
+    return newGrp;
+  }
+
+  function closeVmListContextMenu() {
+    const existing = document.getElementById('vmListContextMenu');
+    if (existing) existing.remove();
+  }
+
+  function showDeleteVmDialog(vm) {
+    document.getElementById('vmDeleteDialogBackdrop')?.remove();
+    if (!vm) return;
+
+    let deleteDisks = false;
+    const backdrop = document.createElement('div');
+    backdrop.id = 'vmDeleteDialogBackdrop';
+    backdrop.className = 'vm-delete-backdrop';
+
+    const mockFiles = [
+      { path: `D:\\Hyper-V\\VMs\\${vm.name}\\Virtual Hard Disks\\${vm.name}.vhdx`, size: '27.4 GB' },
+      { path: `D:\\Hyper-V\\VMs\\${vm.name}\\Virtual Machines\\${vm.id}.vmcx`, size: '64 KB' }
+    ];
+
+    const renderDialog = () => {
+      backdrop.innerHTML = `
+        <div class="vm-delete-dialog" role="dialog" aria-modal="true">
+          <div class="vm-delete-body">
+            <div class="vm-delete-title">删除虚拟机「${escapeHtmlText(vm.name)}」</div>
+            <div class="vm-delete-desc">
+              ${deleteDisks
+                ? '将从 Hyper-V 移除该虚拟机，并永久删除以下关联的磁盘与配置文件（不可恢复）。'
+                : '将从 Hyper-V 中移除该虚拟机，虚拟磁盘和配置文件仍会保留在硬盘上。'}
+            </div>
+            <label class="vm-add-radio">
+              <input type="checkbox" id="vmDeleteDiskCheck" ${deleteDisks ? 'checked' : ''} />
+              同时删除关联的虚拟磁盘与配置文件（不可恢复）
+            </label>
+            ${deleteDisks ? `
+              <div class="vm-delete-files">
+                ${mockFiles.map((f) => `
+                  <div class="vm-delete-file-row">
+                    <span class="vm-delete-file-path" title="${escapeHtmlText(f.path)}">${escapeHtmlText(f.path)}</span>
+                    <span class="vm-delete-file-size">${f.size}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+          <div class="vm-delete-footer">
+            <button type="button" class="vm-add-btn-sm" id="vmDeleteCancelBtn">取消</button>
+            <button type="button" class="vm-delete-danger-btn" id="vmDeleteConfirmBtn">
+              ${deleteDisks ? '确认彻底删除' : '确认删除'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('vmDeleteDiskCheck')?.addEventListener('change', (e) => {
+        deleteDisks = Boolean(e.target.checked);
+        renderDialog();
+      });
+      document.getElementById('vmDeleteCancelBtn')?.addEventListener('click', () => backdrop.remove());
+      document.getElementById('vmDeleteConfirmBtn')?.addEventListener('click', () => {
+        const idx = activeVms.findIndex((item) => item.id === vm.id);
+        if (idx >= 0) activeVms.splice(idx, 1);
+        if (state.selectedVmId === vm.id) {
+          state.selectedVmId = activeVms[0]?.id || null;
+        }
+        backdrop.remove();
+        syncVmAddVisibility();
+        renderVmList();
+        renderDashboardSummary();
+        renderActiveWorkspace();
+        showNotice(
+          deleteDisks
+            ? `已彻底删除 ${vm.name} 及其关联磁盘文件`
+            : `已从列表移除 ${vm.name}（保留磁盘文件）`,
+          'info'
+        );
+      });
+    };
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) backdrop.remove();
+    });
+    document.body.appendChild(backdrop);
+    renderDialog();
+  }
+
+  function showGroupContextMenu(grp, clientX, clientY) {
+    closeVmListContextMenu();
+    if (!grp) return;
+    const menu = document.createElement('div');
+    menu.id = 'vmListContextMenu';
+    menu.className = 'cp-ctx-menu vm-list-ctx-menu';
+    menu.innerHTML = `
+      <button type="button" class="cp-ctx-item" data-grp-ctx="rename">
+        <span class="fi">&#xE8AC;</span><span>重命名分组</span>
+      </button>
+      <div class="cp-ctx-sep"></div>
+      <button type="button" class="cp-ctx-item is-danger" data-grp-ctx="dissolve">
+        <span class="fi">&#xE74D;</span><span>解散分组</span>
+      </button>
+    `;
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(clientX, window.innerWidth - rect.width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(clientY, window.innerHeight - rect.height - 8))}px`;
+
+    menu.querySelectorAll('[data-grp-ctx]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const act = btn.getAttribute('data-grp-ctx');
+        closeVmListContextMenu();
+        if (act === 'rename') {
+          renamingGroupId = grp.id;
+          renderVmList();
+          const input = document.getElementById('vmGroupInlineRenameInput');
+          if (input) { input.focus(); input.select(); }
+        } else if (act === 'dissolve') {
+          const idx = vmGroupsState.findIndex((g) => g.id === grp.id);
+          if (idx >= 0) vmGroupsState.splice(idx, 1);
+          renderVmList();
+          showNotice(`已解散分组「${grp.name}」，组内虚拟机保留在列表中`, 'info');
+        }
+      });
+    });
+  }
+
+  function showListBlankContextMenu(clientX, clientY) {
+    closeVmListContextMenu();
+    const menu = document.createElement('div');
+    menu.id = 'vmListContextMenu';
+    menu.className = 'cp-ctx-menu vm-list-ctx-menu';
+    menu.innerHTML = `
+      <button type="button" class="cp-ctx-item" data-blank-ctx="new-group">
+        <span class="fi">&#xE8F4;</span><span>新建分组</span>
+      </button>
+      ${vmGroupsState.length > 0 ? `
+        <div class="cp-ctx-sep"></div>
+        <button type="button" class="cp-ctx-item" data-blank-ctx="expand-all">
+          <span class="fi">&#xE70D;</span><span>全部展开</span>
+        </button>
+        <button type="button" class="cp-ctx-item" data-blank-ctx="collapse-all">
+          <span class="fi">&#xE76C;</span><span>全部折叠</span>
+        </button>
+      ` : ''}
+    `;
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(clientX, window.innerWidth - rect.width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(clientY, window.innerHeight - rect.height - 8))}px`;
+
+    menu.querySelectorAll('[data-blank-ctx]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const act = btn.getAttribute('data-blank-ctx');
+        closeVmListContextMenu();
+        if (act === 'new-group') {
+          const grp = createGroupWithOptionalVm('');
+          renamingGroupId = grp.id;
+          renderVmList();
+          const input = document.getElementById('vmGroupInlineRenameInput');
+          if (input) { input.focus(); input.select(); }
+        } else if (act === 'expand-all') {
+          vmGroupsState.forEach((g) => { g.collapsed = false; });
+          renderVmList();
+        } else if (act === 'collapse-all') {
+          vmGroupsState.forEach((g) => { g.collapsed = true; });
+          renderVmList();
+        }
+      });
+    });
+  }
+
+  function showVmListContextMenu(vm, clientX, clientY) {
+    closeVmListContextMenu();
+    if (!vm) return;
+
+    const menu = document.createElement('div');
+    menu.id = 'vmListContextMenu';
+    menu.className = 'cp-ctx-menu vm-list-ctx-menu';
+    const currentGroup = findGroupForVm(vm.id);
+
+    menu.innerHTML = `
+      <button type="button" class="cp-ctx-item" data-vm-ctx="power">
+        <span class="fi">&#xE7E8;</span><span>${vm.running ? '关机' : '启动'}</span>
+      </button>
+      <div class="cp-ctx-sep"></div>
+      <div class="cp-ctx-item-wrap">
+        <button type="button" class="cp-ctx-item" style="width:100%;">
+          <span class="fi">&#xE8B7;</span><span>移动到分组</span><span class="fi cp-ctx-item-arrow">&#xE76C;</span>
+        </button>
+        <div class="cp-ctx-menu vm-ctx-submenu">
+          ${vmGroupsState.map((g) => `
+            <button type="button" class="cp-ctx-item" data-vm-move-grp="${g.id}">
+              <span class="fi">${currentGroup?.id === g.id ? '&#xE73E;' : ''}</span><span>${escapeHtmlText(g.name)}</span>
+            </button>
+          `).join('')}
+          ${currentGroup ? `
+            <div class="cp-ctx-sep"></div>
+            <button type="button" class="cp-ctx-item" data-vm-move-grp="">
+              <span class="fi">&#xE711;</span><span>移出分组</span>
+            </button>
+          ` : ''}
+          ${vmGroupsState.length > 0 ? '<div class="cp-ctx-sep"></div>' : ''}
+          <button type="button" class="cp-ctx-item" data-vm-new-grp="true">
+            <span class="fi">&#xE710;</span><span>新建分组...</span>
+          </button>
+        </div>
+      </div>
+      <div class="cp-ctx-sep"></div>
+      <button type="button" class="cp-ctx-item" data-vm-ctx="open-folder">
+        <span class="fi">&#xE838;</span><span>打开文件夹</span>
+      </button>
+      <button type="button" class="cp-ctx-item" data-vm-ctx="export">
+        <span class="fi">&#xEDE1;</span><span>导出</span>
+      </button>
+      <div class="cp-ctx-sep"></div>
+      <button type="button" class="cp-ctx-item" data-vm-ctx="rename">
+        <span class="fi">&#xE8AC;</span><span>重命名</span>
+      </button>
+      <div class="cp-ctx-sep"></div>
+      <button type="button" class="cp-ctx-item is-danger" data-vm-ctx="delete">
+        <span class="fi">&#xE74D;</span><span>删除</span>
+      </button>
+    `;
+
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    const x = Math.min(clientX, window.innerWidth - rect.width - 8);
+    const y = Math.min(clientY, window.innerHeight - rect.height - 8);
+    menu.style.left = `${Math.max(8, x)}px`;
+    menu.style.top = `${Math.max(8, y)}px`;
+
+    menu.querySelectorAll('[data-vm-move-grp]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetId = btn.getAttribute('data-vm-move-grp') || null;
+        closeVmListContextMenu();
+        moveVmToGroup(vm.id, targetId);
+      });
+    });
+
+    menu.querySelector('[data-vm-new-grp]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeVmListContextMenu();
+      const grp = createGroupWithOptionalVm('', vm.id);
+      renamingGroupId = grp.id;
+      renderVmList();
+      const input = document.getElementById('vmGroupInlineRenameInput');
+      if (input) { input.focus(); input.select(); }
+    });
+
+    menu.querySelectorAll('[data-vm-ctx]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const action = btn.getAttribute('data-vm-ctx');
+        closeVmListContextMenu();
+
+        if (action === 'power') {
+          state.selectedVmId = vm.id;
+          toggleVmPower();
+        } else if (action === 'open-folder') {
+          showNotice(`将打开 ${vm.name} 的配置所在目录`, 'info');
+        } else if (action === 'export') {
+          showNotice(`即将导出虚拟机 ${vm.name}`, 'info');
+        } else if (action === 'rename') {
+          renamingVmId = vm.id;
+          renderVmList();
+          const input = document.getElementById('vmInlineRenameInput');
+          if (input) {
+            input.focus();
+            input.select();
+          }
+        } else if (action === 'delete') {
+          showDeleteVmDialog(vm);
+        }
+      });
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const menu = document.getElementById('vmListContextMenu');
+    if (menu && !menu.contains(e.target)) closeVmListContextMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeVmListContextMenu();
+  });
+
   // 1. Render Left VM List (VirtualMachinesPage.xaml lines 15-38)
   function renderVmList() {
     const container = document.getElementById('vmListContainer');
     if (!container) return;
     const q = state.searchQuery.trim().toLowerCase();
     const filtered = activeVms.filter((vm) => !q || vm.name.toLowerCase().includes(q));
+    const filteredById = new Map(filtered.map((vm) => [vm.id, vm]));
 
-    container.innerHTML = filtered
-      .map((vm) => {
-        const selected = vm.id === state.selectedVmId;
-        return `
-          <div class="vm-listitem ${selected ? 'selected' : ''}" data-vm-id="${vm.id}">
-            <span class="vm-state-ellipse ${vm.running ? 'running' : ''}"></span>
-            <span class="fi vm-item-glyph">&#xE7F4;</span>
-            <span class="vm-item-name">${vm.name}</span>
-          </div>
-        `;
-      })
-      .join('');
+    const vmRowIconHtml =
+      '<svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;">' +
+      '<path d="M4.45 3H15.55A2.2 2.2 0 0 1 17.75 5.2V11.05A2.2 2.2 0 0 1 15.55 13.25H4.45A2.2 2.2 0 0 1 2.25 11.05V5.2A2.2 2.2 0 0 1 4.45 3Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M10 13.25V16.75" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M6.25 16.75H13.75" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>';
+    const renderVmRowHtml = (vm, inGroup) => {
+      const selected = vm.id === state.selectedVmId;
+      const isRenaming = vm.id === renamingVmId;
+      return `
+        <div class="vm-listitem ${selected ? 'selected' : ''} ${inGroup ? 'in-group' : ''}" data-vm-id="${vm.id}" draggable="${!isRenaming}">
+          <span class="vm-state-ellipse ${vm.running ? 'running' : ''}"></span>
+          <span class="fi fi-vec vm-item-glyph">${vmRowIconHtml}</span>
+          ${isRenaming
+            ? `<input type="text" class="vm-rename-input" id="vmInlineRenameInput" value="${escapeHtmlText(vm.name)}" />`
+            : `<span class="vm-item-name">${escapeHtmlText(vm.name)}</span>`}
+        </div>
+      `;
+    };
+
+    const groupedVmIds = new Set();
+    let html = '';
+
+    vmGroupsState.forEach((grp) => {
+      const members = grp.vmIds.map((id) => filteredById.get(id)).filter(Boolean);
+      members.forEach((m) => groupedVmIds.add(m.id));
+      if (q && members.length === 0) return;
+
+      const isGrpRenaming = grp.id === renamingGroupId;
+      const showCount = vmGroupBadgeMode === 'always' || (vmGroupBadgeMode === 'collapsed' && grp.collapsed && !q);
+      html += `
+        <div class="vm-group-header" data-grp-id="${grp.id}">
+          <span class="fi vm-group-chevron">${grp.collapsed && !q ? '&#xE76C;' : '&#xE70D;'}</span>
+          <span class="fi vm-group-icon">&#xE8B7;</span>
+          ${isGrpRenaming
+            ? `<input type="text" class="vm-rename-input" id="vmGroupInlineRenameInput" value="${escapeHtmlText(grp.name)}" />`
+            : `<span class="vm-group-name">${escapeHtmlText(grp.name)}</span>`}
+          ${showCount ? `<span class="vm-group-count">${members.length}</span>` : ''}
+        </div>
+      `;
+      if (!grp.collapsed || q) {
+        html += members.map((m) => renderVmRowHtml(m, true)).join('');
+      }
+    });
+
+    const ungrouped = filtered.filter((vm) => !groupedVmIds.has(vm.id));
+    html += ungrouped.map((vm) => renderVmRowHtml(vm, false)).join('');
+    container.innerHTML = html;
+
+    if (container.dataset.blankBound !== 'true') {
+      container.dataset.blankBound = 'true';
+      container.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('[data-vm-id]') || e.target.closest('[data-grp-id]')) return;
+        e.preventDefault();
+        showListBlankContextMenu(e.clientX, e.clientY);
+      });
+      container.addEventListener('dragover', (e) => {
+        if (e.target.closest('[data-grp-id]')) return;
+        e.preventDefault();
+        container.classList.add('dragover-ungroup');
+      });
+      container.addEventListener('dragleave', (e) => {
+        if (e.target === container) container.classList.remove('dragover-ungroup');
+      });
+      container.addEventListener('drop', (e) => {
+        if (e.target.closest('[data-grp-id]')) return;
+        e.preventDefault();
+        container.classList.remove('dragover-ungroup');
+        const draggedVmId = e.dataTransfer?.getData('text/plain');
+        if (draggedVmId) moveVmToGroup(draggedVmId, null);
+      });
+    }
+
+    const grpRenameInput = document.getElementById('vmGroupInlineRenameInput');
+    if (grpRenameInput) {
+      const targetGrp = vmGroupsState.find((g) => g.id === renamingGroupId);
+      const commitGrpRename = () => {
+        const nextName = grpRenameInput.value.trim();
+        renamingGroupId = null;
+        if (targetGrp && nextName) targetGrp.name = nextName;
+        renderVmList();
+      };
+      grpRenameInput.addEventListener('click', (e) => e.stopPropagation());
+      grpRenameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitGrpRename(); }
+        else if (e.key === 'Escape') { e.preventDefault(); renamingGroupId = null; renderVmList(); }
+      });
+      grpRenameInput.addEventListener('blur', commitGrpRename);
+    }
+
+    let groupClickTimer = null;
+    container.querySelectorAll('[data-grp-id]').forEach((el) => {
+      const grpId = el.getAttribute('data-grp-id');
+      const grp = vmGroupsState.find((g) => g.id === grpId);
+      if (!grp) return;
+      el.addEventListener('click', (e) => {
+        if (renamingGroupId) return;
+        if (e.detail >= 2) {
+          if (groupClickTimer) { clearTimeout(groupClickTimer); groupClickTimer = null; }
+          return;
+        }
+        if (groupClickTimer) clearTimeout(groupClickTimer);
+        groupClickTimer = setTimeout(() => {
+          groupClickTimer = null;
+          grp.collapsed = !grp.collapsed;
+          renderVmList();
+        }, 180);
+      });
+      el.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (groupClickTimer) { clearTimeout(groupClickTimer); groupClickTimer = null; }
+        renamingGroupId = grp.id;
+        renderVmList();
+        const input = document.getElementById('vmGroupInlineRenameInput');
+        if (input) { input.focus(); input.select(); }
+      });
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showGroupContextMenu(grp, e.clientX, e.clientY);
+      });
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.classList.add('dragover');
+      });
+      el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        el.classList.remove('dragover');
+        const draggedVmId = e.dataTransfer?.getData('text/plain');
+        if (draggedVmId) moveVmToGroup(draggedVmId, grp.id);
+      });
+    });
 
     container.querySelectorAll('[data-vm-id]').forEach((el) => {
+      el.addEventListener('dragstart', (e) => {
+        const vmId = el.getAttribute('data-vm-id');
+        if (vmId && e.dataTransfer) e.dataTransfer.setData('text/plain', vmId);
+      });
+      el.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const vmId = el.getAttribute('data-vm-id');
+        if (!vmId) return;
+        renamingVmId = vmId;
+        renderVmList();
+        const input = document.getElementById('vmInlineRenameInput');
+        if (input) { input.focus(); input.select(); }
+      });
+    });
+
+    const renameInput = document.getElementById('vmInlineRenameInput');
+    if (renameInput) {
+      const targetVm = filtered.find((v) => v.id === renamingVmId);
+      const commitRename = () => {
+        const nextName = renameInput.value.trim();
+        renamingVmId = null;
+        if (targetVm && nextName && nextName !== targetVm.name) {
+          targetVm.name = nextName;
+          renderDashboardSummary();
+        }
+        renderVmList();
+      };
+      renameInput.addEventListener('click', (e) => e.stopPropagation());
+      renameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
+        else if (e.key === 'Escape') { e.preventDefault(); renamingVmId = null; renderVmList(); }
+      });
+      renameInput.addEventListener('blur', commitRename);
+    }
+
+    container.querySelectorAll('[data-vm-id]').forEach((el) => {
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const vmId = el.getAttribute('data-vm-id');
+        const vm = activeVms.find((item) => item.id === vmId);
+        if (!vm) return;
+        if (state.selectedVmId !== vmId) {
+          state.vmAddOpen = false;
+          syncVmAddVisibility();
+          state.selectedVmId = vmId;
+          if (!serverAdapter.isLive) activateDemoVm(vmId);
+          renderVmList();
+          renderDashboardSummary();
+          renderActiveWorkspace();
+        }
+        showVmListContextMenu(vm, e.clientX, e.clientY);
+      });
+
       el.addEventListener('click', () => {
+        if (renamingVmId) return;
         state.vmAddOpen = false;
         syncVmAddVisibility();
         state.selectedVmId = el.getAttribute('data-vm-id');
@@ -1301,12 +2091,11 @@ export function initUiDesignWorkbench() {
         state.gpuScenario = 'normal';
         state.gpuSelectedRebindId = '';
         state.ribbonComboOpen = false;
-        syncStandaloneHostRailPanel();
         notifyParentHostState();
         if (serverAdapter.isLive && state.selectedVmId) {
           applyVmDetailToState(state.selectedVmId);
         } else if (state.selectedVmId) {
-          Object.assign(state.advSettings, readCachedVmConsoleFeatures(state.selectedVmId));
+          activateDemoVm(state.selectedVmId);
         }
         renderVmList();
         renderDashboardSummary();
@@ -1411,6 +2200,316 @@ export function initUiDesignWorkbench() {
     }, true);
   }
 
+  let vmScreenHoverEnterTimer = null;
+  let vmScreenHoverLeaveTimer = null;
+
+  function clearVmScreenHoverTimers() {
+    if (vmScreenHoverEnterTimer) {
+      clearTimeout(vmScreenHoverEnterTimer);
+      vmScreenHoverEnterTimer = null;
+    }
+    if (vmScreenHoverLeaveTimer) {
+      clearTimeout(vmScreenHoverLeaveTimer);
+      vmScreenHoverLeaveTimer = null;
+    }
+  }
+
+  function buildVmScreenSvg(vm, variant = 'hd') {
+    const safeName = escapeHtmlText(vm?.name || 'NewVM');
+    const osText = `${vm?.osText || ''} ${vm?.name || ''}`;
+    const isLinux = /linux|ubuntu|debian|fedora|openwrt|arch|alpine/i.test(osText);
+    const seq = Math.max(1, Number(state.vmScreenRefreshSeq) || 1);
+    const minOff = (seq - 1) % 60;
+    const hh = String(12 + Math.floor((seq - 1) / 60)).padStart(2, '0');
+    const mm = String((50 + minOff) % 60).padStart(2, '0');
+    const cpuNum = vm?.running ? Math.min(92, Math.max(6, (12 + seq * 7) % 48)) : 0;
+    const memVal = (vm?.usedMemoryGb || 1.4).toFixed(1);
+    const memCap = (vm?.memoryGb || 4.0).toFixed(1);
+    const genNum = Number(vm?.generation || vm?.gen || 2) === 1 ? 1 : 2;
+    const bgId = `vmScrBg_${variant}_${seq}`;
+    const preserveMode = variant === 'thumb' ? 'xMidYMid slice' : 'xMidYMid meet';
+
+    if (isLinux) {
+      return `
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="${preserveMode}" class="vm-screen-svg ${variant === 'thumb' ? 'is-thumb' : 'is-hd'}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${safeName} Linux 屏幕画面">
+          <defs>
+            <linearGradient id="${bgId}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#191026"/>
+              <stop offset="55%" stop-color="#2B143D"/>
+              <stop offset="100%" stop-color="#0F172A"/>
+            </linearGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#${bgId})"/>
+          <circle cx="980" cy="180" r="240" fill="#A855F7" fill-opacity="0.16"/>
+          <circle cx="240" cy="580" r="210" fill="#EC4899" fill-opacity="0.12"/>
+          <rect x="0" y="0" width="1280" height="38" fill="rgba(12, 12, 16, 0.84)"/>
+          <text x="22" y="25" fill="#E5E7EB" font-size="16" font-family="Segoe UI Variable Text, Microsoft YaHei UI, sans-serif">Activities</text>
+          <text x="640" y="25" text-anchor="middle" fill="#F9FAFB" font-size="16" font-family="Segoe UI Variable Text, Microsoft YaHei UI, sans-serif">${hh}:${mm}</text>
+          <text x="1252" y="25" text-anchor="end" fill="#A7F3D0" font-size="14" font-family="Consolas, monospace">ETH0 172.24.118.94</text>
+          <g transform="translate(150, 96)">
+            <rect width="980" height="516" rx="14" fill="#18181F" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>
+            <rect width="980" height="44" rx="14" fill="#23232D"/>
+            <rect y="30" width="980" height="14" fill="#23232D"/>
+            <circle cx="26" cy="22" r="7" fill="#EF4444"/>
+            <circle cx="48" cy="22" r="7" fill="#F59E0B"/>
+            <circle cx="70" cy="22" r="7" fill="#10B981"/>
+            <text x="490" y="27" text-anchor="middle" fill="#D1D5DB" font-size="16" font-family="Consolas, monospace">admin@${safeName}: ~/workspace</text>
+            <text x="36" y="96" fill="#4ADE80" font-size="22" font-family="Consolas, monospace">$ uname -a &amp;&amp; uptime</text>
+            <text x="36" y="138" fill="#E5E7EB" font-size="20" font-family="Consolas, monospace">Linux ${safeName} 6.8.0-generic x86_64/arm64 (Gen ${genNum})</text>
+            <text x="36" y="190" fill="#4ADE80" font-size="22" font-family="Consolas, monospace">$ vmstat --session</text>
+            <text x="36" y="232" fill="#93C5FD" font-size="20" font-family="Consolas, monospace">HOST_NODE   : ${safeName}</text>
+            <text x="36" y="268" fill="#93C5FD" font-size="20" font-family="Consolas, monospace">CPU_LOAD    : ${cpuNum}% across ${vm?.cores || 4} vCPU</text>
+            <text x="36" y="304" fill="#93C5FD" font-size="20" font-family="Consolas, monospace">MEMORY      : ${memVal} GB / ${memCap} GB</text>
+            <text x="36" y="340" fill="#93C5FD" font-size="20" font-family="Consolas, monospace">DISPLAY     : 1280 x 720 (Hyper-V Basic Video Frame #${seq})</text>
+            <text x="36" y="400" fill="#FDE68A" font-size="20" font-family="Consolas, monospace">systemd-journald: system ready, waiting for SSH / console</text>
+            <rect x="36" y="434" width="14" height="26" fill="#4CC2FF"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    return `
+      <svg viewBox="0 0 1280 720" preserveAspectRatio="${preserveMode}" class="vm-screen-svg ${variant === 'thumb' ? 'is-thumb' : 'is-hd'}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${safeName} Windows 屏幕画面">
+        <defs>
+          <linearGradient id="${bgId}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#07152B"/>
+            <stop offset="50%" stop-color="#0C2A57"/>
+            <stop offset="100%" stop-color="#091D3E"/>
+          </linearGradient>
+        </defs>
+        <rect width="1280" height="720" fill="url(#${bgId})"/>
+        <ellipse cx="640" cy="340" rx="430" ry="250" fill="#2563EB" fill-opacity="0.22"/>
+        <ellipse cx="760" cy="390" rx="280" ry="170" fill="#38BDF8" fill-opacity="0.18"/>
+        <g transform="translate(170, 92)">
+          <rect width="940" height="492" rx="14" fill="#141820" stroke="rgba(255,255,255,0.18)" stroke-width="2"/>
+          <rect width="940" height="46" rx="14" fill="#1E2430"/>
+          <rect y="32" width="940" height="14" fill="#1E2430"/>
+          <rect x="18" y="13" width="20" height="20" rx="4" fill="#2563EB"/>
+          <text x="23" y="28" fill="#FFFFFF" font-size="13" font-family="Consolas, monospace">&gt;_</text>
+          <text x="50" y="29" fill="#F3F4F6" font-size="17" font-family="Segoe UI Variable Text, Microsoft YaHei UI, sans-serif">管理员 Windows PowerShell</text>
+          <line x1="874" y1="23" x2="888" y2="23" stroke="#9CA3AF" stroke-width="2"/>
+          <rect x="904" y="16" width="12" height="12" fill="none" stroke="#9CA3AF" stroke-width="2"/>
+          <text x="36" y="102" fill="#E5E7EB" font-size="22" font-family="Consolas, monospace">PS C:\\Users\\Administrator&gt; Get-VmHealthSummary</text>
+          <text x="36" y="156" fill="#60A5FA" font-size="20" font-family="Consolas, monospace">ComputerName      : ${safeName}</text>
+          <text x="36" y="194" fill="#60A5FA" font-size="20" font-family="Consolas, monospace">FirmwareGen       : Generation ${genNum} (Hyper-V VideoHead)</text>
+          <text x="36" y="232" fill="#60A5FA" font-size="20" font-family="Consolas, monospace">LogicalProcessors : ${vm?.cores || 4} vCPU  (Load ${cpuNum}%)</text>
+          <text x="36" y="270" fill="#60A5FA" font-size="20" font-family="Consolas, monospace">MemoryAssigned    : ${memVal} GB / ${memCap} GB</text>
+          <text x="36" y="308" fill="#60A5FA" font-size="20" font-family="Consolas, monospace">IPv4Address       : ${escapeHtmlText(vm?.running ? (vm?.ipWhenRunning || '172.24.118.94') : '---')}</text>
+          <text x="36" y="346" fill="#34D399" font-size="20" font-family="Consolas, monospace">ThumbnailStream   : Active  1280 x 720  Frame #${seq}</text>
+          <line x1="36" y1="380" x2="904" y2="380" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+          <text x="36" y="422" fill="#CBD5E1" font-size="19" font-family="Segoe UI Variable Text, Microsoft YaHei UI, sans-serif">当前来宾会话运行平稳，点击「连接」即可进入键鼠交互控制台</text>
+          <rect x="36" y="446" width="13" height="24" fill="#4CC2FF"/>
+        </g>
+        <rect x="0" y="656" width="1280" height="64" fill="rgba(16, 20, 28, 0.88)"/>
+        <g transform="translate(556, 672)">
+          <rect x="0" y="0" width="13" height="13" rx="1.5" fill="#4CC2FF"/>
+          <rect x="16" y="0" width="13" height="13" rx="1.5" fill="#4CC2FF"/>
+          <rect x="0" y="16" width="13" height="13" rx="1.5" fill="#4CC2FF"/>
+          <rect x="16" y="16" width="13" height="13" rx="1.5" fill="#4CC2FF"/>
+          <rect x="52" y="2" width="26" height="26" rx="6" fill="rgba(255,255,255,0.16)"/>
+          <rect x="92" y="2" width="26" height="26" rx="6" fill="#2563EB"/>
+          <rect x="132" y="2" width="26" height="26" rx="6" fill="rgba(52,211,153,0.35)"/>
+        </g>
+        <text x="1250" y="695" text-anchor="end" fill="#E5E7EB" font-size="17" font-family="Segoe UI Variable Text, Microsoft YaHei UI, sans-serif">${hh}:${mm}</text>
+      </svg>
+    `;
+  }
+
+  function setVmScreenHoverOpen(open) {
+    const popover = document.getElementById('vmScreenHoverPopover');
+    if (!popover) return;
+    const vm = getVm();
+    const hasSignal = Boolean(vm?.running) && vm?.screenSignal !== false;
+    const canShow =
+      Boolean(open) &&
+      state.navTarget === 'vm' &&
+      !state.vmAddOpen &&
+      state.vmScreenPreviewMode === 'hover' &&
+      hasSignal &&
+      !vm?._empty;
+    popover.hidden = !canShow;
+    if (canShow) {
+      const stageEl = document.getElementById('vmScreenHoverStage');
+      if (stageEl) stageEl.innerHTML = buildVmScreenSvg(vm, 'hd');
+    }
+  }
+
+  function setVmScreenLightboxOpen(open) {
+    const modal = document.getElementById('vmScreenLightbox');
+    const vm = getVm();
+    const hasSignal = Boolean(vm?.running) && vm?.screenSignal !== false;
+    const canShow = Boolean(open) && hasSignal && !vm?._empty;
+    state.vmScreenPreviewOpen = canShow;
+    if (!modal) return;
+    modal.hidden = !canShow;
+    if (canShow) {
+      const titleEl = document.getElementById('vmScreenLightboxTitle');
+      const metaEl = document.getElementById('vmScreenLightboxMeta');
+      const stageEl = document.getElementById('vmScreenLightboxStage');
+      const noteEl = document.getElementById('vmScreenLightboxNote');
+      if (titleEl) titleEl.textContent = `${vm.name || 'NewVM'} 屏幕预览`;
+      if (metaEl) metaEl.textContent = `1280 × 720 (帧 #${state.vmScreenRefreshSeq})`;
+      if (stageEl) stageEl.innerHTML = buildVmScreenSvg(vm, 'hd');
+      if (noteEl) noteEl.textContent = '通过 WMI 基本会话显存抓取，无需开启控制台连接即可清晰查看桌面状态';
+    }
+  }
+
+  function syncVmScreenPreviewSurfaces() {
+    const vm = getVm();
+    const previewBorder = document.getElementById('vmPreviewBorder');
+    const monitorInner = document.getElementById('vmMonitorInner') || previewBorder?.querySelector('.vm-monitor-inner');
+    const fallbackOs = document.getElementById('vmMonitorFallbackOs');
+    const zoomBadge = document.getElementById('vmMonitorZoomBadge');
+    const mode = state.vmScreenPreviewMode || 'hover';
+    const hasSignal = Boolean(vm?.running) && vm?.screenSignal !== false;
+
+    if (fallbackOs) {
+      if (vm?.osImage) fallbackOs.src = vm.osImage;
+      fallbackOs.hidden = !(Boolean(vm?.running) && !hasSignal);
+    }
+    if (monitorInner) {
+      monitorInner.hidden = !hasSignal;
+      monitorInner.innerHTML = hasSignal ? buildVmScreenSvg(vm, 'thumb') : '';
+    }
+    if (previewBorder) {
+      const interactive = hasSignal && !vm?._empty && (mode === 'hover' || mode === 'click');
+      previewBorder.classList.toggle('has-preview-interactive', interactive);
+      previewBorder.classList.toggle('is-mode-hover', hasSignal && mode === 'hover');
+      previewBorder.classList.toggle('is-mode-click', hasSignal && mode === 'click');
+      previewBorder.title = !hasSignal
+        ? ''
+        : mode === 'hover'
+          ? '悬停查看高清画面'
+          : mode === 'click'
+            ? '点击查看高清画面'
+            : '下方状态页已固定展示高清画面，点击可直接开启控制台';
+    }
+    if (zoomBadge) {
+      zoomBadge.hidden = !(hasSignal && mode === 'click');
+    }
+    if (mode !== 'hover' || !hasSignal || state.vmAddOpen || state.navTarget !== 'vm') {
+      setVmScreenHoverOpen(false);
+    } else if (!document.getElementById('vmScreenHoverPopover')?.hidden) {
+      setVmScreenHoverOpen(true);
+    }
+    if (state.vmScreenPreviewOpen && (!hasSignal || mode !== 'click' || state.vmAddOpen || state.navTarget !== 'vm')) {
+      setVmScreenLightboxOpen(false);
+    } else if (state.vmScreenPreviewOpen) {
+      setVmScreenLightboxOpen(true);
+    }
+  }
+
+  function bindVmScreenPreviewInteractions() {
+    const previewBorder = document.getElementById('vmPreviewBorder');
+    const lightbox = document.getElementById('vmScreenLightbox');
+
+    if (previewBorder && !previewBorder.dataset.screenPreviewBound) {
+      previewBorder.dataset.screenPreviewBound = '1';
+      previewBorder.addEventListener('mouseenter', () => {
+        if (state.vmScreenPreviewMode !== 'hover') return;
+        const vm = getVm();
+        if (!vm?.running || vm?._empty || vm?.screenSignal === false) return;
+        clearVmScreenHoverTimers();
+        vmScreenHoverEnterTimer = setTimeout(() => {
+          setVmScreenHoverOpen(true);
+        }, 120);
+      });
+      previewBorder.addEventListener('mouseleave', () => {
+        clearVmScreenHoverTimers();
+        vmScreenHoverLeaveTimer = setTimeout(() => {
+          setVmScreenHoverOpen(false);
+        }, 80);
+      });
+      previewBorder.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const vm = getVm();
+        if (!vm?.running || vm?._empty || vm?.screenSignal === false) return;
+        if (state.vmScreenPreviewMode === 'click') {
+          setVmScreenLightboxOpen(true);
+        } else if (state.vmScreenPreviewMode === 'hover') {
+          const hoverPopover = document.getElementById('vmScreenHoverPopover');
+          const isOpen = hoverPopover && !hoverPopover.hidden;
+          setVmScreenHoverOpen(!isOpen);
+        } else if (state.vmScreenPreviewMode === 'overview') {
+          document.getElementById('vmOverviewScreenCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    }
+
+    if (lightbox && !lightbox.dataset.screenLightboxBound) {
+      lightbox.dataset.screenLightboxBound = '1';
+      lightbox.addEventListener('click', (e) => {
+        if (e.target === lightbox) setVmScreenLightboxOpen(false);
+      });
+      document.getElementById('vmScreenLightboxCloseBtn')?.addEventListener('click', () => {
+        setVmScreenLightboxOpen(false);
+      });
+      document.getElementById('vmScreenLightboxRefreshBtn')?.addEventListener('click', () => {
+        state.vmScreenRefreshSeq += 1;
+        syncVmScreenPreviewSurfaces();
+      });
+      document.getElementById('vmScreenLightboxConnectBtn')?.addEventListener('click', () => {
+        setVmScreenLightboxOpen(false);
+        document.getElementById('vmConnectBtn')?.click();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.vmScreenPreviewOpen) {
+          setVmScreenLightboxOpen(false);
+        }
+      });
+    }
+  }
+
+  function buildVmOverviewScreenCardHtml(vm) {
+    const running = Boolean(vm?.running);
+    const osName = vm?.osText || 'Windows';
+    const seq = state.vmScreenRefreshSeq || 1;
+    const statusText = running ? `运行中 (1280 × 720，帧 #${seq})` : '已关机';
+    const descText = running
+      ? '通过基本会话显存定时抓取来宾屏幕，无需连接即可清晰查看桌面与引导界面'
+      : '虚拟机当前未开机，启动后将在此卡片持续显示清晰屏幕缩略图';
+    const stageHtml = running
+      ? `<div class="vm-screen-stage is-overview-inline">${buildVmScreenSvg(vm, 'hd')}</div>`
+      : `
+        <div class="vm-overview-screen-standby">
+          <img class="vm-overview-standby-os" src="${escapeHtmlText(vm?.osImage || '/ui-design/os/Windows.svg')}" alt="${escapeHtmlText(osName)}" />
+          <div class="vm-overview-standby-text">当前虚拟机未开机</div>
+          <button type="button" class="winui-btn accent" data-vm-screen-action="demo-start">启动并查看画面</button>
+        </div>
+      `;
+    return `
+      <section class="vm-overview-screen-card" id="vmOverviewScreenCard" aria-label="状态页屏幕实时预览">
+        <div class="vm-overview-screen-viewport">${stageHtml}</div>
+        <div class="vm-overview-screen-info">
+          <div class="vm-overview-screen-title-row">
+            <span class="vm-screen-live-dot ${running ? '' : 'is-off'}" aria-hidden="true"></span>
+            <span class="vm-overview-screen-title">屏幕画面预览</span>
+            <span class="vm-screen-meta-pill">${escapeHtmlText(running ? '基本会话显存' : '已停止')}</span>
+          </div>
+          <div class="vm-overview-screen-desc">${escapeHtmlText(descText)}</div>
+          <div class="vm-overview-screen-kv">
+            <div class="vm-overview-screen-kv-item">
+              <span class="vm-overview-screen-kv-label">采集状态</span>
+              <span class="vm-overview-screen-kv-val">${escapeHtmlText(statusText)}</span>
+            </div>
+            <div class="vm-overview-screen-kv-item">
+              <span class="vm-overview-screen-kv-label">刷新策略</span>
+              <span class="vm-overview-screen-kv-val">${running ? '每 6 秒自动同步' : '开机后自动开始'}</span>
+            </div>
+          </div>
+          <div class="vm-overview-screen-actions">
+            ${running ? `
+              <button type="button" class="winui-btn" data-vm-screen-action="refresh">刷新画面</button>
+              <button type="button" class="winui-btn accent" data-vm-screen-action="connect">连接控制台</button>
+            ` : `
+              <button type="button" class="winui-btn accent" data-vm-screen-action="demo-start">立即启动预览</button>
+            `}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   // 2. Render Summary Card (VmDashboardView.xaml lines 11-54 & Presentation.cs)
   function renderDashboardSummary() {
     const vm = getVm();
@@ -1433,6 +2532,8 @@ export function initUiDesignWorkbench() {
       sysIconPanel.style.display = vm.running ? 'none' : 'flex';
       previewBorder.hidden = !vm.running;
     }
+    bindVmScreenPreviewInteractions();
+    syncVmScreenPreviewSurfaces();
 
     const titleEl = document.getElementById('vmTitleText');
     if (titleEl) titleEl.textContent = vm.name;
@@ -1474,8 +2575,11 @@ export function initUiDesignWorkbench() {
       genSwitchBtn.dataset.bound = '1';
       genSwitchBtn.addEventListener('click', () => {
         const curVm = getVm();
-        curVm.gen = (curVm.gen || 2) === 2 ? 1 : 2;
+        const nextGen = Number(curVm.generation || curVm.gen || 2) === 1 ? 2 : 1;
+        curVm.generation = nextGen;
+        curVm.gen = nextGen;
         renderDashboardSummary();
+        renderActiveWorkspace();
       });
     }
 
@@ -1875,11 +2979,15 @@ export function initUiDesignWorkbench() {
     return null;
   }
 
-  function getCpuSummaryMeta() {
+  function getCpuSummaryMeta(vm) {
     const affinitySec = PROCESSOR_SECTIONS.find((s) => s.kind === 'affinity');
     const hostCpuModel =
       state.hostCpuModel || affinitySec?.cpuModel || 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz';
-    const nestedOn = Boolean(getProcessorField('ExposeVirtualizationExtensions')?.value);
+    const isaSaved = vm?.id ? state.isaByVm?.[vm.id]?.saved : null;
+    const nestedOn =
+      isaSaved !== null && isaSaved !== undefined
+        ? Boolean(isaSaved.nested)
+        : Boolean(getProcessorField('ExposeVirtualizationExtensions')?.value);
     const smtVal = getProcessorField('SmtMode')?.value || 'Inherit';
     const htText = smtVal === 'MultiThread' ? '开启' : smtVal === 'SingleThread' ? '关闭' : '自动';
     const htTitle =
@@ -1897,7 +3005,7 @@ export function initUiDesignWorkbench() {
   }
 
   function buildCpuCanvasHtml(vm, t, chartHeight = 84) {
-    const meta = getCpuSummaryMeta();
+    const meta = getCpuSummaryMeta(vm);
     const coreCards = t.coreSamples
       .map((s, i) => createUsageChartHtml(`${i}`, vm.running, `${s.base}%`, s.pts, false, chartHeight))
       .join('');
@@ -1933,24 +3041,68 @@ export function initUiDesignWorkbench() {
     return `${Math.round(n)} MB`;
   }
 
+  function formatMibCapacitySmart(mib) {
+    const n = Number(mib) || 0;
+    if (n >= 1048576) {
+      const tb = n / 1048576;
+      const num = Number.isInteger(tb) ? String(tb) : tb.toFixed(2).replace(/\.?0+$/, '');
+      return { text: `${num} TB`, num, unit: 'TB' };
+    }
+    if (n >= 1024) {
+      const gb = n / 1024;
+      const num = Number.isInteger(gb) ? String(gb) : gb.toFixed(1).replace(/\.0$/, '');
+      return { text: `${num} GB`, num, unit: 'GB' };
+    }
+    const num = String(Math.round(n));
+    return { text: `${num} MB`, num, unit: 'MB' };
+  }
+
+  function ensureDemoMemoryRangeActive(vm) {
+    if (!vm || vm._empty || serverAdapter.isLive) return;
+    const map = ensureMemoryStateForVm(vm);
+    if (map) {
+      map.DynamicMemoryEnabled = { value: true, savedValue: true };
+      map.Minimum = { value: '2048', savedValue: '2048' };
+      map.Maximum = { value: '1048576', savedValue: '1048576' };
+      if (!map.Startup || Number(map.Startup.savedValue ?? map.Startup.value) < 2048) {
+        map.Startup = { value: '2048', savedValue: '2048' };
+      }
+    }
+    vm.running = true;
+    vm.stateText = '运行中';
+    vm.uptime = vm.liveUptime || '00:18:42';
+    vm.demandMemoryGb = 2458 / 1024;
+    vm.usedMemoryGb = 2458 / 1024;
+  }
+
   function getMemorySummaryMeta(vm, t) {
-    const dynamicEnabled = Boolean(getMemoryField('DynamicMemoryEnabled')?.value);
-    const minMib = Number(getMemoryField('Minimum')?.value ?? 512);
-    const maxMib = Number(getMemoryField('Maximum')?.value ?? 16384);
+    const vmMemMap = vm?.id ? state.memoryByVm?.[vm.id] : null;
+    const dynamicEnabled = Boolean(vmMemMap?.DynamicMemoryEnabled?.savedValue ?? vmMemMap?.DynamicMemoryEnabled?.value ?? getMemoryField('DynamicMemoryEnabled')?.value);
+    const minMib = Number(vmMemMap?.Minimum?.savedValue ?? vmMemMap?.Minimum?.value ?? getMemoryField('Minimum')?.value ?? 512);
+    const maxMib = Number(vmMemMap?.Maximum?.savedValue ?? vmMemMap?.Maximum?.value ?? getMemoryField('Maximum')?.value ?? 16384);
+    const assignedMib = Number(vmMemMap?.Startup?.savedValue ?? vmMemMap?.Startup?.value ?? Math.round((Number(vm?.memoryGb) || 2) * 1024));
     const demandMib = vm.running
       ? serverAdapter.isLive
         ? Math.round((vm.demandMemoryGb ?? vm.usedMemoryGb ?? 0) * 1024)
-        : Math.round((vm.usedMemoryGb ?? 1.4) * 1024)
+        : Math.round((vm.demandMemoryGb ?? vm.usedMemoryGb ?? 2.4) * 1024)
       : 0;
     const smartPagingActive = serverAdapter.isLive
       ? Boolean(vm.running && vm.smartPagingMiB > 0)
       : Boolean(vm.running && dynamicEnabled && state.memSmartPagingAlert);
+    const minSmart = formatMibCapacitySmart(minMib);
+    const maxSmart = formatMibCapacitySmart(maxMib);
+    const rangeText = `${minSmart.text} ~ ${maxSmart.text}`;
 
     return {
       dynamicEnabled,
-      rangeText: `${formatMibCapacity(minMib)} - ${formatMibCapacity(maxMib)}`,
+      minMib,
+      maxMib,
+      assignedMib,
+      demandMib,
+      rangeText,
+      rangeHtml: escapeHtmlText(rangeText),
       pressureText: vm.running ? `${t.memPct}%` : '---',
-      demandText: vm.running && demandMib > 0 ? formatMibCapacity(demandMib) : '---',
+      demandText: vm.running && demandMib > 0 ? formatMibCapacitySmart(demandMib).text : '---',
       smartPagingActive,
       smartPagingText: smartPagingActive
         ? serverAdapter.isLive
@@ -1974,7 +3126,7 @@ export function initUiDesignWorkbench() {
     const itemDefs = [
       {
         title: '动态内存',
-        value: meta.dynamicEnabled ? '开启' : '关闭',
+        valueHtml: escapeHtmlText(meta.dynamicEnabled ? '开启' : '关闭'),
         tooltip: '动态内存开关 (DynamicMemoryEnabled)'
       }
     ];
@@ -1982,24 +3134,24 @@ export function initUiDesignWorkbench() {
       itemDefs.push(
         {
           title: '内存范围',
-          value: meta.rangeText,
-          tooltip: '动态内存上下限 (Minimum ~ Maximum)'
+          valueHtml: meta.rangeHtml,
+          tooltip: `动态内存上下限 (${meta.rangeText})`
         },
         {
           title: '内存压力',
-          value: meta.pressureText,
+          valueHtml: escapeHtmlText(meta.pressureText),
           tooltip: '内存压力百分比 (PressurePercent / CurrentPressure)'
         },
         {
           title: '内存需求',
-          value: meta.demandText,
+          valueHtml: escapeHtmlText(meta.demandText),
           tooltip: '当前内存需求估算 (DemandMiB)'
         }
       );
       if (meta.smartPagingActive) {
         itemDefs.push({
           title: '智能分页',
-          value: meta.smartPagingText,
+          valueHtml: escapeHtmlText(meta.smartPagingText),
           tooltip: '正在使用磁盘智能分页文件 (SmartPagingMiB > 0)',
           caution: true
         });
@@ -2009,7 +3161,7 @@ export function initUiDesignWorkbench() {
       (item) => `
         <div class="dt-kv-item" title="${item.tooltip}">
           <span class="dt-kv-title">${item.title}</span>
-          <span class="dt-kv-state${item.caution ? ' is-caution' : ''}">${item.value}</span>
+          <span class="dt-kv-state${item.caution ? ' is-caution' : ''}">${item.valueHtml}</span>
         </div>
       `
     );
@@ -2101,6 +3253,141 @@ export function initUiDesignWorkbench() {
     `;
   }
 
+  const MANUAL_DIFF_DEMO_PRESET = {
+    title: 'win11_dev_diff.vhdx',
+    vhdFormat: 'VHDX 差异',
+    vhdType: 'Differencing',
+    diffDepth: 1,
+    parentPath: 'D:\\Hyper-V\\Base\\Win11_24H2_Base.vhdx',
+    basePath: 'D:\\Hyper-V\\Base\\Win11_24H2_Base.vhdx',
+    path: 'D:\\Hyper-V\\VMs\\win11_dev_diff.vhdx',
+    fileSizeText: '4.2 GB',
+    capacityText: '128 GB',
+    ratio: 4.2 / 128
+  };
+
+  function resolveDiskHierarchyInfo(disk, isDifferencing) {
+    const pathVal = String(disk?.path || '');
+    const fileFromPath = pathVal ? pathVal.split(/[\\/]/).pop() : '';
+    const rawTitle = String(disk?.title || fileFromPath || '磁盘');
+    const parentPath = isDifferencing ? String(disk?.parentPath || '') : '';
+    const basePath = isDifferencing ? String(disk?.basePath || '') : '';
+    const rawDepth = Number(disk?.diffDepth);
+    const diffDepth = isDifferencing
+      ? Number.isFinite(rawDepth) && rawDepth > 0
+        ? Math.round(rawDepth)
+        : 1
+      : 0;
+    const nameCandidate = fileFromPath || rawTitle;
+    const avhdMatch = nameCandidate.match(
+      /^(.+)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(avhdx|avhd)$/i
+    );
+    const isCheckpointAvhd = /\.(avhdx|avhd)$/i.test(nameCandidate);
+    const baseFromPath = basePath ? basePath.split(/[\\/]/).pop() : '';
+    const restoredAvhdName = avhdMatch
+      ? `${avhdMatch[1]}.${avhdMatch[2].toLowerCase() === 'avhd' ? 'vhd' : 'vhdx'}`
+      : '';
+    const title = isDifferencing && isCheckpointAvhd ? baseFromPath || restoredAvhdName || rawTitle : rawTitle;
+    return { title, rawTitle, parentPath, basePath, diffDepth, isCheckpointAvhd };
+  }
+
+  function resolveNonVirtualDiskViewModel(disk, idx, vm, slot) {
+    if (!disk) return null;
+    const readPts = Array.isArray(disk.readPts) && disk.readPts.length >= 2 ? disk.readPts.slice(-7) : null;
+    const writePts = Array.isArray(disk.writePts) && disk.writePts.length >= 2 ? disk.writePts.slice(-7) : null;
+    if (disk.driveType === 'DvdDrive') {
+      const isPhysCd = disk.diskType === 'Physical';
+      const hasMedia = isPhysCd || Boolean(disk.hasIsoMedia && disk.path);
+      const title = disk.title || (hasMedia ? 'ISO 镜像' : '空光驱');
+      const capText = hasMedia && disk.capacityText && disk.capacityText !== '---' ? disk.capacityText : hasMedia ? '已挂载' : '未挂载';
+      const readRate = vm.running && hasMedia ? (disk.readRate && disk.readRate !== '0 B/s' ? disk.readRate : '6.4 MB/s') : '0 B/s';
+      return {
+        isPhysical: isPhysCd,
+        isIso: true,
+        isDifferencing: false,
+        isCheckpointAvhd: false,
+        isStale: false,
+        icon: '&#xE958;',
+        slot,
+        diskNumber: disk.diskNumber,
+        serialNumber: disk.serialNumber || '',
+        sourceState: isPhysCd ? '物理光驱' : '虚拟光驱',
+        rightTitle: isPhysCd ? '序列号' : '',
+        rightState: isPhysCd ? (disk.serialNumber || '未取得') : '',
+        rightCopy: isPhysCd ? (disk.serialNumber || '') : '',
+        title,
+        rawTitle: title,
+        fileSizeText: disk.fileSizeText && disk.fileSizeText !== '---' ? disk.fileSizeText : capText,
+        capacityText: capText,
+        pctText: hasMedia ? '只读' : '空',
+        headerReading: capText,
+        railStat: vm.running && hasMedia ? `读 ${readRate} 写 0 B/s` : '',
+        railTip: disk.path ? `${title}\n${disk.path}` : title,
+        readRate,
+        writeRate: '0 B/s',
+        readIops: disk.readIops ?? 0,
+        writeIops: 0,
+        readPts: readPts || (hasMedia ? [8, 16, 12, 22, 18, 14] : [0, 0]),
+        writePts: [0, 0],
+        diskTypeState: '',
+        parentPath: '',
+        basePath: '',
+        diffDepth: 0,
+        pathTitle: '路径',
+        pathText: disk.path || '未挂载镜像',
+        pathCopy: disk.path || ''
+      };
+    }
+    if (disk.diskType === 'Physical' || disk.physicalInfo) {
+      const p = disk.physicalInfo || {};
+      const isStale = Boolean(disk.isPassthroughStale);
+      const diskNum = p.diskNumber ?? disk.diskNumber ?? idx;
+      const physPath = disk.path || `\\\\.\\PhysicalDrive${diskNum}`;
+      const capText = disk.capacityText || p.capacityText || '---';
+      const serialNum = p.serialNumber || disk.serialNumber || '未取得';
+      const readRate = vm.running ? (disk.readRate && disk.readRate !== '0 B/s' ? disk.readRate : p.readRate || '0 B/s') : '0 B/s';
+      const writeRate = vm.running ? (disk.writeRate && disk.writeRate !== '0 B/s' ? disk.writeRate : p.writeRate || '0 B/s') : '0 B/s';
+      const title = isStale ? `PhysicalDrive${diskNum}` : (p.model || disk.title || `PhysicalDrive${diskNum}`);
+      return {
+        isPhysical: true,
+        isIso: false,
+        isDifferencing: false,
+        isCheckpointAvhd: false,
+        isStale,
+        icon: '&#xEDA2;',
+        slot,
+        diskNumber: diskNum,
+        serialNumber: serialNum,
+        sourceState: isStale ? '物理磁盘（脱机）' : '物理磁盘',
+        rightTitle: '序列号',
+        rightState: serialNum,
+        rightCopy: serialNum === '未取得' ? '' : serialNum,
+        title,
+        rawTitle: title,
+        fileSizeText: capText,
+        capacityText: capText,
+        pctText: '100%',
+        headerReading: isStale ? '已脱机' : capText,
+        railStat: isStale ? '已脱机' : vm.running ? `读 ${readRate} 写 ${writeRate}` : '',
+        railTip: `${title}\n${physPath}`,
+        readRate,
+        writeRate,
+        readIops: disk.readIops ?? p.readIops ?? 0,
+        writeIops: disk.writeIops ?? p.writeIops ?? 0,
+        readPts: readPts || [14, 28, 22, 36, 26, 30],
+        writePts: writePts || [8, 14, 10, 18, 12, 16],
+        diskTypeState: isStale ? '物理直通（脱机）' : '物理直通',
+        parentPath: '',
+        basePath: '',
+        diffDepth: 0,
+        pathTitle: '路径',
+        pathText: physPath,
+        pathCopy: isStale ? '' : physPath
+      };
+    }
+    return null;
+  }
+
   function resolveDiskViewModel(disk, idx, vm) {
     if (!disk) {
       return {
@@ -2141,94 +3428,25 @@ export function initUiDesignWorkbench() {
     const mode = serverAdapter.isLive ? 'live' : idx === 0 ? state.diskPreviewMode : 'virtual';
 
     if (mode === 'live') {
+      const nonVirtLive = resolveNonVirtualDiskViewModel(disk, idx, vm, slot);
+      if (nonVirtLive) return nonVirtLive;
+
       const readRate = vm.running ? (disk.readRate || '0 B/s') : '0 B/s';
       const writeRate = vm.running ? (disk.writeRate || '0 B/s') : '0 B/s';
       const readPts = Array.isArray(disk.readPts) && disk.readPts.length >= 2 ? disk.readPts.slice(-7) : [0, 0];
       const writePts = Array.isArray(disk.writePts) && disk.writePts.length >= 2 ? disk.writePts.slice(-7) : [0, 0];
 
-      if (disk.driveType === 'DvdDrive') {
-        const isPhysCd = disk.diskType === 'Physical';
-        const hasMedia = isPhysCd || Boolean(disk.hasIsoMedia && disk.path);
-        const title = disk.title || (hasMedia ? 'ISO 镜像' : '空光驱');
-        const capText = hasMedia && disk.capacityText !== '---' ? disk.capacityText : hasMedia ? '已挂载' : '未挂载';
-        return {
-          isPhysical: isPhysCd,
-          isIso: true,
-          isDifferencing: false,
-          isStale: false,
-          icon: '&#xE958;',
-          slot,
-          diskNumber: disk.diskNumber,
-          serialNumber: disk.serialNumber || '',
-          sourceState: isPhysCd ? '物理光驱' : '虚拟光驱',
-          rightTitle: isPhysCd ? '序列号' : '',
-          rightState: isPhysCd ? (disk.serialNumber || '未取得') : '',
-          rightCopy: isPhysCd ? (disk.serialNumber || '') : '',
-          title,
-          fileSizeText: disk.fileSizeText !== '---' ? disk.fileSizeText : capText,
-          capacityText: capText,
-          pctText: hasMedia ? '只读' : '空',
-          headerReading: capText,
-          railStat: vm.running && hasMedia ? `读 ${readRate} 写 ${writeRate}` : '',
-          railTip: disk.path ? `${title}\n${disk.path}` : title,
-          readRate,
-          writeRate: '0 B/s',
-          readIops: disk.readIops ?? 0,
-          writeIops: 0,
-          readPts,
-          writePts: [0, 0],
-          diskTypeState: '',
-          parentPath: '',
-          pathTitle: '路径',
-          pathText: disk.path || '未挂载镜像',
-          pathCopy: disk.path || ''
-        };
-      }
-
-      if (disk.diskType === 'Physical' || disk.physicalInfo) {
-        const p = disk.physicalInfo || {};
-        const isStale = Boolean(disk.isPassthroughStale);
-        const diskNum = p.diskNumber ?? disk.diskNumber ?? idx;
-        const physPath = disk.path || `\\\\.\\PhysicalDrive${diskNum}`;
-        const capText = disk.capacityText || p.capacityText || '---';
-        const serialNum = p.serialNumber || disk.serialNumber || '未取得';
-        return {
-          isPhysical: true,
-          isIso: false,
-          isDifferencing: false,
-          isStale,
-          icon: '&#xEDA2;',
-          slot,
-          diskNumber: diskNum,
-          serialNumber: serialNum,
-          sourceState: isStale ? '物理磁盘（脱机）' : '物理磁盘',
-          rightTitle: '序列号',
-          rightState: serialNum,
-          rightCopy: serialNum === '未取得' ? '' : serialNum,
-          title: isStale ? `PhysicalDrive${diskNum}` : (p.model || disk.title || `PhysicalDrive${diskNum}`),
-          fileSizeText: capText,
-          capacityText: capText,
-          pctText: '100%',
-          headerReading: isStale ? '已脱机' : capText,
-          railStat: isStale ? '已脱机' : vm.running ? `读 ${readRate} 写 ${writeRate}` : '',
-          railTip: `${p.model || disk.title}\n${physPath}`,
-          readRate,
-          writeRate,
-          readIops: disk.readIops ?? p.readIops ?? 0,
-          writeIops: disk.writeIops ?? p.writeIops ?? 0,
-          readPts,
-          writePts,
-          diskTypeState: isStale ? '物理直通（脱机）' : '物理直通',
-          parentPath: '',
-          pathTitle: '路径',
-          pathText: physPath,
-          pathCopy: isStale ? '' : physPath
-        };
-      }
-
       const rawType = String(disk.vhdType || disk.vhdFormat || disk.subtitle || 'Dynamic');
       const isFixed = rawType === 'Fixed' || rawType.includes('固定');
-      const isDiff = rawType === 'Differencing' || Boolean(disk.parentPath) || rawType.includes('差异') || rawType.includes('差分');
+      const isCheckpointFile = /\.(avhdx|avhd)$/i.test(disk.path || disk.title || '');
+      const isDiff =
+        !isFixed &&
+        (rawType === 'Differencing' ||
+          Boolean(disk.parentPath) ||
+          isCheckpointFile ||
+          rawType.includes('差异') ||
+          rawType.includes('差分'));
+      const hier = resolveDiskHierarchyInfo(disk, isDiff);
       const diskTypeState = isFixed ? '固定大小' : isDiff ? '差异' : '动态扩展';
       const ext = (disk.path || '').toLowerCase().endsWith('.vhd') ? 'VHD' : 'VHDX';
       const fileSizeText = isFixed ? disk.capacityText : disk.fileSizeText;
@@ -2240,6 +3458,7 @@ export function initUiDesignWorkbench() {
         isPhysical: false,
         isIso: false,
         isDifferencing: isDiff,
+        isCheckpointAvhd: hier.isCheckpointAvhd,
         isStale: false,
         icon: '&#xEDA2;',
         slot,
@@ -2247,14 +3466,15 @@ export function initUiDesignWorkbench() {
         rightTitle: '类型',
         rightState: diskTypeState,
         rightCopy: '',
-        title: disk.title,
+        title: hier.title,
+        rawTitle: hier.rawTitle,
         fileSizeText,
         capacityText,
         ratio,
         pctText,
         headerReading: `${fileSizeText} / ${capacityText}`,
         railStat: vm.running ? `读 ${readRate} 写 ${writeRate}` : '',
-        railTip: `${disk.title}\n${disk.path}`,
+        railTip: `${hier.title}\n${disk.path || ''}`,
         readRate,
         writeRate,
         readIops: disk.readIops ?? 0,
@@ -2263,7 +3483,9 @@ export function initUiDesignWorkbench() {
         writePts,
         diskFormatState: ext,
         diskTypeState,
-        parentPath: disk.parentPath || '',
+        diffDepth: hier.diffDepth,
+        parentPath: hier.parentPath,
+        basePath: hier.basePath,
         pathTitle: '路径',
         pathText: disk.path || '---',
         pathCopy: disk.path || ''
@@ -2395,11 +3617,8 @@ export function initUiDesignWorkbench() {
     }
 
     if (mode === 'differencing') {
-      const diffName = 'win11_dev_diff.vhdx';
-      const diffPath = 'D:\\Hyper-V\\VMs\\win11_dev_diff.vhdx';
-      const parentPath = 'D:\\Hyper-V\\Base\\Win11_24H2_Base.vhdx';
-      const fileSizeText = '4.2 GB';
-      const capacityText = '128 GB';
+      const preset = MANUAL_DIFF_DEMO_PRESET;
+      const hier = resolveDiskHierarchyInfo(preset, true);
       const pctText = '3.3%';
       const readRate = '3.6 MB/s';
       const writeRate = '860 KB/s';
@@ -2407,6 +3626,7 @@ export function initUiDesignWorkbench() {
         isPhysical: false,
         isIso: false,
         isDifferencing: true,
+        isCheckpointAvhd: hier.isCheckpointAvhd,
         isStale: false,
         icon: '&#xEDA2;',
         slot,
@@ -2414,14 +3634,15 @@ export function initUiDesignWorkbench() {
         rightTitle: '类型',
         rightState: '差异',
         rightCopy: '',
-        title: diffName,
-        fileSizeText,
-        capacityText,
-        ratio: 4.2 / 128,
+        title: hier.title,
+        rawTitle: hier.rawTitle,
+        fileSizeText: preset.fileSizeText,
+        capacityText: preset.capacityText,
+        ratio: preset.ratio,
         pctText,
-        headerReading: `${fileSizeText} / ${capacityText}`,
+        headerReading: `${preset.fileSizeText} / ${preset.capacityText}`,
         railStat: vm.running ? `读 ${readRate} 写 ${writeRate}` : '',
-        railTip: `${diffName}\n${diffPath}`,
+        railTip: `${hier.title}\n${preset.path}`,
         readRate,
         writeRate,
         readIops: 186,
@@ -2430,31 +3651,47 @@ export function initUiDesignWorkbench() {
         writePts: [6, 12, 9, 15, 11, 10],
         diskFormatState: 'VHDX',
         diskTypeState: '差异',
-        parentPath,
+        diffDepth: hier.diffDepth,
+        parentPath: hier.parentPath,
+        basePath: hier.basePath,
         pathTitle: '路径',
-        pathText: diffPath,
-        pathCopy: diffPath
+        pathText: preset.path,
+        pathCopy: preset.path
       };
     }
 
     const forceFixed = mode === 'fixed';
-    const rawType = forceFixed ? '固定大小' : disk.vhdFormat || disk.subtitle || '动态扩展';
-    const isFixed = forceFixed || rawType.includes('固定');
-    const isDiff = rawType.includes('差异') || rawType.includes('差分');
+    const effDisk = disk;
+    if (!forceFixed) {
+      const nonVirtDemo = resolveNonVirtualDiskViewModel(effDisk, idx, vm, slot);
+      if (nonVirtDemo) return nonVirtDemo;
+    }
+    const rawType = forceFixed ? '固定大小' : effDisk.vhdType || effDisk.vhdFormat || effDisk.subtitle || '动态扩展';
+    const isFixed = forceFixed || rawType === 'Fixed' || rawType.includes('固定');
+    const isCheckpointFile = /\.(avhdx|avhd)$/i.test(effDisk.path || effDisk.title || '');
+    const isDiff =
+      !isFixed &&
+      (rawType === 'Differencing' ||
+        Boolean(effDisk.parentPath) ||
+        isCheckpointFile ||
+        rawType.includes('差异') ||
+        rawType.includes('差分'));
+    const hier = resolveDiskHierarchyInfo(effDisk, isDiff);
     const diskTypeState = isFixed ? '固定大小' : isDiff ? '差异' : '动态扩展';
-    const ext = (disk.path || '').toLowerCase().endsWith('.vhd') ? 'VHD' : 'VHDX';
-    const fileSizeText = isFixed ? disk.capacityText : disk.fileSizeText;
-    const capacityText = disk.capacityText;
-    const ratio = isFixed ? 1 : disk.ratio || 0;
+    const ext = (effDisk.path || '').toLowerCase().endsWith('.vhd') ? 'VHD' : 'VHDX';
+    const fileSizeText = isFixed ? effDisk.capacityText : effDisk.fileSizeText;
+    const capacityText = effDisk.capacityText;
+    const ratio = isFixed ? 1 : effDisk.ratio || 0;
     const pctNum = ratio * 100;
     const pctText = `${pctNum < 1 && pctNum > 0 ? pctNum.toFixed(1) : Math.round(pctNum)}%`;
-    const readRate = disk.readRate || '1.2 MB/s';
-    const writeRate = disk.writeRate || '420 KB/s';
+    const readRate = effDisk.readRate || '1.2 MB/s';
+    const writeRate = effDisk.writeRate || '420 KB/s';
 
     return {
       isPhysical: false,
       isIso: false,
       isDifferencing: isDiff,
+      isCheckpointAvhd: hier.isCheckpointAvhd,
       isStale: false,
       icon: '&#xEDA2;',
       slot,
@@ -2462,30 +3699,41 @@ export function initUiDesignWorkbench() {
       rightTitle: '类型',
       rightState: diskTypeState,
       rightCopy: '',
-      title: disk.title,
+      title: hier.title,
+      rawTitle: hier.rawTitle,
       fileSizeText,
       capacityText,
       ratio,
       pctText,
       headerReading: `${fileSizeText} / ${capacityText}`,
       railStat: vm.running ? `读 ${readRate} 写 ${writeRate}` : '',
-      railTip: `${disk.title}\n${disk.path}`,
+      railTip: `${hier.title}\n${effDisk.path}`,
       readRate,
       writeRate,
-      readIops: disk.readIops ?? 142,
-      writeIops: disk.writeIops ?? 38,
+      readIops: effDisk.readIops ?? 142,
+      writeIops: effDisk.writeIops ?? 38,
       readPts: [8, 18, 12, 24, 15, 14],
       writePts: [4, 9, 6, 12, 8, 7],
       diskFormatState: ext,
       diskTypeState,
-      parentPath: '',
+      diffDepth: hier.diffDepth,
+      parentPath: hier.parentPath,
+      basePath: hier.basePath,
       pathTitle: '路径',
-      pathText: disk.path,
-      pathCopy: disk.path
+      pathText: effDisk.path,
+      pathCopy: effDisk.path
     };
   }
 
-  function renderTitleFirstKvItemHtml({ title, stateText, caution = false, wide = false, copyVal = '', revealVal = '' }) {
+  function renderTitleFirstKvItemHtml({
+    title,
+    stateText,
+    titleTip = '',
+    caution = false,
+    wide = false,
+    copyVal = '',
+    revealVal = ''
+  }) {
     const itemCls = wide ? 'dt-kv-item is-wide' : 'dt-kv-item';
     const stateCls = `${caution ? 'dt-kv-state is-caution' : 'dt-kv-state'}${wide ? ' tc-mid-fit' : ''}`;
     const copyBtn = copyVal
@@ -2496,13 +3744,14 @@ export function initUiDesignWorkbench() {
       : '';
     const headActions =
       copyBtn || revealBtn ? `<span class="dt-kv-head-actions">${copyBtn}${revealBtn}</span>` : '';
+    const stateEl = `<span class="${stateCls}" title="${titleTip || stateText}">${stateText}</span>`;
     return `
       <div class="${itemCls}">
         <div class="dt-kv-head">
           <span class="dt-kv-title">${title}</span>
           ${headActions}
         </div>
-        <span class="${stateCls}" title="${stateText}">${stateText}</span>
+        ${stateEl}
       </div>
     `;
   }
@@ -2527,8 +3776,13 @@ export function initUiDesignWorkbench() {
   function buildDiskCanvasHtml(disk, idx, vm, chartHeight = 136) {
     const info = resolveDiskViewModel(disk, idx, vm);
     const active = vm.running && !info.isStale;
-    const diffTopRight = info.isDifferencing && state.diffParentMode === 'top-right';
-    const parentFileName = info.parentPath ? info.parentPath.split('\\').pop() : '';
+    const depthLabel = info.isDifferencing && info.diffDepth > 0 ? `第 ${info.diffDepth} 层` : '';
+    const rootBaseName = info.basePath ? String(info.basePath).split(/[\\/]/).pop() : '';
+    const depthTip = depthLabel
+      ? info.basePath && info.basePath !== info.parentPath
+        ? `当前位于第 ${info.diffDepth} 层差异盘，根基盘 ${rootBaseName}`
+        : `差异链深度第 ${info.diffDepth} 层`
+      : '';
 
     const kvItems = [
       renderTitleFirstKvItemHtml({
@@ -2538,25 +3792,20 @@ export function initUiDesignWorkbench() {
       })
     ];
 
-    if (diffTopRight) {
-      kvItems.push(
-        renderTitleFirstKvItemHtml({
-          title: '父盘（差异）',
-          stateText: parentFileName || info.parentPath,
-          copyVal: info.parentPath
-        })
-      );
-    } else if (info.rightTitle) {
+    if (info.rightTitle) {
+      const typeStateText =
+        info.isDifferencing && depthLabel ? `${info.rightState}（${depthLabel}）` : info.rightState;
       kvItems.push(
         renderTitleFirstKvItemHtml({
           title: info.rightTitle,
-          stateText: info.rightState,
+          stateText: typeStateText,
+          titleTip: depthTip ? `${typeStateText}，${depthTip}` : typeStateText,
           copyVal: info.rightCopy
         })
       );
     }
 
-    if (info.isDifferencing && info.parentPath && !diffTopRight) {
+    if (info.isDifferencing && !info.isStale && !info.isPhysical && !info.isIso && info.parentPath) {
       kvItems.push(
         renderTitleFirstKvItemHtml({
           title: '父盘路径',
@@ -2639,10 +3888,10 @@ export function initUiDesignWorkbench() {
           ipv4List: [],
           ipv6List: [],
           vlanText: '未启用',
-          sendRate: '0 bps',
-          recvRate: '0 bps',
-          sendPts: [0, 0],
-          recvPts: [0, 0],
+          sendRate: '---',
+          recvRate: '---',
+          sendPts: [],
+          recvPts: [],
           activeChart: false,
           railSub: '未连接',
           railStat: '',
@@ -2656,13 +3905,13 @@ export function initUiDesignWorkbench() {
       const macMod = net.isStaticMac ? '静态' : '动态';
       const rawIps = Array.isArray(net.ips) ? net.ips.filter(Boolean) : [];
       const ipv4s = isRunning ? rawIps.filter((x) => !x.includes(':')) : [];
-      if (isRunning && !ipv4s.length && net.ipv4 && net.ipv4 !== '---') ipv4s.push(net.ipv4);
+      if (isRunning && !ipv4s.length && net.ipv4 && net.ipv4 !== '---') ipv4s.push(...[].concat(net.ipv4).filter(Boolean));
       const ipv6s = isRunning ? rawIps.filter((x) => x.includes(':')) : [];
-      if (isRunning && !ipv6s.length && net.ipv6) ipv6s.push(net.ipv6);
-      const sRate = isRunning ? net.sendRate || net.txRate || '0 bps' : '0 bps';
-      const rRate = isRunning ? net.recvRate || net.rxRate || '0 bps' : '0 bps';
-      const sPts = Array.isArray(net.sendPts) && net.sendPts.length >= 2 ? net.sendPts.slice(-7) : [0, 0];
-      const rPts = Array.isArray(net.recvPts) && net.recvPts.length >= 2 ? net.recvPts.slice(-7) : [0, 0];
+      if (isRunning && !ipv6s.length && net.ipv6) ipv6s.push(...[].concat(net.ipv6).filter(Boolean));
+      const sRate = isRunning ? net.sendRate || net.txRate || '---' : '---';
+      const rRate = isRunning ? net.recvRate || net.rxRate || '---' : '---';
+      const sPts = Array.isArray(net.sendPts) ? net.sendPts.slice(-7) : [];
+      const rPts = Array.isArray(net.recvPts) ? net.recvPts.slice(-7) : [];
       const act = isRunning && isConn;
       const hMode = state.netHeaderMode || 'switch-ip';
       const hTitle = hMode === 'adapter-switch' ? net.title || '网络适配器' : isConn ? sName : '未连接';
@@ -2680,7 +3929,7 @@ export function initUiDesignWorkbench() {
         recvRate: rRate,
         sendPts: sPts,
         recvPts: rPts,
-        activeChart: act,
+        activeChart: act, scale: networkScale(net),
         railSub: isConn ? sName : '未连接',
         railStat: act ? `发 ${sRate} 收 ${rRate}` : '',
         headerTitle: hTitle,
@@ -2887,8 +4136,8 @@ export function initUiDesignWorkbench() {
 
     return `
       <div class="transfer-charts-grid">
-        ${createUsageChartHtml('发送', info.activeChart, info.sendRate, info.sendPts, false, effectiveHeight)}
-        ${createUsageChartHtml('接收', info.activeChart, info.recvRate, info.recvPts, false, effectiveHeight)}
+        ${createUsageChartHtml('发送', info.activeChart, info.sendRate, info.sendPts, false, effectiveHeight, info.scale)}
+        ${createUsageChartHtml('接收', info.activeChart, info.recvRate, info.recvPts, false, effectiveHeight, info.scale)}
       </div>
       <div class="dt-kv-grid is-title-first is-2col">${kvItems.join('')}</div>
     `;
@@ -2916,6 +4165,7 @@ export function initUiDesignWorkbench() {
     let reading = t.cpuPctText;
     let cfgTab = 'processor';
     let cfgDev = '';
+    let cfgSec = '0';
     let cfgLabel = '处理器';
     let bodyHtml = buildCpuCanvasHtml(vm, t, 84);
 
@@ -2932,6 +4182,7 @@ export function initUiDesignWorkbench() {
       sub = '';
       reading = `${t.usedMemText} / ${t.totalMemText} GB`;
       cfgTab = 'memory';
+      cfgSec = '0';
       cfgLabel = '内存';
       bodyHtml = buildMemCanvasHtml(vm, t, chartH);
     } else if (sel.kind === 'gpu') {
@@ -2946,6 +4197,7 @@ export function initUiDesignWorkbench() {
       reading = vm.running && g ? `${live.pct}%` : g ? '0%' : '';
       cfgTab = 'devices';
       cfgDev = 'gpu';
+      cfgSec = '';
       cfgLabel = '显卡';
       bodyHtml = buildGpuCanvasHtml(g, vm, 82, gIdx);
     } else if (sel.kind === 'disk') {
@@ -2960,6 +4212,7 @@ export function initUiDesignWorkbench() {
       reading = dInfo.headerReading;
       cfgTab = 'devices';
       cfgDev = 'storage';
+      cfgSec = '';
       cfgLabel = '存储';
       bodyHtml = buildDiskCanvasHtml(d, diskIdx, vm, chartH);
       const cap = getDiskCapacityMeta(dInfo);
@@ -2983,6 +4236,7 @@ export function initUiDesignWorkbench() {
       reading = netInfo.headerReading;
       cfgTab = 'devices';
       cfgDev = 'network';
+      cfgSec = '';
       cfgLabel = '网卡';
       bodyHtml = buildNetCanvasHtml(n, vm, chartH);
     }
@@ -3010,7 +4264,7 @@ export function initUiDesignWorkbench() {
           </div>
           <div class="tc-canvas-head-right">
             <div class="tc-canvas-reading">${reading}</div>
-            <button class="tc-cfg-icon-btn" data-jump-tab="${cfgTab}" data-jump-dev="${cfgDev}" title="配置${cfgLabel}" aria-label="配置${cfgLabel}">
+            <button class="tc-cfg-icon-btn" data-jump-tab="${cfgTab}" data-jump-dev="${cfgDev}" data-jump-sec="${cfgSec}" title="配置${cfgLabel}" aria-label="配置${cfgLabel}">
               <span class="fi">&#xE713;</span>
             </button>
           </div>
@@ -3077,7 +4331,7 @@ export function initUiDesignWorkbench() {
         title: vm.adapters.length > 1 ? `网卡 ${idx}` : '网卡',
         sub: nInfo.railSub,
         stat: nInfo.railStat,
-        pts: nInfo.recvPts,
+        pts: nInfo.recvPts, scale: nInfo.scale,
         color: '#D946EF',
         fill: 'rgba(217, 70, 239, 0.22)',
         tip: `${n.title} — ${nInfo.railSub}`
@@ -3103,7 +4357,7 @@ export function initUiDesignWorkbench() {
       .map(
         (r) => `
         <button class="tmw-item ${accentMode ? 'accent-mode' : ''} ${isSel(r.kind, r.idx) ? 'selected' : ''}" data-tc-select="${r.kind}:${r.idx}" title="${r.tip}">
-          <div class="tmw-thumb">${renderSparkThumbSvg(r.pts, vm.running && (r.kind !== 'net' || resolveNetViewModel(vm.adapters[r.idx] || null, vm).isConnected), strokeOf(r.color), fillOf(r.fill))}</div>
+          <div class="tmw-thumb">${r.scale ? networkTraceSvg(r.pts, r.scale, strokeOf(r.color)) : renderSparkThumbSvg(r.pts, vm.running && (r.kind !== 'net' || resolveNetViewModel(vm.adapters[r.idx] || null, vm).isConnected), strokeOf(r.color), fillOf(r.fill))}</div>
           <div class="tmw-info">
             <div class="tmw-title-row">
               <span class="tmw-title">${r.title}</span>
@@ -3116,7 +4370,9 @@ export function initUiDesignWorkbench() {
       )
       .join('');
 
+    const screenCardHtml = state.vmScreenPreviewMode === 'overview' ? buildVmOverviewScreenCardHtml(vm) : '';
     altHost.innerHTML = `
+      ${screenCardHtml}
       <div class="tc-shell tm-wide">
         <div class="tc-left-rail">${railHtml}</div>
         ${renderTcDetailCardHtml(state.tcSelected, vm, gpuAssigns, t)}
@@ -3149,8 +4405,29 @@ export function initUiDesignWorkbench() {
     });
   }
 
+  function bindVmScreenActionButtons(scope) {
+    if (!scope) return;
+    scope.querySelectorAll('[data-vm-screen-action]').forEach((btn) => {
+      if (btn.dataset.screenActionBound) return;
+      btn.dataset.screenActionBound = '1';
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-vm-screen-action');
+        if (action === 'refresh') {
+          state.vmScreenRefreshSeq += 1;
+          renderDashboardSummary();
+          renderOverview();
+        } else if (action === 'connect') {
+          document.getElementById('vmConnectBtn')?.click();
+        } else if (action === 'demo-start') {
+          void applyHostCandidatePayload({ vmScreenDemoPower: 'start' });
+        }
+      });
+    });
+  }
+
   function bindDesktopAltEvents(altHost) {
     bindInlinePathActions(altHost);
+    bindVmScreenActionButtons(altHost);
     altHost.querySelectorAll('[data-tc-select]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [kind, idxStr] = (btn.getAttribute('data-tc-select') || 'cpu:0').split(':');
@@ -3166,9 +4443,14 @@ export function initUiDesignWorkbench() {
       btn.addEventListener('click', () => {
         const tab = btn.getAttribute('data-jump-tab');
         const dev = btn.getAttribute('data-jump-dev');
+        const sec = btn.getAttribute('data-jump-sec');
         if (!tab) return;
         state.activeTabKey = tab;
-        if (tab === 'devices' && dev) {
+        if (tab === 'processor' && sec !== null && sec !== '') {
+          state.processorSectionIdx = Number(sec) || 0;
+        } else if (tab === 'memory' && sec !== null && sec !== '') {
+          state.memorySectionIdx = Number(sec) || 0;
+        } else if (tab === 'devices' && dev) {
           state.deviceSubKey = dev;
         }
         renderPageTabs();
@@ -3181,12 +4463,21 @@ export function initUiDesignWorkbench() {
     const { vm, gpuAssigns } = getEffectiveOverviewTarget();
     const origEl = document.getElementById('vmOverviewOriginal');
     const altHost = document.getElementById('vmOverviewAltHost');
+    const origScreenHost = document.getElementById('vmOverviewScreenOriginalHost');
+
+    if (origScreenHost) {
+      const showOrigScreen = state.overviewLayout === 'original' && state.vmScreenPreviewMode === 'overview';
+      origScreenHost.hidden = !showOrigScreen;
+      origScreenHost.innerHTML = showOrigScreen ? buildVmOverviewScreenCardHtml(vm) : '';
+      if (showOrigScreen) bindVmScreenActionButtons(origScreenHost);
+    }
 
     if (origEl && altHost) {
       const isOrig = state.overviewLayout === 'original';
       origEl.hidden = !isOrig;
       altHost.hidden = isOrig;
       altHost.classList.toggle('mode-fill', !isOrig);
+      altHost.classList.toggle('has-overview-screen', !isOrig && state.vmScreenPreviewMode === 'overview');
       if (!isOrig) {
         renderOverviewTmRail(altHost, vm, gpuAssigns, state.useThemeAccentForHeader);
         bindDesktopAltEvents(altHost);
@@ -3431,8 +4722,8 @@ export function initUiDesignWorkbench() {
             </div>
           </div>
           <div class="transfer-charts-grid">
-            ${createUsageChartHtml('发送', netInfo.activeChart, netInfo.sendRate, netInfo.sendPts, false, 132)}
-            ${createUsageChartHtml('接收', netInfo.activeChart, netInfo.recvRate, netInfo.recvPts, false, 132)}
+            ${createUsageChartHtml('发送', netInfo.activeChart, netInfo.sendRate, netInfo.sendPts, false, 132, netInfo.scale)}
+            ${createUsageChartHtml('接收', netInfo.activeChart, netInfo.recvRate, netInfo.recvPts, false, 132, netInfo.scale)}
           </div>
         `;
       }
@@ -3614,6 +4905,25 @@ export function initUiDesignWorkbench() {
     `;
   }
 
+  function openSettingInfoFlyout(btn, desc) {
+    const flyout = document.getElementById('settingInfoFlyout');
+    if (!flyout || !btn) return;
+    const winRect = winEl.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    flyout.textContent = desc || '';
+    flyout.hidden = false;
+    const flyW = Math.min(340, Math.max(200, flyout.offsetWidth || 300));
+    const flyH = flyout.offsetHeight || 72;
+    const left = Math.max(12, Math.min(winRect.width - flyW - 12, btnRect.left - winRect.left - 8));
+    const spaceBelow = winRect.bottom - btnRect.bottom;
+    const spaceAbove = btnRect.top - winRect.top;
+    const top = spaceBelow < flyH + 14 && spaceAbove > spaceBelow
+      ? Math.max(12, btnRect.top - winRect.top - flyH - 6)
+      : btnRect.bottom - winRect.top + 6;
+    flyout.style.left = `${Math.round(left)}px`;
+    flyout.style.top = `${Math.round(top)}px`;
+  }
+
   // 5. Render Settings Area (处理器 / 内存 / 设备[显卡、存储、网卡、PCIe] / 快照 / 高级[引导、安全、控制台、电源])
   function renderSubnavItems(subnav, items, activeId, onSelect) {
     subnav.innerHTML = items
@@ -3728,17 +5038,7 @@ export function initUiDesignWorkbench() {
       btn.dataset.infoBound = 'true';
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const flyout = document.getElementById('settingInfoFlyout');
-        if (!flyout) return;
-        const desc = btn.getAttribute('data-info-desc') || '';
-        const winRect = winEl.getBoundingClientRect();
-        const btnRect = btn.getBoundingClientRect();
-        flyout.textContent = desc;
-        flyout.hidden = false;
-        const left = Math.max(12, Math.min(winRect.width - 352, btnRect.left - winRect.left - 8));
-        const top = btnRect.bottom - winRect.top + 6;
-        flyout.style.left = `${left}px`;
-        flyout.style.top = `${top}px`;
+        openSettingInfoFlyout(btn, btn.getAttribute('data-info-desc') || '');
       });
     });
   }
@@ -3850,7 +5150,7 @@ export function initUiDesignWorkbench() {
                   .then(() => showNotice('处理器配置已保存至宿主机'))
                   .catch((err) => showNotice(err?.message || '保存处理器配置失败', 'error'));
               }
-              vm.configText = String(vm.configText || '').replace(/^\d+\s*核/, `${saved.Count} 核`);
+              vm.configText = formatVmSummaryConfigText(vm);
               renderVmList();
               renderDashboardSummary();
             },
@@ -4452,8 +5752,8 @@ export function initUiDesignWorkbench() {
       });
       if (!state.topologyUiMode) state.topologyUiMode = 'intent';
 
-      const countField = getProcessorField('Count');
-      const vcpu = Math.max(1, parseInt(countField?.value || '12', 10) || 12);
+      const topoVm = getVm();
+      const vcpu = Math.max(1, getEffectiveVmCores(topoVm));
 
       // Pure Planner: Convert between High-level Intent & Low-level WMI fields
       const readIntentFromFields = () => {
@@ -5921,6 +7221,16 @@ export function initUiDesignWorkbench() {
       sec.fields.forEach((f) => {
         f.savedValue = f.value;
       });
+      if (sec === PROCESSOR_SECTIONS[2] && curVm?.id) {
+        const nextIsa = {
+          nested: Boolean(getProcessorField('ExposeVirtualizationExtensions')?.value),
+          legacyOs: Boolean(getProcessorField('CompatibilityForOlderOperatingSystemsEnabled')?.value),
+          migrationEnabled: Boolean(getProcessorField('CompatibilityForMigrationEnabled')?.value),
+          migrationMode: String(getProcessorField('CompatibilityForMigrationMode')?.value || 'MinimumFeatureSet'),
+          cpuBrand: String(getProcessorField('CpuBrandString')?.value || '')
+        };
+        state.isaByVm[curVm.id] = { saved: { ...nextIsa }, draft: { ...nextIsa } };
+      }
       syncSecActionBtns();
       showNotice('已应用');
     });
@@ -6362,6 +7672,13 @@ export function initUiDesignWorkbench() {
           .saveMemorySettings(curVm.id, vals, changedKeys)
           .then(() => {
             sec.fields.forEach((f) => { f.savedValue = f.value; });
+            saveMemorySectionFieldsToVm(curVm);
+            if (typeof vals.Startup === 'number' && vals.Startup > 0) {
+              curVm.memoryGb = Math.max(0.1, Math.round((vals.Startup / 1024) * 10) / 10);
+              curVm.configText = formatVmSummaryConfigText(curVm);
+              renderVmList();
+              renderDashboardSummary();
+            }
             host.querySelectorAll('.energy-card.is-dirty').forEach((el) => el.classList.remove('is-dirty'));
             syncSecActionBtns();
             showNotice('内存配置已保存至宿主机');
@@ -6372,6 +7689,17 @@ export function initUiDesignWorkbench() {
       sec.fields.forEach((f) => {
         f.savedValue = f.value;
       });
+      saveMemorySectionFieldsToVm(curVm);
+      if (curVm && !curVm._empty && sec === MEMORY_SECTIONS[0]) {
+        const startupMib = Number(getMemoryField('Startup')?.savedValue || 0);
+        if (startupMib > 0) {
+          curVm.memoryGb = Math.max(0.1, Math.round((startupMib / 1024) * 10) / 10);
+          curVm.usedMemoryGb = Math.min(curVm.usedMemoryGb || 0, curVm.memoryGb);
+          curVm.configText = formatVmSummaryConfigText(curVm);
+          renderVmList();
+          renderDashboardSummary();
+        }
+      }
       host.querySelectorAll('.energy-card.is-dirty').forEach((el) => el.classList.remove('is-dirty'));
       syncSecActionBtns();
       showNotice('已应用');
@@ -6404,7 +7732,6 @@ export function initUiDesignWorkbench() {
           curVm.gen = curVm.generation;
           renderVmList();
           renderDashboardSummary();
-          syncStandaloneHostRailPanel();
           notifyParentHostState();
         }
       });
@@ -6475,7 +7802,6 @@ export function initUiDesignWorkbench() {
         bindHostControls: bindSettingsHostControls,
         setPageTabsTrailingAction,
         notifyParentNicState: () => {
-          syncStandaloneHostRailPanel();
           notifyParentHostState();
         }
       });
@@ -7270,50 +8596,6 @@ export function initUiDesignWorkbench() {
     });
   }
 
-  function syncDesignCandidatesPanel() {
-    const panel = document.getElementById('designCandidatesPanel');
-    const dyn = document.getElementById('dcpDynamicSections');
-    const titleEl = document.getElementById('dcpTitle');
-    if (!panel || !dyn) return;
-    const isEmbedded = window.self !== window.top;
-    if (isEmbedded) {
-      panel.hidden = true;
-      return;
-    }
-    const isCheckpointTab = state.navTarget === 'vm' && state.activeTabKey === 'checkpoints';
-    panel.hidden = !isCheckpointTab;
-    if (panel.hidden) {
-      dyn.innerHTML = '';
-      return;
-    }
-
-    panel.querySelectorAll(':scope > .dcp-subheader, :scope > .dcp-list').forEach((el) => {
-      const scope = el.getAttribute('data-dcp-scope');
-      el.hidden = Boolean(scope && scope !== 'checkpoints');
-    });
-    if (titleEl) titleEl.textContent = '快照视觉方案';
-    dyn.innerHTML = `
-      <div class="dcp-footer">
-        <button class="dcp-action-btn" type="button" id="dcpCpResetDemo">重置演示快照</button>
-      </div>
-    `;
-    const resetBtn = document.getElementById('dcpCpResetDemo');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        state.checkpointNodes = structuredClone(CHECKPOINT_NODES);
-        state.checkpointSelectedId = 'node-current';
-        state.checkpointConfirmAction = null;
-        state.checkpointRenaming = false;
-        state.checkpointSearch = '';
-        state.checkpointFilter = 'all';
-        state.checkpointZoom = 1;
-        const host = document.getElementById('vmSettingsHost');
-        if (host && state.activeTabKey === 'checkpoints') renderCheckpointsTab(host);
-      });
-    }
-    syncStandaloneHostRailPanel();
-  }
-
   function renderCheckpointsTab(host, renderToken = settingsRenderToken) {
     runLazyHostRender(
       host,
@@ -7331,7 +8613,7 @@ export function initUiDesignWorkbench() {
       state.checkpointFullscreen = false;
       winEl.classList.remove('is-cp-fullscreen');
     }
-    syncDesignCandidatesPanel();
+    notifyParentHostState();
     setPageTabsTrailingAction('', null);
     const overviewScroll = document.getElementById('vmOverviewScroll');
     const settingsArea = document.getElementById('vmSettingsArea');
@@ -7433,7 +8715,6 @@ export function initUiDesignWorkbench() {
     if (actionName === 'Start') vm.running = true;
     else if (actionName === 'Stop' || actionName === 'TurnOff' || actionName === 'Save' || actionName === 'Suspend') vm.running = false;
     else vm.running = true;
-    syncStandaloneHostRailPanel();
     notifyParentHostState();
     renderVmList();
     renderDashboardSummary();
@@ -7481,108 +8762,2027 @@ export function initUiDesignWorkbench() {
     });
   });
 
+  let vmAddCreateStepTimer = null;
+  let vmAddCreateTickTimer = null;
+
+  function clearVmAddCreationTimers() {
+    if (vmAddCreateStepTimer !== null) {
+      clearTimeout(vmAddCreateStepTimer);
+      vmAddCreateStepTimer = null;
+    }
+    if (vmAddCreateTickTimer !== null) {
+      clearInterval(vmAddCreateTickTimer);
+      vmAddCreateTickTimer = null;
+    }
+  }
+
+  function cancelVmAddCreation(resetStepTo) {
+    clearVmAddCreationTimers();
+    state.vmAddCreate.runToken += 1;
+    state.vmAddCreate.status = 'idle';
+    state.vmAddCreate.loopPreview = false;
+    if (typeof cancelVmAddInstall === 'function' && (typeof resetStepTo !== 'number' || resetStepTo < 4)) {
+      cancelVmAddInstall();
+    }
+    if (typeof resetStepTo === 'number') {
+      state.vmAddStep = resetStepTo;
+      if (resetStepTo < 3) {
+        state.vmAddCompareAll = false;
+        state.vmAddCompareFlowIcons = false;
+      }
+    }
+  }
+
+  let vmAddInstallTimers = [];
+  let vmAddInstallTick = null;
+
+  function canUnattendInstall(d) {
+    if (!d || d.sourceKind !== 'iso') return false;
+    if ((d.osType || '') !== 'Windows') return false;
+    const hint = `${d.sourceFile || ''} ${d.name || ''}`;
+    if (/winpe|\bxp\b|2003|2000|\b98\b/i.test(hint)) return false;
+    return true;
+  }
+
+  function getIsoUnattendOptions(d, multiLangDemo = false) {
+    const hint = `${d?.sourceFile || ''} ${d?.name || ''}`.toLowerCase();
+    const isServer = d?.osKey === 'ws' || /server|\bws20\d\d\b/i.test(hint);
+    const isWin10 = !isServer && (d?.osKey === 'win10' || /win(dows)?[\s._-]*10|\b(10586|14\d\d\d|16299|17134|17763|18362|18363|1904\d)\b/i.test(hint));
+    const editions = isServer
+      ? [
+          { value: 'Windows Server 2025 Standard (桌面体验)', label: 'Windows Server 2025 Standard (桌面体验)' },
+          { value: 'Windows Server 2025 Datacenter (桌面体验)', label: 'Windows Server 2025 Datacenter (桌面体验)' },
+          { value: 'Windows Server 2025 Standard', label: 'Windows Server 2025 Standard (核心模式)' }
+        ]
+      : isWin10
+        ? [
+            { value: 'Windows 10 专业版', label: 'Windows 10 专业版' },
+            { value: 'Windows 10 家庭版', label: 'Windows 10 家庭版' },
+            { value: 'Windows 10 教育版', label: 'Windows 10 教育版' },
+            { value: 'Windows 10 企业版', label: 'Windows 10 企业版' }
+          ]
+        : [
+            { value: 'Windows 11 专业版', label: 'Windows 11 专业版' },
+            { value: 'Windows 11 家庭版', label: 'Windows 11 家庭版' },
+            { value: 'Windows 11 教育版', label: 'Windows 11 教育版' },
+            { value: 'Windows 11 企业版', label: 'Windows 11 企业版' }
+          ];
+    const defaultLang = /en[-_]?us|english/i.test(hint)
+      ? { value: 'en-US', label: '英语 (美国)' }
+      : { value: 'zh-CN', label: '简体中文 (中国)' };
+    const multiLanguages = [
+      defaultLang,
+      defaultLang.value === 'zh-CN' ? { value: 'en-US', label: '英语 (美国)' } : { value: 'zh-CN', label: '简体中文 (中国)' },
+      { value: 'ja-JP', label: '日语 (日本)' }
+    ];
+    return {
+      editions,
+      languages: multiLangDemo ? multiLanguages : [defaultLang],
+      isSingleLanguage: !multiLangDemo
+    };
+  }
+
+  function validateVmAddUnattend(ins, computerName) {
+    const user = String(ins?.username || '').trim();
+    if (!user) return '请输入本地管理员用户名';
+    if (/[\\/"[\]:|<>+=;,?*]/.test(user) || /\.$/.test(user)) {
+      return '用户名包含 Windows 不支持的特殊字符，请修改后继续';
+    }
+    const vmCompName = String(computerName || '').trim();
+    if (vmCompName && user.toLowerCase() === vmCompName.toLowerCase()) {
+      return '用户名不能与虚拟机名称相同，请更换用户名以免首次引导失败';
+    }
+    if (user.length > 20) return 'Windows 本地用户名最多支持 20 个字符';
+    return '';
+  }
+
+  function ensureVmAddInstallDefaults() {
+    const d = state.vmAddDraft;
+    const ins = state.vmAddInstall;
+    const srcKey = `${d.sourceKind || ''}|${d.sourceFile || ''}|${d.osKey || ''}|${ins.multiLangDemo ? 'multi' : 'single'}`;
+    const opts = getIsoUnattendOptions(d, ins.multiLangDemo);
+    const sourceChanged = ins.sourceKey !== srcKey;
+    if (sourceChanged) {
+      ins.sourceKey = srcKey;
+    }
+    if (!opts.editions.some((e) => e.value === ins.edition)) {
+      ins.edition = opts.editions[0].value;
+    }
+    if (opts.isSingleLanguage || !opts.languages.some((l) => l.value === ins.language)) {
+      ins.language = opts.languages[0].value;
+    }
+    const targetName = String(state.vmAddCreate.actualName || d.name || 'NewVM').trim();
+    if (!String(ins.username || '').trim() || (sourceChanged && ins.username === 'Admin' && targetName.toLowerCase() === 'admin')) {
+      ins.username = targetName.toLowerCase() === 'admin' ? 'LocalUser' : 'Admin';
+    }
+    return opts;
+  }
+
+  function clearVmAddInstallTimers() {
+    vmAddInstallTimers.forEach((id) => clearTimeout(id));
+    vmAddInstallTimers = [];
+    if (vmAddInstallTick) {
+      clearInterval(vmAddInstallTick);
+      vmAddInstallTick = null;
+    }
+  }
+
+  function cancelVmAddInstall() {
+    clearVmAddInstallTimers();
+    state.vmAddInstall.runToken += 1;
+    state.vmAddInstall.phase = 'config';
+    state.vmAddInstall.loopPreview = false;
+    state.vmAddInstall.progress = 0;
+    state.vmAddInstall.stageText = '';
+    state.vmAddInstall.errorMessage = '';
+  }
+
+  function syncVmAddStep4LiveDom() {
+    const root = document.getElementById('vmAddRoot');
+    if (!root || !state.vmAddOpen || state.vmAddStep !== 4) return;
+    const ins = state.vmAddInstall;
+    const ratio = ins.phase === 'done'
+      ? 1
+      : Math.max(0.03, Math.min(0.97, (ins.progress || 3) / 100));
+    const targetName = state.vmAddCreate.actualName || state.vmAddDraft.name || 'NewVM';
+    const subEl = root.querySelector('[data-install-sub]');
+    if (subEl) subEl.textContent = ins.phase === 'done'
+      ? `已完成 ${targetName} 系统安装`
+      : ins.phase === 'error'
+        ? '请点击连接检查屏幕画面或返回修改设置'
+        : (ins.stageText || '正在准备安装…');
+    const alpha = ins.phase === 'done' ? '1' : (0.52 + ratio * 0.48).toFixed(3);
+    root.querySelectorAll('[data-install-alpha]').forEach((el) => {
+      el.style.setProperty('--create-alpha', alpha);
+    });
+    root.querySelectorAll('[data-install-energy]').forEach((el) => {
+      el.style.setProperty('--energy-ratio', ratio.toFixed(4));
+      el.classList.toggle('is-dragging', ins.phase === 'installing');
+    });
+  }
+
+  function startVmAddInstallRun(opts = {}) {
+    clearVmAddInstallTimers();
+    const runToken = ++state.vmAddInstall.runToken;
+    const ins = state.vmAddInstall;
+    const optsData = ensureVmAddInstallDefaults();
+    const editionLabel = ins.edition || optsData.editions[0].value;
+    if (state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
+      const committedId = commitCreatedDemoVm(state.vmAddCreate.pendingSnap);
+      state.vmAddCreate.createdVmId = committedId;
+      state.vmAddCreate.pendingSnap = null;
+      state.selectedVmId = committedId;
+    }
+    const targetId = state.vmAddCreate.createdVmId || state.selectedVmId;
+    const vm = activeVms.find((item) => item.id === targetId) || null;
+    const targetName = state.vmAddCreate.actualName || vm?.name || state.vmAddDraft.name || 'NewVM';
+    const loopMode = typeof opts.loop === 'boolean' ? opts.loop : Boolean(ins.loopPreview);
+    const instantMode = Boolean(opts.instant);
+    const simError = Boolean(opts.error);
+
+    ins.loopPreview = loopMode;
+    ins.errorMessage = '';
+    state.vmAddStep = 4;
+
+    if (vm) {
+      vm.running = true;
+      vm.stateText = '正在运行';
+      const storageList = Array.isArray(vm.storageItems) ? vm.storageItems : (vm.storageItems = []);
+      const hasUnattend = storageList.some((item) => String(item.path || '').toLowerCase().includes('unattend.iso'));
+      if (!hasUnattend) {
+        const ctrlType = Number(vm.generation) === 1 ? 'IDE' : 'SCSI';
+        storageList.push({
+          id: `st-${vm.id}-unattend`,
+          driveType: 'DvdDrive',
+          diskType: 'Virtual',
+          displayName: 'unattend.iso',
+          sizeText: '1.2 MB',
+          controllerType: ctrlType,
+          controllerNumber: Number(vm.generation) === 1 ? 1 : 0,
+          controllerLocation: Number(vm.generation) === 1 ? 1 : storageList.length,
+          path: `${state.vmAddCreate.homeDir || `C:\\Hyper-V\\${targetName}`}\\unattend.iso`,
+          hasIsoMedia: true,
+          isPassthroughStale: false,
+          expanded: false
+        });
+      }
+      renderVmList();
+      renderDashboardSummary();
+    }
+
+    if (instantMode) {
+      ins.phase = 'done';
+      ins.progress = 100;
+      ins.stageText = '系统已准备就绪';
+      renderVmAddView();
+      return;
+    }
+
+    const stages = [
+      { target: 16, duration: 550, text: '正在生成无人值守应答映像…' },
+      { target: 32, duration: 600, text: '正在挂载辅助光驱并启动虚拟机…' },
+      { target: 46, duration: 550, text: '正在触发光驱首启按键…' },
+      { target: 84, duration: 1150, text: `正在安装 ${editionLabel}…` },
+      { target: 100, duration: 650, text: '正在应用系统配置并完成首次登录…' }
+    ];
+
+    ins.phase = 'installing';
+    ins.progress = 3;
+    ins.stageText = stages[0].text;
+    renderVmAddView();
+
+    let stageIdx = 0;
+    let stageStartPct = 3;
+    let stageStartAt = performance.now();
+
+    const advanceStage = () => {
+      if (state.vmAddInstall.runToken !== runToken) return;
+      const st = stages[stageIdx];
+      ins.stageText = st.text;
+      stageStartPct = ins.progress;
+      stageStartAt = performance.now();
+
+      const timer = setTimeout(() => {
+        if (state.vmAddInstall.runToken !== runToken) return;
+        if (simError && stageIdx === 2) {
+          clearVmAddInstallTimers();
+          ins.phase = 'error';
+          ins.errorMessage = '未检测到安装程序自动应答，请打开控制台检查虚拟机屏幕';
+          renderVmAddView();
+          return;
+        }
+        ins.progress = st.target;
+        stageIdx += 1;
+        if (stageIdx < stages.length) {
+          advanceStage();
+          syncVmAddStep4LiveDom();
+          return;
+        }
+        clearVmAddInstallTimers();
+        if (loopMode) {
+          ins.progress = 100;
+          syncVmAddStep4LiveDom();
+          const restartTimer = setTimeout(() => {
+            if (state.vmAddInstall.runToken !== runToken || !state.vmAddOpen || state.vmAddStep !== 4) return;
+            startVmAddInstallRun({ loop: true });
+          }, 900);
+          vmAddInstallTimers.push(restartTimer);
+          return;
+        }
+        ins.phase = 'done';
+        ins.progress = 100;
+        ins.stageText = '系统已准备就绪';
+        if (state.vmAddOpen && state.vmAddStep === 4) {
+          renderVmAddView();
+        }
+      }, st.duration);
+      vmAddInstallTimers.push(timer);
+    };
+
+    vmAddInstallTick = setInterval(() => {
+      if (state.vmAddInstall.runToken !== runToken || state.vmAddInstall.phase !== 'installing') return;
+      const st = stages[Math.min(stageIdx, stages.length - 1)];
+      if (!st) return;
+      const frac = Math.min(1, (performance.now() - stageStartAt) / Math.max(120, st.duration));
+      ins.progress = Math.max(ins.progress, stageStartPct + (st.target - stageStartPct) * frac);
+      syncVmAddStep4LiveDom();
+    }, 55);
+
+    advanceStage();
+  }
+
+  function buildVmAddCreationStages(d, actualName, homeDir, diskPath, switchLabel) {
+    const vmGen = Number(d.generation) === 1 ? 1 : 2;
+    const isOpenHcl = vmGen === 2 && d.isolation === 'OpenHCL';
+    const diskTypeLabel = d.diskType === 'Fixed' ? '固定' : '动态';
+    const switchShort = d.switchName || '未连接';
+
+    let storageDesc = '无磁盘';
+    let storageRunning = '配置空存储槽位…';
+    let storageDuration = 400;
+
+    if (d.sourceKind === 'disk' && d.existingDiskPath) {
+      if (d.createDiffDisk) {
+        storageDesc = '差异磁盘';
+        storageRunning = '正在创建差异磁盘…';
+        storageDuration = 950;
+      } else {
+        storageDesc = '原地挂载';
+        storageRunning = '正在挂载现有磁盘…';
+        storageDuration = 700;
+      }
+    } else if (d.sourceKind === 'empty' && d.diskMode === 'empty') {
+      storageDesc = '暂不添加磁盘';
+      storageRunning = '正在完成存储配置…';
+      storageDuration = 360;
+    } else if (d.sourceKind === 'iso') {
+      storageDesc = `${d.diskSizeGb || 64} GB ${diskTypeLabel} / ISO`;
+      storageRunning = d.diskType === 'Fixed' ? `正在预分配 ${d.diskSizeGb || 64} GB 固定磁盘…` : '正在创建磁盘并挂载 ISO…';
+      storageDuration = d.diskType === 'Fixed' ? 2150 : 1200;
+    } else {
+      storageDesc = `${d.diskSizeGb || 64} GB ${diskTypeLabel}`;
+      storageRunning = d.diskType === 'Fixed' ? `正在预分配 ${d.diskSizeGb || 64} GB 固定磁盘…` : `正在创建 ${d.diskSizeGb || 64} GB 磁盘…`;
+      storageDuration = d.diskType === 'Fixed' ? 1950 : 950;
+    }
+
+    const stages = [
+      {
+        key: 'reserve',
+        title: '分配目录',
+        runningText: '正在预留目录…',
+        desc: actualName,
+        durationMs: 450,
+        state: 'pending',
+        elapsedMs: 0
+      },
+      {
+        key: 'define',
+        title: '注册配置',
+        runningText: '正在写入虚拟机配置…',
+        desc: `第 ${vmGen} 代 / ${d.version || '12.3'}${isOpenHcl ? ' / OpenHCL' : ''}`,
+        durationMs: isOpenHcl ? 660 : 520,
+        state: 'pending',
+        elapsedMs: 0
+      },
+      {
+        key: 'compute',
+        title: '硬件网络',
+        runningText: '正在应用处理器、内存与网卡…',
+        desc: `${d.cpuCount || 4} 核 / ${d.memoryGb || 8} GB / ${switchShort}`,
+        durationMs: 600,
+        state: 'pending',
+        elapsedMs: 0
+      },
+      {
+        key: 'storage',
+        title: '存储介质',
+        runningText: storageRunning,
+        desc: storageDesc,
+        durationMs: storageDuration,
+        state: 'pending',
+        elapsedMs: 0
+      }
+    ];
+
+    const hasSecurityStage =
+      vmGen === 2 &&
+      (Boolean(d.secureBoot) || Boolean(d.tpm) || (d.isolation && d.isolation !== 'Disabled'));
+
+    if (hasSecurityStage) {
+      const secParts = [];
+      if (d.secureBoot) secParts.push('安全启动');
+      if (d.tpm) secParts.push('TPM');
+      if (d.isolation && d.isolation !== 'Disabled') secParts.push(d.isolation);
+      stages.push({
+        key: 'security',
+        title: '安全保护',
+        runningText: d.tpm ? '正在生成 TPM 密钥保护…' : '正在配置安全启动…',
+        desc: secParts.join(' / '),
+        durationMs: d.tpm ? 1260 : 580,
+        state: 'pending',
+        elapsedMs: 0
+      });
+    }
+
+    return stages;
+  }
+
+  function syncVmAddStep3LiveDom() {
+    const c = state.vmAddCreate;
+    if (state.vmAddStep !== 3) return;
+    const ratio = Math.max(0.03, Math.min(1, (c.progress || 3) / 100));
+    const pct = Math.max(3, Math.min(100, c.progress || 3));
+
+    document.querySelectorAll('[data-create-energy]').forEach((el) => {
+      el.style.setProperty('--energy-ratio', ratio.toFixed(4));
+    });
+    const alphaVal = (0.52 + ratio * 0.48).toFixed(3);
+    document.querySelectorAll('[data-create-alpha]').forEach((el) => {
+      el.style.setProperty('--create-alpha', alphaVal);
+    });
+    document.querySelectorAll('[data-create-bar]').forEach((el) => {
+      el.style.width = `${pct.toFixed(1)}%`;
+    });
+    document.querySelectorAll('[data-create-ring]').forEach((circle) => {
+      const circ = 194.78;
+      circle.style.strokeDashoffset = (circ * (1 - ratio)).toFixed(2);
+    });
+    const stages = c.stages || [];
+    const doneCount = stages.filter((s) => s.state === 'done').length;
+    const activeIdx = stages.findIndex((s) => s.state === 'running');
+    const curStepNum = activeIdx >= 0 ? activeIdx + 1 : Math.min(stages.length, doneCount + 1);
+    document.querySelectorAll('[data-create-frac]').forEach((el) => {
+      if (stages.length > 0) el.textContent = `${curStepNum} / ${stages.length}`;
+    });
+    document.querySelectorAll('[data-create-rail]').forEach((rail) => {
+      const denom = Math.max(1, stages.length - 1);
+      const frac = activeIdx >= 0 ? activeIdx / denom : doneCount / denom;
+      rail.style.width = `${Math.max(0, Math.min(100, frac * 100)).toFixed(1)}%`;
+    });
+
+    const activeStage = stages.find((s) => s.state === 'running');
+    if (activeStage) {
+      document.querySelectorAll('[data-create-sub]').forEach((el) => {
+        el.textContent = activeStage.runningText;
+      });
+    }
+  }
+
+  function patchVmAddStageRowsDom() {
+    const c = state.vmAddCreate;
+    c.stages.forEach((stage) => {
+      document.querySelectorAll(`[data-create-stage="${stage.key}"]`).forEach((node) => {
+        const baseCls = node.getAttribute('data-stage-base-class') || 'vm-add-create-step';
+        node.className = `${baseCls} is-${stage.state}`;
+        const iconHost = node.querySelector('.vm-add-create-step-icon');
+        if (iconHost) {
+          iconHost.innerHTML = stage.state === 'done'
+            ? '<span class="fi" style="color:#3ccb5f;">&#xEC61;</span>'
+            : stage.state === 'running'
+              ? '<span class="vm-add-stage-ring"></span>'
+              : stage.state === 'error'
+                ? '<span class="fi" style="color:#f87171;">&#xEA39;</span>'
+                : '<span class="fi" style="opacity:0.45;">&#xEA3A;</span>';
+        }
+      });
+    });
+  }
+
+  function commitCreatedDemoVm(snap) {
+    const d = snap.draft;
+    const vmId = `demo-${Date.now().toString(16)}`;
+    const vmName = snap.actualName;
+    const vmGen = snap.vmGen;
+    const cores = snap.cores;
+    const memoryGb = snap.memoryGb;
+    const osType = snap.osType;
+    const ctrlType = vmGen === 1 ? 'IDE' : 'SCSI';
+    const newStorageItems = [];
+
+    if (d.diskMode === 'existing' && d.existingDiskPath) {
+      const extName = d.existingDiskPath.split(/[\\/]/).pop() || `${vmName}.vhdx`;
+      const diffExt = /\.vhd$/i.test(d.existingDiskPath) ? '.vhd' : '.vhdx';
+      const diffFileName = `${vmName}${diffExt}`;
+      newStorageItems.push({
+        id: `st-${vmId}-0`,
+        driveType: 'HardDisk',
+        diskType: 'Virtual',
+        vhdType: d.createDiffDisk ? 'Differencing' : 'Dynamic',
+        vhdFormat: d.createDiffDisk ? '差异' : '动态扩展',
+        diffDepth: d.createDiffDisk ? 1 : 0,
+        parentPath: d.createDiffDisk ? d.existingDiskPath : '',
+        displayName: d.createDiffDisk ? diffFileName : extName,
+        sizeText: d.createDiffDisk ? '4 MB' : '24.0 GB',
+        capacityText: `${d.diskSizeGb || 128} GB`,
+        controllerType: ctrlType,
+        controllerNumber: 0,
+        controllerLocation: 0,
+        path: d.createDiffDisk ? `${snap.homeDir}\\Virtual Hard Disks\\${diffFileName}` : d.existingDiskPath,
+        hasIsoMedia: false,
+        isPassthroughStale: false,
+        expanded: false
+      });
+    } else if (d.diskMode !== 'empty') {
+      const diskPath = snap.diskPath || `${snap.homeDir}\\Virtual Hard Disks\\${vmName}.vhdx`;
+      newStorageItems.push({
+        id: `st-${vmId}-0`,
+        driveType: 'HardDisk',
+        diskType: 'Virtual',
+        vhdType: d.diskType === 'Fixed' ? 'Fixed' : 'Dynamic',
+        vhdFormat: d.diskType === 'Fixed' ? '固定大小' : '动态扩展',
+        displayName: `${vmName}.vhdx`,
+        sizeText: d.diskType === 'Fixed' ? `${d.diskSizeGb || 128} GB` : '4.0 MB',
+        capacityText: `${d.diskSizeGb || 128} GB`,
+        controllerType: ctrlType,
+        controllerNumber: 0,
+        controllerLocation: 0,
+        path: diskPath,
+        hasIsoMedia: false,
+        isPassthroughStale: false,
+        expanded: false
+      });
+    }
+
+    if (d.isoPath || d.diskMode === 'iso') {
+      const isoPath = d.isoPath || '';
+      newStorageItems.push({
+        id: `st-${vmId}-dvd`,
+        driveType: 'DvdDrive',
+        diskType: isoPath ? 'Virtual' : 'Empty',
+        displayName: isoPath ? (isoPath.split(/[\\/]/).pop() || '安装介质.iso') : '光驱',
+        sizeText: isoPath ? '5.4 GB' : '',
+        controllerType: ctrlType,
+        controllerNumber: vmGen === 1 ? 1 : 0,
+        controllerLocation: vmGen === 1 ? 0 : newStorageItems.length,
+        path: isoPath,
+        hasIsoMedia: Boolean(isoPath),
+        isPassthroughStale: false,
+        expanded: false
+      });
+    }
+
+    const newVm = {
+      id: vmId,
+      name: vmName,
+      osImage: `/ui-design/os/${osType}.svg`,
+      running: false,
+      stateText: '已关机',
+      uptime: '00:00:00',
+      liveUptime: '00:00:08',
+      cores,
+      memoryGb,
+      usedMemoryGb: 0,
+      generation: vmGen,
+      gen: vmGen,
+      versionText: `版本 ${d.version || '12.3'}`,
+      generationText: vmGen === 1 ? '第 1 代' : '',
+      osText: osType,
+      gpuText: '',
+      ipWhenRunning: '172.24.118.140',
+      ipv6WhenRunning: 'fe80::215:5dff:fe01:9001',
+      gpus: [],
+      storageItems: newStorageItems,
+      disks: [],
+      adapters: [
+        {
+          key: `net-${vmId}-0`,
+          title: '网络适配器',
+          subtitle: d.switchName || '未连接',
+          mac: '00155D019001'
+        }
+      ]
+    };
+
+    state.gpuAssignmentsByVm[vmId] = [];
+    state.pcieDevicesByVm[vmId] = [];
+    const demoSbTemplate = d.secureBootTemplate === 'MicrosoftUEFICertificateAuthority'
+      ? 'Microsoft UEFI 证书颁发机构'
+      : d.secureBootTemplate === 'OpenSourceShieldedVM'
+        ? '受防护的开源 VM'
+        : 'Microsoft Windows';
+    state.advSettingsByVm[vmId] = {
+      ...structuredClone(demoSnapshots.advSettings),
+      secureBoot: vmGen === 2 && Boolean(d.secureBoot),
+      secureBootTemplate: demoSbTemplate,
+      tpmEnabled: vmGen === 2 && Boolean(d.tpm)
+    };
+    state.vtpmByVm[vmId] = {
+      kpConfigured: vmGen === 2 && Boolean(d.tpm),
+      hasPreviousKey: false,
+      boundHost: vmGen === 2 && d.tpm ? '当前宿主 (Saniye)' : '',
+      authorizedHosts: [],
+      signingThumbprint: '',
+      guestStateFile: `${snap.homeDir}\\Virtual Machines\\${vmId}.vmgs`
+    };
+    const memMap = ensureMemoryStateForVm(newVm);
+    if (memMap) {
+      const startupMiB = Math.max(32, Math.round(memoryGb * 1024));
+      const isDynMem = Boolean(d.dynamicMemory);
+      const minTargetMiB = osType === 'Windows' ? Math.min(startupMiB, 2048) : Math.min(startupMiB, 512);
+      const minMiB = isDynMem ? minTargetMiB : startupMiB;
+      const maxMiB = isDynMem ? 1048576 : startupMiB;
+      memMap.DynamicMemoryEnabled = { value: isDynMem, savedValue: isDynMem };
+      memMap.Startup = { value: String(startupMiB), savedValue: String(startupMiB) };
+      memMap.Minimum = { value: String(minMiB), savedValue: String(minMiB) };
+      memMap.Maximum = { value: String(maxMiB), savedValue: String(maxMiB) };
+      memMap.Buffer = { value: '20', savedValue: '20' };
+      memMap.Weight = { value: '5000', savedValue: '5000' };
+    }
+    state.checkpointEnabledByVm[vmId] = d.snapshotsEnabled !== false;
+    const initIsa = {
+      nested: Boolean(d.nestedVirtualization),
+      legacyOs: false,
+      migrationEnabled: false,
+      migrationMode: 'MinimumFeatureSet',
+      cpuBrand: ''
+    };
+    state.isaByVm[vmId] = { saved: { ...initIsa }, draft: { ...initIsa } };
+    activeVms.unshift(newVm);
+    return vmId;
+  }
+
+  function startVmAddCreationRun(requestedOutcome, opts = {}) {
+    clearVmAddCreationTimers();
+    const runToken = ++state.vmAddCreate.runToken;
+    const d = structuredClone(state.vmAddDraft);
+    const requestedName = (d.name || '').trim() || 'NewVM';
+    const baseRoot = (d.path || '').trim() || resolveAppDefaultVmPath();
+    const vmGen = Number(d.generation) === 1 ? 1 : 2;
+    const cores = Math.max(1, Number(d.cpuCount) || 4);
+    const memoryGb = Math.max(0.5, Number(d.memoryGb) || 8);
+    const osType = d.osType || (d.osKey === 'linux' ? 'Linux' : d.osKey === 'other' ? 'Other' : 'Windows');
+    const switchLabel = d.switchName || '未连接网络适配器';
+    const outcome = requestedOutcome || state.vmAddCreate.simOutcome || 'success';
+    const loopMode = typeof opts.loop === 'boolean' ? opts.loop : Boolean(state.vmAddCreate.loopPreview);
+    const instantMode = Boolean(opts.instant);
+    state.vmAddCreate.simOutcome = outcome;
+    state.vmAddCreate.loopPreview = loopMode;
+
+    const existingNames = new Set(activeVms.map((v) => String(v.name || '').toLowerCase()));
+    let actualName = requestedName;
+    let nameAdjusted = false;
+    if (outcome === 'name-conflict' || existingNames.has(actualName.toLowerCase())) {
+      let idx = 2;
+      while (existingNames.has(`${requestedName} (${idx})`.toLowerCase())) {
+        idx += 1;
+      }
+      actualName = `${requestedName} (${idx})`;
+      nameAdjusted = true;
+    }
+
+    const cleanRoot = baseRoot.replace(/[\\/]+$/, '');
+    const homeDir = `${cleanRoot}\\${actualName}`;
+    let diskPath = '';
+    if (d.diskMode === 'existing' && d.existingDiskPath) {
+      if (d.createDiffDisk) {
+        const diffExt = /\.vhd$/i.test(d.existingDiskPath) ? '.vhd' : '.vhdx';
+        diskPath = `${homeDir}\\Virtual Hard Disks\\${actualName}${diffExt}`;
+      } else {
+        diskPath = d.existingDiskPath;
+      }
+    } else if (d.diskMode !== 'empty') {
+      diskPath = `${homeDir}\\Virtual Hard Disks\\${actualName}.vhdx`;
+    }
+
+    const stages = buildVmAddCreationStages(d, actualName, homeDir, diskPath, switchLabel);
+    if (outcome === 'tpm-error' && !stages.some((s) => s.key === 'security')) {
+      stages.push({
+        key: 'security',
+        title: '安全保护',
+        runningText: '校验安全策略…',
+        desc: '安全策略检验',
+        durationMs: 740,
+        state: 'pending',
+        elapsedMs: 0
+      });
+    }
+
+    const preflightBadOpenHcl = vmGen === 2 && d.isolation === 'OpenHCL' && !String(d.igvmPath || '').trim();
+    if (nameAdjusted && stages[0]) {
+      stages[0].desc = `避让为 ${actualName}`;
+    }
+
+    const c = state.vmAddCreate;
+    c.status = 'creating';
+    c.startedAt = performance.now();
+    c.elapsedMs = 0;
+    c.progress = 3;
+    c.createdVmId = '';
+    c.actualName = actualName;
+    c.nameAdjusted = nameAdjusted;
+    c.homeDir = homeDir;
+    c.diskPath = diskPath;
+    c.switchLabel = switchLabel;
+    c.stages = stages;
+    c.failedStageTitle = '';
+    c.errorMessage = '';
+    c.errorHint = '';
+    c.rollbackSummary = '';
+    c.retainedPaths = [];
+
+    const applyStageFailure = (stage) => {
+      c.status = 'error';
+      c.elapsedMs = performance.now() - c.startedAt;
+      c.failedStageTitle = stage.title;
+      stage.state = 'error';
+      if (preflightBadOpenHcl) {
+        c.errorMessage = 'OpenHCL 模式需选择 .bin 或 .igvm 固件文件';
+        c.errorHint = '已拦截创建，未写入任何文件';
+        c.rollbackSummary = '';
+        c.retainedPaths = [];
+      } else if (outcome === 'disk-error') {
+        c.errorMessage = d.diskMode === 'existing'
+          ? '磁盘准备失败（0x80070020）：原盘被占用或空间不足'
+          : `磁盘创建失败（0x80070070）：可用空间不足（${d.diskSizeGb || 64} GB）`;
+        c.errorHint = '已回滚并清理临时目录';
+        c.rollbackSummary = '';
+        c.retainedPaths = [];
+      } else {
+        c.errorMessage = 'TPM 密钥保护初始化失败（0x80070005）：权限不足或服务超时';
+        c.errorHint = '已注销配置，保留目录供核查';
+        c.rollbackSummary = '';
+        c.retainedPaths = [homeDir];
+      }
+    };
+
+    const snap = { draft: d, actualName, homeDir, diskPath, vmGen, cores, memoryGb, osType };
+    c.pendingSnap = snap;
+
+    if (instantMode) {
+      if (outcome === 'disk-error' || outcome === 'tpm-error' || preflightBadOpenHcl) {
+        const failKey = preflightBadOpenHcl ? 'reserve' : outcome === 'disk-error' ? 'storage' : 'security';
+        const failIdx = Math.max(0, stages.findIndex((s) => s.key === failKey));
+        stages.forEach((s, idx) => {
+          if (idx < failIdx) {
+            s.state = 'done';
+            s.elapsedMs = s.durationMs;
+          } else if (idx === failIdx) {
+            s.elapsedMs = 400;
+            applyStageFailure(s);
+          } else {
+            s.state = 'pending';
+          }
+        });
+        c.progress = Math.round(((failIdx + 0.4) / Math.max(1, stages.length)) * 100);
+      } else {
+        stages.forEach((s) => {
+          s.state = 'done';
+          s.elapsedMs = s.durationMs;
+        });
+        c.status = 'success';
+        c.progress = 100;
+      }
+      state.vmAddStep = 3;
+      renderVmAddView();
+      return;
+    }
+
+    state.vmAddStep = 3;
+    renderVmAddView();
+
+    const totalBudgetMs = stages.reduce((sum, s) => sum + s.durationMs, 0) || 1;
+    let activeIdx = 0;
+    let activeStageStartAt = performance.now();
+
+    const startStageAt = (idx) => {
+      if (state.vmAddCreate.runToken !== runToken || !state.vmAddOpen) return;
+      activeIdx = idx;
+      activeStageStartAt = performance.now();
+      const stage = stages[idx];
+      stage.state = 'running';
+      patchVmAddStageRowsDom();
+      syncVmAddStep3LiveDom();
+
+      let stepDelay = stage.durationMs;
+      let shouldFailHere = false;
+      if (preflightBadOpenHcl && stage.key === 'reserve') {
+        shouldFailHere = true;
+        stepDelay = 360;
+      } else if (outcome === 'disk-error' && stage.key === 'storage') {
+        shouldFailHere = true;
+        stepDelay = Math.min(1150, Math.max(760, stage.durationMs));
+      } else if (outcome === 'tpm-error' && stage.key === 'security') {
+        shouldFailHere = true;
+        stepDelay = Math.min(980, Math.max(680, stage.durationMs));
+      }
+
+      vmAddCreateStepTimer = setTimeout(() => {
+        if (state.vmAddCreate.runToken !== runToken || !state.vmAddOpen) return;
+        const stageElapsed = Math.max(120, performance.now() - activeStageStartAt);
+        stage.elapsedMs = stageElapsed;
+
+        if (shouldFailHere) {
+          clearVmAddCreationTimers();
+          applyStageFailure(stage);
+          renderVmAddView();
+          return;
+        }
+
+        stage.state = 'done';
+        patchVmAddStageRowsDom();
+
+        if (idx + 1 < stages.length) {
+          startStageAt(idx + 1);
+          return;
+        }
+
+        clearVmAddCreationTimers();
+        c.status = 'success';
+        c.progress = 100;
+        c.elapsedMs = performance.now() - c.startedAt;
+        if (loopMode) {
+          renderVmAddView();
+          vmAddCreateStepTimer = setTimeout(() => {
+            if (state.vmAddCreate.runToken !== runToken || !state.vmAddOpen || !c.loopPreview) return;
+            startVmAddCreationRun(outcome, { loop: true });
+          }, 950);
+          return;
+        }
+        const newVmId = commitCreatedDemoVm(snap);
+        c.createdVmId = newVmId;
+        state.selectedVmId = newVmId;
+        renderVmList();
+        renderDashboardSummary();
+        renderVmAddView();
+      }, stepDelay);
+    };
+
+    vmAddCreateTickTimer = setInterval(() => {
+      if (state.vmAddCreate.runToken !== runToken || c.status !== 'creating') {
+        clearVmAddCreationTimers();
+        return;
+      }
+      const now = performance.now();
+      c.elapsedMs = now - c.startedAt;
+      const doneBudget = stages.slice(0, activeIdx).reduce((sum, s) => sum + s.durationMs, 0);
+      const curStage = stages[activeIdx];
+      const curBudget = curStage ? curStage.durationMs : 1;
+      const curRatio = Math.min(0.92, Math.max(0, (now - activeStageStartAt) / curBudget));
+      const smoothFrac = (doneBudget + curBudget * curRatio) / totalBudgetMs;
+      c.progress = Math.max(c.progress, Math.min(97, 3 + smoothFrac * 94));
+      syncVmAddStep3LiveDom();
+    }, 65);
+
+    startStageAt(0);
+  }
+
   function syncVmAddVisibility() {
     const dash = document.getElementById('vmDashboardBorder');
     const addView = document.getElementById('vmAddView');
+    const emptyView = document.getElementById('vmEmptyView');
     const addBtn = document.getElementById('vmAddBtn');
-    if (dash) dash.hidden = state.vmAddOpen;
+    const isEmpty = activeVms.length === 0;
+    if (dash) dash.hidden = state.vmAddOpen || isEmpty;
     if (addView) addView.hidden = !state.vmAddOpen;
+    if (emptyView) emptyView.hidden = state.vmAddOpen || !isEmpty;
     if (addBtn) addBtn.classList.toggle('active', state.vmAddOpen);
+    notifyParentHostState();
   }
 
   function renderVmAddView() {
     const root = document.getElementById('vmAddView');
     if (!root) return;
-    const isCreate = state.vmAddMode === 'create';
     const isBasic = state.vmAddLevel === 'basic';
     const d = state.vmAddDraft;
 
-    const osChoices = [
-      { key: 'win11', label: 'Windows 11', icon: '/ui-design/os/Windows.svg' },
-      { key: 'win10', label: 'Windows 10', icon: '/ui-design/os/Windows.svg' },
-      { key: 'linux', label: 'Linux', icon: '/ui-design/os/Linux.svg' },
-      { key: 'other', label: '其他系统', icon: '/ui-design/os/Other.svg' }
+    const osIconMap = {
+      win11: '/ui-design/os/Windows.svg',
+      win10: '/ui-design/os/Windows.svg',
+      linux: '/ui-design/os/Linux.svg',
+      other: '/ui-design/os/Other.svg'
+    };
+
+    const probeIsoFileAsync = async (file) => {
+      if (!file || typeof file.slice !== 'function') return { valid: true, volId: '' };
+      if (file.size < 36864) return { valid: false, reason: '文件过小，不是有效的系统 ISO 镜像。' };
+      try {
+        const pvdBuf = new Uint8Array(await file.slice(0x8000, 0x8000 + 2048).arrayBuffer());
+        const isIso9660 = pvdBuf.length >= 6 && pvdBuf[0] === 1 && pvdBuf[1] === 0x43 && pvdBuf[2] === 0x44 && pvdBuf[3] === 0x30 && pvdBuf[4] === 0x30 && pvdBuf[5] === 0x31;
+        let volId = '';
+        if (isIso9660) {
+          volId = new TextDecoder('ascii').decode(pvdBuf.slice(40, 72)).trim();
+        }
+        let hasUdf = false;
+        if (file.size >= 257 * 2048) {
+          const udfBuf = new Uint8Array(await file.slice(256 * 2048, 256 * 2048 + 16).arrayBuffer());
+          hasUdf = udfBuf.length >= 2 && udfBuf[0] === 2 && udfBuf[1] === 0;
+        }
+        if (!isIso9660 && !hasUdf) {
+          return { valid: false, reason: '未检测到 ISO9660 或 UDF 文件系统头，该 ISO 无效。' };
+        }
+        return { valid: true, volId };
+      } catch {
+        return { valid: true, volId: '' };
+      }
+    };
+
+    const parseSourceFile = async (fileOrName) => {
+      const isFileObj = fileOrName && typeof fileOrName === 'object' && 'name' in fileOrName;
+      const clean = String(isFileObj ? fileOrName.name : fileOrName || '').trim();
+      const base = clean.split(/[\\/]/).filter(Boolean).pop() || clean;
+      const lower = base.toLowerCase();
+      if (!clean) return false;
+      state.vmAddError = '';
+
+      const applyMediaOsPreset = (lowerText, fallbackName) => {
+        d.dynamicMemory = false;
+        d.diskType = 'Dynamic';
+        if (/win(dows)?[\s._-]*11|\b(22000|223\d\d|224\d\d|226\d\d|25\d\d\d|26\d\d\d|29\d\d\d)\b|25h2|26h1|26h2|24h2/i.test(lowerText)) {
+          d.osKey = 'win11';
+          d.osType = 'Windows';
+          d.name = 'Windows 11';
+          d.generation = 2;
+          d.secureBoot = true;
+          d.secureBootTemplate = 'MicrosoftWindows';
+          d.tpm = true;
+          d.memoryGb = 8;
+          d.cpuCount = 4;
+          d.diskSizeGb = 64;
+        } else if (
+          /win(dows)?[\s._-]*server|\bws20\d\d\b/i.test(lowerText) ||
+          (/server/i.test(lowerText) && !/linux/i.test(lowerText) && !OS_TYPES.some((t) => t !== 'Windows' && lowerText.includes(t.toLowerCase())))
+        ) {
+          d.osKey = 'win11';
+          d.osType = 'Windows';
+          d.name = 'Windows Server';
+          d.generation = 2;
+          d.secureBoot = true;
+          d.secureBootTemplate = 'MicrosoftWindows';
+          d.tpm = false;
+          d.memoryGb = 8;
+          d.cpuCount = 4;
+          d.diskSizeGb = 64;
+        } else if (/winpe/i.test(lowerText)) {
+          d.osKey = 'win10';
+          d.osType = 'Windows';
+          d.name = 'Windows PE';
+          d.generation = 2;
+          d.secureBoot = false;
+          d.tpm = false;
+          d.memoryGb = 4;
+          d.cpuCount = 2;
+          d.diskSizeGb = 32;
+        } else if (/win(dows)?[\s._-]*10|\b(10586|14\d\d\d|16299|17134|17763|18362|18363|1904\d|21286|21390)\b/i.test(lowerText)) {
+          d.osKey = 'win10';
+          d.osType = 'Windows';
+          d.name = 'Windows 10';
+          d.generation = 2;
+          d.secureBoot = true;
+          d.secureBootTemplate = 'MicrosoftWindows';
+          d.tpm = false;
+          d.memoryGb = 4;
+          d.cpuCount = 4;
+          d.diskSizeGb = 64;
+        } else {
+          const matchedOs = OS_TYPES.find((t) => lowerText.includes(t.toLowerCase()));
+          if (matchedOs || /linux/i.test(lowerText)) {
+            const osName = matchedOs || 'Linux';
+            d.osKey = osName === 'Ubuntu' ? 'ubuntu' : osName === 'Windows' ? 'win11' : 'linux';
+            d.osType = osName;
+            d.name = osName;
+            d.generation = 2;
+            d.secureBoot = true;
+            d.secureBootTemplate = osName === 'Windows' ? 'MicrosoftWindows' : 'MicrosoftUEFICertificateAuthority';
+            d.tpm = osName === 'Windows';
+            d.memoryGb = osName === 'Windows' ? 8 : 4;
+            d.cpuCount = 4;
+            d.diskSizeGb = osName === 'Windows' ? 64 : 40;
+          } else {
+            d.osKey = 'other';
+            d.osType = 'Linux';
+            d.name = fallbackName || 'NewVM';
+            d.generation = 2;
+            d.secureBoot = false;
+            d.tpm = false;
+            d.memoryGb = 4;
+            d.cpuCount = 2;
+            d.diskSizeGb = 64;
+          }
+        }
+      };
+
+      if (lower.endsWith('.iso')) {
+        if (lower.includes('invalid') || lower.includes('corrupt')) {
+          state.vmAddError = '无法识别该镜像，未检测到有效的操作系统引导信息，请更换有效的系统 ISO。';
+          return false;
+        }
+        if (isFileObj) {
+          const probe = await probeIsoFileAsync(fileOrName);
+          if (!probe.valid) {
+            state.vmAddError = probe.reason || '无法识别该镜像，请更换有效的系统 ISO。';
+            return false;
+          }
+        }
+        d.sourceKind = 'iso';
+        d.sourceFile = clean;
+        d.diskMode = 'iso';
+        d.isoPath = clean;
+        applyMediaOsPreset(lower, base.replace(/\.iso$/i, '') || 'NewVM');
+        state.vmAddStep = 2;
+        state.vmAddConfigExpanded = false;
+        return true;
+      }
+
+      if (lower.endsWith('.vhdx') || lower.endsWith('.vhd')) {
+        d.sourceKind = 'disk';
+        d.sourceFile = clean;
+        d.diskMode = 'existing';
+        d.existingDiskPath = clean;
+        d.createDiffDisk = false;
+        applyMediaOsPreset(lower, base.replace(/\.(vhdx|vhd)$/i, '') || 'DiskVM');
+        if (lower.endsWith('.vhd') && state.vmAddHostArch !== 'arm64' && /win(dows)?[\s._-]*7|vista|xp|2008|legacy/i.test(lower)) {
+          d.generation = 1;
+          d.secureBoot = false;
+          d.tpm = false;
+          d.isolation = 'Disabled';
+          d.igvmPath = '';
+        }
+        state.vmAddStep = 2;
+        state.vmAddConfigExpanded = false;
+        return true;
+      }
+
+      state.vmAddError = '暂不支持该文件格式，当前请拖入或选择单个 .iso 系统镜像或 .vhdx / .vhd 虚拟磁盘。';
+      return false;
+    };
+
+    const sourcePlanText = () => {
+      if (d.sourceKind === 'import') {
+        return '已识别为虚拟机导出包 / 配置目录，将自动还原原有配置、快照与磁盘位置（4 核 / 4 GB / 2 代）';
+      }
+      if (d.sourceKind === 'disk') {
+        return d.createDiffDisk
+          ? '已识别为虚拟硬盘，将以差异磁盘方式挂载（保留原盘不变）'
+          : '已识别为虚拟硬盘，将直接作为系统盘挂载';
+      }
+      if (d.sourceKind === 'esd') {
+        return `已识别为系统映像，将自动新建 ${d.diskSizeGb} GB 虚拟硬盘并展开安装与引导`;
+      }
+      if (d.sourceKind === 'empty') {
+        return `空虚拟机模式，将新建 ${d.diskSizeGb} GB 空白虚拟硬盘，稍后自行安装系统`;
+      }
+      const sysDesc = d.osKey === 'win11' ? '，已自动开启安全启动与虚拟 TPM'
+        : d.osKey === 'linux' ? '，已自动适配 Linux 兼容引导'
+        : '';
+      return `已识别为 ISO 安装镜像，将新建 ${d.diskSizeGb} GB 虚拟硬盘并从该镜像启动${sysDesc}`;
+    };
+
+    const step = state.vmAddStep || 1;
+    const isStep1Done = step > 1;
+    const isSkipped = isStep1Done && d.sourceKind === 'empty';
+
+    const dropVariant = state.vmAddDropVariant || 'pair';
+    const dropVisualHtml = dropVariant === 'stack'
+      ? `
+        <div class="vm-add-dropzone-stack" aria-hidden="true">
+          <div class="vm-add-stack-card back"><span class="fi">&#xE958;</span></div>
+          <div class="vm-add-stack-card front"><span class="fi">&#xEDA2;</span></div>
+        </div>
+      `
+      : `
+        <div class="vm-add-dropzone-pair" aria-hidden="true">
+          <div class="vm-add-pair-card"><span class="fi">&#xE958;</span></div>
+          <div class="vm-add-pair-card"><span class="fi">&#xEDA2;</span></div>
+        </div>
+      `;
+
+    const step1Status = step === 1 ? 'active' : (isSkipped ? 'skipped' : 'done');
+    const step2Status = step === 2 ? 'active' : step > 2 ? 'done' : 'pending';
+
+    const step1BodyHtml = step === 1 ? `
+      <div class="vm-add-step-body is-fill">
+        ${state.vmAddError ? `
+          <div class="vm-add-error-banner">
+            <span class="fi">&#xEA39;</span>
+            <span>${escapeHtmlText(state.vmAddError)}</span>
+          </div>
+        ` : ''}
+        <div class="vm-add-dropzone ${dropVariant === 'frameless' ? 'is-frameless' : ''}" data-vm-dropzone title="点击选择或拖入 .iso、.vhd、.vhdx 文件">
+          <input type="file" id="vmAddFileInput" accept=".iso,.vhdx,.vhd" hidden />
+          ${dropVisualHtml}
+          <div class="vm-add-dropzone-title">支持 .iso、.vhd、.vhdx</div>
+        </div>
+        <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
+          <span class="vm-add-hint">快捷入口</span>
+          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\ISOs\\Win11_24H2_x64.iso">Win11 ISO</button>
+          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\ISOs\\ubuntu-24.04-live-server-amd64.iso">Ubuntu ISO</button>
+          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\Hyper-V\\Base\\Win11_Base.vhdx">已有 .vhdx</button>
+          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\Hyper-V\\Legacy\\Win7_x64.vhd">已有 .vhd</button>
+          <button type="button" class="vm-add-demo-chip" id="vmAddQuickStep3Preview" style="border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);">创建动画预览</button>
+        </div>
+      </div>
+      <div class="vm-add-wizard-footer">
+        <div></div>
+        <div class="vm-add-wizard-footer-right">
+          <button type="button" class="winui-btn accent" data-vm-skip>跳过</button>
+        </div>
+      </div>
+    ` : '';
+
+    const renderEnergyCard = (id, title, glyphHtml, min, max, val, unit, disabled = false, readonlyHtml = '', opts = {}) => {
+      const ratio = max <= min ? 0 : Math.max(0, Math.min(1, (val - min) / (max - min)));
+      const previewOnly = Boolean(opts.previewOnly);
+      const barStyleClass = opts.barClass || 'is-step2-thick';
+      const iconStyle = opts.iconStyle || 'none'; // 'none' | 'soft' | 'box'
+      const layoutMode = opts.layout || 'card'; // 'card' | 'row'
+      const headGlyphHtml = iconStyle === 'box'
+        ? glyphHtml
+        : iconStyle === 'soft'
+          ? glyphHtml.replace('vm-add-card-glyph', 'vm-add-card-glyph is-soft')
+          : '';
+      const sliderAttr = previewOnly ? 'data-preview-slider' : `data-vm-bar-slider="${id}"`;
+      const sliderHtml = `
+        <div class="winui-energy-slider mode-fader thumb-slim-bar ${barStyleClass} ${disabled ? 'is-disabled' : ''}" ${sliderAttr}
+             style="--energy-ratio:${disabled ? '0.0000' : ratio.toFixed(4)};${disabled || previewOnly ? 'pointer-events:none;' : ''}"
+             role="slider" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${val}" aria-disabled="${disabled ? 'true' : 'false'}" tabindex="${disabled || previewOnly ? '-1' : '0'}">
+          <div class="winui-energy-track">
+            <div class="winui-energy-fill">
+              <span class="energy-bubble"></span><span class="energy-bubble"></span><span class="energy-bubble"></span>
+              <span class="energy-bubble"></span><span class="energy-bubble"></span><span class="energy-bubble"></span>
+              <span class="energy-bubble"></span>
+            </div>
+            <div class="winui-energy-cells-overlay"></div>
+          </div>
+          <div class="winui-energy-thumb"><span class="thumb-grip"></span></div>
+        </div>
+      `;
+      const valHtml = disabled
+        ? readonlyHtml
+        : previewOnly
+          ? `<span class="vm-add-step2-preview-num">${val}</span><span class="energy-num-unit">${unit}</span>`
+          : `<input type="text" class="energy-num-input compact-num" data-vm-energy-input="${id}" value="${val}" style="width:${Math.max(2, String(val).length + 0.5)}ch;max-width:none;" /><span class="energy-num-unit">${unit}</span>`;
+
+      if (layoutMode === 'row') {
+        return `
+          <div class="energy-card vm-add-row-card ${disabled ? 'is-disabled' : ''}">
+            <div class="vm-add-row-title">
+              ${headGlyphHtml}
+              <span class="setting-label">${title}</span>
+            </div>
+            <div class="vm-add-row-slider">${sliderHtml}</div>
+            <div class="energy-val-inline vm-add-row-val">${valHtml}</div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="energy-card compact-head-mode vm-add-step2-card ${disabled ? 'is-disabled' : ''}">
+          <div class="energy-card-head">
+            <div class="vm-add-card-title-group">
+              ${headGlyphHtml}
+              <span class="setting-label">${title}</span>
+            </div>
+            <div class="energy-val-inline">${valHtml}</div>
+          </div>
+          ${sliderHtml}
+        </div>
+      `;
+    };
+
+    const renderSwitch = (id, isOn, disabled = false) => `
+      <button type="button" class="winui-switch ${isOn ? 'on' : ''} ${disabled ? 'disabled' : ''}" id="${id}"
+              style="background:transparent;border:none;padding:0;" ${disabled ? 'disabled' : ''}>
+        <span class="winui-switch-track"><span class="winui-switch-thumb"></span></span>
+      </button>
+    `;
+
+    if (!d.manualPathEdited) {
+      d.path = resolveAppDefaultVmPath();
+    }
+
+    const normalizeVmAddConstraints = () => {
+      if (state.vmAddHostArch === 'arm64' && d.generation === 1) {
+        d.generation = 2;
+      }
+      if (d.nestedVirtualization) {
+        d.dynamicMemory = false;
+      }
+      if (d.generation !== 2) {
+        d.secureBoot = false;
+        d.tpm = false;
+        d.isolation = 'Disabled';
+        d.igvmPath = '';
+        return;
+      }
+      if (d.isolation === 'TrustedLaunch') {
+        d.secureBoot = true;
+        d.tpm = true;
+      } else if (['VBS', 'SNP', 'TDX', 'RME'].includes(d.isolation)) {
+        d.tpm = true;
+      }
+      if (d.isolation === 'OpenHCL' && parseFloat(d.version || '0') < 12.0) {
+        d.version = '12.3';
+      }
+    };
+    normalizeVmAddConstraints();
+
+    const currentOsType = d.osType || 'Windows';
+    const isExistingDisk = d.sourceKind === 'disk';
+    const isDiskEmpty = d.sourceKind === 'empty' && d.diskMode === 'empty';
+    const isDiskDisabled = isExistingDisk || isDiskEmpty;
+    const diskReadonlyHtml = isExistingDisk
+      ? `<span class="vm-add-readonly-tag">继承</span>`
+      : `<span class="vm-add-readonly-tag">暂不添加磁盘</span>`;
+    const hasManagedDiskFile =
+      d.sourceKind === 'iso' ||
+      (d.sourceKind === 'disk' && d.createDiffDisk) ||
+      (d.sourceKind === 'empty' && d.diskMode === 'new');
+    const pathDescText = hasManagedDiskFile
+      ? '虚拟机配置文件与虚拟硬盘将统一保存在此文件夹内'
+      : isExistingDisk
+        ? '仅保存虚拟机配置文件，现有原盘保持原路径不变'
+        : '仅保存虚拟机配置文件，暂不创建虚拟硬盘';
+    const isGen2 = d.generation === 2;
+    const isSbLockedByIsolation = isGen2 && d.isolation === 'TrustedLaunch';
+    const isTpmLockedByIsolation = isGen2 && ['TrustedLaunch', 'VBS', 'SNP', 'TDX', 'RME'].includes(d.isolation);
+    const genInfoDesc = state.vmAddHostArch === 'arm64'
+      ? '当前 ARM64 宿主机仅支持第 2 代 UEFI 虚拟机，支持挂载 .vhd 与 .vhdx 磁盘'
+      : '第 2 代支持 UEFI、安全启动与虚拟 TPM（支持挂载 .vhd 与 .vhdx），传统 BIOS 系统可使用第 1 代';
+    const verInfoDesc = isGen2 && d.isolation === 'OpenHCL'
+      ? '当前已选 OpenHCL 隔离模式，需要 12.0 及以上 Hyper-V 配置版本'
+      : '决定虚拟机支持的新特性范围与可迁移兼容的宿主机版本';
+    const dynMemDesc = d.dynamicMemory
+      ? '已开启动态内存（与嵌套虚拟化互斥），以所选容量启动并在空闲时向下回收（Windows 保底 2 GB，其他系统 512 MB，上限 1 TB，缓冲 20%）'
+      : '关闭时固定分配所选内存容量，开启后将自动关闭嵌套虚拟化并按负载动态调整（Windows 保底 2 GB，其他系统 512 MB，上限 1 TB）';
+    const nestedInfoDesc = '允许在虚拟机内部继续运行 WSL2、Docker 或嵌套虚拟机，与动态内存互斥（开启后将自动关闭动态内存）';
+    const snapshotsInfoDesc = '允许随时保存和恢复虚拟机当前运行状态，关闭后可避免后台自动生成快照（进行 GPU 或 PCIe 直通建议关闭）';
+    const sbInfoDesc = !isGen2
+      ? '仅第 2 代虚拟机支持 UEFI 安全启动，已自动关闭'
+      : isSbLockedByIsolation
+        ? '已由 TrustedLaunch 硬件隔离锁定开启'
+        : '通过 UEFI 固件校验引导程序签名以防止未授权系统加载';
+    const sbTplInfoDesc = !isGen2
+      ? '仅第 2 代虚拟机支持配置安全启动模板'
+      : '随顶部系统选择自动联动默认证书模板，也可手动切换为其他模板';
+    const tpmInfoDesc = !isGen2
+      ? '仅第 2 代虚拟机支持虚拟 TPM，已自动关闭'
+      : isTpmLockedByIsolation
+        ? `已由 ${d.isolation} 硬件隔离锁定开启`
+        : '为来宾系统提供硬件级可信平台模块（如 Windows 11 与 BitLocker 所需）';
+    const isolationDescMap = {
+      Disabled: '标准虚拟化模式，不启用额外硬件隔离',
+      TrustedLaunch: '开启安全启动与虚拟 TPM 的受信任启动保护',
+      VBS: '基于虚拟化的安全隔离并锁定开启虚拟 TPM',
+      SNP: 'AMD SEV-SNP 机密计算硬件内存加密隔离',
+      TDX: 'Intel TDX 机密计算硬件信任域隔离',
+      RME: 'ARM64 CCA / Realm 机密计算硬件隔离',
+      OpenHCL: '使用独立 IGVM 固件加载准虚拟化环境（需 12.0+）'
+    };
+    const isolationDesc = !isGen2
+      ? '仅第 2 代虚拟机支持硬件安全隔离'
+      : (isolationDescMap[d.isolation] || '');
+
+    const step2AdvPanelHtml = state.vmAddConfigExpanded ? `
+      <div class="vm-add-adv-panel" id="vmAddAdvPanel">
+        <div class="isa-grid-2x2">
+          <div class="isa-card uniform-1row span-2">
+            <div class="isa-card-row vm-add-adv-path-row">
+              ${renderSettingLabelHtml('存放位置', pathDescText)}
+              <div class="vm-add-input-row vm-add-adv-path-input">
+                <input type="text" class="winui-textbox" id="vmAddPath" value="${escapeHtmlText(d.path)}" style="flex:1;min-width:0;height:32px;" />
+                <button type="button" class="winui-btn" id="vmAddPickPath" style="height:32px;">浏览</button>
+              </div>
+            </div>
+          </div>
+          <div class="isa-card uniform-1row">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('虚拟机代数', genInfoDesc)}
+              <div class="isa-pill-track">
+                <button type="button" class="isa-pill-btn ${isGen2 ? 'active' : ''}" data-vm-gen="2">第 2 代</button>
+                <button type="button" class="isa-pill-btn ${d.generation === 1 ? 'active' : ''}" data-vm-gen="1" ${state.vmAddHostArch === 'arm64' ? 'disabled' : ''}>第 1 代</button>
+              </div>
+            </div>
+          </div>
+          <div class="isa-card uniform-1row">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('Hyper-V 配置版本', verInfoDesc)}
+              <select class="winui-select" id="vmAddVersionSelect">
+                ${['12.3', '12.0', '11.0', '10.0'].map((v) => {
+                  const verBlocked = isGen2 && d.isolation === 'OpenHCL' && parseFloat(v) < 12.0;
+                  return `<option value="${v}" ${d.version === v ? 'selected' : ''} ${verBlocked ? 'disabled' : ''}>${v}</option>`;
+                }).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="isa-card uniform-1row">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('嵌套虚拟化', nestedInfoDesc)}
+              ${renderSwitch('vmAddNestedSwitch', Boolean(d.nestedVirtualization))}
+            </div>
+          </div>
+          <div class="isa-card uniform-1row">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('动态内存', dynMemDesc)}
+              ${renderSwitch('vmAddDynMemSwitch', d.dynamicMemory)}
+            </div>
+          </div>
+          ${d.sourceKind === 'disk' ? `
+            <div class="isa-card uniform-1row span-2">
+              <div class="isa-card-row">
+                ${renderSettingLabelHtml('创建差异磁盘', '开启后将新建独立差异盘写入变更，保持原始虚拟硬盘文件不变')}
+                ${renderSwitch('vmAddDiffSwitch', d.createDiffDisk)}
+              </div>
+            </div>
+          ` : d.sourceKind === 'empty' ? `
+            <div class="isa-card uniform-1row ${d.diskMode !== 'new' ? 'span-2' : ''}">
+              <div class="isa-card-row">
+                ${renderSettingLabelHtml('虚拟磁盘', '选择立即创建空白虚拟硬盘，或先只创建虚拟机配置文件')}
+                <select class="winui-select" id="vmAddEmptyDiskSelect">
+                  <option value="new" ${d.diskMode === 'new' ? 'selected' : ''}>新建空白磁盘</option>
+                  <option value="empty" ${d.diskMode === 'empty' ? 'selected' : ''}>暂不添加磁盘</option>
+                </select>
+              </div>
+            </div>
+            ${d.diskMode === 'new' ? `
+              <div class="isa-card uniform-1row">
+                <div class="isa-card-row">
+                  ${renderSettingLabelHtml('磁盘类型', '动态扩展按实际写入占用空间，固定大小创建时即全额预分配体积')}
+                  <div class="isa-pill-track">
+                    <button type="button" class="isa-pill-btn ${d.diskType !== 'Fixed' ? 'active' : ''}" data-vm-disk-type="Dynamic">动态扩展</button>
+                    <button type="button" class="isa-pill-btn ${d.diskType === 'Fixed' ? 'active' : ''}" data-vm-disk-type="Fixed">固定大小</button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          ` : `
+            <div class="isa-card uniform-1row span-2">
+              <div class="isa-card-row">
+                ${renderSettingLabelHtml('磁盘类型', '动态扩展按实际写入占用空间，固定大小创建时即全额预分配体积')}
+                <div class="isa-pill-track">
+                  <button type="button" class="isa-pill-btn ${d.diskType !== 'Fixed' ? 'active' : ''}" data-vm-disk-type="Dynamic">动态扩展</button>
+                  <button type="button" class="isa-pill-btn ${d.diskType === 'Fixed' ? 'active' : ''}" data-vm-disk-type="Fixed">固定大小</button>
+                </div>
+              </div>
+            </div>
+          `}
+          <div class="isa-card uniform-1row">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('虚拟交换机', '选择新虚拟机网络适配器连接的虚拟交换机，选择未连接时仍会创建未插线网卡')}
+              <select class="winui-select" id="vmAddSwitchSelect">
+                <option value="Default Switch" ${d.switchName === 'Default Switch' ? 'selected' : ''}>Default Switch</option>
+                <option value="External Switch" ${d.switchName === 'External Switch' ? 'selected' : ''}>External Switch</option>
+                <option value="" ${!d.switchName ? 'selected' : ''}>未连接</option>
+              </select>
+            </div>
+          </div>
+          <div class="isa-card uniform-1row">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('快照', snapshotsInfoDesc)}
+              ${renderSwitch('vmAddSnapshotsSwitch', d.snapshotsEnabled !== false)}
+            </div>
+          </div>
+          <div class="isa-card uniform-1row ${!isGen2 ? 'is-disabled' : ''}">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('安全启动', sbInfoDesc)}
+              ${renderSwitch('vmAddSbSwitch', d.secureBoot && isGen2, !isGen2 || isSbLockedByIsolation)}
+            </div>
+          </div>
+          <div class="isa-card uniform-1row ${!d.secureBoot || !isGen2 ? 'is-disabled' : ''}">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('安全启动模板', sbTplInfoDesc)}
+              <select class="winui-select" id="vmAddSbTemplateSelect" ${!d.secureBoot || !isGen2 ? 'disabled' : ''}>
+                <option value="MicrosoftWindows" ${d.secureBootTemplate === 'MicrosoftWindows' ? 'selected' : ''}>Microsoft Windows</option>
+                <option value="MicrosoftUEFICertificateAuthority" ${d.secureBootTemplate === 'MicrosoftUEFICertificateAuthority' ? 'selected' : ''}>Microsoft UEFI 证书颁发机构</option>
+                <option value="OpenSourceShieldedVM" ${d.secureBootTemplate === 'OpenSourceShieldedVM' ? 'selected' : ''}>受防护的开源 VM</option>
+              </select>
+            </div>
+          </div>
+          <div class="isa-card uniform-1row ${!isGen2 ? 'is-disabled' : ''}">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('虚拟 TPM', tpmInfoDesc)}
+              ${renderSwitch('vmAddTpmSwitch', d.tpm && isGen2, !isGen2 || isTpmLockedByIsolation)}
+            </div>
+          </div>
+          <div class="isa-card uniform-1row ${!isGen2 ? 'is-disabled' : ''}">
+            <div class="isa-card-row">
+              ${renderSettingLabelHtml('硬件隔离模式', isolationDesc)}
+              <select class="winui-select" id="vmAddIsolationSelect" ${!isGen2 ? 'disabled' : ''}>
+                ${['Disabled', 'TrustedLaunch', 'VBS', 'SNP', 'TDX', 'RME', 'OpenHCL'].map((mode) => {
+                  const label = mode === 'Disabled' ? '关闭' : mode;
+                  return `<option value="${mode}" ${d.isolation === mode ? 'selected' : ''}>${label}</option>`;
+                }).join('')}
+              </select>
+            </div>
+          </div>
+          ${isGen2 && d.isolation === 'OpenHCL' ? `
+            <div class="isa-card uniform-1row span-2">
+              <div class="isa-card-row vm-add-adv-path-row">
+                ${renderSettingLabelHtml('OpenHCL IGVM 固件', '指定用于加载准虚拟化 UEFI 的 .bin 或 .igvm 固件映像')}
+                <div class="vm-add-input-row vm-add-adv-path-input">
+                  <input type="text" class="winui-textbox" id="vmAddIgvmPath" value="${escapeHtmlText(d.igvmPath || '')}" placeholder="选择 .bin / .igvm 固件文件" style="flex:1;min-width:0;height:32px;" />
+                  <button type="button" class="winui-btn" id="vmAddPickIgvm" style="height:32px;">浏览</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    ` : '';
+
+    const advSummaryChips = [
+      `第 ${d.generation || 2} 代`,
+      d.switchName || '未连接网络',
+      isGen2 && d.secureBoot ? '安全启动' : '安全启动关',
+      isGen2 && d.tpm ? '虚拟 TPM' : ''
+    ].filter(Boolean).join(' / ');
+
+    const step2BodyHtml = step === 2 ? `
+      <div class="vm-add-step-body">
+        <div class="vm-add-cfg-stack">
+          <div class="isa-grid-2x2">
+            <div class="energy-card compact-head-mode vm-add-step2-card vm-add-name-card">
+              <div class="energy-card-head">
+                <div class="vm-add-card-title-group">
+                  <span class="setting-label">虚拟机名称</span>
+                </div>
+                <button type="button" class="vm-add-os-chip" id="vmAddIconBtn" title="选择系统标志">
+                  <img id="vmAddOsImg" src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+                  <span id="vmAddOsLabel">${escapeHtmlText(currentOsType)}</span>
+                  <span class="fi vm-add-os-caret">&#xE70D;</span>
+                </button>
+              </div>
+              <input type="text" class="winui-textbox vm-add-card-input" id="vmAddName" value="${escapeHtmlText(d.name)}" placeholder="输入虚拟机名称" />
+              <div class="os-picker-flyout" id="vmAddOsFlyout" hidden>
+                <div class="os-picker-search-wrap">
+                  <span class="fi os-picker-search-icon">&#xE721;</span>
+                  <input type="text" class="os-picker-search" id="vmAddOsSearch" placeholder="搜索系统..." autocomplete="off" />
+                </div>
+                <div class="os-picker-grid" id="vmAddOsGrid"></div>
+              </div>
+            </div>
+            ${renderEnergyCard('cpu', '处理器数量', '', 1, 12, d.cpuCount, '核')}
+            ${renderEnergyCard('mem', '内存容量', '', 1, 32, d.memoryGb, 'GB')}
+            ${renderEnergyCard('disk', '磁盘容量', '', 20, 512, d.diskSizeGb, 'GB', isDiskDisabled, diskReadonlyHtml)}
+          </div>
+          <button type="button" class="vm-add-adv-expander ${state.vmAddConfigExpanded ? 'is-open' : ''}" id="vmAddToggleAdv">
+            <span class="vm-add-adv-expander-main">
+              <span class="vm-add-adv-expander-title">${state.vmAddConfigExpanded ? '更少设置' : '更多设置'}</span>
+            </span>
+            <span class="fi vm-add-adv-expander-chevron">&#xE70D;</span>
+          </button>
+          ${step2AdvPanelHtml}
+        </div>
+      </div>
+      <div class="vm-add-wizard-footer">
+        <div></div>
+        <div class="vm-add-wizard-footer-right">
+          <button type="button" class="vm-add-btn-sm" id="vmAddBackStep1Btn">返回</button>
+          <button type="button" class="winui-btn accent" id="vmAddSubmit">下一步</button>
+        </div>
+      </div>
+    ` : '';
+
+    const c = state.vmAddCreate;
+    const hasStep4 = canUnattendInstall(d);
+    const step3Status = step < 3
+      ? 'pending'
+      : step > 3 || c.status === 'success'
+        ? 'done'
+        : c.status === 'error'
+          ? 'error'
+          : 'creating';
+    const step3HeaderActionsHtml = step !== 3
+      ? ''
+      : c.status === 'success'
+        ? hasStep4
+          ? `
+            <div class="vm-add-step-actions">
+              <button type="button" class="vm-add-btn-sm" id="vmAddCreateDoneBtn">完成</button>
+              <button type="button" class="winui-btn accent" id="vmAddCreateNextStep4Btn">下一步</button>
+            </div>
+          `
+          : `
+            <div class="vm-add-step-actions">
+              <button type="button" class="winui-btn accent" id="vmAddCreateDoneBtn">完成</button>
+            </div>
+          `
+        : c.status === 'error'
+          ? `
+            <div class="vm-add-step-actions">
+              <button type="button" class="vm-add-btn-sm" id="vmAddCreateBackBtn">返回修改</button>
+              <button type="button" class="winui-btn accent" id="vmAddCreateRetryBtn">重新尝试</button>
+            </div>
+          `
+          : '';
+
+    const activeCreateStage = (c.stages || []).find((s) => s.state === 'running');
+    const createTitleText = c.status === 'success'
+      ? `已创建 ${escapeHtmlText(c.actualName || d.name || 'NewVM')}`
+      : c.status === 'error'
+        ? '创建虚拟机失败'
+        : (activeCreateStage?.runningText || '正在准备创建…');
+    const createSubText = c.status === 'error'
+      ? (c.errorHint || '请返回修改配置后重试')
+      : '';
+    const createRatio = c.status === 'success'
+      ? 1
+      : Math.max(0.03, Math.min(0.97, (c.progress || 3) / 100));
+    const createPctNum = Math.max(3, Math.min(100, createRatio * 100));
+    const stagesList = c.stages || [];
+    const doneStageCount = stagesList.filter((s) => s.state === 'done').length;
+    const activeStageIdx = stagesList.findIndex((s) => s.state === 'running');
+    const curStepNum = activeStageIdx >= 0 ? activeStageIdx + 1 : Math.min(stagesList.length, doneStageCount + 1);
+    const railPct = stagesList.length > 1
+      ? Math.max(0, Math.min(100, ((activeStageIdx >= 0 ? activeStageIdx : doneStageCount) / (stagesList.length - 1)) * 100))
+      : 100;
+
+    const flowConnectorHtml = c.status === 'success'
+      ? '<span class="vm-add-create-flow-status vm-add-flow-conn"><span class="fi" style="color:#3ccb5f;">&#xEC61;</span></span>'
+      : c.status === 'error'
+        ? '<span class="vm-add-create-flow-status vm-add-flow-conn"><span class="fi" style="color:#f87171;">&#xEA39;</span></span>'
+        : '<span class="vm-add-create-chevrons vm-add-flow-conn" aria-hidden="true"><span class="fi">&#xE76C;</span><span class="fi">&#xE76C;</span><span class="fi">&#xE76C;</span></span>';
+
+    const sourceGlyphHtml = d.sourceKind === 'iso'
+      ? '<span class="fi">&#xE958;</span>'
+      : d.sourceKind === 'disk'
+        ? '<span class="fi">&#xEDA2;</span>'
+        : '<span class="fi">&#xE713;</span>';
+
+    const createAlpha = c.status === 'success' ? '1' : (0.52 + createRatio * 0.48).toFixed(3);
+    const renderFlowVisualHtml = (modeKey) => {
+      const m = modeKey || state.vmAddFlowIconMode || 'screen-inside';
+      const statusCls = c.status === 'success' ? 'is-done' : c.status === 'creating' ? 'is-creating' : '';
+      const vmMonitorHtml = `
+        <div class="vm-monitor-preview is-vm-add" data-create-alpha style="--create-alpha:${createAlpha};">
+          <div class="vm-monitor-screen">
+            <div class="vm-monitor-inner">
+              <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+            </div>
+          </div>
+          <div class="vm-monitor-neck"></div>
+          <div class="vm-monitor-base"></div>
+        </div>
+      `;
+      if (m === 'stack-fusion') {
+        if (c.status === 'success') return vmMonitorHtml;
+        return `
+          <div class="vm-add-create-stack ${statusCls}" data-create-alpha style="--create-alpha:${createAlpha};">
+            <div class="vm-add-stack-card back">${sourceGlyphHtml}</div>
+            <div class="vm-add-stack-card front"><img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" /></div>
+          </div>
+        `;
+      }
+      if (m === 'media-to-os' || m === 'merge-to-os') {
+        const mergedCls = m === 'merge-to-os' && c.status === 'success' ? 'is-merged' : '';
+        return `
+          <div class="vm-add-create-flow ${mergedCls}">
+            <div class="vm-add-pair-card vm-add-source-card">${sourceGlyphHtml}</div>
+            ${flowConnectorHtml}
+            <div class="vm-add-pair-card vm-add-target-card" data-create-alpha style="--create-alpha:${createAlpha};">
+              <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+            </div>
+          </div>
+        `;
+      }
+      return vmMonitorHtml;
+    };
+
+    const renderStageGlyph = (stageState) => (
+      stageState === 'done'
+        ? '<span class="fi" style="color:#3ccb5f;">&#xEC61;</span>'
+        : stageState === 'running'
+          ? '<span class="vm-add-stage-ring"></span>'
+          : stageState === 'error'
+            ? '<span class="fi" style="color:#f87171;">&#xEA39;</span>'
+            : '<span class="fi" style="opacity:0.45;">&#xEA3A;</span>'
+    );
+
+    const inlineStagesHtml = stagesList.map((stage) => `
+      <span class="vm-add-create-step is-${stage.state}" data-stage-base-class="vm-add-create-step" data-create-stage="${stage.key}">
+        <span class="vm-add-create-step-icon">${renderStageGlyph(stage.state)}</span>
+        <span>${escapeHtmlText(stage.title)}</span>
+      </span>
+    `).join('');
+
+    const energyProgressBarHtml = (extraClass = '') => `
+      <div class="winui-energy-slider mode-fader is-create-progress ${c.status === 'creating' ? 'is-dragging' : ''} ${extraClass}"
+           data-create-energy style="--energy-ratio:${createRatio.toFixed(4)};">
+        <div class="winui-energy-track">
+          <div class="winui-energy-fill" ${c.status === 'error' ? 'style="background:#f87171;"' : ''}>
+            <span class="energy-bubble"></span><span class="energy-bubble"></span><span class="energy-bubble"></span>
+            <span class="energy-bubble"></span><span class="energy-bubble"></span><span class="energy-bubble"></span>
+            <span class="energy-bubble"></span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const renderStep3CandidateHtml = (variantKey, flowModeOverride) => {
+      if (variantKey === 'ring-focus') {
+        const circ = 194.78;
+        const offset = (circ * (1 - createRatio)).toFixed(2);
+        const ringStatusCls = c.status === 'success' ? 'is-success' : c.status === 'error' ? 'is-error' : '';
+        return `
+          <div class="vm-add-create-panel">
+            <div class="vm-add-ring-wrap">
+              <svg class="vm-add-ring-svg" viewBox="0 0 76 76" aria-hidden="true">
+                <circle class="vm-add-ring-track" cx="38" cy="38" r="31"></circle>
+                <circle class="vm-add-ring-fill ${ringStatusCls}" cx="38" cy="38" r="31" data-create-ring
+                        stroke-dasharray="${circ}" stroke-dashoffset="${offset}"></circle>
+              </svg>
+              <div class="vm-add-ring-center">
+                <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+              </div>
+            </div>
+            <div class="vm-add-dropzone-title" data-create-sub>${createTitleText}</div>
+            ${createSubText ? `<div class="vm-add-dropzone-sub">${escapeHtmlText(createSubText)}</div>` : ''}
+          </div>
+        `;
+      }
+      if (variantKey === 'win11-line') {
+        return `
+          <div class="vm-add-create-panel is-frameless">
+            <img class="vm-add-create-os-lg" src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+            <div class="vm-add-dropzone-title" data-create-sub>${createTitleText}</div>
+            ${createSubText ? `<div class="vm-add-dropzone-sub">${escapeHtmlText(createSubText)}</div>` : ''}
+            ${c.status === 'creating' ? `
+              <div class="vm-add-win11-line">
+                <div class="vm-add-win11-line-fill is-indet" data-create-bar style="width:${createPctNum.toFixed(1)}%;"></div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+      if (variantKey === 'horizontal-stepper') {
+        const nodesHtml = stagesList.map((stage) => `
+          <div class="vm-add-stepper-node vm-add-create-step is-${stage.state}" data-stage-base-class="vm-add-stepper-node vm-add-create-step" data-create-stage="${stage.key}">
+            <div class="vm-add-stepper-circle vm-add-create-step-icon">${renderStageGlyph(stage.state)}</div>
+            <span class="vm-add-stepper-label">${escapeHtmlText(stage.title)}</span>
+          </div>
+        `).join('');
+        return `
+          <div class="vm-add-create-panel">
+            <div class="vm-add-split-top" style="gap:10px;">
+              <div class="vm-add-pair-card is-sm">
+                <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+              </div>
+              <div class="vm-add-dropzone-title">${createTitleText}</div>
+            </div>
+            <div class="vm-add-stepper-track">
+              <div class="vm-add-stepper-rail-bg">
+                <div class="vm-add-stepper-rail-fill" data-create-rail style="width:${railPct.toFixed(1)}%;"></div>
+              </div>
+              <div class="vm-add-stepper-nodes">${nodesHtml}</div>
+            </div>
+            <div class="vm-add-dropzone-sub" data-create-sub>${escapeHtmlText(createSubText)}</div>
+          </div>
+        `;
+      }
+      if (variantKey === 'split-card') {
+        const fracLabel = c.status === 'success'
+          ? '已完成'
+          : c.status === 'error'
+            ? '已中止'
+            : `${curStepNum} / ${stagesList.length}`;
+        return `
+          <div class="vm-add-split-card">
+            <div class="vm-add-split-top">
+              <div class="vm-add-pair-card is-sm">
+                <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+              </div>
+              <div class="vm-add-split-copy">
+                <div class="vm-add-split-title">${createTitleText}</div>
+                <div class="vm-add-split-sub" data-create-sub>${escapeHtmlText(createSubText)}</div>
+              </div>
+              <div class="vm-add-split-frac" data-create-frac>${fracLabel}</div>
+            </div>
+            ${energyProgressBarHtml('is-wide')}
+            ${c.status !== 'success' ? `
+              <div class="vm-add-create-steps-inline" style="justify-content:flex-start;margin-top:0;">${inlineStagesHtml}</div>
+            ` : ''}
+          </div>
+        `;
+      }
+      if (variantKey === 'bento-summary') {
+        const bentoTilesHtml = stagesList.map((stage, idx) => {
+          const spanCls = stagesList.length % 2 === 1 && idx === stagesList.length - 1 ? ' span-2' : '';
+          const baseCls = `isa-card uniform-1row vm-add-isa-step${spanCls}`;
+          return `
+            <div class="${baseCls} is-${stage.state}" data-stage-base-class="${baseCls}" data-create-stage="${stage.key}">
+              <div class="isa-card-row">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <span class="vm-add-create-step-icon">${renderStageGlyph(stage.state)}</span>
+                  <span class="setting-label-title">${escapeHtmlText(stage.title)}</span>
+                </div>
+                <span class="vm-add-bento-tile-tag" title="${escapeHtmlText(stage.desc)}">${escapeHtmlText(stage.desc)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return `
+          <div class="vm-add-bento-top">
+            <div class="vm-add-split-card" style="padding:16px 18px;gap:12px;">
+              <div class="vm-add-split-top">
+                <div class="vm-add-pair-card is-sm">
+                  <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+                </div>
+                <div class="vm-add-split-copy">
+                  <div class="vm-add-split-title">${createTitleText}</div>
+                  <div class="vm-add-split-sub" data-create-sub>${escapeHtmlText(createSubText)}</div>
+                </div>
+              </div>
+              ${energyProgressBarHtml('is-wide')}
+            </div>
+            <div class="isa-grid-2x2">${bentoTilesHtml}</div>
+          </div>
+        `;
+      }
+      if (variantKey === 'stage-console') {
+        const consoleRowsHtml = stagesList.map((stage) => `
+          <div class="vm-add-console-row vm-add-create-step is-${stage.state}" data-stage-base-class="vm-add-console-row vm-add-create-step" data-create-stage="${stage.key}">
+            <span class="vm-add-create-step-icon">${renderStageGlyph(stage.state)}</span>
+            <span>${escapeHtmlText(stage.title)}</span>
+            <span class="vm-add-console-row-val">${escapeHtmlText(stage.desc)}</span>
+          </div>
+        `).join('');
+        return `
+          <div class="vm-add-console-card">
+            <div class="vm-add-console-toptrack">
+              <div class="vm-add-win11-line-fill ${c.status === 'creating' ? 'is-indet' : ''}" data-create-bar
+                   style="width:${createPctNum.toFixed(1)}%;${c.status === 'success' ? 'background:#3ccb5f;' : c.status === 'error' ? 'background:#f87171;' : ''}"></div>
+            </div>
+            <div class="vm-add-console-head">
+              <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+              <div class="vm-add-split-copy">
+                <div class="vm-add-split-title">${createTitleText}</div>
+                <div class="vm-add-split-sub" data-create-sub>${escapeHtmlText(createSubText)}</div>
+              </div>
+            </div>
+            <div class="vm-add-console-rows">${consoleRowsHtml}</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="vm-add-create-panel">
+          ${renderFlowVisualHtml(flowModeOverride)}
+          <div class="vm-add-dropzone-title" data-create-sub>${createTitleText}</div>
+          ${createSubText ? `<div class="vm-add-dropzone-sub">${escapeHtmlText(createSubText)}</div>` : ''}
+          ${energyProgressBarHtml()}
+        </div>
+      `;
+    };
+
+    const progressVariant = state.vmAddProgressVariant || 'flow-energy';
+    const variantChips = [
+      { key: 'flow-energy', label: '1 双卡传输' },
+      { key: 'ring-focus', label: '2 圆环中心' },
+      { key: 'win11-line', label: '3 极简微线' },
+      { key: 'horizontal-stepper', label: '4 横向节点' },
+      { key: 'split-card', label: '5 双列进度卡' },
+      { key: 'bento-summary', label: '6 规格网格' },
+      { key: 'stage-console', label: '7 轻量清单流' }
+    ];
+    const simChips = [
+      { key: 'success', label: '单次走完' },
+      { key: 'name-conflict', label: '同名避让' },
+      { key: 'disk-error', label: '磁盘报错' },
+      { key: 'tpm-error', label: '安全报错' }
     ];
 
-    const tierChoices = [
-      { key: 'light', title: '轻量', spec: '2 核 / 4 GB 内存 / 64 GB 硬盘', cpu: 2, mem: 4, disk: 64 },
-      { key: 'balanced', title: '均衡（推荐）', spec: '4 核 / 8 GB 内存 / 128 GB 硬盘', cpu: 4, mem: 8, disk: 128 },
-      { key: 'high', title: '高性能', spec: '8 核 / 16 GB 内存 / 256 GB 硬盘', cpu: 8, mem: 16, disk: 256 }
-    ];
+    const step3CompareToolbarHtml = `
+      <div class="vm-add-compare-toolbar">
+        <button type="button" class="vm-add-demo-chip" id="vmAddLoopToggleBtn"
+                style="${c.loopPreview && c.status === 'creating' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">循环进行中</button>
+        <button type="button" class="vm-add-demo-chip" id="vmAddInstantDoneBtn"
+                style="${!c.loopPreview && c.status === 'success' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">已完成态</button>
+        ${simChips.map((chip) => `
+          <button type="button" class="vm-add-demo-chip" data-vmadd-sim="${chip.key}"
+                  style="${c.simOutcome === chip.key && (c.status === 'error' || !c.loopPreview) ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">${chip.label}</button>
+        `).join('')}
+        <button type="button" class="vm-add-demo-chip" id="vmAddToggleCompareBtn"
+                style="${state.vmAddCompareAll ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">
+          ${state.vmAddCompareAll ? '返回单卡' : '7款样式对比'}
+        </button>
+      </div>
+    `;
+
+    const step3DemoSimHtml = state.vmAddCompareAll ? '' : `
+      <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
+        <span class="vm-add-hint">效果预览</span>
+        ${step3CompareToolbarHtml}
+      </div>
+    `;
+
+    const step3MainHtml = state.vmAddCompareAll
+      ? `
+        ${step3CompareToolbarHtml}
+        <div class="vm-add-compare-list">
+          ${variantChips.map((chip) => `
+            <div class="vm-add-compare-item">
+              <div class="vm-add-compare-head">
+                <span class="vm-add-compare-label">${chip.label}</span>
+                <button type="button" class="vm-add-demo-chip" data-pick-progress-variant="${chip.key}"
+                        style="${progressVariant === chip.key ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">选用此样式</button>
+              </div>
+              ${renderStep3CandidateHtml(chip.key)}
+            </div>
+          `).join('')}
+        </div>
+      `
+      : renderStep3CandidateHtml(progressVariant, 'screen-inside');
+
+    const step3BodyHtml = step === 3 ? `
+      <div class="vm-add-step-body ${state.vmAddCompareAll ? '' : 'is-fill'}">
+        ${c.status === 'error' ? `
+          <div class="vm-add-error-banner">
+            <span class="fi">&#xEA39;</span>
+            <span>${escapeHtmlText(c.errorMessage)}</span>
+          </div>
+        ` : ''}
+        ${step3MainHtml}
+        ${step3DemoSimHtml}
+      </div>
+      ${step3HeaderActionsHtml ? `<div class="vm-add-wizard-footer"><div></div><div class="vm-add-wizard-footer-right">${step3HeaderActionsHtml}</div></div>` : ''}
+    ` : '';
+
+    const ins = state.vmAddInstall;
+    const unattendOpts = hasStep4 ? ensureVmAddInstallDefaults() : null;
+    const unattendCompName = String(c.actualName || d.name || 'NewVM').trim();
+    const unattendErr = hasStep4 ? validateVmAddUnattend(ins, unattendCompName) : '';
+    const step4Status = !hasStep4 || step < 4
+      ? 'pending'
+      : ins.phase === 'done'
+        ? 'done'
+        : ins.phase === 'error'
+          ? 'error'
+          : ins.phase === 'installing'
+            ? 'creating'
+            : 'active';
+    const step4HeaderActionsHtml = !hasStep4 || step !== 4
+      ? ''
+      : ins.phase === 'config'
+        ? `
+          <div class="vm-add-step-actions">
+            <button type="button" class="vm-add-btn-sm" id="vmAddUnattendSkipBtn">完成</button>
+            <button type="button" class="winui-btn accent" id="vmAddUnattendStartBtn" ${unattendErr ? 'disabled' : ''}>开始安装</button>
+          </div>
+        `
+        : ins.phase === 'installing'
+          ? `
+            <div class="vm-add-step-actions">
+              <button type="button" class="vm-add-btn-sm" id="vmAddInstallConsoleBtn">连接</button>
+              <button type="button" class="winui-btn accent" id="vmAddInstallBgBtn">后台继续</button>
+            </div>
+          `
+          : ins.phase === 'done'
+            ? `
+              <div class="vm-add-step-actions">
+                <button type="button" class="vm-add-btn-sm" id="vmAddInstallConsoleBtn">连接</button>
+                <button type="button" class="winui-btn accent" id="vmAddInstallDoneBtn">完成</button>
+              </div>
+            `
+            : `
+              <div class="vm-add-step-actions">
+                <button type="button" class="vm-add-btn-sm" id="vmAddInstallBackCfgBtn">返回设置</button>
+                <button type="button" class="vm-add-btn-sm" id="vmAddInstallConsoleBtn">连接</button>
+                <button type="button" class="winui-btn accent" id="vmAddInstallRetryBtn">重新尝试</button>
+              </div>
+            `;
+
+    const installRatio = ins.phase === 'done'
+      ? 1
+      : Math.max(0.03, Math.min(0.97, (ins.progress || 3) / 100));
+    const installAlpha = ins.phase === 'done' ? '1' : (0.52 + installRatio * 0.48).toFixed(3);
+    const installTitleText = ins.phase === 'done'
+      ? `已完成 ${escapeHtmlText(unattendCompName)} 系统安装`
+      : ins.phase === 'error'
+        ? '自动安装未完成'
+        : (ins.stageText || '正在准备安装…');
+    const installSubText = ins.phase === 'error'
+      ? '请点击连接检查屏幕画面或返回修改设置'
+      : '';
+
+    const step4BodyHtml = hasStep4 && step === 4 ? `
+      <div class="vm-add-step-body ${ins.phase === 'config' ? '' : 'is-fill'}">
+        ${ins.phase === 'config' ? `
+          <div class="vm-add-error-banner" id="vmAddUnattendErrorBanner" ${unattendErr ? '' : 'hidden'}>
+            <span class="fi">&#xEA39;</span>
+            <span id="vmAddUnattendErrorText">${escapeHtmlText(unattendErr)}</span>
+          </div>
+          <div class="vm-add-adv-panel">
+            <div class="isa-grid-2x2">
+              <div class="isa-card uniform-1row">
+                <div class="isa-card-row">
+                  ${renderSettingLabelHtml('系统版本')}
+                  <select class="winui-select" id="vmAddUnattendEdition">
+                    ${unattendOpts.editions.map((opt) => `<option value="${escapeHtmlText(opt.value)}" ${ins.edition === opt.value ? 'selected' : ''}>${escapeHtmlText(opt.label)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="isa-card uniform-1row">
+                <div class="isa-card-row">
+                  ${renderSettingLabelHtml('界面语言')}
+                  <select class="winui-select" id="vmAddUnattendLang" ${unattendOpts.isSingleLanguage ? 'disabled' : ''}>
+                    ${unattendOpts.languages.map((lang) => `<option value="${escapeHtmlText(lang.value)}" ${ins.language === lang.value ? 'selected' : ''}>${escapeHtmlText(lang.label)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="isa-card uniform-1row">
+                <div class="isa-card-row">
+                  ${renderSettingLabelHtml('用户名')}
+                  <input type="text" class="winui-textbox vm-add-unattend-input" id="vmAddUnattendUser" value="${escapeHtmlText(ins.username)}" placeholder="输入本地用户名" autocomplete="off" />
+                </div>
+              </div>
+              <div class="isa-card uniform-1row">
+                <div class="isa-card-row">
+                  ${renderSettingLabelHtml('登录密码')}
+                  <div class="vm-add-unattend-pass-wrap">
+                    <input type="${ins.showPassword ? 'text' : 'password'}" class="winui-textbox vm-add-unattend-input has-toggle" id="vmAddUnattendPass" value="${escapeHtmlText(ins.password || '')}" placeholder="留空则免密登录" autocomplete="new-password" />
+                    <button type="button" class="vm-add-pass-eye" id="vmAddUnattendPassToggle" title="${ins.showPassword ? '隐藏密码' : '显示密码'}">
+                      <span class="fi">${ins.showPassword ? '&#xED1A;' : '&#xE7B3;'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="isa-card uniform-1row">
+                <div class="isa-card-row">
+                  ${renderSettingLabelHtml('跳过硬件检查与 OOBE', '跳过 TPM、安全启动与内存等硬件检查，并在 OOBE 首次设置中跳过强制联网与在线账户要求，离线完成安装')}
+                  ${renderSwitch('vmAddUnattendBypass', ins.bypassChecks)}
+                </div>
+              </div>
+              <div class="isa-card uniform-1row">
+                <div class="isa-card-row">
+                  ${renderSettingLabelHtml('自动登录桌面', '首次配置完成后自动跳过锁屏并进入桌面')}
+                  ${renderSwitch('vmAddUnattendAutoLogon', ins.autoLogon)}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
+            <span class="vm-add-hint">效果预览</span>
+            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendSingleLangBtn"
+                    style="${!ins.multiLangDemo ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">单语言镜像</button>
+            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendMultiLangBtn"
+                    style="${ins.multiLangDemo ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">多语言镜像</button>
+            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendLoopDemoBtn">循环安装预览</button>
+          </div>
+        ` : `
+          ${ins.phase === 'error' ? `
+            <div class="vm-add-error-banner">
+              <span class="fi">&#xEA39;</span>
+              <span>${escapeHtmlText(ins.errorMessage)}</span>
+            </div>
+          ` : ''}
+          <div class="vm-add-create-panel">
+            <div class="vm-monitor-preview is-vm-add" data-install-alpha style="--create-alpha:${installAlpha};">
+              <div class="vm-monitor-screen">
+                <div class="vm-monitor-inner">
+                  <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+                </div>
+              </div>
+              <div class="vm-monitor-neck"></div>
+              <div class="vm-monitor-base"></div>
+            </div>
+            <div class="vm-add-dropzone-title" data-install-sub>${installTitleText}</div>
+            ${installSubText ? `<div class="vm-add-dropzone-sub">${escapeHtmlText(installSubText)}</div>` : ''}
+            <div class="winui-energy-slider mode-fader is-create-progress ${ins.phase === 'installing' ? 'is-dragging' : ''}"
+                 data-install-energy style="--energy-ratio:${installRatio.toFixed(4)};">
+              <div class="winui-energy-track">
+                <div class="winui-energy-fill" ${ins.phase === 'error' ? 'style="background:#f87171;"' : ''}>
+                  <span class="energy-bubble"></span><span class="energy-bubble"></span><span class="energy-bubble"></span>
+                  <span class="energy-bubble"></span><span class="energy-bubble"></span><span class="energy-bubble"></span>
+                  <span class="energy-bubble"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
+            <span class="vm-add-hint">效果预览</span>
+            <button type="button" class="vm-add-demo-chip" id="vmAddInstallBackToCfgChip">参数设置</button>
+            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendLoopDemoBtn"
+                    style="${ins.loopPreview && ins.phase === 'installing' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">循环进行中</button>
+            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendDoneDemoBtn"
+                    style="${ins.phase === 'done' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">已完成态</button>
+            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendErrDemoBtn"
+                    style="${ins.phase === 'error' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">报错演示</button>
+          </div>
+        `}
+      </div>
+      ${step4HeaderActionsHtml ? `<div class="vm-add-wizard-footer"><div></div><div class="vm-add-wizard-footer-right">${step4HeaderActionsHtml}</div></div>` : ''}
+    ` : '';
+
+    const stepperBadgeHtml = (num, status) => {
+      if (status === 'skipped') return '<span class="fi" style="font-size:14px;color:var(--TextFillColorTertiaryBrush);">&#xE738;</span>';
+      if (status === 'done') return '<span class="fi" style="font-size:16px;color:#3ccb5f;">&#xEC61;</span>';
+      if (status === 'creating') return '<span class="vm-add-step-ring" aria-hidden="true"></span>';
+      if (status === 'error') return '<span class="fi" style="font-size:16px;color:#f87171;">&#xEA39;</span>';
+      return `<span class="vm-add-step-num-badge ${status === 'active' ? 'is-active' : ''}">${num}</span>`;
+    };
+    const crumbClassFor = (status) => (status === 'active' || status === 'creating'
+      ? 'is-active'
+      : status === 'done' || status === 'skipped'
+        ? 'is-done'
+        : 'is-pending');
+    const step1CanClick = step === 2;
+    const step2CanClick = step === 3 && c.status === 'error';
+    const topStepperBarHtml = `
+      <div class="vm-add-stepper-bar">
+        ${step1CanClick ? `
+          <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}" data-vmadd-back-step1 title="返回重选媒介">
+            ${stepperBadgeHtml(1, step1Status)}
+            <span>准备安装媒介</span>
+          </button>
+        ` : `
+          <span class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}">
+            ${stepperBadgeHtml(1, step1Status)}
+            <span>准备安装媒介</span>
+          </span>
+        `}
+        <span class="fi vm-add-stepper-sep">&#xE76C;</span>
+        ${step2CanClick ? `
+          <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step2Status)}" data-vmadd-back-step2 title="返回修改配置">
+            ${stepperBadgeHtml(2, step2Status)}
+            <span>配置虚拟机</span>
+          </button>
+        ` : `
+          <span class="vm-add-stepper-crumb ${crumbClassFor(step2Status)}">
+            ${stepperBadgeHtml(2, step2Status)}
+            <span>配置虚拟机</span>
+          </span>
+        `}
+        <span class="fi vm-add-stepper-sep">&#xE76C;</span>
+        <span class="vm-add-stepper-crumb ${crumbClassFor(step3Status)}">
+          ${stepperBadgeHtml(3, step3Status)}
+          <span>创建虚拟机</span>
+        </span>
+        ${hasStep4 ? `
+          <span class="fi vm-add-stepper-sep">&#xE76C;</span>
+          <span class="vm-add-stepper-crumb ${crumbClassFor(step4Status)}">
+            ${stepperBadgeHtml(4, step4Status)}
+            <span>安装系统</span>
+          </span>
+        ` : ''}
+      </div>
+    `;
 
     const basicBody = `
       <div class="vm-add-scroll">
-        <div class="vm-add-container">
-          <div class="vm-add-card">
-            <div class="vm-add-card-title">1. 要装什么系统</div>
-            <div class="vm-add-os-grid">
-              ${osChoices.map((item) => `
-                <button type="button" class="vm-add-os-btn ${d.osKey === item.key ? 'active' : ''}" data-add-os="${item.key}">
-                  <img class="vm-add-os-icon" src="${item.icon}" alt="" />
-                  <span class="vm-add-os-name">${item.label}</span>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="vm-add-card">
-            <div class="vm-add-card-head">
-              <div class="vm-add-card-title">2. 安装包在哪里</div>
-              <button type="button" class="vm-add-text-btn" id="vmBasicToggleSource">
-                ${d.diskMode === 'existing' ? '改回选择 ISO 镜像' : '改用已有硬盘文件 (.vhdx)'}
-              </button>
-            </div>
-            ${d.diskMode === 'existing' ? `
-              <div class="vm-add-field">
-                <div class="vm-add-input-row">
-                  <input type="text" class="vm-add-input" id="vmAddExistingDisk" value="${escapeHtmlText(d.existingDiskPath)}" placeholder="选择已有的 .vhdx / .vhd 虚拟硬盘文件" />
-                  <button type="button" class="vm-add-btn-sm" id="vmAddPickDisk">选择文件...</button>
-                </div>
-                <label class="vm-add-radio" style="margin-top:4px;">
-                  <input type="checkbox" id="vmAddDiffDisk" ${d.createDiffDisk ? 'checked' : ''} />
-                  保留原盘不变（推荐，独立保存新修改）
-                </label>
-              </div>
-            ` : `
-              <div class="vm-add-field">
-                <div class="vm-add-input-row">
-                  <input type="text" class="vm-add-input" id="vmAddIsoPath" value="${escapeHtmlText(d.isoPath)}" placeholder="选择 .iso 安装镜像文件（留空则先建空机）" />
-                  <button type="button" class="vm-add-btn-sm" id="vmAddPickIso">选择镜像...</button>
-                </div>
-                <a class="vm-add-link" href="/" target="_blank" rel="noopener noreferrer">还没有镜像？前往系统图鉴下载 ↗</a>
-              </div>
-            `}
-          </div>
-
-          <div class="vm-add-card">
-            <div class="vm-add-card-title">3. 给多少性能</div>
-            <div class="vm-add-tier-grid">
-              ${tierChoices.map((t) => `
-                <button type="button" class="cpu-affinity-quick-btn vm-add-tier-btn ${d.tier === t.key ? 'active' : ''}" data-add-tier="${t.key}">
-                  <span class="vm-add-tier-title">${t.title}</span>
-                  <span class="vm-add-tier-spec">${t.spec}</span>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="vm-add-card">
-            <div class="vm-add-card-title">4. 名称与存放位置</div>
-            <div class="vm-add-basic-meta">
-              <div class="vm-add-field">
-                <span class="vm-add-label">虚拟机名称</span>
-                <input type="text" class="vm-add-input" id="vmAddName" value="${escapeHtmlText(d.name)}" />
-              </div>
-              <div class="vm-add-field">
-                <span class="vm-add-label">保存位置</span>
-                <div class="vm-add-input-row">
-                  <input type="text" class="vm-add-input" id="vmAddPath" value="${escapeHtmlText(d.path)}" />
-                  <button type="button" class="vm-add-btn-sm" id="vmAddPickPath">更改</button>
-                </div>
-              </div>
-            </div>
-            <span class="vm-add-hint">网络将自动连接默认网络（开机即可上网），如需微调详细参数可切换右上角「高级」</span>
-          </div>
+        <div class="vm-add-workflow is-wizard-fill" style="padding-bottom:12px;">
+          ${topStepperBarHtml}
+          ${step1BodyHtml}
+          ${step2BodyHtml}
+          ${step3BodyHtml}
+          ${step4BodyHtml}
         </div>
       </div>
     `;
@@ -7594,7 +10794,7 @@ export function initUiDesignWorkbench() {
             <div class="vm-add-card-title">基本信息</div>
             <div class="vm-add-basic-meta">
               <div class="vm-add-field">
-                <span class="vm-add-label">虚拟机名称</span>
+                <span class="vm-add-label">名称</span>
                 <input type="text" class="vm-add-input" id="vmAddName" value="${escapeHtmlText(d.name)}" />
               </div>
               <div class="vm-add-field">
@@ -7743,77 +10943,20 @@ export function initUiDesignWorkbench() {
       </div>
     `;
 
-    const importBody = `
-      <div class="vm-add-scroll">
-        <div class="vm-add-import-box">
-          <span class="fi" style="font-size:32px;opacity:0.85;">&#xE896;</span>
-          <div style="font-size:18px;font-weight:600;">导入现有虚拟机</div>
-          <div style="font-size:13px;color:var(--TextFillColorSecondaryBrush);">
-            从导出的虚拟机文件夹或 .zip 导出包快速恢复，支持预览配置、检查点与磁盘位置
-          </div>
-          <div class="vm-add-input-row" style="justify-content:center;margin-top:4px;">
-            <button type="button" class="vm-add-btn-sm" id="vmImportPickFolder">选择导出文件夹...</button>
-            <button type="button" class="vm-add-btn-sm" id="vmImportPickZip">选择 .zip 导出包...</button>
-          </div>
-          ${d.importSource ? `
-            <div class="vm-add-import-preview">
-              <div><strong>已选择来源：</strong>${escapeHtmlText(d.importSource)}</div>
-              <div><strong>虚拟机名称：</strong>Ubuntu-Backup（2 代，4 核 / 4 GB）</div>
-              <div><strong>磁盘文件：</strong>ubuntu_root.vhdx（32.4 GiB）</div>
-              <div class="vm-add-input-row" style="justify-content:flex-end;margin-top:8px;">
-                <button type="button" class="vm-add-primary" id="vmImportConfirmBtn">确认导入</button>
-              </div>
-            </div>
-          ` : ''}
-        </div>
-      </div>
-    `;
-
-    const footerHtml = isCreate ? `
-      <div class="vm-add-footer">
-        <label class="vm-add-radio">
-          <input type="checkbox" id="vmAddStartAfter" ${d.startAfterCreate ? 'checked' : ''} />
-          创建后直接开机并打开画面
-        </label>
-        <div class="vm-add-footer-actions">
-          <button type="button" class="vm-add-btn-sm" id="vmAddCancel">取消</button>
-          <button type="button" class="vm-add-primary" id="vmAddSubmit">立即创建</button>
-        </div>
-      </div>
-    ` : '<div></div>';
+    const prevInnerScroll = root.querySelector('.vm-add-scroll')?.scrollTop || 0;
+    const prevRootScroll = root.scrollTop || 0;
+    const sameStep = root.dataset.vmAddStep === String(state.vmAddStep || 1);
 
     root.innerHTML = `
-      <div class="vm-add-header">
-        <div class="vm-add-tabs">
-          <button type="button" class="vm-add-tab ${isCreate ? 'active' : ''}" data-add-tab="create">
-            <span class="fi">&#xE7F4;</span><span>新建虚拟机</span>
-          </button>
-          <button type="button" class="vm-add-tab ${!isCreate ? 'active' : ''}" data-add-tab="import">
-            <span class="fi">&#xE896;</span><span>导入虚拟机</span>
-          </button>
-        </div>
-        <div class="vm-add-header-right">
-          ${isCreate ? `
-            <div class="vm-add-mode-switch" role="group" aria-label="创建模式">
-              <button type="button" class="cpu-affinity-quick-btn ${isBasic ? 'active' : ''}" data-add-level="basic">基础</button>
-              <button type="button" class="cpu-affinity-quick-btn ${!isBasic ? 'active' : ''}" data-add-level="advanced">高级</button>
-            </div>
-          ` : ''}
-          <button type="button" class="vm-add-close" id="vmAddCloseBtn" title="返回虚拟机视图">
-            <span class="fi">&#xE711;</span>
-          </button>
-        </div>
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        ${basicBody}
       </div>
-      ${isCreate ? (isBasic ? basicBody : advancedBody) : importBody}
-      ${footerHtml}
     `;
 
-    root.querySelectorAll('[data-add-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.vmAddMode = btn.getAttribute('data-add-tab') || 'create';
-        renderVmAddView();
-      });
-    });
+    root.dataset.vmAddStep = String(state.vmAddStep || 1);
+    const nextInner = root.querySelector('.vm-add-scroll');
+    if (nextInner) nextInner.scrollTop = sameStep ? prevInnerScroll : 0;
+    root.scrollTop = sameStep ? prevRootScroll : 0;
 
     root.querySelectorAll('[data-add-level]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -7823,60 +10966,341 @@ export function initUiDesignWorkbench() {
     });
 
     const closeAdd = () => {
+      cancelVmAddCreation();
       state.vmAddOpen = false;
       syncVmAddVisibility();
     };
     document.getElementById('vmAddCloseBtn')?.addEventListener('click', closeAdd);
     document.getElementById('vmAddCancel')?.addEventListener('click', closeAdd);
 
-    root.querySelectorAll('[data-add-os]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-add-os');
-        d.osKey = key;
-        if (key === 'win11') {
-          d.name = 'Windows 11';
-          d.secureBoot = true;
-          d.tpm = true;
-          d.generation = 2;
-        } else if (key === 'win10') {
-          d.name = 'Windows 10';
-          d.secureBoot = true;
-          d.tpm = false;
-          d.generation = 2;
-        } else if (key === 'linux') {
-          d.name = 'Linux';
-          d.secureBoot = false;
-          d.tpm = false;
-          d.generation = 2;
-        } else {
-          d.name = 'NewVM';
-        }
-        renderVmAddView();
-      });
-    });
-
-    root.querySelectorAll('[data-add-tier]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-add-tier');
-        const chosen = tierChoices.find((t) => t.key === key);
-        if (!chosen) return;
-        d.tier = chosen.key;
-        d.cpuCount = chosen.cpu;
-        d.memoryGb = chosen.mem;
-        d.diskSizeGb = chosen.disk;
-        renderVmAddView();
-      });
-    });
-
-    document.getElementById('vmBasicToggleSource')?.addEventListener('click', () => {
-      d.diskMode = d.diskMode === 'existing' ? 'iso' : 'existing';
+    document.getElementById('vmBasicBrowseBtn')?.addEventListener('click', async () => {
+      await parseSourceFile('D:\\ISOs\\Win11_24H2_ARM64.iso');
       renderVmAddView();
+    });
+    document.getElementById('vmBasicBrowseFolderBtn')?.addEventListener('click', async () => {
+      await parseSourceFile('D:\\Exports\\Ubuntu-Backup');
+      renderVmAddView();
+    });
+    root.querySelectorAll('[data-vm-skip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cancelVmAddCreation();
+        d.sourceKind = 'empty';
+        d.sourceFile = '';
+        d.diskMode = 'new';
+        d.osKey = 'other';
+        d.osType = 'Linux';
+        d.name = 'NewVM';
+        d.generation = 2;
+        d.secureBoot = false;
+        d.secureBootTemplate = getRecommendedSecureBootTemplate('Linux');
+        d.tpm = false;
+        d.isolation = 'Disabled';
+        d.igvmPath = '';
+        d.memoryGb = 4;
+        d.cpuCount = 2;
+        d.diskSizeGb = 64;
+        d.dynamicMemory = false;
+        d.nestedVirtualization = false;
+        d.snapshotsEnabled = true;
+        d.diskType = 'Dynamic';
+        d.createDiffDisk = false;
+        d.startAfterCreate = true;
+        state.vmAddError = '';
+        state.vmAddStep = 2;
+        state.vmAddConfigExpanded = false;
+        renderVmAddView();
+      });
+    });
+    document.getElementById('vmAddBackStep1Btn')?.addEventListener('click', () => {
+      cancelVmAddCreation(1);
+      state.vmAddError = '';
+      renderVmAddView();
+    });
+    root.querySelectorAll('[data-vmadd-back-step1]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cancelVmAddCreation(1);
+        state.vmAddError = '';
+        renderVmAddView();
+      });
+    });
+    root.querySelectorAll('[data-vmadd-back-step2]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cancelVmAddCreation(2);
+        renderVmAddView();
+      });
+    });
+    document.getElementById('vmAddToggleAdv')?.addEventListener('click', () => {
+      state.vmAddConfigExpanded = !state.vmAddConfigExpanded;
+      renderVmAddView();
+    });
+    const bindBarSlider = (id, min, max, stepSize, onVal) => {
+      const el = root.querySelector(`[data-vm-bar-slider="${id}"]`);
+      const inputEl = root.querySelector(`[data-vm-energy-input="${id}"]`);
+      if (!el) return;
+      const syncUi = (val) => {
+        const clamped = Math.max(min, Math.min(max, Math.round(val / stepSize) * stepSize));
+        const ratio = (clamped - min) / (max - min);
+        el.style.setProperty('--energy-ratio', ratio.toFixed(4));
+        el.setAttribute('aria-valuenow', String(clamped));
+        if (inputEl && document.activeElement !== inputEl) {
+          inputEl.value = String(clamped);
+          inputEl.style.width = `${Math.max(2, String(clamped).length + 0.5)}ch`;
+        }
+        onVal(clamped);
+      };
+      const updateFromClientX = (clientX) => {
+        const rect = el.getBoundingClientRect();
+        const pad = 7;
+        const usable = Math.max(1, rect.width - pad * 2);
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left - pad) / usable));
+        syncUi(min + ratio * (max - min));
+      };
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        el.classList.add('is-dragging');
+        updateFromClientX(e.clientX);
+        const onMove = (ev) => updateFromClientX(ev.clientX);
+        const onUp = () => {
+          el.classList.remove('is-dragging');
+          el.removeEventListener('pointermove', onMove);
+          el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
+        };
+        el.addEventListener('pointermove', onMove);
+        el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
+      });
+      inputEl?.addEventListener('change', () => {
+        const parsed = parseInt(inputEl.value, 10);
+        if (!Number.isNaN(parsed)) syncUi(parsed);
+      });
+    };
+    bindBarSlider('cpu', 1, 12, 1, (v) => { d.cpuCount = v; });
+    bindBarSlider('mem', 1, 32, 1, (v) => { d.memoryGb = v; });
+    bindBarSlider('disk', 20, 512, 4, (v) => { d.diskSizeGb = v; });
+    document.getElementById('vmAddDynMemSwitch')?.addEventListener('click', () => {
+      d.dynamicMemory = !d.dynamicMemory;
+      if (d.dynamicMemory) d.nestedVirtualization = false;
+      renderVmAddView();
+    });
+    document.getElementById('vmAddNestedSwitch')?.addEventListener('click', () => {
+      d.nestedVirtualization = !d.nestedVirtualization;
+      if (d.nestedVirtualization) d.dynamicMemory = false;
+      renderVmAddView();
+    });
+    document.getElementById('vmAddSnapshotsSwitch')?.addEventListener('click', (e) => {
+      d.snapshotsEnabled = !d.snapshotsEnabled;
+      e.currentTarget.classList.toggle('on', d.snapshotsEnabled);
+    });
+    document.getElementById('vmAddDiffSwitch')?.addEventListener('click', () => {
+      d.createDiffDisk = !d.createDiffDisk;
+      renderVmAddView();
+    });
+    document.getElementById('vmAddEmptyDiskSelect')?.addEventListener('change', (e) => {
+      d.diskMode = e.target.value;
+      renderVmAddView();
+    });
+    root.querySelectorAll('[data-vm-disk-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        d.diskType = btn.getAttribute('data-vm-disk-type') || 'Dynamic';
+        root.querySelectorAll('[data-vm-disk-type]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-vm-disk-type') === d.diskType);
+        });
+      });
+    });
+    document.getElementById('vmAddSwitchSelect')?.addEventListener('change', (e) => {
+      d.switchName = e.target.value;
+    });
+    document.getElementById('vmAddVersionSelect')?.addEventListener('change', (e) => {
+      d.version = e.target.value;
+      if (isGen2 && d.isolation === 'OpenHCL' && parseFloat(d.version || '0') < 12.0) {
+        d.version = '12.3';
+        e.target.value = d.version;
+      }
+    });
+    document.getElementById('vmAddSbTemplateSelect')?.addEventListener('change', (e) => {
+      d.secureBootTemplate = e.target.value;
+    });
+    document.getElementById('vmAddIsolationSelect')?.addEventListener('change', (e) => {
+      d.isolation = e.target.value;
+      normalizeVmAddConstraints();
+      renderVmAddView();
+    });
+    document.getElementById('vmAddIgvmPath')?.addEventListener('input', (e) => {
+      d.igvmPath = e.target.value;
+    });
+    document.getElementById('vmAddPickIgvm')?.addEventListener('click', () => {
+      d.igvmPath = 'C:\\Windows\\System32\\openhcl.igvm';
+      renderVmAddView();
+    });
+    root.querySelectorAll('[data-vm-gen]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextGen = Number(btn.getAttribute('data-vm-gen')) || 2;
+        if (state.vmAddHostArch === 'arm64' && nextGen === 1) return;
+        d.generation = nextGen;
+        normalizeVmAddConstraints();
+        renderVmAddView();
+      });
+    });
+    document.getElementById('vmAddSbSwitch')?.addEventListener('click', () => {
+      if (!isGen2 || isSbLockedByIsolation) return;
+      d.secureBoot = !d.secureBoot;
+      renderVmAddView();
+    });
+    document.getElementById('vmAddTpmSwitch')?.addEventListener('click', () => {
+      if (!isGen2 || isTpmLockedByIsolation) return;
+      d.tpm = !d.tpm;
+      renderVmAddView();
+    });
+    root.querySelectorAll('[data-demo-file]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await parseSourceFile(btn.getAttribute('data-demo-file'));
+        renderVmAddView();
+      });
+    });
+    document.getElementById('vmAddQuickStep3Preview')?.addEventListener('click', async () => {
+      await parseSourceFile('D:\\ISOs\\Win11_24H2_x64.iso');
+      state.vmAddProgressVariant = 'flow-energy';
+      state.vmAddFlowIconMode = 'screen-inside';
+      state.vmAddCompareFlowIcons = false;
+      state.vmAddCompareAll = false;
+      startVmAddCreationRun('success', { loop: true });
+    });
+    const fileInput = document.getElementById('vmAddFileInput');
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      await parseSourceFile(file);
+      renderVmAddView();
+    });
+    root.querySelectorAll('[data-vm-dropzone]').forEach((dropzone) => {
+      dropzone.addEventListener('click', (e) => {
+        if (e.target === fileInput) return;
+        fileInput?.click();
+      });
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        const files = e.dataTransfer?.files;
+        if (!files || files.length === 0) return;
+        if (files.length > 1) {
+          state.vmAddError = '一次仅支持拖入单个镜像或虚拟磁盘文件。';
+          renderVmAddView();
+          return;
+        }
+        await parseSourceFile(files[0]);
+        renderVmAddView();
+      });
     });
 
     document.getElementById('vmAddName')?.addEventListener('input', (e) => { d.name = e.target.value; });
-    document.getElementById('vmAddPath')?.addEventListener('input', (e) => { d.path = e.target.value; });
+
+    const vmAddOsFlyout = document.getElementById('vmAddOsFlyout');
+    const vmAddOsSearch = document.getElementById('vmAddOsSearch');
+    const vmAddOsGrid = document.getElementById('vmAddOsGrid');
+    const renderVmAddOsGrid = (query = '') => {
+      if (!vmAddOsGrid) return;
+      const cur = (d.osType || 'Windows').toLowerCase();
+      const q = query.trim().toLowerCase();
+      const list = q ? OS_TYPES.filter((n) => n.toLowerCase().includes(q)) : OS_TYPES;
+      if (list.length === 0) {
+        vmAddOsGrid.innerHTML = '<div class="os-picker-empty">未找到匹配的系统</div>';
+        return;
+      }
+      vmAddOsGrid.innerHTML = list.map((name) => {
+        const selected = name.toLowerCase() === cur ? ' selected' : '';
+        return `<button type="button" class="os-picker-item${selected}" data-vmadd-pick-os="${name}" title="${name}">
+          <img class="os-picker-item-img" src="/ui-design/os/${name}.svg" alt="" />
+          <span class="os-picker-item-label">${name}</span>
+        </button>`;
+      }).join('');
+      vmAddOsGrid.querySelectorAll('[data-vmadd-pick-os]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const picked = btn.getAttribute('data-vmadd-pick-os');
+          if (!picked) return;
+          d.osType = picked;
+          d.secureBootTemplate = getRecommendedSecureBootTemplate(picked);
+          const img = document.getElementById('vmAddOsImg');
+          const lbl = document.getElementById('vmAddOsLabel');
+          const tplSelect = document.getElementById('vmAddSbTemplateSelect');
+          if (img) img.src = `/ui-design/os/${picked}.svg`;
+          if (lbl) lbl.textContent = picked;
+          if (tplSelect) tplSelect.value = d.secureBootTemplate;
+          if (vmAddOsFlyout) vmAddOsFlyout.hidden = true;
+        });
+      });
+    };
+    const positionVmAddOsFlyout = () => {
+      const iconBtn = document.getElementById('vmAddIconBtn');
+      if (!vmAddOsFlyout || !iconBtn || vmAddOsFlyout.hidden) return;
+      const btnRect = iconBtn.getBoundingClientRect();
+      const cardRect = iconBtn.closest('.vm-add-name-card')?.getBoundingClientRect() || btnRect;
+      const flyoutW = Math.min(440, Math.max(260, window.innerWidth - 24));
+      const left = Math.max(12, Math.min(cardRect.left, window.innerWidth - flyoutW - 12));
+      const availBelow = Math.floor(window.innerHeight - btnRect.bottom - 18);
+      const availAbove = Math.floor(btnRect.top - 18);
+      const openUp = availBelow < 220 && availAbove > availBelow;
+      const availH = openUp ? availAbove : availBelow;
+      const gridMaxH = Math.max(140, Math.min(336, availH - 76));
+      vmAddOsFlyout.style.width = `${flyoutW}px`;
+      vmAddOsFlyout.style.left = `${Math.round(left)}px`;
+      vmAddOsFlyout.style.right = 'auto';
+      if (vmAddOsGrid) vmAddOsGrid.style.maxHeight = `${gridMaxH}px`;
+      if (openUp) {
+        vmAddOsFlyout.style.top = 'auto';
+        vmAddOsFlyout.style.bottom = `${Math.round(window.innerHeight - btnRect.top + 6)}px`;
+      } else {
+        vmAddOsFlyout.style.bottom = 'auto';
+        vmAddOsFlyout.style.top = `${Math.round(btnRect.bottom + 6)}px`;
+      }
+    };
+    const toggleVmAddOsPicker = (e) => {
+      e.stopPropagation();
+      if (!vmAddOsFlyout) return;
+      const willOpen = vmAddOsFlyout.hidden;
+      vmAddOsFlyout.hidden = !willOpen;
+      if (willOpen) {
+        if (vmAddOsSearch) vmAddOsSearch.value = '';
+        renderVmAddOsGrid('');
+        positionVmAddOsFlyout();
+        vmAddOsSearch?.focus();
+      }
+    };
+    document.getElementById('vmAddIconBtn')?.addEventListener('click', toggleVmAddOsPicker);
+    vmAddOsFlyout?.addEventListener('click', (e) => e.stopPropagation());
+    vmAddOsSearch?.addEventListener('input', () => renderVmAddOsGrid(vmAddOsSearch.value));
+    vmAddOsSearch?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && vmAddOsFlyout) vmAddOsFlyout.hidden = true;
+    });
+    if (vmAddOsFlyout) {
+      root.querySelector('.vm-add-scroll')?.addEventListener('scroll', () => {
+        if (!vmAddOsFlyout.hidden) positionVmAddOsFlyout();
+      }, { passive: true });
+    }
+    if (root.dataset.vmAddOutsideBound !== '1') {
+      root.dataset.vmAddOutsideBound = '1';
+      document.addEventListener('click', (e) => {
+        const flyout = document.getElementById('vmAddOsFlyout');
+        if (flyout && !flyout.hidden && !e.target?.closest?.('#vmAddOsFlyout, #vmAddIconBtn')) {
+          flyout.hidden = true;
+        }
+      });
+    }
+    document.getElementById('vmAddPath')?.addEventListener('input', (e) => {
+      d.path = e.target.value;
+      d.manualPathEdited = true;
+    });
     document.getElementById('vmAddPickPath')?.addEventListener('click', () => {
-      d.path = 'D:\\Hyper-V\\VMs';
+      const idx = UNIFIED_VM_PATH_FALLBACKS.indexOf(d.path);
+      d.path = UNIFIED_VM_PATH_FALLBACKS[(idx + 1) % UNIFIED_VM_PATH_FALLBACKS.length];
+      d.manualPathEdited = true;
       renderVmAddView();
     });
 
@@ -7934,18 +11358,253 @@ export function initUiDesignWorkbench() {
     document.getElementById('vmAddStartAfter')?.addEventListener('change', (e) => { d.startAfterCreate = e.target.checked; });
 
     document.getElementById('vmAddSubmit')?.addEventListener('click', () => {
-      const base = activeVms[0] ? JSON.parse(JSON.stringify(activeVms[0])) : { id: 'new-vm', name: 'NewVM', running: false };
-      base.id = `demo-${Date.now().toString(16)}`;
-      base.name = d.name.trim() || 'NewVM';
-      base.running = Boolean(d.startAfterCreate);
-      base.osType = d.osKey === 'linux' ? 'Linux' : d.osKey === 'other' ? 'Other' : 'Windows';
-      activeVms.unshift(base);
-      state.selectedVmId = base.id;
+      state.vmAddCompareAll = false;
+      state.vmAddCompareFlowIcons = false;
+      startVmAddCreationRun(state.vmAddCreate.simOutcome || 'success', { loop: false });
+    });
+
+    document.getElementById('vmAddCreateBackBtn')?.addEventListener('click', () => {
+      cancelVmAddCreation(2);
+      renderVmAddView();
+    });
+    document.getElementById('vmAddCreateRetryBtn')?.addEventListener('click', () => {
+      startVmAddCreationRun(state.vmAddCreate.simOutcome || 'success', { loop: false });
+    });
+    const closeWizardToVm = ({ keepInstalling = false } = {}) => {
+      if (state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
+        const committedId = commitCreatedDemoVm(state.vmAddCreate.pendingSnap);
+        state.vmAddCreate.createdVmId = committedId;
+        state.vmAddCreate.pendingSnap = null;
+        state.selectedVmId = committedId;
+      }
+      const targetId = state.vmAddCreate.createdVmId || state.selectedVmId;
+      const vm = activeVms.find((item) => item.id === targetId) || activeVms[0];
+      clearVmAddCreationTimers();
+      if (!keepInstalling) {
+        clearVmAddInstallTimers();
+        state.vmAddInstall.phase = 'config';
+        state.vmAddInstall.loopPreview = false;
+        state.vmAddInstall.progress = 0;
+        state.vmAddInstall.stageText = '';
+        state.vmAddInstall.errorMessage = '';
+      }
+      if (vm) {
+        state.selectedVmId = vm.id;
+        activateDemoVm(vm.id);
+      }
+      state.activeTabKey = 'overview';
       state.vmAddOpen = false;
+      state.vmAddStep = 1;
+      state.vmAddCompareAll = false;
+      state.vmAddCompareFlowIcons = false;
+      state.vmAddCreate.loopPreview = false;
+      state.vmAddCreate.status = 'idle';
+      state.vmAddCreate.pendingSnap = null;
       syncVmAddVisibility();
       renderVmList();
       renderDashboardSummary();
       renderActiveWorkspace();
+    };
+
+    document.getElementById('vmAddCreateDoneBtn')?.addEventListener('click', () => {
+      closeWizardToVm({ keepInstalling: false });
+    });
+    document.getElementById('vmAddCreateNextStep4Btn')?.addEventListener('click', () => {
+      clearVmAddCreationTimers();
+      if (state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
+        const committedId = commitCreatedDemoVm(state.vmAddCreate.pendingSnap);
+        state.vmAddCreate.createdVmId = committedId;
+        state.vmAddCreate.pendingSnap = null;
+        state.selectedVmId = committedId;
+        renderVmList();
+        renderDashboardSummary();
+      }
+      ensureVmAddInstallDefaults();
+      state.vmAddInstall.phase = 'config';
+      state.vmAddInstall.loopPreview = false;
+      state.vmAddInstall.progress = 0;
+      state.vmAddInstall.stageText = '';
+      state.vmAddInstall.errorMessage = '';
+      state.vmAddStep = 4;
+      renderVmAddView();
+    });
+
+    const syncVmAddUnattendValidationUi = () => {
+      const msg = validateVmAddUnattend(state.vmAddInstall, state.vmAddCreate.actualName || d.name || 'NewVM');
+      const banner = document.getElementById('vmAddUnattendErrorBanner');
+      const errText = document.getElementById('vmAddUnattendErrorText');
+      const startBtn = document.getElementById('vmAddUnattendStartBtn');
+      if (banner) banner.hidden = !msg;
+      if (errText) errText.textContent = msg;
+      if (startBtn) startBtn.disabled = Boolean(msg);
+      return msg;
+    };
+
+    document.getElementById('vmAddUnattendEdition')?.addEventListener('change', (e) => {
+      state.vmAddInstall.edition = e.target.value;
+    });
+    document.getElementById('vmAddUnattendLang')?.addEventListener('change', (e) => {
+      state.vmAddInstall.language = e.target.value;
+    });
+    document.getElementById('vmAddUnattendUser')?.addEventListener('input', (e) => {
+      state.vmAddInstall.username = e.target.value;
+      syncVmAddUnattendValidationUi();
+    });
+    document.getElementById('vmAddUnattendPass')?.addEventListener('input', (e) => {
+      state.vmAddInstall.password = e.target.value;
+    });
+    document.getElementById('vmAddUnattendPassToggle')?.addEventListener('click', () => {
+      const nextShow = !state.vmAddInstall.showPassword;
+      state.vmAddInstall.showPassword = nextShow;
+      const passEl = document.getElementById('vmAddUnattendPass');
+      const toggleBtn = document.getElementById('vmAddUnattendPassToggle');
+      if (passEl) {
+        passEl.type = nextShow ? 'text' : 'password';
+        passEl.focus();
+      }
+      if (toggleBtn) {
+        toggleBtn.title = nextShow ? '隐藏密码' : '显示密码';
+        const iconSpan = toggleBtn.querySelector('.fi');
+        if (iconSpan) iconSpan.innerHTML = nextShow ? '&#xED1A;' : '&#xE7B3;';
+      }
+    });
+    document.getElementById('vmAddUnattendBypass')?.addEventListener('click', () => {
+      state.vmAddInstall.bypassChecks = !state.vmAddInstall.bypassChecks;
+      renderVmAddView();
+    });
+    document.getElementById('vmAddUnattendAutoLogon')?.addEventListener('click', () => {
+      state.vmAddInstall.autoLogon = !state.vmAddInstall.autoLogon;
+      renderVmAddView();
+    });
+    document.getElementById('vmAddUnattendSkipBtn')?.addEventListener('click', () => {
+      closeWizardToVm({ keepInstalling: false });
+    });
+    document.getElementById('vmAddUnattendStartBtn')?.addEventListener('click', () => {
+      if (syncVmAddUnattendValidationUi()) return;
+      startVmAddInstallRun({ loop: false });
+    });
+    document.getElementById('vmAddInstallBgBtn')?.addEventListener('click', () => {
+      closeWizardToVm({ keepInstalling: true });
+    });
+    document.getElementById('vmAddInstallDoneBtn')?.addEventListener('click', () => {
+      closeWizardToVm({ keepInstalling: false });
+    });
+    document.getElementById('vmAddInstallBackCfgBtn')?.addEventListener('click', () => {
+      cancelVmAddInstall();
+      renderVmAddView();
+    });
+    document.getElementById('vmAddInstallBackToCfgChip')?.addEventListener('click', () => {
+      cancelVmAddInstall();
+      renderVmAddView();
+    });
+    document.getElementById('vmAddInstallRetryBtn')?.addEventListener('click', () => {
+      startVmAddInstallRun({ loop: false });
+    });
+    document.getElementById('vmAddInstallConsoleBtn')?.addEventListener('click', () => {
+      const targetId = state.vmAddCreate.createdVmId || state.selectedVmId;
+      const vm = activeVms.find((item) => item.id === targetId) || activeVms[0];
+      if (vm) {
+        vm.running = true;
+        state.selectedVmId = vm.id;
+        activateDemoVm(vm.id);
+        renderVmList();
+        renderDashboardSummary();
+      }
+      document.getElementById('vmConnectBtn')?.click();
+    });
+    document.getElementById('vmAddUnattendSingleLangBtn')?.addEventListener('click', () => {
+      state.vmAddInstall.multiLangDemo = false;
+      ensureVmAddInstallDefaults();
+      renderVmAddView();
+    });
+    document.getElementById('vmAddUnattendMultiLangBtn')?.addEventListener('click', () => {
+      state.vmAddInstall.multiLangDemo = true;
+      ensureVmAddInstallDefaults();
+      renderVmAddView();
+    });
+    document.getElementById('vmAddUnattendLoopDemoBtn')?.addEventListener('click', () => {
+      startVmAddInstallRun({ loop: true });
+    });
+    document.getElementById('vmAddUnattendDoneDemoBtn')?.addEventListener('click', () => {
+      startVmAddInstallRun({ instant: true, loop: false });
+    });
+    document.getElementById('vmAddUnattendErrDemoBtn')?.addEventListener('click', () => {
+      startVmAddInstallRun({ error: true, loop: false });
+    });
+    document.getElementById('vmAddToggleCompareBtn')?.addEventListener('click', () => {
+      state.vmAddCompareAll = !state.vmAddCompareAll;
+      if (state.vmAddCompareAll) state.vmAddCompareFlowIcons = false;
+      if (state.vmAddCompareAll && state.vmAddCreate.status !== 'creating') {
+        startVmAddCreationRun('success', { loop: true });
+        return;
+      }
+      renderVmAddView();
+    });
+    document.getElementById('vmAddToggleFlowCompareBtn')?.addEventListener('click', () => {
+      state.vmAddCompareFlowIcons = !state.vmAddCompareFlowIcons;
+      if (state.vmAddCompareFlowIcons) {
+        state.vmAddCompareAll = false;
+        state.vmAddProgressVariant = 'flow-energy';
+      }
+      if (state.vmAddCompareFlowIcons && state.vmAddCreate.status !== 'creating') {
+        startVmAddCreationRun('success', { loop: true });
+        return;
+      }
+      renderVmAddView();
+    });
+    document.getElementById('vmAddLoopToggleBtn')?.addEventListener('click', () => {
+      const outcome = state.vmAddCreate.simOutcome === 'name-conflict' ? 'name-conflict' : 'success';
+      startVmAddCreationRun(outcome, { loop: true });
+    });
+    document.getElementById('vmAddInstantDoneBtn')?.addEventListener('click', () => {
+      startVmAddCreationRun(state.vmAddCreate.simOutcome === 'name-conflict' ? 'name-conflict' : 'success', { loop: false, instant: true });
+    });
+    root.querySelectorAll('[data-vmadd-progress-variant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextVar = btn.getAttribute('data-vmadd-progress-variant') || 'flow-energy';
+        state.vmAddProgressVariant = nextVar;
+        if (state.vmAddCreate.status !== 'creating') {
+          startVmAddCreationRun('success', { loop: true });
+          return;
+        }
+        renderVmAddView();
+      });
+    });
+    root.querySelectorAll('[data-vmadd-flow-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.getAttribute('data-vmadd-flow-mode') || 'screen-inside';
+        state.vmAddFlowIconMode = nextMode;
+        state.vmAddProgressVariant = 'flow-energy';
+        if (state.vmAddCreate.status !== 'creating') {
+          startVmAddCreationRun('success', { loop: true });
+          return;
+        }
+        renderVmAddView();
+      });
+    });
+    root.querySelectorAll('[data-pick-progress-variant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextVar = btn.getAttribute('data-pick-progress-variant') || 'flow-energy';
+        state.vmAddProgressVariant = nextVar;
+        state.vmAddCompareAll = false;
+        renderVmAddView();
+      });
+    });
+    root.querySelectorAll('[data-pick-flow-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.getAttribute('data-pick-flow-mode') || 'screen-inside';
+        state.vmAddFlowIconMode = nextMode;
+        state.vmAddProgressVariant = 'flow-energy';
+        state.vmAddCompareFlowIcons = false;
+        renderVmAddView();
+      });
+    });
+    root.querySelectorAll('[data-vmadd-sim]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-vmadd-sim') || 'success';
+        state.vmAddCreate.simOutcome = mode;
+        startVmAddCreationRun(mode, { loop: false });
+      });
     });
 
     document.getElementById('vmImportPickFolder')?.addEventListener('click', () => {
@@ -7957,14 +11616,55 @@ export function initUiDesignWorkbench() {
       renderVmAddView();
     });
     document.getElementById('vmImportConfirmBtn')?.addEventListener('click', () => {
-      const base = activeVms[0] ? JSON.parse(JSON.stringify(activeVms[0])) : { id: 'import-vm', name: 'Ubuntu-Backup', running: false };
-      base.id = `import-${Date.now().toString(16)}`;
-      base.name = 'Ubuntu-Backup';
-      base.running = false;
-      base.osType = 'Linux';
+      const vmId = `import-${Date.now().toString(16)}`;
+      const base = {
+        id: vmId,
+        name: 'Ubuntu-Backup',
+        osImage: '/ui-design/os/Ubuntu.svg',
+        running: false,
+        stateText: '已关机',
+        uptime: '00:00:00',
+        liveUptime: '00:12:00',
+        cores: 4,
+        memoryGb: 4,
+        usedMemoryGb: 0,
+        generation: 2,
+        gen: 2,
+        versionText: '版本 12.3',
+        generationText: '',
+        osText: 'Ubuntu',
+        gpuText: '',
+        ipWhenRunning: '172.24.118.152',
+        ipv6WhenRunning: 'fe80::215:5dff:fe01:9002',
+        gpus: [],
+        storageItems: [
+          {
+            id: `st-${vmId}-0`,
+            driveType: 'HardDisk',
+            diskType: 'Virtual',
+            vhdType: 'Dynamic',
+            vhdFormat: '动态扩展',
+            displayName: 'Ubuntu-Backup.vhdx',
+            sizeText: '18.2 GB',
+            capacityText: '64 GB',
+            controllerType: 'SCSI',
+            controllerNumber: 0,
+            controllerLocation: 0,
+            path: 'D:\\Hyper-V\\Exports\\Ubuntu-Backup\\Ubuntu-Backup.vhdx',
+            hasIsoMedia: false,
+            isPassthroughStale: false,
+            expanded: false
+          }
+        ],
+        disks: [],
+        adapters: [{ key: `net-${vmId}-0`, title: '网络适配器', subtitle: 'Default Switch', mac: '00155D019002' }]
+      };
+      state.gpuAssignmentsByVm[vmId] = [];
+      state.pcieDevicesByVm[vmId] = [];
       activeVms.unshift(base);
-      state.selectedVmId = base.id;
+      state.selectedVmId = vmId;
       state.vmAddOpen = false;
+      activateDemoVm(vmId);
       syncVmAddVisibility();
       renderVmList();
       renderDashboardSummary();
@@ -7974,7 +11674,22 @@ export function initUiDesignWorkbench() {
 
   document.getElementById('vmAddBtn')?.addEventListener('click', () => {
     state.vmAddOpen = !state.vmAddOpen;
-    if (state.vmAddOpen) renderVmAddView();
+    if (!state.vmAddOpen) {
+      if (state.vmAddCreate.status === 'creating' || state.vmAddCreate.status === 'success' || state.vmAddStep >= 3) {
+        cancelVmAddCreation(1);
+      } else {
+        clearVmAddCreationTimers();
+        clearVmAddInstallTimers();
+      }
+    } else {
+      if (state.vmAddStep >= 3 && state.vmAddCreate.status !== 'creating' && state.vmAddInstall.phase !== 'installing') {
+        cancelVmAddCreation(1);
+      }
+      if (!state.vmAddDraft.manualPathEdited) {
+        state.vmAddDraft.path = resolveAppDefaultVmPath();
+      }
+      renderVmAddView();
+    }
     syncVmAddVisibility();
   });
 
@@ -8125,7 +11840,9 @@ export function initUiDesignWorkbench() {
     winEl.setAttribute('data-theme', resolved);
     applyAccentVariables();
     if (state.navTarget === 'settings') renderAppSettingsPage();
+    if (state.navTarget === 'host' && hostMod) hostMod.renderHostPage();
     if (state.activeTabKey === 'overview') renderOverview();
+    notifyParentHostState();
   }
 
   function buildAppSettingsControlsHtml() {
@@ -8710,15 +12427,7 @@ export function initUiDesignWorkbench() {
     const flyout = document.getElementById('settingInfoFlyout');
     if (infoBtn && flyout) {
       e.stopPropagation();
-      const desc = infoBtn.getAttribute('data-info-desc') || '';
-      const winRect = winEl.getBoundingClientRect();
-      const btnRect = infoBtn.getBoundingClientRect();
-      flyout.textContent = desc;
-      flyout.hidden = false;
-      const left = Math.max(12, Math.min(winRect.width - 352, btnRect.left - winRect.left - 8));
-      const top = btnRect.bottom - winRect.top + 6;
-      flyout.style.left = `${left}px`;
-      flyout.style.top = `${top}px`;
+      openSettingInfoFlyout(infoBtn, infoBtn.getAttribute('data-info-desc') || '');
       return;
     }
     if (flyout && !flyout.hidden && !e.target.closest('#settingInfoFlyout')) {
@@ -8851,83 +12560,12 @@ export function initUiDesignWorkbench() {
   bindResize('winResizeBL', -1, 1);
   bindResize('winResizeBR', 1, 1);
 
-  // Right-side Design Candidates Panel bindings
-  const summaryCard = document.getElementById('vmSummaryCard');
-  const dashboardBorder = document.getElementById('vmDashboardBorder');
-  document.querySelectorAll('[data-summary-candidate]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const variant = btn.getAttribute('data-summary-candidate') || 'mid-3row';
-      if (summaryCard) {
-        summaryCard.setAttribute('data-summary-variant', variant);
-      }
-      if (dashboardBorder) {
-        dashboardBorder.classList.toggle('merged-tabs-mode', variant === 'merged-tabs');
-      }
-      requestAnimationFrame(() => {
-        layoutDynamicGrids();
-        const bar = document.getElementById('vmPageTabsBar');
-        if (bar) ensureSelectedTabVisible(bar);
-      });
-    });
-  });
-
-  document.querySelectorAll('[data-tag-toggle]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const key = btn.getAttribute('data-tag-toggle');
-      if (!key) return;
-      if (!state.activeTags) {
-        state.activeTags = {
-          os: true,
-          firmware: true,
-          gpu: true,
-          gpuHideEmpty: false,
-          ip: true,
-          spec: false,
-          version: false,
-          folder: false
-        };
-      }
-      state.activeTags[key] = !state.activeTags[key];
-      btn.classList.toggle('active', !!state.activeTags[key]);
-      renderDashboardSummary();
-    });
-  });
-
   function focusOverviewDevice(kind = 'mem', idx = 0) {
     if (state.navTarget !== 'vm') switchNavigationTarget('vm');
     state.activeTabKey = 'overview';
     state.tcSelected = { kind, idx };
     renderPageTabs();
     renderActiveWorkspace();
-  }
-
-  // Allow dragging the right-side Design Candidates Panel by its header
-  const dcpPanel = document.getElementById('designCandidatesPanel');
-  const dcpHeader = document.getElementById('dcpHeader');
-  if (dcpPanel && dcpHeader) {
-    let dcpDragging = false;
-    let dcpOffX = 0;
-    let dcpOffY = 0;
-    let dcpStartX = 0;
-    let dcpStartY = 0;
-    dcpHeader.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      dcpDragging = true;
-      dcpStartX = e.clientX - dcpOffX;
-      dcpStartY = e.clientY - dcpOffY;
-      dcpHeader.setPointerCapture(e.pointerId);
-    });
-    dcpHeader.addEventListener('pointermove', (e) => {
-      if (!dcpDragging) return;
-      dcpOffX = e.clientX - dcpStartX;
-      dcpOffY = e.clientY - dcpStartY;
-      dcpPanel.style.transform = `translate3d(${dcpOffX}px, ${dcpOffY}px, 0)`;
-    });
-    dcpHeader.addEventListener('pointerup', (e) => {
-      if (!dcpDragging) return;
-      dcpDragging = false;
-      dcpHeader.releasePointerCapture(e.pointerId);
-    });
   }
 
   if (typeof ResizeObserver !== 'undefined') {
@@ -8986,15 +12624,6 @@ export function initUiDesignWorkbench() {
     });
   }
 
-  const hostCandidateMappings = (() => {
-    try {
-      const panel = document.getElementById('designCandidatesPanel');
-      return JSON.parse(panel?.dataset?.dcpMappings || '[]');
-    } catch {
-      return [];
-    }
-  })();
-
   const VALID_STORAGE_ADD_VARIANTS = new Set(['pivot-2x3', 'pivot-3x2', 'matrix-card']);
   const VALID_DISK_CAP_LAYOUTS = new Set(['header-edge-6', 'header-edge-8', 'header-edge', 'bar-only', 'bar-pct']);
   const VALID_NIC_VARIANTS = new Set(['unified', 'inline-converged', 'pill-tabs', 'legacy']);
@@ -9012,14 +12641,21 @@ export function initUiDesignWorkbench() {
     'c-iso-chain'
   ]);
 
+  const VALID_VM_SCREEN_MODES = new Set(['hover', 'click', 'overview']);
+
   function getHostPanelSyncState() {
     const vm = getVm();
+    const uiTheme = winEl.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     return {
       ...(hostMod ? hostMod.getHostOverviewCandidate() : DEFAULT_HOST_OVERVIEW_CANDIDATE),
+      isHostNetTopo: false,
+      uiTheme,
       checkpointCandidate: state.checkpointCandidate || 'c-brand-matte',
       storageAddVariant: state.storageAddVariant || 'pivot-2x3',
       storageVmGen: String(Number(vm?.generation) === 1 ? 1 : 2),
       diskCapLayout: state.diskCapLayout || 'header-edge-6',
+      vmCandidatePanel: null,
+      vmScreenPreviewMode: state.vmScreenPreviewMode || 'hover',
       nicVariant: state.nicVariant || 'unified',
       nicMode: state.nicMode || 'list',
       nicHostSwitches: state.nicHostSwitches || 'one',
@@ -9029,16 +12665,6 @@ export function initUiDesignWorkbench() {
       nicAdvLabel: state.nicAdvLabel || '策略',
       nicAdvIcon: state.nicAdvIcon || 'E71C'
     };
-  }
-
-  function syncStandaloneHostRailPanel() {
-    const cfg = getHostPanelSyncState();
-    hostCandidateMappings.forEach(([attr, key]) => {
-      document.querySelectorAll(`#designCandidatesPanel [${attr}]`).forEach((btn) => {
-        const raw = btn.getAttribute(attr);
-        btn.classList.toggle('active', raw === 'toggle' ? cfg[key] === 'on' : raw === cfg[key]);
-      });
-    });
   }
 
   function notifyParentHostState() {
@@ -9072,9 +12698,97 @@ export function initUiDesignWorkbench() {
     renderActiveWorkspace();
   }
 
+  function applyVmListPreset(presetKey) {
+    const makeVm = (id, name, running, osType = 'Windows', gen = 2) => {
+      const tpl = VM_ITEMS[0] ? JSON.parse(JSON.stringify(VM_ITEMS[0])) : { cores: 4, memoryGb: 4 };
+      return { ...tpl, id, name, running, osType, generation: gen };
+    };
+
+    vmGroupsState.length = 0;
+    if (presetKey === 'flat-5') {
+      activeVms = [
+        makeVm('vm-1', 'Windows 11 Dev', true, 'Windows'),
+        makeVm('vm-2', 'Ubuntu 24.04 LTS', true, 'Linux'),
+        makeVm('vm-3', 'Debian Server', false, 'Linux'),
+        makeVm('vm-4', 'Windows 10 Test', false, 'Windows'),
+        makeVm('vm-5', 'OpenWrt Router', true, 'Linux')
+      ];
+    } else if (presetKey === 'single-group') {
+      activeVms = [
+        ...VM_ITEMS.map((v) => JSON.parse(JSON.stringify(v))),
+        makeVm('vm-extra-1', 'Ubuntu-API', true, 'Linux')
+      ];
+      vmGroupsState.push({
+        id: 'grp-dev',
+        name: '开发环境',
+        collapsed: false,
+        vmIds: [activeVms[1]?.id, 'vm-extra-1'].filter(Boolean)
+      });
+    } else if (presetKey === 'multi-group') {
+      activeVms = [
+        makeVm('vm-p1', 'Gateway-Prod', true, 'Linux'),
+        makeVm('vm-p2', 'SQL-Primary', true, 'Windows'),
+        makeVm('vm-t1', 'Win11-Insider', true, 'Windows'),
+        makeVm('vm-t2', 'Fedora-Workstation', false, 'Linux'),
+        makeVm('vm-a1', 'Win7-Legacy', false, 'Windows', 1),
+        makeVm('vm-a2', 'CentOS-Old', false, 'Linux'),
+        makeVm('vm-u1', 'Playground', false, 'Windows')
+      ];
+      vmGroupsState.push(
+        { id: 'grp-prod', name: '生产环境', collapsed: false, vmIds: ['vm-p1', 'vm-p2'] },
+        { id: 'grp-test', name: '测试实验', collapsed: false, vmIds: ['vm-t1', 'vm-t2'] },
+        { id: 'grp-arch', name: '归档镜像', collapsed: true, vmIds: ['vm-a1', 'vm-a2'] }
+      );
+    } else if (presetKey === 'dense-12') {
+      activeVms = Array.from({ length: 12 }, (_, idx) =>
+        makeVm(`vm-d${idx + 1}`, idx % 2 === 0 ? `Win11-Node-${idx + 1}` : `Linux-Worker-${idx + 1}`, idx < 5, idx % 2 === 0 ? 'Windows' : 'Linux')
+      );
+      vmGroupsState.push(
+        { id: 'grp-cluster-a', name: '集群节点 A', collapsed: false, vmIds: ['vm-d1', 'vm-d2', 'vm-d3', 'vm-d4'] },
+        { id: 'grp-cluster-b', name: '集群节点 B', collapsed: false, vmIds: ['vm-d5', 'vm-d6', 'vm-d7', 'vm-d8'] }
+      );
+    } else if (presetKey === 'long-names') {
+      activeVms = [
+        makeVm('vm-l1', 'Production-Kubernetes-ControlPlane-Node-01-ARM64', true, 'Linux'),
+        makeVm('vm-l2', 'Windows-11-Enterprise-24H2-Evaluation-Sandbox', false, 'Windows'),
+        makeVm('vm-l3', 'Standalone-Test-VM', false, 'Other')
+      ];
+      vmGroupsState.push(
+        { id: 'grp-long', name: '超长分组名称示例用于验证侧边栏宽度省略效果', collapsed: false, vmIds: ['vm-l1', 'vm-l2'] },
+        { id: 'grp-empty', name: '空白分组示例', collapsed: false, vmIds: [] }
+      );
+    } else if (presetKey === 'empty') {
+      activeVms = [];
+    }
+
+    state.vmAddOpen = false;
+    syncVmAddVisibility();
+    state.selectedVmId = activeVms[0]?.id || null;
+    if (!serverAdapter.isLive) {
+      hydrateDemoVms(activeVms);
+      if (state.selectedVmId) activateDemoVm(state.selectedVmId);
+    }
+    if (state.navTarget !== 'vm') switchNavigationTarget('vm');
+    renderVmList();
+    renderDashboardSummary();
+    renderActiveWorkspace();
+  }
+
   async function applyHostCandidatePayload(payload) {
     if (!payload || typeof payload !== 'object') return;
+    if (typeof payload.vmListPreset === 'string') {
+      applyVmListPreset(payload.vmListPreset);
+    }
+    if (typeof payload.vmGroupBadge === 'string') {
+      vmGroupBadgeMode = payload.vmGroupBadge;
+      renderVmList();
+    }
     const {
+      vmListPreset,
+      vmGroupBadge,
+      vmScreenPreviewMode,
+      vmScreenDemoPower,
+      vmScreenTrigger,
       checkpointCandidate,
       checkpointShowThumbs,
       storageAddVariant,
@@ -9091,6 +12805,64 @@ export function initUiDesignWorkbench() {
       ...hostPayload
     } = payload;
 
+    const vm = getVm();
+    let handledVmScreen = false;
+    const ensureDemoVmRunning = () => {
+      if (!vm || vm._empty) return false;
+      if (vm.running) return true;
+      if (serverAdapter.isLive) {
+        void toggleVmPower();
+        return false;
+      }
+      vm.running = true;
+      vm.stateText = '运行中';
+      vm.uptime = vm.liveUptime || '00:18:42';
+      renderVmList();
+      return true;
+    };
+
+    if (typeof vmScreenPreviewMode === 'string' && VALID_VM_SCREEN_MODES.has(vmScreenPreviewMode)) {
+      state.vmScreenPreviewMode = vmScreenPreviewMode;
+      state.vmScreenPreviewOpen = false;
+      setVmScreenHoverOpen(false);
+      setVmScreenLightboxOpen(false);
+      handledVmScreen = true;
+    }
+    if (vmScreenDemoPower === 'start' || vmScreenDemoPower === 'stop') {
+      if (vm && !vm._empty) {
+        if (serverAdapter.isLive) {
+          if ((vmScreenDemoPower === 'start') !== Boolean(vm.running)) {
+            void toggleVmPower();
+          }
+        } else {
+          vm.running = vmScreenDemoPower === 'start';
+          vm.stateText = vm.running ? '运行中' : '已关机';
+          vm.uptime = vm.running ? (vm.liveUptime || '00:18:42') : '00:00:00';
+          if (!vm.running) {
+            state.vmScreenPreviewOpen = false;
+            setVmScreenHoverOpen(false);
+            setVmScreenLightboxOpen(false);
+          }
+          renderVmList();
+        }
+      }
+      handledVmScreen = true;
+    }
+    if (vmScreenTrigger === 'refresh') {
+      state.vmScreenRefreshSeq += 1;
+      handledVmScreen = true;
+    } else if (vmScreenTrigger === 'open') {
+      if (ensureDemoVmRunning()) {
+        renderDashboardSummary();
+        if (state.vmScreenPreviewMode === 'hover') {
+          setVmScreenHoverOpen(true);
+        } else if (state.vmScreenPreviewMode === 'click') {
+          setVmScreenLightboxOpen(true);
+        }
+      }
+      handledVmScreen = true;
+    }
+
     let handledCheckpoint = false;
     if (typeof checkpointCandidate === 'string' && VALID_CHECKPOINT_CANDIDATES.has(checkpointCandidate)) {
       state.checkpointCandidate = checkpointCandidate;
@@ -9103,7 +12875,6 @@ export function initUiDesignWorkbench() {
     }
 
     let handledNic = false;
-    const vm = getVm();
     const needsDevicesReset =
       vm &&
       ((nicMode === 'policy' && state.nicScenario === 'empty') ||
@@ -9179,7 +12950,20 @@ export function initUiDesignWorkbench() {
       handledNic = true;
     }
 
-    if (handledCheckpoint) {
+    if (handledVmScreen) {
+      if (state.navTarget !== 'vm') switchNavigationTarget('vm');
+      state.vmAddOpen = false;
+      state.activeTabKey = 'overview';
+      syncVmAddVisibility();
+      renderPageTabs();
+      renderDashboardSummary();
+      renderActiveWorkspace();
+      if (vmScreenTrigger === 'open' && state.vmScreenPreviewMode === 'overview') {
+        requestAnimationFrame(() => {
+          document.getElementById('vmOverviewScreenCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      }
+    } else if (handledCheckpoint) {
       focusCheckpointsTab();
     } else if (handledNic) {
       focusNetworkSettingsTab();
@@ -9200,24 +12984,22 @@ export function initUiDesignWorkbench() {
     }
 
     if (Object.keys(hostPayload).length > 0) {
+      if (Object.keys(hostPayload).length === 1 && typeof hostPayload.topoViewportRightInset === 'number') {
+        if (state.navTarget === 'host') {
+          const activeHostMod = hostMod || (await loadHostMod());
+          activeHostMod.setHostOverviewCandidate({ topoViewportRightInset: hostPayload.topoViewportRightInset });
+        }
+        return;
+      }
+      if (hostPayload.uiTheme === 'dark' || hostPayload.uiTheme === 'light') {
+        applyThemeFromMode(hostPayload.uiTheme);
+      }
       if (state.navTarget !== 'host') switchNavigationTarget('host');
       const activeHostMod = hostMod || (await loadHostMod());
       activeHostMod.setHostOverviewCandidate(hostPayload);
     }
-    syncStandaloneHostRailPanel();
     notifyParentHostState();
   }
-
-  hostCandidateMappings.forEach(([attr, key]) => {
-    document.querySelectorAll(`#designCandidatesPanel [${attr}]`).forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const val = btn.getAttribute(attr);
-        if (!val) return;
-        const nextVal = val === 'toggle' ? (btn.classList.contains('active') ? 'off' : 'on') : val;
-        applyHostCandidatePayload({ [key]: nextVal });
-      });
-    });
-  });
 
   function applyGpuCandidateData(data) {
     if (!data || typeof data !== 'object') return;
@@ -9349,7 +13131,6 @@ export function initUiDesignWorkbench() {
       }
       if (targetVm && typeof msg.payload.running === 'boolean') {
         targetVm.running = msg.payload.running;
-        syncStandaloneHostRailPanel();
         notifyParentHostState();
         renderVmList();
         renderDashboardSummary();
@@ -9422,10 +13203,28 @@ export function initUiDesignWorkbench() {
   });
 
   // Initial render
+  hydrateDemoVms(activeVms);
+  activateDemoVm(state.selectedVmId);
+  ensureDemoMemoryRangeActive(getVm());
   applyAccentVariables();
-  syncStandaloneHostRailPanel();
   renderVmList();
   renderDashboardSummary();
   renderPageTabs();
   renderActiveWorkspace();
+
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    const previewPayload = {};
+    const qStoragePreset = qp.get('storagePreset');
+    const qStorageStyle = qp.get('storageStyle');
+    const qMockVmCount = qp.get('mockVmCount');
+    const qMockGpuCount = qp.get('mockGpuCount');
+    if (qStoragePreset) previewPayload.mockStoragePreset = qStoragePreset;
+    if (qStorageStyle) previewPayload.storageStyle = qStorageStyle;
+    if (qMockVmCount) previewPayload.mockVmCount = qMockVmCount;
+    if (qMockGpuCount) previewPayload.mockGpuCount = qMockGpuCount;
+    if (Object.keys(previewPayload).length > 0) {
+      applyHostCandidatePayload(previewPayload);
+    }
+  } catch {}
 }
