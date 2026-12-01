@@ -74,10 +74,9 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
         string? identity = null;
         if (replaceExisting)
         {
-            using (var old = volume.PinFile(linkPath)) identity = HostDiskResource.Image(old);
             backupPath = $"{linkPath}.exhyperv-backup-{Guid.NewGuid():N}";
-            // 用刚核对的普通文件身份备份，失败时按同一身份移回。
-            OwnedFileOperations.MoveOrDelete(linkPath, identity, backupPath);
+            // 在已固定且无重解析点的来宾父目录中按句柄暂存备份（兼容硬链接与已确认旧链接），失败时按同一身份移回。
+            identity = volume.StageExistingLeafForReplacement(linkPath, backupPath);
         }
 
         try
@@ -89,10 +88,10 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
         {
             if (backupPath != null)
             {
-                try { OwnedFileOperations.MoveOrDelete(backupPath, identity!, linkPath); }
+                try { volume.RestoreStagedLeaf(backupPath, linkPath, identity!); }
                 catch (Exception restoreError)
                 {
-                    // 目标若被其他操作占用，不删除它；保留备份并报告恢复位置。
+                    // 目标若被其他操作占用，不删除它，保留备份并报告恢复位置。
                     throw new AggregateException(
                         $"Unable to create link {linkPath}. Rollback failed. Backup retained at {backupPath}.",
                         createError, restoreError);
@@ -105,7 +104,7 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
         {
             try
             {
-                OwnedFileOperations.MoveOrDelete(backupPath, identity!, null);
+                volume.DeleteStagedLeaf(backupPath, identity!);
             }
             catch (Exception error)
             {

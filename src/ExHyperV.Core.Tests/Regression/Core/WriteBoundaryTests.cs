@@ -193,6 +193,66 @@ public sealed class WriteBoundaryTests
             Directory.Delete(root, true);
         }
     }
+
+    [TestMethod]
+    public void GuestCopyAndStagingReplaceHardlinkedLeafWithoutMutatingSibling()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ExHyperV-Hardlink-" + Guid.NewGuid().ToString("N"));
+        string guest = Directory.CreateDirectory(Path.Combine(root, "guest")).FullName;
+        string sys32 = Directory.CreateDirectory(Path.Combine(guest, "Windows", "System32")).FullName;
+        string repoPkg = Directory.CreateDirectory(Path.Combine(sys32, "HostDriverStore", "FileRepository", "pkg_old")).FullName;
+        try
+        {
+            string source = Path.Combine(root, "source.dll");
+            File.WriteAllText(source, "updated-payload");
+
+            string twin = Path.Combine(guest, "twin.dll");
+            string linkedCopyTarget = Path.Combine(repoPkg, "drv.dll");
+            File.WriteAllText(twin, "original-twin");
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+            { Arguments = $"/d /c mklink /H \"{linkedCopyTarget}\" \"{twin}\"", CreateNoWindow = true, UseShellExecute = false };
+            using (var cmd = System.Diagnostics.Process.Start(start)!) { cmd.WaitForExit(); Assert.AreEqual(0, cmd.ExitCode); }
+            File.SetAttributes(twin, FileAttributes.ReadOnly);
+
+            using var volume = new GuestVolumeFiles(guest);
+            volume.CopyFile(source, linkedCopyTarget, readOnly: true);
+            Assert.AreEqual("updated-payload", File.ReadAllText(linkedCopyTarget));
+            Assert.AreEqual("original-twin", File.ReadAllText(twin));
+            Assert.IsTrue(File.GetAttributes(twin).HasFlag(FileAttributes.ReadOnly));
+
+            // Staging and deleting a WinSxS-style hardlinked DLL leaves its sibling untouched.
+            string vulkan = Path.Combine(sys32, "vulkan-1.dll");
+            var hlStart = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+            { Arguments = $"/d /c mklink /H \"{vulkan}\" \"{twin}\"", CreateNoWindow = true, UseShellExecute = false };
+            using (var cmd = System.Diagnostics.Process.Start(hlStart)!) { cmd.WaitForExit(); Assert.AreEqual(0, cmd.ExitCode); }
+
+            string backup = vulkan + ".backup";
+            string identity = volume.StageExistingLeafForReplacement(vulkan, backup);
+            Assert.IsFalse(File.Exists(vulkan));
+            Assert.IsTrue(File.Exists(backup));
+            volume.RestoreStagedLeaf(backup, vulkan, identity);
+            Assert.IsTrue(File.Exists(vulkan));
+            identity = volume.StageExistingLeafForReplacement(vulkan, backup);
+            volume.DeleteStagedLeaf(backup, identity);
+            Assert.IsFalse(File.Exists(backup));
+            Assert.AreEqual("original-twin", File.ReadAllText(twin));
+
+            // Confirmed HostDriverStore link validation permits upgrading old driver links while rejecting escapes.
+            string linkTargetOld = @"C:\Windows\System32\HostDriverStore\FileRepository\pkg_old\drv.dll";
+            Assert.IsTrue(VmGpuService.IsConfirmedHostDriverLinkTarget(vulkan, linkTargetOld, guest));
+            Assert.IsTrue(VmGpuService.IsConfirmedHostDriverLinkTarget(vulkan, @"HostDriverStore\FileRepository\pkg_old\drv.dll", guest));
+            Assert.IsFalse(VmGpuService.IsConfirmedHostDriverLinkTarget(vulkan, @"C:\Windows\System32\evil.dll", guest));
+            Assert.IsFalse(VmGpuService.IsConfirmedHostDriverLinkTarget(vulkan, @"..\outside.dll", guest));
+        }
+        finally
+        {
+            string twinPath = Path.Combine(guest, "twin.dll");
+            if (File.Exists(twinPath)) File.SetAttributes(twinPath, FileAttributes.Normal);
+            string drvPath = Path.Combine(repoPkg, "drv.dll");
+            if (File.Exists(drvPath)) File.SetAttributes(drvPath, FileAttributes.Normal);
+            Directory.Delete(root, true);
+        }
+    }
     [TestMethod]
     public void GuardianIdentityBindsBothCertificatesFromTheSameMetadataElement()
     {
