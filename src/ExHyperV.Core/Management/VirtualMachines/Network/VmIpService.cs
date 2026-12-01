@@ -81,10 +81,10 @@ namespace ExHyperV.Services
         /// <remarks>ARP 和邻居缓存按 MAC 地址关联；来宾网卡通过系统关联查询。来源缺少可靠观测时间时，ObservedAtUtc 为 null。</remarks>
         public static async Task<ApiResponse<IReadOnlyList<VmIpAddressObservation>>> LookupAsync(Guid vmId, string macAddressWithColons)
         {
-            if (vmId == Guid.Empty) return ApiResponse<IReadOnlyList<VmIpAddressObservation>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (vmId == Guid.Empty) return ApiResponse<IReadOnlyList<VmIpAddressObservation>>.Fail(Properties.Resources.Err_InvalidVmGuid, kind: ApiErrorKind.InvalidArgument);
             if (string.IsNullOrWhiteSpace(macAddressWithColons)) return ApiResponse<IReadOnlyList<VmIpAddressObservation>>.Ok([]);
             string mac = NormalizeMac(macAddressWithColons);
-            if (mac.Length != 12) return ApiResponse<IReadOnlyList<VmIpAddressObservation>>.Fail("MAC 格式无效。", kind: ApiErrorKind.InvalidArgument);
+            if (mac.Length != 12) return ApiResponse<IReadOnlyList<VmIpAddressObservation>>.Fail(Properties.Resources.Err_InvalidMacFormat, kind: ApiErrorKind.InvalidArgument);
             if (ArpSnoopService.Instance.TryGetObservation(mac, out var snoopIp, out var observed))
                 return Observations([snoopIp], null, mac, VmIpAddressSource.ArpCapture, VmIpAddressAssociation.MacAddress, observed);
 

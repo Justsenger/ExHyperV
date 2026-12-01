@@ -9,7 +9,7 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- Keep one build configuration for all consumers; MCP also reads these API comments. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <SatelliteResourceLanguages>en;zh-Hans;zh-CN</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>en;zh-Hans;zh-CN;zh-Hant;zh-TW</SatelliteResourceLanguages>
   </PropertyGroup>
   <PropertyGroup Condition="'$(ExHyperVConsoleRuntime)' != ''">
     <!-- Do not share an incrementally built desktop Core with dual-architecture consumers. -->

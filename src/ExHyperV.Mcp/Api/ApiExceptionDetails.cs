@@ -1,4 +1,5 @@
 using System.Reflection;
+using ExHyperV.Tools;
 
 namespace ExHyperV.Mcp.Api;
 
@@ -8,9 +9,14 @@ internal static class ApiExceptionDetails
     // while leaving native Exception internals out of protocol serialization.
     public static Dictionary<string, object?> Capture(Exception error)
     {
+        string message = error is CoreOperationException core
+            ? CoreErrorMessageResolver.ResolveError(core.Result)
+            : error.Message;
         var result = new Dictionary<string, object?>
         {
-            ["type"] = error.GetType().Name, ["message"] = error.Message, ["hResult"] = error.HResult
+            ["type"] = error.GetType().Name,
+            ["message"] = message,
+            ["hResult"] = error.HResult
         };
         for (Type? type = error.GetType(); type != null && type.Assembly == ApiCatalog.Core; type = type.BaseType)
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))

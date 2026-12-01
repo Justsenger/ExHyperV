@@ -1,0 +1,332 @@
+using System.ComponentModel;
+using ExHyperV.Mcp.Console;
+using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Localization;
+using ExHyperV.Mcp.Vm;
+using ExHyperV.Services;
+using ExHyperV.Tools;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace ExHyperV.Mcp.Tools.Console;
+
+[McpServerToolType]
+public sealed class ConsoleSessionTools
+{
+    private readonly ConsoleSessions sessions;
+    private readonly IConsoleOcrEngine ocrEngine;
+    private readonly SerialConsoleSessions? serialSessions;
+    private readonly TempIsoDeliveries? isoDeliveries;
+    private readonly Action requireAdministrator;
+    private readonly Func<Guid, string?, Task<(string CheckpointId, string Name)>> createCheckpoint;
+    private readonly Func<Guid, string, Task<string>> applyCheckpoint;
+    private readonly Func<Guid, string, Task> deleteCheckpoint;
+
+    public ConsoleSessionTools(
+        ConsoleSessions sessions,
+        IConsoleOcrEngine ocrEngine,
+        VmCheckpointCoordinator checkpoints,
+        SerialConsoleSessions serialSessions,
+        TempIsoDeliveries isoDeliveries)
+        : this(
+            sessions,
+            ocrEngine,
+            ToolReply.RequireAdministrator,
+            checkpoints.CreateRequiredAsync,
+            checkpoints.ApplyRequiredAsync,
+            checkpoints.DeleteOrphanAsync,
+            serialSessions,
+            isoDeliveries)
+    { }
+
+    internal ConsoleSessionTools(
+        ConsoleSessions sessions,
+        IConsoleOcrEngine ocrEngine,
+        Action requireAdministrator,
+        Func<Guid, string?, Task<(string CheckpointId, string Name)>>? createCheckpoint = null,
+        Func<Guid, string, Task<string>>? applyCheckpoint = null,
+        Func<Guid, string, Task>? deleteCheckpoint = null,
+        SerialConsoleSessions? serialSessions = null,
+        TempIsoDeliveries? isoDeliveries = null)
+    {
+        var defaultCoordinator = createCheckpoint is null || applyCheckpoint is null || deleteCheckpoint is null
+            ? new VmCheckpointCoordinator()
+            : null;
+        this.sessions = sessions;
+        this.ocrEngine = ocrEngine;
+        this.requireAdministrator = requireAdministrator;
+        this.createCheckpoint = createCheckpoint ?? defaultCoordinator!.CreateRequiredAsync;
+        this.applyCheckpoint = applyCheckpoint ?? defaultCoordinator!.ApplyRequiredAsync;
+        this.deleteCheckpoint = deleteCheckpoint ?? defaultCoordinator!.DeleteOrphanAsync;
+        this.serialSessions = serialSessions;
+        this.isoDeliveries = isoDeliveries;
+    }
+
+    [McpServerTool(Name = "console_connect", Title = "Connect VM Console", Destructive = true, OpenWorld = false)]
+    [Description("Open a VM console session, wait for connection and first non-blank frame (optionally nudging pointer to wake blank screens and enabling remote cursor shape tracking). Defaults to backend=auto (tries RdpEnhanced first, falls back to RdpBasic on handshake timeout or credential lock screen), and can create a baseline checkpoint via checkpointName for console_rollback.")]
+    public Task<CallToolResult> Connect(
+        [Description("Target virtual machine GUID.")] Guid vmId,
+        [Description("Console backend: auto (default, prefers RdpEnhanced with automatic fallback), RdpBasic, or RdpEnhanced.")] string backend = "auto",
+        [Description("Initial desktop width in pixels for RdpEnhanced (200 to 8192), default 1280.")] int width = 1280,
+        [Description("Initial desktop height in pixels for RdpEnhanced (200 to 8192), default 800.")] int height = 800,
+        [Description("Initial DPI scale percentage for RdpEnhanced (100 to 500), default 100.")] uint desktopScale = 100,
+        [Description("Transport connection timeout in seconds (1 to 120), default 5.")] int connectTimeoutSeconds = 5,
+        [Description("Maximum wait time for first video frame in milliseconds (0 to 30000), default 5000.")] int waitForFirstFrameMs = 5000,
+        [Description("Whether to attach the initial screenshot on connect, default true.")] bool includeScreenshot = true,
+        [Description("Attached screenshot format: jpeg or png, default jpeg.")] string imageFormat = "jpeg",
+        [Description("JPEG quality (10 to 100), default 85.")] int imageQuality = 85,
+        [Description("Maximum attached screenshot width in pixels (0 keeps native resolution), default 1280.")] int maxImageWidth = 1280,
+        [Description("Overlay a faint 0 to 1000 coordinate ruler grid on the screenshot, default false.")] bool showGrid = false,
+        [Description("Send a 1-pixel pointer nudge to wake blank screens if the first frame is blank, default true.")] bool wakeOnBlank = true,
+        [Description("Overlay numbered Set-of-Mark boxes and return mark coordinates, default false.")] bool showMarks = false,
+        [Description("Optional BCP-47 OCR language tag used with showMarks.")] string? ocrLanguage = null,
+        [Description("Also detect and number unlabeled icons, buttons, and switches when showMarks is true, default true.")] bool includeIcons = true,
+        [Description("Optional baseline checkpoint name created before connecting (for console_rollback), omit to skip.")] string? checkpointName = null,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
+        requireAdministrator();
+        if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
+        if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
+
+        string? boundCpId = null;
+        string? boundCpName = null;
+        if (!string.IsNullOrWhiteSpace(checkpointName))
+            (boundCpId, boundCpName) = await createCheckpoint(vmId, checkpointName.Trim());
+
+        var options = new ConsoleConnectionOptions
+        {
+            VmId = vmId,
+            Width = width,
+            Height = height,
+            DesktopScale = desktopScale,
+            ConnectTimeout = TimeSpan.FromSeconds(connectTimeoutSeconds),
+            HostCursor = true
+        };
+
+        ConsoleConnectOutcome outcome;
+        try
+        {
+            outcome = await sessions.ConnectWithFallbackAsync(options, backend, waitForFirstFrameMs, wakeOnBlank, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            if (boundCpId is not null)
+            {
+                try { await deleteCheckpoint(vmId, boundCpId); }
+                catch
+                {
+                    throw new InvalidOperationException(L.Format("Con_CleanupOrphanCpWarning", ex.Message, boundCpId), ex);
+                }
+            }
+            throw;
+        }
+
+        var session = outcome.Session;
+        if (boundCpId is not null) session.BindCheckpoint(boundCpId, boundCpName);
+
+        var (image, marks) = includeScreenshot
+            ? await session.CaptureAtomicWithMarksAsync(
+                ocrEngine, imageFormat, imageQuality, maxImageWidth, null,
+                showGrid, showMarks, includeIcons, ocrLanguage, showLastClick: false, cancellationToken)
+            : (null, null);
+
+        var payload = new
+        {
+            session = session.Snapshot(),
+            requestedBackend = outcome.RequestedBackend,
+            fallbackUsed = outcome.FallbackUsed,
+            fallbackReason = outcome.FallbackReason,
+            checkpointId = boundCpId,
+            checkpointName = boundCpName,
+            hasImage = image is not null,
+            marks,
+            image = ConsoleGeometry.DescribeImage(image)
+        };
+        return image is not null
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
+            : ToolReply.Result(payload);
+    });
+
+    [McpServerTool(Name = "console_reconnect", Title = "Reconnect VM Console In Place", Destructive = true, OpenWorld = false)]
+    [Description("Re-establish the console transport while preserving the existing sessionId after VM reboot, display driver transition, or disconnect, optionally switching between auto, RdpBasic, and RdpEnhanced.")]
+    public Task<CallToolResult> Reconnect(
+        [Description("sessionId returned by console_connect.")] Guid sessionId,
+        [Description("Optional new backend: auto, RdpBasic, or RdpEnhanced. Omit to keep previous backend.")] string? backend = null,
+        [Description("Optional RdpEnhanced width (200 to 8192), omit to keep previous width.")] int? width = null,
+        [Description("Optional RdpEnhanced height (200 to 8192), omit to keep previous height.")] int? height = null,
+        [Description("Optional RdpEnhanced DPI scale (100 to 500), omit to keep previous scale.")] uint? desktopScale = null,
+        [Description("Optional connect timeout in seconds (1 to 120), omit to keep previous timeout.")] int? connectTimeoutSeconds = null,
+        [Description("Maximum wait time for first frame in milliseconds (0 to 30000), default 5000.")] int waitForFirstFrameMs = 5000,
+        [Description("Attach the initial screenshot on reconnect, default true.")] bool includeScreenshot = true,
+        [Description("Attached screenshot format: jpeg or png, default jpeg.")] string imageFormat = "jpeg",
+        [Description("JPEG quality (10 to 100), default 85.")] int imageQuality = 85,
+        [Description("Maximum attached screenshot width in pixels (0 keeps native resolution), default 1280.")] int maxImageWidth = 1280,
+        [Description("Overlay a 0 to 1000 coordinate grid, default false.")] bool showGrid = false,
+        [Description("Nudge pointer to wake blank screens if first frame is blank, default true.")] bool wakeOnBlank = true,
+        [Description("Overlay numbered Set-of-Mark boxes and return mark coordinates, default false.")] bool showMarks = false,
+        [Description("Optional BCP-47 OCR language tag used with showMarks.")] string? ocrLanguage = null,
+        [Description("Also detect unlabeled icons and buttons when showMarks is true, default true.")] bool includeIcons = true,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        requireAdministrator();
+        if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
+        if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
+
+        var session = await sessions.ReconnectAsync(sessionId, backend, width, height, desktopScale, connectTimeoutSeconds, waitForFirstFrameMs, cancellationToken, wakeOnBlank);
+        var (image, marks) = includeScreenshot
+            ? await session.CaptureAtomicWithMarksAsync(
+                ocrEngine, imageFormat, imageQuality, maxImageWidth, null,
+                showGrid, showMarks, includeIcons, ocrLanguage, showLastClick: false, cancellationToken)
+            : (null, null);
+
+        var payload = new
+        {
+            session = session.Snapshot(),
+            hasImage = image is not null,
+            marks,
+            image = ConsoleGeometry.DescribeImage(image)
+        };
+        return image is not null
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
+            : ToolReply.Result(payload);
+    });
+
+    [McpServerTool(Name = "console_rollback", Title = "Rollback Session Checkpoint and Reconnect", Destructive = true, OpenWorld = false)]
+    [Description("Roll the VM back to the baseline checkpoint bound during console_connect (or an explicit checkpointId), then reconnect in place under the same sessionId and return the restored desktop frame.")]
+    public Task<CallToolResult> Rollback(
+        [Description("sessionId returned by console_connect.")] Guid sessionId,
+        [Description("Optional checkpointId to restore, omit to use the session baseline checkpoint.")] string? checkpointId = null,
+        [Description("Maximum wait time for first frame after rollback in milliseconds (0 to 30000), default 8000.")] int waitForFirstFrameMs = 8000,
+        [Description("Attach the restored screenshot after reconnect, default true.")] bool includeScreenshot = true,
+        [Description("Overlay numbered Set-of-Mark boxes on the screenshot, default false.")] bool showMarks = false,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        requireAdministrator();
+        if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
+
+        Guid vmId;
+        string targetCheckpointId;
+        using (var lease = sessions.Use(sessionId))
+        {
+            var session = (ManagedConsoleSession)lease.Value;
+            vmId = session.VmId;
+            targetCheckpointId = !string.IsNullOrWhiteSpace(checkpointId)
+                ? checkpointId.Trim()
+                : session.BoundCheckpointId ?? throw new ArgumentException(L.Get("Con_NoBoundCheckpoint"));
+        }
+
+        string appliedName = await applyCheckpoint(vmId, targetCheckpointId);
+        var reconnected = await sessions.ReconnectAsync(sessionId, null, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
+        var (image, marks) = includeScreenshot
+            ? await reconnected.CaptureAtomicWithMarksAsync(
+                ocrEngine, "jpeg", 85, 1280, null,
+                showGrid: false, showMarks, includeIcons: true, ocrLanguage: null, showLastClick: false, cancellationToken)
+            : (null, null);
+
+        var payload = new
+        {
+            success = true,
+            checkpointId = targetCheckpointId,
+            checkpointName = appliedName,
+            session = reconnected.Snapshot(),
+            hasImage = image is not null,
+            marks,
+            image = ConsoleGeometry.DescribeImage(image)
+        };
+        return image is not null
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
+            : ToolReply.Result(payload);
+    });
+
+    [McpServerTool(Name = "console_sessions", Title = "List Active Console and Media Sessions", ReadOnly = true, OpenWorld = false)]
+    [Description("List active video console sessions, COM serial console sessions, and temporary ISO deliveries in this MCP process so handles can be recovered after context compaction.")]
+    public CallToolResult ListSessions() => ToolReply.Result(new
+    {
+        sessions = sessions.List(),
+        serialSessions = serialSessions?.List() ?? [],
+        isoDeliveries = isoDeliveries?.List() ?? []
+    });
+
+    [McpServerTool(Name = "console_trace", Title = "Inspect Console Action Trace", ReadOnly = true, OpenWorld = false)]
+    [Description("Read recent in-memory action trace entries for a console session (timestamp, action, coordinates, visual change flag, and frame sequence) without disk writes.")]
+    public Task<CallToolResult> Trace(
+        [Description("sessionId returned by console_connect.")] Guid sessionId,
+        [Description("Maximum recent trace entries to return (1 to 64), default 20.")] int limit = 20) => ToolReply.Run(() =>
+    {
+        using var lease = sessions.Use(sessionId);
+        var session = (ManagedConsoleSession)lease.Value;
+        return Task.FromResult(ToolReply.Result(new
+        {
+            session = session.Snapshot(),
+            entries = session.GetTrace(limit)
+        }));
+    });
+
+    [McpServerTool(Name = "console_disconnect", Title = "Disconnect VM Console", Destructive = false, OpenWorld = false)]
+    [Description("Release all held keyboard and mouse inputs for the session, close the console connection, and remove the session handle.")]
+    public Task<CallToolResult> Disconnect(
+        [Description("sessionId returned by console_connect.")] Guid sessionId) => ToolReply.Run(async () =>
+        ToolReply.Result(new { success = await sessions.DisconnectAsync(sessionId), sessionId }));
+
+    [McpServerTool(Name = "console_resize", Title = "Resize Enhanced Console Session", Destructive = true, OpenWorld = false)]
+    [Description("Dynamically resize guest desktop width, height, and DPI scale under RdpEnhanced. RdpBasic does not support dynamic display resize.")]
+    public Task<CallToolResult> Resize(
+        [Description("sessionId returned by console_connect.")] Guid sessionId,
+        [Description("Target desktop width in pixels (200 to 8192).")] int width,
+        [Description("Target desktop height in pixels (200 to 8192).")] int height,
+        [Description("Target DPI scale percentage (100 to 500), default 100.")] uint desktopScale = 100,
+        [Description("Maximum wait time for resized frame in milliseconds (0 to 15000), default 3000.")] int waitForChangeMs = 3000,
+        [Description("Attach the latest screenshot after resize, default true.")] bool includeScreenshot = true,
+        [Description("Attached screenshot format: jpeg or png, default jpeg.")] string imageFormat = "jpeg",
+        [Description("JPEG quality (10 to 100), default 85.")] int imageQuality = 85,
+        [Description("Maximum attached screenshot width in pixels (0 keeps native resolution), default 1280.")] int maxImageWidth = 1280,
+        [Description("Overlay a 0 to 1000 coordinate grid, default false.")] bool showGrid = false,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
+    {
+        requireAdministrator();
+        if (width is < 200 or > 8192 || height is < 200 or > 8192)
+            throw new ArgumentException(L.Get("Con_ResizeDimRange"));
+        if ((long)width * height * 4 > 64L * 1024 * 1024 - 64)
+            throw new ArgumentException(L.Get("Con_Resize64MiBLimit"));
+        if (desktopScale is < 100 or > 500)
+            throw new ArgumentException(L.Get("Con_DesktopScaleRange"));
+        if (waitForChangeMs is < 0 or > 15000)
+            throw new ArgumentException(L.Get("Con_WaitChange15sRange"));
+
+        using var lease = sessions.Use(sessionId);
+        var session = (ManagedConsoleSession)lease.Value;
+        using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
+
+        var video = session.Connection.Video ?? throw new InvalidOperationException(L.Get("Con_NoVideoChannel"));
+        if (!video.SupportsResize)
+            return ToolReply.Error(L.Format("Con_ResizeUnsupportedBackend", session.BackendId), ApiErrorKind.Unsupported);
+
+        bool accepted = video.Resize(width, height, desktopScale);
+        if (!accepted)
+            return ToolReply.Error(L.Get("Con_ResizeRejected"), ApiErrorKind.InvalidState);
+
+        bool applied = waitForChangeMs > 0
+            && await session.WaitForSizeAsync(width, height, waitForChangeMs, cancellationToken)
+            && !session.IsDisconnected;
+
+        EncodedConsoleImage? image = includeScreenshot
+            ? session.CaptureImage(ConsoleGeometry.BuildImageOptions(imageFormat, imageQuality, maxImageWidth, showGrid: showGrid))
+            : null;
+        var snapshot = session.Snapshot();
+        if (!applied && (snapshot.GuestWidth == width || snapshot.GuestWidth == (width & ~1)) && snapshot.GuestHeight == height)
+            applied = true;
+
+        var payload = new
+        {
+            session = snapshot,
+            accepted,
+            applied,
+            hasImage = image is not null,
+            image = ConsoleGeometry.DescribeImage(image)
+        };
+        return image is not null
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
+            : ToolReply.Result(payload);
+    });
+}

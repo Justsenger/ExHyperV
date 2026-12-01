@@ -101,6 +101,20 @@ public sealed class ApiResponse<T>
         DiagnosticArgs = Array.AsReadOnly(args ?? Array.Empty<string>())
     };
 
+    internal ApiResponse<T> WithError(string error) => new()
+    {
+        Success = Success,
+        IsEmpty = IsEmpty,
+        Data = Data,
+        Error = error ?? string.Empty,
+        Code = Code,
+        ErrorSource = ErrorSource,
+        ErrorKind = ErrorKind,
+        Exception = Exception,
+        DiagnosticCode = DiagnosticCode,
+        DiagnosticArgs = DiagnosticArgs
+    };
+
     /// <summary>创建成功响应并保存给定数据。</summary>
     /// <returns>数据非 null 时为成功数据响应；null 时与 Empty() 等价。</returns>
     /// <param name="data">成功响应要携带的数据；不复制数据，null 统一表示成功空结果。</param>
@@ -255,6 +269,21 @@ public sealed class ApiResponse
         Exception = Exception,
         DiagnosticCode = diagnosticCode,
         DiagnosticArgs = Array.AsReadOnly(args ?? Array.Empty<string>()),
+        Steps = Steps,
+        RequiresRestart = RequiresRestart,
+        RestartReasons = RestartReasons
+    };
+
+    internal ApiResponse WithError(string error) => new()
+    {
+        Success = Success,
+        Error = error ?? string.Empty,
+        Code = Code,
+        ErrorSource = ErrorSource,
+        ErrorKind = ErrorKind,
+        Exception = Exception,
+        DiagnosticCode = DiagnosticCode,
+        DiagnosticArgs = DiagnosticArgs,
         Steps = Steps,
         RequiresRestart = RequiresRestart,
         RestartReasons = RestartReasons

@@ -1,0 +1,434 @@
+using System.IO.Pipes;
+using System.Text;
+using System.Text.RegularExpressions;
+using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Localization;
+using ExHyperV.Models;
+using ExHyperV.Services;
+using ExHyperV.Tools;
+
+namespace ExHyperV.Mcp.Console;
+
+public sealed record SerialSessionSnapshot(
+    Guid SerialSessionId,
+    Guid VmId,
+    int PortNumber,
+    string PipePath,
+    bool Connected,
+    int BufferedChars,
+    long TotalCharsReceived,
+    DateTimeOffset CreatedAt);
+
+public sealed partial class ManagedSerialSession : IAsyncDisposable
+{
+    private const int MaxBufferChars = 262144;
+    private readonly object gate = new();
+    private readonly SemaphoreSlim writeGate = new(1, 1);
+    private readonly StringBuilder buffer = new();
+    private readonly List<TaskCompletionSource> waiters = [];
+    private readonly CancellationTokenSource readCts = new();
+    private readonly Stream stream;
+    private readonly Task readerTask;
+    private bool disconnected;
+    private bool disposed;
+    private long totalCharsReceived;
+
+    public Guid SerialSessionId { get; internal set; }
+    public Guid VmId { get; }
+    public int PortNumber { get; }
+    public string PipePath { get; }
+    public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
+
+    internal ManagedSerialSession(Guid vmId, int portNumber, string pipePath, Stream stream)
+    {
+        VmId = vmId;
+        PortNumber = portNumber;
+        PipePath = pipePath;
+        this.stream = stream;
+        readerTask = Task.Run(() => ReadLoopAsync(readCts.Token));
+    }
+
+    public SerialSessionSnapshot Snapshot()
+    {
+        lock (gate)
+        {
+            return new SerialSessionSnapshot(
+                SerialSessionId, VmId, PortNumber, PipePath,
+                !disconnected && !disposed,
+                buffer.Length, totalCharsReceived, CreatedAt);
+        }
+    }
+
+    public long TotalCharsReceived { get { lock (gate) return totalCharsReceived; } }
+    public bool IsDisconnected { get { lock (gate) return disconnected || disposed; } }
+
+    public string Read(int maxChars = 16384, bool clear = false, bool stripAnsi = true)
+    {
+        string raw;
+        lock (gate)
+        {
+            if (buffer.Length == 0) return string.Empty;
+            int take = Math.Min(buffer.Length, Math.Clamp(maxChars, 64, MaxBufferChars));
+            raw = buffer.ToString(buffer.Length - take, take);
+            if (clear) buffer.Clear();
+        }
+        return stripAnsi ? StripAnsiSequences(raw) : raw;
+    }
+
+    public string ReadSince(long previousTotalChars, int maxChars = 16384, bool stripAnsi = true)
+    {
+        string raw;
+        lock (gate)
+        {
+            long delta = totalCharsReceived - previousTotalChars;
+            if (delta <= 0 || buffer.Length == 0) return string.Empty;
+            int take = (int)Math.Min(Math.Min(delta, buffer.Length), Math.Clamp(maxChars, 64, MaxBufferChars));
+            raw = buffer.ToString(buffer.Length - take, take);
+        }
+        return stripAnsi ? StripAnsiSequences(raw) : raw;
+    }
+
+    public async Task SendAsync(string text, bool appendNewline, string lineEnding, CancellationToken cancellationToken)
+    {
+        await writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (IsDisconnected) throw new InvalidOperationException(L.Get("Ser_Disconnected"));
+            string payload = appendNewline ? text + lineEnding : text;
+            byte[] bytes = Encoding.UTF8.GetBytes(payload);
+            await stream.WriteAsync(bytes, cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+        }
+        finally
+        {
+            writeGate.Release();
+        }
+    }
+
+    public async Task SendSpecialKeyAsync(string specialKey, CancellationToken cancellationToken)
+    {
+        byte[] bytes = EncodeSpecialKey(specialKey);
+        await writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (IsDisconnected) throw new InvalidOperationException(L.Get("Ser_Disconnected"));
+            await stream.WriteAsync(bytes, cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+        }
+        finally
+        {
+            writeGate.Release();
+        }
+    }
+
+    internal static byte[] EncodeSpecialKey(string specialKey)
+    {
+        string key = (specialKey ?? string.Empty).Trim().ToUpperInvariant().Replace(" ", "");
+        return key switch
+        {
+            "CTRL+C" or "ETX" => [0x03],
+            "CTRL+D" or "EOT" => [0x04],
+            "CTRL+Z" or "SUB" => [0x1A],
+            "CTRL+]" or "GS" => [0x1D],
+            "CTRL+L" or "FF" => [0x0C],
+            "CTRL+A" => [0x01],
+            "CTRL+E" => [0x05],
+            "CTRL+U" => [0x15],
+            "ESC" or "ESCAPE" => [0x1B],
+            "ENTER" or "RETURN" => [(byte)'\r'],
+            "TAB" => [(byte)'\t'],
+            "BACKSPACE" or "BS" => [0x7F],
+            "SPACE" => [(byte)' '],
+            "UP" => "\x1B[A"u8.ToArray(),
+            "DOWN" => "\x1B[B"u8.ToArray(),
+            "RIGHT" => "\x1B[C"u8.ToArray(),
+            "LEFT" => "\x1B[D"u8.ToArray(),
+            "HOME" => "\x1B[H"u8.ToArray(),
+            "END" => "\x1B[F"u8.ToArray(),
+            "PAGEUP" or "PGUP" => "\x1B[5~"u8.ToArray(),
+            "PAGEDOWN" or "PGDN" => "\x1B[6~"u8.ToArray(),
+            "DELETE" or "DEL" => "\x1B[3~"u8.ToArray(),
+            "F1" => "\x1BOP"u8.ToArray(),
+            "F2" => "\x1BOQ"u8.ToArray(),
+            "F3" => "\x1BOR"u8.ToArray(),
+            "F4" => "\x1BOS"u8.ToArray(),
+            "F5" => "\x1B[15~"u8.ToArray(),
+            "F6" => "\x1B[17~"u8.ToArray(),
+            "F7" => "\x1B[18~"u8.ToArray(),
+            "F8" => "\x1B[19~"u8.ToArray(),
+            "F9" => "\x1B[20~"u8.ToArray(),
+            "F10" => "\x1B[21~"u8.ToArray(),
+            "F11" => "\x1B[23~"u8.ToArray(),
+            "F12" => "\x1B[24~"u8.ToArray(),
+            _ => throw new ArgumentException(L.Format("Ser_UnsupportedSpecialKey", specialKey))
+        };
+    }
+
+    public async Task<(bool Matched, string Text)> WaitForTextAsync(
+        string literalText,
+        long? sinceTotalChars,
+        int timeoutMs,
+        bool stripAnsi,
+        CancellationToken cancellationToken)
+    {
+        long deadline = Environment.TickCount64 + Math.Max(0, timeoutMs);
+        while (true)
+        {
+            long observedChars = TotalCharsReceived;
+            string current = sinceTotalChars.HasValue
+                ? ReadSince(sinceTotalChars.Value, MaxBufferChars, stripAnsi)
+                : Read(MaxBufferChars, clear: false, stripAnsi);
+
+            if (current.Contains(literalText, StringComparison.OrdinalIgnoreCase))
+                return (true, current);
+
+            if (IsDisconnected)
+                return (false, current);
+
+            long remaining = deadline - Environment.TickCount64;
+            if (remaining <= 0)
+                return (false, current);
+
+            TaskCompletionSource? waiter = null;
+            lock (gate)
+            {
+                if (disconnected || disposed) return (false, current);
+                // Re-check counter inside lock to eliminate lost-wakeup race when fast guest echo arrives between Read and waiters.Add.
+                if (totalCharsReceived != observedChars) continue;
+                waiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                waiters.Add(waiter);
+            }
+
+            try
+            {
+                await waiter.Task.WaitAsync(TimeSpan.FromMilliseconds(remaining), cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                lock (gate) waiters.Remove(waiter);
+                string final = sinceTotalChars.HasValue
+                    ? ReadSince(sinceTotalChars.Value, MaxBufferChars, stripAnsi)
+                    : Read(MaxBufferChars, clear: false, stripAnsi);
+                return (final.Contains(literalText, StringComparison.OrdinalIgnoreCase), final);
+            }
+            catch
+            {
+                lock (gate) waiters.Remove(waiter);
+                throw;
+            }
+        }
+    }
+
+    private async Task ReadLoopAsync(CancellationToken ct)
+    {
+        byte[] rawBuf = new byte[4096];
+        var decoder = Encoding.UTF8.GetDecoder();
+        char[] charBuf = new char[4096];
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                int read = await stream.ReadAsync(rawBuf, ct);
+                if (read <= 0) break;
+                int charCount = decoder.GetChars(rawBuf, 0, read, charBuf, 0, flush: false);
+                if (charCount <= 0) continue;
+
+                lock (gate)
+                {
+                    buffer.Append(charBuf, 0, charCount);
+                    totalCharsReceived += charCount;
+                    if (buffer.Length > MaxBufferChars)
+                        buffer.Remove(0, buffer.Length - MaxBufferChars);
+                    SignalWaitersLocked();
+                }
+            }
+        }
+        catch { }
+        finally
+        {
+            lock (gate)
+            {
+                disconnected = true;
+                SignalWaitersLocked();
+            }
+        }
+    }
+
+    private void SignalWaitersLocked()
+    {
+        if (waiters.Count == 0) return;
+        foreach (var waiter in waiters) waiter.TrySetResult();
+        waiters.Clear();
+    }
+
+    internal static string StripAnsiSequences(string text)
+        => string.IsNullOrEmpty(text) ? text : AnsiRegex().Replace(text, string.Empty);
+
+    [GeneratedRegex(@"\x1B\[[0-?]*[ -/]*[@-~]|\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)")]
+    private static partial Regex AnsiRegex();
+
+    public async ValueTask DisposeAsync()
+    {
+        lock (gate)
+        {
+            if (disposed) return;
+            disposed = true;
+            disconnected = true;
+            SignalWaitersLocked();
+        }
+        try { readCts.Cancel(); } catch { }
+        try { await stream.DisposeAsync(); } catch { }
+        try { await readerTask.WaitAsync(TimeSpan.FromMilliseconds(500)); } catch { }
+        readCts.Dispose();
+        writeGate.Dispose();
+    }
+}
+
+public sealed class SerialConsoleSessions
+{
+    public const int MaxSessions = 16;
+    private readonly ApiObjects objects;
+    private readonly Func<Guid, Task<ApiResponse<List<VmSerialPort>>>> getSerialPorts;
+    private readonly Func<string, int, CancellationToken, Task<Stream>> openPipe;
+    private readonly object gate = new();
+
+    public SerialConsoleSessions(ApiObjects objects)
+        : this(objects, VmSerialPortService.GetSerialPortsAsync, OpenNamedPipeAsync) { }
+
+    internal SerialConsoleSessions(
+        ApiObjects objects,
+        Func<Guid, Task<ApiResponse<List<VmSerialPort>>>> getSerialPorts,
+        Func<string, int, CancellationToken, Task<Stream>> openPipe)
+    {
+        this.objects = objects;
+        this.getSerialPorts = getSerialPorts;
+        this.openPipe = openPipe;
+    }
+
+    public async Task<ManagedSerialSession> ConnectAsync(
+        Guid vmId,
+        int portNumber,
+        string? explicitPipePath,
+        int connectTimeoutMs,
+        CancellationToken cancellationToken,
+        bool forceReplace = false)
+    {
+        if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
+        if (portNumber is not (1 or 2)) throw new ArgumentException(L.Get("Ser_InvalidPortNumber"));
+
+        // Auto-evict dead serial sessions and handle same-VM/port conflicts cleanly.
+        List<Guid> toRelease = [];
+        Guid? activeConflictId = null;
+        lock (gate)
+        {
+            foreach (var existing in objects.ValuesOf<ManagedSerialSession>())
+            {
+                if (existing.IsDisconnected)
+                {
+                    toRelease.Add(existing.SerialSessionId);
+                }
+                else if (existing.VmId == vmId && existing.PortNumber == portNumber)
+                {
+                    if (forceReplace) toRelease.Add(existing.SerialSessionId);
+                    else activeConflictId = existing.SerialSessionId;
+                }
+            }
+        }
+        foreach (Guid deadId in toRelease)
+        {
+            try { await objects.ReleaseAsync(deadId); } catch { }
+        }
+        if (activeConflictId.HasValue)
+            throw new InvalidOperationException(L.Format("Ser_ConflictActive", portNumber, activeConflictId.Value));
+
+        lock (gate)
+        {
+            objects.RequireCapacity();
+            if (objects.CountOf<ManagedSerialSession>() >= MaxSessions)
+                throw new InvalidOperationException(L.Format("Ser_MaxSessions", MaxSessions));
+        }
+
+        string pipePath;
+        if (!string.IsNullOrWhiteSpace(explicitPipePath))
+        {
+            string? err = VmSerialPortService.GetPipePathError(explicitPipePath);
+            if (err is not null) throw new ArgumentException(err);
+            pipePath = VmSerialPortService.NormalizePipePath(explicitPipePath);
+        }
+        else
+        {
+            var portsReply = await getSerialPorts(vmId);
+            if (!portsReply.HasData)
+                throw new InvalidOperationException(portsReply.Error ?? L.Get("Ser_ReadPortsFailed"));
+            var port = portsReply.Data.FirstOrDefault(p => p.PortNumber == portNumber)
+                ?? throw new InvalidOperationException(L.Format("Ser_PortNotConfigured", portNumber));
+            if (string.IsNullOrWhiteSpace(port.PipePath))
+                throw new InvalidOperationException(L.Format("Ser_PortNoPipe", portNumber));
+            pipePath = port.PipePath;
+        }
+
+        Stream stream = await openPipe(pipePath, connectTimeoutMs, cancellationToken);
+        var session = new ManagedSerialSession(vmId, portNumber, pipePath, stream);
+        try
+        {
+            lock (gate)
+            {
+                objects.RequireCapacity();
+                session.SerialSessionId = objects.Add(session);
+            }
+            return session;
+        }
+        catch
+        {
+            await session.DisposeAsync();
+            throw;
+        }
+    }
+
+    public ManagedSerialSession Get(Guid id) => objects.Get(id) as ManagedSerialSession
+        ?? throw new ArgumentException(L.Get("Ser_InvalidSessionId"));
+
+    public ApiObjects.Lease Use(Guid id)
+    {
+        var lease = objects.Use(id);
+        if (lease.Value is not ManagedSerialSession)
+        {
+            lease.Dispose();
+            throw new ArgumentException(L.Get("Ser_InvalidSessionId"));
+        }
+        return lease;
+    }
+
+    public SerialSessionSnapshot[] List() =>
+        objects.ValuesOf<ManagedSerialSession>().Select(s => s.Snapshot()).OrderBy(s => s.CreatedAt).ToArray();
+
+    public async Task<bool> DisconnectAsync(Guid id)
+    {
+        _ = Get(id);
+        await objects.ReleaseAsync(id);
+        return true;
+    }
+
+    private static async Task<Stream> OpenNamedPipeAsync(string fullPipePath, int timeoutMs, CancellationToken ct)
+    {
+        // Convert \\.\pipe\name or \\server\pipe\name into server + pipeName for NamedPipeClientStream.
+        string normalized = VmSerialPortService.NormalizePipePath(fullPipePath);
+        int marker = normalized.IndexOf(@"\pipe\", 2, StringComparison.OrdinalIgnoreCase);
+        if (marker <= 2)
+            throw new ArgumentException(L.Format("Ser_InvalidPipePath", fullPipePath));
+        string server = normalized[2..marker];
+        string pipeName = normalized[(marker + 6)..];
+
+        var client = new NamedPipeClientStream(server, pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try
+        {
+            await client.ConnectAsync(timeoutMs, ct);
+            return client;
+        }
+        catch
+        {
+            await client.DisposeAsync();
+            throw;
+        }
+    }
+}

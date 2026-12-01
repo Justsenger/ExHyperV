@@ -8,10 +8,9 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
+    <SatelliteResourceLanguages>en;zh-Hans;zh-CN;zh-Hant;zh-TW</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../ExHyperV.Core/Infrastructure/Interop/WindowsImageCodec.cs" Link="Infrastructure/WindowsImageCodec.cs" />
-    <Compile Include="../ExHyperV.Core/Infrastructure/Interop/NativeComInterface.cs;../ExHyperV.Core/Infrastructure/Interop/NativeComStream.cs" Link="Infrastructure/%(Filename)%(Extension)" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../ExHyperV.Core/ExHyperV.Core.csproj" />
     <PackageReference Include="ModelContextProtocol" Version="2.3.0" />

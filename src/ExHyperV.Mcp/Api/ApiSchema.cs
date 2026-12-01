@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ExHyperV.Mcp.Localization;
 
 namespace ExHyperV.Mcp.Api;
 
@@ -45,16 +46,16 @@ internal static class ApiSchema
         if (type == typeof(bool)) return new() { ["type"] = "boolean" };
         if (type == typeof(char)) return new() { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1 };
         if (type.IsEnum) return new() { ["type"] = new JsonArray("string", "integer"),
-            ["description"] = "枚举名称：" + string.Join(", ", Enum.GetNames(type))
-                + (type.IsDefined(typeof(FlagsAttribute), false) ? "。多个标记可用逗号组合。" : "。有效取值由 Core 核验。") };
-        if (type == typeof(Type)) return new() { ["type"] = "string", ["description"] = "Core 目录中的类型全名或基础类型名。" };
+            ["description"] = L.Format("Schema_EnumNames", string.Join(", ", Enum.GetNames(type)))
+                + (type.IsDefined(typeof(FlagsAttribute), false) ? L.Get("Schema_EnumFlagsSuffix") : L.Get("Schema_EnumSingleSuffix")) };
+        if (type == typeof(Type)) return new() { ["type"] = "string", ["description"] = L.Get("Schema_CoreTypeFullName") };
         if (type == typeof(string))
             return input ? new() { ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "string" },
                 new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["$environment"] = new JsonObject { ["type"] = "string", ["pattern"] = "^EXHYPERV_" } }, ["required"] = new JsonArray("$environment"), ["additionalProperties"] = false }) }
                 : new() { ["type"] = "string" };
         if (type == typeof(Guid) || type == typeof(DateTime) || type == typeof(DateTimeOffset))
             return new() { ["type"] = "string", ["format"] = type == typeof(Guid) ? "uuid" : "date-time" };
-        if (type == typeof(TimeSpan)) return new() { ["type"] = "string", ["description"] = "时间间隔，例如 00:00:30。" };
+        if (type == typeof(TimeSpan)) return new() { ["type"] = "string", ["description"] = L.Get("Schema_TimeSpan") };
         if (type.IsPrimitive || type == typeof(decimal)) return new() { ["type"] = type == typeof(float) || type == typeof(double) || type == typeof(decimal) ? "number" : "integer" };
         if (type == typeof(byte[]) || type == typeof(Memory<byte>) || type == typeof(ReadOnlyMemory<byte>) || type == typeof(ReadOnlySpan<byte>))
             return new() { ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "string", ["contentEncoding"] = "base64" }, Handle()) };
@@ -71,7 +72,7 @@ internal static class ApiSchema
         try
         {
             var properties = new JsonObject();
-            if (type.Assembly == ApiCatalog.Core) properties["$type"] = new JsonObject { ["type"] = "string", ["description"] = "具体 Core 类型全名。" };
+            if (type.Assembly == ApiCatalog.Core) properties["$type"] = new JsonObject { ["type"] = "string", ["description"] = L.Get("Schema_ConcreteCoreType") };
             var constructors = type.GetConstructors();
             var constructorParameters = constructors.SelectMany(ctor => ctor.GetParameters()).ToArray();
             foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public).Where(property => property.GetIndexParameters().Length == 0))

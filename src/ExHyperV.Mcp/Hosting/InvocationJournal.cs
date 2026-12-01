@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using ExHyperV.Mcp.Localization;
 using ModelContextProtocol.Protocol;
 
 namespace ExHyperV.Mcp.Hosting;
@@ -23,42 +24,66 @@ public sealed class InvocationJournal
     public Task<CallToolResult> RunAsync(string? key, string tool, JsonElement arguments, Func<Task<CallToolResult>> action,
         Func<Guid, Task<CallToolResult>>? operationResult = null)
     {
-        if (key?.Length > 128) throw new ArgumentException("requestKey 最多 128 个字符。");
+        if (key?.Length > 128) throw new ArgumentException(L.Get("Journal_KeyTooLong"));
         string id = key == null ? Guid.NewGuid().ToString("N") : Hash(key);
         string fingerprint = Hash(tool + "\n" + Canonical(arguments));
         lock (gate)
         {
             if (running.TryGetValue(id, out var previous))
             {
-                if (previous.Fingerprint != fingerprint) throw new ArgumentException("此 requestKey 已用于其他参数，请核对原请求。");
+                if (previous.Fingerprint != fingerprint) throw new ArgumentException(L.Get("Journal_KeyParamMismatch"));
                 return previous.Result.Value;
             }
             Directory.CreateDirectory(directory);
             string file = Path.Combine(directory, id + ".json");
             if (File.Exists(file))
-                throw new InvalidOperationException("此 requestKey 已有执行记录。请用 server_requests 核对实际状态；原进程结果无法直接重放。");
+                throw new InvalidOperationException(L.Get("Journal_KeyAlreadyExecuted"));
             Prune();
             if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
-                throw new InvalidOperationException("请求记录已达到 1024 项，请核对并清理 server_requests 中的结束记录。");
+            {
+                EvictFinishedAnonymousReceipts(64);
+                if (Directory.EnumerateFiles(directory, "*.json").Take(1024).Count() >= 1024)
+                    throw new InvalidOperationException(L.Get("Journal_MaxReceipts"));
+            }
             string? apiId = arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("apiId", out var api) ? api.GetString() : null;
             var receipt = new Receipt(id, fingerprint, tool, "Running", DateTimeOffset.UtcNow, ApiId: apiId, ResourceIds: ResourceIds(arguments));
             using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
             { JsonSerializer.Serialize(stream, receipt); stream.Flush(flushToDisk: true); }
-            var task = new Lazy<Task<CallToolResult>>(() => Execute(receipt, file, action, operationResult), LazyThreadSafetyMode.ExecutionAndPublication);
+            bool isAnonymous = key is null;
+            var task = new Lazy<Task<CallToolResult>>(() => Execute(receipt, file, isAnonymous, action, operationResult), LazyThreadSafetyMode.ExecutionAndPublication);
             running.Add(id, (fingerprint, task));
             return task.Value;
         }
     }
 
-    private async Task<CallToolResult> Execute(Receipt receipt, string file, Func<Task<CallToolResult>> action, Func<Guid, Task<CallToolResult>>? operationResult)
+    private async Task<CallToolResult> Execute(Receipt receipt, string file, bool isAnonymous, Func<Task<CallToolResult>> action, Func<Guid, Task<CallToolResult>>? operationResult)
     {
         try
         {
             var result = await action();
             var data = result.StructuredContent;
             Guid? operation = data is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("operationId", out var id) && id.TryGetGuid(out var parsed) ? parsed : null;
-            bool accepted = data is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty("accepted", out var flag) && flag.ValueKind == JsonValueKind.True;
-            Write(file, receipt with { State = accepted ? "Accepted" : result.IsError == true ? "RequiresVerification" : "Completed", EndedAt = DateTimeOffset.UtcNow, OperationId = operation });
+            bool accepted = operation.HasValue && data is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty("accepted", out var flag) && flag.ValueKind == JsonValueKind.True;
+            string state;
+            if (accepted)
+            {
+                state = "Accepted";
+            }
+            else if (result.IsError == true)
+            {
+                string? kind = data is { } elem ? ToolReply.FailureField(elem, "errorKind") : null;
+                state = kind is "InvalidArgument" or "Unsupported" or "NotFound" ? "Failed" : "RequiresVerification";
+            }
+            else
+            {
+                state = "Completed";
+            }
+            lock (gate)
+            {
+                Write(file, receipt with { State = state, EndedAt = DateTimeOffset.UtcNow, OperationId = operation });
+                if (isAnonymous && state is "Completed" or "Failed")
+                    running.Remove(receipt.Id);
+            }
             if (accepted && operation.HasValue && operationResult != null)
             {
                 var pending = operationResult(operation.Value);
@@ -69,7 +94,8 @@ public sealed class InvocationJournal
         }
         catch
         {
-            Write(file, receipt with { State = "RequiresVerification", EndedAt = DateTimeOffset.UtcNow });
+            lock (gate)
+                Write(file, receipt with { State = "RequiresVerification", EndedAt = DateTimeOffset.UtcNow });
             throw;
         }
     }
@@ -88,7 +114,7 @@ public sealed class InvocationJournal
 
     public object List(int offset = 0, int limit = 50)
     {
-        if (offset < 0 || limit is < 1 or > 100) throw new ArgumentException("offset 从 0 开始，limit 为 1 至 100。");
+        if (offset < 0 || limit is < 1 or > 100) throw new ArgumentException(L.Get("Api_OffsetLimit100"));
         lock (gate)
         {
             var records = ReadAll().OrderByDescending(record => record.StartedAt).ToArray();
@@ -119,24 +145,55 @@ public sealed class InvocationJournal
 
     public void Forget(string id, bool verified = false)
     {
-        if (id.Length is not (32 or 64) || !id.All(char.IsAsciiHexDigit)) throw new ArgumentException("请使用 server_requests 返回的记录 ID。");
+        if (id.Length is not (32 or 64) || !id.All(char.IsAsciiHexDigit)) throw new ArgumentException(L.Get("Journal_InvalidReceiptId"));
         lock (gate)
         {
-            if (running.TryGetValue(id, out var entry) && !entry.Result.Value.IsCompleted) throw new InvalidOperationException("此请求仍在执行。");
-            if (operations.TryGetValue(id, out var pending) && !pending.IsCompleted) throw new InvalidOperationException("此请求的 Core 操作仍在执行。");
+            if (running.TryGetValue(id, out var entry) && !entry.Result.Value.IsCompleted) throw new InvalidOperationException(L.Get("Journal_StillRunning"));
+            if (operations.TryGetValue(id, out var pending) && !pending.IsCompleted) throw new InvalidOperationException(L.Get("Journal_CoreOpStillRunning"));
             string file = Path.Combine(directory, id + ".json");
             var receipt = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file))!;
-            if (!verified && receipt.State is "Running" or "Accepted" or "RequiresVerification") throw new InvalidOperationException("请先核对实际资源状态，再用 verified=true 确认清理收据。");
+            if (!verified && receipt.State is "Running" or "Accepted" or "RequiresVerification") throw new InvalidOperationException(L.Get("Journal_VerifyBeforeForget"));
             File.Delete(file); running.Remove(id); operations.Remove(id);
         }
     }
 
-    private IEnumerable<Receipt> ReadAll() => Directory.Exists(directory)
-        ? Directory.EnumerateFiles(directory, "*.json").Select(file => JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file))!) : [];
+    private IEnumerable<Receipt> ReadAll()
+    {
+        if (!Directory.Exists(directory)) yield break;
+        foreach (string file in Directory.EnumerateFiles(directory, "*.json"))
+        {
+            Receipt? parsed = null;
+            try { parsed = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(file)); }
+            catch { continue; }
+            if (parsed is not null) yield return parsed;
+        }
+    }
+
     private void Prune()
     {
-        foreach (var receipt in ReadAll().Where(record => record.State is "Completed" or "Failed" && DateTimeOffset.UtcNow - record.EndedAt > TimeSpan.FromDays(7)))
-        { File.Delete(Path.Combine(directory, receipt.Id + ".json")); running.Remove(receipt.Id); operations.Remove(receipt.Id); }
+        foreach (var receipt in ReadAll().Where(record => record.State is "Completed" or "Failed" && DateTimeOffset.UtcNow - record.EndedAt > TimeSpan.FromDays(7)).ToList())
+        {
+            try { File.Delete(Path.Combine(directory, receipt.Id + ".json")); } catch { }
+            running.Remove(receipt.Id);
+            operations.Remove(receipt.Id);
+        }
+    }
+
+    private void EvictFinishedAnonymousReceipts(int count)
+    {
+        // Anonymous receipts (key == null -> 32-char GUID id) have no client-supplied idempotency key;
+        // FIFO-evicting oldest Completed/Failed ones prevents 7x24 loops from hitting the 1024 cap.
+        var oldest = ReadAll()
+            .Where(r => r.Id.Length == 32 && r.State is "Completed" or "Failed")
+            .OrderBy(r => r.EndedAt ?? r.StartedAt)
+            .Take(count)
+            .ToList();
+        foreach (var receipt in oldest)
+        {
+            try { File.Delete(Path.Combine(directory, receipt.Id + ".json")); } catch { }
+            running.Remove(receipt.Id);
+            operations.Remove(receipt.Id);
+        }
     }
     private static void Write(string file, Receipt receipt)
     {

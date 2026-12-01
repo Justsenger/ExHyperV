@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ExHyperV.Mcp.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Mcp.Api;
@@ -17,26 +18,26 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         if (type.IsByRef) type = type.GetElementType()!;
         if (input.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
-            if (type.IsValueType && Nullable.GetUnderlyingType(type) == null) throw new ArgumentException($"{type.Name} 需要有效值。");
+            if (type.IsValueType && Nullable.GetUnderlyingType(type) == null) throw new ArgumentException(L.Format("Codec_ValueRequired", type.Name));
             return null;
         }
         // Only an in-process frame producer can transfer ownership of a live resource.
         if (type == typeof(IDisposable))
-            throw new ArgumentException("远程构造帧时所有者必须为空。");
+            throw new ArgumentException(L.Get("Codec_OwnerMustBeNull"));
         if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("$handle", out var handle))
         {
             Guid id = handle.GetGuid();
             if (operation != null) objects.Acquire(id, operation.Held);
             object value = objects.Get(id);
             if (type == typeof(ReadOnlyMemory<byte>) && value is byte[] memory) return new ReadOnlyMemory<byte>(memory);
-            if (!type.IsInstanceOfType(value)) throw new ArgumentException($"对象实际为 {value.GetType().Name}，参数要求 {type.Name}。");
+            if (!type.IsInstanceOfType(value)) throw new ArgumentException(L.Format("Codec_HandleTypeMismatch", value.GetType().Name, type.Name));
             return value;
         }
         if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("$environment", out var environment))
         {
             string name = environment.GetString()!;
-            if (type != typeof(string) || !name.StartsWith("EXHYPERV_", StringComparison.Ordinal)) throw new ArgumentException("私密环境参数使用 EXHYPERV_ 前缀和字符串类型。");
-            return Environment.GetEnvironmentVariable(name) ?? throw new ArgumentException($"请在 MCP 进程环境中提供 {name}。");
+            if (type != typeof(string) || !name.StartsWith("EXHYPERV_", StringComparison.Ordinal)) throw new ArgumentException(L.Get("Codec_SecretEnvPrefix"));
+            return Environment.GetEnvironmentVariable(name) ?? throw new ArgumentException(L.Format("Codec_SecretEnvMissing", name));
         }
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type == typeof(Type)) return catalog.ResolveType(input.GetString()!);
@@ -88,16 +89,16 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             foreach (var item in input.EnumerateArray()) list.Add(Decode(item, element, operation));
             if (type.IsInstanceOfType(list)) return list;
             Type concrete = type.IsInterface && type.Name.Contains("Set") ? typeof(HashSet<>).MakeGenericType(element) : type;
-            return Activator.CreateInstance(concrete, [list]) ?? throw new ArgumentException($"集合 {type.Name} 创建失败。");
+            return Activator.CreateInstance(concrete, [list]) ?? throw new ArgumentException(L.Format("Codec_CollectionCreateFailed", type.Name));
         }
-        if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException($"{type.Name} 使用 JSON 对象或 $handle。");
+        if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException(L.Format("Codec_ObjectOrHandleRequired", type.Name));
         if (input.TryGetProperty("$type", out var declared))
         {
             Type actual = catalog.ResolveType(declared.GetString()!);
-            if (!type.IsAssignableFrom(actual)) throw new ArgumentException("$type 与参数类型要求冲突。");
+            if (!type.IsAssignableFrom(actual)) throw new ArgumentException(L.Get("Codec_TypeConflict"));
             type = actual;
         }
-        if (type.IsInterface || type.IsAbstract) throw new ArgumentException($"{type.Name} 请传入已有对象的 $handle，或使用 $type 指定 Core 实现类型。");
+        if (type.IsInterface || type.IsAbstract) throw new ArgumentException(L.Format("Codec_AbstractNeedsHandleOrType", type.Name));
         var values = input.EnumerateObject().Where(item => item.Name != "$type").ToDictionary(item => item.Name, item => item.Value, StringComparer.OrdinalIgnoreCase);
         var constructors = type.GetConstructors().Where(ctor => ctor.GetParameters().All(parameter => parameter.HasDefaultValue || values.ContainsKey(parameter.Name!)))
             .OrderByDescending(ctor => ctor.GetParameters().Count(parameter => values.ContainsKey(parameter.Name!))).ToArray();
@@ -116,7 +117,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             instance = ApiExecution.InvokeMember(constructor, null, arguments)!;
         }
         else if (type.IsValueType) instance = Activator.CreateInstance(type)!;
-        else throw new ArgumentException($"{type.Name} 请通过公开构造函数或工厂取得 $handle。");
+        else throw new ArgumentException(L.Format("Codec_NoMatchingPublicCtor", type.Name));
         foreach (var (name, value) in values)
         {
             if (assigned.Contains(name)) continue;
@@ -126,13 +127,13 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
                 || (type == typeof(ConsoleFrameRegion) && property?.Name == nameof(ConsoleFrameRegion.IsEmpty)))
             {
                 if (!Equals(property.GetValue(instance), Decode(value, property.PropertyType, operation)))
-                    throw new ArgumentException($"{type.Name}.{name} 与构造参数不一致。");
+                    throw new ArgumentException(L.Format("Codec_ComputedMismatch", type.Name, name));
                 continue;
             }
             if (property?.SetMethod?.IsPublic == true) { property.SetValue(instance, Decode(value, property.PropertyType, operation)); continue; }
             var field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
             if (field != null && !field.IsInitOnly) { field.SetValue(instance, Decode(value, field.FieldType, operation)); continue; }
-            throw new ArgumentException($"{type.Name}.{name} 需要通过构造函数或公开写入入口设置。");
+            throw new ArgumentException(L.Format("Codec_NotWritableProperty", type.Name, name));
         }
         return instance;
     }
@@ -179,13 +180,13 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             foreach (var property in properties.DistinctBy(item => item.Name))
             {
                 if (property.GetMethod?.IsPublic != true || property.GetIndexParameters().Length > 0 || property.PropertyType.IsByRefLike) continue;
-                if (property.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || property.Name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)) { data[property.Name] = "[私密值]"; continue; }
+                if (property.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || property.Name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)) { data[property.Name] = L.Get("Codec_RedactedSecret"); continue; }
                 try { data[property.Name] = Pack(property.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents); }
                 catch (Exception error) { data[property.Name] = new { readError = error.GetBaseException().Message }; }
             }
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
                 data[field.Name] = field.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || field.Name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)
-                    ? "[私密值]" : Pack(field.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents);
+                    ? L.Get("Codec_RedactedSecret") : Pack(field.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents);
             return data;
         }
         finally { parents.Remove(value); }

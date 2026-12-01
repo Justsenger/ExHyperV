@@ -1,3 +1,4 @@
+using ExHyperV.Mcp.Localization;
 using ExHyperV.Services;
 
 namespace ExHyperV.Mcp.Api;
@@ -23,6 +24,7 @@ public sealed class ApiObjects
 
     public int Count { get { lock (gate) return entries.Count; } }
     internal int CountOf<T>() { lock (gate) return entries.Values.Count(entry => entry.Value is T); }
+    internal T[] ValuesOf<T>() { lock (gate) return entries.Values.Where(entry => !entry.Releasing).Select(entry => entry.Value).OfType<T>().ToArray(); }
 
     // Stop admitting new work at the budget; always register resources already returned by Core
     // so cleanup receipts remain reachable even when a single result exceeds the budget.
@@ -30,10 +32,10 @@ public sealed class ApiObjects
     {
         lock (gate)
         {
-            if (stopping) throw new InvalidOperationException("MCP 正在退出。");
-            if (entries.Count >= 4096) throw new InvalidOperationException("已保留 4096 个对象，请先释放已使用完的资源。");
+            if (stopping) throw new InvalidOperationException(L.Get("Exec_Stopping"));
+            if (entries.Count >= 4096) throw new InvalidOperationException(L.Get("Obj_MaxObjects"));
             long bytes = entries.Values.Sum(entry => RetainedBytes(entry.Value));
-            if (bytes + additionalBytes > 128L * 1024 * 1024) throw new InvalidOperationException("二进制缓冲已达到 128 MiB，请先释放已使用完的数据。");
+            if (bytes + additionalBytes > 128L * 1024 * 1024) throw new InvalidOperationException(L.Get("Obj_MaxBinaryBuffer"));
         }
     }
 
@@ -82,7 +84,7 @@ public sealed class ApiObjects
     {
         lock (gate)
             return entries.TryGetValue(id, out var entry) && !entry.Releasing ? entry.Value
-                : throw new ArgumentException("对象编号已失效，请重新取得 Core 对象。");
+                : throw new ArgumentException(L.Get("Obj_InvalidHandle"));
     }
 
     internal void Acquire(Guid id, HashSet<Guid> held)
@@ -130,7 +132,7 @@ public sealed class ApiObjects
     internal SemaphoreSlim Calls(Guid id) { lock (gate) return entries[id].Calls; }
     internal void RequireSoleUse(Guid id)
     {
-        lock (gate) if (entries[id].Uses > 1) throw new InvalidOperationException("对象仍有其他调用或事件订阅，请先结束它们再释放。");
+        lock (gate) if (entries[id].Uses > 1) throw new InvalidOperationException(L.Get("Obj_SoleUseRequired"));
     }
 
     public object[] List()
@@ -146,7 +148,7 @@ public sealed class ApiObjects
         {
             _ = Get(id);
             entry = entries[id];
-            if (entry.Uses != 0) throw new InvalidOperationException("对象仍有执行中的调用，请先等待操作结束或请求取消。");
+            if (entry.Uses != 0) throw new InvalidOperationException(L.Get("Obj_BusyActiveCalls"));
             entry.Releasing = true;
         }
         try
@@ -157,12 +159,12 @@ public sealed class ApiObjects
                 {
                     var result = await gpu.CancelAsync();
                     if (result.HasPendingCleanup || result.OutcomeUnknown)
-                        throw new InvalidOperationException($"GPU 流程仍需核对清理状态：{result.CleanupError ?? result.Error}");
+                        throw new InvalidOperationException(L.Format("Obj_GpuCleanupPending", result.CleanupError ?? result.Error));
                 }
                 if (entry.Value is IAsyncDisposable asyncDisposable) await asyncDisposable.DisposeAsync();
                 else if (entry.Value is IDisposable disposable) disposable.Dispose();
                 if (entry.Value is VmImportSession import && import.CleanupState.ToString() is "Failed" or "Deferred")
-                    throw new InvalidOperationException($"导入工作资源仍需清理：{import.CleanupError}");
+                    throw new InvalidOperationException(L.Format("Obj_ImportCleanupPending", import.CleanupError));
             }
             lock (gate)
             {

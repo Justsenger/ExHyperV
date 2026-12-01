@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using ExHyperV.Mcp.Localization;
 using ModelContextProtocol.Extensions.Tasks;
 using ModelContextProtocol.Protocol;
 
@@ -31,7 +32,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         lock (gate)
         {
             Sweep();
-            if (tasks.Count >= 256) throw new InvalidOperationException("已保留 256 个协议任务，请用 server_task_release 释放已读取的结束记录。");
+            if (tasks.Count >= 256) throw new InvalidOperationException(L.Get("Task_MaxTasks"));
             var now = DateTimeOffset.UtcNow;
             var info = new McpTaskInfo(instance + "-" + Guid.NewGuid().ToString("N"), McpTaskStatus.Working, now, now, TimeToLive: TimeSpan.FromHours(24), PollIntervalMs: 1000);
             Save(info); tasks.Add(info.TaskId, info);
@@ -49,11 +50,11 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             if (!File.Exists(file)) return Task.FromResult<McpTaskInfo?>(null);
             info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file))!;
             // Another live server owns its execution and input waiters.
-            if (OwnerAlive(taskId[..32])) throw new InvalidOperationException("任务由另一个运行中的 MCP 进程持有，请连接原服务查询。");
+            if (OwnerAlive(taskId[..32])) throw new InvalidOperationException(L.Get("Task_OwnedByAnotherProcess"));
             if (!Terminal(info.Status)) info = info with
             {
                 Status = McpTaskStatus.Failed, InputRequests = null,
-                Error = JsonSerializer.SerializeToElement(new { code = -32603, message = "原执行进程已结束。请依据 server_requests 核对资源状态，操作保持原样，等待核实。" })
+                Error = JsonSerializer.SerializeToElement(new { code = -32603, message = L.Get("Task_OwnerExited") })
             };
             return Task.FromResult<McpTaskInfo?>(info);
         }
@@ -67,7 +68,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
     {
         // SDK cancellation terminates the protocol request. Core operation IDs remain queryable.
         return Task.FromResult(Update(taskId, info => info with { Status = McpTaskStatus.Cancelled, InputRequests = null,
-            StatusMessage = "已请求取消。底层操作及资源清理由 core_operation_status 核对。" }));
+            StatusMessage = L.Get("Task_CancelledStatus") }));
     }
 
     public Task SetInputRequestsAsync(string taskId, IDictionary<string, InputRequest> inputRequests, CancellationToken cancellationToken = default)
@@ -98,14 +99,14 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
             ValidateId(taskId);
             if (tasks.TryGetValue(taskId, out var info))
             {
-                if (!Terminal(info.Status)) throw new InvalidOperationException("此协议任务仍在执行或等待输入。");
+                if (!Terminal(info.Status)) throw new InvalidOperationException(L.Get("Task_StillActive"));
                 File.Delete(FileName(taskId)); tasks.Remove(taskId);
                 return;
             }
             if (!File.Exists(FileName(taskId))) return;
-            if (OwnerAlive(taskId[..32])) throw new InvalidOperationException("请连接持有此任务的 MCP 进程进行清理。");
+            if (OwnerAlive(taskId[..32])) throw new InvalidOperationException(L.Get("Task_ReleaseOwnerProcess"));
             info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(FileName(taskId)))!;
-            if (!Terminal(info.Status)) throw new InvalidOperationException("原任务执行中断，请保留记录并核对 server_requests 中的资源状态。");
+            if (!Terminal(info.Status)) throw new InvalidOperationException(L.Get("Task_InterruptedKeepReceipt"));
             File.Delete(FileName(taskId));
         }
     }
@@ -149,7 +150,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
     private static void ValidateId(string id)
     {
         if (id.Length != 65 || id[32] != '-' || !Guid.TryParseExact(id[..32], "N", out _) || !Guid.TryParseExact(id[33..], "N", out _))
-            throw new ArgumentException("协议任务编号无效。");
+            throw new ArgumentException(L.Get("Task_InvalidId"));
     }
     public void Dispose()
     {

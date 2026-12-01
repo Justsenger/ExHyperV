@@ -1,10 +1,9 @@
 using System.Text.Json;
-using ExHyperV.Services;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
+using ExHyperV.Services;
 
-namespace ExHyperV.Mcp.Tests;
+namespace ExHyperV.Mcp.Tests.Api;
 
 [TestClass]
 public sealed class ContractTests
@@ -27,7 +26,9 @@ public sealed class ContractTests
             Assert.IsNotNull(tool.ProtocolTool.OutputSchema, tool.ProtocolTool.Name);
             Assert.AreEqual("object", tool.ProtocolTool.InputSchema.GetProperty("type").GetString());
         }
-        CollectionAssert.AreEqual(tools.Select(tool => tool.ProtocolTool.Name).Order(StringComparer.Ordinal).ToArray(), tools.Select(tool => tool.ProtocolTool.Name).ToArray());
+        CollectionAssert.AreEqual(
+            tools.Select(tool => tool.ProtocolTool.Name).Order(StringComparer.Ordinal).ToArray(),
+            tools.Select(tool => tool.ProtocolTool.Name).ToArray());
     }
 
     [TestMethod]
@@ -129,11 +130,11 @@ public sealed class ContractTests
     public void ReadOnlyPolicyIncludesPreparationQueriesAndExcludesWrites()
     {
         var catalog = new ApiCatalog();
-        foreach (var type in new[] { typeof(ExHyperV.Services.VmMemoryService), typeof(ExHyperV.Services.VmProcessorService) })
+        foreach (var type in new[] { typeof(VmMemoryService), typeof(VmProcessorService) })
             Assert.IsTrue(catalog.IsReadOnly(type.GetMethod("GetModificationCondition")!));
-        Assert.IsTrue(catalog.IsReadOnly(typeof(ExHyperV.Services.VmCreateService).GetMethod("GetCreationOptionsAsync")!));
-        Assert.IsFalse(catalog.IsReadOnly(typeof(ExHyperV.Services.VmMemoryService).GetMethod("SetVmMemorySettingsAsync")!));
-        Assert.IsFalse(catalog.IsReadOnly(typeof(ExHyperV.Services.VmProcessorService).GetMethod("SetVmProcessorAsync")!));
+        Assert.IsTrue(catalog.IsReadOnly(typeof(VmCreateService).GetMethod("GetCreationOptionsAsync")!));
+        Assert.IsFalse(catalog.IsReadOnly(typeof(VmMemoryService).GetMethod("SetVmMemorySettingsAsync")!));
+        Assert.IsFalse(catalog.IsReadOnly(typeof(VmProcessorService).GetMethod("SetVmProcessorAsync")!));
     }
 
     public static void NullableInput(string? value) { }
@@ -172,8 +173,13 @@ public sealed class ContractTests
     {
         var codec = new ApiCodec(new ApiCatalog(), new ApiObjects());
         byte[] samples = [1, 2, 3, 4];
-        var argument = JsonSerializer.SerializeToElement(new { format = new ConsoleAudioFormat(48000, 2,
-            ConsoleAudioSampleFormat.Signed16LittleEndian), samples, sequence = 2, timestamp = TimeSpan.Zero });
+        var argument = JsonSerializer.SerializeToElement(new
+        {
+            format = new ConsoleAudioFormat(48000, 2, ConsoleAudioSampleFormat.Signed16LittleEndian),
+            samples,
+            sequence = 2,
+            timestamp = TimeSpan.Zero
+        });
         var packet = (ConsoleAudioPacket)codec.Decode(argument, typeof(ConsoleAudioPacket))!;
         CollectionAssert.AreEqual(samples, packet.CopySamples());
     }

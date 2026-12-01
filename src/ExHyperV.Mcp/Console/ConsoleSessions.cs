@@ -1,0 +1,257 @@
+using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Localization;
+using ExHyperV.Services;
+
+namespace ExHyperV.Mcp.Console;
+
+public sealed class ConsoleSessions
+{
+    public const int MaxSessions = 16;
+
+    private readonly ApiObjects objects;
+    private readonly Func<ConsoleConnectionOptions, string, IConsoleConnection> connectionFactory;
+    private readonly object gate = new();
+
+    public ConsoleSessions(ApiObjects objects)
+        : this(objects, ConsoleService.CreateConnection)
+    { }
+
+    internal ConsoleSessions(ApiObjects objects, Func<ConsoleConnectionOptions, string, IConsoleConnection> connectionFactory)
+    {
+        this.objects = objects;
+        this.connectionFactory = connectionFactory;
+    }
+
+    public Task<ManagedConsoleSession> ConnectAsync(
+        ConsoleConnectionOptions options,
+        string backendId,
+        int waitForFirstFrameMs,
+        CancellationToken cancellationToken)
+        => ConnectCoreAsync(options, backendId, waitForFirstFrameMs, wakeOnBlank: true, requireConnected: waitForFirstFrameMs > 0, cancellationToken);
+
+    public async Task<ConsoleConnectOutcome> ConnectWithFallbackAsync(
+        ConsoleConnectionOptions options,
+        string backendId,
+        int waitForFirstFrameMs,
+        bool wakeOnBlank,
+        CancellationToken cancellationToken)
+    {
+        string requested = string.IsNullOrWhiteSpace(backendId) ? "auto" : backendId.Trim();
+        if (!string.Equals(requested, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            var direct = await ConnectCoreAsync(options, requested, waitForFirstFrameMs, wakeOnBlank, requireConnected: waitForFirstFrameMs > 0, cancellationToken);
+            return new ConsoleConnectOutcome(direct, requested, FallbackUsed: false, FallbackReason: null);
+        }
+
+        // Probe timeout must leave enough headroom for native FreeRDP teardown + OnDisconnected to settle before probeFrameMs expires.
+        var probeTimeout = TimeSpan.FromSeconds(Math.Min(options.ConnectTimeout.TotalSeconds, 3));
+        var probeOptions = options with { ConnectTimeout = probeTimeout };
+        int minProbeWait = (int)probeTimeout.TotalMilliseconds + 1500;
+        int probeFrameMs = waitForFirstFrameMs > 0 ? Math.Max(minProbeWait, Math.Min(waitForFirstFrameMs, 6000)) : minProbeWait;
+        try
+        {
+            var enhanced = await ConnectCoreAsync(probeOptions, ConsoleService.RdpEnhancedBackendId, probeFrameMs, wakeOnBlank, requireConnected: true, cancellationToken);
+            // Smart lockscreen fallback: if Enhanced connected to an RDP credential prompt without completing logon or clipboard,
+            // fall back cleanly to RdpBasic so an already-logged-in physical desktop remains immediately controllable.
+            var snap = enhanced.Snapshot();
+            if (!snap.LoginCompleted && !snap.ClipboardAvailable)
+            {
+                await enhanced.WaitForLoginOrClipboardAsync(600, cancellationToken);
+                snap = enhanced.Snapshot();
+                if (!snap.LoginCompleted && !snap.ClipboardAvailable)
+                {
+                    await DisconnectAsync(enhanced.SessionId);
+                    throw new InvalidOperationException(L.Get("Con_LockScreenFallback"));
+                }
+            }
+            return new ConsoleConnectOutcome(enhanced, "auto", FallbackUsed: false, FallbackReason: null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var basic = await ConnectCoreAsync(options, ConsoleService.RdpBasicBackendId, waitForFirstFrameMs, wakeOnBlank, requireConnected: waitForFirstFrameMs > 0, cancellationToken);
+            return new ConsoleConnectOutcome(basic, "auto", FallbackUsed: true, FallbackReason: ex.Message);
+        }
+    }
+
+    private async Task EvictDisconnectedSessionsIfFullAsync()
+    {
+        List<Guid> deadIds = [];
+        lock (gate)
+        {
+            if (objects.CountOf<ManagedConsoleSession>() < MaxSessions) return;
+            foreach (var existing in objects.ValuesOf<ManagedConsoleSession>())
+            {
+                if (existing.IsDisconnected) deadIds.Add(existing.SessionId);
+            }
+        }
+        foreach (Guid id in deadIds)
+        {
+            try { await objects.ReleaseAsync(id); } catch { }
+        }
+    }
+
+    private async Task<ManagedConsoleSession> ConnectCoreAsync(
+        ConsoleConnectionOptions options,
+        string backendId,
+        int waitForFirstFrameMs,
+        bool wakeOnBlank,
+        bool requireConnected,
+        CancellationToken cancellationToken)
+    {
+        await EvictDisconnectedSessionsIfFullAsync();
+        lock (gate)
+        {
+            objects.RequireCapacity();
+            if (objects.CountOf<ManagedConsoleSession>() >= MaxSessions)
+                throw new InvalidOperationException(L.Format("Con_MaxSessions", MaxSessions));
+        }
+
+        // Start and verify connection BEFORE publishing into ApiObjects so failed starts never leak handles under concurrency.
+        var effectiveOptions = options with { HostCursor = true };
+        var connection = connectionFactory(effectiveOptions, backendId);
+        var session = new ManagedConsoleSession(effectiveOptions.VmId, effectiveOptions, connection);
+        try
+        {
+            session.Connection.Start();
+            if (waitForFirstFrameMs > 0)
+                await session.WaitForFirstFrameAsync(waitForFirstFrameMs, wakeOnBlank, cancellationToken);
+
+            var snapshot = session.Snapshot();
+            if (session.IsDisconnected)
+            {
+                string detail = string.IsNullOrWhiteSpace(snapshot.LastDisconnectError)
+                    ? L.Format("Con_ErrorCodeHex", snapshot.LastDisconnectCode ?? 0)
+                    : $"{snapshot.LastDisconnectError} (0x{snapshot.LastDisconnectCode ?? 0:X8})";
+                throw new InvalidOperationException(L.Format("Con_DisconnectedWithDetail", detail));
+            }
+            if (requireConnected && !snapshot.Connected)
+                throw new TimeoutException(L.Format("Con_ConnectTimedOut", waitForFirstFrameMs, backendId));
+
+            lock (gate)
+            {
+                objects.RequireCapacity();
+                if (objects.CountOf<ManagedConsoleSession>() >= MaxSessions)
+                    throw new InvalidOperationException(L.Format("Con_MaxSessions", MaxSessions));
+                session.SessionId = objects.Add(session);
+            }
+            return session;
+        }
+        catch
+        {
+            try { await session.DisposeAsync(); } catch { }
+            throw;
+        }
+    }
+
+    public async Task<ManagedConsoleSession> ReconnectAsync(
+        Guid sessionId,
+        string? backendId,
+        int? width,
+        int? height,
+        uint? desktopScale,
+        int? connectTimeoutSeconds,
+        int waitForFirstFrameMs,
+        CancellationToken cancellationToken,
+        bool wakeOnBlank = true)
+    {
+        using var lease = Use(sessionId);
+        var session = (ManagedConsoleSession)lease.Value;
+        var prev = session.LastOptions;
+        var nextOptions = prev with
+        {
+            Width = width ?? prev.Width,
+            Height = height ?? prev.Height,
+            DesktopScale = desktopScale ?? prev.DesktopScale,
+            ConnectTimeout = connectTimeoutSeconds.HasValue ? TimeSpan.FromSeconds(connectTimeoutSeconds.Value) : prev.ConnectTimeout,
+            HostCursor = true
+        };
+        string requested = string.IsNullOrWhiteSpace(backendId) ? session.BackendId : backendId.Trim();
+
+        if (string.Equals(requested, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            var probeTimeout = TimeSpan.FromSeconds(Math.Min(nextOptions.ConnectTimeout.TotalSeconds, 3));
+            var probeOptions = nextOptions with { ConnectTimeout = probeTimeout };
+            int probeWait = Math.Max((int)probeTimeout.TotalMilliseconds + 1500, Math.Min(waitForFirstFrameMs, 6000));
+            try
+            {
+                await ReconnectSingleAsync(session, probeOptions, ConsoleService.RdpEnhancedBackendId, probeWait, wakeOnBlank, cancellationToken);
+                var snap = session.Snapshot();
+                if (!snap.LoginCompleted && !snap.ClipboardAvailable)
+                {
+                    await session.WaitForLoginOrClipboardAsync(600, cancellationToken);
+                    snap = session.Snapshot();
+                    if (!snap.LoginCompleted && !snap.ClipboardAvailable)
+                        throw new InvalidOperationException(L.Get("Con_ReconnectLockScreenFallback"));
+                }
+                return session;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await ReconnectSingleAsync(session, nextOptions, ConsoleService.RdpBasicBackendId, waitForFirstFrameMs, wakeOnBlank, cancellationToken);
+                return session;
+            }
+        }
+
+        await ReconnectSingleAsync(session, nextOptions, requested, waitForFirstFrameMs, wakeOnBlank, cancellationToken);
+        return session;
+    }
+
+    private async Task ReconnectSingleAsync(
+        ManagedConsoleSession session,
+        ConsoleConnectionOptions nextOptions,
+        string nextBackend,
+        int waitForFirstFrameMs,
+        bool wakeOnBlank,
+        CancellationToken cancellationToken)
+    {
+        var nextConnection = connectionFactory(nextOptions, nextBackend);
+        bool adopted = false;
+        try
+        {
+            await session.ReconnectAsync(nextOptions, nextConnection, waitForFirstFrameMs, wakeOnBlank, cancellationToken);
+            adopted = true;
+        }
+        finally
+        {
+            if (!adopted)
+            {
+                try { await nextConnection.DisposeAsync(); } catch { }
+            }
+        }
+
+        var snapshot = session.Snapshot();
+        if (session.IsDisconnected)
+        {
+            string detail = string.IsNullOrWhiteSpace(snapshot.LastDisconnectError)
+                ? L.Format("Con_ErrorCodeHex", snapshot.LastDisconnectCode ?? 0)
+                : $"{snapshot.LastDisconnectError} (0x{snapshot.LastDisconnectCode ?? 0:X8})";
+            throw new InvalidOperationException(L.Format("Con_ReconnectFailed", detail));
+        }
+        if (waitForFirstFrameMs > 0 && !snapshot.Connected)
+            throw new TimeoutException(L.Format("Con_ReconnectTimedOut", waitForFirstFrameMs, nextBackend));
+    }
+
+    public ManagedConsoleSession Get(Guid sessionId) => objects.Get(sessionId) as ManagedConsoleSession
+        ?? throw new ArgumentException(L.Get("Con_InvalidSessionId"));
+
+    public ApiObjects.Lease Use(Guid sessionId)
+    {
+        var lease = objects.Use(sessionId);
+        if (lease.Value is not ManagedConsoleSession)
+        {
+            lease.Dispose();
+            throw new ArgumentException(L.Get("Con_InvalidSessionId"));
+        }
+        return lease;
+    }
+
+    public ConsoleSessionSnapshot[] List() =>
+        objects.ValuesOf<ManagedConsoleSession>().Select(session => session.Snapshot()).OrderBy(item => item.CreatedAt).ToArray();
+
+    public async Task<bool> DisconnectAsync(Guid sessionId)
+    {
+        _ = Get(sessionId);
+        await objects.ReleaseAsync(sessionId);
+        return true;
+    }
+}

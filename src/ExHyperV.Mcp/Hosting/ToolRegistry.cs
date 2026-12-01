@@ -2,7 +2,9 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Localization;
 using ExHyperV.Mcp.Tools;
+using ExHyperV.Mcp.Tools.Console;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -14,7 +16,21 @@ public static class ToolRegistry
 {
     public static IReadOnlyList<McpServerTool> Create(McpLaunchOptions launch)
     {
-        Type[] types = [typeof(HostTools), typeof(QueryTools), typeof(VmTools), typeof(GpuTools), typeof(ApiTools)];
+        Type[] types =
+        [
+            typeof(ServerAndHostTools),
+            typeof(VmTools),
+            typeof(VmIsoTools),
+            typeof(VmCheckpointTools),
+            typeof(VmKvpTools),
+            typeof(GpuTools),
+            typeof(ConsoleSessionTools),
+            typeof(ConsoleVisionTools),
+            typeof(ConsoleInputTools),
+            typeof(ConsoleMediaTools),
+            typeof(ConsoleSerialTools),
+            typeof(ApiTools)
+        ];
         return types.SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance))
             .Where(method => method.GetCustomAttribute<McpServerToolAttribute>() != null)
             .Select(method => Create(method, launch)).Where(tool => tool != null).Cast<McpServerTool>()
@@ -26,29 +42,93 @@ public static class ToolRegistry
         var attribute = method.GetCustomAttribute<McpServerToolAttribute>()!;
         string name = attribute.Name ?? method.Name;
         string group = Group(name);
-        if (!launch.Toolsets.Contains(group) || launch.ReadOnly && !attribute.ReadOnly && !IsCleanup(name)) return null;
+        if (!launch.Toolsets.Contains(group) || !MatchesProfile(name, group, launch.Profile) || launch.ReadOnly && !attribute.ReadOnly && !IsCleanup(name)) return null;
         var inner = method.IsStatic ? McpServerTool.Create(method, (object?)null) : McpServerTool.Create(method,
             context => context.Services!.GetRequiredService(method.DeclaringType!));
         var protocol = inner.ProtocolTool;
+        protocol.Title = L.ToolTitle(name, protocol.Title);
+        protocol.Description = L.ToolDescription(name, protocol.Description);
         protocol.OutputSchema = JsonSerializer.SerializeToElement(OutputSchema(name));
+
         var input = JsonNode.Parse(protocol.InputSchema.GetRawText())!.AsObject();
-        if (input["properties"] is JsonObject properties && properties.ContainsKey("arguments"))
-            properties["arguments"] = new JsonObject { ["type"] = new JsonArray("object", "null"),
-                ["description"] = "参数名到值的映射，准确结构见 core_api_describe.inputSchema。", ["default"] = null };
-        bool journaled = !attribute.ReadOnly && !IsCleanup(name) && name != "server_request_release";
+        if (input["properties"] is JsonObject properties)
+        {
+            foreach (var pair in properties.ToArray())
+            {
+                if (pair.Key == "arguments")
+                {
+                    properties["arguments"] = new JsonObject
+                    {
+                        ["type"] = new JsonArray("object", "null"),
+                        ["description"] = L.Get("Schema_ArgumentsDesc"),
+                        ["default"] = null
+                    };
+                    continue;
+                }
+
+                if (pair.Value is JsonObject propObj)
+                {
+                    string? fallback = propObj["description"]?.GetValue<string>();
+                    if (L.ParamDescription(name, pair.Key, fallback) is { } localized)
+                        propObj["description"] = localized;
+
+                    if (name == "console_batch" && pair.Key == "steps"
+                        && propObj["items"] is JsonObject itemsObj
+                        && itemsObj["properties"] is JsonObject stepProps)
+                    {
+                        foreach (var stepPair in stepProps)
+                        {
+                            if (stepPair.Value is JsonObject stepField)
+                            {
+                                string? stepFallback = stepField["description"]?.GetValue<string>();
+                                if (L.BatchStepFieldDescription(stepPair.Key, stepFallback) is { } localizedStep)
+                                    stepField["description"] = localizedStep;
+                            }
+                        }
+                    }
+                }
+                else if (L.ParamDescription(name, pair.Key, null) is { } localizedAny)
+                {
+                    properties[pair.Key] = new JsonObject { ["description"] = localizedAny };
+                }
+            }
+        }
+
+        bool journaled = !attribute.ReadOnly && !IsCleanup(name) && !IsInteractiveIo(name) && name != "server_request_release";
         if (journaled && input["properties"] is JsonObject inputs)
-            inputs["requestKey"] = new JsonObject { ["type"] = "string", ["maxLength"] = 128,
-                ["description"] = "可选的请求去重键。网络重试使用相同键及参数；不同操作使用新键。" };
+        {
+            inputs["requestKey"] = new JsonObject
+            {
+                ["type"] = "string",
+                ["maxLength"] = 128,
+                ["description"] = L.Get("Schema_RequestKeyDesc")
+            };
+        }
         protocol.InputSchema = JsonSerializer.SerializeToElement(input);
         return new RegisteredTool(inner, protocol, journaled);
     }
 
+    private static bool MatchesProfile(string name, string group, string profile) => profile switch
+    {
+        "computer-use" => group == "console" || name is
+            "server_info" or "host_hyperv_status" or "vm_query" or "vm_query_fields" or "vm_power" or
+            "vm_iso_mount_files" or "vm_iso_eject_files" or
+            "vm_kvp_read" or "vm_kvp_set" or "vm_kvp_remove" or
+            "vm_checkpoint_list" or "vm_checkpoint_create" or "vm_checkpoint_apply" or "vm_checkpoint_delete",
+        "vm-ops" => group != "console",
+        _ => true
+    };
+
     private static string Group(string name) => name.StartsWith("core_", StringComparison.Ordinal) || name.StartsWith("server_", StringComparison.Ordinal) ? "core"
+        : name.StartsWith("console_", StringComparison.Ordinal) ? "console"
         : name.Contains("gpu", StringComparison.Ordinal) ? "devices"
         : name.StartsWith("vm_", StringComparison.Ordinal) ? "vm" : "host";
 
     // A read-only server still needs to cancel its queries and release their records/resources.
-    internal static bool IsCleanup(string name) => name is "core_operation_release" or "core_object_release" or "core_operation_cancel" or "server_task_release";
+    internal static bool IsCleanup(string name) => name is "core_operation_release" or "core_object_release" or "core_operation_cancel" or "server_task_release" or "console_disconnect" or "console_serial_disconnect" or "vm_iso_eject_files";
+
+    // High-frequency interactive console I/O bypasses disk-fsync InvocationJournal to avoid 1024-entry lockup and latency amplification.
+    internal static bool IsInteractiveIo(string name) => name.StartsWith("console_", StringComparison.Ordinal);
 
     public static JsonObject OutputSchema(string name)
     {
@@ -77,22 +157,52 @@ public static class ToolRegistry
         else if (name == "core_api_guide") data = Shape(("totalLines", "integer"), ("startLine", "integer"), ("text", "string"), ("matches", "array"));
         else if (name == "core_callback_prompt") data = Shape(("operationId", "string"), ("requestId", "string"), ("action", "string"), ("state", "string"), ("replyWith", "string"));
         else if (name == "core_operation_cancel") data = Shape(("operationId", "string"), ("cancellationRequested", "boolean"));
-        else if (name == "server_info") data = Shape(("success", "boolean"), ("transport", "string"), ("authentication", "string"), ("readOnly", "boolean"),
+        else if (name == "server_info") data = Shape(("success", "boolean"), ("transport", "string"), ("authentication", "string"), ("language", "string"), ("readOnly", "boolean"), ("profile", "string"),
             ("toolsets", "array"), ("processId", "integer"), ("coreModuleId", "string"), ("responseContract", "integer"));
         else if (name == "server_requests") data = Shape(("total", "integer"), ("offset", "integer"), ("entries", "array"));
         else if (name == "host_hyperv_status") data = Shape(("success", "boolean"), ("isReady", "boolean"), ("statusText", "string"), ("diagnostics", "object"));
         else if (name == "host_system_info") data = Shape(("success", "boolean"));
         else if (name == "vm_query_fields") data = Shape(("success", "boolean"), ("total", "integer"), ("offset", "integer"), ("limit", "integer"), ("fields", "array"));
-        else if (name is "server_request_release" or "server_task_release" or "core_api_set" or "core_callback_reply" or "core_operation_release" or "core_object_release" or "core_event_unsubscribe" or "gpu_deployment_release")
+        else if (name == "console_sessions") data = Shape(("sessions", "array"), ("serialSessions", "array"), ("isoDeliveries", "array"));
+        else if (name == "console_trace") data = Shape(("session", "object"), ("entries", "array"));
+        else if (name == "console_connect") data = ShapeWithNullable([("image", "object"), ("marks", "array"), ("fallbackReason", "string"), ("checkpointId", "string"), ("checkpointName", "string")], ("session", "object"), ("requestedBackend", "string"), ("fallbackUsed", "boolean"), ("hasImage", "boolean"));
+        else if (name == "console_reconnect") data = ShapeWithNullable([("image", "object"), ("marks", "array")], ("session", "object"), ("hasImage", "boolean"));
+        else if (name == "console_rollback") data = ShapeWithNullable([("image", "object"), ("marks", "array")], ("success", "boolean"), ("checkpointId", "string"), ("checkpointName", "string"), ("session", "object"), ("hasImage", "boolean"));
+        else if (name == "console_screenshot") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array")], ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"), ("skippedUnchanged", "boolean"));
+        else if (name == "console_ocr") data = Shape(("usedLanguage", "string"), ("availableLanguages", "array"), ("guestWidth", "integer"), ("guestHeight", "integer"), ("cropX", "integer"), ("cropY", "integer"), ("cropWidth", "integer"), ("cropHeight", "integer"), ("frameSequence", "integer"), ("fullText", "string"), ("lineCount", "integer"), ("lines", "array"));
+        else if (name == "console_wait") data = ShapeWithNullable([("ocrText", "string"), ("hostDiagnostic", "object"), ("changedRegion", "object"), ("marks", "array"), ("image", "object")], ("matched", "boolean"), ("timedOut", "boolean"), ("elapsedMs", "integer"), ("reason", "string"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_batch") data = ShapeWithNullable([("failedStepIndex", "integer"), ("failedError", "string"), ("warning", "string"), ("changedRegion", "object"), ("marks", "array"), ("image", "object")], ("completedSteps", "integer"), ("totalSteps", "integer"), ("results", "array"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_capture_scroll") data = ShapeWithNullable([("image", "object")], ("screensCaptured", "integer"), ("reachedEnd", "boolean"), ("lineCount", "integer"), ("lines", "array"), ("combinedText", "string"), ("session", "object"), ("hasImage", "boolean"));
+        else if (name == "console_resize") data = NullableObjectShape(["image"], ("session", "object"), ("accepted", "boolean"), ("applied", "boolean"), ("hasImage", "boolean"));
+        else if (name == "console_mouse") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("warning", "string")], ("accepted", "boolean"), ("action", "string"), ("guestX", "integer"), ("guestY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_click_text") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("warning", "string")], ("accepted", "boolean"), ("matchedText", "string"), ("matchCount", "integer"), ("selectedOccurrence", "integer"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_key") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("warning", "string")], ("accepted", "boolean"), ("sentCount", "integer"), ("releasedAll", "boolean"), ("syncedLocks", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_type") data = NullableObjectShape(["image", "changedRegion"], ("accepted", "boolean"), ("method", "string"), ("length", "integer"), ("batchesSent", "integer"), ("submittedEnter", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_clipboard_get") data = ShapeWithNullable([("text", "string"), ("html", "string"), ("updatedAt", "string")], ("available", "boolean"), ("hasText", "boolean"), ("hasHtml", "boolean"), ("hasImage", "boolean"), ("imageByteLength", "integer"), ("truncated", "boolean"), ("totalLength", "integer"), ("updateCount", "integer"), ("updated", "boolean"));
+        else if (name == "console_clipboard_set") data = Shape(("accepted", "boolean"), ("length", "integer"));
+        else if (name == "console_audio_capture") data = Shape(("hasAudio", "boolean"), ("hasSound", "boolean"), ("peakDb", "number"), ("rmsDb", "number"), ("durationMs", "integer"), ("requestedDurationMs", "integer"), ("packetCount", "integer"), ("sampleRate", "integer"), ("channels", "integer"), ("wavByteLength", "integer"), ("session", "object"));
+        else if (name == "console_audio_send") data = Shape(("accepted", "boolean"), ("sentPackets", "integer"), ("sentBytes", "integer"), ("sampleRate", "integer"), ("channels", "integer"));
+        else if (name == "console_serial_connect") data = Shape(("session", "object"), ("initialText", "string"));
+        else if (name == "console_serial_send") data = Shape(("accepted", "boolean"), ("matched", "boolean"), ("output", "string"), ("session", "object"));
+        else if (name == "console_serial_read") data = Shape(("text", "string"), ("session", "object"));
+        else if (name == "console_serial_wait") data = Shape(("matched", "boolean"), ("timedOut", "boolean"), ("text", "string"), ("session", "object"));
+        else if (name == "vm_iso_mount_files") data = Shape(("deliveryId", "string"), ("vmId", "string"), ("isoPath", "string"), ("volumeLabel", "string"), ("controllerType", "string"), ("controllerNumber", "integer"), ("controllerLocation", "integer"), ("addedDrive", "boolean"), ("fileCount", "integer"), ("totalBytes", "integer"), ("createdAt", "string"));
+        else if (name == "vm_checkpoint_list") data = Shape(("vmId", "string"), ("checkpointsEnabled", "boolean"), ("snapshotCount", "integer"), ("nodes", "array"));
+        else if (name == "vm_checkpoint_create") data = ShapeWithNullable([("checkpointId", "string"), ("name", "string"), ("createdDate", "string"), ("renameError", "string")], ("success", "boolean"), ("vmId", "string"), ("renamed", "boolean"));
+        else if (name is "vm_checkpoint_apply" or "vm_checkpoint_delete") data = Shape(("success", "boolean"), ("vmId", "string"), ("checkpointId", "string"), ("name", "string"));
+        else if (name == "vm_kvp_read") data = ShapeWithNullable([("intrinsic", "object"), ("guest", "object"), ("host", "object")], ("vmId", "string"), ("enabled", "boolean"));
+        else if (name == "vm_kvp_set") data = Shape(("success", "boolean"), ("vmId", "string"), ("updatedCount", "integer"), ("keys", "array"));
+        else if (name == "vm_kvp_remove") data = Shape(("success", "boolean"), ("vmId", "string"), ("removedCount", "integer"));
+        else if (name is "server_request_release" or "server_task_release" or "core_api_set" or "core_callback_reply" or "core_operation_release" or "core_object_release" or "core_event_unsubscribe" or "gpu_deployment_release" or "console_disconnect" or "console_serial_disconnect" or "vm_iso_eject_files")
             data = Shape(("success", "boolean"));
-        else throw new InvalidOperationException($"工具 {name} 需要登记返回结构。");
+        else throw new InvalidOperationException(L.Format("Schema_MissingToolOutput", name));
         return new()
         {
             ["type"] = "object", ["required"] = new JsonArray("success", "data", "error"),
             ["properties"] = new JsonObject
             {
                 ["success"] = new JsonObject { ["type"] = "boolean" },
-                ["data"] = new JsonObject { ["description"] = "工具结果；Core 原始状态、部分完成步骤与清理信息保留在这里。" },
+                ["data"] = new JsonObject { ["description"] = L.Get("Schema_DataDesc") },
                 ["error"] = new JsonObject { ["type"] = new JsonArray("object", "null"), ["properties"] = new JsonObject
                     { ["kind"] = new JsonObject { ["type"] = "string" }, ["message"] = new JsonObject { ["type"] = "string" } } }
             },
@@ -103,37 +213,74 @@ public static class ToolRegistry
 
     private static Type? CoreResultType(string name)
     {
-        if (name.StartsWith("gpu_deployment_", StringComparison.Ordinal) && name != "gpu_deployment_release") return typeof(ExHyperV.Models.GpuDeploymentSnapshot);
+        if (name.StartsWith("gpu_deployment_", StringComparison.Ordinal) && name != "gpu_deployment_release")
+            return typeof(ExHyperV.Models.GpuDeploymentSnapshot);
         var source = name switch
         {
-            "vm_memory_get" => ("VmMemoryService", "GetVmMemorySettingsAsync"), "vm_memory_set" => ("VmMemoryService", "SetVmMemorySettingsAsync"),
-            "vm_processor_get" => ("VmProcessorService", "GetVmProcessorAsync"), "vm_processor_set" => ("VmProcessorService", "SetVmProcessorAsync"),
-            "vm_power" => ("VmPowerService", "ExecuteControlActionAsync"), "vm_rename" => ("VmEditService", "RenameVmAsync"),
-            "vm_create" => ("VmCreateService", "CreateVirtualMachineAsync"), "vm_creation_options" => ("VmCreateService", "GetCreationOptionsAsync"),
-            "vm_delete_preview" => ("VmDeleteService", "PreviewPurgeAsync"), "vm_unregister" => ("VmDeleteService", "DeleteVmAsync"), "vm_purge" => ("VmDeleteService", "PurgeVmAsync"),
-            "vm_network_adapters" => ("VmNetworkService", "GetNetworkAdaptersAsync"), "vm_checkpoints" => ("VmCheckpointService", "GetCheckpointNodesAsync"),
-            "vm_query" => ("VmQueryService", "QueryAsync"), "vm_gpu_assignments" => ("VmGpuService", "GetVmGpuAssignmentsAsync"),
+            "vm_memory_get" => ("VmMemoryService", "GetVmMemorySettingsAsync"),
+            "vm_memory_set" => ("VmMemoryService", "SetVmMemorySettingsAsync"),
+            "vm_processor_get" => ("VmProcessorService", "GetVmProcessorAsync"),
+            "vm_processor_set" => ("VmProcessorService", "SetVmProcessorAsync"),
+            "vm_power" => ("VmPowerService", "ExecuteControlActionAsync"),
+            "vm_rename" => ("VmEditService", "RenameVmAsync"),
+            "vm_create" => ("VmCreateService", "CreateVirtualMachineAsync"),
+            "vm_creation_options" => ("VmCreateService", "GetCreationOptionsAsync"),
+            "vm_delete_preview" => ("VmDeleteService", "PreviewPurgeAsync"),
+            "vm_unregister" => ("VmDeleteService", "DeleteVmAsync"),
+            "vm_purge" => ("VmDeleteService", "PurgeVmAsync"),
+            "vm_network_adapters" => ("VmNetworkService", "GetNetworkAdaptersAsync"),
+            "vm_checkpoints" => ("VmCheckpointService", "GetCheckpointNodesAsync"),
+            "vm_query" => ("VmQueryService", "QueryAsync"),
+            "vm_gpu_assignments" => ("VmGpuService", "GetVmGpuAssignmentsAsync"),
             "gpu_linux_bundle_inspect" => ("VmGpuService", "InspectLinuxGpuPvBundleAsync"),
-            "host_disks" => ("HostDiskService", "GetHostDisksAsync"), "host_optical_drives" => ("HostDiskService", "GetHostOpticalDrivesAsync"),
-            "host_gpus" => ("HostGpuService", "GetHostGpusAsync"), "host_switches" => ("VmNetworkService", "GetAvailableSwitchesAsync"), _ => default
+            "host_disks" => ("HostDiskService", "GetHostDisksAsync"),
+            "host_optical_drives" => ("HostDiskService", "GetHostOpticalDrivesAsync"),
+            "host_gpus" => ("HostGpuService", "GetHostGpusAsync"),
+            "host_switches" => ("VmNetworkService", "GetAvailableSwitchesAsync"),
+            _ => default
         };
-        return source.Item1 == null ? null : ApiCatalog.Core.GetType("ExHyperV.Services." + source.Item1)!
-            .GetMethods().First(method => method.Name == source.Item2).ReturnType;
+        return source.Item1 == null
+            ? null
+            : ApiCatalog.Core.GetType("ExHyperV.Services." + source.Item1)!
+                .GetMethods().First(method => method.Name == source.Item2).ReturnType;
     }
 
     private static JsonObject Shape(params (string Name, string Type)[] properties) => new()
-    { ["type"] = "object", ["properties"] = new JsonObject(properties.Select(pair => KeyValuePair.Create<string, JsonNode?>(pair.Name, new JsonObject { ["type"] = pair.Type }))) };
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject(properties.Select(pair => KeyValuePair.Create<string, JsonNode?>(pair.Name, new JsonObject { ["type"] = pair.Type })))
+    };
 
-    private static void CamelCaseProperties(JsonNode node)
+    private static JsonObject NullableObjectShape(string[] nullableObjectProperties, params (string Name, string Type)[] requiredProperties)
+    {
+        var obj = Shape(requiredProperties);
+        var fields = obj["properties"]!.AsObject();
+        foreach (string name in nullableObjectProperties)
+            fields[name] = new JsonObject { ["type"] = new JsonArray("object", "null") };
+        return obj;
+    }
+
+    private static JsonObject ShapeWithNullable((string Name, string Type)[] nullableProperties, params (string Name, string Type)[] requiredProperties)
+    {
+        var obj = Shape(requiredProperties);
+        var fields = obj["properties"]!.AsObject();
+        foreach (var (name, type) in nullableProperties)
+            fields[name] = new JsonObject { ["type"] = new JsonArray(type, "null") };
+        return obj;
+    }
+
+    private static void CamelCaseProperties(JsonNode? node)
     {
         if (node is JsonObject obj)
         {
             if (obj["properties"] is JsonObject properties)
+            {
                 foreach (var pair in properties.ToArray())
                 {
                     properties.Remove(pair.Key);
-                    properties[JsonNamingPolicy.CamelCase.ConvertName(pair.Key)] = pair.Value;
+                    properties[pair.Key.StartsWith('$') ? pair.Key : JsonNamingPolicy.CamelCase.ConvertName(pair.Key)] = pair.Value;
                 }
+            }
             foreach (var pair in obj) if (pair.Value != null) CamelCaseProperties(pair.Value);
         }
         else if (node is JsonArray array) foreach (var child in array) if (child != null) CamelCaseProperties(child);

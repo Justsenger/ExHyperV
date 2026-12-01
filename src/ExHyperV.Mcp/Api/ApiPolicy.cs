@@ -1,5 +1,10 @@
+using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Localization;
+using ExHyperV.Models;
+using ExHyperV.Services;
 
 namespace ExHyperV.Mcp.Api;
 
@@ -9,16 +14,34 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
 
     public void Demand(MemberInfo member, bool write = false)
     {
-        if (!Visible(member)) throw new UnauthorizedAccessException($"启动配置未启用 {catalog.Group(member)} 工具组。");
+        if (!Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", catalog.Group(member)));
         if (launch.ReadOnly && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
-            throw new UnauthorizedAccessException("当前 MCP 为只读模式；此入口需要修改权限或尚未确认为只读。");
+            throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
     }
 
     // Decoding a model can invoke constructors. Apply the same policy before that invocation.
     public void DemandConstruction(ConstructorInfo constructor)
     {
-        if (!Visible(constructor)) throw new UnauthorizedAccessException("模型所属工具组尚未启用。");
+        if (!Visible(constructor)) throw new UnauthorizedAccessException(L.Get("Policy_ModelGroupDisabled"));
         if (launch.ReadOnly && ApiValuePolicy.HasIdentity(constructor.DeclaringType!))
-            throw new UnauthorizedAccessException("只读模式只接受普通参数模型；持续资源通过已开放的查询工具取得。");
+            throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyIdentityBlocked"));
     }
+}
+
+// Value snapshots travel as JSON. Objects with behavior or a Core-owned identity keep handles.
+internal static class ApiValuePolicy
+{
+    private static readonly ConcurrentDictionary<Type, bool> Identities = new();
+
+    internal static bool IsHelper(MemberInfo member) => member is MethodInfo method &&
+        (method.IsDefined(typeof(CompilerGeneratedAttribute), false) || method.Name is "<Clone>$") &&
+        method.Name is "Equals" or "GetHashCode" or "ToString" or "Deconstruct" or "<Clone>$" or "op_Equality" or "op_Inequality";
+
+    internal static bool HasIdentity(Type type) => Identities.GetOrAdd(type, static candidate =>
+        typeof(IDisposable).IsAssignableFrom(candidate) || typeof(IAsyncDisposable).IsAssignableFrom(candidate)
+        || typeof(Delegate).IsAssignableFrom(candidate) || candidate == typeof(VmImportPreview)
+        || candidate == typeof(VmScreenshotImage)
+        || candidate.Name.EndsWith("Session", StringComparison.Ordinal) || candidate.Name.EndsWith("Service", StringComparison.Ordinal)
+        || candidate.GetInterfaces().Any(contract => contract.Assembly == ApiCatalog.Core
+            && contract.GetMethods().Any(method => !method.IsSpecialName)));
 }

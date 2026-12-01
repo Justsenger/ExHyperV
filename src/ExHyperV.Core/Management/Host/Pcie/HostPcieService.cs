@@ -211,7 +211,9 @@ namespace ExHyperV.Services
             value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
                 System.Globalization.CultureInfo.GetCultureInfo("en-US")) ||
             value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
-                System.Globalization.CultureInfo.GetCultureInfo("zh-CN"));
+                System.Globalization.CultureInfo.GetCultureInfo("zh-CN")) ||
+            value == prefix + Properties.Resources.ResourceManager.GetString(resourceName,
+                System.Globalization.CultureInfo.GetCultureInfo("zh-TW"));
 
         private static string GetPureId(string? instanceId)
         {

@@ -13,7 +13,7 @@ internal static class ResourceCultureChecks
         try
         {
             R.Culture = null!;
-            foreach (string language in new[] { "en-US", "zh-CN", "en-US" })
+            foreach (string language in new[] { "en-US", "zh-CN", "zh-TW", "en-US" })
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
                 var expected = new[]

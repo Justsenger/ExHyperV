@@ -1,9 +1,14 @@
+using System.Reflection;
 using System.Text.Json;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Tools;
+using ExHyperV.Services;
+using ExHyperV.Tools;
 using Microsoft.Extensions.Logging.Abstractions;
+using ModelContextProtocol.Protocol;
 
-namespace ExHyperV.Mcp.Tests;
+namespace ExHyperV.Mcp.Tests.Api;
 
 [TestClass]
 public sealed class RuntimeTests
@@ -22,14 +27,17 @@ public sealed class RuntimeTests
         var catalog = new ApiCatalog();
         var objects = new ApiObjects();
         var codec = new ApiCodec(catalog, objects);
-        var tools = new Tools.ApiTools(catalog, objects, codec,
+        var tools = new ApiTools(
+            catalog,
+            objects,
+            codec,
             new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance),
             new ApiPolicy(catalog, McpLaunchOptions.Parse(["--read-only"])));
         byte[] pixels = [0, 0, 255, 255, 0, 255, 0, 128, 99, 99, 99, 99,
                          255, 0, 0, 255, 31, 42, 53, 200, 99, 99, 99, 99];
-        using var frame = new ExHyperV.Services.ConsoleFrame(2, 2, 12, pixels, 1);
+        using var frame = new ConsoleFrame(2, 2, 12, pixels, 1);
         var reply = await tools.Image(objects.Add(frame, owned: false));
-        var image = (ModelContextProtocol.Protocol.ImageContentBlock)reply.Content.Single();
+        var image = (ImageContentBlock)reply.Content.Single();
         Assert.AreEqual("image/png", image.MimeType);
         using var reference = new System.Drawing.Bitmap(2, 2, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         var bits = reference.LockBits(new(0, 0, 2, 2), System.Drawing.Imaging.ImageLockMode.WriteOnly, reference.PixelFormat);
@@ -156,14 +164,14 @@ public sealed class RuntimeTests
         using var feed = new ApiFeed(codec);
         for (int i = 1; i <= 100; i++)
         {
-            using var original = new ExHyperV.Services.ConsoleFrame(1, 1, 4, new byte[] { (byte)i, 0, 0, 255 }, i);
+            using var original = new ConsoleFrame(1, 1, 4, new byte[] { (byte)i, 0, 0, 255 }, i);
             feed.Publish("FrameReceived", [original]);
         }
         Assert.AreEqual(0, objects.Count);
         var result = JsonSerializer.SerializeToElement(feed.Read(1));
         Assert.AreEqual(99, result.GetProperty("dropped").GetInt32());
         Guid handle = result.GetProperty("events")[0].GetProperty("arguments")[0].GetProperty("$handle").GetGuid();
-        var frame = (ExHyperV.Services.ConsoleFrame)objects.Get(handle);
+        var frame = (ConsoleFrame)objects.Get(handle);
         Assert.AreEqual(100L, frame.Sequence);
         Assert.AreEqual((byte)100, frame.CopyPixels()[0]);
         await objects.ReleaseAsync(handle);
@@ -174,7 +182,7 @@ public sealed class RuntimeTests
     public async Task CoreUnknownOutcomeRemainsExplicitAtBothLevels()
     {
         var (_, _, execution) = Runtime();
-        var operation = execution.Start(_ => Task.FromResult<object?>(ExHyperV.Tools.ApiResponse.Fail("核对资源", kind: ExHyperV.Tools.ApiErrorKind.OutcomeUnknown)));
+        var operation = execution.Start(_ => Task.FromResult<object?>(ApiResponse.Fail("核对资源", kind: ApiErrorKind.OutcomeUnknown)));
         var reply = await operation.Task;
         var normalized = ToolReply.Normalize(reply);
         Assert.AreEqual("OutcomeUnknown", normalized.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
@@ -201,7 +209,7 @@ public sealed class RuntimeTests
     public async Task ReflectedCancellationKeepsAReadableFinalState()
     {
         var (_, _, execution) = Runtime();
-        var operation = execution.Start(_ => throw new System.Reflection.TargetInvocationException(new OperationCanceledException()));
+        var operation = execution.Start(_ => throw new TargetInvocationException(new OperationCanceledException()));
         var reply = await operation.Task;
         Assert.IsTrue(reply.IsError);
         Assert.AreEqual("Cancelled", JsonSerializer.SerializeToElement(execution.Status(operation.Id, 1)).GetProperty("state").GetString());

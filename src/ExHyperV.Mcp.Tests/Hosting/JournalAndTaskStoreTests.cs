@@ -1,15 +1,22 @@
 using System.Text.Json;
 using ExHyperV.Mcp.Hosting;
+using ExHyperV.Mcp.Tests.Fakes;
+using ExHyperV.Tools;
 using ModelContextProtocol.Extensions.Tasks;
+using ModelContextProtocol.Protocol;
 
-namespace ExHyperV.Mcp.Tests;
+namespace ExHyperV.Mcp.Tests.Hosting;
 
 [TestClass]
-public sealed class JournalTests
+public sealed class JournalAndTaskStoreTests
 {
     private string directory = null!;
-    [TestInitialize] public void Initialize() => directory = TestStorage.CreatePath();
-    [TestCleanup] public void Cleanup() => TestStorage.Delete(directory);
+
+    [TestInitialize]
+    public void Initialize() => directory = TestStorage.CreatePath();
+
+    [TestCleanup]
+    public void Cleanup() => TestStorage.Delete(directory);
 
     [TestMethod]
     public async Task ConcurrentRetriesExecuteOnceAndArgumentsStayPrivate()
@@ -17,11 +24,16 @@ public sealed class JournalTests
         var journal = new InvocationJournal(directory);
         int calls = 0;
         var args = JsonSerializer.SerializeToElement(new { apiId = "query-target", arguments = new { vmId = "target-vm", password = "private-test-value" } });
-        async Task<ModelContextProtocol.Protocol.CallToolResult> Execute()
-        { Interlocked.Increment(ref calls); await Task.Delay(30); return ToolReply.Result(new { success = true }); }
+        async Task<CallToolResult> Execute()
+        {
+            Interlocked.Increment(ref calls);
+            await Task.Delay(30);
+            return ToolReply.Result(new { success = true });
+        }
         await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => journal.RunAsync("same-request", "test", args, Execute)));
         Assert.AreEqual(1, calls);
-        foreach (var file in Directory.GetFiles(directory)) Assert.IsFalse(File.ReadAllText(file).Contains("private-test-value", StringComparison.Ordinal));
+        foreach (var file in Directory.GetFiles(directory))
+            Assert.IsFalse(File.ReadAllText(file).Contains("private-test-value", StringComparison.Ordinal));
         var row = JsonSerializer.SerializeToElement(journal.List()).GetProperty("entries")[0];
         Assert.AreEqual("query-target", row.GetProperty("ApiId").GetString());
         Assert.AreEqual("target-vm", row.GetProperty("ResourceIds").GetProperty("vmId").GetString());
@@ -33,20 +45,34 @@ public sealed class JournalTests
     public async Task ReusingKeyWithDifferentArgumentsIsRejected()
     {
         var journal = new InvocationJournal(directory);
-        Task<ModelContextProtocol.Protocol.CallToolResult> Execute() => Task.FromResult(ToolReply.Result(new { success = true }));
+        Task<CallToolResult> Execute() => Task.FromResult(ToolReply.Result(new { success = true }));
         await journal.RunAsync("key", "test", JsonSerializer.SerializeToElement(new { value = 1 }), Execute);
         await Assert.ThrowsAsync<ArgumentException>(() => journal.RunAsync("key", "test", JsonSerializer.SerializeToElement(new { value = 2 }), Execute));
+    }
+
+    [TestMethod]
+    public async Task AcceptedWithoutOperationIdCompletesAndInvalidArgumentFailsCleanly()
+    {
+        var journal = new InvocationJournal(directory);
+        var emptyArgs = JsonDocument.Parse("{}").RootElement;
+        await journal.RunAsync("k-acc", "fake_tool", emptyArgs, () => Task.FromResult(ToolReply.Result(new { accepted = true })));
+        await journal.RunAsync("k-err", "fake_tool", emptyArgs, () => Task.FromResult(ToolReply.Error("bad arg", ApiErrorKind.InvalidArgument)));
+
+        var entries = JsonSerializer.SerializeToElement(journal.List()).GetProperty("entries").EnumerateArray().ToList();
+        Assert.IsTrue(entries.Any(r => r.GetProperty("State").GetString() == "Completed"), "无 operationId 的 accepted 结果必须标记为 Completed。");
+        Assert.IsTrue(entries.Any(r => r.GetProperty("State").GetString() == "Failed"), "InvalidArgument 错误必须标记为 Failed 而非永久 RequiresVerification。");
     }
 
     [TestMethod]
     public async Task ProtocolTasksSurviveRestartWithoutReplayingWork()
     {
         string taskId;
-        using (var store = new PersistentTaskStore(directory)) taskId = (await store.CreateTaskAsync()).TaskId;
+        using (var store = new PersistentTaskStore(directory))
+            taskId = (await store.CreateTaskAsync()).TaskId;
         using var restarted = new PersistentTaskStore(directory);
         var status = await restarted.GetTaskAsync(taskId);
         Assert.AreEqual(McpTaskStatus.Failed, status!.Status);
-        StringAssert.Contains(status.Error!.Value.GetProperty("message").GetString()!, "核对");
+        Assert.AreEqual(ExHyperV.Mcp.Localization.L.Get("Task_OwnerExited"), status.Error!.Value.GetProperty("message").GetString());
     }
 
     [TestMethod]
@@ -74,7 +100,7 @@ public sealed class JournalTests
     public async Task BackgroundReceiptTracksCompletionAndKeepsActiveWork()
     {
         var journal = new InvocationJournal(directory);
-        var finish = new TaskCompletionSource<ModelContextProtocol.Protocol.CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<CallToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         Guid operationId = Guid.NewGuid();
         await journal.RunAsync("background", "test", JsonSerializer.SerializeToElement(new { value = 1 }),
             () => Task.FromResult(ToolReply.Result(new { accepted = true, operationId })), _ => finish.Task);
