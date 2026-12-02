@@ -122,36 +122,36 @@ internal static class WindowsImageCodec
         if (dib.Length < 40)
             throw new ArgumentException("Invalid DIB payload.");
 
-        _ = Lifetime.Value;
-        int headerSize = BinaryPrimitives.ReadInt32LittleEndian(dib[..4]);
-        if (headerSize < 40 || headerSize > dib.Length)
+        int headerSize = BinaryPrimitives.ReadInt32LittleEndian(dib);
+        if (headerSize is not (40 or 52 or 56 or 108 or 124) || headerSize > dib.Length)
             throw new ArgumentException("Invalid DIB header size.");
 
-        ushort bitCount = BinaryPrimitives.ReadUInt16LittleEndian(dib.Slice(14, 2));
-        int compression = BinaryPrimitives.ReadInt32LittleEndian(dib.Slice(16, 4));
-        int clrUsed = BinaryPrimitives.ReadInt32LittleEndian(dib.Slice(32, 4));
+        int width = BinaryPrimitives.ReadInt32LittleEndian(dib[4..]);
+        int signedHeight = BinaryPrimitives.ReadInt32LittleEndian(dib[8..]);
+        if (width is < 1 or > 8192 || signedHeight is < -8192 or 0 or > 8192
+            || (long)width * Math.Abs(signedHeight) * 4 > 64 * 1024 * 1024)
+            throw new ArgumentException("Invalid DIB dimensions.");
 
-        int extraBytes;
-        if (bitCount <= 8)
-        {
-            int entries = clrUsed > 0 ? clrUsed : (1 << bitCount);
-            extraBytes = entries * 4;
-        }
-        else if (headerSize == 40 && compression == 3)
-        {
-            extraBytes = 12; // BI_BITFIELDS (3 DWORD color masks)
-        }
-        else if (headerSize == 40 && compression == 6)
-        {
-            extraBytes = 16; // BI_ALPHABITFIELDS (4 DWORD masks)
-        }
-        else
-        {
-            extraBytes = Math.Max(0, clrUsed) * 4;
-        }
+        ushort planes = BinaryPrimitives.ReadUInt16LittleEndian(dib[12..]);
+        ushort bitCount = BinaryPrimitives.ReadUInt16LittleEndian(dib[14..]);
+        int compression = BinaryPrimitives.ReadInt32LittleEndian(dib[16..]);
+        uint clrUsed = BinaryPrimitives.ReadUInt32LittleEndian(dib[32..]);
+        if (planes != 1 || bitCount is not (1 or 4 or 8 or 16 or 24 or 32)
+            || compression is not (0 or 3 or 6)
+            || (compression != 0 && bitCount is not (16 or 32))
+            || (compression == 6 && headerSize == 52)
+            || clrUsed > 65536 || (bitCount <= 8 && clrUsed > (1u << bitCount)))
+            throw new ArgumentException("Invalid DIB pixel format.");
 
-        int pixelOffset = Math.Min(14 + headerSize + extraBytes, 14 + dib.Length);
-        byte[] bmp = new byte[14 + dib.Length];
+        int colors = clrUsed == 0 && bitCount <= 8 ? 1 << bitCount : (int)clrUsed;
+        int maskBytes = headerSize == 40 ? compression switch { 3 => 12, 6 => 16, _ => 0 } : 0;
+        int offset = checked(headerSize + maskBytes + colors * 4);
+        int rowBytes = checked(((width * bitCount + 31) / 32) * 4);
+        if (offset > dib.Length || checked(rowBytes * Math.Abs(signedHeight)) > dib.Length - offset)
+            throw new ArgumentException("Truncated DIB pixel data.");
+
+        int pixelOffset = checked(14 + offset);
+        byte[] bmp = new byte[checked(14 + dib.Length)];
         bmp[0] = (byte)'B';
         bmp[1] = (byte)'M';
         BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(2, 4), bmp.Length);

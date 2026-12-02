@@ -19,7 +19,10 @@ public sealed class SerialPortTests
         Assert.AreEqual(@"\\host01\pipe\kd1", VmSerialPortService.NormalizePipePath(@"\\host01\pipe\kd1"));
 
         Assert.IsNull(VmSerialPortService.GetPipePathError(@"\\.\pipe\exhyperv-com1"));
-        Assert.IsNull(VmSerialPortService.GetPipePathError(@"\\host01\pipe\kd_2"));
+        Assert.IsNull(VmSerialPortService.GetPipePathError("com1"));
+        Assert.IsNull(VmSerialPortService.GetPipePathError(@"\\.\PIPE\folder\com1"));
+        foreach (var path in new[] { @"\\host01\pipe\kd_2", @"foo\..\bar", @"foo\.\bar", "foo\0bar" })
+            Assert.IsNotNull(VmSerialPortService.GetPipePathError(path), path);
 
         foreach (string invalid in new[] { @"\\.\pipe\", @"\\.\pipe\.", @"\\.\pipe\..", @"\\.\pipe\foo\", @"\\.\pipe\a?b", @"\\.\pipe\a/b", @"C:\pipe\test", @"\\.\other\name" })
             Assert.IsNotNull(VmSerialPortService.GetPipePathError(invalid), invalid);

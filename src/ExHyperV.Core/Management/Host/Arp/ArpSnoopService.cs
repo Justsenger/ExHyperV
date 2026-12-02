@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using ExHyperV.Tools;
 
@@ -15,7 +14,10 @@ public sealed unsafe class ArpSnoopService : IDisposable
 {
     private const int Created = 0, Starting = 1, Running = 2, Faulted = 3, Stopping = 4, Stopped = 5;
     private static readonly long TtlMs = (long)TimeSpan.FromMinutes(5).TotalMilliseconds;
-    private readonly ConcurrentDictionary<string, (string Ip, long Ticks, DateTimeOffset ObservedAtUtc)> _map = new();
+    internal const int MaxObservations = 4096;
+    private readonly record struct Observation(string Mac, string Ip, long Ticks, DateTimeOffset ObservedAtUtc);
+    private readonly Dictionary<string, LinkedListNode<Observation>> _map = new();
+    private readonly LinkedList<Observation> _oldestFirst = new();
     private readonly object _lifecycleLock = new();
     private int _state;
     private ApiResponse? _lastFailure;
@@ -110,14 +112,54 @@ public sealed unsafe class ArpSnoopService : IDisposable
         if (!IsAvailable) return false;
         string key = NormMac(mac);
         if (key.Length == 0) return false;
-        if (_map.TryGetValue(key, out var entry))
+        return TryReadObservation(key, out ip, out observedAtUtc);
+    }
+
+    internal bool TryReadObservation(string key, out string ip, out DateTimeOffset? observedAtUtc)
+    {
+        lock (_map)
         {
-            long age = Environment.TickCount64 - entry.Ticks;
-            if (age >= 0 && age <= TtlMs) { ip = entry.Ip; observedAtUtc = entry.ObservedAtUtc; return true; }
-            // 只移除读到的过期项，不能误删另一回调刚刚写入的新地址。
-            _map.TryRemove(new KeyValuePair<string, (string Ip, long Ticks, DateTimeOffset ObservedAtUtc)>(key, entry));
+            if (_map.TryGetValue(key, out var node))
+            {
+                var entry = node.Value;
+                if (Environment.TickCount64 - entry.Ticks <= TtlMs)
+                {
+                    ip = entry.Ip;
+                    observedAtUtc = entry.ObservedAtUtc;
+                    return true;
+                }
+                _oldestFirst.Remove(node);
+                _map.Remove(key);
+            }
         }
+        ip = string.Empty;
+        observedAtUtc = null;
         return false;
+    }
+
+    internal void RecordObservation(string mac, string address)
+    {
+        lock (_map)
+        {
+            long now = Environment.TickCount64;
+            if (_map.TryGetValue(mac, out var node))
+                _oldestFirst.Remove(node);
+            else
+            {
+                if (_map.Count == MaxObservations)
+                {
+                    // All entries have the same TTL, so any expired entries precede live ones.
+                    node = _oldestFirst.First!;
+                    _map.Remove(node.Value.Mac);
+                    _oldestFirst.RemoveFirst();
+                }
+                else
+                    node = new LinkedListNode<Observation>(default);
+                _map.Add(mac, node);
+            }
+            node.Value = new(mac, address, now, DateTimeOffset.UtcNow);
+            _oldestFirst.AddLast(node);
+        }
     }
 
     private void OnPacket(nint context, nint descriptorPointer)
@@ -137,7 +179,7 @@ public sealed unsafe class ArpSnoopService : IDisposable
             StreamMetadata metadata = Marshal.PtrToStructure<StreamMetadata>(descriptor.Data + checked((int)descriptor.MetadataOffset));
             var packet = new ReadOnlySpan<byte>((void*)(descriptor.Data + checked((int)descriptor.PacketOffset)), checked((int)descriptor.PacketLength));
             if (ArpPacketParser.TryParse(packet, metadata.PacketType, out string mac, out string address))
-                _map[mac] = (address, Environment.TickCount64, DateTimeOffset.UtcNow);
+                RecordObservation(mac, address);
         }
         catch (Exception error) { FailFromCallback("PacketMonitor 实时报文", error); }
     }
@@ -221,7 +263,11 @@ public sealed unsafe class ArpSnoopService : IDisposable
             if (_monitor != 0) { _api!.Uninitialize(_monitor); _monitor = 0; }
             _api?.Dispose();
             _api = null;
-            _map.Clear();
+            lock (_map)
+            {
+                _map.Clear();
+                _oldestFirst.Clear();
+            }
             Volatile.Write(ref _state, Stopped);
         }
         finally

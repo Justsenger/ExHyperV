@@ -17,6 +17,7 @@ internal static class ArpPacketParser
         mac = string.Empty;
         address = string.Empty;
 
+        ReadOnlySpan<byte> ethernetSource = default;
         if (packetType == EthernetPacket)
         {
             if (packet.Length < 14) return false;
@@ -32,6 +33,7 @@ internal static class ArpPacketParser
                 offset += 4;
             }
             if (etherType != ArpEtherType) return false;
+            ethernetSource = packet.Slice(6, 6);
             packet = packet[offset..];
         }
         else if (packetType != ArpPacket)
@@ -49,7 +51,8 @@ internal static class ArpPacketParser
             return false;
 
         var senderMac = packet.Slice(8, 6);
-        if ((senderMac[0] & 1) != 0
+        if ((!ethernetSource.IsEmpty && !ethernetSource.SequenceEqual(senderMac))
+            || (senderMac[0] & 1) != 0
             || (senderMac[0] | senderMac[1] | senderMac[2] | senderMac[3] | senderMac[4] | senderMac[5]) == 0)
             return false;
 

@@ -30,6 +30,8 @@
 #define GFX_GPU_POOL_SLOTS 4u
 #define GFX_MAX_SURFACE_DIM 8192u
 #define GFX_FRAME_DIRTY_CAP 64u
+#define GFX_MAX_SURFACES 64u
+#define GFX_TEXTURE_BUDGET (256u * 1024u * 1024u)
 #define GFX_CACHE_SLOT_MAX 40960u
 
 static const GUID kIID_ID3D10Multithread = {0x9b7e4e00,0x342c,0x4106,{0xa1,0x9f,0x4f,0x27,0x04,0xf6,0x89,0xf0}};
@@ -199,6 +201,7 @@ struct ConsoleGfx {
 
     GfxSurface** surfaces;
     UINT32 surfaceCount, surfaceCap;
+    UINT64 surfaceBytes, cacheBytes;
     GfxCacheSlot* cache;
     UINT32 cacheCap;
 
@@ -884,15 +887,27 @@ static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, voi
 
 /* ---- RdpgfxClientContext callbacks ---- */
 
+static UINT64 bgra_bytes(UINT32 width, UINT32 height) {
+    return (UINT64)width * height * 4u;
+}
+
+static BOOL valid_surface_size(UINT32 width, UINT32 height) {
+    return width && height && width <= GFX_MAX_SURFACE_DIM && height <= GFX_MAX_SURFACE_DIM &&
+           bgra_bytes(width, height) <= CONSOLE_LIMIT - 64u;
+}
+
 static UINT gfx_ResetGraphics(RdpgfxClientContext* context, const RDPGFX_RESET_GRAPHICS_PDU* pdu) {
     ConsoleGfx* gfx = context ? (ConsoleGfx*)context->custom : NULL;
-    if (!gfx || !pdu) return ERROR_INVALID_PARAMETER;
+    if (!gfx || !pdu || !valid_surface_size(pdu->width, pdu->height)) return ERROR_INVALID_PARAMETER;
     EnterCriticalSection(&gfx->lock);
     for (UINT32 i = 0; i < gfx->surfaceCount; i++) {
+        if (gfx->codecs && gfx->codecs->progressive)
+            (void)progressive_delete_surface_context(gfx->codecs->progressive, gfx->surfaces[i]->surfaceId);
         surface_free(gfx->surfaces[i]);
         gfx->surfaces[i] = NULL;
     }
     gfx->surfaceCount = 0;
+    gfx->surfaceBytes = 0;
     gfx->hasMappedSurface = FALSE;
     gfx->mappedSurfaceId = 0;
     gfx->outputWidth = pdu->width;
@@ -909,12 +924,22 @@ static UINT gfx_ResetGraphics(RdpgfxClientContext* context, const RDPGFX_RESET_G
 
 static UINT gfx_CreateSurface(RdpgfxClientContext* context, const RDPGFX_CREATE_SURFACE_PDU* pdu) {
     ConsoleGfx* gfx = context ? (ConsoleGfx*)context->custom : NULL;
-    if (!gfx || !pdu || !pdu->width || !pdu->height || pdu->width > GFX_MAX_SURFACE_DIM || pdu->height > GFX_MAX_SURFACE_DIM)
+    if (!gfx || !pdu || !valid_surface_size(pdu->width, pdu->height))
         return ERROR_INVALID_PARAMETER;
 
     EnterCriticalSection(&gfx->lock);
     GfxSurface* existing = gfx_find_surface(gfx, pdu->surfaceId);
+    UINT64 bytes = bgra_bytes(pdu->width, pdu->height);
+    UINT64 replaced = existing ? bgra_bytes(existing->width, existing->height) : 0;
+    if ((!existing && gfx->surfaceCount >= GFX_MAX_SURFACES) ||
+        gfx->surfaceBytes - replaced + gfx->cacheBytes + bytes > GFX_TEXTURE_BUDGET) {
+        LeaveCriticalSection(&gfx->lock);
+        return CHANNEL_RC_NO_MEMORY;
+    }
     if (existing) {
+        gfx->surfaceBytes -= replaced;
+        if (gfx->codecs && gfx->codecs->progressive)
+            (void)progressive_delete_surface_context(gfx->codecs->progressive, existing->surfaceId);
         for (UINT32 i = 0; i < gfx->surfaceCount; i++) {
             if (gfx->surfaces[i] == existing) {
                 gfx->surfaces[i] = gfx->surfaces[--gfx->surfaceCount];
@@ -922,9 +947,6 @@ static UINT gfx_CreateSurface(RdpgfxClientContext* context, const RDPGFX_CREATE_
             }
         }
         surface_free(existing);
-    }
-    if (gfx->codecs && gfx->codecs->progressive) {
-        (void)progressive_create_surface_context(gfx->codecs->progressive, pdu->surfaceId, pdu->width, pdu->height);
     }
     GfxSurface* s = calloc(1, sizeof(*s));
     if (!s) { LeaveCriticalSection(&gfx->lock); return CHANNEL_RC_NO_MEMORY; }
@@ -956,6 +978,10 @@ static UINT gfx_CreateSurface(RdpgfxClientContext* context, const RDPGFX_CREATE_
         gfx->surfaces = grown;
         gfx->surfaceCap = ncap;
     }
+    if (gfx->codecs && gfx->codecs->progressive) {
+        (void)progressive_create_surface_context(gfx->codecs->progressive, pdu->surfaceId, pdu->width, pdu->height);
+    }
+    gfx->surfaceBytes += bytes;
     gfx->surfaces[gfx->surfaceCount++] = s;
     LeaveCriticalSection(&gfx->lock);
     return CHANNEL_RC_OK;
@@ -973,6 +999,7 @@ static UINT gfx_DeleteSurface(RdpgfxClientContext* context, const RDPGFX_DELETE_
     }
     for (UINT32 i = 0; i < gfx->surfaceCount; i++) {
         if (gfx->surfaces[i] && gfx->surfaces[i]->surfaceId == pdu->surfaceId) {
+            gfx->surfaceBytes -= bgra_bytes(gfx->surfaces[i]->width, gfx->surfaces[i]->height);
             surface_free(gfx->surfaces[i]);
             gfx->surfaces[i] = gfx->surfaces[--gfx->surfaceCount];
             break;
@@ -1114,15 +1141,22 @@ static UINT gfx_SurfaceToCache(RdpgfxClientContext* context, const RDPGFX_SURFAC
     if (!gfx || !pdu) return ERROR_INVALID_PARAMETER;
     EnterCriticalSection(&gfx->lock);
     GfxSurface* s = gfx_find_surface(gfx, pdu->surfaceId);
-    if (s && pdu->rectSrc.right > pdu->rectSrc.left && pdu->rectSrc.bottom > pdu->rectSrc.top &&
-        ensure_cache_slot(gfx, pdu->cacheSlot)) {
-        UINT32 w = (UINT32)(i32_min((INT32)s->width, pdu->rectSrc.right) - i32_max(0, pdu->rectSrc.left));
-        UINT32 h = (UINT32)(i32_min((INT32)s->height, pdu->rectSrc.bottom) - i32_max(0, pdu->rectSrc.top));
-        if (w > 0 && h > 0) {
+    if (s) {
+        INT32 width = i32_min((INT32)s->width, pdu->rectSrc.right) - (INT32)pdu->rectSrc.left;
+        INT32 height = i32_min((INT32)s->height, pdu->rectSrc.bottom) - (INT32)pdu->rectSrc.top;
+        if (width > 0 && height > 0 && ensure_cache_slot(gfx, pdu->cacheSlot)) {
+            UINT32 w = (UINT32)width, h = (UINT32)height;
             GfxCacheSlot* cs = &gfx->cache[pdu->cacheSlot];
             if (!cs->tex || cs->width != w || cs->height != h) {
+                UINT64 bytes = bgra_bytes(w, h);
+                UINT64 replaced = bgra_bytes(cs->width, cs->height);
+                if (gfx->surfaceBytes + gfx->cacheBytes - replaced + bytes > GFX_TEXTURE_BUDGET) {
+                    LeaveCriticalSection(&gfx->lock);
+                    return CHANNEL_RC_NO_MEMORY;
+                }
+                gfx->cacheBytes -= replaced;
                 safe_release(cs->tex);
-                cs->tex = NULL;
+                memset(cs, 0, sizeof(*cs));
                 D3D11_TEXTURE2D_DESC td = {
                     .Width = w, .Height = h, .MipLevels = 1, .ArraySize = 1,
                     .Format = DXGI_FORMAT_B8G8R8A8_UNORM, .SampleDesc = {1, 0},
@@ -1130,6 +1164,7 @@ static UINT gfx_SurfaceToCache(RdpgfxClientContext* context, const RDPGFX_SURFAC
                     .CPUAccessFlags = 0, .MiscFlags = 0
                 };
                 if (SUCCEEDED(ID3D11Device_CreateTexture2D(gfx->dev, &td, NULL, &cs->tex))) {
+                    gfx->cacheBytes += bytes;
                     cs->width = (UINT16)w;
                     cs->height = (UINT16)h;
                 }
@@ -1178,6 +1213,7 @@ static UINT gfx_EvictCacheEntry(RdpgfxClientContext* context, const RDPGFX_EVICT
     if (!gfx || !pdu) return ERROR_INVALID_PARAMETER;
     EnterCriticalSection(&gfx->lock);
     if (pdu->cacheSlot < gfx->cacheCap) {
+        gfx->cacheBytes -= bgra_bytes(gfx->cache[pdu->cacheSlot].width, gfx->cache[pdu->cacheSlot].height);
         safe_release(gfx->cache[pdu->cacheSlot].tex);
         memset(&gfx->cache[pdu->cacheSlot], 0, sizeof(gfx->cache[pdu->cacheSlot]));
     }
@@ -1389,11 +1425,15 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             ConsoleRect cr = { i32_max(0, (INT32)cmd->left), i32_max(0, (INT32)cmd->top),
                                i32_min((INT32)s->width, (INT32)cmd->right), i32_min((INT32)s->height, (INT32)cmd->bottom) };
             if (cr.right <= cr.left || cr.bottom <= cr.top) break;
-            if (!surface_ensure_cpu_mirror(gfx, s, cr, FALSE)) break;
             UINT32 w = (UINT32)(cr.right - cr.left), h = (UINT32)(cr.bottom - cr.top);
+            UINT64 srcStride = (UINT64)cmd->width * 4u;
+            if ((cmd->format != PIXEL_FORMAT_BGRX32 && cmd->format != PIXEL_FORMAT_BGRA32) ||
+                cmd->width < w || cmd->height < h || srcStride > UINT32_MAX ||
+                (UINT64)cmd->length < (UINT64)h * srcStride) break;
+            if (!surface_ensure_cpu_mirror(gfx, s, cr, FALSE)) break;
             (void)freerdp_image_copy_no_overlap(s->cpuMirror, s->pixelFormat, s->cpuStride,
                                                 (UINT32)cr.left, (UINT32)cr.top, w, h,
-                                                cmd->data, cmd->format, cmd->width * 4u, 0, 0, NULL, FREERDP_FLIP_NONE);
+                                                cmd->data, cmd->format, (UINT32)srcStride, 0, 0, NULL, FREERDP_FLIP_NONE);
             surface_upload_cpu_rect(gfx, s, cr);
             surface_record_dirty(s, cr);
             break;
@@ -1414,6 +1454,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
         }
         case RDPGFX_CODECID_CAPROGRESSIVE:
         case RDPGFX_CODECID_CAPROGRESSIVE_V2: {
+            if (cmd->left >= s->width || cmd->top >= s->height) break;
             if (!gfx_ensure_codec(gfx, FREERDP_CODEC_PROGRESSIVE) || !gfx->codecs->progressive || !cmd->data) break;
             ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
             if (!surface_ensure_cpu_mirror(gfx, s, fullR, TRUE)) break;

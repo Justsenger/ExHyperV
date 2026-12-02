@@ -1493,31 +1493,37 @@ public static partial class VmImportService
                 Guid id = new(table.AsSpan(pos, 16));
                 if (id != metadataRegionGuid) continue;
                 metadataRegion = (
-                    checked((long)BinaryPrimitives.ReadUInt64LittleEndian(table.AsSpan(pos + 16, 8))),
-                    checked((int)BinaryPrimitives.ReadUInt32LittleEndian(table.AsSpan(pos + 24, 4))));
+                    BinaryPrimitives.ReadInt64LittleEndian(table.AsSpan(pos + 16, 8)),
+                    BinaryPrimitives.ReadInt32LittleEndian(table.AsSpan(pos + 24, 4)));
                 break;
             }
             if (metadataRegion.HasValue) break;
         }
         if (!metadataRegion.HasValue) throw new InvalidDataException("VHDX 缺少元数据区域。");
 
+        if (metadataRegion.Value.Length is < 32 or > 2 * 1024 * 1024
+            || metadataRegion.Value.Offset < 0 || metadataRegion.Value.Offset > length - metadataRegion.Value.Length)
+            throw new InvalidDataException("VHDX 元数据区域大小无效。");
+
         byte[] metadata = await ReadRangeAsync(factory, metadataRegion.Value.Offset, metadataRegion.Value.Length, cancellationToken);
         if (Encoding.ASCII.GetString(metadata, 0, 8) != "metadata")
             throw new InvalidDataException("VHDX 元数据表无效。");
         ushort entryCount = BinaryPrimitives.ReadUInt16LittleEndian(metadata.AsSpan(10, 2));
+        if (entryCount > 2047 || entryCount > (metadata.Length - 32) / 32)
+            throw new InvalidDataException("VHDX 元数据条目表无效。");
         Guid fileParametersGuid = new("CAA16737-FA36-4D43-B3B6-33F0AA44E76B");
         Guid sizeGuid = new("2FA54224-CD1B-4876-B211-5DBED83BF4B8");
         Guid parentLocatorGuid = new("A8D35F2D-B30B-454D-ABF7-D3D84834AB0C");
         uint flags = 0;
         ulong virtualSize = 0;
         string? parentPath = null;
-        for (int i = 0; i < Math.Min((int)entryCount, 2047); i++)
+        for (int i = 0; i < entryCount; i++)
         {
             int pos = 32 + i * 32;
             Guid id = new(metadata.AsSpan(pos, 16));
-            int itemOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(metadata.AsSpan(pos + 16, 4)));
-            int itemLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(metadata.AsSpan(pos + 20, 4)));
-            if (itemOffset < 0 || itemLength < 0 || itemOffset + itemLength > metadata.Length) continue;
+            int itemOffset = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(pos + 16, 4));
+            int itemLength = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(pos + 20, 4));
+            if (itemOffset < 0 || itemLength < 0 || itemOffset > metadata.Length || itemLength > metadata.Length - itemOffset) continue;
             if (id == fileParametersGuid && itemLength >= 8)
                 flags = BinaryPrimitives.ReadUInt32LittleEndian(metadata.AsSpan(itemOffset + 4, 4));
             else if (id == sizeGuid && itemLength >= 8)
@@ -1544,11 +1550,12 @@ public static partial class VmImportService
         {
             int pos = 20 + i * 12;
             if (pos + 12 > data.Length) break;
-            int keyOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(pos, 4)));
-            int valueOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(pos + 4, 4)));
+            int keyOffset = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(pos, 4));
+            int valueOffset = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(pos + 4, 4));
             int keyLength = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(pos + 8, 2));
             int valueLength = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(pos + 10, 2));
-            if (keyOffset + keyLength > data.Length || valueOffset + valueLength > data.Length) continue;
+            if (keyOffset < 0 || keyOffset > data.Length || keyLength > data.Length - keyOffset
+                || valueOffset < 0 || valueOffset > data.Length || valueLength > data.Length - valueOffset) continue;
             string key = Encoding.Unicode.GetString(data.Slice(keyOffset, keyLength)).TrimEnd('\0');
             string value = Encoding.Unicode.GetString(data.Slice(valueOffset, valueLength)).TrimEnd('\0');
             values[key] = value;

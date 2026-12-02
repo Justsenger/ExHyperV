@@ -52,26 +52,22 @@ public static class VmSerialPortService
     {
         string normalized = NormalizePipePath(pipePath);
         if (string.IsNullOrEmpty(normalized)) return null;
-        if (!normalized.StartsWith(@"\\", StringComparison.Ordinal))
-            return @"命名管道路径必须以 \\.\pipe\ 或 \\服务器\pipe\ 开头。";
+        const string prefix = @"\\.\pipe\";
+        if (!normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return @"仅支持本机命名管道，示例：\\.\pipe\my-vm-com1。";
 
-        int pipeMarker = normalized.IndexOf(@"\pipe\", 2, StringComparison.OrdinalIgnoreCase);
-        if (pipeMarker <= 2 || pipeMarker + 6 >= normalized.Length)
-            return @"命名管道路径格式无效，示例：\\.\pipe\my-vm-com1。";
-
-        string server = normalized[2..pipeMarker];
-        if (string.IsNullOrWhiteSpace(server) || server.Contains('\\') || server.Contains('/') || server.Any(char.IsWhiteSpace))
-            return @"命名管道服务器名格式无效，本地请使用 \\.\pipe\名称。";
-
-        string pipeName = normalized[(pipeMarker + 6)..];
-        if (string.IsNullOrWhiteSpace(pipeName)
-            || pipeName is "." or ".."
-            || pipeName.StartsWith('\\')
-            || pipeName.EndsWith('\\')
-            || pipeName.Contains(@"\\", StringComparison.Ordinal)
-            || pipeName.Any(static c => c < '\x20' || c is ':' or '/' or '*' or '?' or '"' or '<' or '>' or '|'))
-            return @"命名管道名称包含无效字符或格式有误，示例：\\.\pipe\my-vm-com1。";
-
+        ReadOnlySpan<char> name = normalized.AsSpan(prefix.Length);
+        if (name.IsWhiteSpace())
+            return "命名管道名称不能为空。";
+        foreach (Range range in name.Split('\\'))
+        {
+            var segment = name[range];
+            if (segment.IsEmpty || segment is "." or "..")
+                return "命名管道路径包含无效分段。";
+            foreach (char c in segment)
+                if (c < ' ' || c is ':' or '/' or '*' or '?' or '"' or '<' or '>' or '|')
+                    return "命名管道名称包含无效字符。";
+        }
         return null;
     }
 
