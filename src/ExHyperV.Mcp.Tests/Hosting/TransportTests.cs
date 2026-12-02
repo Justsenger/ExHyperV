@@ -118,4 +118,49 @@ public sealed class TransportTests
             await Task.WhenAll(errors, output);
         }
     }
+
+    [TestMethod]
+    public async Task HttpAccessRejectsCrossSiteFetchMetadataAndSetsSecurityHeaders()
+    {
+        var loopbackOpts = ExHyperV.Mcp.Hosting.McpLaunchOptions.Parse(["--transport", "http", "--url", "http://127.0.0.1:5188"]);
+
+        var okCtx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        okCtx.Request.Scheme = "http";
+        okCtx.Request.Host = new("127.0.0.1:5188");
+        okCtx.Connection.RemoteIpAddress = IPAddress.Loopback;
+        await ExHyperV.Mcp.Hosting.HttpAccess.InvokeAsync(okCtx, _ => Task.CompletedTask, loopbackOpts);
+        Assert.AreEqual(200, okCtx.Response.StatusCode);
+        Assert.AreEqual("nosniff", okCtx.Response.Headers["X-Content-Type-Options"].ToString());
+        Assert.AreEqual("DENY", okCtx.Response.Headers["X-Frame-Options"].ToString());
+
+        foreach (string fetchSite in new[] { "cross-site", "same-site" })
+        {
+            var crossCtx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            crossCtx.Request.Scheme = "http";
+            crossCtx.Request.Host = new("127.0.0.1:5188");
+            crossCtx.Connection.RemoteIpAddress = IPAddress.Loopback;
+            crossCtx.Request.Headers["Sec-Fetch-Site"] = fetchSite;
+            await ExHyperV.Mcp.Hosting.HttpAccess.InvokeAsync(crossCtx, _ => Task.CompletedTask, loopbackOpts);
+            Assert.AreEqual(403, crossCtx.Response.StatusCode, fetchSite);
+        }
+
+        string prevToken = Environment.GetEnvironmentVariable("EXHYPERV_MCP_TOKEN") ?? "";
+        try
+        {
+            string testToken = new('Z', 32);
+            Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", testToken);
+            var ipv6Opts = ExHyperV.Mcp.Hosting.McpLaunchOptions.Parse(["--transport", "http", "--url", "http://[2001:db8::1]:5188"]);
+            var v6Ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            v6Ctx.Request.Scheme = "http";
+            v6Ctx.Request.Host = new("[2001:DB8:0:0:0:0:0:1]:5188");
+            v6Ctx.Request.Headers.Authorization = "Bearer " + testToken;
+            v6Ctx.Connection.RemoteIpAddress = IPAddress.Parse("2001:db8::9");
+            await ExHyperV.Mcp.Hosting.HttpAccess.InvokeAsync(v6Ctx, _ => Task.CompletedTask, ipv6Opts);
+            Assert.AreEqual(200, v6Ctx.Response.StatusCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", string.IsNullOrEmpty(prevToken) ? null : prevToken);
+        }
+    }
 }

@@ -105,6 +105,9 @@ public sealed class ApiCatalog
     public string Group(MemberInfo member) => groups.GetValueOrDefault(Id(member))
         ?? groups.GetValueOrDefault(Id(member as Type ?? member.DeclaringType!), "core");
 
+    public bool IsClassified(MemberInfo member) => groups.ContainsKey(Id(member))
+        || groups.ContainsKey(Id(member as Type ?? member.DeclaringType!));
+
     public bool IsReadOnly(MemberInfo member) => readOnlyMembers.Contains(Id(member)) && !ApiValuePolicy.IsHelper(member);
 
     public Type ResolveType(string name)

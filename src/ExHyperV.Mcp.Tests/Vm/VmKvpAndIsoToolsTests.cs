@@ -206,6 +206,54 @@ public sealed class VmKvpAndIsoToolsTests
             // Paths outside allowedSourceRoots must be rejected with AccessDenied.
             var denied = ToolReply.Normalize(await isoTools.MountFiles(vmId, [secretFile]));
             Assert.IsTrue(denied.IsError, "白名单目录外的宿主机路径必须被拒绝打包。");
+
+            bool packagedSecret = false;
+            var junctionDeliveries = new TempIsoDeliveries(
+                objects,
+                Path.Combine(tempRoot, "isos-junc"),
+                (stage, isoPath, _) =>
+                {
+                    if (File.Exists(Path.Combine(stage, "id_rsa"))) packagedSecret = true;
+                    File.WriteAllBytes(isoPath, [1, 2, 3, 4]);
+                },
+                _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok(drives.ToList())),
+                (_, drive, path) =>
+                {
+                    drive.PathOrDiskNumber = path;
+                    drive.DiskType = string.IsNullOrEmpty(path) ? "Empty" : "Virtual";
+                    return Task.FromResult(ApiResponse.Ok());
+                },
+                (_, _) => Task.FromResult(ApiResponse<VmStorageSlot>.Fail("unused")),
+                (_, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult((2, true)),
+                allowedSourceRoots: [dirA, dirB]);
+            var junctionTools = new VmIsoTools(junctionDeliveries, static () => { });
+
+            // A directory junction inside dirA pointing to secretDir must NOT bypass allowedSourceRoots.
+            string junctionPath = Path.Combine(dirA, "escaped-junction");
+            using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junctionPath}\" \"{secretDir}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            })!)
+            {
+                await mklink.WaitForExitAsync();
+                Assert.AreEqual(0, mklink.ExitCode, "mklink /J should succeed on NTFS");
+            }
+            try
+            {
+                string viaJunctionFile = Path.Combine(junctionPath, "id_rsa");
+                Assert.IsTrue(File.Exists(viaJunctionFile));
+                var junctionDenied = ToolReply.Normalize(await junctionTools.MountFiles(vmId, [viaJunctionFile]));
+                Assert.IsFalse(packagedSecret, "严禁将白名单外通过联接引入的机密文件拷入暂存目录。");
+                Assert.IsTrue(junctionDenied.IsError, "通过目录联接穿越白名单沙箱的文件必须被拒绝打包。");
+            }
+            finally
+            {
+                if (Directory.Exists(junctionPath)) Directory.Delete(junctionPath, recursive: false);
+            }
         }
         finally
         {

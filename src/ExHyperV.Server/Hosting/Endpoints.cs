@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace ExHyperV.Server.Hosting;
 
-internal sealed record PasswordRequest(string Password);
+internal sealed record PasswordRequest(string Password, string? CurrentPassword = null, string? Token = null);
 
 internal static class Endpoints
 {
@@ -18,16 +18,18 @@ internal static class Endpoints
         api.MapPost("/auth/login", (LoginRequest body, HttpContext context) =>
             auth.Login(body, context.Connection.RemoteIpAddress!.MapToIPv6().ToString())).AllowAnonymous();
         api.MapGet("/auth/sessions", () => new { sessions = auth.List() });
-        api.MapDelete("/auth/sessions/{sessionId:guid}", (Guid sessionId) => auth.Revoke(sessionId) ? Results.NoContent() : Results.NotFound());
-        api.MapPost("/auth/logout", (HttpContext context) =>
+        api.MapDelete("/auth/sessions/{sessionId:guid}", async (Guid sessionId) => await auth.RevokeAsync(sessionId) ? Results.NoContent() : Results.NotFound());
+        api.MapPost("/auth/logout", async (HttpContext context) =>
         {
-            if (context.Items[HttpAccess.SessionKey] is SocketAuthorization { SessionId: Guid id }) auth.Revoke(id);
+            if (context.Items[HttpAccess.SessionKey] is SocketAuthorization { SessionId: Guid id }) await auth.RevokeAsync(id);
             return Results.NoContent();
         });
-        api.MapPost("/auth/password", (PasswordRequest body) =>
+        api.MapPost("/auth/password", async (PasswordRequest body, HttpContext context) =>
         {
             if (options.ReadOnly) throw new UnauthorizedAccessException("只读模式禁止修改访问口令。");
-            auth.SetPassword(body.Password);
+            var caller = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
+            string remote = context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "local";
+            await auth.ChangePasswordAsync(caller, body, remote);
             return Results.NoContent();
         });
         api.MapPost("/auth/ws-ticket", async (HttpContext context, TicketScope? scope, ConsoleDirectory directory) =>

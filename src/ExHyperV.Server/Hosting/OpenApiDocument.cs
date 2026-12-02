@@ -110,7 +110,7 @@ internal static class OpenApiDocument
         Route("get", "/auth/sessions", "列出有效会话的元数据。", Shape(("sessions", ArrayOf(Ref("Session")))));
         Route("delete", "/auth/sessions/{sessionId}", "立即吊销会话及其票据。");
         Route("post", "/auth/logout", "结束当前会话，根令牌保持有效。");
-        Route("post", "/auth/password", "持久保存新口令并吊销现有会话和票据。", input: Shape(("password", Text)));
+        Route("post", "/auth/password", "持久保存新口令并吊销现有会话和票据。", input: Shape(("password", Text), ("currentPassword?", Text), ("token?", Text)));
         Route("post", "/auth/ws-ticket", "领取 30 秒单次票据，空对象使用 v1。", Ref("Ticket"),
             new { oneOf = new object[] { new { type = "object", maxProperties = 0 }, Ref("ScopedTicket") } });
         Route("get", "/vms/{vmId}/console/backends", "查询当前主体可用的后端与扩展状态。", Shape(("vmId", Id),

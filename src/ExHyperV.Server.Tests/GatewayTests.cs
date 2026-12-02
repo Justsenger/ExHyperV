@@ -18,20 +18,24 @@ public sealed class GatewayTests
     [TestCleanup] public void Cleanup() => TestStorage.Delete(directory);
 
     [TestMethod]
-    public async Task NativeLoopbackCanBootstrapPasswordAndThenRequiresBearer()
+    public async Task RootTokenCanBootstrapPasswordAndSessionRotationRequiresCurrentPassword()
     {
+        const string rootToken = "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR";
         var url = TransportTests.Loopback();
-        await using var app = Program.Build(LaunchOptions.Parse(["--url", url.ToString(), "--state-dir", directory]), null);
+        await using var app = Program.Build(LaunchOptions.Parse(["--url", url.ToString(), "--state-dir", directory]), rootToken);
         await app.StartAsync();
         try
         {
             using var http = TransportTests.Client(url);
+            Assert.AreEqual(HttpStatusCode.Unauthorized, (await http.GetAsync("server/info")).StatusCode);
+            http.DefaultRequestHeaders.Authorization = new("Bearer", rootToken);
             Assert.AreEqual(HttpStatusCode.OK, (await http.GetAsync("server/info")).StatusCode);
             Assert.AreEqual(HttpStatusCode.NoContent, (await http.PostAsJsonAsync("auth/password", new { password = "local password" })).StatusCode);
-            Assert.AreEqual(HttpStatusCode.Unauthorized, (await http.GetAsync("server/info")).StatusCode);
+            http.DefaultRequestHeaders.Authorization = null;
             var session = await TransportTests.Json(await http.PostAsJsonAsync("auth/login", new { password = "local password" }));
             http.DefaultRequestHeaders.Authorization = new("Bearer", session.GetProperty("token").GetString());
-            Assert.AreEqual(HttpStatusCode.NoContent, (await http.PostAsJsonAsync("auth/password", new { password = "new password" })).StatusCode);
+            Assert.AreEqual(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("auth/password", new { password = "new password" })).StatusCode);
+            Assert.AreEqual(HttpStatusCode.NoContent, (await http.PostAsJsonAsync("auth/password", new { password = "new password", currentPassword = "local password" })).StatusCode);
             Assert.AreEqual(HttpStatusCode.Unauthorized, (await http.GetAsync("server/info")).StatusCode);
             Assert.AreEqual(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("auth/login", new { password = "local password" })).StatusCode);
             Assert.AreEqual(HttpStatusCode.OK, (await http.PostAsJsonAsync("auth/login", new { password = "new password" })).StatusCode);

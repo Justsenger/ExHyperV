@@ -17,9 +17,8 @@ public sealed partial class BusinessWorkflowTests
     private static void UseSimulatedMethods(IServiceCollection services)
     {
         var catalog = new ApiCatalog();
-        var members = (IDictionary<string, MemberInfo>)catalog.Members;
         foreach (var method in typeof(Workflow).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            members.Add(ApiCatalog.Id(method), method);
+            catalog.RegisterTestMember(method);
         services.AddSingleton(catalog);
     }
 

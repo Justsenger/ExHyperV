@@ -110,6 +110,8 @@ public sealed class ConsoleMediaTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
+        if (text is null || text.Length > 4 * 1024 * 1024 || html is { Length: > 4 * 1024 * 1024 })
+            throw new ArgumentException(L.Get("Clip_MaxLengthRange"));
         using var lease = sessions.Use(sessionId);
         var session = (ManagedConsoleSession)lease.Value;
         using var opLock = await session.AcquireOperationLockAsync(cancellationToken);
@@ -176,7 +178,10 @@ public sealed class ConsoleMediaTools
         int channels;
         if (!string.IsNullOrWhiteSpace(wavBase64))
         {
-            byte[] rawWav = Convert.FromBase64String(wavBase64.Trim());
+            string trimmed = wavBase64.Trim();
+            if (trimmed.Length > ((4 * 1024 * 1024) / 3 + 1) * 4)
+                throw new ArgumentException(L.Get("Audio_WavTooLarge"));
+            byte[] rawWav = Convert.FromBase64String(trimmed);
             if (rawWav.Length > 4 * 1024 * 1024)
                 throw new ArgumentException(L.Get("Audio_WavTooLarge"));
             (pcm16, sampleRate, channels) = ConsoleAudioEncoder.DecodePcm16Wav(rawWav);

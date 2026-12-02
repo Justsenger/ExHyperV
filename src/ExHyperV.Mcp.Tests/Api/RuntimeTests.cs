@@ -216,6 +216,59 @@ public sealed class RuntimeTests
         execution.Forget(operation.Id);
     }
 
+    [TestMethod]
+    public async Task McpCodecBlocksHostDaemonSecretsReadOnlyEnvDeepRecursionAndHiddenDescribe()
+    {
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var coreOnlyPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--toolsets", "core"]));
+        var rwCodec = new ApiCodec(catalog, objects, coreOnlyPolicy);
+        var roPolicy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--read-only", "--toolsets", "core"]));
+        var roCodec = new ApiCodec(catalog, objects, roPolicy);
+
+        string prevMcp = Environment.GetEnvironmentVariable("EXHYPERV_MCP_TOKEN") ?? "";
+        string prevSrv = Environment.GetEnvironmentVariable("EXHYPERV_SERVER_TOKEN") ?? "";
+        string prevGuest = Environment.GetEnvironmentVariable("EXHYPERV_GUEST_TEST_SECRET") ?? "";
+        try
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", "mcp-secret-token-value-1234567890123456");
+            Environment.SetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", "srv-secret-token-value-1234567890123456");
+            Environment.SetEnvironmentVariable("EXHYPERV_GUEST_TEST_SECRET", "guest-secret-ok");
+
+            foreach (string forbidden in new[] { "EXHYPERV_MCP_TOKEN", "EXHYPERV_SERVER_TOKEN", "EXHYPERV_MCP_STATE_DIRECTORY" })
+            {
+                var envElem = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["$environment"] = forbidden });
+                Assert.Throws<ArgumentException>(() => rwCodec.Decode(envElem, typeof(string)), forbidden);
+            }
+
+            var guestEnv = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["$environment"] = "EXHYPERV_GUEST_TEST_SECRET" });
+            Assert.AreEqual("guest-secret-ok", rwCodec.Decode(guestEnv, typeof(string)));
+            Assert.Throws<UnauthorizedAccessException>(() => roCodec.Decode(guestEnv, typeof(string)));
+
+            string deepJson = string.Concat(Enumerable.Repeat("[", 30)) + "1" + string.Concat(Enumerable.Repeat("]", 30));
+            using var deepDoc = JsonDocument.Parse(deepJson);
+            Assert.Throws<ArgumentException>(() => rwCodec.Decode(deepDoc.RootElement, typeof(object)));
+
+            var hugeArray = JsonSerializer.SerializeToElement(Enumerable.Range(0, 5000).ToArray());
+            Assert.Throws<ArgumentException>(() => rwCodec.Decode(hugeArray, typeof(int[])));
+
+            var emptyObj = JsonSerializer.SerializeToElement(new { });
+            Assert.Throws<UnauthorizedAccessException>(() => rwCodec.Decode(emptyObj, typeof(ConsoleFrameRegion)));
+
+            var tools = new ApiTools(catalog, objects, rwCodec, new ApiExecution(catalog, objects, rwCodec, NullLogger<ApiExecution>.Instance), coreOnlyPolicy);
+            var vmDesc = await tools.Describe("M:ExHyperV.Services.VmMemoryService.GetVmMemorySettingsAsync(System.Guid)");
+            Assert.IsTrue(vmDesc.IsError == true, "core_api_describe must block disabled toolsets");
+            var unclassifiedDesc = await tools.Describe("T:ExHyperV.Services.VmFeatureDiagnostics");
+            Assert.IsTrue(unclassifiedDesc.IsError == true, "core_api_describe must block unclassified types");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", string.IsNullOrEmpty(prevMcp) ? null : prevMcp);
+            Environment.SetEnvironmentVariable("EXHYPERV_SERVER_TOKEN", string.IsNullOrEmpty(prevSrv) ? null : prevSrv);
+            Environment.SetEnvironmentVariable("EXHYPERV_GUEST_TEST_SECRET", string.IsNullOrEmpty(prevGuest) ? null : prevGuest);
+        }
+    }
+
     public sealed class Resource : IDisposable
     {
         public bool Fail { get; set; }

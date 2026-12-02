@@ -5,7 +5,7 @@ namespace ExHyperV.Server.Api;
 
 internal sealed class ApiPolicy(ApiCatalog catalog, LaunchOptions launch)
 {
-    public bool Visible(MemberInfo member) => launch.Toolsets.Contains(catalog.Group(member));
+    public bool Visible(MemberInfo member) => catalog.IsClassified(member) && launch.Toolsets.Contains(catalog.Group(member));
 
     public void Demand(MemberInfo member, bool write = false)
     {

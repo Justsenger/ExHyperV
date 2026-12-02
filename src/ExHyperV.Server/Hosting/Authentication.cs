@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -65,10 +67,43 @@ internal sealed class Authentication
         }
     }
 
+    private static string NormalizeClientKey(string remote)
+    {
+        if (!IPAddress.TryParse(remote, out var addr)) return remote;
+        if (addr.IsIPv4MappedToIPv6) return addr.MapToIPv4().ToString();
+        if (addr.AddressFamily == AddressFamily.InterNetwork) return addr.ToString();
+        if (addr.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            if (IPAddress.IsLoopback(addr)) return "::1";
+            Span<byte> bytes = stackalloc byte[16];
+            addr.TryWriteBytes(bytes, out _);
+            return Convert.ToHexString(bytes[..8]) + "/64";
+        }
+        return remote;
+    }
+
+    private void RecordFailure(string key, DateTimeOffset now)
+    {
+        var prior = attempts.GetValueOrDefault(key);
+        int failures = prior != null && prior.Until > now ? prior.Count + 1 : 1;
+        if (prior == null && attempts.Count >= 1024)
+        {
+            string evictKey = attempts
+                .OrderBy(pair => pair.Value.Count >= 5 ? 1 : 0)
+                .ThenBy(pair => pair.Value.Until)
+                .First().Key;
+            attempts.Remove(evictKey);
+        }
+        attempts[key] = new(failures, now.AddMinutes(1));
+        if (failures >= 5) throw new LoginLimitedException();
+        throw new InvalidCredentialException();
+    }
+
     internal LoginReply Login(LoginRequest request, string remote)
     {
         if ((request.Password == null) == (request.Token == null) || request.ClientName is { Length: > 128 })
             throw new ArgumentException("请提供口令或根令牌中的一项，客户端名称最长 128 个字符。");
+        string clientKey = NormalizeClientKey(remote);
         if (!loginSlots.Wait(0)) throw new LoginLimitedException();
         try
         {
@@ -76,8 +111,7 @@ internal sealed class Authentication
             lock (gate)
             {
                 Prune();
-                if (attempts.TryGetValue(remote, out var previous) && previous.Count >= 5
-                    || !attempts.ContainsKey(remote) && attempts.Count >= 1024) throw new LoginLimitedException();
+                if (attempts.TryGetValue(clientKey, out var previous) && previous.Count >= 5) throw new LoginLimitedException();
                 snapshot = password;
             }
             bool valid = request.Password is { } supplied ? snapshot?.Verify(supplied) == true
@@ -85,15 +119,8 @@ internal sealed class Authentication
             lock (gate)
             {
                 var now = clock.GetUtcNow();
-                if (!valid || snapshot != password)
-                {
-                    var prior = attempts.GetValueOrDefault(remote);
-                    int failures = prior != null && prior.Until > now ? prior.Count + 1 : 1;
-                    attempts[remote] = new(failures, now.AddMinutes(1));
-                    if (failures >= 5) throw new LoginLimitedException();
-                    throw new InvalidCredentialException();
-                }
-                attempts.Remove(remote);
+                if (!valid || snapshot != password) RecordFailure(clientKey, now);
+                attempts.Remove(clientKey);
                 if (sessions.Count >= 256) throw new InvalidOperationException("会话已达上限，请先吊销已使用完的会话。");
                 string token = Secret();
                 var info = new SessionInfo(Guid.NewGuid(), now.AddHours(24), request.ClientName?.Trim() ?? "");
@@ -105,7 +132,8 @@ internal sealed class Authentication
     }
 
     internal SessionInfo[] List() { lock (gate) { Prune(); return sessions.Values.Select(s => s.Info).ToArray(); } }
-    internal bool Revoke(Guid id)
+
+    internal async Task<bool> RevokeAsync(Guid id)
     {
         ActiveSocket[] sockets;
         lock (gate)
@@ -114,11 +142,13 @@ internal sealed class Authentication
             if (!sessions.Remove(id)) return false;
             sockets = active.Where(pair => pair.Value.SessionId == id).Select(pair => pair.Key).ToArray();
         }
-        Task.WhenAll(sockets.Select(socket => socket.Revoke())).GetAwaiter().GetResult();
+        await Task.WhenAll(sockets.Select(socket => socket.Revoke()));
         return true;
     }
 
-    internal void SetPassword(string value)
+    internal bool Revoke(Guid id) => RevokeAsync(id).GetAwaiter().GetResult();
+
+    internal async Task SetPasswordAsync(string value)
     {
         var hash = PasswordHash.Create(value);
         ActiveSocket[] sockets;
@@ -131,7 +161,40 @@ internal sealed class Authentication
             version++;
             sockets = active.Keys.ToArray();
         }
-        Task.WhenAll(sockets.Select(socket => socket.Revoke())).GetAwaiter().GetResult();
+        await Task.WhenAll(sockets.Select(socket => socket.Revoke()));
+    }
+
+    internal void SetPassword(string value) => SetPasswordAsync(value).GetAwaiter().GetResult();
+
+    internal async Task ChangePasswordAsync(SocketAuthorization caller, PasswordRequest request, string remote)
+    {
+        if (caller.Subject == "loopback")
+            throw new UnauthorizedAccessException("匿名回环连接禁止设置持久化口令，请使用 --set-password 命令行或根令牌。");
+        string clientKey = NormalizeClientKey(remote);
+        if (!await loginSlots.WaitAsync(0)) throw new LoginLimitedException();
+        try
+        {
+            if (caller.Subject != "root")
+            {
+                PasswordHash? snapshot;
+                lock (gate)
+                {
+                    Prune();
+                    if (attempts.TryGetValue(clientKey, out var previous) && previous.Count >= 5) throw new LoginLimitedException();
+                    snapshot = password;
+                }
+                bool verified = request.CurrentPassword is { } current ? snapshot?.Verify(current) == true
+                    : request.Token is { } suppliedToken && ValidToken(suppliedToken) && Matches(root, Digest(suppliedToken));
+                lock (gate)
+                {
+                    var now = clock.GetUtcNow();
+                    if (!verified || snapshot != password) RecordFailure(clientKey, now);
+                    attempts.Remove(clientKey);
+                }
+            }
+            await SetPasswordAsync(request.Password);
+        }
+        finally { loginSlots.Release(); }
     }
 
     internal SocketAuthorization Principal(Guid? sessionId, bool anonymous = false)

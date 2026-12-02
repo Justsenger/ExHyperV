@@ -99,7 +99,9 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(peer.Token);
         var send = Pump(stop.Token);
-        var receive = peer.Receive(ReceiveCommand, ReceiveMicrophone);
+        var receive = peer.Receive(ReceiveCommand, ReceiveMicrophone,
+            () => request.Options.RedirectClipboard && connection.Clipboard != null && Has(ConsoleRights.Clipboard) && source.Controller.IsHolder(this)
+                ? 46 * 1024 * 1024 : 65536);
         try { await await Task.WhenAny(send, receive); }
         finally
         {

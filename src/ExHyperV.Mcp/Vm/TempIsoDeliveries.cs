@@ -153,12 +153,30 @@ public sealed class TempIsoDeliveries
         if (allowedSourceRoots is null) return;
         string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(fullPath));
         string withSep = normalized + Path.DirectorySeparatorChar;
+        string? matchedRoot = null;
         foreach (string root in allowedSourceRoots)
         {
             if (withSep.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                return;
+            {
+                matchedRoot = Path.TrimEndingDirectorySeparator(root);
+                break;
+            }
         }
-        throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", fullPath));
+        if (matchedRoot is null)
+            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", fullPath));
+
+        // Reject directory junctions or symbolic links anywhere along the path inside the allowed root.
+        DirectoryInfo? cursor = File.Exists(normalized)
+            ? new FileInfo(normalized).Directory
+            : new DirectoryInfo(normalized);
+        while (cursor is not null)
+        {
+            if (cursor.Exists && (cursor.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new UnauthorizedAccessException(L.Format("Iso_ReparseDirUnsupported", cursor.FullName));
+            if (string.Equals(Path.TrimEndingDirectorySeparator(cursor.FullName), matchedRoot, StringComparison.OrdinalIgnoreCase))
+                break;
+            cursor = cursor.Parent;
+        }
     }
 
     private static string CurrentProcessSignature()

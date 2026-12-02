@@ -146,7 +146,7 @@ internal sealed class SocketPeer(WebSocket socket, CancellationTokenSource lifet
         catch (Exception error) when (error is WebSocketException or OperationCanceledException) { }
     }
 
-    internal async Task Receive(Func<JsonElement, Task> command, Action<ReadOnlyMemory<byte>>? binary = null)
+    internal async Task Receive(Func<JsonElement, Task> command, Action<ReadOnlyMemory<byte>>? binary = null, Func<int>? maxTextBytes = null)
     {
         byte[] chunk = new byte[16384];
         while (!Token.IsCancellationRequested)
@@ -158,7 +158,7 @@ internal sealed class SocketPeer(WebSocket socket, CancellationTokenSource lifet
                 part = await socket.ReceiveAsync(chunk.AsMemory(), Token);
                 if (part.MessageType == WebSocketMessageType.Close) return;
                 int limit = binary == null ? 65536 : part.MessageType == WebSocketMessageType.Binary
-                    ? ExHyperV.Services.ConsolePayload.MaxAudioPacketBytes + 34 : 46 * 1024 * 1024;
+                    ? ExHyperV.Services.ConsolePayload.MaxAudioPacketBytes + 34 : maxTextBytes?.Invoke() ?? 65536;
                 if (body.Length + part.Count > limit) throw new InvalidDataException("消息超过大小限制。");
                 body.Write(chunk, 0, part.Count);
             } while (!part.EndOfMessage);
@@ -172,7 +172,7 @@ internal sealed class SocketPeer(WebSocket socket, CancellationTokenSource lifet
                     binary(data);
                     continue;
                 }
-                using var doc = JsonDocument.Parse(data);
+                using var doc = JsonDocument.Parse(data, new JsonDocumentOptions { MaxDepth = 32 });
                 var root = doc.RootElement;
                 if (root.GetProperty("type").GetString() == "ping") await Send(new { type = "pong" });
                 else await command(root);

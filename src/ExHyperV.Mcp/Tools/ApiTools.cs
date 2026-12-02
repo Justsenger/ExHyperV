@@ -39,7 +39,12 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
 
     [McpServerTool(Name = "core_api_describe", Title = "Describe Core API Signature", ReadOnly = true, OpenWorld = false)]
     [Description("Read exact signature, documentation, parameters, return schema, generic parameters, and read/write capabilities for an apiId.")]
-    public Task<CallToolResult> Describe(string apiId) => ToolReply.Run(() => Task.FromResult(ToolReply.Result(catalog.Describe(catalog.Find(apiId)))));
+    public Task<CallToolResult> Describe(string apiId) => ToolReply.Run(() =>
+    {
+        var member = catalog.Find(apiId);
+        if (!policy.Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", catalog.Group(member)));
+        return Task.FromResult(ToolReply.Result(catalog.Describe(member)));
+    });
 
     [McpServerTool(Name = "core_api_call", Title = "Invoke Core API or Constructor", Destructive = true, OpenWorld = true)]
     [Description("Invoke any public Core method or constructor. Pass named arguments, provide target handle for instance calls, and inspect async progress via core_operation_status.")]

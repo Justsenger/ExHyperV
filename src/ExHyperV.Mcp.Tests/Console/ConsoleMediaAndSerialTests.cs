@@ -189,4 +189,41 @@ public sealed class ConsoleMediaAndSerialTests
         await vm1.DisposeAsync();
         await vm2.DisposeAsync();
     }
+
+    [TestMethod]
+    public async Task SerialConsoleRejectsUnboundPipePathRemoteSmbServerAndOversizedAudioBase64()
+    {
+        var objects = new ApiObjects();
+        Guid vmId = Guid.NewGuid();
+        bool openedArbitraryPipe = false;
+        var serialSessions = new SerialConsoleSessions(
+            objects,
+            _ => Task.FromResult(ApiResponse<List<VmSerialPort>>.Ok([new VmSerialPort { PortNumber = 1, Name = "COM 1", PipePath = @"\\.\pipe\test-com1" }])),
+            (_, _, _) =>
+            {
+                openedArbitraryPipe = true;
+                var (c, _) = LoopbackDuplexStream.CreatePair();
+                return Task.FromResult<Stream>(c);
+            });
+        var serialTools = new ConsoleSerialTools(serialSessions, static () => { });
+
+        var hijackAttempt = ToolReply.Normalize(await serialTools.Connect(vmId, portNumber: 1, pipePath: @"\\.\pipe\docker_engine"));
+        Assert.IsTrue(hijackAttempt.IsError, "严禁绕过虚拟机串口配置连接到宿主机任意命名管道。");
+        Assert.IsFalse(openedArbitraryPipe, "未匹配的命名管道不得触发底层连接。");
+
+        var realPipeSessions = new SerialConsoleSessions(
+            objects,
+            _ => Task.FromResult(ApiResponse<List<VmSerialPort>>.Ok([new VmSerialPort { PortNumber = 1, Name = "COM 1", PipePath = @"\\attacker.invalid\pipe\relay" }])),
+            SerialConsoleSessions.OpenNamedPipeAsync);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            realPipeSessions.ConnectAsync(vmId, 1, null, 500, CancellationToken.None));
+
+        var consoleSessions = new ConsoleSessions(objects, (_, _) => new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, true, true));
+        var suite = new ConsoleToolSuite(consoleSessions);
+        string hugeInvalidBase64 = new('!', 6_000_000);
+        var audioReply = ToolReply.Normalize(await suite.Media.AudioSend(Guid.NewGuid(), wavBase64: hugeInvalidBase64));
+        Assert.IsTrue(audioReply.IsError);
+        string errMsg = audioReply.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.IsFalse(errMsg.Contains("Base-64", StringComparison.OrdinalIgnoreCase), errMsg);
+    }
 }

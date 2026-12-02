@@ -127,19 +127,19 @@ public sealed class InvocationJournal
     private static IReadOnlyDictionary<string, string> ResourceIds(JsonElement arguments)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        void Read(JsonElement input)
+        void Read(JsonElement input, int depth)
         {
-            if (input.ValueKind != JsonValueKind.Object) return;
+            if (depth > 8 || input.ValueKind != JsonValueKind.Object) return;
             foreach (var property in input.EnumerateObject())
             {
-                if (property.Name.Equals("arguments", StringComparison.OrdinalIgnoreCase)) { Read(property.Value); continue; }
+                if (property.Name.Equals("arguments", StringComparison.OrdinalIgnoreCase)) { Read(property.Value, depth + 1); continue; }
                 if (!new[] { "vmId", "sessionId", "handle", "target", "diskId", "gpuInstanceId", "operationId", "subscriptionId" }.Contains(property.Name, StringComparer.OrdinalIgnoreCase)) continue;
                 if (property.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number)) continue;
                 string value = property.Value.ToString();
                 if (value.Length <= 512) result[property.Name] = value;
             }
         }
-        Read(arguments);
+        Read(arguments, 0);
         return result;
     }
 

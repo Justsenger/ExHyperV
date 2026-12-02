@@ -101,6 +101,16 @@ internal sealed class ApiCatalog
     public string Group(MemberInfo member) => groups.GetValueOrDefault(Id(member))
         ?? groups.GetValueOrDefault(Id(member as Type ?? member.DeclaringType!), "core");
 
+    public bool IsClassified(MemberInfo member) => groups.ContainsKey(Id(member))
+        || groups.ContainsKey(Id(member as Type ?? member.DeclaringType!));
+
+    internal void RegisterTestMember(MemberInfo member, string group = "core")
+    {
+        string id = Id(member);
+        ((IDictionary<string, MemberInfo>)Members)[id] = member;
+        groups[id] = group;
+    }
+
     public bool IsReadOnly(MemberInfo member) => readOnlyMembers.Contains(Id(member)) && !ApiValuePolicy.IsHelper(member);
 
     public Type ResolveType(string name)

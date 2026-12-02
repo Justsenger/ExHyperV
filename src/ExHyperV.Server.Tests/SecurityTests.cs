@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using ExHyperV.Server.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -124,10 +126,207 @@ public sealed class SecurityTests
         Assert.IsNotNull(auth.Login(new(null, Root, null), "local"));
     }
 
+    [TestMethod]
+    public async Task CrossSiteFetchMetadataIsRejectedAndSecurityHeadersArePresent()
+    {
+        var options = LaunchOptions.Parse(["--url", "http://127.0.0.1:5191", "--state-dir", directory]);
+        var auth = new Authentication(options, null, TimeProvider.System);
+
+        var safeCtx = new DefaultHttpContext();
+        safeCtx.Request.Host = new("127.0.0.1:5191");
+        safeCtx.Connection.RemoteIpAddress = IPAddress.Loopback;
+        await HttpAccess.Invoke(safeCtx, _ => Task.CompletedTask, options, auth);
+        Assert.AreEqual(200, safeCtx.Response.StatusCode);
+        Assert.AreEqual("nosniff", safeCtx.Response.Headers["X-Content-Type-Options"].ToString());
+        Assert.AreEqual("DENY", safeCtx.Response.Headers["X-Frame-Options"].ToString());
+
+        foreach (string fetchSite in new[] { "cross-site", "same-site" })
+        {
+            var crossCtx = new DefaultHttpContext();
+            crossCtx.Request.Host = new("127.0.0.1:5191");
+            crossCtx.Connection.RemoteIpAddress = IPAddress.Loopback;
+            crossCtx.Request.Headers["Sec-Fetch-Site"] = fetchSite;
+            await HttpAccess.Invoke(crossCtx, _ => Task.CompletedTask, options, auth);
+            Assert.AreEqual(403, crossCtx.Response.StatusCode, $"Expected 403 for Sec-Fetch-Site: {fetchSite}");
+        }
+    }
+
+    [TestMethod]
+    public void LoginSprayAcrossManyIpsCannotStarveLegitimateClientAndIpv6SharesSubnet()
+    {
+        var clock = new Clock();
+        var auth = new Authentication(LaunchOptions.Parse(["--state-dir", directory]), Root, clock);
+
+        for (int i = 0; i < 1100; i++)
+        {
+            string attackerIp = $"{10 + (i / 65025)}.{(i / 255) % 255}.{i % 255}.1";
+            Assert.Throws<InvalidCredentialException>(() => auth.Login(new("wrong", null, null), attackerIp));
+        }
+
+        var legitimate = auth.Login(new(null, Root, "admin"), "192.0.2.99");
+        Assert.IsNotNull(legitimate);
+
+        for (int i = 1; i <= 4; i++)
+            Assert.Throws<InvalidCredentialException>(() => auth.Login(new("wrong", null, null), $"2001:db8:abcd:1234::{i:x}"));
+        Assert.Throws<LoginLimitedException>(() => auth.Login(new("wrong", null, null), "2001:db8:abcd:1234::9999"));
+    }
+
+    [TestMethod]
+    public async Task PasswordChangeRejectsAnonymousLoopbackAndRequiresCurrentSecret()
+    {
+        var anonUrl = TransportTests.Loopback();
+        await using (var anonApp = Program.Build(LaunchOptions.Parse(["--url", anonUrl.ToString(), "--state-dir", directory]), null))
+        {
+            await anonApp.StartAsync();
+            try
+            {
+                using var anonHttp = TransportTests.Client(anonUrl);
+                using var anonRes = await anonHttp.PostAsJsonAsync("auth/password", new { password = "hijacked-password" });
+                Assert.AreEqual(HttpStatusCode.Forbidden, anonRes.StatusCode);
+            }
+            finally { await anonApp.StopAsync(); }
+        }
+
+        var authUrl = TransportTests.Loopback();
+        await using var authedApp = Program.Build(LaunchOptions.Parse(["--url", authUrl.ToString(), "--state-dir", directory]), Root);
+        await authedApp.StartAsync();
+        try
+        {
+            using var http = TransportTests.Client(authUrl);
+            var loginJson = await TransportTests.Json(await http.PostAsJsonAsync("auth/login", new { token = Root, clientName = "test" }));
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginJson.GetProperty("token").GetString());
+
+            using var noVerifyRes = await http.PostAsJsonAsync("auth/password", new { password = "new-password-123" });
+            Assert.AreEqual(HttpStatusCode.Unauthorized, noVerifyRes.StatusCode);
+
+            using var badVerifyRes = await http.PostAsJsonAsync("auth/password", new { password = "new-password-123", currentPassword = "wrong" });
+            Assert.AreEqual(HttpStatusCode.Unauthorized, badVerifyRes.StatusCode);
+
+            using var rootVerifyRes = await http.PostAsJsonAsync("auth/password", new { password = "new-password-123", token = Root });
+            Assert.AreEqual(HttpStatusCode.NoContent, rootVerifyRes.StatusCode);
+
+            http.DefaultRequestHeaders.Authorization = null;
+            var reloginJson = await TransportTests.Json(await http.PostAsJsonAsync("auth/login", new { password = "new-password-123", clientName = "test2" }));
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", reloginJson.GetProperty("token").GetString());
+
+            using var curPwdVerifyRes = await http.PostAsJsonAsync("auth/password", new { password = "next-password-456", currentPassword = "new-password-123" });
+            Assert.AreEqual(HttpStatusCode.NoContent, curPwdVerifyRes.StatusCode);
+        }
+        finally { await authedApp.StopAsync(); }
+    }
+
+    [TestMethod]
+    public void UnclassifiedCatalogMembersFailClosedAcrossToolsets()
+    {
+        var catalog = new ExHyperV.Server.Api.ApiCatalog("""{"schemaVersion":1,"source":{"contentSha256":"test"},"types":[]}""");
+        var policy = new ExHyperV.Server.Api.ApiPolicy(catalog, LaunchOptions.Parse([]));
+        var unclassified = typeof(ExHyperV.Services.VmQueryService);
+        Assert.IsFalse(policy.Visible(unclassified));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(unclassified));
+    }
+
+    [TestMethod]
+    public void ApiCodecRejectsDeepRecursionOversizedCollectionsAndDisabledStructToolsets()
+    {
+        var catalog = new ExHyperV.Server.Api.ApiCatalog();
+        var objects = new ExHyperV.Server.Api.ApiObjects();
+        var coreOnlyPolicy = new ExHyperV.Server.Api.ApiPolicy(catalog, LaunchOptions.Parse(["--toolsets", "core"]));
+        var codec = new ExHyperV.Server.Api.ApiCodec(catalog, objects, coreOnlyPolicy);
+
+        string deepJson = string.Concat(Enumerable.Repeat("[", 30)) + "1" + string.Concat(Enumerable.Repeat("]", 30));
+        using var deepDoc = JsonDocument.Parse(deepJson);
+        Assert.Throws<ArgumentException>(() => codec.Decode(deepDoc.RootElement, typeof(object)));
+
+        var hugeArray = JsonSerializer.SerializeToElement(Enumerable.Range(0, 5000).ToArray());
+        Assert.Throws<ArgumentException>(() => codec.Decode(hugeArray, typeof(int[])));
+        Assert.Throws<ArgumentException>(() => codec.Decode(hugeArray, typeof(List<int>)));
+
+        var emptyObj = JsonSerializer.SerializeToElement(new { });
+        Assert.Throws<UnauthorizedAccessException>(() => codec.Decode(emptyObj, typeof(ExHyperV.Services.ConsoleFrameRegion)));
+    }
+
+    [TestMethod]
+    public async Task ConsoleDisabledClipboardRejectsOversizedTextFramesBeforeLoh()
+    {
+        var console = new FakeConsole();
+        await using var host = await SocketHost.Start([], services =>
+            Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<IConsoleSessionFactory>(services, console));
+        using var ws = await host.Connect("console/" + Guid.NewGuid() + "?backend=RdpEnhanced&clipboard=false");
+        await ws.Json("capabilities");
+
+        string oversized = "{\"type\":\"ping\",\"pad\":\"" + new string('A', 70000) + "\"}";
+        byte[] payload = System.Text.Encoding.UTF8.GetBytes(oversized);
+        await ws.Socket.SendAsync(payload, System.Net.WebSockets.WebSocketMessageType.Text, true, CancellationToken.None);
+
+        byte[] buffer = new byte[4096];
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        System.Net.WebSockets.WebSocketReceiveResult closeResult;
+        do
+        {
+            closeResult = await ws.Socket.ReceiveAsync(buffer, cts.Token);
+        } while (closeResult.MessageType != System.Net.WebSockets.WebSocketMessageType.Close);
+        Assert.AreEqual(System.Net.WebSockets.WebSocketCloseStatus.MessageTooBig, ws.Socket.CloseStatus);
+    }
+
+    [TestMethod]
+    public void ConsoleIpcCpuRingRejectsFileBackedSectionToPreventInPageCrash()
+    {
+        Directory.CreateDirectory(directory);
+        string backingFile = Path.Combine(directory, "sparse-ring.bin");
+        File.WriteAllBytes(backingFile, new byte[4096]);
+        using var fileStream = new FileStream(backingFile, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        using var fileMapped = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(
+            fileStream, null, 4096, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
+
+        using var wrappedHandle = new Microsoft.Win32.SafeHandles.SafeFileHandle(fileMapped.SafeMemoryMappedFileHandle.DangerousGetHandle(), ownsHandle: false);
+        Assert.Throws<ExHyperV.ConsoleIpc.IpcFailure>(() =>
+            new ExHyperV.ConsoleIpc.ConsoleIpcCpuRing(wrappedHandle, epoch: 1, bytes: 4096, slots: 1, stride: 4096));
+    }
+
+    [TestMethod]
+    public async Task ConsoleIpcWireAndSafeReasonRejectMalformedFramesBidiAndPunctuation()
+    {
+        byte[][] invalidFrames =
+        [
+            new byte[40], // wrong magic
+            ExHyperV.ConsoleIpc.ConsoleIpcWire.Encode(ExHyperV.ConsoleIpc.IpcMessage.Hello, 1, 0, null).Also(b => b[4] = 2), // wrong major
+            ExHyperV.ConsoleIpc.ConsoleIpcWire.Encode(ExHyperV.ConsoleIpc.IpcMessage.Hello, 1, 0, null).Also(b => b[12] = 39), // total < 40
+            ExHyperV.ConsoleIpc.ConsoleIpcWire.Encode(ExHyperV.ConsoleIpc.IpcMessage.Hello, 1, 0, null).Also(b => b[32] = 1), // unknown required flags
+        ];
+        foreach (var frame in invalidFrames)
+        {
+            using var ms = new MemoryStream(frame);
+            await Assert.ThrowsAsync<ExHyperV.ConsoleIpc.IpcFailure>(() =>
+                ExHyperV.ConsoleIpc.ConsoleIpcWire.Read(ms, CancellationToken.None));
+        }
+
+        byte[] BuildText(string? s)
+        {
+            using var ms = new MemoryStream();
+            using var bw = new BinaryWriter(ms, ExHyperV.ConsoleIpc.ConsoleIpcWire.Utf8, true);
+            ExHyperV.ConsoleIpc.ConsoleIpcWire.Text(bw, s);
+            return ms.ToArray();
+        }
+
+        Assert.IsNull(new ExHyperV.ConsoleIpc.IpcReader(BuildText("evil\u202Etxt")).SafeReason());
+        Assert.IsNull(new ExHyperV.ConsoleIpc.IpcReader(BuildText("line1\nline2")).SafeReason());
+        string? cleaned = new ExHyperV.ConsoleIpc.IpcReader(BuildText("状态A；状态B;状态C·详情")).SafeReason();
+        Assert.AreEqual("状态A，状态B,状态C/详情", cleaned);
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset now = DateTimeOffset.UnixEpoch;
         public override DateTimeOffset GetUtcNow() => now;
         public void Advance(TimeSpan step) => now += step;
+    }
+}
+
+file static class ByteArrayTestExtensions
+{
+    public static byte[] Also(this byte[] bytes, Action<byte[]> mutate)
+    {
+        mutate(bytes);
+        return bytes;
     }
 }

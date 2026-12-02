@@ -81,6 +81,7 @@ internal sealed class ConsoleController
     private readonly HashSet<ConsoleSocket> viewers = [];
 
     internal bool ResetPending { get { lock (gate) return resetFailed; } }
+    internal bool IsHolder(ConsoleSocket viewer) { lock (gate) return holder == viewer; }
 
     internal void Join(ConsoleSocket viewer)
     {

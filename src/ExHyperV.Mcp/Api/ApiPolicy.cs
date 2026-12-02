@@ -10,7 +10,12 @@ namespace ExHyperV.Mcp.Api;
 
 public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
 {
-    public bool Visible(MemberInfo member) => launch.Toolsets.Contains(catalog.Group(member));
+    public bool Visible(MemberInfo member) => catalog.IsClassified(member) && launch.Toolsets.Contains(catalog.Group(member));
+
+    public void DemandSecretEnvironment()
+    {
+        if (launch.ReadOnly) throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
+    }
 
     public void Demand(MemberInfo member, bool write = false)
     {

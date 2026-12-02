@@ -22,6 +22,8 @@ internal static class HttpAccess
 
         try
         {
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            context.Response.Headers["X-Frame-Options"] = "DENY";
             var request = context.Request;
             string host = request.Host.Host.Trim('[', ']');
             bool localhost = host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
@@ -30,6 +32,7 @@ internal static class HttpAccess
             bool allowedHost = options.LoopbackOnly
                 ? localhost || isIp && IPAddress.IsLoopback(ip!)
                 : options.Url!.DnsSafeHost is "0.0.0.0" or "::" ? localhost || isIp
+                : isIp && IPAddress.TryParse(options.Url.DnsSafeHost, out var listenIp) ? ip!.Equals(listenIp)
                 : string.Equals(host, options.Url.DnsSafeHost, StringComparison.OrdinalIgnoreCase);
             if (!allowedHost)
             {
@@ -47,6 +50,12 @@ internal static class HttpAccess
                     await Reject(context, StatusCodes.Status403Forbidden, L.Get("Http_OriginMismatch"));
                     return;
                 }
+            }
+            else if (request.Headers.TryGetValue("Sec-Fetch-Site", out var fetchSites)
+                && (fetchSites.Count != 1 || fetchSites[0] is not ("same-origin" or "none")))
+            {
+                await Reject(context, StatusCodes.Status403Forbidden, L.Get("Http_OriginMismatch"));
+                return;
             }
 
             if (options.TokenHash is { } expected)

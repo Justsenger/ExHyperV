@@ -30,6 +30,8 @@ internal static class HttpAccess
         { await Error(context, 403, "当前配置仅接受本机连接。"); return; }
 
         var headers = context.Response.Headers;
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
         headers.Vary = "Origin";
         if (request.Headers.TryGetValue("Origin", out var origins))
         {
@@ -47,6 +49,12 @@ internal static class HttpAccess
                 context.Response.StatusCode = 204;
                 return;
             }
+        }
+        else if (request.Headers.TryGetValue("Sec-Fetch-Site", out var fetchSites)
+            && (fetchSites.Count != 1 || fetchSites[0] is not ("same-origin" or "none")))
+        {
+            await Error(context, 403, "浏览器跨站请求未获授权。");
+            return;
         }
         bool ws = request.Path.StartsWithSegments("/ws");
         if (ws && request.Query.Keys.Any(key => key.Equals("token", StringComparison.OrdinalIgnoreCase)
