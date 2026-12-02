@@ -12,11 +12,12 @@ import {
 } from './ui-design-data.js';
 
 export function escapeDeviceHtml(text = '') {
-  return String(text)
+  return String(text ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function renderPivotTrackHtml(tabsInnerHtml, trailingActionsHtml = '') {
@@ -866,7 +867,7 @@ export function renderGpuWorkbench(host, ctx) {
           : '';
         const statusTag = p.locked ? '<span class="dev-picker-tag">需先解除 BitLocker</span>' : '';
         return `
-          <div class="dev-picker-row ${sel ? 'is-selected' : ''}" data-gpu-part="${p.id}">
+          <div class="dev-picker-row ${sel ? 'is-selected' : ''}" data-gpu-part="${escapeDeviceHtml(p.id)}">
             <span class="dev-radio"></span>
             <span class="fi" style="font-size:18px;color:var(--TextFillColorPrimaryBrush);">${p.locked ? '&#xE72E;' : '&#xEDA2;'}</span>
             <div style="min-width:0;">
@@ -6647,7 +6648,7 @@ export function renderNetworkWorkbench(host, ctx) {
               </div>
               <div class="winui-card-row">
                 ${renderSettingLabelHtml('IP 地址', null)}
-                <div>${running ? `<button class="winui-btn" type="button">${vm.ipWhenRunning}  复制</button>` : `<span style="opacity:0.6;">暂无 IP 地址</span>`}</div>
+                <div>${running ? `<button class="winui-btn" type="button">${escapeDeviceHtml(vm.ipWhenRunning)}  复制</button>` : `<span style="opacity:0.6;">暂无 IP 地址</span>`}</div>
               </div>
             </div>
 

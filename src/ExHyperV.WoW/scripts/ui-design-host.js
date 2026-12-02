@@ -998,7 +998,8 @@ function esc(text) {
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function isAccentMode() {
@@ -2316,7 +2317,7 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           isVramSel ? 'is-core-selected' : ''
         ].filter(Boolean).join(' ');
         return `
-          <div class="${vramCls}" data-gpu-eng-card="${vramFullKey}" data-gpu-tip="${esc(vramTipJson)}" style="--led-color:${matchedVram[0]?.color || getHostColor()};">
+          <div class="${vramCls}" data-gpu-eng-card="${esc(vramFullKey)}" data-gpu-tip="${esc(vramTipJson)}" style="--led-color:${matchedVram[0]?.color || getHostColor()};">
             <div class="host-led-tile-head">
               <span class="host-led-lp-wrap">
                 <span class="host-led-lp">${esc(vramLabel)}</span>
@@ -2370,7 +2371,7 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           ].filter(Boolean).join(' ');
 
           return `
-            <div class="${cls}" data-gpu-eng-card="${engFullKey}" data-gpu-tip="${esc(tipJson)}" style="--led-color:${matchedSlices[0]?.color || getHostColor()};">
+            <div class="${cls}" data-gpu-eng-card="${esc(engFullKey)}" data-gpu-tip="${esc(tipJson)}" style="--led-color:${matchedSlices[0]?.color || getHostColor()};">
               <div class="host-led-tile-head">
                 <span class="host-led-lp-wrap">
                   <span class="host-led-lp">${esc(eng.label)}</span>

@@ -54,14 +54,33 @@ export function parseConsoleBinaryPacket(buffer, version = 1) {
     if (bytes.byteLength < 34) return null;
     const sequence = Number(view.getBigInt64(6, true));
     const baseSequence = Number(view.getBigInt64(14, true));
+    if (!Number.isSafeInteger(sequence) || !Number.isSafeInteger(baseSequence)) return null;
     const width = view.getUint16(22, true);
     const height = view.getUint16(24, true);
-    if (format > 2 || version === 2 && (flags > 1 || channels || !width || !height || width * height * 4 > 64 * 1024 * 1024)) return null;
+    if (
+      format > 2 ||
+      !width ||
+      !height ||
+      width > 8192 ||
+      height > 8192 ||
+      width * height * 4 > 64 * 1024 * 1024 ||
+      (version === 2 && (flags > 1 || channels))
+    ) {
+      return null;
+    }
     const rectX = view.getUint16(26, true);
     const rectY = view.getUint16(28, true);
     const rectWidth = view.getUint16(30, true);
     const rectHeight = view.getUint16(32, true);
-    if (version === 2 && (!rectWidth || !rectHeight || rectX + rectWidth > width || rectY + rectHeight > height || (!format && bytes.length !== 34 + rectWidth * rectHeight * 4))) return null;
+    if (
+      !rectWidth ||
+      !rectHeight ||
+      rectX + rectWidth > width ||
+      rectY + rectHeight > height ||
+      (format === 0 && bytes.byteLength !== 34 + rectWidth * rectHeight * 4)
+    ) {
+      return null;
+    }
     const payload = bytes.subarray(34);
     return {
       kind: 'video',
@@ -79,8 +98,20 @@ export function parseConsoleBinaryPacket(buffer, version = 1) {
   if (packetType === 2) {
     const sampleRate = view.getInt32(6, true);
     const timestampTicks = Number(view.getBigInt64(10, true));
+    if (!Number.isSafeInteger(timestampTicks)) return null;
     const samples = bytes.subarray(18);
-    if (![1, 2].includes(format) || version === 2 && (flags || !channels || channels > 8 || !samples.length || samples.length % (channels * (format === 1 ? 2 : 4)))) return null;
+    if (
+      ![1, 2].includes(format) ||
+      sampleRate < 3000 ||
+      sampleRate > 384000 ||
+      !channels ||
+      channels > 8 ||
+      !samples.length ||
+      samples.length % (channels * (format === 1 ? 2 : 4)) !== 0 ||
+      (version === 2 && flags)
+    ) {
+      return null;
+    }
     return {
       kind: 'audio',
       sampleFormat: format === 1 ? 's16le' : 'f32le',
@@ -92,12 +123,21 @@ export function parseConsoleBinaryPacket(buffer, version = 1) {
   }
 
   if (packetType === 3) {
-    if (bytes.byteLength < 34) return null;
+    if (bytes.byteLength <= 34) return null;
     const sequence = Number(view.getBigInt64(6, true));
     const timestampUs = Number(view.getBigInt64(14, true));
+    if (!Number.isSafeInteger(sequence) || !Number.isSafeInteger(timestampUs)) return null;
     const width = view.getUint16(22, true);
     const height = view.getUint16(24, true);
-    if (version === 2 && (flags > 3 || format || channels || view.getUint32(30, true) || !width || !height || bytes.length === 34)) return null;
+    if (
+      !width ||
+      !height ||
+      width > 8192 ||
+      height > 8192 ||
+      (version === 2 && (flags > 3 || format || channels || view.getUint32(30, true)))
+    ) {
+      return null;
+    }
     const durationUs = view.getUint32(26, true);
     const payload = bytes.subarray(34);
     return {

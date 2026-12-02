@@ -5,24 +5,31 @@
 
 const SESSION_KEY_PREFIX = 'exhyperv.wow.serverSession.';
 
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function pickField(obj, ...names) {
   if (!obj || typeof obj !== 'object') return undefined;
   for (const name of names) {
-    if (Object.prototype.hasOwnProperty.call(obj, name)) return obj[name];
+    const keyStr = String(name);
+    if (FORBIDDEN_OBJECT_KEYS.has(keyStr.toLowerCase())) continue;
+    if (Object.prototype.hasOwnProperty.call(obj, keyStr)) return obj[keyStr];
   }
   const lowerMap = new Map();
   for (const key of Object.keys(obj)) {
-    lowerMap.set(key.toLowerCase(), key);
+    const low = key.toLowerCase();
+    if (!FORBIDDEN_OBJECT_KEYS.has(low)) lowerMap.set(low, key);
   }
   for (const name of names) {
-    const matched = lowerMap.get(String(name).toLowerCase());
+    const low = String(name).toLowerCase();
+    if (FORBIDDEN_OBJECT_KEYS.has(low)) continue;
+    const matched = lowerMap.get(low);
     if (matched !== undefined) return obj[matched];
   }
   return undefined;
 }
 
 export function normalizeServerUrl(raw) {
-  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
+  const trimmed = String(raw || '').trim();
   if (!trimmed) {
     throw new Error('请输入 ExHyperV.Server 服务地址');
   }
@@ -34,6 +41,9 @@ export function normalizeServerUrl(raw) {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('仅支持 http:// 或 https:// 协议的服务地址');
+  }
+  if (parsed.username || parsed.password || (parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) {
+    throw new Error('服务地址不可包含账号口令、子路径或查询参数');
   }
   if (!parsed.port && parsed.protocol === 'http:') {
     return `${parsed.protocol}//${parsed.hostname}`;
@@ -295,7 +305,7 @@ export function createServerClient() {
     if (oldUrl) {
       for (const id of handles) {
         try {
-          await requestJson(`/api/v1/objects/${id}`, 'DELETE');
+          await requestJson(`/api/v1/objects/${encodeURIComponent(id)}`, 'DELETE');
         } catch {}
       }
       if (oldToken && sessionId) {
@@ -309,17 +319,38 @@ export function createServerClient() {
   }
 
   async function waitOperation(operationId, onProgress) {
+    const safeOpId = encodeURIComponent(operationId);
     const deadline = Date.now() + 180000;
     while (Date.now() < deadline) {
-      const status = await requestJson(`/api/v1/operations/${operationId}?eventLimit=50`, 'GET');
-      if (onProgress && Array.isArray(status?.events)) {
-        onProgress(status.events, status);
+      const status = await requestJson(`/api/v1/operations/${safeOpId}?eventLimit=50`, 'GET');
+      const eventItems = Array.isArray(status?.events)
+        ? status.events
+        : Array.isArray(status?.events?.events)
+          ? status.events.events
+          : [];
+      if (onProgress && eventItems.length > 0) {
+        onProgress(eventItems, status);
       }
-      if (status?.state === 'Completed' || status?.state === 'Failed' || status?.state === 'Cancelled' || status?.state === 'RequiresVerification') {
+      if (
+        status?.state === 'Completed' ||
+        status?.state === 'Failed' ||
+        status?.state === 'Cancelled' ||
+        status?.state === 'RequiresVerification'
+      ) {
         try {
-          await requestJson(`/api/v1/operations/${operationId}`, 'DELETE');
+          await requestJson(`/api/v1/operations/${safeOpId}`, 'DELETE');
         } catch {}
-        return status;
+        const opResult = status?.result;
+        if (opResult && typeof opResult === 'object' && ('success' in opResult || 'Success' in opResult)) {
+          return opResult;
+        }
+        if (status?.state === 'Cancelled') {
+          return { success: false, result: null, errorKind: 'Cancelled', error: '后台操作已取消' };
+        }
+        if (status?.state !== 'Completed') {
+          return { success: false, result: null, errorKind: status?.state || 'Failed', error: '后台操作未完成' };
+        }
+        return { success: true, result: opResult ?? null, errorKind: null, error: null };
       }
       await new Promise((resolve) => setTimeout(resolve, 350));
     }
@@ -338,17 +369,18 @@ export function createServerClient() {
     if (opts.methodArguments) body.methodArguments = opts.methodArguments;
 
     let reply = await requestJson('/api/v1/core/call', 'POST', body);
-    if (reply && reply.operationId && reply.success === undefined && opts.waitBackground !== false) {
+    const replySuccess = pickField(reply, 'success', 'Success');
+    if (reply && reply.operationId && replySuccess === undefined && opts.waitBackground !== false) {
       reply = await waitOperation(reply.operationId, opts.onProgress);
-    } else if (reply?.operationId && reply.success !== undefined && !opts.retainResult) {
+    } else if (reply?.operationId && replySuccess !== undefined && !opts.retainResult) {
       // Clean up completed synchronous operation entries asynchronously when possible
-      requestJson(`/api/v1/operations/${reply.operationId}`, 'DELETE').catch(() => {});
+      requestJson(`/api/v1/operations/${encodeURIComponent(reply.operationId)}`, 'DELETE').catch(() => {});
     }
 
-    if (reply && reply.success === false) {
-      throw new Error(reply.error || `调用 ${apiId} 失败`);
+    if (reply && pickField(reply, 'success', 'Success') === false) {
+      throw new Error(pickField(reply, 'error', 'Error') || `调用 ${apiId} 失败`);
     }
-    const rawResult = reply ? reply.result : null;
+    const rawResult = reply ? pickField(reply, 'result', 'Result') ?? null : null;
     if (opts.retainResult) {
       const handle = pickField(rawResult, '$handle');
       if (handle) retainedHandles.add(handle);
@@ -370,7 +402,7 @@ export function createServerClient() {
     if (!objectId || !baseUrl) return;
     retainedHandles.delete(objectId);
     try {
-      await requestJson(`/api/v1/objects/${objectId}`, 'DELETE');
+      await requestJson(`/api/v1/objects/${encodeURIComponent(objectId)}`, 'DELETE');
     } catch {}
   }
 

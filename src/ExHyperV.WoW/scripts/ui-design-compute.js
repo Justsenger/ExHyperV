@@ -103,10 +103,19 @@ function ratioToValue(key, ratio) {
   return Math.min(10000, Math.round(v / 100) * 100);
 }
 
+function escapeComputeHtml(text = '') {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function renderLabelHtml(key, isEn) {
   const m = FIELD_META[key];
-  const title = isEn ? m.en : m.zh;
-  const desc = (isEn ? m.descEn : m.descZh).replace(/"/g, '&quot;');
+  const title = escapeComputeHtml(isEn ? m.en : m.zh);
+  const desc = escapeComputeHtml(isEn ? m.descEn : m.descZh);
   return `
     <div class="setting-label-grid">
       <span class="setting-label-title">${title}</span>

@@ -1781,7 +1781,7 @@ export function initUiDesignWorkbench() {
         </button>
         <div class="cp-ctx-menu vm-ctx-submenu">
           ${vmGroupsState.map((g) => `
-            <button type="button" class="cp-ctx-item" data-vm-move-grp="${g.id}">
+            <button type="button" class="cp-ctx-item" data-vm-move-grp="${escapeHtmlText(g.id)}">
               <span class="fi">${currentGroup?.id === g.id ? '&#xE73E;' : ''}</span><span>${escapeHtmlText(g.name)}</span>
             </button>
           `).join('')}
@@ -1894,7 +1894,7 @@ export function initUiDesignWorkbench() {
       const selected = vm.id === state.selectedVmId;
       const isRenaming = vm.id === renamingVmId;
       return `
-        <div class="vm-listitem ${selected ? 'selected' : ''} ${inGroup ? 'in-group' : ''}" data-vm-id="${vm.id}" draggable="${!isRenaming}">
+        <div class="vm-listitem ${selected ? 'selected' : ''} ${inGroup ? 'in-group' : ''}" data-vm-id="${escapeHtmlText(vm.id)}" draggable="${!isRenaming}">
           <span class="vm-state-ellipse ${vm.running ? 'running' : ''}"></span>
           <span class="fi fi-vec vm-item-glyph">${vmRowIconHtml}</span>
           ${isRenaming
@@ -1915,7 +1915,7 @@ export function initUiDesignWorkbench() {
       const isGrpRenaming = grp.id === renamingGroupId;
       const showCount = vmGroupBadgeMode === 'always' || (vmGroupBadgeMode === 'collapsed' && grp.collapsed && !q);
       html += `
-        <div class="vm-group-header" data-grp-id="${grp.id}">
+        <div class="vm-group-header" data-grp-id="${escapeHtmlText(grp.id)}">
           <span class="fi vm-group-chevron">${grp.collapsed && !q ? '&#xE76C;' : '&#xE70D;'}</span>
           <span class="fi vm-group-icon">&#xE8B7;</span>
           ${isGrpRenaming
@@ -2639,14 +2639,14 @@ export function initUiDesignWorkbench() {
     if (badgeRow2) {
       const chips = [];
       if (t.os) {
-        const osName = vm.osText || 'Windows';
+        const osName = escapeHtmlText(vm.osText || 'Windows');
         const osTip = escapeTipAttr('点击切换系统图标标识，仅用于外观显示，不影响实际来宾系统。');
         chips.push(
           `<button class="vm-badge" data-open-os-picker="true" data-vm-tip-id="os" data-vm-tip="${osTip}"><span class="fi vm-badge-icon">&#xE74C;</span><span class="vm-badge-text">${osName}</span><span class="fi vm-os-badge-chevron">&#xE70D;</span></button>`
         );
       }
       if (t.guid !== false) {
-        const guidVal = vm.guid || '7A9C4E12-8B3F-4D21-9E6A-0F1B2C3D4E5F';
+        const guidVal = escapeHtmlText(vm.guid || '7A9C4E12-8B3F-4D21-9E6A-0F1B2C3D4E5F');
         const guidTip = escapeTipAttr('Hyper-V 分配的虚拟机全局唯一标识，点击即可复制。');
         chips.push(
           `<button class="vm-badge" data-copy-guid="${guidVal}" data-vm-tip-id="guid" data-vm-tip="${guidTip}"><span class="vm-badge-text vm-guid-text">${guidVal}</span><span class="fi vm-os-badge-chevron">&#xE8C8;</span></button>`
@@ -2655,15 +2655,16 @@ export function initUiDesignWorkbench() {
       if (t.spec) {
         const specTip = escapeTipAttr(`已分配 ${vm.cores} 个虚拟处理器核心与 ${vm.memoryGb} GB 内存。`);
         chips.push(
-          `<div class="vm-badge" data-vm-tip-id="spec" data-vm-tip="${specTip}"><span class="fi vm-badge-icon">&#xE81E;</span><span class="vm-badge-text">${vm.cores} 核 / ${vm.memoryGb} GB</span></div>`
+          `<div class="vm-badge" data-vm-tip-id="spec" data-vm-tip="${specTip}"><span class="fi vm-badge-icon">&#xE81E;</span><span class="vm-badge-text">${escapeHtmlText(vm.cores)} 核 / ${escapeHtmlText(vm.memoryGb)} GB</span></div>`
         );
       }
       if (t.ip) {
+        const safeIpVal = escapeHtmlText(ipVal);
         const ipTip = escapeTipAttr(ipVal === '---'
           ? '当前暂未获取到经由 KVP 采集的来宾 IP 地址。'
           : '当前采集到的来宾网络 IP 地址，点击即可复制。');
         chips.push(
-          `<button class="vm-badge" data-copy-ip="${ipVal}" data-vm-tip-id="ip" data-vm-tip="${ipTip}"><span class="fi vm-badge-icon">&#xE839;</span><span class="vm-badge-text">${ipVal}</span></button>`
+          `<button class="vm-badge" data-copy-ip="${safeIpVal}" data-vm-tip-id="ip" data-vm-tip="${ipTip}"><span class="fi vm-badge-icon">&#xE839;</span><span class="vm-badge-text">${safeIpVal}</span></button>`
         );
       }
       if (t.version) {
@@ -2760,9 +2761,10 @@ export function initUiDesignWorkbench() {
     grid.innerHTML = list
       .map((name) => {
         const selected = name.toLowerCase() === currentOs ? ' selected' : '';
-        return `<button type="button" class="os-picker-item${selected}" data-pick-os="${name}" title="${name}">
-          <img class="os-picker-item-img" src="/ui-design/os/${name}.svg" alt="" />
-          <span class="os-picker-item-label">${name}</span>
+        const safeName = escapeHtmlText(name);
+        return `<button type="button" class="os-picker-item${selected}" data-pick-os="${safeName}" title="${safeName}">
+          <img class="os-picker-item-img" src="/ui-design/os/${encodeURIComponent(name)}.svg" alt="" />
+          <span class="os-picker-item-label">${safeName}</span>
         </button>`;
       })
       .join('');
@@ -2935,16 +2937,22 @@ export function initUiDesignWorkbench() {
       <div class="${cls}">
         ${items
           .map(
-            (it) => `
+            (it) => {
+              const safeLabel = escapeHtmlText(it.label);
+              const safeValue = escapeHtmlText(it.value);
+              const safeCopy = it.copyVal ? escapeHtmlText(it.copyVal) : '';
+              const safeTitle = escapeHtmlText(it.title || it.value);
+              return `
           <div class="dt-kv-item">
-            <span class="dt-kv-label">${it.label}</span>
+            <span class="dt-kv-label">${safeLabel}</span>
             ${
-              it.copyVal
-                ? `<button class="dt-copy-link" data-copy="${it.copyVal}" title="点击复制：${it.copyVal}"><span>${it.value}</span><span class="fi" style="font-size:11px;opacity:0.55;">&#xE8C8;</span></button>`
-                : `<span class="dt-kv-val ${it.mono ? 'mono' : ''}" title="${it.title || it.value}">${it.value}</span>`
+              safeCopy
+                ? `<button class="dt-copy-link" data-copy="${safeCopy}" title="点击复制：${safeCopy}"><span>${safeValue}</span><span class="fi" style="font-size:11px;opacity:0.55;">&#xE8C8;</span></button>`
+                : `<span class="dt-kv-val ${it.mono ? 'mono' : ''}" title="${safeTitle}">${safeValue}</span>`
             }
           </div>
-        `
+        `;
+            }
           )
           .join('')}
       </div>
@@ -2957,11 +2965,12 @@ export function initUiDesignWorkbench() {
   };
 
   function escapeHtmlText(text = '') {
-    return String(text)
+    return String(text ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function formatCpuTitleHtml(rawModel = '') {
@@ -3738,19 +3747,24 @@ export function initUiDesignWorkbench() {
   }) {
     const itemCls = wide ? 'dt-kv-item is-wide' : 'dt-kv-item';
     const stateCls = `${caution ? 'dt-kv-state is-caution' : 'dt-kv-state'}${wide ? ' tc-mid-fit' : ''}`;
-    const copyBtn = copyVal
-      ? `<button class="dt-kv-head-copy" data-copy="${copyVal}" title="点击复制：${copyVal}" type="button"><span class="fi fi-fluent" style="font-size:14px;">&#xF32C;</span></button>`
+    const safeCopy = copyVal ? escapeHtmlText(copyVal) : '';
+    const safeReveal = revealVal ? escapeHtmlText(revealVal) : '';
+    const safeTitle = escapeHtmlText(title);
+    const safeState = escapeHtmlText(stateText);
+    const safeTip = escapeHtmlText(titleTip || stateText);
+    const copyBtn = safeCopy
+      ? `<button class="dt-kv-head-copy" data-copy="${safeCopy}" title="点击复制：${safeCopy}" type="button"><span class="fi fi-fluent" style="font-size:14px;">&#xF32C;</span></button>`
       : '';
-    const revealBtn = revealVal
-      ? `<button class="dt-kv-head-copy" data-reveal="${revealVal}" title="打开所在文件夹：${revealVal}" type="button"><span class="fi fi-fluent" style="font-size:14px;">&#xF42F;</span></button>`
+    const revealBtn = safeReveal
+      ? `<button class="dt-kv-head-copy" data-reveal="${safeReveal}" title="打开所在文件夹：${safeReveal}" type="button"><span class="fi fi-fluent" style="font-size:14px;">&#xF42F;</span></button>`
       : '';
     const headActions =
       copyBtn || revealBtn ? `<span class="dt-kv-head-actions">${copyBtn}${revealBtn}</span>` : '';
-    const stateEl = `<span class="${stateCls}" title="${titleTip || stateText}">${stateText}</span>`;
+    const stateEl = `<span class="${stateCls}" title="${safeTip}">${safeState}</span>`;
     return `
       <div class="${itemCls}">
         <div class="dt-kv-head">
-          <span class="dt-kv-title">${title}</span>
+          <span class="dt-kv-title">${safeTitle}</span>
           ${headActions}
         </div>
         ${stateEl}
@@ -4589,7 +4603,7 @@ export function initUiDesignWorkbench() {
             <button class="vm-metric-card ${idx === 0 ? 'selected' : ''}">
               <span class="fi vm-metric-icon">&#xF211;</span>
               <div class="vm-metric-text-stack">
-                <div class="vm-metric-title">${g.name}</div>
+                <div class="vm-metric-title">${escapeHtmlText(g.name)}</div>
               </div>
               <div class="vm-metric-reading"></div>
             </button>
@@ -4621,10 +4635,10 @@ export function initUiDesignWorkbench() {
             <button class="vm-metric-card ${sel ? 'selected' : ''}" data-disk-idx="${idx}">
               <span class="fi vm-metric-icon">${d.glyph}</span>
               <div class="vm-metric-text-stack">
-                <div class="vm-metric-title">${d.title}</div>
+                <div class="vm-metric-title">${escapeHtmlText(d.title)}</div>
                 <div class="vm-metric-subline">
-                  <span class="vm-metric-subtitle">${d.subtitle}</span>
-                  <span class="vm-metric-secreading">${d.fileSizeText} / ${d.capacityText}</span>
+                  <span class="vm-metric-subtitle">${escapeHtmlText(d.subtitle)}</span>
+                  <span class="vm-metric-secreading">${escapeHtmlText(d.fileSizeText)} / ${escapeHtmlText(d.capacityText)}</span>
                 </div>
               </div>
               <div class="vm-metric-reading"></div>
@@ -4644,8 +4658,8 @@ export function initUiDesignWorkbench() {
           <div style="display:flex;flex-direction:column;gap:12px;">
             <div>
               <div class="storage-capacity-line">
-                <div><span class="cap-label">文件占用</span><span class="cap-num">${fileNum}</span> <span>${fileUnit}</span></div>
-                <div><span class="cap-label">虚拟容量</span><span class="cap-num">${capNum}</span> <span>${capUnit}</span></div>
+                <div><span class="cap-label">文件占用</span><span class="cap-num">${escapeHtmlText(fileNum)}</span> <span>${escapeHtmlText(fileUnit)}</span></div>
+                <div><span class="cap-label">虚拟容量</span><span class="cap-num">${escapeHtmlText(capNum)}</span> <span>${escapeHtmlText(capUnit)}</span></div>
               </div>
               <div class="storage-capacity-meter">
                 <div class="storage-capacity-fill" style="width:${((dView.ratio || 0) * 100).toFixed(1)}%;"></div>
@@ -4675,10 +4689,10 @@ export function initUiDesignWorkbench() {
             <button class="vm-metric-card ${sel ? 'selected' : ''}" data-net-idx="${idx}">
               <span class="fi vm-metric-icon">&#xE839;</span>
               <div class="vm-metric-text-stack">
-                <div class="vm-metric-title">${n.title}</div>
+                <div class="vm-metric-title">${escapeHtmlText(n.title)}</div>
                 <div class="vm-metric-subline">
-                  <span class="vm-metric-subtitle">${n.subtitle}</span>
-                  <span class="vm-metric-secreading">${secReading}</span>
+                  <span class="vm-metric-subtitle">${escapeHtmlText(n.subtitle)}</span>
+                  <span class="vm-metric-secreading">${escapeHtmlText(secReading)}</span>
                 </div>
               </div>
               <div class="vm-metric-reading"></div>
@@ -4693,13 +4707,16 @@ export function initUiDesignWorkbench() {
         const netInfo = resolveNetViewModel(activeNet, vm);
         const firstIpv4 = netInfo.ipv4List[0] || '';
         const firstIpv6 = netInfo.ipv6List[0] || '';
+        const safeIpv4 = escapeHtmlText(firstIpv4);
+        const safeIpv6 = escapeHtmlText(firstIpv6);
+        const safeMac = escapeHtmlText(netInfo.macAddress);
         const ipv4Html =
-          vm.running && firstIpv4
-            ? `<button class="network-copy-btn" data-copy="${firstIpv4}"><span>${firstIpv4}</span><span class="fi" style="font-size:12px;opacity:0.5;">&#xE8C8;</span></button>`
+          vm.running && safeIpv4
+            ? `<button class="network-copy-btn" data-copy="${safeIpv4}"><span>${safeIpv4}</span><span class="fi" style="font-size:12px;opacity:0.5;">&#xE8C8;</span></button>`
             : `<span style="font-size:12px;opacity:0.8;">未获取</span>`;
         const ipv6Html =
-          vm.running && firstIpv6
-            ? `<button class="network-copy-btn" data-copy="${firstIpv6}"><span>${firstIpv6}</span><span class="fi" style="font-size:12px;opacity:0.5;">&#xE8C8;</span></button>`
+          vm.running && safeIpv6
+            ? `<button class="network-copy-btn" data-copy="${safeIpv6}"><span>${safeIpv6}</span><span class="fi" style="font-size:12px;opacity:0.5;">&#xE8C8;</span></button>`
             : `<span style="font-size:12px;opacity:0.8;">未获取</span>`;
 
         netPanel.innerHTML = `
@@ -4708,8 +4725,8 @@ export function initUiDesignWorkbench() {
             <div class="network-addresses-pair">
               <div class="network-addr-group">
                 <span class="network-addr-title">MAC</span>
-                <button class="network-copy-btn" data-copy="${netInfo.macAddress}">
-                  <span>${netInfo.macAddress}</span>
+                <button class="network-copy-btn" data-copy="${safeMac}">
+                  <span>${safeMac}</span>
                   <span class="fi" style="font-size:12px;opacity:0.5;">&#xE8C8;</span>
                 </button>
               </div>
@@ -4896,12 +4913,13 @@ export function initUiDesignWorkbench() {
 
   // Helper: SettingLabel (VmSettingsView.cs lines 262-275: title on left, \uE946 32x32 info button on right)
   function renderSettingLabelHtml(title, desc) {
-    const infoBtn = desc
-      ? `<button class="setting-info-btn" type="button" data-info-desc="${desc.replace(/"/g, '&quot;')}" title="${desc.replace(/"/g, '&quot;')}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
+    const safeDesc = desc ? escapeHtmlText(desc) : '';
+    const infoBtn = safeDesc
+      ? `<button class="setting-info-btn" type="button" data-info-desc="${safeDesc}" title="${safeDesc}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
       : '';
     return `
       <div class="setting-label-grid">
-        <span class="setting-label-title">${title}</span>
+        <span class="setting-label-title">${escapeHtmlText(title)}</span>
         ${infoBtn}
       </div>
     `;
@@ -5782,7 +5800,7 @@ export function initUiDesignWorkbench() {
             <div class="isa-card uniform-1row span-2 ${disabled ? 'is-disabled' : ''}">
               <div class="isa-card-row">
                 ${brandLabel}
-                <input type="text" class="winui-textbox" id="isaBrandInput" style="width:310px;height:38px;flex-shrink:0;" value="${d.cpuBrand}" placeholder="${brandPlaceholder}" ${disabled ? 'disabled' : ''} />
+                <input type="text" class="winui-textbox" id="isaBrandInput" style="width:310px;height:38px;flex-shrink:0;" value="${escapeHtmlText(d.cpuBrand)}" placeholder="${escapeHtmlText(brandPlaceholder)}" ${disabled ? 'disabled' : ''} />
               </div>
             </div>
           </div>
@@ -5825,7 +5843,7 @@ export function initUiDesignWorkbench() {
               <div class="isa-card-row">
                 ${brandLabel}
               </div>
-              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:38px;" value="${d.cpuBrand}" placeholder="${brandPlaceholder}" ${disabled ? 'disabled' : ''} />
+              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:38px;" value="${escapeHtmlText(d.cpuBrand)}" placeholder="${escapeHtmlText(brandPlaceholder)}" ${disabled ? 'disabled' : ''} />
             </div>
           </div>
         `;
@@ -5861,7 +5879,7 @@ export function initUiDesignWorkbench() {
               <div class="isa-card-row">
                 ${brandLabel}
               </div>
-              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:38px;" value="${d.cpuBrand}" placeholder="${brandPlaceholder}" ${disabled ? 'disabled' : ''} />
+              <input type="text" class="winui-textbox" id="isaBrandInput" style="width:100%;height:38px;" value="${escapeHtmlText(d.cpuBrand)}" placeholder="${escapeHtmlText(brandPlaceholder)}" ${disabled ? 'disabled' : ''} />
             </div>
           </div>
         `;
@@ -6719,7 +6737,7 @@ export function initUiDesignWorkbench() {
               <button type="button" class="isa-num-step" data-step-dir="-1" title="减小">
                 <span class="fi" style="font-size:12px;">&#xE738;</span>
               </button>
-              <input type="text" class="isa-num-input" value="${f.value}" placeholder="${f.placeholder || ''}" />
+              <input type="text" class="isa-num-input" value="${escapeHtmlText(f.value)}" placeholder="${escapeHtmlText(f.placeholder || '')}" />
               <button type="button" class="isa-num-step" data-step-dir="1" title="增大">
                 <span class="fi" style="font-size:12px;">&#xE710;</span>
               </button>
@@ -7192,7 +7210,7 @@ export function initUiDesignWorkbench() {
             <div class="isa-card uniform-1row span-2 ${disClass}" ${disTitle}>
               <div class="isa-card-row">
                 ${labelHtml}
-                <input type="text" class="winui-textbox" style="width:310px;height:38px;flex-shrink:0;" value="${f.value}" ${isDis ? 'disabled' : ''} />
+                <input type="text" class="winui-textbox" style="width:310px;height:38px;flex-shrink:0;" value="${escapeHtmlText(f.value)}" ${isDis ? 'disabled' : ''} />
               </div>
             </div>
           `;
@@ -7253,7 +7271,7 @@ export function initUiDesignWorkbench() {
                 <button type="button" class="isa-num-step" data-step-dir="-1" title="减小" ${isDis ? 'disabled' : ''}>
                   <span class="fi" style="font-size:12px;">&#xE738;</span>
                 </button>
-                <input type="text" class="isa-num-input" value="${f.value}" placeholder="${f.placeholder || ''}" ${isDis ? 'disabled' : ''} />
+                <input type="text" class="isa-num-input" value="${escapeHtmlText(f.value)}" placeholder="${escapeHtmlText(f.placeholder || '')}" ${isDis ? 'disabled' : ''} />
                 <button type="button" class="isa-num-step" data-step-dir="1" title="增大" ${isDis ? 'disabled' : ''}>
                   <span class="fi" style="font-size:12px;">&#xE710;</span>
                 </button>
@@ -7571,7 +7589,7 @@ export function initUiDesignWorkbench() {
           <div class="isa-card uniform-1row ${f.span2 && !forceNoSpan ? 'span-2' : ''} ${disClass}" ${disTitle}>
             <div class="isa-card-row">
               ${labelHtml}
-              <input type="text" class="winui-textbox" data-mem-string-id="${f.id}" style="width:310px;height:36px;flex-shrink:0;" value="${f.value || ''}" placeholder="${f.placeholder || ''}" ${isDynDisabled ? 'disabled' : ''} />
+              <input type="text" class="winui-textbox" data-mem-string-id="${escapeHtmlText(f.id)}" style="width:310px;height:36px;flex-shrink:0;" value="${escapeHtmlText(f.value || '')}" placeholder="${escapeHtmlText(f.placeholder || '')}" ${isDynDisabled ? 'disabled' : ''} />
             </div>
           </div>
         `;
@@ -7652,7 +7670,7 @@ export function initUiDesignWorkbench() {
               <button type="button" class="isa-num-step" data-step-dir="-1" title="减小" ${isDynDisabled ? 'disabled' : ''}>
                 <span class="fi" style="font-size:12px;">&#xE738;</span>
               </button>
-              <input type="text" class="isa-num-input" value="${f.value}" ${isDynDisabled ? 'disabled' : ''} />
+              <input type="text" class="isa-num-input" value="${escapeHtmlText(f.value)}" ${isDynDisabled ? 'disabled' : ''} />
               <button type="button" class="isa-num-step" data-step-dir="1" title="增大" ${isDynDisabled ? 'disabled' : ''}>
                 <span class="fi" style="font-size:12px;">&#xE710;</span>
               </button>
@@ -8107,11 +8125,11 @@ export function initUiDesignWorkbench() {
 
         return `
           <div class="boot-cascade-row" data-boot-row="${idx}">
-            <div class="boot-order-item${isFirst ? ' is-primary' : ''}" data-boot-id="${b.id}" data-boot-idx="${idx}">
+            <div class="boot-order-item${isFirst ? ' is-primary' : ''}" data-boot-id="${escapeHtmlText(b.id)}" data-boot-idx="${idx}">
               <span class="fi boot-order-icon">${b.glyph}</span>
               <div class="boot-order-text">
-                <span class="boot-order-name">${b.name}</span>
-                <span class="boot-order-desc">${b.description}</span>
+                <span class="boot-order-name">${escapeHtmlText(b.name)}</span>
+                <span class="boot-order-desc">${escapeHtmlText(b.description)}</span>
               </div>
             </div>
           </div>
@@ -13432,7 +13450,11 @@ export function initUiDesignWorkbench() {
               requestId: msg.payload.requestId,
               serverMode: 'live',
               serverUrl: conn?.serverUrl || '',
-              protocol: conn?.protocol, rights: conn?.rights, backendId: conn?.backendId, extension: conn?.extension,
+              protocol: conn?.protocol,
+              rights: conn?.rights,
+              backendId: conn?.backendId,
+              extension: conn?.extension,
+              supportedEncodings: conn?.supportedEncodings,
               wsTicket: conn?.ticket || ''
             });
           })
@@ -13458,6 +13480,7 @@ export function initUiDesignWorkbench() {
 
   window.addEventListener('message', (event) => {
     if (event.origin !== window.location.origin) return;
+    if (event.source !== window.parent) return;
     const raw = event.data;
     if (!raw || typeof raw !== 'object') return;
     if (

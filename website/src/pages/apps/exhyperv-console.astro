@@ -273,7 +273,11 @@ import '../../shells/win11/win11-tokens.css';
                   pending.resolve({
                     mode: 'live',
                     serverUrl,
-                    protocol: Number(msg.payload.protocol) || 1, rights: msg.payload.rights as string[] | undefined, backendId: String(msg.payload.backendId || ''), extension: msg.payload.extension,
+                    protocol: Number(msg.payload.protocol) || 1,
+                    rights: msg.payload.rights as string[] | undefined,
+                    backendId: String(msg.payload.backendId || ''),
+                    extension: msg.payload.extension,
+                    supportedEncodings: msg.payload.supportedEncodings as string[] | undefined,
                     ticket: typeof msg.payload.wsTicket === 'string' ? msg.payload.wsTicket : ''
                   });
                 } else if (msg.payload.serverMode === 'demo') {
