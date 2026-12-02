@@ -851,6 +851,7 @@ If you find this project helpful, please consider sponsoring me!
 
 A huge thank you to our sponsors! Your generous support is the driving force behind the evolution of ExHyperV.
 
+<!-- SPONSORS:START -->
 ### 👑 God Tier
 <a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/GOD-User--1A4FE-black?style=for-the-badge&logo=kingstontechnology&logoColor=FFD700&labelColor=black&color=FFD700" width="300px" /></a> <a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/GOD-ANONYMOUS-333333?style=for-the-badge&logo=cyberdefenders&logoColor=C0C0C0&labelColor=black&color=C0C0C0" width="300px" /></a>
 <a href="https://github.com/Soryux"><img src="https://img.shields.io/badge/GOD-Soryux-black?style=for-the-badge&logo=kingstontechnology&logoColor=FFD700&labelColor=black&color=FFD700" width="300px" /></a>
@@ -872,26 +873,30 @@ A huge thank you to our sponsors! Your generous support is the driving force beh
 ![](https://img.shields.io/badge/EXPERT-User--7bdd5-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/EXPERT-Glushkov-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/EXPERT-Cz-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/EXPERT-User--wHTu-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/EXPERT-User--05ddd-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/EXPERT-User--呱叽呱叽-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/EXPERT-User--.Hello-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/EXPERT-User--a7b11-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 
-
 ---
 
 ### 🔹 Beginner Tier
-![](https://img.shields.io/badge/BEGINNER-癞蛤蟆-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/BEGINNER-激进娘-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/BEGINNER-User--FaTM-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-<a href="mailto:miooiio@outlook.jp"><img src="https://img.shields.io/badge/BEGINNER-User--53EDF-0078D4?style=flat-square&logo=hyperledger&logoColor=white" /></a> 
+![](https://img.shields.io/badge/BEGINNER-癞蛤蟆-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/BEGINNER-激进娘-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/BEGINNER-User--FaTM-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+<a href="mailto:miooiio@outlook.jp"><img src="https://img.shields.io/badge/BEGINNER-User--53EDF-0078D4?style=flat-square&logo=hyperledger&logoColor=white" /></a>
 ![](https://img.shields.io/badge/BEGINNER-User--56652-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
-![](https://img.shields.io/badge/BEGINNER-User--2b965-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/BEGINNER-苏芸晴或i-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/BEGINNER-tiwatezhanshen-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
+![](https://img.shields.io/badge/BEGINNER-User--2b965-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/BEGINNER-苏芸晴或i-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/BEGINNER-tiwatezhanshen-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/BEGINNER-User--_tpuJ-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/BEGINNER-零度原点ZeroPointDev-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/BEGINNER-User--e9738-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/BEGINNER-User--1ab90-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/BEGINNER-EFP001-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/BEGINNER-侠魔-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/BEGINNER-User--8d19f-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/BEGINNER-User--PEnX-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/BEGINNER-User--15374-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+<!-- SPONSORS:END -->

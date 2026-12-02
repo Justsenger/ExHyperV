@@ -848,6 +848,7 @@ ARM 没有 Ring 环，用的是异常级别（Exception Levels）：
 
 非常感谢所有赞助者的支持！你们的慷慨资助是 ExHyperV 持续进化的核心动力。
 
+<!-- SPONSORS:START -->
 ### 👑 神
 <a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/神-User--1A4FE-black?style=for-the-badge&logo=kingstontechnology&logoColor=FFD700&labelColor=black&color=FFD700" width="300px" /></a> <a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/神-ANONYMOUS-333333?style=for-the-badge&logo=cyberdefenders&logoColor=C0C0C0&labelColor=black&color=C0C0C0" width="300px" /></a>
 <a href="https://github.com/Soryux"><img src="https://img.shields.io/badge/神-Soryux-black?style=for-the-badge&logo=kingstontechnology&logoColor=FFD700&labelColor=black&color=FFD700" width="300px" /></a>
@@ -856,7 +857,7 @@ ARM 没有 Ring 环，用的是异常级别（Exception Levels）：
 
 ### 🌌 传说
 ![](https://img.shields.io/badge/传说-USER--09837-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF)
-<a href="https://github.com/PIKACHUIM"><img src="https://img.shields.io/badge/传说-PIKACHUIM-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF" /></a> 
+<a href="https://github.com/PIKACHUIM"><img src="https://img.shields.io/badge/传说-PIKACHUIM-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF" /></a>
 ![](https://img.shields.io/badge/传说-USER--d6636-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF)
 ![](https://img.shields.io/badge/传说-Ermo-24292e?style=for-the-badge&logo=starship&logoColor=BE64FF&labelColor=24292e&color=BE64FF)
 
@@ -869,26 +870,30 @@ ARM 没有 Ring 环，用的是异常级别（Exception Levels）：
 ![](https://img.shields.io/badge/达人-User--7bdd5-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/达人-Glushkov-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/达人-Cz-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
+![](https://img.shields.io/badge/达人-User--wHTu-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/达人-User--05ddd-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/达人-User--呱叽呱叽-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/达人-User--.Hello-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 ![](https://img.shields.io/badge/达人-User--a7b11-24292e?style=for-the-badge&logo=expertsexchange&logoColor=FFBF00&labelColor=24292e&color=FFBF00)
 
-
 ---
 
 ### 🔹 初心
-![](https://img.shields.io/badge/初心-癞蛤蟆-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/初心-激进娘-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/初心-User--FaTM-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-<a href="mailto:miooiio@outlook.jp"><img src="https://img.shields.io/badge/初心-User--53EDF-0078D4?style=flat-square&logo=hyperledger&logoColor=white" /></a> 
+![](https://img.shields.io/badge/初心-癞蛤蟆-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-激进娘-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--FaTM-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+<a href="mailto:miooiio@outlook.jp"><img src="https://img.shields.io/badge/初心-User--53EDF-0078D4?style=flat-square&logo=hyperledger&logoColor=white" /></a>
 ![](https://img.shields.io/badge/初心-User--56652-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
-![](https://img.shields.io/badge/初心-User--2b965-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/初心-苏芸晴或i-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/初心-tiwatezhanshen-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
-![](https://img.shields.io/badge/初心-User--_tpuJ-0078D4?style=flat-square&logo=hyperledger&logoColor=white) 
+![](https://img.shields.io/badge/初心-User--2b965-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-苏芸晴或i-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-tiwatezhanshen-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--_tpuJ-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-零度原点ZeroPointDev-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/初心-User--e9738-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/初心-User--1ab90-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/初心-EFP001-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/初心-侠魔-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
 ![](https://img.shields.io/badge/初心-User--8d19f-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--PEnX-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+![](https://img.shields.io/badge/初心-User--15374-0078D4?style=flat-square&logo=hyperledger&logoColor=white)
+<!-- SPONSORS:END -->
