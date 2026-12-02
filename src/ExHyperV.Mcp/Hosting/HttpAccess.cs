@@ -81,9 +81,9 @@ internal static class HttpAccess
                 }
             }
 
-            string clientKey = NormalizeClientKey(context.Connection.RemoteIpAddress);
             if (options.TokenHash is { } expected)
             {
+                string clientKey = NormalizeClientKey(context.Connection.RemoteIpAddress);
                 if (IsRateLimited(clientKey))
                 {
                     context.Response.Headers.RetryAfter = AuthFailureWindowSeconds.ToString(CultureInfo.InvariantCulture);
@@ -129,10 +129,16 @@ internal static class HttpAccess
         response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
     }
 
-    private static string NormalizeClientKey(IPAddress? address)
+    internal static string NormalizeClientKey(IPAddress? address)
     {
         if (address is null) return "unknown";
         var normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+        if (normalized.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && !IPAddress.IsLoopback(normalized))
+        {
+            Span<byte> bytes = stackalloc byte[16];
+            normalized.TryWriteBytes(bytes, out _);
+            return Convert.ToHexString(bytes[..8]);
+        }
         return normalized.ToString();
     }
 
@@ -153,21 +159,22 @@ internal static class HttpAccess
     {
         long now = Environment.TickCount64;
         long cutoff = now - AuthFailureWindowSeconds * 1000L;
-        if (AuthFailureBuckets.Count >= MaxTrackedClientBuckets && !AuthFailureBuckets.ContainsKey(clientKey))
+        if (!AuthFailureBuckets.TryGetValue(clientKey, out var bucket))
         {
-            foreach (var pair in AuthFailureBuckets)
+            lock (AuthFailureBuckets)
             {
-                if (now - Volatile.Read(ref pair.Value.LastSeenMs) > AuthFailureWindowSeconds * 1000L)
-                    AuthFailureBuckets.TryRemove(pair.Key, out _);
-            }
-            if (AuthFailureBuckets.Count >= MaxTrackedClientBuckets)
-            {
-                foreach (var pair in AuthFailureBuckets.Take(64))
-                    AuthFailureBuckets.TryRemove(pair.Key, out _);
+                if (!AuthFailureBuckets.TryGetValue(clientKey, out bucket))
+                {
+                    if (AuthFailureBuckets.Count >= MaxTrackedClientBuckets)
+                    {
+                        var oldest = AuthFailureBuckets.MinBy(pair => Volatile.Read(ref pair.Value.LastSeenMs));
+                        AuthFailureBuckets.TryRemove(oldest.Key, out _);
+                    }
+                    bucket = new FailureBucket { LastSeenMs = now };
+                    AuthFailureBuckets[clientKey] = bucket;
+                }
             }
         }
-
-        var bucket = AuthFailureBuckets.GetOrAdd(clientKey, static _ => new FailureBucket());
         lock (bucket.Gate)
         {
             bucket.LastSeenMs = now;

@@ -77,7 +77,7 @@ public sealed class ApiFeed(ApiCodec codec) : IDisposable
     public void Dispose() { lock (gate) { disposed = true; while (packets.TryDequeue(out var packet)) DisposePacket(packet); } }
 }
 
-public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ILogger<ApiExecution> logger) : IHostedService
+public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCodec codec, ILogger<ApiExecution> logger, McpLaunchOptions? launch = null) : IHostedService
 {
     private readonly ConcurrentDictionary<Guid, ApiOperation> operations = new();
     private readonly ConcurrentDictionary<Guid, Subscription> subscriptions = new();
@@ -193,7 +193,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         {
             if (inputs.TryGetValue(parameter.Name!, out var callback) && callback.ValueKind == JsonValueKind.Null) return null;
             if (inputs.TryGetValue(parameter.Name!, out callback) && callback.ValueKind == JsonValueKind.Object && callback.TryGetProperty("$handle", out _))
-                return codec.Decode(callback, type, operation);
+                return codec.Decode(callback, type, operation, memberName: parameter.Name);
             if (!inputs.ContainsKey(parameter.Name!) && parameter.HasDefaultValue && typeof(Delegate).IsAssignableFrom(type)
                 && type.GetMethod("Invoke")!.ReturnType != typeof(void)) return parameter.DefaultValue;
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IProgress<>))
@@ -201,7 +201,29 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
             return DelegateFor(type, args => Callback(operation, parameter.Name!, type.GetMethod("Invoke")!.ReturnType, args));
         }
         if (inputs.TryGetValue(parameter.Name!, out var value))
-            return codec.Decode(value, type == typeof(ReadOnlySpan<byte>) ? typeof(byte[]) : type, operation);
+        {
+            var decoded = codec.Decode(value, type == typeof(ReadOnlySpan<byte>) ? typeof(byte[]) : type, operation, memberName: parameter.Name);
+            var owner = parameter.Member.DeclaringType;
+            string method = parameter.Member.Name;
+            if (launch?.AllowedIsoPaths is { Count: > 0 } roots)
+            {
+                if (owner == typeof(VmCreateService) && decoded is ExHyperV.Models.VmCreationParameters creation
+                    && !string.IsNullOrEmpty(creation.IsoPath))
+                    creation.IsoPath = LocalFilePaths.ValidateIsoSource(creation.IsoPath, roots);
+                if (owner == typeof(WindowsUnattendedInstallService) && parameter.Name == "isoPath" && decoded is string iso)
+                    return LocalFilePaths.ValidateIsoSource(iso, roots);
+            }
+            if (owner == typeof(VmStorageService) && method == nameof(VmStorageService.GetVirtualDiskSizesAsync)
+                && decoded is IEnumerable<string> paths)
+                return paths.Select(LocalFilePaths.Normalize).ToArray();
+            if (decoded is string path && (owner == typeof(WindowsInstallationMedia) && method == nameof(WindowsInstallationMedia.ProbeAsync)
+                || owner == typeof(ExHyperV.Vmcx.VmcxDocument) && method == nameof(ExHyperV.Vmcx.VmcxDocument.Read)
+                || owner == typeof(VmStorageService) && (method == nameof(VmStorageService.InspectDifferencingChainAsync)
+                    || method == nameof(VmStorageService.GetMediaPathError) && !string.IsNullOrWhiteSpace(path))
+                || owner == typeof(VmGpuService) && method == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync)))
+                return LocalFilePaths.Normalize(path);
+            return decoded;
+        }
         if (parameter.HasDefaultValue) return parameter.DefaultValue;
         throw new ArgumentException(L.Format("Exec_MissingParam", parameter.Name));
     }
@@ -252,7 +274,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         {
             if (operation.Task.IsCompleted || operation.Cancellation.IsCancellationRequested || !operation.Decisions.TryGetValue(requestId, out var decision))
                 throw new ArgumentException(L.Get("Exec_CallbackExpired"));
-            object? response = codec.Decode(value, decision.ReturnType, operation);
+            object? response = codec.Decode(value, decision.ReturnType, operation, memberName: string.Empty);
             if (!decision.Completion.TrySetResult(response)) throw new InvalidOperationException(L.Get("Exec_CallbackAlreadySubmitted"));
         }
     }

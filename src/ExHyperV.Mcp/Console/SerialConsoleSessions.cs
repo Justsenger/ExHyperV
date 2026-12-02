@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -431,6 +433,33 @@ public sealed class SerialConsoleSessions
         return pipeName;
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll")]
+    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll")]
+    private static extern SafeProcessHandle OpenProcess(uint access, bool inheritHandle, uint processId);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, [Out] char[] image, ref uint length);
+
+    private static void DemandWorkerPipe(SafePipeHandle pipe)
+    {
+        if (GetNamedPipeServerProcessId(pipe, out uint pid))
+        {
+            const uint queryLimitedInformation = 0x1000;
+            using var process = OpenProcess(queryLimitedInformation, false, pid);
+            char[] image = new char[32768];
+            uint length = (uint)image.Length;
+            if (!process.IsInvalid && QueryFullProcessImageNameW(process, 0, image, ref length)
+                && image.AsSpan(0, (int)length).Equals(Path.Combine(Environment.SystemDirectory, "vmwp.exe"), StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+        throw new UnauthorizedAccessException(L.Get("Ser_NotWorkerPipe"));
+    }
+
     internal static async Task<Stream> OpenNamedPipeAsync(string fullPipePath, int timeoutMs, CancellationToken ct)
     {
         // Only local named pipes (\\.\pipe\name) are allowed, preventing outbound SMB/NTLM relay.
@@ -459,6 +488,7 @@ public sealed class SerialConsoleSessions
         try
         {
             await client.ConnectAsync(timeoutMs, ct);
+            DemandWorkerPipe(client.SafePipeHandle);
             return client;
         }
         catch

@@ -20,7 +20,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         name.StartsWith("EXHYPERV_MCP_", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("EXHYPERV_SERVER_", StringComparison.OrdinalIgnoreCase);
 
-    internal object? Decode(JsonElement input, Type type, ApiOperation? operation = null, int depth = 0)
+    internal object? Decode(JsonElement input, Type type, ApiOperation? operation = null, int depth = 0, string? memberName = null)
     {
         if (depth > MaxDecodeDepth)
             throw new ArgumentException(L.Format("Codec_MaxDepthExceeded", MaxDecodeDepth));
@@ -47,6 +47,8 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("$environment", out var environment))
         {
             policy?.DemandSecretEnvironment();
+            if (memberName is null ? depth != 0 : !IsSecretMemberName(memberName))
+                throw new UnauthorizedAccessException(L.Get("Codec_SecretMemberRequired"));
             string? name = environment.ValueKind == JsonValueKind.String ? environment.GetString() : null;
             if (!string.IsNullOrEmpty(name) && IsForbiddenHostEnv(name))
                 throw new ArgumentException(L.Get("Codec_SecretEnvReserved"));
@@ -167,7 +169,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             {
                 if (!values.TryGetValue(parameter.Name!, out var value)) return parameter.DefaultValue;
                 assigned.Add(parameter.Name!);
-                return Decode(value, parameter.ParameterType == typeof(ReadOnlySpan<byte>) ? typeof(byte[]) : parameter.ParameterType, operation, depth + 1);
+                return Decode(value, parameter.ParameterType == typeof(ReadOnlySpan<byte>) ? typeof(byte[]) : parameter.ParameterType, operation, depth + 1, parameter.Name);
             }).ToArray();
             instance = ApiExecution.InvokeMember(constructor, null, arguments)!;
         }
@@ -185,7 +187,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             if ((type == typeof(ConsoleExtensionStage) && property?.Name == nameof(ConsoleExtensionStage.Code))
                 || (type == typeof(ConsoleFrameRegion) && property?.Name == nameof(ConsoleFrameRegion.IsEmpty)))
             {
-                if (!Equals(property.GetValue(instance), Decode(value, property.PropertyType, operation, depth + 1)))
+                if (!Equals(property.GetValue(instance), Decode(value, property.PropertyType, operation, depth + 1, property.Name)))
                     throw new ArgumentException(L.Format("Codec_ComputedMismatch", type.Name, name));
                 continue;
             }
@@ -196,7 +198,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
                     if (ApiValuePolicy.HasIdentity(type)) policy.Demand(property, write: true);
                     else if (!policy.Visible(property)) throw new UnauthorizedAccessException(L.Get("Policy_ModelGroupDisabled"));
                 }
-                property.SetValue(instance, Decode(value, property.PropertyType, operation, depth + 1));
+                property.SetValue(instance, Decode(value, property.PropertyType, operation, depth + 1, property.Name));
                 continue;
             }
             var field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
@@ -207,7 +209,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
                     if (ApiValuePolicy.HasIdentity(type)) policy.Demand(field, write: true);
                     else if (!policy.Visible(field)) throw new UnauthorizedAccessException(L.Get("Policy_ModelGroupDisabled"));
                 }
-                field.SetValue(instance, Decode(value, field.FieldType, operation, depth + 1));
+                field.SetValue(instance, Decode(value, field.FieldType, operation, depth + 1, field.Name));
                 continue;
             }
             throw new ArgumentException(L.Format("Codec_NotWritableProperty", type.Name, name));
@@ -242,7 +244,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         return def == typeof(Dictionary<,>) || def == typeof(List<>) || def == typeof(HashSet<>);
     }
 
-    private static bool IsSecretMemberName(string name) =>
+    internal static bool IsSecretMemberName(string name) =>
         name.Contains("Password", StringComparison.OrdinalIgnoreCase)
         || name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)
         || name.Contains("Secret", StringComparison.OrdinalIgnoreCase)
@@ -272,7 +274,12 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         if (value is IDictionary dictionary && depth > 0)
         {
             var result = new Dictionary<string, object?>();
-            foreach (DictionaryEntry item in dictionary) result[item.Key.ToString()!] = Pack(item.Value, owned, depth - 1, retain, parent, snapshot, parents);
+            foreach (DictionaryEntry item in dictionary)
+            {
+                string key = item.Key.ToString()!;
+                result[key] = IsSecretMemberName(key) ? L.Get("Codec_RedactedSecret")
+                    : Pack(item.Value, owned, depth - 1, retain, parent, snapshot, parents);
+            }
             return result;
         }
         if (value is IEnumerable sequence && depth > 0)

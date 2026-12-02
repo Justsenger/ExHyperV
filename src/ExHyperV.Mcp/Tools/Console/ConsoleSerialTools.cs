@@ -63,6 +63,7 @@ public sealed class ConsoleSerialTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
+        if (text is { Length: > 65536 }) throw new ArgumentException(L.Get("Inp_TypeTooLong"));
         bool hasSpecial = !string.IsNullOrWhiteSpace(specialKey);
         if (!hasSpecial && text is null)
             throw new ArgumentException(L.Get("Ser_TextOrSpecialKeyRequired"));

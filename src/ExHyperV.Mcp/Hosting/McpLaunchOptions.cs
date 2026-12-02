@@ -73,6 +73,9 @@ public sealed class McpLaunchOptions
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
+        if (explicitIsoRoots is { Length: 0 } || allowedIsoArg is not null && explicitIsoRoots is null)
+            throw new ArgumentException(L.Get("Iso_BlankPath"));
+
         string? rawVmAllowlist = vmAllowlistArg ?? Environment.GetEnvironmentVariable("EXHYPERV_MCP_VM_ALLOWLIST");
         string[]? vmAllowlist = ParseVmAllowlist(rawVmAllowlist);
 

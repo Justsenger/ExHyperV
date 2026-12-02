@@ -16,6 +16,7 @@ public sealed record CapturedConsoleAudio(
 
 internal static class ConsoleAudioEncoder
 {
+    private const int MaxPcmBytes = 16 * 1024 * 1024;
     private const int DownsampledRate = 16000;
 
     public static CapturedConsoleAudio EncodeWav(IReadOnlyList<ConsoleAudioPacket> packets, bool downsample = true)
@@ -50,6 +51,8 @@ internal static class ConsoleAudioEncoder
                 int frames = packet.Samples.Length / frameBytes;
                 if (frames <= 0) continue;
 
+                int outputFrames = OutputFrames(frames, fmt.SampleRate, outRate, 1);
+                if (outputFrames > MaxPcmBytes / 2 - totalOutSamples) throw new ArgumentException(L.Get("Audio_PcmLimit"));
                 totalDurationMs += (double)frames * 1000.0 / fmt.SampleRate;
                 var mono = new float[frames];
                 ReadOnlySpan<byte> span = packet.Samples;
@@ -68,7 +71,7 @@ internal static class ConsoleAudioEncoder
                     }
                     mono[f] = sum / fmt.Channels;
                 }
-                float[] resampled = fmt.SampleRate == outRate ? mono : ResampleLinear(mono, fmt.SampleRate, outRate);
+                float[] resampled = fmt.SampleRate == outRate ? mono : ResampleLinear(mono, fmt.SampleRate, outRate, outputFrames);
                 chunks.Add(resampled);
                 totalOutSamples += resampled.Length;
             }
@@ -156,7 +159,7 @@ internal static class ConsoleAudioEncoder
             string chunkId = System.Text.Encoding.ASCII.GetString(wav.Slice(offset, 4));
             int chunkSize = BinaryPrimitives.ReadInt32LittleEndian(wav.Slice(offset + 4, 4));
             offset += 8;
-            if (chunkSize < 0 || offset + chunkSize > wav.Length) break;
+            if (chunkSize < 0 || chunkSize > wav.Length - offset) break;
 
             if (chunkId == "fmt " && chunkSize >= 16)
             {
@@ -173,7 +176,7 @@ internal static class ConsoleAudioEncoder
             offset += chunkSize + (chunkSize & 1);
         }
 
-        if (audioFormat != 1 || bitsPerSample != 16 || sampleRate <= 0 || channels is < 1 or > 2 || data is null)
+        if (audioFormat != 1 || bitsPerSample != 16 || sampleRate is < 8000 or > 192000 || channels is < 1 or > 2 || data is null)
             throw new ArgumentException(L.Get("Audio_WavMustBePcm16"));
 
         return (data, sampleRate, channels);
@@ -181,9 +184,16 @@ internal static class ConsoleAudioEncoder
 
     public static byte[] ConvertPcm16Format(ReadOnlySpan<byte> srcPcm16, int srcRate, int srcChannels, int dstRate, int dstChannels)
     {
+        if (srcRate is < 8000 or > 192000 || dstRate is < 8000 or > 192000 || srcChannels is < 1 or > 8 || dstChannels is < 1 or > 8)
+            throw new ArgumentException(L.Get("Audio_InvalidConversionFormat"));
         int srcFrames = srcPcm16.Length / (srcChannels * 2);
         if (srcFrames <= 0) return [];
-        if (srcRate == dstRate && srcChannels == dstChannels) return srcPcm16.ToArray();
+        int outputFrames = OutputFrames(srcFrames, srcRate, dstRate, dstChannels);
+        if (srcRate == dstRate && srcChannels == dstChannels)
+        {
+            if (srcPcm16.Length > MaxPcmBytes) throw new ArgumentException(L.Get("Audio_PcmLimit"));
+            return srcPcm16.ToArray();
+        }
 
         // Downmix to mono float, resample, then expand/copy to dstChannels.
         var mono = new float[srcFrames];
@@ -194,7 +204,7 @@ internal static class ConsoleAudioEncoder
                 sum += BinaryPrimitives.ReadInt16LittleEndian(srcPcm16.Slice((f * srcChannels + ch) * 2, 2)) / 32768.0f;
             mono[f] = sum / srcChannels;
         }
-        float[] resampled = srcRate == dstRate ? mono : ResampleLinear(mono, srcRate, dstRate);
+        float[] resampled = srcRate == dstRate ? mono : ResampleLinear(mono, srcRate, dstRate, outputFrames);
         byte[] dst = new byte[checked(resampled.Length * dstChannels * 2)];
         for (int f = 0; f < resampled.Length; f++)
         {
@@ -228,9 +238,15 @@ internal static class ConsoleAudioEncoder
         return BinaryPrimitives.ReadInt16LittleEndian(span.Slice(offset, 2)) / 32768.0f;
     }
 
-    private static float[] ResampleLinear(float[] input, int srcRate, int dstRate)
+    private static int OutputFrames(int frames, int srcRate, int dstRate, int channels)
     {
-        int dstLen = Math.Max(1, (int)Math.Round((double)input.Length * dstRate / srcRate));
+        double count = srcRate == dstRate ? frames : Math.Max(1, Math.Round((double)frames * dstRate / srcRate));
+        if (count > MaxPcmBytes / (2 * channels)) throw new ArgumentException(L.Get("Audio_PcmLimit"));
+        return (int)count;
+    }
+
+    private static float[] ResampleLinear(float[] input, int srcRate, int dstRate, int dstLen)
+    {
         var output = new float[dstLen];
         double ratio = (double)srcRate / dstRate;
         for (int i = 0; i < dstLen; i++)

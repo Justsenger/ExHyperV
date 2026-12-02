@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Net;
 using System.Text.Json;
 using ExHyperV.Mcp.Api;
@@ -144,6 +145,10 @@ public sealed class SecurityAndRecognitionTests
             // Non-reserved EXHYPERV_* secret still works for archive passwords.
             var okSecret = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["$environment"] = "EXHYPERV_TEST_ARCHIVE_PWD" });
             Assert.AreEqual("ArchivePwd#2026", codec.Decode(okSecret, typeof(string)));
+            Assert.AreEqual("ArchivePwd#2026", codec.Decode(okSecret, typeof(string), memberName: "password"));
+            Assert.Throws<UnauthorizedAccessException>(() => codec.Decode(okSecret, typeof(string), memberName: "label"));
+            var collection = JsonSerializer.SerializeToElement(new[] { okSecret });
+            Assert.Throws<UnauthorizedAccessException>(() => codec.Decode(collection, typeof(string[]), memberName: "password"));
 
             // Deeply nested JSON is rejected safely instead of overflowing stack.
             string deepJson = new string('[', 40) + "1" + new string(']', 40);
@@ -169,6 +174,101 @@ public sealed class SecurityAndRecognitionTests
             Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", prevToken);
             Environment.SetEnvironmentVariable("EXHYPERV_TEST_ARCHIVE_PWD", prevArchive);
         }
+    }
+
+    [TestMethod]
+    public async Task PasswordHandlesAndDictionaryEntriesAreRedacted()
+    {
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects);
+        var api = new ApiTools(catalog, objects, codec,
+            new ApiExecution(catalog, objects, codec, Microsoft.Extensions.Logging.Abstractions.NullLogger<ApiExecution>.Instance),
+            new ApiPolicy(catalog, McpLaunchOptions.Parse([])));
+        var property = typeof(VmImportArchiveOptions).GetProperty(nameof(VmImportArchiveOptions.Password))!;
+        var reply = ToolReply.Normalize(await api.Get(ApiCatalog.Id(property), objects.Add(new VmImportArchiveOptions { Password = "private" })));
+        string redacted = ExHyperV.Mcp.Localization.L.Get("Codec_RedactedSecret");
+        Assert.AreEqual(redacted, reply.StructuredContent!.Value.GetProperty("data").GetProperty("value").GetString());
+        var packed = JsonSerializer.SerializeToElement(codec.Pack(new Dictionary<string, string> { ["accessToken"] = "private", ["label"] = "ok" }));
+        Assert.AreEqual(redacted, packed.GetProperty("accessToken").GetString());
+        Assert.AreEqual("ok", packed.GetProperty("label").GetString());
+    }
+
+    [TestMethod]
+    public void IsoPathsAndReflectionRespectConfiguredRoots()
+    {
+        Assert.Throws<ArgumentException>(() => McpLaunchOptions.Parse(["--allowed-iso-paths", ","]));
+        string root = Path.Combine(Path.GetTempPath(), "iso-share");
+        string allowed = Path.Combine(root, "install.iso");
+        Assert.AreEqual(allowed, LocalFilePaths.ValidateIsoSource(allowed, [root]));
+        foreach (string path in new[] { @"\\server\share\x", "//server/share/x", @"\\?\C:\x", @"\\.\C:\x", allowed + ":stream",
+            @"C:relative", @"\relative", Path.Combine(root + "-other", "x"), Path.Combine(root, "..", "x") })
+            Assert.Throws<UnauthorizedAccessException>(() => LocalFilePaths.ValidateIsoSource(path, [root]));
+        var catalog = new ApiCatalog();
+        var policy = new ApiPolicy(catalog, McpLaunchOptions.Parse(["--allowed-iso-paths", root]));
+        var unrestricted = new ApiPolicy(catalog, McpLaunchOptions.Parse([]));
+        foreach (var method in new[] { typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyDvdDrivePathAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.AddDriveAsync))!,
+            typeof(WindowsInstallationMedia).GetMethod(nameof(WindowsInstallationMedia.ProbeAsync))! })
+        {
+            Assert.IsFalse(policy.Visible(method));
+            Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(method));
+            unrestricted.Demand(method);
+        }
+    }
+
+    [TestMethod]
+    public async Task GpuBundleInspectionRejectsAlternateDataStream()
+    {
+        var query = new VmQueryService();
+        var tools = new GpuTools(new GpuSessions(new ApiObjects()), new VmGpuService(query), query);
+        var reply = ToolReply.Normalize(await tools.InspectLinuxBundle(@"C:\bundle.zip:payload"));
+        Assert.AreEqual("AccessDenied", reply.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
+    }
+
+    [TestMethod]
+    public async Task FileInspectionValidatesEveryDecodedPathBeforeCallingCore()
+    {
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects);
+        var execution = new ApiExecution(catalog, objects, codec, Microsoft.Extensions.Logging.Abstractions.NullLogger<ApiExecution>.Instance);
+        using var feed = new ApiFeed(codec);
+        var op = new ApiOperation { Feed = feed };
+        var method = typeof(VmStorageService).GetMethod(nameof(VmStorageService.GetVirtualDiskSizesAsync))!;
+        var args = JsonSerializer.SerializeToElement(new { paths = new[] { @"C:\local.vhdx", @"C:\local.vhdx:other" } });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => execution.InvokeAsync(ApiCatalog.Id(method), args, null, null, null, op));
+    }
+
+    [TestMethod]
+    public async Task SerialPipeRejectsNonWorkerServer()
+    {
+        string name = "exhyperv-test-" + Guid.NewGuid().ToString("N");
+        using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var accepted = pipe.WaitForConnectionAsync(timeout.Token);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => SerialConsoleSessions.OpenNamedPipeAsync(@"\\.\pipe\" + name, 3000, timeout.Token));
+        await accepted;
+    }
+
+    [TestMethod]
+    public void AudioRejectsInvalidRateAndExcessivePcmBeforeResampling()
+    {
+        byte[] header = Convert.FromHexString("524946462400000057415645666D742010000000010001000100000002000000020010006461746100000000");
+        Assert.Throws<ArgumentException>(() => ConsoleAudioEncoder.DecodePcm16Wav(header));
+        Assert.Throws<ArgumentException>(() => ConsoleAudioEncoder.ConvertPcm16Format(new byte[400000], 8000, 1, 192000, 2));
+        Assert.HasCount(16, ConsoleAudioEncoder.ConvertPcm16Format(new byte[2], 48000, 1, 48000, 8));
+        Assert.HasCount(96, ConsoleAudioEncoder.ConvertPcm16Format(new byte[2], 8000, 1, 192000, 2));
+    }
+
+    [TestMethod]
+    public void Ipv6RateLimitGroupsOnlyNonLoopbackPrefixes()
+    {
+        string Key(string ip) => HttpAccess.NormalizeClientKey(IPAddress.Parse(ip));
+        Assert.AreEqual(Key("2001:db8:1:2::1"), Key("2001:db8:1:2::ffff"));
+        Assert.AreNotEqual(Key("2001:db8:1:2::1"), Key("2001:db8:1:3::1"));
+        Assert.AreNotEqual(Key("::1"), Key("::2"));
+        Assert.AreEqual(Key("::ffff:127.0.0.1"), Key("127.0.0.1"));
     }
 
     private sealed class SecretBearingSample
@@ -204,6 +304,8 @@ public sealed class SecurityAndRecognitionTests
         var ok = ToolReply.Normalize(await tools.Connect(vmId, portNumber: 1, pipePath: "vm-bound-com1"));
         Assert.IsFalse(ok.IsError == true);
         Guid sessionId = ok.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("serialSessionId").GetGuid();
+        var longSend = ToolReply.Normalize(await tools.Send(sessionId, new string('a', 65537)));
+        Assert.AreEqual("InvalidArgument", longSend.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
         await tools.Disconnect(sessionId);
         await vmStream.DisposeAsync();
     }
@@ -305,6 +407,8 @@ public sealed class SecurityAndRecognitionTests
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(VmPowerService).GetMethods().First(m => m.Name == nameof(VmPowerService.ExecuteControlActionAsync))));
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(ExHyperV.Vmcx.VmcxDocument).GetMethod(nameof(ExHyperV.Vmcx.VmcxDocument.Read))!));
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(ArpSnoopService).GetMethod(nameof(ArpSnoopService.Start))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(VmGroupService).GetMethod(nameof(VmGroupService.ReadAsync))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostSystemInfoService).GetMethod(nameof(HostSystemInfoService.TryReadVmMemoryNodePlacements))!));
         policy.Demand(typeof(HostSystemInfoService).GetMethod(nameof(HostSystemInfoService.GetSystemInfoAsync))!);
     }
 

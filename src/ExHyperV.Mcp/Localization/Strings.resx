@@ -583,7 +583,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Only standard RIFF/WAVE PCM 16-bit WAV audio is supported.</value>
   </data>
   <data name="Audio_WavMustBePcm16" xml:space="preserve">
-    <value>WAV input must be 16-bit PCM (mono or stereo).</value>
+    <value>WAV input must be mono or stereo 16-bit PCM sampled at 8000 to 192000 Hz.</value>
   </data>
   <data name="Audio_OutUnsupported" xml:space="preserve">
     <value>This session backend does not support guest audio output, connect with RdpEnhanced.</value>
@@ -2515,6 +2515,24 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Temporary ISO directory nesting cannot exceed {0} levels.</value>
   </data>
   <data name="Policy_IsoSandboxReflectionBlocked" xml:space="preserve">
-    <value>Direct IsoBuilderService reflection is disabled while ISO path restrictions are active. Use vm_iso_mount_files instead.</value>
+    <value>This Core API is disabled while ISO path restrictions are active.</value>
+  </data>
+  <data name="Codec_SecretMemberRequired" xml:space="preserve">
+    <value>Environment secrets require a sensitive parameter or member.</value>
+  </data>
+  <data name="Ser_NotWorkerPipe" xml:space="preserve">
+    <value>The pipe server must be the Hyper-V worker in System32.</value>
+  </data>
+  <data name="Audio_PcmLimit" xml:space="preserve">
+    <value>Converted PCM audio cannot exceed 16 MiB.</value>
+  </data>
+  <data name="Task_DiskLimit" xml:space="preserve">
+    <value>The task directory is full. Release finished receipts to create a task.</value>
+  </data>
+  <data name="Local_DriveRequired" xml:space="preserve">
+    <value>Use an absolute local drive path without alternate data streams for {0}.</value>
+  </data>
+  <data name="Audio_InvalidConversionFormat" xml:space="preserve">
+    <value>PCM conversion supports 1 to 8 channels and rates from 8000 to 192000 Hz.</value>
   </data>
 </root>

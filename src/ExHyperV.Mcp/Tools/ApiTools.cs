@@ -105,6 +105,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
         MemberInfo member = catalog.Close(definition, typeArguments, null, instance);
         object? result = member switch
         {
+            PropertyInfo { GetMethod.IsPublic: true } or FieldInfo when ApiCodec.IsSecretMemberName(member.Name) => L.Get("Codec_RedactedSecret"),
             PropertyInfo property when instance is ConsoleFrame frame && property.Name == "Pixels" => frame.CopyPixels(),
             PropertyInfo property when instance is ConsoleAudioPacket packet && property.Name == "Samples" => packet.CopySamples(),
             PropertyInfo { GetMethod.IsPublic: true } property => property.GetValue(instance, IndexArguments(property, arguments ?? default)),
@@ -126,8 +127,8 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
         MemberInfo member = catalog.Close(definition, typeArguments, null, instance);
         switch (member)
         {
-            case PropertyInfo property when ApiCatalog.Writable(property): property.SetValue(instance, codec.Decode(value, property.PropertyType), IndexArguments(property, arguments ?? default)); break;
-            case FieldInfo { IsLiteral: false, IsInitOnly: false } field: field.SetValue(instance, codec.Decode(value, field.FieldType)); break;
+            case PropertyInfo property when ApiCatalog.Writable(property): property.SetValue(instance, codec.Decode(value, property.PropertyType, memberName: property.Name), IndexArguments(property, arguments ?? default)); break;
+            case FieldInfo { IsLiteral: false, IsInitOnly: false } field: field.SetValue(instance, codec.Decode(value, field.FieldType, memberName: field.Name)); break;
             default: throw new ArgumentException(L.Get("Api_ReadOnlyMember"));
         }
         return Task.FromResult(ToolReply.Result(new { success = true }));
@@ -135,7 +136,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
 
     private object?[] IndexArguments(PropertyInfo property, JsonElement arguments) => property.GetIndexParameters().Select(parameter =>
         arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(parameter.Name!, out var input)
-            ? codec.Decode(input, parameter.ParameterType) : parameter.HasDefaultValue ? parameter.DefaultValue : throw new ArgumentException(L.Format("Api_MissingIndexerArg", parameter.Name))).ToArray();
+            ? codec.Decode(input, parameter.ParameterType, memberName: parameter.Name) : parameter.HasDefaultValue ? parameter.DefaultValue : throw new ArgumentException(L.Format("Api_MissingIndexerArg", parameter.Name))).ToArray();
 
     [McpServerTool(Name = "core_operation_status", Title = "Get Core Operation Status", ReadOnly = true, OpenWorld = false)]
     [Description("Read background operation state, final result, progress events, and pending callbacks.")]

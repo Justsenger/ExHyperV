@@ -19,6 +19,37 @@ public sealed class JournalAndTaskStoreTests
     public void Cleanup() => TestStorage.Delete(directory);
 
     [TestMethod]
+    public async Task RestartAtDiskLimitPreservesActiveReceiptsAndEvictsOldestCompleted()
+    {
+        McpTaskInfo finished;
+        using (var first = new PersistentTaskStore(directory))
+        {
+            var task = await first.CreateTaskAsync();
+            await first.SetCompletedAsync(task.TaskId, JsonSerializer.SerializeToElement(true));
+            finished = (await first.GetTaskAsync(task.TaskId))!;
+        }
+
+        var newer = finished with { TaskId = finished.TaskId[..33] + Guid.NewGuid().ToString("N") };
+        File.WriteAllText(Path.Combine(directory, newer.TaskId + ".json"), JsonSerializer.Serialize(newer));
+        File.SetLastWriteTimeUtc(Path.Combine(directory, finished.TaskId + ".json"), DateTime.UtcNow.AddHours(-1));
+
+        // Seed persisted receipts without starting hundreds of protocol operations.
+        for (int i = 2; i < PersistentTaskStore.MaxDiskTasks; i++)
+        {
+            var info = finished with { TaskId = finished.TaskId[..33] + Guid.NewGuid().ToString("N"), Status = McpTaskStatus.Working };
+            File.WriteAllText(Path.Combine(directory, info.TaskId + ".json"), JsonSerializer.Serialize(info));
+        }
+        using var restarted = new PersistentTaskStore(directory);
+        await restarted.CreateTaskAsync();
+        Assert.IsNull(await restarted.GetTaskAsync(finished.TaskId));
+        Assert.HasCount(PersistentTaskStore.MaxDiskTasks, Directory.GetFiles(directory, "*.json"));
+        Assert.IsNotNull(await restarted.GetTaskAsync(newer.TaskId));
+        await restarted.CreateTaskAsync();
+        Assert.IsNull(await restarted.GetTaskAsync(newer.TaskId));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => restarted.CreateTaskAsync());
+    }
+
+    [TestMethod]
     public async Task ConcurrentRetriesExecuteOnceAndArgumentsStayPrivate()
     {
         var journal = new InvocationJournal(directory);

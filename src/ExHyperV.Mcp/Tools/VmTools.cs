@@ -206,6 +206,8 @@ public sealed class VmTools(VmQueryService query, McpLaunchOptions? launch = nul
         ArgumentNullException.ThrowIfNull(parameters);
         ToolReply.RequireAdministrator();
         scopeGuard.DemandVmName(parameters.Name);
+        if (launch?.AllowedIsoPaths is { Count: > 0 } roots && !string.IsNullOrEmpty(parameters.IsoPath))
+            parameters.IsoPath = LocalFilePaths.ValidateIsoSource(parameters.IsoPath, roots);
         var result = await VmCreateService.CreateVirtualMachineAsync(parameters);
         return ToolReply.Result(result, !result.Success);
     });

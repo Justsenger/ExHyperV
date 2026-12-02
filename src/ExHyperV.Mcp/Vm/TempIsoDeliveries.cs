@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -144,93 +145,10 @@ public sealed class TempIsoDeliveries
         if (roots is null || roots.Count == 0) return null;
         var list = roots
             .Where(r => !string.IsNullOrWhiteSpace(r))
-            .Select(r => Path.TrimEndingDirectorySeparator(Path.GetFullPath(r.Trim())) + Path.DirectorySeparatorChar)
+            .Select(r => Path.TrimEndingDirectorySeparator(Path.GetFullPath(r.Trim())))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         return list.Length == 0 ? null : list;
-    }
-
-    private void ValidateSourcePathAllowed(string rawPath, string fullPath)
-    {
-        string trimmedRaw = rawPath.Trim();
-        if (trimmedRaw.StartsWith(@"\\", StringComparison.Ordinal)
-            || trimmedRaw.StartsWith("//", StringComparison.Ordinal)
-            || fullPath.StartsWith(@"\\", StringComparison.Ordinal)
-            || fullPath.Length < 3
-            || !char.IsAsciiLetter(fullPath[0])
-            || fullPath[1] != ':'
-            || fullPath.IndexOf(':', 2) >= 0)
-        {
-            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", rawPath));
-        }
-
-        string normalized = Path.TrimEndingDirectorySeparator(fullPath);
-
-        if (allowedSourceRoots is null)
-        {
-            EnsureNoAncestorReparsePoint(normalized, stopAtRoot: null);
-            return;
-        }
-
-        string? matchedRoot = MatchAllowedRoot(normalized);
-        if (matchedRoot is null)
-            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", fullPath));
-
-        // Reject directory junctions or symbolic links anywhere along the path inside the allowed root.
-        EnsureNoAncestorReparsePoint(normalized, stopAtRoot: matchedRoot);
-
-        string? resolvedTarget = ResolveFinalTargetPath(normalized);
-        if (resolvedTarget is not null && MatchAllowedRoot(resolvedTarget) is null)
-            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", fullPath));
-    }
-
-    private string? MatchAllowedRoot(string normalizedPath)
-    {
-        if (allowedSourceRoots is null) return null;
-        string withSep = Path.TrimEndingDirectorySeparator(Path.GetFullPath(normalizedPath)) + Path.DirectorySeparatorChar;
-        foreach (string root in allowedSourceRoots)
-        {
-            if (withSep.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                return Path.TrimEndingDirectorySeparator(root);
-        }
-        return null;
-    }
-
-    private static void EnsureNoAncestorReparsePoint(string fullPath, string? stopAtRoot)
-    {
-        string? driveRoot = Path.GetPathRoot(fullPath);
-        string? cursor = File.Exists(fullPath) ? Path.GetDirectoryName(fullPath) : fullPath;
-        while (!string.IsNullOrEmpty(cursor) && !string.Equals(cursor, driveRoot, StringComparison.OrdinalIgnoreCase))
-        {
-            if (Directory.Exists(cursor))
-            {
-                var attrs = File.GetAttributes(cursor);
-                if ((attrs & FileAttributes.ReparsePoint) != 0)
-                    throw new UnauthorizedAccessException(L.Format("Iso_ReparseDirUnsupported", cursor));
-            }
-            if (stopAtRoot is not null && string.Equals(Path.TrimEndingDirectorySeparator(cursor), stopAtRoot, StringComparison.OrdinalIgnoreCase))
-                break;
-            string? parent = Path.GetDirectoryName(cursor);
-            if (string.Equals(parent, cursor, StringComparison.OrdinalIgnoreCase)) break;
-            cursor = parent;
-        }
-    }
-
-    private static string? ResolveFinalTargetPath(string fullPath)
-    {
-        try
-        {
-            FileSystemInfo? info = File.Exists(fullPath)
-                ? new FileInfo(fullPath)
-                : Directory.Exists(fullPath)
-                    ? new DirectoryInfo(fullPath)
-                    : null;
-            return info?.ResolveLinkTarget(returnFinalTarget: true)?.FullName;
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private static string CurrentProcessSignature()
@@ -339,8 +257,7 @@ public sealed class TempIsoDeliveries
                     cancellationToken.ThrowIfCancellationRequested();
                     if (string.IsNullOrWhiteSpace(rawPath))
                         throw new ArgumentException(L.Get("Iso_BlankPath"));
-                    string full = Path.GetFullPath(rawPath.Trim());
-                    ValidateSourcePathAllowed(rawPath, full);
+                    string full = LocalFilePaths.ValidateIsoSource(rawPath.Trim(), allowedSourceRoots);
 
                     if (File.Exists(full))
                     {

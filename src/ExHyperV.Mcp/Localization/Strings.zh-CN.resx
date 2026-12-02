@@ -583,7 +583,7 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>仅支持标准 RIFF/WAVE PCM 16-bit WAV 音频数据。</value>
   </data>
   <data name="Audio_WavMustBePcm16" xml:space="preserve">
-    <value>WAV 必须为 16-bit PCM（单声道或双声道）格式。</value>
+    <value>WAV 必须是 8000 至 192000 Hz 的单声道或双声道 16 位 PCM 音频。</value>
   </data>
   <data name="Audio_OutUnsupported" xml:space="preserve">
     <value>当前会话后端不支持音频输出，请使用 RdpEnhanced 建立连接。</value>
@@ -2515,6 +2515,24 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
     <value>临时 ISO 打包目录层级不能超过 {0} 层。</value>
   </data>
   <data name="Policy_IsoSandboxReflectionBlocked" xml:space="preserve">
-    <value>启用 ISO 路径限制时禁止直接反射调用 IsoBuilderService，请使用受沙盒保护的 vm_iso_mount_files。</value>
+    <value>启用 ISO 路径限制时无法调用此 Core API。</value>
+  </data>
+  <data name="Codec_SecretMemberRequired" xml:space="preserve">
+    <value>环境变量中的秘密只能用于敏感参数或成员。</value>
+  </data>
+  <data name="Ser_NotWorkerPipe" xml:space="preserve">
+    <value>管道服务端必须是 System32 中的 Hyper-V 工作进程。</value>
+  </data>
+  <data name="Audio_PcmLimit" xml:space="preserve">
+    <value>转换后的 PCM 音频不能超过 16 MiB。</value>
+  </data>
+  <data name="Task_DiskLimit" xml:space="preserve">
+    <value>任务目录已满，请释放已结束的任务记录后再创建任务。</value>
+  </data>
+  <data name="Local_DriveRequired" xml:space="preserve">
+    <value>请为 {0} 指定本机驱动器上的绝对路径，并使用默认数据流。</value>
+  </data>
+  <data name="Audio_InvalidConversionFormat" xml:space="preserve">
+    <value>PCM 转换支持 1 至 8 个声道，采样率范围为 8000 至 192000 Hz。</value>
   </data>
 </root>

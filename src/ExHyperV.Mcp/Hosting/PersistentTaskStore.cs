@@ -15,6 +15,8 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
     private readonly object gate = new();
     private readonly Dictionary<string, McpTaskInfo> tasks = [];
     private readonly FileStream ownerLock;
+    private readonly Mutex diskGate;
+    internal const int MaxDiskTasks = 1024;
     private int disposed;
     public event Action<InputResponseReceivedEventArgs>? InputResponseReceived;
 
@@ -23,6 +25,9 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
     {
         this.directory = Path.GetFullPath(directory);
         Directory.CreateDirectory(directory);
+        string key = Path.TrimEndingDirectorySeparator(this.directory).ToUpperInvariant();
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
+        diskGate = new Mutex(false, @"Global\ExHyperV.Mcp.Tasks." + hash);
         ownerLock = new FileStream(Path.Combine(directory, instance + ".lock"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
     }
 
@@ -31,12 +36,18 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate)
         {
-            Sweep();
-            if (tasks.Count >= 256) throw new InvalidOperationException(L.Get("Task_MaxTasks"));
-            var now = DateTimeOffset.UtcNow;
-            var info = new McpTaskInfo(instance + "-" + Guid.NewGuid().ToString("N"), McpTaskStatus.Working, now, now, TimeToLive: TimeSpan.FromHours(24), PollIntervalMs: 1000);
-            Save(info); tasks.Add(info.TaskId, info);
-            return Task.FromResult(info);
+            try { diskGate.WaitOne(); }
+            catch (AbandonedMutexException) { /* Ownership transfers to this thread. */ }
+            try
+            {
+                SweepForCreation();
+                if (tasks.Count >= 256) throw new InvalidOperationException(L.Get("Task_MaxTasks"));
+                var now = DateTimeOffset.UtcNow;
+                var info = new McpTaskInfo(instance + "-" + Guid.NewGuid().ToString("N"), McpTaskStatus.Working, now, now, TimeToLive: TimeSpan.FromHours(24), PollIntervalMs: 1000);
+                Save(info); tasks.Add(info.TaskId, info);
+                return Task.FromResult(info);
+            }
+            finally { diskGate.ReleaseMutex(); }
         }
     }
 
@@ -128,20 +139,43 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         { JsonSerializer.Serialize(stream, info); stream.Flush(flushToDisk: true); }
         File.Move(temporary, file, overwrite: true);
     }
-    private void Sweep()
+    private void SweepForCreation()
     {
         foreach (var info in tasks.Values.Where(info => Terminal(info.Status) && DateTimeOffset.UtcNow - info.LastUpdatedAt > TimeSpan.FromHours(24)).ToArray())
         { File.Delete(FileName(info.TaskId)); tasks.Remove(info.TaskId); }
-        foreach (string file in Directory.EnumerateFiles(directory, "*.json").Where(file => DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromDays(7)))
+        var receipts = new DirectoryInfo(directory).GetFiles("*.json");
+        int count = receipts.Length;
+        var expiry = DateTime.UtcNow.AddDays(-7);
+        foreach (var receipt in receipts.Where(receipt => receipt.LastWriteTimeUtc < expiry))
         {
             try
             {
+                string file = receipt.FullName;
                 var info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file));
                 if (info is null || info.TaskId.Length < 32 || !OwnerAlive(info.TaskId[..32]))
+                {
                     File.Delete(file);
+                    count--;
+                }
             }
             catch { }
         }
+
+        if (count < MaxDiskTasks) return;
+        foreach (var receipt in receipts.OrderBy(receipt => receipt.LastWriteTimeUtc))
+        {
+            if (!File.Exists(receipt.FullName)) continue;
+            string id = Path.GetFileNameWithoutExtension(receipt.Name);
+            if (id.Length != 65 || (!tasks.ContainsKey(id) && OwnerAlive(id[..32]))) continue;
+            McpTaskInfo? info;
+            try { info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(receipt.FullName)); }
+            catch (JsonException) { continue; }
+            if (info?.TaskId != id || !Terminal(info.Status)) continue;
+            File.Delete(receipt.FullName);
+            tasks.Remove(id);
+            if (--count < MaxDiskTasks) return;
+        }
+        throw new InvalidOperationException(L.Get("Task_DiskLimit"));
     }
     private bool OwnerAlive(string id)
     {
@@ -160,6 +194,7 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        diskGate.Dispose();
         ownerLock.Dispose(); File.Delete(Path.Combine(directory, instance + ".lock"));
     }
 }
