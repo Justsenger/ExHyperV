@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.svg" />
-    <img alt="ExHyperV" src=".github/assets/banner-light.svg" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
+    <img alt="ExHyperV" src="assets/banner-light.svg" width="100%" />
   </picture>
 </p>
 
 <p align="center">
-  为 Windows 上的 Hyper-V，带来现代化桌面体验。
+  為 Windows 上的 Hyper-V，帶來現代化桌面體驗。
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
   <a href="https://github.com/Justsenger/ExHyperV/releases"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Faged-moon-0505.shalingye.workers.dev%2F&amp;query=string(%2F%2F*%5Blocal-name()%3D%22text%22%5D%5Blast()%5D)&amp;label=Downloads&amp;style=flat&amp;labelColor=162032&amp;color=15803d" alt="Downloads" /></a>
   <a href="https://t.me/ExHyperV"><img src="https://img.shields.io/badge/-Telegram-0284c7.svg?style=flat&amp;logo=telegram&amp;logoColor=white&amp;labelColor=162032" alt="Telegram" /></a>
   <a href="https://qm.qq.com/q/DzHU1Xkjfy"><img src="https://img.shields.io/badge/-QQ-be123c.svg?style=flat&amp;logo=qq&amp;logoColor=white&amp;labelColor=162032" alt="QQ Group" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Justsenger/ExHyperV.svg?style=flat&amp;label=License&amp;labelColor=162032&amp;color=b45309" alt="License" /></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/github/license/Justsenger/ExHyperV.svg?style=flat&amp;label=License&amp;labelColor=162032&amp;color=b45309" alt="License" /></a>
 </p>
 
 <p align="center">
@@ -23,47 +23,48 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> &nbsp;|&nbsp; <strong>简体中文</strong> &nbsp;|&nbsp; <a href="README_zh-TW.md">繁體中文</a>
+  <a href="../README.md">English</a> &nbsp;|&nbsp; <a href="README_zh.md">简体中文</a> &nbsp;|&nbsp; <strong>繁體中文</strong>
 </p>
 
-## 介绍
-ExHyperV 是基于 WinUI 3 打造的 Hyper-V 桌面管理平台，涵盖了使用 Hyper-V 虚拟机的海量功能。
+## 介紹
 
-如果您希望集成到自己应用中，我们提供了 [ExHyperV.Core](src/ExHyperV.Core/) 和对应的 [API 文档](https://exhyperv.com/api/)。对于 AI Agent，我们还提供了优秀的 [ExHyperV.Mcp](src/ExHyperV.Mcp/README_zh.md) 用于方便快捷地操作虚拟机。对于远程用户和命令行服务器，尝试将 [ExHyperV.Server](src/ExHyperV.Server/README.md) 以及 [ExHyperV.WoW](src/ExHyperV.WoW/) + [WinOnWeb](https://github.com/Justsenger/WinOnWeb) 组合将带来不错的体验！
+ExHyperV 是基於 WinUI 3 打造的 Hyper-V 桌面管理平台，涵蓋了使用 Hyper-V 虛擬機的海量功能。
 
-由于个人精力和硬件环境有限，部分场景可能尚未覆盖。如果在使用中遇到问题，欢迎通过 [Issues](https://github.com/Justsenger/ExHyperV/issues) 反馈，或加入群组获得进一步的帮助。
+如果您希望整合到自己應用中，我們提供了 [ExHyperV.Core](../src/ExHyperV.Core/) 和對應的 [API 文件](https://exhyperv.com/api/)。對於 AI Agent，我們還提供了優秀的 [ExHyperV.Mcp](../src/ExHyperV.Mcp/README_zh.md) 用於方便快捷地操作虛擬機。對於遠端使用者和命令列伺服器，嘗試將 [ExHyperV.Server](../src/ExHyperV.Server/README.md) 以及 [ExHyperV.WoW](../src/ExHyperV.WoW/) + [WinOnWeb](https://github.com/Justsenger/WinOnWeb) 組合將帶來不錯的體驗！
 
-[下载](https://github.com/Justsenger/ExHyperV/releases/latest) | [在线体验](https://exhyperv.com/desktop/)
+由於個人精力和硬體環境有限，部分情境可能尚未涵蓋。如果在使用中遇到問題，歡迎透過 [Issues](https://github.com/Justsenger/ExHyperV/issues) 回報，或加入群組獲得進一步的協助。
+
+[下載](https://github.com/Justsenger/ExHyperV/releases/latest) | [線上體驗](https://exhyperv.com/desktop/)
 
 <p align="center">
-  <img alt="ExHyperV 界面预览" src=".github/assets/preview.png" width="100%" />
+  <img alt="ExHyperV 介面預覽" src="assets/preview.png" width="100%" />
 </p>
 
-## 架构
+## 架構
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/modules-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/modules-light.svg" />
-    <img alt="ExHyperV 架构" src=".github/assets/modules-light.svg" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/modules-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/modules-light.svg" />
+    <img alt="ExHyperV 架構" src="assets/modules-light.svg" width="100%" />
   </picture>
 </p>
 
-## 许可证
+## 授權條款
 
-| 模块 | 协议 | 说明 |
+| 模組 | 授權 | 說明 |
 | --- | --- | --- |
-| `ExHyperV.App` | [GPL-3.0](LICENSE) | WinUI 3 桌面应用及对应测试 |
-| `ExHyperV.Core` | [MIT](src/ExHyperV.Core/LICENSE) | 核心管理库及对应测试 |
-| `ExHyperV.Mcp` | [MIT](src/ExHyperV.Mcp/LICENSE) | MCP 服务及对应测试 |
-| `ExHyperV.Server` | [MIT](src/ExHyperV.Server/LICENSE) | 远程管理服务及对应测试 |
-| `ExHyperV.WoW` | [GPL-3.0](LICENSE) | 网页端应用 |
+| `ExHyperV.App` | [GPL-3.0](../LICENSE) | WinUI 3 桌面應用及對應測試 |
+| `ExHyperV.Core` | [MIT](../src/ExHyperV.Core/LICENSE) | 核心管理函式庫及對應測試 |
+| `ExHyperV.Mcp` | [MIT](../src/ExHyperV.Mcp/LICENSE) | MCP 服務及對應測試 |
+| `ExHyperV.Server` | [MIT](../src/ExHyperV.Server/LICENSE) | 遠端管理服務及對應測試 |
+| `ExHyperV.WoW` | [GPL-3.0](../LICENSE) | 網頁端應用 |
 
-向本仓库提交 Pull Request 即视为同意 [贡献者许可协议（CLA）](CLA.md)。
+向本儲存庫提交 Pull Request 即視為同意 [貢獻者授權協議（CLA）](CLA.md)。有關安全漏洞私密回報與信任邊界說明，請參閱 [安全政策](SECURITY.md)。
 
-## 🎖️ 致谢名单
+## 🎖️ 致謝名單
 
-非常感谢所有赞助者的支持！你们的慷慨资助是 ExHyperV 持续更新的核动力。
+非常感謝所有贊助者的支持！你們的慷慨資助是 ExHyperV 持續更新的核動力。
 
 ### 👑 神
 <a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/神-User--1A4FE-black?style=for-the-badge&logo=kingstontechnology&logoColor=FFD700&labelColor=black&color=FFD700" width="300px" /></a> <a href="https://afdian.com/a/saniye"><img src="https://img.shields.io/badge/神-ANONYMOUS-333333?style=for-the-badge&logo=cyberdefenders&logoColor=C0C0C0&labelColor=black&color=C0C0C0" width="300px" /></a>

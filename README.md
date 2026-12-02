@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> &nbsp;|&nbsp; <a href="README_zh.md">简体中文</a> &nbsp;|&nbsp; <a href="README_zh-TW.md">繁體中文</a>
+  <strong>English</strong> &nbsp;|&nbsp; <a href=".github/README_zh.md">简体中文</a> &nbsp;|&nbsp; <a href=".github/README_zh-TW.md">繁體中文</a>
 </p>
 
 ## About
@@ -60,7 +60,7 @@ Due to limited personal time and hardware environments, some scenarios may not b
 | `ExHyperV.Server` | [MIT](src/ExHyperV.Server/LICENSE) | Remote management server and tests |
 | `ExHyperV.WoW` | [GPL-3.0](LICENSE) | Web application |
 
-By submitting a Pull Request to this repository, you agree to the [Contributor License Agreement (CLA)](CLA.md).
+By submitting a Pull Request to this repository, you agree to the [Contributor License Agreement (CLA)](.github/CLA.md). For vulnerability reporting and trust boundaries, please read our [Security Policy](.github/SECURITY.md).
 
 ## 🎖️ Sponsors
 
