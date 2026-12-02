@@ -3,6 +3,7 @@ using ExHyperV.App;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
+using ExHyperV.ConsoleIpc;
 using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

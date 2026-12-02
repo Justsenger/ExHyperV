@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using ExHyperV.ConsoleIpc;
 using ExHyperV.Server.Hosting;
 using Microsoft.Win32.SafeHandles;
 

@@ -1,11 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
-#if EXHYPERV_SERVER
-using ExHyperV.Server.Hosting;
-#else
-using ExHyperV.App.UI.Shared.ConsoleHost;
-#endif
 
 namespace ExHyperV.ConsoleIpc;
 

@@ -16,6 +16,16 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
         internal int Width, Height, Stride, Pixels, Length, DirtyCount, MoveCount, Dirty, Moves;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryBasicInformation
+    {
+        internal nint BaseAddress, AllocationBase;
+        internal uint AllocationProtect;
+        internal ushort PartitionId;
+        internal nuint RegionSize;
+        internal uint State, Protect, Type;
+    }
+
     private sealed class View : SafeHandleZeroOrMinusOneIsInvalid
     {
         public View() : base(true) { }
@@ -35,7 +45,29 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
         this.slots = slots;
         this.stride = stride;
         view = MapViewOfFile(section, 4, 0, 0, (nuint)bytes);
-        if (view.IsInvalid) { view.Dispose(); throw new IpcFailure(IpcFailure.Incompatible); }
+        if (view.IsInvalid || !IsPagefileBacked(view, (nuint)bytes))
+        {
+            view.Dispose();
+            throw new IpcFailure(IpcFailure.Incompatible);
+        }
+    }
+
+    private static bool IsPagefileBacked(View view, nuint bytes)
+    {
+        bool retained = false;
+        try
+        {
+            view.DangerousAddRef(ref retained);
+            nint address = view.DangerousGetHandle();
+            if (VirtualQuery(address, out var info, (nuint)sizeof(MemoryBasicInformation)) == 0 ||
+                info.Type != 0x40000 || info.RegionSize < bytes)
+                return false;
+            char* name = stackalloc char[4];
+            if (K32GetMappedFileNameW((nint)(-1), address, name, 4) != 0)
+                return false;
+            return Marshal.GetLastWin32Error() == 1006; // ERROR_FILE_INVALID (pagefile-backed section)
+        }
+        finally { if (retained) view.DangerousRelease(); }
     }
 
     internal ConsoleFrame? Read(ulong epoch, int slot, long sequence)
@@ -131,4 +163,8 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
     [DllImport("kernel32.dll")] private static extern View MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint bytes);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernel32.dll")] private static extern bool UnmapViewOfFile(nint address);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll")] private static extern nuint VirtualQuery(nint address, out MemoryBasicInformation buffer, nuint length);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern uint K32GetMappedFileNameW(nint process, nint address, char* filename, uint size);
 }

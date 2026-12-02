@@ -1,8 +1,8 @@
 using Microsoft.Win32.SafeHandles;
 
-namespace ExHyperV.App.UI.Shared.ConsoleHost;
+namespace ExHyperV.ConsoleIpc;
 
-// Each renderer opens a private delivery. TakeLatest transfers ownership of the frame handle.
+// Each consumer opens a private delivery. TakeLatest transfers ownership of the frame handle.
 // Each slot stays immutable until the renderer completes its agreed synchronization.
 internal interface IConsoleGpuSource
 {

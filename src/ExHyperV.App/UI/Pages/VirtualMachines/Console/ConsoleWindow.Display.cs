@@ -4,6 +4,7 @@ using ExHyperV.App.Localization;
 using WinRT;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.App.UI.Shared.ConsoleHost;
+using ExHyperV.ConsoleIpc;
 using ExHyperV.Services;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;

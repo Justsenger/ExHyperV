@@ -33,6 +33,10 @@
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="8.0.0" />
     <InternalsVisibleTo Include="ExHyperV.CoreChecks" />
+    <InternalsVisibleTo Include="ExHyperV" />
+    <InternalsVisibleTo Include="ExHyperV.Server" />
+    <InternalsVisibleTo Include="ExHyperV.Core.Tests" />
+    <InternalsVisibleTo Include="ExHyperV.Server.Tests" />
   </ItemGroup>
   <ItemGroup>
     <Compile Update="Properties\Resources.Designer.cs">

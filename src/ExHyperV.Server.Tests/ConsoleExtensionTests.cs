@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ExHyperV.ConsoleIpc;
 using ExHyperV.Server.Hosting;
 using ExHyperV.Services;
 using Microsoft.Extensions.DependencyInjection;

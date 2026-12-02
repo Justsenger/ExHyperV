@@ -1,8 +1,3 @@
-#if EXHYPERV_SERVER
-using ExHyperV.Server.Hosting;
-#else
-using ExHyperV.App.UI.Shared.ConsoleHost;
-#endif
 using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.ConsoleIpc;

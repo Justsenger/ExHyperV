@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using ExHyperV.ConsoleIpc;
 
 namespace ExHyperV.Server.Hosting;
 

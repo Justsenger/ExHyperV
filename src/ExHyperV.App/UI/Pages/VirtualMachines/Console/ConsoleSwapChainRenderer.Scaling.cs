@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using ExHyperV.App.UI.Shared.ConsoleHost;
+using ExHyperV.ConsoleIpc;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 

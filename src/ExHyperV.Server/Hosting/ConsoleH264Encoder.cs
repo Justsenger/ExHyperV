@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.InteropServices;
+using ExHyperV.ConsoleIpc;
 
 namespace ExHyperV.Server.Hosting;
 
