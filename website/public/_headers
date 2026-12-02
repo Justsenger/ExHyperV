@@ -1,4 +1,5 @@
 /*
+  Content-Security-Policy: object-src 'none'; base-uri 'self'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY

@@ -1378,7 +1378,7 @@ export function initUiDesignWorkbench() {
       <div class="vm-usage-chart" ${styleAttr}>
         <span class="vm-usage-chart-caption">${caption}</span>
         ${active && scale ? networkTraceSvg(points, scale) : active && points.length > 1 ? buildChartSvg(points, isGpu) : ''}
-        ${active ? `<span class="vm-usage-chart-value">${valueText}</span>` : ''}
+        ${active ? `<span class="vm-usage-chart-value">${escapeHtmlText(valueText)}</span>` : ''}
       </div>
     `;
   }
@@ -3170,7 +3170,7 @@ export function initUiDesignWorkbench() {
     }
     const kvItems = itemDefs.map(
       (item) => `
-        <div class="dt-kv-item" title="${item.tooltip}">
+        <div class="dt-kv-item" title="${escapeHtmlText(item.tooltip)}">
           <span class="dt-kv-title">${item.title}</span>
           <span class="dt-kv-state${item.caution ? ' is-caution' : ''}">${item.valueHtml}</span>
         </div>
@@ -3850,17 +3850,17 @@ export function initUiDesignWorkbench() {
     if (cap.show && !(capMode in DISK_CAP_EDGE_CLASS)) {
       if (capMode === 'bar-only') {
         capacityBarHtml = `
-          <div class="storage-capacity-meter is-slim" style="margin:2px 0 0 0;" title="${cap.tooltip}">
+          <div class="storage-capacity-meter is-slim" style="margin:2px 0 0 0;" title="${escapeHtmlText(cap.tooltip)}">
             <div class="storage-capacity-fill" style="${cap.fillStyle}"></div>
           </div>
         `;
       } else {
         capacityBarHtml = `
-          <div class="storage-cap-inline" title="${cap.tooltip}">
+          <div class="storage-cap-inline" title="${escapeHtmlText(cap.tooltip)}">
             <div class="storage-capacity-meter is-slim">
               <div class="storage-capacity-fill" style="${cap.fillStyle}"></div>
             </div>
-            <span class="storage-cap-pct">${cap.pctLabel}</span>
+            <span class="storage-cap-pct">${escapeHtmlText(cap.pctLabel)}</span>
           </div>
         `;
       }
@@ -4236,7 +4236,7 @@ export function initUiDesignWorkbench() {
       if (cap.show && capMode in DISK_CAP_EDGE_CLASS) {
         headCapEdgeCls = DISK_CAP_EDGE_CLASS[capMode];
         headCapEdgeHtml = `
-          <div class="tc-head-cap-edge" title="${cap.tooltip}">
+          <div class="tc-head-cap-edge" title="${escapeHtmlText(cap.tooltip)}">
             <div class="tc-head-cap-fill" style="${cap.fillStyle}"></div>
           </div>
         `;
@@ -4273,13 +4273,13 @@ export function initUiDesignWorkbench() {
             <div class="tc-canvas-title-wrap">
               <div class="tc-canvas-title-row">
                 <span class="tc-canvas-title ${isCpu ? 'is-model-title' : ''}"${titleTooltip}>${titleHtml}</span>
-                ${pill ? `<span class="tc-kind-pill">${pill}</span>` : ''}
+                ${pill ? `<span class="tc-kind-pill">${escapeHtmlText(pill)}</span>` : ''}
               </div>
-              ${sub ? `<div class="tc-canvas-sub">${sub}</div>` : ''}
+              ${sub ? `<div class="tc-canvas-sub">${escapeHtmlText(sub)}</div>` : ''}
             </div>
           </div>
           <div class="tc-canvas-head-right">
-            <div class="tc-canvas-reading">${reading}</div>
+            <div class="tc-canvas-reading">${escapeHtmlText(reading)}</div>
             <button class="tc-cfg-icon-btn" data-jump-tab="${cfgTab}" data-jump-dev="${cfgDev}" data-jump-sec="${cfgSec}" title="配置${cfgLabel}" aria-label="配置${cfgLabel}">
               <span class="fi">&#xE713;</span>
             </button>
@@ -4372,14 +4372,14 @@ export function initUiDesignWorkbench() {
     const railHtml = rows
       .map(
         (r) => `
-        <button class="tmw-item ${accentMode ? 'accent-mode' : ''} ${isSel(r.kind, r.idx) ? 'selected' : ''}" data-tc-select="${r.kind}:${r.idx}" title="${r.tip}">
+        <button class="tmw-item ${accentMode ? 'accent-mode' : ''} ${isSel(r.kind, r.idx) ? 'selected' : ''}" data-tc-select="${r.kind}:${r.idx}" title="${escapeHtmlText(r.tip)}">
           <div class="tmw-thumb">${r.scale ? networkTraceSvg(r.pts, r.scale, strokeOf(r.color)) : renderSparkThumbSvg(r.pts, vm.running && (r.kind !== 'net' || resolveNetViewModel(vm.adapters[r.idx] || null, vm).isConnected), strokeOf(r.color), fillOf(r.fill))}</div>
           <div class="tmw-info">
             <div class="tmw-title-row">
-              <span class="tmw-title">${r.title}</span>
+              <span class="tmw-title">${escapeHtmlText(r.title)}</span>
             </div>
-            ${r.sub ? `<div class="tmw-sub tc-mid-fit">${r.sub}</div>` : ''}
-            <div class="tmw-stat">${r.stat}</div>
+            ${r.sub ? `<div class="tmw-sub tc-mid-fit">${escapeHtmlText(r.sub)}</div>` : ''}
+            <div class="tmw-stat">${escapeHtmlText(r.stat)}</div>
           </div>
         </button>
       `
@@ -4633,7 +4633,7 @@ export function initUiDesignWorkbench() {
           const sel = idx === state.selectedDiskIdx;
           return `
             <button class="vm-metric-card ${sel ? 'selected' : ''}" data-disk-idx="${idx}">
-              <span class="fi vm-metric-icon">${d.glyph}</span>
+              <span class="fi vm-metric-icon">${escapeHtmlText(d.glyph)}</span>
               <div class="vm-metric-text-stack">
                 <div class="vm-metric-title">${escapeHtmlText(d.title)}</div>
                 <div class="vm-metric-subline">
@@ -13395,6 +13395,7 @@ export function initUiDesignWorkbench() {
   window.addEventListener('exhyperv:wow-message', (event) => {
     const msg = event.detail;
     if (!msg || typeof msg !== 'object') return;
+    if ((msg.channel === 'exhyperv:console-power' || msg.channel === 'exhyperv:console-need-ticket') && msg.from !== 'host') return;
     if (msg.channel === 'exhyperv:host-candidate') {
       applyHostCandidatePayload(msg.payload);
     } else if (msg.channel === 'exhyperv:gpu-candidate') {
@@ -13536,7 +13537,7 @@ export function initUiDesignWorkbench() {
       applyHostCandidatePayload(previewPayload);
     }
   } catch {}
-  if (location.hash === '#settings/extensions') {
+  if (window.location?.hash === '#settings/extensions') {
     state.appSettingsSub = 'extensions';
     switchNavigationTarget('settings');
   }

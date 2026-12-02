@@ -26,6 +26,7 @@ import '../../shells/win11/win11-tokens.css';
 
     <script>
       import { createWowClient } from '../../wow/runtime/protocol';
+      import { normalizeServerUrl } from '../../../../src/ExHyperV.WoW/scripts/server-client.js';
       import { createConsoleController } from '../../../../src/ExHyperV.WoW/scripts/ui-design-console.js';
 
       let currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
@@ -200,7 +201,16 @@ import '../../shells/win11/win11-tokens.css';
       }
 
       function applyLaunchPayload(raw: Record<string, unknown> | undefined) {
-        if (!raw || typeof raw !== 'object') return;
+        if (!raw || typeof raw !== 'object') return true;
+        let nextServerUrl: string | undefined;
+        if (raw.serverUrl !== undefined) {
+          if (typeof raw.serverUrl !== 'string') return false;
+          try {
+            nextServerUrl = raw.serverUrl ? normalizeServerUrl(raw.serverUrl) : '';
+          } catch {
+            return false;
+          }
+        }
         const nextVm: Record<string, unknown> = { ...vmSnapshot };
         if (typeof raw.id === 'string') nextVm.id = raw.id;
         if (typeof raw.name === 'string') nextVm.name = raw.name;
@@ -220,8 +230,8 @@ import '../../shells/win11/win11-tokens.css';
             unusedInitialTicket = null;
           }
         }
-        if (typeof raw.serverUrl === 'string') {
-          serverUrl = raw.serverUrl;
+        if (nextServerUrl !== undefined) {
+          serverUrl = nextServerUrl;
           nextVm.serverUrl = serverUrl;
         }
         if (typeof raw.wsTicket === 'string') {
@@ -246,20 +256,23 @@ import '../../shells/win11/win11-tokens.css';
         }
         if (typeof raw.accentHex === 'string') accentHex = raw.accentHex;
         document.title = `${vmSnapshot.name} - 控制台`;
+        return true;
       }
 
       const client = createWowClient({
+        shellOrigin: window.location.origin,
         onInit: (info) => {
           applyTheme(info.theme);
-          applyLaunchPayload(info.launchArgs);
+          if (!applyLaunchPayload(info.launchArgs)) return;
           ctrl.openTab(vmSnapshot, advSnapshot);
         },
         onThemeChange: applyTheme,
         onEvent: (name, value) => {
           if (name === 'message' && value && typeof value === 'object') {
-            const msg = value as { channel?: string; payload?: Record<string, unknown> };
+            const msg = value as { from?: string; channel?: string; payload?: Record<string, unknown> };
+            if (msg.from !== 'host') return;
             if ((msg.channel === 'exhyperv:console-add-tab' || msg.channel === 'exhyperv:console-sync') && msg.payload) {
-              applyLaunchPayload(msg.payload);
+              if (!applyLaunchPayload(msg.payload)) return;
               ctrl.openTab(vmSnapshot, advSnapshot);
             } else if (msg.channel === 'exhyperv:console-ticket-reply' && msg.payload) {
               const reqId = typeof msg.payload.requestId === 'string' ? msg.payload.requestId : '';
@@ -268,8 +281,13 @@ import '../../shells/win11/win11-tokens.css';
                 clearTimeout(pending.timer);
                 pendingTicketRequests.delete(reqId);
                 if (msg.payload.serverMode === 'live' && typeof msg.payload.serverUrl === 'string' && msg.payload.serverUrl) {
+                  try {
+                    serverUrl = normalizeServerUrl(msg.payload.serverUrl);
+                  } catch (error) {
+                    pending.reject(error);
+                    return;
+                  }
                   serverMode = 'live';
-                  serverUrl = msg.payload.serverUrl;
                   pending.resolve({
                     mode: 'live',
                     serverUrl,

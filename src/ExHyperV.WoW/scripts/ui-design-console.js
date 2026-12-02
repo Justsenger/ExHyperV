@@ -1,8 +1,10 @@
+import { normalizeServerUrl } from './server-client.js';
 import {
   parseConsoleBinaryPacket,
   createConsoleRenderer,
   mapKeyEventToScanCode,
   resolveRemoteCursorStyle,
+  isValidCursorPng,
   resolveEnhancedDesktopScale,
   selectInitialConsoleEncoding,
   selectNegotiatedConsoleEncoding,
@@ -19,6 +21,12 @@ import {
 
 export function isSessionLiveMode(session) {
   return Boolean(session && (session.liveMode || session.vm?.serverMode === 'live'));
+}
+
+export function canReceiveGuestClipboard(session) {
+  if (session.watchOnly || session.mode === 'basic' || session.adv?.consoleClipboard === false ||
+      session.vm?.clipboardEnabled === false || session.capabilities?.clipboardAvailable !== true) return false;
+  return session.protocol !== 2 || (Array.isArray(session.rights) && session.rights.includes('Clipboard'));
 }
 
 export function hasSessionFrame(session) {
@@ -851,14 +859,14 @@ export function createConsoleController({
 
         session.liveMode = true;
         session.liveStreamActive = false;
-        session.serverUrl = conn.serverUrl;
+        session.serverUrl = normalizeServerUrl(conn.serverUrl);
         const cachedSupported =
           conn.supportedEncodings ||
           conn.serverInfo?.supportedConsoleEncodings ||
-          serverSupportedEncodingsCache.get(conn.serverUrl) ||
+          serverSupportedEncodingsCache.get(session.serverUrl) ||
           null;
         const initialEncoding = selectInitialConsoleEncoding({
-          serverUrl: conn.serverUrl,
+          serverUrl: session.serverUrl,
           preference: session.encodingPref || 'auto',
           serverSupportedEncodings: cachedSupported,
           hasWebCodecs: webCodecsH264Supported && !session.h264RuntimeFailed,
@@ -876,7 +884,7 @@ export function createConsoleController({
         session.control = null;
         session.inputSequence = 0;
         session.extension = conn.extension;
-        const wsUrl = new URL(`/ws/v${session.protocol}/console/${encodeURIComponent(session.vm.id)}`, conn.serverUrl);
+        const wsUrl = new URL(`/ws/v${session.protocol}/console/${encodeURIComponent(session.vm.id)}`, session.serverUrl);
         wsUrl.protocol = wsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
         wsUrl.searchParams.set('backend', conn.backendId || (targetMode === 'enhanced' ? 'RdpEnhanced' : 'RdpBasic'));
         wsUrl.searchParams.set('frameEncoding', initialEncoding);
@@ -1028,15 +1036,17 @@ export function createConsoleController({
                 render();
               }
             } else if (msg.type === 'cursor') {
+              if (msg.visible && !isValidCursorPng(msg.png)) return;
               session.remoteShape = msg.visible ? msg : null;
               render();
               if (session.remotePosition) return;
               refreshSessionCursorStyle(session, msg);
             } else if (msg.type === 'clipboard') {
+              if (!canReceiveGuestClipboard(session)) return;
               const text = decodeClipboardTextMessage(msg);
               if (text !== null) {
                 session.lastGuestClipboardText = text;
-                if (typeof document !== 'undefined' && document.hasFocus?.() && navigator.clipboard?.writeText) {
+                if (session === activeSession() && typeof document !== 'undefined' && document.hasFocus?.() && navigator.clipboard?.writeText) {
                   void navigator.clipboard.writeText(text).catch(() => {});
                 }
                 render();

@@ -240,7 +240,7 @@ test('device workbench escapes single quotes and guest IPv4/IPv6 strings in netw
   }
 });
 
-test('ui-design-app escapes UEFI boot entries, guest network addresses, KV items, and rejects non-parent postMessage', async () => {
+async function withWorkbench(callback) {
   const prevWin = globalThis.window;
   const prevDoc = globalThis.document;
   const prevRaf = globalThis.requestAnimationFrame;
@@ -293,6 +293,17 @@ test('ui-design-app escapes UEFI boot entries, guest network addresses, KV items
       addEventListener: () => {}
     };
 
+    await callback({ getEl, winListeners, emittedAppEvents, parentWindow, siblingIframeWindow });
+  } finally {
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCaf;
+  }
+}
+
+test('ui-design-app escapes UEFI boot entries, guest network addresses, KV items, and rejects non-parent postMessage', async () => {
+  await withWorkbench(async ({ winListeners, emittedAppEvents, parentWindow, siblingIframeWindow }) => {
     uiAppMod.initUiDesignWorkbench();
 
     // 1. Spoofed postMessage from sibling iframe (same origin, wrong event.source) MUST be ignored.
@@ -354,12 +365,7 @@ test('ui-design-app escapes UEFI boot entries, guest network addresses, KV items
       consoleAstro.includes('supportedEncodings'),
       'exhyperv-console.astro must forward supportedEncodings from ticket reply'
     );
-  } finally {
-    globalThis.window = prevWin;
-    globalThis.document = prevDoc;
-    globalThis.requestAnimationFrame = prevRaf;
-    globalThis.cancelAnimationFrame = prevCaf;
-  }
+  });
 });
 
 test('server-client unwraps background OperationResult, surfaces failures, delivers events.events, and URI-encodes IDs', async () => {
@@ -550,3 +556,94 @@ test('normalizeServerUrl, pickField, and parseConsoleBinaryPacket resist malform
 });
 
 
+
+test('VM overview rail and selected detail cards escape device metadata exactly once', async () => {
+  const data = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/ui-design-data.js'));
+  const suffix = "<img src=x onerror=\"marker\">&'";
+  const escaped = '&lt;img src=x onerror=&quot;marker&quot;&gt;&amp;&#39;';
+  await withWorkbench(async ({ getEl }) => {
+    const overview = getEl('vmOverviewAltHost');
+    const buttons = new Map();
+    overview.querySelectorAll = (selector) => {
+      if (selector !== '[data-tc-select]') return [];
+      buttons.clear();
+      for (const kind of ['disk', 'net', 'gpu']) {
+        const btn = makeFakeElement();
+        btn.setAttribute('data-tc-select', kind + ':0');
+        buttons.set(kind, btn);
+      }
+      return [...buttons.values()];
+    };
+    const disk = data.INITIAL_STORAGE_ITEMS[0];
+    const adapter = data.VM_ITEMS[0].adapters[0];
+    const gpu = data.INITIAL_GPU_ASSIGNMENTS[0];
+    const originals = [disk, adapter, gpu];
+    data.INITIAL_STORAGE_ITEMS[0] = { ...disk, path: 'path' + suffix, displayName: 'disk' + suffix, capacityText: 'capacity' + suffix };
+    data.VM_ITEMS[0].adapters[0] = { ...adapter, name: 'adapter' + suffix, switchName: 'switch' + suffix, isConnected: true };
+    data.INITIAL_GPU_ASSIGNMENTS[0] = { ...gpu, name: 'gpu' + suffix };
+    try {
+      uiAppMod.initUiDesignWorkbench();
+      const rail = overview.innerHTML.split('<div class="tc-right-card">')[0];
+      for (const name of ['disk', 'path', 'switch', 'adapter', 'gpu']) assert.ok(rail.includes(name + escaped), name);
+      for (const [kind, labels] of [['disk', ['disk', 'path', 'capacity']], ['net', ['switch']], ['gpu', ['gpu']]]) {
+        buttons.get(kind).listeners.get('click')[0]();
+        const detail = overview.innerHTML.split('<div class="tc-right-card">')[1];
+        for (const name of labels) assert.ok(detail.includes(name + escaped), kind + ' ' + name);
+        assert.doesNotMatch(overview.innerHTML, /<img src=x|onerror="marker"|&amp;lt;img/);
+      }
+    } finally {
+      [data.INITIAL_STORAGE_ITEMS[0], data.VM_ITEMS[0].adapters[0], data.INITIAL_GPU_ASSIGNMENTS[0]] = originals;
+    }
+  });
+});
+
+test('only desktop-forwarded console requests receive power and ticket replies', async () => {
+  await withWorkbench(async ({ winListeners, emittedAppEvents }) => {
+    uiAppMod.initUiDesignWorkbench();
+    const [receive] = winListeners.get('exhyperv:wow-message');
+    for (const [channel, reply] of [['console-power', 'console-power-reply'], ['console-need-ticket', 'console-ticket-reply']]) {
+      const detail = { channel: 'exhyperv:' + channel, payload: { cid: 'console', requestId: '123' } };
+      const count = emittedAppEvents.length;
+      for (const from of ['sibling', undefined]) receive({ detail: { ...detail, from } });
+      assert.equal(emittedAppEvents.length, count);
+      receive({ detail: { ...detail, from: 'host' } });
+      assert.equal(emittedAppEvents.at(-1).channel, 'exhyperv:' + reply);
+      assert.equal(emittedAppEvents.at(-1).payload.cid, 'console');
+    }
+  });
+});
+
+test('console rejects malformed and oversized cursor and clipboard messages', () => {
+  const cursor = png => consoleWireMod.resolveRemoteCursorStyle({ visible: true, width: 16, height: 16, png });
+  for (const png of ['AAAA");color:red', 'A=AA', 'AAA\n', {}, 'A'.repeat(1024 * 1024 + 4)]) {
+    assert.equal(cursor(png), 'default');
+  }
+  assert.match(cursor('AA=='), /data:image\/png;base64,AA==/);
+  const { decodeClipboardTextMessage, encodeClipboardTextMessage } = consoleWireMod;
+  assert.equal(decodeClipboardTextMessage(encodeClipboardTextMessage('中文\n📋')), '中文\n📋');
+  assert.equal(decodeClipboardTextMessage({ formats: [{ id: 13, data: 'A'.repeat(4 * Math.ceil(32 * 1024 ** 2 / 3) + 4) }] }), null);
+});
+
+test('both apps pin the shell origin and console URL inputs use the tested origin validator', async () => {
+  const [main, consoleApp, controller] = await Promise.all([
+    readFile(path.join(websiteRoot, 'src/pages/apps/exhyperv.astro'), 'utf8'),
+    readFile(path.join(websiteRoot, 'src/pages/apps/exhyperv-console.astro'), 'utf8'),
+    readFile(path.join(exhypervWowRoot, 'scripts/ui-design-console.js'), 'utf8')
+  ]);
+  for (const source of [main, consoleApp]) assert.match(source, /createWowClient\(\{\s*shellOrigin: window\.location\.origin/);
+  assert.match(consoleApp, /normalizeServerUrl\(raw\.serverUrl\)/);
+  assert.match(consoleApp, /normalizeServerUrl\(msg\.payload\.serverUrl\)/);
+  assert.match(controller, /session\.serverUrl = normalizeServerUrl\(conn\.serverUrl\)/);
+  assert.match(controller, /new URL\([^\n]+, session\.serverUrl\)/);
+});
+
+test('guest clipboard input requires the negotiated capability and session permission', async () => {
+  const { canReceiveGuestClipboard } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/ui-design-console.js'));
+  const enabled = { mode: 'enhanced', protocol: 2, capabilities: { clipboardAvailable: true }, rights: ['Clipboard'] };
+  assert.equal(canReceiveGuestClipboard(enabled), true);
+  assert.equal(canReceiveGuestClipboard({ ...enabled, protocol: 1, rights: undefined }), true);
+  for (const changes of [
+    { mode: 'basic' }, { watchOnly: true }, { capabilities: null }, { capabilities: { clipboardAvailable: false } },
+    { rights: ['Watch'] }, { adv: { consoleClipboard: false } }, { vm: { clipboardEnabled: false } }
+  ]) assert.equal(canReceiveGuestClipboard({ ...enabled, ...changes }), false);
+});

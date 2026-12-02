@@ -50,6 +50,7 @@ import '../../shells/win11/win11-tokens.css';
       }
 
       const client = createWowClient({
+        shellOrigin: window.location.origin,
         onInit: (info) => {
           applyTheme(info.theme);
           (window as unknown as Record<string, unknown>).__WOW_APP_READY__ = true;

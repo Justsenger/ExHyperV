@@ -1160,8 +1160,16 @@ async function scaleCursorDataUrl(dataUrl, width, height, metrics) {
   }
 }
 
+const MAX_CURSOR_BASE64_LENGTH = 1024 * 1024;
+
+export function isValidCursorPng(png) {
+  return typeof png === 'string' && png.length > 0 && png.length <= MAX_CURSOR_BASE64_LENGTH &&
+    png.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(png);
+}
+
 export function resolveRemoteCursorStyle(msg, options = {}) {
-  if (!msg || !msg.visible || !msg.png) return null;
+  if (!msg?.visible) return null;
+  if (!isValidCursorPng(msg.png)) return 'default';
   const width = Math.trunc(Number(msg.width) || 0);
   const height = Math.trunc(Number(msg.height) || 0);
   if (width <= 0 || height <= 0) return 'default';
@@ -1251,27 +1259,32 @@ export function encodeClipboardTextMessage(text) {
   };
 }
 
+const MAX_CLIPBOARD_BYTES = 32 * 1024 * 1024;
+
 export function decodeClipboardTextMessage(msg) {
   if (!msg || !Array.isArray(msg.formats)) return null;
   const unicodeFormat = msg.formats.find((f) => f && f.id === 13 && typeof f.data === 'string');
-  if (!unicodeFormat) return null;
+  if (!unicodeFormat || unicodeFormat.data.length > 4 * Math.ceil(MAX_CLIPBOARD_BYTES / 3)) return null;
   let bytes;
   try {
     bytes = decodeBase64Bytes(unicodeFormat.data);
   } catch {
     return null;
   }
-  if (bytes.length < 2 || bytes.length % 2 !== 0) return null;
-  const chars = [];
-  for (let i = 0; i + 1 < bytes.length; i += 2) {
+  if (bytes.length < 2 || bytes.length > MAX_CLIPBOARD_BYTES || bytes.length % 2 !== 0) return null;
+  const parts = [];
+  const chunk = [];
+  for (let i = 0; i < bytes.length; i += 2) {
     const code = bytes[i] | (bytes[i + 1] << 8);
     if (code === 0) break;
-    chars.push(code);
+    chunk.push(code);
+    if (chunk.length === 8192) {
+      parts.push(String.fromCharCode(...chunk));
+      chunk.length = 0;
+    }
   }
-  let text = '';
-  for (let offset = 0; offset < chars.length; offset += 8192) {
-    text += String.fromCharCode(...chars.slice(offset, offset + 8192));
-  }
+  parts.push(String.fromCharCode(...chunk));
+  const text = parts.join('');
   return text.replace(/\r\n/g, '\n');
 }
 
