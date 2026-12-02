@@ -19,19 +19,26 @@ internal sealed class Authentication
     private readonly TimeProvider clock;
     private readonly byte[]? root;
     private PasswordHash? password;
+    private readonly Func<PasswordHash, string, bool> verifyPassword;
     private sealed record Session(byte[] Hash, SessionInfo Info);
     private readonly Dictionary<ActiveSocket, SocketAuthorization> active = [];
     private long version = 1;
     private sealed record Ticket(SocketAuthorization Grant, DateTimeOffset ExpiresAt);
-    private sealed record Attempts(int Count, DateTimeOffset Until);
+    private sealed class Attempts
+    {
+        internal int Count, InFlight;
+        internal DateTimeOffset Until;
+    }
     private readonly Dictionary<Guid, Session> sessions = [];
     private readonly Dictionary<string, Ticket> tickets = [];
     private readonly Dictionary<string, Attempts> attempts = [];
     private readonly SemaphoreSlim loginSlots = new(4);
 
-    internal Authentication(LaunchOptions options, string? rootToken, TimeProvider clock)
+    internal Authentication(LaunchOptions options, string? rootToken, TimeProvider clock,
+        Func<PasswordHash, string, bool>? verifyPassword = null)
     {
         this.clock = clock;
+        this.verifyPassword = verifyPassword ?? ((hash, value) => hash.Verify(value));
         store = new(options.StateDirectory);
         if (!string.IsNullOrEmpty(rootToken))
         {
@@ -82,21 +89,73 @@ internal sealed class Authentication
         return remote;
     }
 
-    private void RecordFailure(string key, DateTimeOffset now)
+    internal void CheckLoginLimit(string remote)
     {
-        var prior = attempts.GetValueOrDefault(key);
-        int failures = prior != null && prior.Until > now ? prior.Count + 1 : 1;
-        if (prior == null && attempts.Count >= 1024)
+        lock (gate)
         {
-            string evictKey = attempts
-                .OrderBy(pair => pair.Value.Count >= 5 ? 1 : 0)
-                .ThenBy(pair => pair.Value.Until)
-                .First().Key;
-            attempts.Remove(evictKey);
+            if (attempts.TryGetValue(NormalizeClientKey(remote), out var entry))
+                CheckBudget(entry, clock.GetUtcNow());
         }
-        attempts[key] = new(failures, now.AddMinutes(1));
-        if (failures >= 5) throw new LoginLimitedException();
+    }
+
+    private static void CheckBudget(Attempts entry, DateTimeOffset now)
+    {
+        if (entry.Until <= now) entry.Count = 0;
+        if (entry.Count + entry.InFlight >= 5) throw new LoginLimitedException();
+    }
+
+    private PasswordHash? BeginAttempt(string key)
+    {
+        lock (gate)
+        {
+            Prune();
+            if (!attempts.TryGetValue(key, out var entry))
+            {
+                if (attempts.Count >= 1024)
+                {
+                    var oldest = attempts.Where(pair => pair.Value.InFlight == 0 && pair.Value.Count < 5)
+                        .MinBy(pair => pair.Value.Until);
+                    if (oldest.Key == null) throw new LoginLimitedException();
+                    attempts.Remove(oldest.Key);
+                }
+                attempts.Add(key, entry = new());
+            }
+            CheckBudget(entry, clock.GetUtcNow());
+            entry.InFlight++;
+            return password;
+        }
+    }
+
+    // The caller holds gate so the credential version and resulting session stay consistent.
+    private void FinishAttempt(string key, bool valid)
+    {
+        var entry = attempts[key];
+        entry.InFlight--;
+        if (valid)
+        {
+            entry.Count = 0;
+            if (entry.InFlight == 0) attempts.Remove(key);
+            return;
+        }
+        var now = clock.GetUtcNow();
+        if (entry.Until <= now) entry.Count = 0;
+        entry.Until = now.AddMinutes(1);
+        if (++entry.Count >= 5) throw new LoginLimitedException();
         throw new InvalidCredentialException();
+    }
+
+    private bool Verify(string key, string? supplied, string? token, out PasswordHash? snapshot)
+    {
+        snapshot = BeginAttempt(key);
+        try
+        {
+            return supplied != null ? snapshot != null && verifyPassword(snapshot, supplied) : ValidToken(token) && Matches(root, Digest(token!));
+        }
+        catch
+        {
+            lock (gate) attempts[key].InFlight--;
+            throw;
+        }
     }
 
     internal LoginReply Login(LoginRequest request, string remote)
@@ -107,20 +166,11 @@ internal sealed class Authentication
         if (!loginSlots.Wait(0)) throw new LoginLimitedException();
         try
         {
-            PasswordHash? snapshot;
-            lock (gate)
-            {
-                Prune();
-                if (attempts.TryGetValue(clientKey, out var previous) && previous.Count >= 5) throw new LoginLimitedException();
-                snapshot = password;
-            }
-            bool valid = request.Password is { } supplied ? snapshot?.Verify(supplied) == true
-                : ValidToken(request.Token) && Matches(root, Digest(request.Token!));
+            bool valid = Verify(clientKey, request.Password, request.Token, out var snapshot);
             lock (gate)
             {
                 var now = clock.GetUtcNow();
-                if (!valid || snapshot != password) RecordFailure(clientKey, now);
-                attempts.Remove(clientKey);
+                FinishAttempt(clientKey, valid && snapshot == password);
                 if (sessions.Count >= 256) throw new InvalidOperationException("会话已达上限，请先吊销已使用完的会话。");
                 string token = Secret();
                 var info = new SessionInfo(Guid.NewGuid(), now.AddHours(24), request.ClientName?.Trim() ?? "");
@@ -176,21 +226,8 @@ internal sealed class Authentication
         {
             if (caller.Subject != "root")
             {
-                PasswordHash? snapshot;
-                lock (gate)
-                {
-                    Prune();
-                    if (attempts.TryGetValue(clientKey, out var previous) && previous.Count >= 5) throw new LoginLimitedException();
-                    snapshot = password;
-                }
-                bool verified = request.CurrentPassword is { } current ? snapshot?.Verify(current) == true
-                    : request.Token is { } suppliedToken && ValidToken(suppliedToken) && Matches(root, Digest(suppliedToken));
-                lock (gate)
-                {
-                    var now = clock.GetUtcNow();
-                    if (!verified || snapshot != password) RecordFailure(clientKey, now);
-                    attempts.Remove(clientKey);
-                }
+                bool verified = Verify(clientKey, request.CurrentPassword, request.Token, out var snapshot);
+                lock (gate) FinishAttempt(clientKey, verified && snapshot == password);
             }
             await SetPasswordAsync(request.Password);
         }
@@ -264,6 +301,6 @@ internal sealed class Authentication
         var now = clock.GetUtcNow();
         foreach (Guid id in sessions.Where(s => s.Value.Info.ExpiresAt <= now).Select(s => s.Key).ToArray()) sessions.Remove(id);
         foreach (string key in tickets.Where(t => t.Value.ExpiresAt <= now).Select(t => t.Key).ToArray()) tickets.Remove(key);
-        foreach (string key in attempts.Where(a => a.Value.Until <= now).Select(a => a.Key).ToArray()) attempts.Remove(key);
+        foreach (string key in attempts.Where(a => a.Value.InFlight == 0 && a.Value.Until <= now).Select(a => a.Key).ToArray()) attempts.Remove(key);
     }
 }

@@ -45,14 +45,11 @@ internal static class SocketRoutes
             if (!legacy.HasFlag(ConsoleRights.Watch)) throw new UnauthorizedAccessException("虚拟机控制台策略未授权观看。");
             grant = grant with { Rights = legacy };
         }
-        var features = ConsoleDirectory.Builtin(request.Backend)
-            ? request.Backend == "RdpBasic" ? target.Basic : target.Enhanced
-            : ConsoleDirectory.Rights(access!.Snapshot.Granted & access.Snapshot.Supported);
         request = request with { Options = request.Options with
         {
-            RedirectClipboard = request.Options.RedirectClipboard && features.HasFlag(ConsoleRights.Clipboard),
-            RedirectAudioOutput = request.Options.RedirectAudioOutput && features.HasFlag(ConsoleRights.AudioOutput),
-            RedirectAudioInput = request.Options.RedirectAudioInput && features.HasFlag(ConsoleRights.AudioInput)
+            RedirectClipboard = request.Options.RedirectClipboard && grant.Rights.HasFlag(ConsoleRights.Clipboard),
+            RedirectAudioOutput = request.Options.RedirectAudioOutput && grant.Rights.HasFlag(ConsoleRights.AudioOutput),
+            RedirectAudioInput = request.Options.RedirectAudioInput && grant.Rights.HasFlag(ConsoleRights.AudioInput)
         }};
         var slots = services.GetRequiredService<ConsoleSlots>();
         if (!slots.Available.Wait(0))

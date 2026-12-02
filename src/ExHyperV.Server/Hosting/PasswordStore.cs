@@ -23,7 +23,7 @@ internal sealed record PasswordHash(int Iterations, byte[] Salt, byte[] Hash)
         && CryptographicOperations.FixedTimeEquals(Hash, Derive(password, Salt, Iterations));
 }
 
-internal sealed class PasswordStore(string directory) : StateFiles(directory)
+internal sealed class PasswordStore(string directory) : StateFiles(directory, credential: true)
 {
     private string FilePath => StatePath("auth.json");
     internal PasswordHash? Load()
@@ -53,19 +53,22 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory)
     }
 }
 
-internal class StateFiles(string directory)
+internal class StateFiles(string directory, bool credential = false)
 {
     protected string StatePath(string name) => Path.Combine(directory, name);
 
     protected void VerifyFile(string path)
     {
         VerifyDirectory();
-        if (!DefaultLocation) return;
-        VerifyTrusted(File.GetAttributes(path), () => new FileInfo(path).GetAccessControl());
+        var attributes = File.GetAttributes(path);
+        if (DefaultLocation || credential)
+            VerifyTrusted(attributes, () => new FileInfo(path).GetAccessControl(), credential);
+        else RejectReparsePoint(attributes);
     }
 
     protected void Write(string path, Action<Stream> serialize)
     {
+        VerifyAncestors();
         if (DefaultLocation) CreateDefaultDirectory();
         else Directory.CreateDirectory(directory);
         VerifyDirectory();
@@ -73,7 +76,10 @@ internal class StateFiles(string directory)
         var temporary = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var file = credential
+                ? new FileInfo(temporary).Create(FileMode.CreateNew, FileSystemRights.FullControl, FileShare.None,
+                    4096, FileOptions.None, (FileSecurity)ProtectedAcl(false))
+                : new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 serialize(file);
                 file.Flush(flushToDisk: true);
@@ -91,9 +97,12 @@ internal class StateFiles(string directory)
 
     private bool DefaultLocation => Path.TrimEndingDirectorySeparator(directory).Equals(LaunchOptions.DefaultDirectory, StringComparison.OrdinalIgnoreCase);
 
-    private void CreateDefaultDirectory()
+    private void CreateDefaultDirectory() =>
+        FileSystemAclExtensions.CreateDirectory((DirectorySecurity)ProtectedAcl(true), directory);
+
+    private static FileSystemSecurity ProtectedAcl(bool forDirectory)
     {
-        var security = new DirectorySecurity();
+        FileSystemSecurity security = forDirectory ? new DirectorySecurity() : new FileSecurity();
         security.SetAccessRuleProtection(true, false);
         using var identity = WindowsIdentity.GetCurrent();
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
@@ -102,22 +111,41 @@ internal class StateFiles(string directory)
             security.SetOwner(administrators);
         else principals.Add(identity.User!);
         foreach (var sid in principals)
-            security.AddAccessRule(new(sid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None, AccessControlType.Allow));
-        FileSystemAclExtensions.CreateDirectory(security, directory);
+        {
+            if (security is DirectorySecurity folder)
+                folder.AddAccessRule(new(sid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None, AccessControlType.Allow));
+            else ((FileSecurity)security).AddAccessRule(new(sid, FileSystemRights.FullControl, AccessControlType.Allow));
+        }
+        return security;
     }
 
     private void VerifyDirectory()
     {
         // ProgramData permits local users to create top-level directories. Reject a pre-created or writable default.
-        if (!DefaultLocation) return;
-        VerifyTrustedDirectory(directory);
+        VerifyAncestors();
+        if (DefaultLocation) VerifyTrustedDirectory(directory);
     }
 
-    internal static void VerifyTrusted(FileAttributes attributes, Func<FileSystemSecurity> readAcl)
+    private void VerifyAncestors()
+    {
+        for (var path = new DirectoryInfo(directory); path != null; path = path.Parent)
+        {
+            try { RejectReparsePoint(File.GetAttributes(path.FullName)); }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+    }
+
+    private static void RejectReparsePoint(FileAttributes attributes)
     {
         if ((attributes & FileAttributes.ReparsePoint) != 0)
-            throw new UnauthorizedAccessException("默认状态路径不能是重解析点。");
+            throw new UnauthorizedAccessException("状态路径不能是重解析点。");
+    }
+
+    internal static void VerifyTrusted(FileAttributes attributes, Func<FileSystemSecurity> readAcl, bool credential = false)
+    {
+        RejectReparsePoint(attributes);
         var acl = readAcl();
         using var identity = WindowsIdentity.GetCurrent();
         bool Trusted(SecurityIdentifier sid) => sid == identity.User || sid.IsWellKnown(WellKnownSidType.LocalSystemSid)
@@ -126,7 +154,7 @@ internal class StateFiles(string directory)
             acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>().Any(rule =>
                 rule.AccessControlType == AccessControlType.Allow && !Trusted((SecurityIdentifier)rule.IdentityReference)
                 && (rule.FileSystemRights & (FileSystemRights.Write | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
-                    | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership)) != 0))
-            throw new UnauthorizedAccessException("默认状态目录的所有者或写权限不安全，请检查目录权限。");
+                    | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership | (credential ? FileSystemRights.ReadData : 0))) != 0))
+            throw new UnauthorizedAccessException("状态路径的所有者或访问权限不安全，请检查权限。");
     }
 }

@@ -1,8 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
+using ExHyperV.ConsoleIpc;
+using ExHyperV.Server.Api;
 using ExHyperV.Server.Hosting;
+using ExHyperV.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Http;
 
 namespace ExHyperV.Server.Tests;
@@ -133,12 +140,16 @@ public sealed class SecurityTests
         var auth = new Authentication(options, null, TimeProvider.System);
 
         var safeCtx = new DefaultHttpContext();
+        safeCtx.Request.Path = "/api/v1/health";
         safeCtx.Request.Host = new("127.0.0.1:5191");
         safeCtx.Connection.RemoteIpAddress = IPAddress.Loopback;
         await HttpAccess.Invoke(safeCtx, _ => Task.CompletedTask, options, auth);
         Assert.AreEqual(200, safeCtx.Response.StatusCode);
         Assert.AreEqual("nosniff", safeCtx.Response.Headers["X-Content-Type-Options"].ToString());
         Assert.AreEqual("DENY", safeCtx.Response.Headers["X-Frame-Options"].ToString());
+
+        Assert.AreEqual("no-referrer", safeCtx.Response.Headers["Referrer-Policy"].ToString());
+        Assert.AreEqual("default-src 'none'; frame-ancestors 'none'", safeCtx.Response.Headers["Content-Security-Policy"].ToString());
 
         foreach (string fetchSite in new[] { "cross-site", "same-site" })
         {
@@ -312,6 +323,151 @@ public sealed class SecurityTests
         Assert.IsNull(new ExHyperV.ConsoleIpc.IpcReader(BuildText("line1\nline2")).SafeReason());
         string? cleaned = new ExHyperV.ConsoleIpc.IpcReader(BuildText("状态A；状态B;状态C·详情")).SafeReason();
         Assert.AreEqual("状态A，状态B,状态C/详情", cleaned);
+    }
+
+    [TestMethod]
+    public async Task LoginLimitsApplyBeforeJsonBinding()
+    {
+        await using var host = await SocketHost.Start(root: Root);
+        string json = JsonSerializer.Serialize(new { token = Root });
+        using var boundary = new StringContent(json.PadRight(4096), System.Text.Encoding.UTF8, "application/json");
+        using var accepted = await host.Http.PostAsync("auth/login", boundary);
+        Assert.AreEqual(HttpStatusCode.OK, accepted.StatusCode);
+        foreach (bool chunked in new[] { false, true })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "auth/login")
+                { Content = new StringContent(json.PadRight(4097), System.Text.Encoding.UTF8, "application/json") };
+            request.Headers.TransferEncodingChunked = chunked;
+            using var rejected = await host.Http.SendAsync(request);
+            Assert.IsTrue((int)rejected.StatusCode is 400 or 413);
+        }
+        for (int i = 1; i <= 5; i++)
+        {
+            using var failure = await host.Http.PostAsJsonAsync("auth/login", new { token = "wrong" });
+            Assert.AreEqual(i == 5 ? HttpStatusCode.TooManyRequests : HttpStatusCode.Unauthorized, failure.StatusCode);
+        }
+        using var oversized = new StringContent(new string('?', 4097), System.Text.Encoding.UTF8, "application/json");
+        using var locked = await host.Http.PostAsync("auth/login", oversized);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, locked.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task InFlightVerificationConsumesTheLastAttempt()
+    {
+        using var started = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        int checks = 0;
+        var auth = new Authentication(LaunchOptions.Parse(["--state-dir", directory]), Root, new Clock(), (_, _) =>
+        {
+            if (Interlocked.Increment(ref checks) == 5)
+            {
+                started.Set();
+                Assert.IsTrue(resume.Wait(TimeSpan.FromSeconds(10)));
+            }
+            return false;
+        });
+        auth.SetPassword("test password");
+        LoginReply Attempt() => auth.Login(new("wrong", null, null), "local");
+        for (int i = 0; i < 4; i++) Assert.Throws<InvalidCredentialException>(() => Attempt());
+        var fifth = Task.Run(() => Assert.Throws<LoginLimitedException>(() => Attempt()));
+        try
+        {
+            Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(10)));
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => Assert.Throws<LoginLimitedException>(() => Attempt()))));
+            Assert.AreEqual(5, checks);
+            Assert.IsNotNull(auth.Login(new(null, Root, null), "other"));
+        }
+        finally { resume.Set(); await fifth; }
+    }
+
+    [TestMethod]
+    public async Task CoreGetRedactsPasswordAndDictionaryKeepsSelectionToken()
+    {
+        await using var host = await SocketHost.Start();
+        var objects = host.App.Services.GetRequiredService<ApiObjects>();
+        var options = new VmExportPackageOptions { Password = "private" };
+        Guid id = objects.Add(options);
+        var member = typeof(VmExportPackageOptions).GetProperty(nameof(options.Password))!;
+        var json = await TransportTests.Json(await host.Http.PostAsJsonAsync("core/get",
+            new { apiId = ApiCatalog.Id(member), targetObjectId = id }));
+        Assert.AreEqual("[私密值]", json.GetProperty("value").GetString());
+        var codec = host.App.Services.GetRequiredService<ApiCodec>();
+        var packed = JsonSerializer.SerializeToElement(codec.Pack(new Dictionary<string, string>
+            { ["accessToken"] = "private", ["SelectionToken"] = "selection" }));
+        Assert.AreEqual("[私密值]", packed.GetProperty("accessToken").GetString());
+        Assert.AreEqual("selection", packed.GetProperty("SelectionToken").GetString());
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task WatchTicketDisablesRdpRedirection(bool readOnly)
+    {
+        var fake = new FakeConsole();
+        await using var host = await SocketHost.Start(readOnly ? ["--read-only"] : [],
+            s => s.AddSingleton<IConsoleSessionFactory>(fake), Root);
+        var vm = Guid.NewGuid();
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+        var ticket = await TransportTests.Json(await host.Http.PostAsJsonAsync("auth/ws-ticket", new
+            { vmId = vm, channel = "console", backendId = "RdpEnhanced", requestedRights = new[] { "Watch" } }));
+        using var ws = await host.Connect($"v2/console/{vm}?backend=RdpEnhanced&ticket={ticket.GetProperty("ticket").GetString()}");
+        await ws.Json("capabilities");
+        Assert.IsFalse(fake.Options!.RedirectClipboard);
+        Assert.IsFalse(fake.Options.RedirectAudioInput);
+        Assert.IsFalse(fake.Options.RedirectAudioOutput);
+    }
+
+    [TestMethod]
+    public void DeviceChangesRequireTheirSpecificRight()
+    {
+        Assert.AreEqual(ConsoleRights.DisplayMode, ConsoleDeviceEndpoints.ChangeRight(IpcMessage.DisplayApply));
+        foreach (var operation in new[] { IpcMessage.CameraStart, IpcMessage.CameraStop, IpcMessage.UsbAssign, IpcMessage.UsbReturn })
+            Assert.AreEqual(ConsoleRights.Control, ConsoleDeviceEndpoints.ChangeRight(operation));
+    }
+
+    private sealed class ViewOnlyDevices : IConsoleExtensionProvider
+    {
+        public string BackendId => ConsoleDirectory.ExtensionSlot;
+        public ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer)
+        {
+            var ready = new ConsoleExtensionStage((int)ConsoleExtensionStateCode.Ready);
+            var snapshot = new ConsoleExtensionSnapshot(1, ready, ready, ready, ready, ConsoleTransportKind.Unknown, 0,
+                ConsoleCapabilities.Video, ConsoleCapabilities.Video, new(true, false, 0), [], null, null);
+            return new(snapshot, [], null, null, default) { Ipc = IpcAccess.Offline() };
+        }
+
+        public IConsoleConnection Connect(ConsoleConnectionOptions options, ExtensionAccess access) => throw new AssertFailedException();
+    }
+
+    [TestMethod]
+    public async Task WatchOnlyDeviceEndpointsDenyMutations()
+    {
+        await using var host = await SocketHost.Start(configure: services =>
+        {
+            services.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+            services.RemoveAll<IConsoleExtensionProvider>();
+            services.AddSingleton<IConsoleExtensionProvider>(new ViewOnlyDevices());
+        }, root: Root);
+        host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+        var vm = Guid.NewGuid();
+        foreach (string route in new[] { "display/apply", "camera/start", "camera/stop", "usb/assign", "usb/return" })
+        {
+            using var response = await host.Http.PostAsJsonAsync($"vms/{vm}/console/devices/{route}", new { id = "device" });
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, route);
+        }
+    }
+
+    [TestMethod]
+    public void CredentialAclRejectsUntrustedReaders()
+    {
+        var store = new PasswordStore(directory);
+        store.Save(PasswordHash.Create("test password"));
+        var file = new FileInfo(Path.Combine(directory, "auth.json"));
+        var security = file.GetAccessControl();
+        Assert.IsTrue(security.AreAccessRulesProtected);
+        security.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.WorldSid, null), FileSystemRights.ReadData, AccessControlType.Allow));
+        file.SetAccessControl(security);
+        Assert.Throws<UnauthorizedAccessException>(() => store.Load());
     }
 
     private sealed class Clock : TimeProvider

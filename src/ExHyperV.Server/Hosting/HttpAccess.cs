@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using ExHyperV.Server.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -19,6 +20,11 @@ internal static class HttpAccess
     {
         context.Response.Headers.CacheControl = "no-store";
         var request = context.Request;
+        if (request.Path.StartsWithSegments("/api") || request.Path.StartsWithSegments("/ws"))
+        {
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+        }
         string host = request.Host.Host.Trim('[', ']');
         bool localhost = host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
         bool ipHost = IPAddress.TryParse(host, out var ip);
@@ -94,7 +100,18 @@ internal static class HttpAccess
             await Error(context, 400, "请使用 WebSocket 升级请求。");
             return;
         }
-        try { await next(context); }
+        try
+        {
+            if (context.GetEndpoint()?.Metadata.GetMetadata<Endpoints.LoginEndpoint>() != null)
+            {
+                auth.CheckLoginLimit(remote!.ToString());
+                const int limit = 4096;
+                if (request.ContentLength > limit) throw new BadHttpRequestException("登录请求内容过大。", 413);
+                var size = context.Features.GetRequiredFeature<IHttpMaxRequestBodySizeFeature>();
+                size.MaxRequestBodySize = Math.Min(size.MaxRequestBodySize ?? limit, limit);
+            }
+            await next(context);
+        }
         catch (LoginLimitedException)
         {
             headers.RetryAfter = "60";

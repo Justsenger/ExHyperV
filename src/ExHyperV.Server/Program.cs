@@ -114,6 +114,10 @@ internal static class Program
                 .Where(pair => pair.Value != null).ToDictionary(pair => "Certificates:" + pair.Key, pair => pair.Value);
             server.Configure(new ConfigurationBuilder().AddInMemoryCollection(certificates).Build(), reloadOnChange: false);
             server.AddServerHeader = false;
+            server.Limits.MaxConcurrentConnections = 256;
+            server.Limits.MaxConcurrentUpgradedConnections = 128;
+            server.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
+            server.Limits.MaxRequestHeadersTotalSize = 16 * 1024;
             server.Limits.MaxRequestBodySize = 16 * 1024 * 1024;
             void Configure(Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions listener)
             {

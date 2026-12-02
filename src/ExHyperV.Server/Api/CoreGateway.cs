@@ -92,8 +92,8 @@ internal sealed class CoreGateway(ApiCatalog catalog, ApiPolicy policy, ApiObjec
             {
                 PropertyInfo { DeclaringType: var type, Name: nameof(ConsoleFrame.Pixels) } when type == typeof(ConsoleFrame) && target is ConsoleFrame f => f.CopyPixels(),
                 PropertyInfo { DeclaringType: var type, Name: nameof(ConsoleAudioPacket.Samples) } when type == typeof(ConsoleAudioPacket) && target is ConsoleAudioPacket p => p.CopySamples(),
-                PropertyInfo { GetMethod.IsPublic: true } p => p.GetValue(target, Indices(p)),
-                FieldInfo f => f.GetValue(target),
+                PropertyInfo { GetMethod.IsPublic: true } p => ApiCodec.IsSecretMemberName(p.Name) ? ApiCodec.Redacted : p.GetValue(target, Indices(p)),
+                FieldInfo f => ApiCodec.IsSecretMemberName(f.Name) ? ApiCodec.Redacted : f.GetValue(target),
                 _ => throw new ArgumentException("请使用可读取的属性或字段标识。")
             };
             return new { value = codec.Pack(value, owned: false, parent: request.TargetObjectId) };

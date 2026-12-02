@@ -15,7 +15,8 @@ internal static class ApiExceptionDetails
         for (Type? type = error.GetType(); type != null && type.Assembly == ApiCatalog.Core; type = type.BaseType)
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
                 if (property.GetMethod?.IsPublic == true && property.GetIndexParameters().Length == 0)
-                    result[System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(property.Name)] = property.GetValue(error);
+                    result[System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(property.Name)] =
+                        ApiCodec.IsSecretMemberName(property.Name) ? ApiCodec.Redacted : property.GetValue(error);
         return result;
     }
 }

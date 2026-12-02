@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections;
 using System.Reflection;
 using System.Text.Json;
@@ -198,6 +199,11 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
     private Type ResolveType(JsonElement name) => name.ValueKind == JsonValueKind.String
         ? catalog.ResolveType(name.GetString()!) : throw new ArgumentException("类型名称需要 JSON 字符串。");
 
+    internal const string Redacted = "[私密值]";
+    private static readonly SearchValues<string> SecretNames = SearchValues.Create(
+        ["Password", "Passphrase", "Secret", "PrivateKey", "ApiKey", "AccessToken", "AuthToken"], StringComparison.OrdinalIgnoreCase);
+    internal static bool IsSecretMemberName(string name) => name.AsSpan().ContainsAny(SecretNames);
+
     public object? Pack(object? value, bool owned = true, int depth = 8, bool retain = false, Guid? parent = null) =>
         Pack(value, owned, depth, retain, parent, false, new(ReferenceEqualityComparer.Instance));
 
@@ -244,7 +250,11 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
         if (value is IDictionary dictionary && depth > 0)
         {
             var result = new Dictionary<string, object?>();
-            foreach (DictionaryEntry item in dictionary) result[item.Key.ToString()!] = Pack(item.Value, owned, depth - 1, retain, parent, snapshot, parents);
+            foreach (DictionaryEntry item in dictionary)
+            {
+                string key = item.Key.ToString()!;
+                result[key] = IsSecretMemberName(key) ? Redacted : Pack(item.Value, owned, depth - 1, retain, parent, snapshot, parents);
+            }
             return result;
         }
         if (value is IEnumerable sequence && depth > 0)
@@ -264,13 +274,13 @@ internal sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy
             foreach (var property in properties.DistinctBy(item => item.Name))
             {
                 if (property.GetMethod?.IsPublic != true || property.GetIndexParameters().Length > 0 || property.PropertyType.IsByRefLike) continue;
-                if (property.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || property.Name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)) { data[property.Name] = "[私密值]"; continue; }
+                if (IsSecretMemberName(property.Name)) { data[property.Name] = Redacted; continue; }
                 try { data[property.Name] = Pack(property.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents); }
                 catch (Exception error) { data[property.Name] = new { readError = DisplayText.Clean(error.GetBaseException().Message) }; }
             }
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
-                data[field.Name] = field.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || field.Name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)
-                    ? "[私密值]" : Pack(field.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents);
+                data[field.Name] = IsSecretMemberName(field.Name)
+                    ? Redacted : Pack(field.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents);
             return data;
         }
         finally { parents.Remove(value); }

@@ -8,6 +8,9 @@ namespace ExHyperV.Server.Hosting;
 internal static class ConsoleDeviceEndpoints
 {
     internal sealed record Selection(string Id);
+    internal static ConsoleRights ChangeRight(IpcMessage operation) =>
+        operation is IpcMessage.DisplayApply or IpcMessage.DisplayModes ? ConsoleRights.DisplayMode : ConsoleRights.Control;
+
     internal static void Map(RouteGroupBuilder api, LaunchOptions options)
     {
         const string path = "/vms/{vmId:guid}/console/devices/";
@@ -21,11 +24,14 @@ internal static class ConsoleDeviceEndpoints
                 throw new UnauthorizedAccessException("当前连接无权操作虚拟机设备。");
             var vm = await directory.InspectVm(vmId, context.RequestAborted);
             var rights = directory.Allowed(ConsoleDirectory.ExtensionSlot, vmId, grant, options, vm, true, out var access);
+            rights &= grant.Rights;
             if (!rights.HasFlag(ConsoleRights.Watch) || access?.Ipc == null || access.Revoked.IsCancellationRequested)
                 throw new UnauthorizedAccessException("当前虚拟机的扩展不可用。");
-            if (operation == IpcMessage.DisplayApply && !rights.HasFlag(ConsoleRights.Control)) throw new UnauthorizedAccessException();
+            var required = ChangeRight(operation);
+            bool canChange = !options.ReadOnly && rights.HasFlag(required);
+            if (!query && !canChange) throw new UnauthorizedAccessException();
             var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, operation, id, context.RequestAborted);
-            return result with { CanChange = result.CanChange && !options.ReadOnly && (operation != IpcMessage.DisplayModes || rights.HasFlag(ConsoleRights.Control)) };
+            return result with { CanChange = result.CanChange && canChange };
         }
         foreach (var (route, op) in new[] { ("camera", IpcMessage.CameraSources), ("usb", IpcMessage.UsbDevices), ("display", IpcMessage.DisplayModes) })
             api.MapGet(path + route, (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>

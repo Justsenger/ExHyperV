@@ -10,13 +10,14 @@ internal sealed record PasswordRequest(string Password, string? CurrentPassword 
 
 internal static class Endpoints
 {
+    internal sealed class LoginEndpoint;
     internal static void Map(WebApplication app, LaunchOptions options, Authentication auth)
     {
         var api = app.MapGroup("/api/v1");
         ConsoleDeviceEndpoints.Map(api, options);
         api.MapGet("/health", () => new { status = "ok", version = Program.Version, authRequired = auth.Required }).AllowAnonymous();
         api.MapPost("/auth/login", (LoginRequest body, HttpContext context) =>
-            auth.Login(body, context.Connection.RemoteIpAddress!.MapToIPv6().ToString())).AllowAnonymous();
+            auth.Login(body, context.Connection.RemoteIpAddress!.ToString())).WithMetadata(new LoginEndpoint()).AllowAnonymous();
         api.MapGet("/auth/sessions", () => new { sessions = auth.List() });
         api.MapDelete("/auth/sessions/{sessionId:guid}", async (Guid sessionId) => await auth.RevokeAsync(sessionId) ? Results.NoContent() : Results.NotFound());
         api.MapPost("/auth/logout", async (HttpContext context) =>

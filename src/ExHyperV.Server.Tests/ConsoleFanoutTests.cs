@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text.Json;
+using ExHyperV.ConsoleIpc;
 using ExHyperV.Server.Hosting;
 using ExHyperV.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,10 +63,19 @@ public sealed partial class ConsoleFanoutTests
     private async Task<WireClient> Connect(SocketHost host, LoginReply login, string backend, string encoding, params string[] rights)
         => await host.Connect($"v2/console/{vm}?backend={backend}&frameEncoding={encoding}&ticket={await Ticket(host, login, backend, rights)}");
 
+    private sealed class MissingExtension : ConsoleIpcDiscovery
+    {
+        internal override ConsoleIpcEndpoint? Find() => null;
+    }
+
     [TestMethod]
     public async Task ScopedTicketsBindTargetChannelBackendAndAreSingleUse()
     {
-        await using var host = await SocketHost.Start(configure: s => s.AddSingleton<IConsoleSessionFactory>(new FakeConsole()), root: Root);
+        await using var host = await SocketHost.Start(configure: s =>
+        {
+            s.AddSingleton<IConsoleSessionFactory>(new FakeConsole());
+            s.AddSingleton<ConsoleIpcDiscovery>(new MissingExtension());
+        }, root: Root);
         var login = await Login(host);
         var auth = host.App.Services.GetRequiredService<Authentication>();
         var grant = auth.ConsumeTicket(await Ticket(host, login, "RdpBasic", "Watch"));
