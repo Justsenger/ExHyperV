@@ -11,8 +11,10 @@ using ModelContextProtocol.Server;
 namespace ExHyperV.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryService query)
+public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryService query, VmScopeGuard? scopeGuard = null)
 {
+    private readonly VmScopeGuard scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
+
     private static CallToolResult Snapshot(GpuDeploymentSnapshot status) => ToolReply.Result(status,
         status.State is GpuDeploymentState.Failed or GpuDeploymentState.CleanupRequired);
 
@@ -29,7 +31,11 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
     [McpServerTool(Name = "vm_gpu_assignments", Title = "Get VM GPU Assignments", ReadOnly = true, OpenWorld = false)]
     [Description("Read current GPU-P partition assignments on the target VM.")]
     public Task<CallToolResult> Assignments(Guid vmId) => ToolReply.Run(async () =>
-        ToolReply.From(await gpu.GetVmGpuAssignmentsAsync(ToolReply.VmId(vmId))));
+    {
+        Guid valid = ToolReply.VmId(vmId);
+        await scopeGuard.DemandVmIdAsync(valid);
+        return ToolReply.From(await gpu.GetVmGpuAssignmentsAsync(valid));
+    });
 
     [McpServerTool(Name = "gpu_deployment_create", Title = "Create GPU Deployment Session", Destructive = false, OpenWorld = false)]
     [Description("Create an in-process GPU-PV deployment session for a VM and one or more host GPUs from host_gpus. Call gpu_deployment_start to begin.")]
@@ -40,6 +46,7 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         ToolReply.VmId(vmId);
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var devices = await HostGpuService.GetHostGpusAsync();
         if (!devices.HasData) return ToolReply.From(devices);

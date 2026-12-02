@@ -363,8 +363,9 @@ public sealed class SerialConsoleSessions
             string? err = VmSerialPortService.GetPipePathError(explicitPipePath);
             if (err is not null) throw new ArgumentException(err);
             string normalizedExplicit = VmSerialPortService.NormalizePipePath(explicitPipePath);
+            ValidateLocalPipePath(normalizedExplicit);
             if (!string.Equals(normalizedExplicit, configuredPipe, StringComparison.OrdinalIgnoreCase))
-                throw new UnauthorizedAccessException(L.Format("Ser_InvalidPipePath", explicitPipePath));
+                throw new UnauthorizedAccessException(L.Get("Ser_PipeNotBoundToVm"));
             pipePath = normalizedExplicit;
         }
         else
@@ -414,6 +415,22 @@ public sealed class SerialConsoleSessions
         return true;
     }
 
+    internal static string ValidateLocalPipePath(string fullPipePath)
+    {
+        string normalized = VmSerialPortService.NormalizePipePath(fullPipePath);
+        if (!normalized.StartsWith(@"\\.\pipe\", StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException(L.Get("Ser_LocalPipeOnly"));
+        string pipeName = normalized[9..];
+        if (string.IsNullOrWhiteSpace(pipeName)
+            || pipeName.Length > 240
+            || pipeName.Contains("..", StringComparison.Ordinal)
+            || pipeName.Contains('\\')
+            || pipeName.Contains('/')
+            || pipeName.Contains('\0'))
+            throw new ArgumentException(L.Format("Ser_InvalidPipePath", fullPipePath));
+        return pipeName;
+    }
+
     internal static async Task<Stream> OpenNamedPipeAsync(string fullPipePath, int timeoutMs, CancellationToken ct)
     {
         // Only local named pipes (\\.\pipe\name) are allowed, preventing outbound SMB/NTLM relay.
@@ -424,7 +441,13 @@ public sealed class SerialConsoleSessions
             throw new ArgumentException(L.Format("Ser_InvalidPipePath", fullPipePath));
         string server = normalized[2..marker];
         string pipeName = normalized[(marker + 6)..];
-        if (server != "." || string.IsNullOrWhiteSpace(pipeName) || pipeName.Contains("..", StringComparison.Ordinal))
+        if (server != "."
+            || string.IsNullOrWhiteSpace(pipeName)
+            || pipeName.Length > 240
+            || pipeName.Contains("..", StringComparison.Ordinal)
+            || pipeName.Contains('\\')
+            || pipeName.Contains('/')
+            || pipeName.Contains('\0'))
             throw new ArgumentException(L.Format("Ser_InvalidPipePath", fullPipePath));
 
         var client = new NamedPipeClientStream(

@@ -21,7 +21,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
 --lang auto|zh-CN|zh-TW|en selects interface and tool schema language (or set EXHYPERV_MCP_LANG).
 --api-catalog exports the full Core API catalog.
 --read-only restricts to read-only operations, --toolsets host,vm,devices,console,utilities selects tool groups, --profile full|computer-use|lite|vm-ops selects a preset.
---allowed-iso-paths &lt;dir1,dir2&gt; restricts host directories readable by temporary ISO delivery (or set EXHYPERV_MCP_ISO_ROOTS).</value>
+--text-only-vision omits screenshot images and emits structured marks/changedText (or set EXHYPERV_MCP_TEXT_ONLY=1).
+--allowed-iso-paths &lt;dir1,dir2&gt; restricts host directories readable by temporary ISO delivery (or set EXHYPERV_MCP_ISO_ROOTS).
+--vm-allowlist &lt;idOrPattern,...&gt; restricts accessible VMs by GUID or wildcard name (or set EXHYPERV_MCP_VM_ALLOWLIST).</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
     <value>The public Core contract has changed. Review added, removed, parameter, category, and read-only declarations, then update Api/Contracts.sha256.</value>
@@ -57,7 +59,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Listen host must be an IP address or localhost. Use 0.0.0.0 for all IPv4 interfaces or [::] for IPv6.</value>
   </data>
   <data name="Err_InvalidTokenFormat" xml:space="preserve">
-    <value>EXHYPERV_MCP_TOKEN must be 32 to 512 characters using ASCII letters, digits, or -._~+/=.</value>
+    <value>EXHYPERV_MCP_TOKEN must be 32 to 512 characters with at least 8 distinct characters using ASCII letters, digits, or -._~+/=.</value>
   </data>
   <data name="Err_LanRequiresToken" xml:space="preserve">
     <value>Non-loopback HTTP listening requires an access token. Set EXHYPERV_MCP_TOKEN before starting the HTTP server.</value>
@@ -155,10 +157,10 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Please provide a valid virtual machine GUID.</value>
   </data>
   <data name="Schema_ArgumentsDesc" xml:space="preserve">
-    <value>Map of parameter names to values, see core_api_describe.inputSchema for exact types.</value>
+    <value>Parameter map, see core_api_describe.inputSchema.</value>
   </data>
   <data name="Schema_RequestKeyDesc" xml:space="preserve">
-    <value>Optional idempotency key. Reuse the same key and arguments on network retry, use a new key for distinct operations.</value>
+    <value>Idempotency key for safe retries.</value>
   </data>
   <data name="Schema_DataDesc" xml:space="preserve">
     <value>Tool payload containing Core status, partial progress, and cleanup details.</value>
@@ -428,7 +430,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>offset must be &gt;= 0 and limit must be between 1 and 200.</value>
   </data>
   <data name="Vm_InvalidQueryField" xml:space="preserve">
-    <value>Unknown query field: {0}. Query vm_query_fields first.</value>
+    <value>Unknown query field '{0}'. Omit fields for default Name/State/Generation or call vm_query_fields first.</value>
   </data>
   <data name="Vm_SelectMemoryField" xml:space="preserve">
     <value>Specify at least one memory field to update.</value>
@@ -1022,7 +1024,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>At most 40 steps can be executed per batch.</value>
   </data>
   <data name="Inp_InvalidBatchOp" xml:space="preserve">
-    <value>Invalid op at step {0}: {1}. Supported ops: move, click, double_click, down, up, drag, wheel, key, type, clipboard_set, wait, wait_idle, wait_change, wait_text, or click_text.</value>
+    <value>Invalid op at step {0}: {1}. Supported ops: move, click, double_click, down, up, drag, wheel, key, type, clipboard_set, wait, wait_idle, wait_change, wait_text, click_text, or screenshot.</value>
   </data>
   <data name="Ser_Disconnected" xml:space="preserve">
     <value>Serial console session is disconnected.</value>
@@ -1073,22 +1075,22 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Target virtual machine GUID.</value>
   </data>
   <data name="Param_sessionId" xml:space="preserve">
-    <value>Session ID returned by console_connect or gpu_deployment_create.</value>
+    <value>Session ID from console_connect or gpu_deployment_create.</value>
   </data>
   <data name="Param_serialSessionId" xml:space="preserve">
-    <value>Serial session ID returned by console_serial_connect.</value>
+    <value>Serial session ID from console_serial_connect.</value>
   </data>
   <data name="Param_apiId" xml:space="preserve">
-    <value>Core API member identifier returned by core_api_list.</value>
+    <value>API ID from core_api_list.</value>
   </data>
   <data name="Param_operationId" xml:space="preserve">
-    <value>Operation ID returned by core_api_call or core_api_query.</value>
+    <value>Operation ID from core_api_call/query.</value>
   </data>
   <data name="Param_requestId" xml:space="preserve">
-    <value>Pending callback or decision request ID.</value>
+    <value>Pending callback/decision request ID.</value>
   </data>
   <data name="Param_handle" xml:space="preserve">
-    <value>Retained Core object or binary buffer handle.</value>
+    <value>Core object or binary handle.</value>
   </data>
   <data name="Param_subscriptionId" xml:space="preserve">
     <value>Event subscription ID returned by core_event_subscribe.</value>
@@ -1097,13 +1099,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Target instance object handle for non-static members.</value>
   </data>
   <data name="Param_typeArguments" xml:space="preserve">
-    <value>Generic type argument names when declaring type is open generic.</value>
+    <value>Generic declaring type arguments.</value>
   </data>
   <data name="Param_methodArguments" xml:space="preserve">
-    <value>Generic method argument names when calling a generic method.</value>
+    <value>Generic method type names.</value>
   </data>
   <data name="Param_background" xml:space="preserve">
-    <value>Run asynchronously in background and return operationId.</value>
+    <value>Run in background and return operationId.</value>
   </data>
   <data name="Param_offset" xml:space="preserve">
     <value>Zero-based pagination offset.</value>
@@ -1115,172 +1117,172 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Optional keyword filter.</value>
   </data>
   <data name="Param_imageFormat" xml:space="preserve">
-    <value>Attached screenshot format: jpeg (default) or png.</value>
+    <value>Format: jpeg (default) or png.</value>
   </data>
   <data name="Param_imageQuality" xml:space="preserve">
-    <value>JPEG quality (10 to 100), default 85.</value>
+    <value>JPEG quality (10..100), default 85.</value>
   </data>
   <data name="Param_maxImageWidth" xml:space="preserve">
-    <value>Maximum output screenshot width in pixels, 0 keeps native resolution, default 1280.</value>
+    <value>Max width (0=native), default 1280.</value>
   </data>
   <data name="Param_showGrid" xml:space="preserve">
-    <value>Overlay a subtle 0 to 1000 coordinate ruler grid on the screenshot, default false.</value>
+    <value>Overlay 0..1000 grid, default false.</value>
   </data>
   <data name="Param_showMarks" xml:space="preserve">
-    <value>Overlay Set-of-Mark numbered OCR/icon boxes and return the marks table, default false.</value>
+    <value>Overlay mark boxes, default false.</value>
   </data>
   <data name="Param_ocrLanguage" xml:space="preserve">
-    <value>Optional BCP-47 OCR language tag (for example zh-Hans, zh-Hant, en-US, ja).</value>
+    <value>BCP-47 OCR tag (e.g. zh-Hans, en-US).</value>
   </data>
   <data name="Param_includeIcons" xml:space="preserve">
-    <value>Detect unlabeled icons, buttons, and toggles alongside OCR text when showMarks is true, default true.</value>
+    <value>Include icons with showMarks, default true.</value>
   </data>
   <data name="Param_showLastAction" xml:space="preserve">
-    <value>Overlay a red crosshair at the most recent mouse click position, default false.</value>
+    <value>Mark last click crosshair, default false.</value>
   </data>
   <data name="Param_cropX" xml:space="preserve">
-    <value>Optional crop origin X in guest pixels. All four crop parameters must be provided together or omitted.</value>
+    <value>Crop X (guest px, needs all 4 crop params).</value>
   </data>
   <data name="Param_cropY" xml:space="preserve">
-    <value>Optional crop origin Y in guest pixels.</value>
+    <value>Crop Y (guest px).</value>
   </data>
   <data name="Param_cropWidth" xml:space="preserve">
-    <value>Optional crop width in guest pixels.</value>
+    <value>Crop width (guest px).</value>
   </data>
   <data name="Param_cropHeight" xml:space="preserve">
-    <value>Optional crop height in guest pixels.</value>
+    <value>Crop height (guest px).</value>
   </data>
   <data name="Param_cropToChanged" xml:space="preserve">
-    <value>Automatically crop 1:1 around the changed screen region with padding when local damage occurred, default false.</value>
+    <value>Crop changed region, default false.</value>
   </data>
   <data name="Param_cropPadding" xml:space="preserve">
-    <value>Padding in pixels around cropToChanged region (0 to 200), default 24.</value>
+    <value>Crop pad px (0..200), default 24.</value>
   </data>
   <data name="Param_captureAfterMs" xml:space="preserve">
-    <value>Optional fixed delay in ms (0 to 10000) before capturing a result screenshot, omit to skip.</value>
+    <value>Delay ms before capture.</value>
   </data>
   <data name="Param_waitForIdleMs" xml:space="preserve">
-    <value>Optional max wait in ms for screen change followed by visual quiet before capturing screenshot, overrides captureAfterMs.</value>
+    <value>Wait ms for idle, overrides captureAfterMs.</value>
   </data>
   <data name="Param_settleMs" xml:space="preserve">
-    <value>Continuous quiet window in ms (40 to 2000) used to detect visual idle, default 180.</value>
+    <value>Quiet ms (40..2000), default 180.</value>
   </data>
   <data name="Param_minWaitMs" xml:space="preserve">
-    <value>Minimum wait in ms (0 to 10000) before idle detection can complete, default 0.</value>
+    <value>Min wait ms (0..10000), default 0.</value>
   </data>
   <data name="Param_minChangedArea" xml:space="preserve">
-    <value>Minimum changed pixel area threshold to ignore tiny cursor blinks, default 0.</value>
+    <value>Min changed px, default 0.</value>
   </data>
   <data name="Param_sinceSequence" xml:space="preserve">
-    <value>Optional baseline frame sequence, defaults to the latest frame before this call.</value>
+    <value>Baseline frame seq.</value>
   </data>
   <data name="Param_includeScreenshot" xml:space="preserve">
-    <value>Include a screenshot in the tool response, default true.</value>
+    <value>Include screenshot, default true.</value>
   </data>
   <data name="Param_wakeOnBlank" xml:space="preserve">
-    <value>Send a tiny 1-pixel mouse nudge if the initial frame is blank/asleep, default true.</value>
+    <value>Nudge if blank, default true.</value>
   </data>
   <data name="Param_modifiers" xml:space="preserve">
-    <value>Optional modifier keys held during the mouse action, for example ["Ctrl"] or ["Shift"].</value>
+    <value>Held modifiers, e.g. ["Ctrl"].</value>
   </data>
   <data name="Param_holdMs" xml:space="preserve">
-    <value>Mouse button press duration in ms (0 to 2000), default 30.</value>
+    <value>Hold ms (0..2000), default 30.</value>
   </data>
   <data name="Param_stripAnsi" xml:space="preserve">
-    <value>Strip ANSI terminal escape sequences from output, default true.</value>
+    <value>Strip ANSI escape sequences, default true.</value>
   </data>
   <data name="BatchStep_op" xml:space="preserve">
-    <value>Step action: move, click, double_click, down, up, drag, wheel, key, type, clipboard_set, wait, wait_idle, wait_change, wait_text, or click_text.</value>
+    <value>Batch action name (incl. screenshot).</value>
   </data>
   <data name="BatchStep_x" xml:space="preserve">
-    <value>Mouse X coordinate (guest pixels, image pixels, or 0 to 1000 normalized), omit when using markId.</value>
+    <value>X coord, omit with markId.</value>
   </data>
   <data name="BatchStep_y" xml:space="preserve">
-    <value>Mouse Y coordinate, omit when using markId.</value>
+    <value>Y coord, omit with markId.</value>
   </data>
   <data name="BatchStep_markId" xml:space="preserve">
-    <value>Optional Set-of-Mark ID from a showMarks=true screenshot, clicks the center of that mark box.</value>
+    <value>Mark ID from showMarks=true screenshot.</value>
   </data>
   <data name="BatchStep_allowStaleMark" xml:space="preserve">
-    <value>Allow clicking a markId whose screen region changed since capture, default false.</value>
+    <value>Allow stale markId, default false.</value>
   </data>
   <data name="BatchStep_coordinateSpace" xml:space="preserve">
-    <value>Coordinate space: guest, normalized, or image, defaults to defaultCoordinateSpace.</value>
+    <value>Space: guest, normalized, image.</value>
   </data>
   <data name="BatchStep_button" xml:space="preserve">
-    <value>Mouse button: Left, Right, or Middle.</value>
+    <value>Mouse button.</value>
   </data>
   <data name="BatchStep_modifiers" xml:space="preserve">
-    <value>Optional modifier keys held during mouse action, for example ["Ctrl"] or ["Shift"].</value>
+    <value>Held modifiers, e.g. ["Ctrl"].</value>
   </data>
   <data name="BatchStep_holdMs" xml:space="preserve">
-    <value>Button hold duration in ms (0 to 2000) for click, double_click, or click_text, default 30.</value>
+    <value>Hold ms (0..2000).</value>
   </data>
   <data name="BatchStep_toX" xml:space="preserve">
-    <value>Destination X coordinate for drag.</value>
+    <value>Drag target X.</value>
   </data>
   <data name="BatchStep_toY" xml:space="preserve">
-    <value>Destination Y coordinate for drag.</value>
+    <value>Drag target Y.</value>
   </data>
   <data name="BatchStep_steps" xml:space="preserve">
-    <value>Interpolation steps for drag (1 to 60).</value>
+    <value>Drag steps (1..60).</value>
   </data>
   <data name="BatchStep_wheelDelta" xml:space="preserve">
-    <value>Vertical scroll delta for wheel, positive scrolls up and negative scrolls down.</value>
+    <value>Wheel delta (+ up, - down).</value>
   </data>
   <data name="BatchStep_keys" xml:space="preserve">
-    <value>Array of key names or chords for key action.</value>
+    <value>Keys/chords array for key op.</value>
   </data>
   <data name="BatchStep_releaseAll" xml:space="preserve">
-    <value>Release all held inputs before key action.</value>
+    <value>Release held inputs before key op.</value>
   </data>
   <data name="BatchStep_intervalMs" xml:space="preserve">
-    <value>Delay in ms between consecutive key chords.</value>
+    <value>Delay ms between keys.</value>
   </data>
   <data name="BatchStep_text" xml:space="preserve">
-    <value>Text payload for type, clipboard_set, wait_text, or click_text.</value>
+    <value>Text payload.</value>
   </data>
   <data name="BatchStep_submitEnter" xml:space="preserve">
     <value>Press Enter after typing text.</value>
   </data>
   <data name="BatchStep_method" xml:space="preserve">
-    <value>Typing method: auto, scancode, unicode, or clipboard.</value>
+    <value>Method: auto, scancode, unicode, clipboard.</value>
   </data>
   <data name="BatchStep_pasteShortcut" xml:space="preserve">
-    <value>Custom paste shortcut when typing via clipboard (default Ctrl+V, use Ctrl+Shift+V for Linux terminals).</value>
+    <value>Paste chord, default Ctrl+V.</value>
   </data>
   <data name="BatchStep_ms" xml:space="preserve">
-    <value>Duration or timeout in ms for wait, wait_idle, wait_change, wait_text, or click_text.</value>
+    <value>Duration or timeout ms.</value>
   </data>
   <data name="BatchStep_settleMs" xml:space="preserve">
-    <value>Quiet window in ms (40 to 2000) for wait_idle.</value>
+    <value>Quiet ms (40..2000).</value>
   </data>
   <data name="BatchStep_minWaitMs" xml:space="preserve">
-    <value>Minimum wait in ms (0 to 10000) for wait_idle before checking quiet.</value>
+    <value>Min wait ms (0..10000).</value>
   </data>
   <data name="BatchStep_minChangedArea" xml:space="preserve">
-    <value>Minimum changed pixel area threshold for wait_idle or wait_change.</value>
+    <value>Min changed px.</value>
   </data>
   <data name="BatchStep_disappear" xml:space="preserve">
-    <value>Wait for text to disappear instead of appear in wait_text, default false.</value>
+    <value>Wait for disappear, default false.</value>
   </data>
   <data name="BatchStep_exact" xml:space="preserve">
-    <value>Require exact segment or full-line match in click_text, default false (substring match).</value>
+    <value>Exact match, default false.</value>
   </data>
   <data name="BatchStep_ignoreSpaces" xml:space="preserve">
-    <value>Ignore whitespace differences in wait_text or click_text, default true.</value>
+    <value>Ignore spaces, default true.</value>
   </data>
   <data name="BatchStep_occurrence" xml:space="preserve">
-    <value>Zero-based match index when multiple matches exist in click_text (negative counts from end), default 0.</value>
+    <value>Match index (0-based), default 0.</value>
   </data>
   <data name="BatchStep_doubleClick" xml:space="preserve">
-    <value>Double-click the matched text in click_text, default false.</value>
+    <value>Double-click in click_text, default false.</value>
   </data>
   <data name="BatchStep_language" xml:space="preserve">
-    <value>Optional OCR language tag for wait_text or click_text.</value>
+    <value>OCR language tag for wait_text/click_text.</value>
   </data>
   <data name="BatchStep_pollIntervalMs" xml:space="preserve">
-    <value>OCR polling interval in ms (100 to 5000) for wait_text or click_text, default 350.</value>
+    <value>OCR poll ms (100..5000).</value>
   </data>
   <data name="Tool_server_info_Title" xml:space="preserve">
     <value>Inspect MCP Runtime Info</value>
@@ -1292,13 +1294,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>List Request Receipts</value>
   </data>
   <data name="Tool_server_requests_Desc" xml:space="preserve">
-    <value>List durable mutation request receipts for the current Windows user. Cross-process receipts are for state reconciliation only, handles belong to the originating process.</value>
+    <value>List durable request receipts for current user (cross-process receipts are state-only).</value>
   </data>
   <data name="Tool_server_request_release_Title" xml:space="preserve">
     <value>Release Finished Request Receipt</value>
   </data>
   <data name="Tool_server_request_release_Desc" xml:space="preserve">
-    <value>Delete a completed request receipt so its requestKey can be reused. Running, accepted, or unverified receipts require verified=true after checking actual resource state.</value>
+    <value>Delete completed request receipt so requestKey can be reused (requires verified=true if unverified).</value>
   </data>
   <data name="Tool_server_request_release_Param_id" xml:space="preserve">
     <value>Receipt ID returned by server_requests.</value>
@@ -1310,7 +1312,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Release Finished Protocol Task</value>
   </data>
   <data name="Tool_server_task_release_Desc" xml:space="preserve">
-    <value>Remove a finished MCP Tasks record after reading its result. Underlying Core operations and handles remain managed via core_operation_status and core_object_release.</value>
+    <value>Remove finished MCP Task record after reading result.</value>
   </data>
   <data name="Tool_server_task_release_Param_taskId" xml:space="preserve">
     <value>MCP protocol task ID.</value>
@@ -1319,7 +1321,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Check Hyper-V Status</value>
   </data>
   <data name="Tool_host_hyperv_status_Desc" xml:space="preserve">
-    <value>Check hypervisor, VMMS service, and WMI readiness in order, returning staged Core diagnostics, first issue, and raw errors.</value>
+    <value>Check hypervisor, VMMS, and WMI readiness and diagnostics.</value>
   </data>
   <data name="Tool_host_system_info_Title" xml:space="preserve">
     <value>Get Host System Info</value>
@@ -1343,25 +1345,25 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>List Host GPUs</value>
   </data>
   <data name="Tool_host_gpus_Desc" xml:space="preserve">
-    <value>Read host GPU InstanceId, driver version, and IsPartitionable capability used by GPU-PV deployment.</value>
+    <value>List host GPUs (InstanceId, driver version, IsPartitionable).</value>
   </data>
   <data name="Tool_host_switches_Title" xml:space="preserve">
     <value>List Virtual Switches</value>
   </data>
   <data name="Tool_host_switches_Desc" xml:space="preserve">
-    <value>Read available Hyper-V virtual switches mapped from GUID to display name. Use switch GUIDs when creating or connecting adapters.</value>
+    <value>List Hyper-V virtual switches (GUID and display name).</value>
   </data>
   <data name="Tool_vm_creation_options_Title" xml:space="preserve">
     <value>Get VM Creation Options</value>
   </data>
   <data name="Tool_vm_creation_options_Desc" xml:space="preserve">
-    <value>Read host default VM/VHD paths, supported configuration versions, isolation modes, and virtual switches before calling vm_create.</value>
+    <value>Read default paths, config versions, isolation modes, and switches before vm_create.</value>
   </data>
   <data name="Tool_vm_query_fields_Title" xml:space="preserve">
     <value>Search VM Query Fields</value>
   </data>
   <data name="Tool_vm_query_fields_Desc" xml:space="preserve">
-    <value>Search the Core VM query field catalog, returning field IDs, names, collections, and value types to pass to vm_query.</value>
+    <value>Search VM query fields to pass to vm_query.</value>
   </data>
   <data name="Tool_vm_query_fields_Param_search" xml:space="preserve">
     <value>Filter by field ID, name, or category, omit to list all.</value>
@@ -1373,25 +1375,25 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Query Virtual Machines</value>
   </data>
   <data name="Tool_vm_query_Desc" xml:space="preserve">
-    <value>Query VMs by GUID and selected field IDs. Omitting fields returns Name, State, and Generation. Omitting vmIds queries all VMs, passing an empty array returns zero VMs.</value>
+    <value>Query VMs by GUID, name filter, or fields. Omit vmIds and names for all VMs.</value>
   </data>
   <data name="Tool_vm_query_Param_fields" xml:space="preserve">
-    <value>Array of field IDs returned by vm_query_fields.</value>
+    <value>Field IDs from vm_query_fields (default Name, State, Generation).</value>
   </data>
   <data name="Tool_vm_query_Param_vmIds" xml:space="preserve">
-    <value>Array of VM GUIDs, omit for all VMs, empty array for none.</value>
+    <value>VM GUID array (omit for all VMs, use names to filter by VM name, empty returns none).</value>
   </data>
   <data name="Tool_vm_memory_get_Title" xml:space="preserve">
     <value>Get VM Memory Settings</value>
   </data>
   <data name="Tool_vm_memory_get_Desc" xml:space="preserve">
-    <value>Read VM memory configuration and host editability conditions. Startup, Minimum, and Maximum are in MiB.</value>
+    <value>Read VM memory configuration (MiB) and editability conditions.</value>
   </data>
   <data name="Tool_vm_memory_set_Title" xml:space="preserve">
     <value>Update VM Memory Settings</value>
   </data>
   <data name="Tool_vm_memory_set_Desc" xml:space="preserve">
-    <value>Update only the specified memory fields while preserving unspecified ones. Sizes are in MiB and validated by Core.</value>
+    <value>Update specified memory fields in MiB while preserving others.</value>
   </data>
   <data name="Tool_vm_memory_set_Param_startupMiB" xml:space="preserve">
     <value>Startup memory in MiB.</value>
@@ -1415,13 +1417,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Get VM Processor Settings</value>
   </data>
   <data name="Tool_vm_processor_get_Desc" xml:space="preserve">
-    <value>Read virtual processor configuration. Reservation and Limit use 0.001% units where 100000 equals 100%.</value>
+    <value>Read vCPU config (Reservation/Limit in 0.001%, 100000 = 100%).</value>
   </data>
   <data name="Tool_vm_processor_set_Title" xml:space="preserve">
     <value>Update VM Processor Settings</value>
   </data>
   <data name="Tool_vm_processor_set_Desc" xml:space="preserve">
-    <value>Update only the specified processor fields. Ratios use 0.001% units where 100000 equals 100%.</value>
+    <value>Update specified processor fields (ratios in 0.001%, 100000 = 100%).</value>
   </data>
   <data name="Tool_vm_processor_set_Param_count" xml:space="preserve">
     <value>Number of virtual processors.</value>
@@ -1445,7 +1447,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Control VM Power State</value>
   </data>
   <data name="Tool_vm_power_Desc" xml:space="preserve">
-    <value>Execute an explicit power transition: Start, Stop (graceful shutdown), Restart, Save, Suspend, or TurnOff (hard power off).</value>
+    <value>Change VM power state: Start, Stop, Restart, Save, Suspend, or TurnOff.</value>
   </data>
   <data name="Tool_vm_power_Param_action" xml:space="preserve">
     <value>Power action: Start, Stop, Restart, Save, Suspend, or TurnOff.</value>
@@ -1463,7 +1465,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Create Virtual Machine</value>
   </data>
   <data name="Tool_vm_create_Desc" xml:space="preserve">
-    <value>Create a virtual machine after checking vm_creation_options. Path is the configuration root, MemoryMiB is in MiB, DiskSizeGiB is in GiB, DiskMode is 0 (new), 1 (existing), or 2 (attach later). SwitchId takes a switch GUID or null for disconnected.</value>
+    <value>Create a VM after vm_creation_options. MemoryMiB in MiB, DiskSizeGiB in GiB, DiskMode 0=new/1=existing/2=later, SwitchId GUID or null.</value>
   </data>
   <data name="Tool_vm_create_Param_parameters" xml:space="preserve">
     <value>Core VM creation parameters populated according to user requirements and host capabilities.</value>
@@ -1472,7 +1474,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Preview VM File Purge</value>
   </data>
   <data name="Tool_vm_delete_preview_Desc" xml:space="preserve">
-    <value>Preview configuration files, virtual disks, and retained shared paths that vm_purge would remove or preserve.</value>
+    <value>Preview files vm_purge would delete or keep.</value>
   </data>
   <data name="Tool_vm_unregister_Title" xml:space="preserve">
     <value>Unregister VM (Keep Disks)</value>
@@ -1487,7 +1489,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Purge VM and Owned Files</value>
   </data>
   <data name="Tool_vm_purge_Desc" xml:space="preserve">
-    <value>Unregister the VM and delete configuration and disk files exclusively owned by it. Inspect vm_delete_preview and confirm scope with the user first.</value>
+    <value>Unregister VM and delete owned config/disk files. Inspect vm_delete_preview and confirm first.</value>
   </data>
   <data name="Tool_vm_purge_Param_displayName" xml:space="preserve">
     <value>VM display name for logging and confirmation context.</value>
@@ -1502,19 +1504,19 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Get Raw VM Snapshot Nodes</value>
   </data>
   <data name="Tool_vm_checkpoints_Desc" xml:space="preserve">
-    <value>Read raw Core snapshot nodes (prefer vm_checkpoint_list and its create/apply/delete tools for routine checkpoint workflows).</value>
+    <value>Read raw Core snapshot nodes (prefer vm_checkpoint_list/create/apply/delete).</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Title" xml:space="preserve">
     <value>List VM Checkpoints</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Desc" xml:space="preserve">
-    <value>Query the VM checkpoint tree and enabled state to inspect snapshot hierarchy or locate a rollback target.</value>
+    <value>Query VM checkpoint tree to inspect hierarchy or find rollback target.</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Title" xml:space="preserve">
     <value>Create VM Checkpoint</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Desc" xml:space="preserve">
-    <value>Create a VM checkpoint before risky guest changes, optionally renaming it immediately and returning checkpointId.</value>
+    <value>Create a VM checkpoint and optionally rename it, returning checkpointId.</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Param_name" xml:space="preserve">
     <value>Optional custom checkpoint name (up to 100 chars), omit to keep the Hyper-V default name.</value>
@@ -1523,7 +1525,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Apply VM Checkpoint</value>
   </data>
   <data name="Tool_vm_checkpoint_apply_Desc" xml:space="preserve">
-    <value>Restore the virtual machine to the specified checkpointId. Call console_reconnect afterward if a console session is open.</value>
+    <value>Restore VM to checkpointId. Call console_reconnect if console open.</value>
   </data>
   <data name="Tool_vm_checkpoint_apply_Param_checkpointId" xml:space="preserve">
     <value>Target checkpoint ID from vm_checkpoint_list or vm_checkpoint_create.</value>
@@ -1532,7 +1534,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Delete VM Checkpoint (Cascades Children)</value>
   </data>
   <data name="Tool_vm_checkpoint_delete_Desc" xml:space="preserve">
-    <value>Delete a checkpoint and merge differencing disks. Note: Hyper-V deletes all descendant checkpoints beneath the target node, inspect vm_checkpoint_list first.</value>
+    <value>Delete checkpoint and merge disks (Hyper-V also deletes descendants, inspect vm_checkpoint_list first).</value>
   </data>
   <data name="Tool_vm_checkpoint_delete_Param_checkpointId" xml:space="preserve">
     <value>Checkpoint ID to delete from vm_checkpoint_list or vm_checkpoint_create.</value>
@@ -1541,7 +1543,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Deliver Files via Temporary Read-Only ISO</value>
   </data>
   <data name="Tool_vm_iso_mount_files_Desc" xml:space="preserve">
-    <value>Package host files or directories into a temporary read-only UDF/ISO image and attach it to the VM DVD drive (reusing an empty drive or adding one). Call vm_iso_eject_files when done.</value>
+    <value>Build temporary UDF/ISO from host paths and attach to VM DVD drive. Call vm_iso_eject_files when done.</value>
   </data>
   <data name="Tool_vm_iso_mount_files_Param_paths" xml:space="preserve">
     <value>Host file or directory paths to package into the disc root (1 to 64 paths, up to 2 GiB total).</value>
@@ -1553,7 +1555,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Eject and Clean Up Temporary ISO</value>
   </data>
   <data name="Tool_vm_iso_eject_files_Desc" xml:space="preserve">
-    <value>Eject the temporary ISO mounted by vm_iso_mount_files (removing the DVD drive if it was auto-added) and delete the temporary host ISO file.</value>
+    <value>Eject temporary ISO mounted by vm_iso_mount_files and delete the temporary host ISO.</value>
   </data>
   <data name="Tool_vm_iso_eject_files_Param_deliveryId" xml:space="preserve">
     <value>deliveryId returned by vm_iso_mount_files.</value>
@@ -1562,7 +1564,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Read VM KVP Exchange Pools</value>
   </data>
   <data name="Tool_vm_kvp_read_Desc" xml:space="preserve">
-    <value>Read Hyper-V Data Exchange (KVP) pools without networking: intrinsic (guest OS version, hostname, IPs), guest (HKLM\SOFTWARE\Microsoft\Virtual Machine\Guest or Linux .kvp_pool_1), and host (host-written items).</value>
+    <value>Read Hyper-V KVP pools (intrinsic, guest, host) without networking.</value>
   </data>
   <data name="Tool_vm_kvp_read_Param_pool" xml:space="preserve">
     <value>Pool to read: all (default), intrinsic, guest, or host.</value>
@@ -1574,7 +1576,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Write VM KVP Host Items</value>
   </data>
   <data name="Tool_vm_kvp_set_Desc" xml:space="preserve">
-    <value>Create or update host-to-guest KVP entries without networking (readable in Windows at HKLM\SOFTWARE\Microsoft\Virtual Machine\External and in Linux at /var/lib/hyperv/.kvp_pool_0).</value>
+    <value>Write host-to-guest KVP entries without networking (Windows External registry or Linux .kvp_pool_0).</value>
   </data>
   <data name="Tool_vm_kvp_set_Param_items" xml:space="preserve">
     <value>Dictionary of key-value pairs to write (1 to 32 entries, key &lt;= 512 UTF-8 bytes, value &lt;= 2048 UTF-8 bytes).</value>
@@ -1598,7 +1600,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Create GPU Deployment Session</value>
   </data>
   <data name="Tool_gpu_deployment_create_Desc" xml:space="preserve">
-    <value>Create an in-process GPU-PV deployment session for a VM and one or more host GPUs from host_gpus. Call gpu_deployment_start to begin.</value>
+    <value>Create GPU-PV deployment session for a VM and GPUs from host_gpus.</value>
   </data>
   <data name="Tool_gpu_deployment_create_Param_gpuInstanceId" xml:space="preserve">
     <value>Host GPU InstanceId returned by host_gpus.</value>
@@ -1625,7 +1627,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Confirm GPU Deployment Decision</value>
   </data>
   <data name="Tool_gpu_deployment_confirm_Desc" xml:space="preserve">
-    <value>Submit the user confirmation for the active PendingDecision.Id. Note that PowerOff turns off the VM immediately.</value>
+    <value>Confirm active PendingDecision.Id (PowerOff stops VM immediately).</value>
   </data>
   <data name="Tool_gpu_deployment_confirm_Param_accepted" xml:space="preserve">
     <value>Whether the user approved the pending decision.</value>
@@ -1670,7 +1672,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Inspect Local Linux GPU-PV Bundle</value>
   </data>
   <data name="Tool_gpu_linux_bundle_inspect_Desc" xml:space="preserve">
-    <value>Validate manifest, architecture, ELF64 binaries, and SHA-256 checksums of a local Linux GPU-PV .zip bundle.</value>
+    <value>Validate manifest, ELF64, and SHA-256 of local Linux GPU-PV .zip.</value>
   </data>
   <data name="Tool_gpu_linux_bundle_inspect_Param_bundlePath" xml:space="preserve">
     <value>Path to the local Linux GPU-PV .zip bundle.</value>
@@ -1697,19 +1699,19 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Connect VM Console</value>
   </data>
   <data name="Tool_console_connect_Desc" xml:space="preserve">
-    <value>Open a VM console session, wait for first non-blank frame, enable remote cursor shape tracking, and optionally create a baseline checkpoint for console_rollback. backend=auto tries RdpEnhanced first and falls back to RdpBasic if unready or stuck on credential lock screen.</value>
+    <value>Open VM console session and return first frame (plus optional baseline checkpoint). backend=auto prefers RdpEnhanced with RdpBasic fallback.</value>
   </data>
   <data name="Tool_console_connect_Param_backend" xml:space="preserve">
-    <value>Console backend: auto (default, prefers RdpEnhanced with automatic fallback), RdpBasic, or RdpEnhanced.</value>
+    <value>Backend: auto (default), RdpBasic, or RdpEnhanced.</value>
   </data>
   <data name="Tool_console_connect_Param_width" xml:space="preserve">
-    <value>Initial RdpEnhanced desktop width in pixels (200 to 8192), default 1280.</value>
+    <value>RdpEnhanced width (200..8192), default 1280.</value>
   </data>
   <data name="Tool_console_connect_Param_height" xml:space="preserve">
-    <value>Initial RdpEnhanced desktop height in pixels (200 to 8192), default 800.</value>
+    <value>RdpEnhanced height (200..8192), default 800.</value>
   </data>
   <data name="Tool_console_connect_Param_desktopScale" xml:space="preserve">
-    <value>Initial RdpEnhanced DPI scale percentage (100 to 500), default 100.</value>
+    <value>DPI scale (100..500), default 100.</value>
   </data>
   <data name="Tool_console_connect_Param_connectTimeoutSeconds" xml:space="preserve">
     <value>Underlying connection timeout in seconds (1 to 120), default 5.</value>
@@ -1718,13 +1720,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Max wait in ms for the first frame (0 to 30000), default 5000.</value>
   </data>
   <data name="Tool_console_connect_Param_checkpointName" xml:space="preserve">
-    <value>Optional baseline checkpoint name created before connecting for one-step console_rollback.</value>
+    <value>Optional baseline checkpoint for rollback.</value>
   </data>
   <data name="Tool_console_reconnect_Title" xml:space="preserve">
     <value>Reconnect VM Console In Place</value>
   </data>
   <data name="Tool_console_reconnect_Desc" xml:space="preserve">
-    <value>Re-establish a console connection while keeping the same sessionId after guest reboot, display reset, or backend switch between auto, RdpBasic, and RdpEnhanced.</value>
+    <value>Reconnect console keeping same sessionId after reboot, resolution change, or backend switch.</value>
   </data>
   <data name="Tool_console_reconnect_Param_backend" xml:space="preserve">
     <value>Optional new backend: auto, RdpBasic, or RdpEnhanced, omit to keep current backend.</value>
@@ -1748,16 +1750,16 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Rollback Session Checkpoint and Reconnect</value>
   </data>
   <data name="Tool_console_rollback_Desc" xml:space="preserve">
-    <value>Restore the VM to the session baseline checkpoint (or an explicit checkpointId), then reconnect in place under the same sessionId (defaulting to backend=auto with fallback to RdpBasic on lock screens) and return the restored desktop.</value>
+    <value>Restore baseline checkpoint (or checkpointId), reconnect in place under same sessionId, and return desktop frame.</value>
   </data>
   <data name="Tool_console_rollback_Param_checkpointId" xml:space="preserve">
-    <value>Optional checkpoint ID to apply, defaults to the baseline checkpoint bound during console_connect.</value>
+    <value>Checkpoint ID, defaults to connect baseline.</value>
   </data>
   <data name="Tool_console_rollback_Param_waitForFirstFrameMs" xml:space="preserve">
     <value>Max wait in ms for first frame after rollback reconnect (0 to 30000), default 8000.</value>
   </data>
   <data name="Tool_console_rollback_Param_backend" xml:space="preserve">
-    <value>Console backend after rollback: auto (default, prefers RdpEnhanced with automatic fallback to RdpBasic), RdpBasic, or RdpEnhanced.</value>
+    <value>Backend after rollback: auto (default), RdpBasic, or RdpEnhanced.</value>
   </data>
   <data name="Tool_console_sessions_Title" xml:space="preserve">
     <value>List Active Console and Delivery Sessions</value>
@@ -1796,13 +1798,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Target DPI scale percentage (100 to 500), default 100.</value>
   </data>
   <data name="Tool_console_resize_Param_waitForChangeMs" xml:space="preserve">
-    <value>Max wait in ms for the new resolution frame to arrive (0 to 15000), default 3000.</value>
+    <value>Wait ms for resize frame (0..15000), default 3000.</value>
   </data>
   <data name="Tool_console_screenshot_Title" xml:space="preserve">
     <value>Capture VM Console Screenshot</value>
   </data>
   <data name="Tool_console_screenshot_Desc" xml:space="preserve">
-    <value>Atomically capture a console frame with optional Set-of-Mark boxes (text + icons), coordinate grid, cropToChanged 1:1 local inspection, skipUnchangedImage token saving, showLastAction crosshair, and wait-for-change/idle.</value>
+    <value>Capture console frame with optional showMarks, grid, cropToChanged, skipUnchangedImage, and wait-for-change/idle.</value>
   </data>
   <data name="Tool_console_screenshot_Param_format" xml:space="preserve">
     <value>Image format: jpeg (default) or png.</value>
@@ -1811,22 +1813,22 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>JPEG quality (10 to 100), default 85.</value>
   </data>
   <data name="Tool_console_screenshot_Param_maxWidth" xml:space="preserve">
-    <value>Max output image width in pixels, 0 keeps native resolution, default 1280.</value>
+    <value>Max width px (0=native), default 1280.</value>
   </data>
   <data name="Tool_console_screenshot_Param_waitForChangeMs" xml:space="preserve">
-    <value>Max wait in ms for a frame newer than sinceSequence (0 to 30000), default 0.</value>
+    <value>Max wait ms for frame change (0..30000).</value>
   </data>
   <data name="Tool_console_screenshot_Param_waitForIdleMs" xml:space="preserve">
-    <value>Max wait in ms for frame update followed by quiet settleMs (0 to 30000), overrides waitForChangeMs when &gt; 0.</value>
+    <value>Wait ms for idle, overrides waitForChangeMs.</value>
   </data>
   <data name="Tool_console_screenshot_Param_skipUnchangedImage" xml:space="preserve">
-    <value>Skip returning duplicate image bytes when frame sequence has not advanced past sinceSequence, default false.</value>
+    <value>Skip unchanged image bytes, default false.</value>
   </data>
   <data name="Tool_console_ocr_Title" xml:space="preserve">
     <value>Recognize VM Screen Text (OCR)</value>
   </data>
   <data name="Tool_console_ocr_Desc" xml:space="preserve">
-    <value>Run host offline Windows OCR on the current console frame (or crop), returning all recognized lines, words, and 0 to 1000 normalized center coordinates with per-frame caching.</value>
+    <value>Run host Windows OCR on current frame/crop, returning lines, words, and 0..1000 centers.</value>
   </data>
   <data name="Tool_console_ocr_Param_language" xml:space="preserve">
     <value>Optional BCP-47 OCR language tag (such as zh-Hans, zh-Hant, en-US, ja), omit for host profile default.</value>
@@ -1838,7 +1840,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Wait Locally for Console Screen Condition</value>
   </data>
   <data name="Tool_console_wait_Desc" xml:space="preserve">
-    <value>Wait locally in the MCP process with zero LLM token cost until the guest screen is non-blank, changed, visually idle, or matches literal OCR text appear/disappear.</value>
+    <value>Wait locally with zero LLM tokens until screen is non-blank, changed, idle, or OCR text appears/disappears.</value>
   </data>
   <data name="Tool_console_wait_Param_timeoutMs" xml:space="preserve">
     <value>Maximum wait time in ms (100 to 60000), default 15000.</value>
@@ -1847,34 +1849,34 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Wait until the frame is not blank/solid black, default false.</value>
   </data>
   <data name="Tool_console_wait_Param_untilChanged" xml:space="preserve">
-    <value>Wait until a frame newer than sinceSequence arrives, default false.</value>
+    <value>Wait for newer frame, default false.</value>
   </data>
   <data name="Tool_console_wait_Param_untilIdle" xml:space="preserve">
     <value>Wait until the screen stays quiet for settleMs, default false.</value>
   </data>
   <data name="Tool_console_wait_Param_untilTextContains" xml:space="preserve">
-    <value>Optional literal text expected to appear on screen via host offline OCR.</value>
+    <value>Wait until OCR text appears (supports "a||b" alternatives).</value>
   </data>
   <data name="Tool_console_wait_Param_untilTextDisappears" xml:space="preserve">
-    <value>Optional literal text expected to disappear from screen via host offline OCR.</value>
+    <value>Wait until literal OCR text disappears.</value>
   </data>
   <data name="Tool_console_wait_Param_pollIntervalMs" xml:space="preserve">
-    <value>OCR polling interval in ms (100 to 5000), default 400.</value>
+    <value>OCR poll ms (100..5000), default 400.</value>
   </data>
   <data name="Tool_console_wait_Param_ignoreSpaces" xml:space="preserve">
-    <value>Ignore whitespace differences during OCR text matching, default true.</value>
+    <value>Ignore spaces in OCR match, default true.</value>
   </data>
   <data name="Tool_console_capture_scroll_Title" xml:space="preserve">
     <value>Auto-Scroll and Extract Multi-Page Text</value>
   </data>
   <data name="Tool_console_capture_scroll_Desc" xml:space="preserve">
-    <value>Scroll down or up across multiple screens in one call, running offline OCR, filtering out stationary sidebars or taskbars, and deduplicating overlapping lines to read long pages or logs.</value>
+    <value>Scroll multiple screens with OCR, filtering static bars and deduplicating lines for long pages.</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_scrollCount" xml:space="preserve">
     <value>Number of scroll steps (1 to 12), default 4.</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_wheelDelta" xml:space="preserve">
-    <value>Wheel delta per scroll step (negative scrolls down, positive scrolls up, 120 is one notch), default -600.</value>
+    <value>Wheel delta per scroll (- down, + up), default -600.</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_normalizedX" xml:space="preserve">
     <value>Normalized pointer X (0 to 1000) for wheel focus, default 500.</value>
@@ -1883,31 +1885,31 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Normalized pointer Y (0 to 1000) for wheel focus, default 500.</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_settleDelayMs" xml:space="preserve">
-    <value>Delay in ms after each scroll before OCR (100 to 3000), default 350.</value>
+    <value>Delay ms after scroll (100..3000), default 350.</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_language" xml:space="preserve">
     <value>Optional OCR language tag.</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_includeFinalScreenshot" xml:space="preserve">
-    <value>Attach the final screen image after scrolling completes, default true.</value>
+    <value>Include final screenshot, default true.</value>
   </data>
   <data name="Tool_console_mouse_Title" xml:space="preserve">
     <value>Send Mouse Action to VM</value>
   </data>
   <data name="Tool_console_mouse_Desc" xml:space="preserve">
-    <value>Perform mouse move, click, double_click, down, up, smooth drag, or wheel scroll using image pixels (default, 1:1 with last screenshot), guest pixels, normalized (0 to 1000), or markId.</value>
+    <value>Mouse move, click, double_click, down, up, drag, or wheel via image px (default), guest px, 0..1000 normalized, or markId.</value>
   </data>
   <data name="Tool_console_mouse_Param_action" xml:space="preserve">
     <value>Action: move, click, double_click, down, up, drag, or wheel.</value>
   </data>
   <data name="Tool_console_mouse_Param_x" xml:space="preserve">
-    <value>X coordinate (image pixels, guest pixels, or 0 to 1000 normalized), omit when using markId.</value>
+    <value>X coord (image, guest, or 0..1000 normalized), omit with markId.</value>
   </data>
   <data name="Tool_console_mouse_Param_y" xml:space="preserve">
     <value>Y coordinate, omit when using markId.</value>
   </data>
   <data name="Tool_console_mouse_Param_coordinateSpace" xml:space="preserve">
-    <value>Coordinate space: image (default, 1:1 with latest returned image), guest, or normalized (0 to 1000).</value>
+    <value>Space: image (default), guest, normalized.</value>
   </data>
   <data name="Tool_console_mouse_Param_button" xml:space="preserve">
     <value>Mouse button: Left (default), Right, or Middle.</value>
@@ -1922,43 +1924,43 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Interpolation steps for drag (1 to 60), default 10.</value>
   </data>
   <data name="Tool_console_mouse_Param_wheelDelta" xml:space="preserve">
-    <value>Vertical wheel delta for wheel (positive up, negative down, 120 per notch).</value>
+    <value>Wheel delta (+ up, - down).</value>
   </data>
   <data name="Tool_console_mouse_Param_markId" xml:space="preserve">
     <value>Optional Set-of-Mark ID from a showMarks=true screenshot.</value>
   </data>
   <data name="Tool_console_mouse_Param_allowStaleMark" xml:space="preserve">
-    <value>Allow clicking a markId whose screen region changed after capture, default false.</value>
+    <value>Allow changed markId click, default false.</value>
   </data>
   <data name="Tool_console_click_text_Title" xml:space="preserve">
     <value>Click Screen Text via Offline OCR</value>
   </data>
   <data name="Tool_console_click_text_Desc" xml:space="preserve">
-    <value>Locate literal text on screen (or within a crop) via host offline OCR word-segment splitting and click its center in one call.</value>
+    <value>Locate literal screen text via offline OCR and click its center.</value>
   </data>
   <data name="Tool_console_click_text_Param_text" xml:space="preserve">
-    <value>Target literal text to locate and click (for example 'OK' or 'Settings').</value>
+    <value>Target literal text to click (supports "a||b" alternatives).</value>
   </data>
   <data name="Tool_console_click_text_Param_doubleClick" xml:space="preserve">
-    <value>Perform a double-click instead of single click, default false.</value>
+    <value>Double-click instead of single click (set true for desktop icons), default false.</value>
   </data>
   <data name="Tool_console_click_text_Param_button" xml:space="preserve">
     <value>Mouse button: Left (default), Right, or Middle.</value>
   </data>
   <data name="Tool_console_click_text_Param_exact" xml:space="preserve">
-    <value>Require exact word-segment or line match, default false (substring match).</value>
+    <value>Exact segment/line match, default false (substring).</value>
   </data>
   <data name="Tool_console_click_text_Param_ignoreSpaces" xml:space="preserve">
-    <value>Ignore whitespace differences when matching OCR text, default true.</value>
+    <value>Ignore spaces during match, default true.</value>
   </data>
   <data name="Tool_console_click_text_Param_occurrence" xml:space="preserve">
-    <value>Zero-based index when multiple matches exist (negative counts from end), default 0.</value>
+    <value>0-based match index (negative from end), default 0.</value>
   </data>
   <data name="Tool_console_click_text_Param_waitMs" xml:space="preserve">
-    <value>Max wait in ms to poll for text if not immediately visible (0 to 30000), default 0.</value>
+    <value>Max wait ms if text not yet visible (0..30000), default 0.</value>
   </data>
   <data name="Tool_console_click_text_Param_pollIntervalMs" xml:space="preserve">
-    <value>OCR polling interval in ms while waiting (100 to 5000), default 350.</value>
+    <value>OCR poll ms (100..5000), default 350.</value>
   </data>
   <data name="Tool_console_click_text_Param_language" xml:space="preserve">
     <value>Optional OCR language tag.</value>
@@ -1967,25 +1969,25 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Send Keys or Shortcuts to VM</value>
   </data>
   <data name="Tool_console_key_Desc" xml:space="preserve">
-    <value>Send one or more key names or chords (such as Enter, Esc, Tab, Alt+Tab, Win+R, Ctrl+C, Ctrl+Shift+Esc, Ctrl+Alt+Del, NumPad0), with optional releaseAll and syncLocks.</value>
+    <value>Send key names/chords (Enter, Esc, Tab, Alt+Tab, Win+R, Ctrl+C, Ctrl+Shift+Esc, Ctrl+Alt+Del), with releaseAll/syncLocks.</value>
   </data>
   <data name="Tool_console_key_Param_keys" xml:space="preserve">
-    <value>Ordered array of keys or chords, for example ["Win+R"] or ["Ctrl+A", "Backspace"].</value>
+    <value>Key/chord array, e.g. ["Win+R"].</value>
   </data>
   <data name="Tool_console_key_Param_releaseAll" xml:space="preserve">
-    <value>Release all held keyboard/mouse inputs before sending keys, default false.</value>
+    <value>Release held keys first, default false.</value>
   </data>
   <data name="Tool_console_key_Param_intervalMs" xml:space="preserve">
-    <value>Delay in ms between consecutive key chords (0 to 2000), default 30.</value>
+    <value>Delay ms between keys (0..2000), default 30.</value>
   </data>
   <data name="Tool_console_key_Param_syncLocks" xml:space="preserve">
-    <value>Optional lock states to synchronize (such as ["None"] or ["NumLock"]), omit to skip.</value>
+    <value>Lock keys to sync, e.g. ["None"].</value>
   </data>
   <data name="Tool_console_type_Title" xml:space="preserve">
     <value>Type Text into VM</value>
   </data>
   <data name="Tool_console_type_Desc" xml:space="preserve">
-    <value>Type text into the guest window via scancode, native RDP unicode events, or clipboard paste (with custom pasteShortcut for Linux terminals). Optionally pass x and y or markId to click and focus an input field before typing in a single call. Defaults to auto.</value>
+    <value>Type text via scancode, unicode, or clipboard paste. Pass x/y or markId to click and focus first. In RdpBasic ensure guest IME is ASCII/English.</value>
   </data>
   <data name="Tool_console_type_Param_text" xml:space="preserve">
     <value>Text string to type.</value>
@@ -1997,25 +1999,25 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Input method: auto (default), scancode, unicode, or clipboard.</value>
   </data>
   <data name="Tool_console_type_Param_pasteShortcut" xml:space="preserve">
-    <value>Paste shortcut for clipboard mode, default Ctrl+V (use Ctrl+Shift+V or Shift+Insert in Linux terminals).</value>
+    <value>Paste chord for clipboard mode, default Ctrl+V (Ctrl+Shift+V on Linux).</value>
   </data>
   <data name="Tool_console_type_Param_x" xml:space="preserve">
-    <value>Optional X coordinate to click and focus before typing, omit to type at current focus.</value>
+    <value>Optional X coordinate to click before typing.</value>
   </data>
   <data name="Tool_console_type_Param_y" xml:space="preserve">
-    <value>Optional Y coordinate to click and focus before typing, omit to type at current focus.</value>
+    <value>Optional Y coordinate to click before typing.</value>
   </data>
   <data name="Tool_console_type_Param_markId" xml:space="preserve">
     <value>Optional Set-of-Mark ID to click and focus before typing.</value>
   </data>
   <data name="Tool_console_type_Param_coordinateSpace" xml:space="preserve">
-    <value>Coordinate space when x and y are set: image (default, or normalized in lite profile), guest, or normalized (0 to 1000).</value>
+    <value>Space for x/y: image, guest, normalized.</value>
   </data>
   <data name="Tool_console_type_Param_allowStaleMark" xml:space="preserve">
-    <value>Allow clicking a markId whose screen region changed after capture, default false.</value>
+    <value>Allow changed markId click, default false.</value>
   </data>
   <data name="LiteTool_vm_query_Desc" xml:space="preserve">
-    <value>List virtual machines with their vmId, Name, State, and Generation.</value>
+    <value>List VMs with vmId, name, state, and generation. Omit args for all VMs, or pass names to filter.</value>
   </data>
   <data name="LiteTool_vm_power_Desc" xml:space="preserve">
     <value>Change VM power state: Start, Stop, Restart, Save, Suspend, or TurnOff.</value>
@@ -2036,7 +2038,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Send key names or shortcuts (such as ["Win+R"], ["Enter"], ["Alt+F4"]) and return the updated screenshot.</value>
   </data>
   <data name="LiteTool_console_type_Desc" xml:space="preserve">
-    <value>Type text (ASCII or Chinese/Unicode) and return the updated screenshot. Optionally pass x and y (0 to 1000) or markId to click the input box first.</value>
+    <value>Type text and return screenshot. Pass x/y (0..1000) or markId to click first. If ASCII turns into IME candidates, toggle IME with Shift.</value>
   </data>
   <data name="LiteTool_console_wait_Desc" xml:space="preserve">
     <value>Wait until the screen settles or contains target text, then return the screenshot.</value>
@@ -2066,13 +2068,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Execute Batched Console Actions</value>
   </data>
   <data name="Tool_console_batch_Desc" xml:space="preserve">
-    <value>Execute an ordered sequence of console steps (click, markId click, click_text, drag, wheel, key, type, clipboard_set, wait, wait_idle, wait_change, wait_text) in one serialized call.</value>
+    <value>Execute ordered console steps (mouse, drag, wheel, key, type, wait, wait_idle, wait_text, click_text, screenshot) in one call.</value>
   </data>
   <data name="Tool_console_batch_Param_steps" xml:space="preserve">
     <value>Ordered array of batch steps to execute (1 to 40 steps).</value>
   </data>
   <data name="Tool_console_batch_Param_defaultCoordinateSpace" xml:space="preserve">
-    <value>Default coordinate space for steps: image (default), guest, or normalized.</value>
+    <value>Default space: image, guest, normalized.</value>
   </data>
   <data name="Tool_console_batch_Param_stopOnError" xml:space="preserve">
     <value>Abort remaining steps immediately if a step fails, default true.</value>
@@ -2081,10 +2083,10 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Read VM Clipboard</value>
   </data>
   <data name="Tool_console_clipboard_get_Desc" xml:space="preserve">
-    <value>Read the latest clipboard data received from the guest in RdpEnhanced (supports text, html, and image converted from CF_DIB to PNG) without touching the host clipboard.</value>
+    <value>Read latest guest clipboard (text, html, or CF_DIB PNG) in RdpEnhanced without touching host clipboard.</value>
   </data>
   <data name="Tool_console_clipboard_get_Param_waitForUpdateMs" xml:space="preserve">
-    <value>Optional max wait in ms for a newer clipboard update (0 to 10000), default 0.</value>
+    <value>Max wait ms for update (0..10000).</value>
   </data>
   <data name="Tool_console_clipboard_get_Param_sinceUpdateCount" xml:space="preserve">
     <value>Optional baseline updateCount used with waitForUpdateMs.</value>
@@ -2093,13 +2095,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Clipboard format to read: text (default), html, or image.</value>
   </data>
   <data name="Tool_console_clipboard_get_Param_maxLength" xml:space="preserve">
-    <value>Maximum characters returned for text/html (256 to 262144), default 32768.</value>
+    <value>Max chars (256..262144), default 32768.</value>
   </data>
   <data name="Tool_console_clipboard_set_Title" xml:space="preserve">
     <value>Write VM Clipboard Text</value>
   </data>
   <data name="Tool_console_clipboard_set_Desc" xml:space="preserve">
-    <value>Write plain text (and optional HTML Format) to the guest clipboard in RdpEnhanced without modifying the host OS clipboard.</value>
+    <value>Write text (and optional HTML) to guest clipboard in RdpEnhanced without touching host clipboard.</value>
   </data>
   <data name="Tool_console_clipboard_set_Param_text" xml:space="preserve">
     <value>Plain text to place into the guest clipboard.</value>
@@ -2111,16 +2113,16 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Capture VM Audio Output</value>
   </data>
   <data name="Tool_console_audio_capture_Desc" xml:space="preserve">
-    <value>Record guest audio output in RdpEnhanced, returning silence/peak/RMS metrics and an optional audio/wav block for multimodal analysis.</value>
+    <value>Capture guest audio in RdpEnhanced with silence/RMS metrics and optional audio/wav block.</value>
   </data>
   <data name="Tool_console_audio_capture_Param_durationMs" xml:space="preserve">
     <value>Recording duration in ms (200 to 10000), default 3000.</value>
   </data>
   <data name="Tool_console_audio_capture_Param_downsample" xml:space="preserve">
-    <value>Downmix and resample to 16kHz mono WAV to save bandwidth, default true.</value>
+    <value>Downsample 16kHz mono, default true.</value>
   </data>
   <data name="Tool_console_audio_capture_Param_includeAudio" xml:space="preserve">
-    <value>Attach the audio/wav content block when audio frames are captured, default true.</value>
+    <value>Include audio/wav block, default true.</value>
   </data>
   <data name="Tool_console_audio_send_Title" xml:space="preserve">
     <value>Inject VM Microphone Audio</value>
@@ -2129,10 +2131,10 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Inject 16-bit PCM WAV audio (Base64) or a generated sine test tone into the guest microphone under RdpEnhanced.</value>
   </data>
   <data name="Tool_console_audio_send_Param_wavBase64" xml:space="preserve">
-    <value>Optional Base64-encoded 16-bit PCM WAV audio (up to 4 MiB), omit when using toneFrequencyHz.</value>
+    <value>Base64 16-bit PCM WAV (&lt;= 4 MiB).</value>
   </data>
   <data name="Tool_console_audio_send_Param_toneFrequencyHz" xml:space="preserve">
-    <value>Sine wave test tone frequency in Hz (100 to 4000) when wavBase64 is omitted.</value>
+    <value>Test tone Hz (100..4000) without WAV.</value>
   </data>
   <data name="Tool_console_audio_send_Param_toneDurationMs" xml:space="preserve">
     <value>Test tone duration in ms (100 to 5000), default 500.</value>
@@ -2141,7 +2143,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Connect VM Serial Console</value>
   </data>
   <data name="Tool_console_serial_connect_Desc" xml:space="preserve">
-    <value>Connect directly to a Hyper-V VM COM1/COM2 named-pipe serial console for zero-vision-token, 100% character-exact text interaction with Linux, cloud-init, UEFI Shell, or Windows EMS.</value>
+    <value>Connect VM COM1/COM2 named pipe for zero-vision character-exact serial console interaction.</value>
   </data>
   <data name="Tool_console_serial_connect_Param_portNumber" xml:space="preserve">
     <value>COM port number: 1 (COM1, default) or 2 (COM2).</value>
@@ -2159,7 +2161,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Send Command or Control Key to Serial Console</value>
   </data>
   <data name="Tool_console_serial_send_Desc" xml:space="preserve">
-    <value>Send text commands or VT100/control keys (such as Ctrl+C, Ctrl+D, Esc, Up/Down, F1-F12) over the connected serial console, optionally waiting for a prompt.</value>
+    <value>Send text or VT100/control keys over serial console, optionally waiting for prompt text.</value>
   </data>
   <data name="Tool_console_serial_send_Param_text" xml:space="preserve">
     <value>Text command to send (omit when using specialKey).</value>
@@ -2177,7 +2179,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Max wait in ms after sending (0 to 30000), defaults to 5000 with waitForText or 200 otherwise.</value>
   </data>
   <data name="Tool_console_serial_send_Param_specialKey" xml:space="preserve">
-    <value>Optional control key or VT100 key (such as Ctrl+C, Ctrl+D, Ctrl+], Esc, Enter, Tab, Backspace, Up/Down/Left/Right, F1 to F12).</value>
+    <value>Control/VT100 key (e.g. Ctrl+C, Esc, Enter, Up, F1..F12).</value>
   </data>
   <data name="Tool_console_serial_read_Title" xml:space="preserve">
     <value>Read Serial Console Buffer</value>
@@ -2219,7 +2221,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Search Core API Catalog</value>
   </data>
   <data name="Tool_core_api_list_Desc" xml:space="preserve">
-    <value>Search all public Core APIs by description, category, type name, or member name across host, VM, network, PCIe, GPU, import/export, console, monitoring, and utilities. Pass the returned apiId to core_api_describe.</value>
+    <value>Search public Core APIs across host, VM, network, PCIe, GPU, console, and utilities. Pass apiId to core_api_describe.</value>
   </data>
   <data name="Tool_core_api_list_Param_kind" xml:space="preserve">
     <value>Member kind filter: Method (default), All, Type, Constructor, Property, Field, or Event.</value>
@@ -2234,13 +2236,13 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Describe Core API Signature</value>
   </data>
   <data name="Tool_core_api_describe_Desc" xml:space="preserve">
-    <value>Read exact signature, documentation, parameters, return schema, generic parameters, and read/write capabilities for an apiId.</value>
+    <value>Read exact signature, docs, parameters, and read/write flags for an apiId.</value>
   </data>
   <data name="Tool_core_api_call_Title" xml:space="preserve">
     <value>Invoke Core API or Constructor</value>
   </data>
   <data name="Tool_core_api_call_Desc" xml:space="preserve">
-    <value>Invoke any public Core method or constructor. Pass named arguments, provide target handle for instance calls, and inspect async progress via core_operation_status.</value>
+    <value>Invoke public Core method/constructor with named arguments or target handle.</value>
   </data>
   <data name="Tool_core_api_call_Param_retainResult" xml:space="preserve">
     <value>Retain the returned object in the handle table for subsequent instance calls or property edits.</value>
@@ -2249,19 +2251,19 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Invoke Read-Only Core API</value>
   </data>
   <data name="Tool_core_api_query_Desc" xml:space="preserve">
-    <value>Invoke a Core method verified as readOnly in the catalog. Waits synchronously by default unless background=true.</value>
+    <value>Invoke readOnly Core method (waits unless background=true).</value>
   </data>
   <data name="Tool_core_api_get_Title" xml:space="preserve">
     <value>Read Core Property or Field</value>
   </data>
   <data name="Tool_core_api_get_Desc" xml:space="preserve">
-    <value>Read a public property, indexer, constant, or field. Binary payloads are returned as Base64 or chunked handles.</value>
+    <value>Read public property, indexer, constant, or field.</value>
   </data>
   <data name="Tool_core_api_set_Title" xml:space="preserve">
     <value>Write Core Property or Field</value>
   </data>
   <data name="Tool_core_api_set_Desc" xml:space="preserve">
-    <value>Assign a writable public property or field. Model edits still require calling the corresponding Core save method to take effect on the host.</value>
+    <value>Write public property/field (still call Core save method to persist).</value>
   </data>
   <data name="Tool_core_api_set_Param_value" xml:space="preserve">
     <value>New JSON value or  to assign.</value>
@@ -2285,7 +2287,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Cancel Core Operation</value>
   </data>
   <data name="Tool_core_operation_cancel_Desc" xml:space="preserve">
-    <value>Signal the operation CancellationToken and pending callbacks, then check core_operation_status for final outcome.</value>
+    <value>Cancel running Core operation, check status via core_operation_status.</value>
   </data>
   <data name="Tool_core_callback_reply_Title" xml:space="preserve">
     <value>Reply to Core Callback</value>
@@ -2306,7 +2308,7 @@ Management actions use the Windows token of the server process. Start HTTP mode 
     <value>Release Finished Operation Record</value>
   </data>
   <data name="Tool_core_operation_release_Desc" xml:space="preserve">
-    <value>Remove a finished operation record. Retained Core object handles are still released separately via core_object_release.</value>
+    <value>Remove finished operation record (handles stay managed by core_object_release).</value>
   </data>
   <data name="Tool_core_objects_Title" xml:space="preserve">
     <value>List Retained Core Objects</value>
@@ -2379,5 +2381,140 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Tool_core_api_guide_Param_lineCount" xml:space="preserve">
     <value>Number of lines or matches to return (1 to 300), default 100.</value>
+  </data>
+  <data name="Tool_vm_query_Param_names" xml:space="preserve">
+    <value>Optional exact VM names or * wildcards (case-insensitive).</value>
+  </data>
+  <data name="LiteParam_names" xml:space="preserve">
+    <value>VM names or * wildcards to filter (for example ["Win11*"]).</value>
+  </data>
+  <data name="LiteParam_vmIds" xml:space="preserve">
+    <value>Optional VM GUIDs (omit to list all VMs, do not pass empty array).</value>
+  </data>
+  <data name="Vm_LiteEmptyVmIdsHint" xml:space="preserve">
+    <value>vmIds was passed as [], which requests zero VMs. Call vm_query() with no arguments to list all VMs, or pass names=[...].</value>
+  </data>
+  <data name="Err_InvalidGuidArgument" xml:space="preserve">
+    <value>{0} expects a UUID (not a display name). Call vm_query(names=[...]) to get vmId, or console_connect for sessionId.</value>
+  </data>
+  <data name="Con_MissingSessionIdNoActive" xml:space="preserve">
+    <value>Missing required parameter 'sessionId'. No console session is active, call console_connect(vmId) first.</value>
+  </data>
+  <data name="Con_MissingSessionIdWithActive" xml:space="preserve">
+    <value>Missing required parameter 'sessionId'. Pass one of the active console sessionIds: {0}</value>
+  </data>
+  <data name="Con_SessionAlreadyClosed" xml:space="preserve">
+    <value>Console session {0} was already disconnected by console_disconnect. Call console_connect(vmId) to open a new session.</value>
+  </data>
+  <data name="Geom_FractionalRatioCoord" xml:space="preserve">
+    <value>Coordinates ({0}, {1}) appear to be 0..1 ratios in pixel mode. Pass pixel integers or set coordinateSpace="normalized" (0..1000).</value>
+  </data>
+  <data name="Key_SeparateModifierWarning" xml:space="preserve">
+    <value>Modifier array {0} presses and releases each key separately. Use "{1}" in one string for a shortcut chord.</value>
+  </data>
+  <data name="Inp_ClickTextRepeatedMissHint" xml:space="preserve">
+    <value>console_click_text failed {0} times in a row here. Use console_screenshot(showMarks=true) and click by markId or coordinates instead.</value>
+  </data>
+  <data name="Inp_WaitTextAppearTimedOutWithCandidates" xml:space="preserve">
+    <value>Timed out waiting for text to appear: {0}. Visible text on screen: {1}</value>
+  </data>
+  <data name="Inp_WaitTextDisappearTimedOutWithCandidates" xml:space="preserve">
+    <value>Timed out waiting for text to disappear: {0}. Visible text on screen: {1}</value>
+  </data>
+  <data name="Inp_BatchStepFailedSummary" xml:space="preserve">
+    <value>Batch stopped at step {0} ({1}): {2}</value>
+  </data>
+  <data name="Inp_RdpBasicChineseImeActiveWarning" xml:space="preserve">
+    <value>Guest Chinese IME badge appears active while typing ASCII in RdpBasic. If letters turned into Chinese characters or lost spaces, send Shift once to switch IME to English mode, Ctrl+A, and retype.</value>
+  </data>
+  <data name="Con_StuckCircuitBreak" xml:space="preserve">
+    <value>Circuit breaker triggered: {0} consecutive interactive actions produced no screen change. Re-inspect via console_screenshot(showMarks=true) or console_ocr, use console_rollback, or change approach.</value>
+  </data>
+  <data name="Inp_ClickSelectionOnlyHint" xml:space="preserve">
+    <value>Only a small highlight changed near the click spot. If you meant to open an icon or item, use double_click (or doubleClick=true).</value>
+  </data>
+  <data name="Con_ConnectRdpBasicGuidance" xml:space="preserve">
+    <value>Connected via RdpBasic (scancode only, no clipboard/unicode/resize). {0}For scripts, files, or structured automation prefer vm_kvp_set, vm_iso_mount_files, or console_serial_connect.</value>
+  </data>
+  <data name="Con_ConnectImeToggleClause" xml:space="preserve">
+    <value>Chinese IME badge appears active, toggle Shift before typing ASCII. </value>
+  </data>
+  <data name="Con_ConnectRdpBasicLiteImeGuidance" xml:space="preserve">
+    <value>RdpBasic active and Chinese IME badge detected: send Shift to toggle to English mode before typing ASCII commands.</value>
+  </data>
+  <data name="Inp_BatchCompletedResumeHint" xml:space="preserve">
+    <value>Completed before failure: {0}. Resume from the remaining steps instead of repeating earlier ones.</value>
+  </data>
+  <data name="Tool_console_click_text_Param_textAnyOf" xml:space="preserve">
+    <value>Alternative target texts (clicks first match).</value>
+  </data>
+  <data name="Tool_console_wait_Param_untilTextAnyOf" xml:space="preserve">
+    <value>Alternative OCR texts to appear (matches any).</value>
+  </data>
+  <data name="BatchStep_textAnyOf" xml:space="preserve">
+    <value>Alternative target texts for wait_text/click_text.</value>
+  </data>
+  <data name="BatchStep_showMarks" xml:space="preserve">
+    <value>Refresh Set-of-Mark boxes in screenshot step, default true.</value>
+  </data>
+  <data name="BatchStep_includeIcons" xml:space="preserve">
+    <value>Include icon marks in screenshot step, default true.</value>
+  </data>
+  <data name="BatchStep_showGrid" xml:space="preserve">
+    <value>Grid option for screenshot step.</value>
+  </data>
+  <data name="Err_InvalidWildcardPattern" xml:space="preserve">
+    <value>Wildcard pattern cannot be empty.</value>
+  </data>
+  <data name="Err_WildcardPatternTooLong" xml:space="preserve">
+    <value>Wildcard pattern cannot exceed {0} characters.</value>
+  </data>
+  <data name="Err_WildcardTooComplex" xml:space="preserve">
+    <value>Wildcard pattern can contain at most {0} asterisk characters.</value>
+  </data>
+  <data name="Scope_VmNotAllowed" xml:space="preserve">
+    <value>Target virtual machine is outside the configured --vm-allowlist scope.</value>
+  </data>
+  <data name="Scope_VmNameNotAllowed" xml:space="preserve">
+    <value>Virtual machine name is not permitted by the configured --vm-allowlist scope.</value>
+  </data>
+  <data name="Scope_AllowlistTooMany" xml:space="preserve">
+    <value>--vm-allowlist supports at most 256 entries.</value>
+  </data>
+  <data name="Http_NotFound" xml:space="preserve">
+    <value>Not found. Use the /mcp endpoint.</value>
+  </data>
+  <data name="Http_TooManyAuthFailures" xml:space="preserve">
+    <value>Too many failed authentication attempts, retry later.</value>
+  </data>
+  <data name="Policy_VmScopeReflectionBlocked" xml:space="preserve">
+    <value>Direct Core reflection for VM, device, and console groups is disabled while --vm-allowlist is active. Use scoped VM and console tools instead.</value>
+  </data>
+  <data name="Codec_MaxDepthExceeded" xml:space="preserve">
+    <value>JSON nesting depth cannot exceed {0}.</value>
+  </data>
+  <data name="Codec_SecretEnvReserved" xml:space="preserve">
+    <value>Internal EXHYPERV_MCP_* environment variables cannot be read through $environment.</value>
+  </data>
+  <data name="Codec_CollectionTooLarge" xml:space="preserve">
+    <value>Collection cannot exceed {0} items.</value>
+  </data>
+  <data name="Ser_PipeNotBoundToVm" xml:space="preserve">
+    <value>Explicit serial pipe path must match a COM pipe configured on the target virtual machine.</value>
+  </data>
+  <data name="Ser_LocalPipeOnly" xml:space="preserve">
+    <value>Only local named pipes under \\.\pipe\ are permitted.</value>
+  </data>
+  <data name="Iso_InvalidVolumeLabel" xml:space="preserve">
+    <value>volumeLabel must be 1 to 32 ASCII letters, digits, underscores, or hyphens.</value>
+  </data>
+  <data name="Iso_MaxFilesExceeded" xml:space="preserve">
+    <value>Temporary ISO delivery cannot exceed {0} files.</value>
+  </data>
+  <data name="Iso_MaxDepthExceeded" xml:space="preserve">
+    <value>Temporary ISO directory nesting cannot exceed {0} levels.</value>
+  </data>
+  <data name="Policy_IsoSandboxReflectionBlocked" xml:space="preserve">
+    <value>Direct IsoBuilderService reflection is disabled while ISO path restrictions are active. Use vm_iso_mount_files instead.</value>
   </data>
 </root>

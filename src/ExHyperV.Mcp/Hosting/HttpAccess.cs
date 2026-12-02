@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -10,6 +11,21 @@ namespace ExHyperV.Mcp.Hosting;
 
 internal static class HttpAccess
 {
+    private const int AuthFailureLimitPerWindow = 20;
+    private const int AuthFailureWindowSeconds = 60;
+    private const int MaxTrackedClientBuckets = 1024;
+
+    private sealed class FailureBucket
+    {
+        public readonly object Gate = new();
+        public readonly Queue<long> TimestampsMs = new();
+        public long LastSeenMs;
+    }
+
+    private static readonly ConcurrentDictionary<string, FailureBucket> AuthFailureBuckets = new(StringComparer.Ordinal);
+
+    internal static void ResetRateLimitsForTests() => AuthFailureBuckets.Clear();
+
     public static async Task InvokeAsync(HttpContext context, RequestDelegate next, McpLaunchOptions options)
     {
         var previousCulture = CultureInfo.CurrentUICulture;
@@ -22,9 +38,15 @@ internal static class HttpAccess
 
         try
         {
-            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-            context.Response.Headers["X-Frame-Options"] = "DENY";
+            ApplySecurityHeaders(context.Response);
+
             var request = context.Request;
+            if (request.Path.HasValue && !request.Path.Equals("/mcp", StringComparison.Ordinal))
+            {
+                await Reject(context, StatusCodes.Status404NotFound, L.Get("Http_NotFound"));
+                return;
+            }
+
             string host = request.Host.Host.Trim('[', ']');
             bool localhost = host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
             bool isIp = IPAddress.TryParse(host, out var ip);
@@ -40,6 +62,13 @@ internal static class HttpAccess
                 return;
             }
 
+            if (request.Headers.TryGetValue("Sec-Fetch-Site", out var fetchSites)
+                && (fetchSites.Count != 1 || fetchSites[0] is not ("same-origin" or "none")))
+            {
+                await Reject(context, StatusCodes.Status403Forbidden, L.Get("Http_OriginMismatch"));
+                return;
+            }
+
             if (request.Headers.TryGetValue("Origin", out var origins))
             {
                 if (origins.Count != 1 || !Uri.TryCreate(origins[0], UriKind.Absolute, out var origin)
@@ -51,21 +80,25 @@ internal static class HttpAccess
                     return;
                 }
             }
-            else if (request.Headers.TryGetValue("Sec-Fetch-Site", out var fetchSites)
-                && (fetchSites.Count != 1 || fetchSites[0] is not ("same-origin" or "none")))
-            {
-                await Reject(context, StatusCodes.Status403Forbidden, L.Get("Http_OriginMismatch"));
-                return;
-            }
 
+            string clientKey = NormalizeClientKey(context.Connection.RemoteIpAddress);
             if (options.TokenHash is { } expected)
             {
-                bool valid = AuthenticationHeaderValue.TryParse(request.Headers.Authorization.ToString(), out var header)
+                if (IsRateLimited(clientKey))
+                {
+                    context.Response.Headers.RetryAfter = AuthFailureWindowSeconds.ToString(CultureInfo.InvariantCulture);
+                    await Reject(context, StatusCodes.Status429TooManyRequests, L.Get("Http_TooManyAuthFailures"));
+                    return;
+                }
+
+                bool valid = request.Headers.Authorization.Count == 1
+                    && AuthenticationHeaderValue.TryParse(request.Headers.Authorization[0], out var header)
                     && header.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
                     && header.Parameter is { Length: >= 32 and <= 512 } token
                     && CryptographicOperations.FixedTimeEquals(expected, SHA256.HashData(Encoding.UTF8.GetBytes(token)));
                 if (!valid)
                 {
+                    RecordAuthFailure(clientKey);
                     context.Response.Headers.WWWAuthenticate = "Bearer realm=\"ExHyperV.Mcp\"";
                     await Reject(context, StatusCodes.Status401Unauthorized, L.Get("Http_BearerRequired"));
                     return;
@@ -78,7 +111,6 @@ internal static class HttpAccess
                 return;
             }
 
-            context.Response.Headers.CacheControl = "no-store";
             await next(context);
         }
         finally
@@ -87,10 +119,68 @@ internal static class HttpAccess
         }
     }
 
+    private static void ApplySecurityHeaders(HttpResponse response)
+    {
+        response.Headers.CacheControl = "no-store";
+        response.Headers.XContentTypeOptions = "nosniff";
+        response.Headers.XFrameOptions = "DENY";
+        response.Headers["Referrer-Policy"] = "no-referrer";
+        response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+        response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+    }
+
+    private static string NormalizeClientKey(IPAddress? address)
+    {
+        if (address is null) return "unknown";
+        var normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+        return normalized.ToString();
+    }
+
+    private static bool IsRateLimited(string clientKey)
+    {
+        if (!AuthFailureBuckets.TryGetValue(clientKey, out var bucket)) return false;
+        long now = Environment.TickCount64;
+        long cutoff = now - AuthFailureWindowSeconds * 1000L;
+        lock (bucket.Gate)
+        {
+            while (bucket.TimestampsMs.Count > 0 && bucket.TimestampsMs.Peek() < cutoff)
+                bucket.TimestampsMs.Dequeue();
+            return bucket.TimestampsMs.Count >= AuthFailureLimitPerWindow;
+        }
+    }
+
+    private static void RecordAuthFailure(string clientKey)
+    {
+        long now = Environment.TickCount64;
+        long cutoff = now - AuthFailureWindowSeconds * 1000L;
+        if (AuthFailureBuckets.Count >= MaxTrackedClientBuckets && !AuthFailureBuckets.ContainsKey(clientKey))
+        {
+            foreach (var pair in AuthFailureBuckets)
+            {
+                if (now - Volatile.Read(ref pair.Value.LastSeenMs) > AuthFailureWindowSeconds * 1000L)
+                    AuthFailureBuckets.TryRemove(pair.Key, out _);
+            }
+            if (AuthFailureBuckets.Count >= MaxTrackedClientBuckets)
+            {
+                foreach (var pair in AuthFailureBuckets.Take(64))
+                    AuthFailureBuckets.TryRemove(pair.Key, out _);
+            }
+        }
+
+        var bucket = AuthFailureBuckets.GetOrAdd(clientKey, static _ => new FailureBucket());
+        lock (bucket.Gate)
+        {
+            bucket.LastSeenMs = now;
+            while (bucket.TimestampsMs.Count > 0 && bucket.TimestampsMs.Peek() < cutoff)
+                bucket.TimestampsMs.Dequeue();
+            bucket.TimestampsMs.Enqueue(now);
+        }
+    }
+
     private static Task Reject(HttpContext context, int status, string message)
     {
         context.Response.StatusCode = status;
-        context.Response.Headers.CacheControl = "no-store";
+        ApplySecurityHeaders(context.Response);
         return context.Response.WriteAsJsonAsync(new { error = message }, context.RequestAborted);
     }
 }

@@ -22,7 +22,8 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
 
     internal object? Decode(JsonElement input, Type type, ApiOperation? operation = null, int depth = 0)
     {
-        if (depth > MaxDecodeDepth) throw new ArgumentException("Argument nesting depth exceeds limit.");
+        if (depth > MaxDecodeDepth)
+            throw new ArgumentException(L.Format("Codec_MaxDepthExceeded", MaxDecodeDepth));
         if (type.IsByRef) type = type.GetElementType()!;
         if (input.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
@@ -47,8 +48,11 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         {
             policy?.DemandSecretEnvironment();
             string? name = environment.ValueKind == JsonValueKind.String ? environment.GetString() : null;
-            if (type != typeof(string) || string.IsNullOrWhiteSpace(name)
-                || !name.StartsWith("EXHYPERV_", StringComparison.Ordinal) || IsForbiddenHostEnv(name))
+            if (!string.IsNullOrEmpty(name) && IsForbiddenHostEnv(name))
+                throw new ArgumentException(L.Get("Codec_SecretEnvReserved"));
+            if (type != typeof(string) || string.IsNullOrWhiteSpace(name) || name.Length > 128
+                || !name.StartsWith("EXHYPERV_", StringComparison.Ordinal)
+                || !name.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_'))
                 throw new ArgumentException(L.Get("Codec_SecretEnvPrefix"));
             return Environment.GetEnvironmentVariable(name) ?? throw new ArgumentException(L.Format("Codec_SecretEnvMissing", name));
         }
@@ -70,14 +74,12 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("$type", out var actual) && actual.ValueKind == JsonValueKind.String
                 && catalog.ResolveType(actual.GetString()!) is var concreteType && concreteType != typeof(object))
                 return Decode(input, concreteType, operation, depth + 1);
-            if (input.ValueKind == JsonValueKind.Array && input.GetArrayLength() > MaxCollectionItems)
-                throw new ArgumentException("Collection element count exceeds limit.");
             return input.ValueKind switch
             {
                 JsonValueKind.String => input.GetString(), JsonValueKind.Number => input.TryGetInt64(out long number) ? number : input.GetDouble(),
                 JsonValueKind.True => true, JsonValueKind.False => false,
-                JsonValueKind.Array => input.EnumerateArray().Select(item => Decode(item, typeof(object), operation, depth + 1)).ToArray(),
-                _ => DecodeObjectMap(input, operation, depth + 1)
+                JsonValueKind.Array => DecodeObjectArray(input, operation, depth + 1),
+                _ => DecodeObjectDictionary(input, operation, depth + 1)
             };
         }
         if (type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal) || type == typeof(Guid)
@@ -88,7 +90,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             if (input.ValueKind != JsonValueKind.Array) throw new ArgumentException(L.Format("Codec_ValueRequired", type.Name));
             int count = input.GetArrayLength();
             int maxLen = type == typeof(byte[]) ? MaxBinaryBytes : MaxCollectionItems;
-            if (count > maxLen) throw new ArgumentException("Array length exceeds limit.");
+            if (count > maxLen) throw new ArgumentException(L.Format("Codec_CollectionTooLarge", maxLen));
             var array = Array.CreateInstance(type.GetElementType()!, count);
             int i = 0;
             foreach (var item in input.EnumerateArray()) array.SetValue(Decode(item, type.GetElementType()!, operation, depth + 1), i++);
@@ -101,11 +103,17 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException(L.Format("Codec_ObjectOrHandleRequired", type.Name));
             var arguments = dictionary.GetGenericArguments();
             Type concrete = type.IsInterface || type.IsAbstract ? typeof(Dictionary<,>).MakeGenericType(arguments) : type;
+            if (!IsSafeBclCollection(concrete))
+            {
+                var ctor = concrete.GetConstructor(Type.EmptyTypes) ?? throw new ArgumentException(L.Format("Codec_CollectionCreateFailed", type.Name));
+                policy?.DemandConstruction(ctor);
+            }
             var result = (IDictionary)Activator.CreateInstance(concrete)!;
             int count = 0;
             foreach (var property in input.EnumerateObject())
             {
-                if (++count > MaxCollectionItems) throw new ArgumentException("Dictionary entry count exceeds limit.");
+                if (++count > MaxCollectionItems)
+                    throw new ArgumentException(L.Format("Codec_CollectionTooLarge", MaxCollectionItems));
                 object key = arguments[0] == typeof(string) ? property.Name : arguments[0].IsEnum ? Enum.Parse(arguments[0], property.Name)
                     : arguments[0] == typeof(Guid) ? Guid.Parse(property.Name) : Convert.ChangeType(property.Name, arguments[0]);
                 result.Add(key, Decode(property.Value, arguments[1], operation, depth + 1));
@@ -115,12 +123,20 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         Type? enumerable = type.GetInterfaces().Append(type).FirstOrDefault(item => item.IsGenericType && item.GetGenericTypeDefinition() == typeof(IEnumerable<>));
         if (enumerable != null && input.ValueKind == JsonValueKind.Array)
         {
-            if (input.GetArrayLength() > MaxCollectionItems) throw new ArgumentException("Collection element count exceeds limit.");
+            if (input.GetArrayLength() > MaxCollectionItems)
+                throw new ArgumentException(L.Format("Codec_CollectionTooLarge", MaxCollectionItems));
             Type element = enumerable.GetGenericArguments()[0];
             var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(element))!;
             foreach (var item in input.EnumerateArray()) list.Add(Decode(item, element, operation, depth + 1));
             if (type.IsInstanceOfType(list)) return list;
             Type concrete = type.IsInterface && type.Name.Contains("Set") ? typeof(HashSet<>).MakeGenericType(element) : type;
+            if (!IsSafeBclCollection(concrete))
+            {
+                var ctor = concrete.GetConstructor([typeof(IEnumerable<>).MakeGenericType(element)])
+                    ?? concrete.GetConstructor([list.GetType()])
+                    ?? throw new ArgumentException(L.Format("Codec_CollectionCreateFailed", type.Name));
+                policy?.DemandConstruction(ctor);
+            }
             return Activator.CreateInstance(concrete, [list]) ?? throw new ArgumentException(L.Format("Codec_CollectionCreateFailed", type.Name));
         }
         if (input.ValueKind != JsonValueKind.Object) throw new ArgumentException(L.Format("Codec_ObjectOrHandleRequired", type.Name));
@@ -199,17 +215,41 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         return instance;
     }
 
-    private Dictionary<string, object?> DecodeObjectMap(JsonElement input, ApiOperation? operation, int depth)
+    private object?[] DecodeObjectArray(JsonElement input, ApiOperation? operation, int depth)
     {
-        var map = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var item in input.EnumerateObject())
-        {
-            if (map.Count >= MaxCollectionItems) throw new ArgumentException("Object property count exceeds limit.");
-            map[item.Name] = Decode(item.Value, typeof(object), operation, depth);
-        }
-        return map;
+        if (input.GetArrayLength() > MaxCollectionItems)
+            throw new ArgumentException(L.Format("Codec_CollectionTooLarge", MaxCollectionItems));
+        return input.EnumerateArray().Select(item => Decode(item, typeof(object), operation, depth)).ToArray();
     }
 
+    private Dictionary<string, object?> DecodeObjectDictionary(JsonElement input, ApiOperation? operation, int depth)
+    {
+        var dict = new Dictionary<string, object?>(StringComparer.Ordinal);
+        int count = 0;
+        foreach (var item in input.EnumerateObject())
+        {
+            if (++count > MaxCollectionItems)
+                throw new ArgumentException(L.Format("Codec_CollectionTooLarge", MaxCollectionItems));
+            dict[item.Name] = Decode(item.Value, typeof(object), operation, depth);
+        }
+        return dict;
+    }
+
+    private static bool IsSafeBclCollection(Type type)
+    {
+        if (!type.IsGenericType) return false;
+        Type def = type.GetGenericTypeDefinition();
+        return def == typeof(Dictionary<,>) || def == typeof(List<>) || def == typeof(HashSet<>);
+    }
+
+    private static bool IsSecretMemberName(string name) =>
+        name.Contains("Password", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("Secret", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("PrivateKey", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("ApiKey", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("AccessToken", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("AuthToken", StringComparison.OrdinalIgnoreCase);
     public object? Pack(object? value, bool owned = true, int depth = 8, bool retain = false, Guid? parent = null) =>
         Pack(value, owned, depth, retain, parent, false, new(ReferenceEqualityComparer.Instance));
 
@@ -252,12 +292,12 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
             foreach (var property in properties.DistinctBy(item => item.Name))
             {
                 if (property.GetMethod?.IsPublic != true || property.GetIndexParameters().Length > 0 || property.PropertyType.IsByRefLike) continue;
-                if (property.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || property.Name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)) { data[property.Name] = L.Get("Codec_RedactedSecret"); continue; }
+                if (IsSecretMemberName(property.Name)) { data[property.Name] = L.Get("Codec_RedactedSecret"); continue; }
                 try { data[property.Name] = Pack(property.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents); }
                 catch (Exception error) { data[property.Name] = new { readError = error.GetBaseException().Message }; }
             }
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
-                data[field.Name] = field.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || field.Name.Contains("Passphrase", StringComparison.OrdinalIgnoreCase)
+                data[field.Name] = IsSecretMemberName(field.Name)
                     ? L.Get("Codec_RedactedSecret") : Pack(field.GetValue(value), childOwned, depth - 1, false, childParent, snapshot, parents);
             return data;
         }

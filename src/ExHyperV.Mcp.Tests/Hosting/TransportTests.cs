@@ -147,7 +147,7 @@ public sealed class TransportTests
         string prevToken = Environment.GetEnvironmentVariable("EXHYPERV_MCP_TOKEN") ?? "";
         try
         {
-            string testToken = new('Z', 32);
+            string testToken = "ExHV_IPv6_Test_Token_0123456789ab";
             Environment.SetEnvironmentVariable("EXHYPERV_MCP_TOKEN", testToken);
             var ipv6Opts = ExHyperV.Mcp.Hosting.McpLaunchOptions.Parse(["--transport", "http", "--url", "http://[2001:db8::1]:5188"]);
             var v6Ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();

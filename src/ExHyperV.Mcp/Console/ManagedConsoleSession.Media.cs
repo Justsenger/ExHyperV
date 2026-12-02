@@ -52,15 +52,9 @@ public sealed partial class ManagedConsoleSession
         if (frame is null) return (null, null);
         bool isBlank = RecordFrame(frame);
 
-        ConsoleScreenMark[]? marks = null;
-        if (showMarks)
-        {
-            var ocr = await RecognizeOcrOnFrameAsync(frame, ocrEngine, crop, ocrLanguage, includeWords: true, cancellationToken);
-            var list = ConsoleVisualDetector.BuildMarksFromOcr(ocr, frame, crop, includeIcons: includeIcons);
-            marks = list.ToArray();
-            // Always update cached marks whenever new marks are rendered and returned to AI (mark X/Y are already in full guest coordinates).
-            SetMarks(marks, frame.Sequence, frame.Width, frame.Height);
-        }
+        ConsoleScreenMark[]? marks = showMarks
+            ? await ExtractMarksAndRecordAsync(frame, ocrEngine, crop, includeIcons, ocrLanguage, cancellationToken)
+            : null;
 
         ConsoleClickMarker? clickMarker = showLastClick ? LastClick : null;
         var opts = new ConsoleImageOptions(format, quality, maxWidth is int m and > 0 ? m : null, crop, showGrid, marks, clickMarker);
@@ -73,6 +67,44 @@ public sealed partial class ManagedConsoleSession
                 encoded.GuestWidth, encoded.GuestHeight);
         }
         return (encoded, marks);
+    }
+
+    public async Task<ConsoleScreenMark[]?> CaptureMarksOnlyAsync(
+        IConsoleOcrEngine ocrEngine,
+        ConsoleCropRect? crop,
+        bool includeIcons,
+        string? ocrLanguage,
+        CancellationToken cancellationToken)
+    {
+        using var frame = Connection.Video?.CaptureFrame();
+        if (frame is null) return null;
+        RecordFrame(frame);
+        var marks = await ExtractMarksAndRecordAsync(frame, ocrEngine, crop, includeIcons, ocrLanguage, cancellationToken);
+        int mapX = crop?.X ?? 0;
+        int mapY = crop?.Y ?? 0;
+        int mapW = crop?.Width ?? frame.Width;
+        int mapH = crop?.Height ?? frame.Height;
+        lock (gate)
+        {
+            lastImageMapping = new ConsoleLastImageMapping(mapW, mapH, mapX, mapY, mapW, mapH, frame.Width, frame.Height);
+        }
+        return marks;
+    }
+
+    private async Task<ConsoleScreenMark[]> ExtractMarksAndRecordAsync(
+        ConsoleFrame frame,
+        IConsoleOcrEngine ocrEngine,
+        ConsoleCropRect? crop,
+        bool includeIcons,
+        string? ocrLanguage,
+        CancellationToken cancellationToken)
+    {
+        var ocr = await RecognizeOcrOnFrameAsync(frame, ocrEngine, crop, ocrLanguage, includeWords: true, cancellationToken);
+        var list = ConsoleVisualDetector.BuildMarksFromOcr(ocr, frame, crop, includeIcons: includeIcons);
+        var marks = list.ToArray();
+        // Always update cached marks whenever new marks are rendered and returned to AI (mark X/Y are already in full guest coordinates).
+        SetMarks(marks, frame.Sequence, frame.Width, frame.Height);
+        return marks;
     }
 
     public async Task<ConsoleOcrResult?> RecognizeOcrAsync(
@@ -99,20 +131,31 @@ public sealed partial class ManagedConsoleSession
         string? normLang = string.IsNullOrWhiteSpace(languageTag) ? null : languageTag.Trim();
         lock (gate)
         {
-            if (cachedOcr is { } c
-                && c.Sequence == frame.Sequence
-                && Equals(c.Crop, crop)
-                && string.Equals(c.Language, normLang, StringComparison.OrdinalIgnoreCase)
-                && (c.IncludeWords || !includeWords))
+            for (int i = cachedOcrEntries.Count - 1; i >= 0; i--)
             {
-                return c.Result;
+                var c = cachedOcrEntries[i];
+                if (c.Sequence == frame.Sequence
+                    && Equals(c.Crop, crop)
+                    && string.Equals(c.Language, normLang, StringComparison.OrdinalIgnoreCase)
+                    && (c.IncludeWords || !includeWords))
+                {
+                    return c.Result;
+                }
             }
         }
 
         var result = await ocrEngine.RecognizeAsync(frame, crop, normLang, includeWords, cancellationToken);
         lock (gate)
         {
-            cachedOcr = new CachedOcrEntry(frame.Sequence, crop, normLang, includeWords, result);
+            if (cachedOcrEntries.Count > 0 && cachedOcrEntries[0].Sequence != frame.Sequence)
+                cachedOcrEntries.Clear();
+            cachedOcrEntries.RemoveAll(c =>
+                c.Sequence == frame.Sequence
+                && Equals(c.Crop, crop)
+                && string.Equals(c.Language, normLang, StringComparison.OrdinalIgnoreCase));
+            if (cachedOcrEntries.Count >= MaxOcrCachePerFrame)
+                cachedOcrEntries.RemoveAt(0);
+            cachedOcrEntries.Add(new CachedOcrEntry(frame.Sequence, crop, normLang, includeWords, result));
         }
         return result;
     }

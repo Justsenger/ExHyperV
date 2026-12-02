@@ -11,15 +11,17 @@ public sealed class VmIsoTools
 {
     private readonly TempIsoDeliveries deliveries;
     private readonly Action requireAdministrator;
+    private readonly VmScopeGuard scopeGuard;
 
-    public VmIsoTools(TempIsoDeliveries deliveries)
-        : this(deliveries, ToolReply.RequireAdministrator)
+    public VmIsoTools(TempIsoDeliveries deliveries, VmScopeGuard scopeGuard)
+        : this(deliveries, ToolReply.RequireAdministrator, scopeGuard)
     { }
 
-    internal VmIsoTools(TempIsoDeliveries deliveries, Action requireAdministrator)
+    internal VmIsoTools(TempIsoDeliveries deliveries, Action requireAdministrator, VmScopeGuard? scopeGuard = null)
     {
         this.deliveries = deliveries;
         this.requireAdministrator = requireAdministrator;
+        this.scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
     }
 
     [McpServerTool(Name = "vm_iso_mount_files", Title = "Deliver Files via Temporary Read-Only ISO", Destructive = true, OpenWorld = false)]
@@ -31,6 +33,7 @@ public sealed class VmIsoTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
         var snapshot = await deliveries.MountFilesAsync(vmId, paths, volumeLabel, cancellationToken);
         return ToolReply.Result(snapshot);
     });

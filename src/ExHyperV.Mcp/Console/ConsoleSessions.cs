@@ -11,6 +11,8 @@ public sealed class ConsoleSessions
     private readonly ApiObjects objects;
     private readonly Func<ConsoleConnectionOptions, string, IConsoleConnection> connectionFactory;
     private readonly object gate = new();
+    private readonly HashSet<Guid> closedSessionIds = [];
+    private readonly Queue<Guid> closedSessionOrder = new();
 
     public ConsoleSessions(ApiObjects objects)
         : this(objects, ConsoleService.CreateConnection)
@@ -231,12 +233,30 @@ public sealed class ConsoleSessions
             throw new TimeoutException(L.Format("Con_ReconnectTimedOut", waitForFirstFrameMs, nextBackend));
     }
 
-    public ManagedConsoleSession Get(Guid sessionId) => objects.Get(sessionId) as ManagedConsoleSession
-        ?? throw new ArgumentException(L.Get("Con_InvalidSessionId"));
+    public ManagedConsoleSession Get(Guid sessionId)
+    {
+        try
+        {
+            return objects.Get(sessionId) as ManagedConsoleSession
+                ?? throw new ArgumentException(L.Get("Con_InvalidSessionId"));
+        }
+        catch (ArgumentException) when (WasClosed(sessionId))
+        {
+            throw new ArgumentException(L.Get("Con_SessionAlreadyClosed"));
+        }
+    }
 
     public ApiObjects.Lease Use(Guid sessionId)
     {
-        var lease = objects.Use(sessionId);
+        ApiObjects.Lease lease;
+        try
+        {
+            lease = objects.Use(sessionId);
+        }
+        catch (ArgumentException) when (WasClosed(sessionId))
+        {
+            throw new ArgumentException(L.Get("Con_SessionAlreadyClosed"));
+        }
         if (lease.Value is not ManagedConsoleSession)
         {
             lease.Dispose();
@@ -252,6 +272,23 @@ public sealed class ConsoleSessions
     {
         _ = Get(sessionId);
         await objects.ReleaseAsync(sessionId);
+        MarkClosed(sessionId);
         return true;
+    }
+
+    private bool WasClosed(Guid sessionId)
+    {
+        lock (gate) return closedSessionIds.Contains(sessionId);
+    }
+
+    private void MarkClosed(Guid sessionId)
+    {
+        lock (gate)
+        {
+            if (!closedSessionIds.Add(sessionId)) return;
+            closedSessionOrder.Enqueue(sessionId);
+            while (closedSessionOrder.Count > 1024)
+                closedSessionIds.Remove(closedSessionOrder.Dequeue());
+        }
     }
 }

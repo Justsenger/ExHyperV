@@ -29,6 +29,7 @@ public sealed class ServerAndHostTools(McpLaunchOptions launch, InvocationJourna
             responseContract = 2,
             readOnly = launch.ReadOnly,
             profile = launch.Profile,
+            vmScopeRestricted = launch.HasVmAllowlist,
             toolsets = launch.Toolsets,
             version = typeof(ServerAndHostTools).Assembly.GetName().Version?.ToString(),
             coreVersion = typeof(VmQueryService).Assembly.GetName().Version?.ToString(),

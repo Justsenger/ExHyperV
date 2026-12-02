@@ -203,10 +203,15 @@ public sealed class InvocationJournal
         File.Move(temporary, file, overwrite: true);
     }
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
-    private static string Canonical(JsonElement value) => value.ValueKind switch
+    private static string Canonical(JsonElement value, int depth = 0)
     {
-        JsonValueKind.Object => "{" + string.Join(",", value.EnumerateObject().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => JsonSerializer.Serialize(property.Name) + ":" + Canonical(property.Value))) + "}",
-        JsonValueKind.Array => "[" + string.Join(",", value.EnumerateArray().Select(Canonical)) + "]",
-        JsonValueKind.Undefined => "null", _ => value.GetRawText()
-    };
+        if (depth > 64)
+            throw new ArgumentException(L.Format("Codec_MaxDepthExceeded", 64));
+        return value.ValueKind switch
+        {
+            JsonValueKind.Object => "{" + string.Join(",", value.EnumerateObject().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => JsonSerializer.Serialize(property.Name) + ":" + Canonical(property.Value, depth + 1))) + "}",
+            JsonValueKind.Array => "[" + string.Join(",", value.EnumerateArray().Select(item => Canonical(item, depth + 1))) + "]",
+            JsonValueKind.Undefined => "null", _ => value.GetRawText()
+        };
+    }
 }

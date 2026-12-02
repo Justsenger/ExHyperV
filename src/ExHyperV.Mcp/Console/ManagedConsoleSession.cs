@@ -23,11 +23,13 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
 
     private const int MaxFrameHistory = 256;
     private const int MaxTraceEntries = 64;
+    private const int MaxOcrCachePerFrame = 6;
     private readonly object gate = new();
     private readonly SemaphoreSlim operationGate = new(1, 1);
     private readonly List<TaskCompletionSource> waiters = [];
     private readonly Queue<FrameRecord> frameHistory = new();
     private readonly Queue<ConsoleTraceEntry> traceHistory = new();
+    private readonly List<CachedOcrEntry> cachedOcrEntries = [];
     private IConsoleConnection connection;
     private ConsoleConnectionOptions lastOptions;
     private bool connected;
@@ -53,11 +55,12 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
     private long lastMarksFrameSequence;
     private int lastMarksGuestWidth;
     private int lastMarksGuestHeight;
-    private CachedOcrEntry? cachedOcr;
     private ConsoleLastImageMapping? lastImageMapping;
     private ConsoleClickMarker? lastClick;
     private ConsoleCursorInfo lastCursor = ConsoleCursorAnalyzer.Hidden(0);
     private long cursorChangeCount;
+    private int clickTextMissStreak;
+    private int unchangedInteractiveStreak;
     private string? boundCheckpointId;
     private string? boundCheckpointName;
 
@@ -194,9 +197,11 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
             lastMarksFrameSequence = 0;
             lastMarksGuestWidth = 0;
             lastMarksGuestHeight = 0;
-            cachedOcr = null;
+            cachedOcrEntries.Clear();
             lastImageMapping = null;
             lastClick = null;
+            clickTextMissStreak = 0;
+            unchangedInteractiveStreak = 0;
             lastCursor = ConsoleCursorAnalyzer.Hidden(0);
             cursorChangeCount = 0;
             frameHistory.Clear();
@@ -256,17 +261,56 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         lock (gate) lastClick = new ConsoleClickMarker(guestX, guestY);
     }
 
-    public string? RecordActionAndCheckStuck(string action, int? guestX, int? guestY, bool changed, string? note = null)
+    public int RecordClickTextOutcome(bool matched)
     {
         lock (gate)
         {
+            if (matched)
+            {
+                clickTextMissStreak = 0;
+                return 0;
+            }
+            return ++clickTextMissStreak;
+        }
+    }
+
+    public void RecordScreenInspection()
+    {
+        lock (gate)
+        {
+            clickTextMissStreak = 0;
+            unchangedInteractiveStreak = 0;
+        }
+    }
+
+    public string? RecordActionAndCheckStuck(string action, int? guestX, int? guestY, bool changed, string? note = null)
+        => RecordActionWithBreaker(action, guestX, guestY, changed, note).Warning;
+
+    public (string? Warning, bool CircuitBroken) RecordActionWithBreaker(string action, int? guestX, int? guestY, bool changed, string? note = null)
+    {
+        lock (gate)
+        {
+            clickTextMissStreak = 0;
             var entry = new ConsoleTraceEntry(DateTimeOffset.UtcNow, action, guestX, guestY, changed, lastFrameSequence, note);
             while (traceHistory.Count >= MaxTraceEntries) traceHistory.Dequeue();
             traceHistory.Enqueue(entry);
 
-            if (changed || traceHistory.Count < 3) return null;
+            if (changed)
+            {
+                unchangedInteractiveStreak = 0;
+                return (null, false);
+            }
+
+            bool isPassive = string.Equals(action, "mouse:move", StringComparison.OrdinalIgnoreCase);
+            if (!isPassive)
+                unchangedInteractiveStreak++;
+
+            if (!isPassive && unchangedInteractiveStreak >= 5)
+                return (L.Format("Con_StuckCircuitBreak", unchangedInteractiveStreak), true);
+
+            if (traceHistory.Count < 3) return (null, false);
             var recent = traceHistory.TakeLast(3).ToArray();
-            if (recent.Any(e => e.Changed)) return null;
+            if (recent.Any(e => e.Changed)) return (null, false);
 
             bool sameAction = recent.All(e => string.Equals(e.Action, action, StringComparison.OrdinalIgnoreCase));
             if (sameAction)
@@ -275,14 +319,14 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                 {
                     bool nearby = recent.All(e => Math.Abs(e.GuestX!.Value - guestX.Value) <= 32 && Math.Abs(e.GuestY!.Value - guestY.Value) <= 32);
                     if (nearby)
-                        return L.Get("Con_StuckNearby");
+                        return (L.Get("Con_StuckNearby"), false);
                 }
-                return L.Get("Con_StuckRepeated");
+                return (L.Get("Con_StuckRepeated"), false);
             }
 
             if (traceHistory.Count >= 4 && traceHistory.TakeLast(4).All(e => !e.Changed))
-                return L.Format("Con_StuckMixed", 4);
-            return null;
+                return (L.Format("Con_StuckMixed", 4), false);
+            return (null, false);
         }
     }
 
@@ -388,7 +432,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
         if (LastFrameIsBlank)
         {
             long remaining = deadline - Environment.TickCount64;
-            int extraWait = (int)Math.Clamp(remaining, 0, 500);
+            int extraWait = (int)Math.Clamp(remaining, 0, 450);
             if (extraWait > 0)
                 await WaitUntilAsync(() => !lastFrameIsBlank || disconnected, extraWait, cancellationToken);
         }
@@ -401,11 +445,13 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                 input.SendPointer(2, 2, ConsolePointerButton.None, false, 0);
             }
             catch { }
+        }
 
+        if (LastFrameIsBlank && !IsDisconnected)
+        {
             long remaining = deadline - Environment.TickCount64;
-            int wakeWait = (int)Math.Clamp(remaining, 0, 900);
-            if (wakeWait > 0)
-                await WaitUntilAsync(() => !lastFrameIsBlank || disconnected, wakeWait, cancellationToken);
+            if (remaining > 0)
+                await WaitUntilAsync(() => !lastFrameIsBlank || disconnected, (int)remaining, cancellationToken);
         }
         return true;
     }
@@ -568,7 +614,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
                 {
                     frameHistory.Clear();
                     evictedUpToSequence = Math.Max(evictedUpToSequence, frame.Sequence - 1);
-                    cachedOcr = null;
+                    cachedOcrEntries.Clear();
                     lastImageMapping = null;
                 }
                 lastFrameSequence = frame.Sequence;
@@ -701,7 +747,7 @@ public sealed partial class ManagedConsoleSession : IAsyncDisposable
             {
                 frameHistory.Clear();
                 evictedUpToSequence = Math.Max(evictedUpToSequence, frame.Sequence - 1);
-                cachedOcr = null;
+                cachedOcrEntries.Clear();
                 lastImageMapping = null;
             }
 

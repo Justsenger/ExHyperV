@@ -16,6 +16,7 @@ public sealed class ConsoleInputTools
     private readonly IConsoleOcrEngine ocrEngine;
     private readonly Action requireAdministrator;
     private readonly bool isLite;
+    private readonly bool textOnlyVision;
 
     public ConsoleInputTools(
         ConsoleSessions sessions,
@@ -37,6 +38,7 @@ public sealed class ConsoleInputTools
         this.ocrEngine = ocrEngine;
         this.requireAdministrator = requireAdministrator;
         this.isLite = launch?.IsLite == true;
+        this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
     [McpServerTool(Name = "console_mouse", Title = "Send Mouse Action to VM", Destructive = true, OpenWorld = false)]
@@ -100,6 +102,9 @@ public sealed class ConsoleInputTools
 
         long seqBefore = session.LastFrameSequence;
         long cursorBefore = session.CursorChangeCount;
+        string[]? preMarkTexts = markId.HasValue
+            ? session.GetMarksSnapshot().Marks.Select(static m => m.Text).ToArray()
+            : null;
         double effectiveX;
         double effectiveY;
         string effectiveSpace;
@@ -121,11 +126,17 @@ public sealed class ConsoleInputTools
         var (image, marks) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, minWaitMs, minChangedArea,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks, includeIcons: true, ocrLanguage: null, showLastAction, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900);
+            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
         bool cursorChanged = session.CursorChangeCount > cursorBefore;
-        string? warning = session.RecordActionAndCheckStuck($"mouse:{op}", px, py, changed);
+        var rawRegion = session.GetChangedRegionSince(seqBefore);
+        string? changedText = await executor.CaptureChangedTextSummaryAsync(session, seqBefore, changed, null, cancellationToken);
+        string? hint = ConsoleInputExecutor.DetectSelectionOnlyHint(
+            op == "click" && button == ConsolePointerButton.Left,
+            changed, px, py, rawRegion, snapshot.GuestWidth, snapshot.GuestHeight,
+            clickedTextOrMark: markId.HasValue, changedText, preMarkTexts);
+        var (warning, circuitBroken) = session.RecordActionWithBreaker($"mouse:{op}", px, py, changed);
         var payload = new
         {
             accepted = true,
@@ -138,24 +149,27 @@ public sealed class ConsoleInputTools
             toGuestX = op == "drag" ? (ushort?)endX : null,
             toGuestY = op == "drag" ? (ushort?)endY : null,
             cursorChanged,
+            changedText,
+            hint,
             warning,
+            error = circuitBroken ? warning : null,
             session = ConsoleGeometry.DescribeSession(snapshot, isLite),
             hasImage = image is not null,
             changed,
-            changedRegion = ConsoleGeometry.DescribeRegion(session.GetChangedRegionSince(seqBefore), snapshot.GuestWidth, snapshot.GuestHeight, isLite),
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
             marks = ConsoleGeometry.DescribeMarks(marks, isLite),
             image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
-            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
-            : ToolReply.Result(payload);
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)
+            : ToolReply.Result(payload, failed: circuitBroken);
     });
 
     [McpServerTool(Name = "console_click_text", Title = "Click Screen Text via OCR", Destructive = true, OpenWorld = false)]
     [Description("Locate literal text specified by the caller via offline host OCR on the current frame (or search crop) and click its center directly in one call without a separate OCR round-trip.")]
     public Task<CallToolResult> ClickText(
         [Description("sessionId returned by console_connect.")] Guid sessionId,
-        [Description("Target literal text to locate and click (for example \"OK\" or \"Settings\").")] string text,
+        [Description("Target literal text to locate and click (supports \"a||b\" alternatives).")] string? text = null,
         [Description("Perform a double-click instead of a single click, default false.")] bool doubleClick = false,
         [Description("Mouse button: Left (default), Right, or Middle.")] ConsolePointerButton button = ConsolePointerButton.Left,
         [Description("Button press hold duration in milliseconds (0 to 2000), default 30.")] int holdMs = 30,
@@ -182,10 +196,11 @@ public sealed class ConsoleInputTools
         [Description("Overlay numbered Set-of-Mark boxes on the screenshot, default false.")] bool showMarks = false,
         [Description("Optional modifier keys held during the click, such as [\"Ctrl\"] or [\"Shift\"].")] string[]? modifiers = null,
         [Description("Overlay a red crosshair at the clicked position, default false.")] bool showLastAction = false,
+        [Description("Optional alternative literal texts to match via OCR (clicks the first candidate found).")] string[]? textAnyOf = null,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
-        if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException(L.Get("Inp_TextRequired"));
+        if (ConsoleVisualDetector.ParseTargetCandidates(text, textAnyOf).Length == 0) throw new ArgumentException(L.Get("Inp_TextRequired"));
         if (holdMs is < 0 or > 2000) throw new ArgumentException(L.Get("Inp_HoldMsRange"));
         if (waitMs is < 0 or > 30000) throw new ArgumentException(L.Get("Inp_WaitMs30sRange"));
         if (pollIntervalMs is < 100 or > 5000) throw new ArgumentException(L.Get("Vis_PollIntervalRange"));
@@ -210,18 +225,26 @@ public sealed class ConsoleInputTools
 
         long seqBefore = session.LastFrameSequence;
         long cursorBefore = session.CursorChangeCount;
+        string[]? preClickTexts = session.GetMarksSnapshot().Marks.Select(static m => m.Text).ToArray();
         var hit = await executor.ExecuteClickTextAsync(
             session, text, doubleClick, button, holdMs, exact, ignoreSpaces, occurrence,
-            waitMs, pollIntervalMs, language, searchCrop, modifiers, cancellationToken);
+            waitMs, pollIntervalMs, language, searchCrop, modifiers, cancellationToken, textAnyOf);
 
         var (image, marks) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, minWaitMs, 0,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks, includeIcons: true, language, showLastAction, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900);
+            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
         bool cursorChanged = session.CursorChangeCount > cursorBefore;
-        string? warning = session.RecordActionAndCheckStuck("click_text", hit.GuestX, hit.GuestY, changed, hit.Line.Text);
+        var rawRegion = session.GetChangedRegionSince(seqBefore);
+        string? changedText = await executor.CaptureChangedTextSummaryAsync(session, seqBefore, changed, language, cancellationToken);
+        string[] baselineTexts = preClickTexts.Length > 0 ? preClickTexts : [hit.Line.Text];
+        string? hint = ConsoleInputExecutor.DetectSelectionOnlyHint(
+            !doubleClick && button == ConsolePointerButton.Left,
+            changed, hit.GuestX, hit.GuestY, rawRegion, snapshot.GuestWidth, snapshot.GuestHeight,
+            clickedTextOrMark: true, changedText, baselineTexts);
+        var (warning, circuitBroken) = session.RecordActionWithBreaker("click_text", hit.GuestX, hit.GuestY, changed, hit.Line.Text);
         var payload = new
         {
             accepted = true,
@@ -233,17 +256,20 @@ public sealed class ConsoleInputTools
             normalizedX = hit.Line.CenterX,
             normalizedY = hit.Line.CenterY,
             cursorChanged,
+            changedText,
+            hint,
             warning,
+            error = circuitBroken ? warning : null,
             session = ConsoleGeometry.DescribeSession(snapshot, isLite),
             hasImage = image is not null,
             changed,
-            changedRegion = ConsoleGeometry.DescribeRegion(session.GetChangedRegionSince(seqBefore), snapshot.GuestWidth, snapshot.GuestHeight, isLite),
+            changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
             marks = ConsoleGeometry.DescribeMarks(marks, isLite),
             image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
-            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
-            : ToolReply.Result(payload);
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)
+            : ToolReply.Result(payload, failed: circuitBroken);
     });
 
     [McpServerTool(Name = "console_key", Title = "Send Keys or Shortcuts to VM", Destructive = true, OpenWorld = false)]
@@ -295,17 +321,24 @@ public sealed class ConsoleInputTools
         var (image, _) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, 0, 0,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks: false, includeIcons: false, ocrLanguage: null, showLastClick: false, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900);
+            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
-        string? warning = session.RecordActionAndCheckStuck("key", null, null, changed, keys is { Length: > 0 } ? string.Join(",", keys) : null);
+        string? changedText = await executor.CaptureChangedTextSummaryAsync(session, seqBefore, changed, null, cancellationToken);
+        var (stuckWarning, circuitBroken) = session.RecordActionWithBreaker("key", null, null, changed, keys is { Length: > 0 } ? string.Join(",", keys) : null);
+        string? modifierWarning = ConsoleInputExecutor.FindSeparateModifierWarning(keys);
+        string? warning = stuckWarning is not null && modifierWarning is not null
+            ? $"{modifierWarning} {stuckWarning}"
+            : modifierWarning ?? stuckWarning;
         var payload = new
         {
             accepted = true,
             sentCount,
             releasedAll = releaseAll,
             syncedLocks,
+            changedText,
             warning,
+            error = circuitBroken ? stuckWarning : null,
             session = ConsoleGeometry.DescribeSession(snapshot, isLite),
             hasImage = image is not null,
             changed,
@@ -313,8 +346,8 @@ public sealed class ConsoleInputTools
             image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
-            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
-            : ToolReply.Result(payload);
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)
+            : ToolReply.Result(payload, failed: circuitBroken);
     });
 
     [McpServerTool(Name = "console_type", Title = "Type Text into VM", Destructive = true, OpenWorld = false)]
@@ -398,15 +431,20 @@ public sealed class ConsoleInputTools
         var (image, marks) = await executor.CaptureAfterActionWithMarksAsync(
             session, seqBefore, captureAfterMs, waitForIdleMs, settleMs, 0, 0,
             cropToChanged, cropPadding, imageFormat, imageQuality, maxImageWidth, showGrid, showMarks, includeIcons: true, ocrLanguage: null, showLastClick: showLastAction, cancellationToken,
-            firstChangeTimeoutMs: isLite ? 650 : 900);
+            firstChangeTimeoutMs: isLite ? 650 : 900, textOnlyVision: textOnlyVision);
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
-        string? warning = session.RecordActionAndCheckStuck(
+        string? changedText = await executor.CaptureChangedTextSummaryAsync(session, seqBefore, changed, null, cancellationToken);
+        var (stuckWarning, circuitBroken) = session.RecordActionWithBreaker(
             "type",
             clickedX,
             clickedY,
             changed,
             text.Length > 24 ? text[..24] : text);
+        string? imeWarning = await DetectRdpBasicChineseImeWarningAsync(session, snapshot, text, usedMethod, cancellationToken);
+        string? warning = stuckWarning is not null && imeWarning is not null
+            ? $"{imeWarning} {stuckWarning}"
+            : imeWarning ?? stuckWarning;
         var payload = new
         {
             accepted = true,
@@ -419,7 +457,9 @@ public sealed class ConsoleInputTools
             guestY = clickedY,
             normalizedX = clickedX.HasValue ? (int?)ConsoleGeometry.ToNormalized(clickedX.Value, snapshot.GuestWidth) : null,
             normalizedY = clickedY.HasValue ? (int?)ConsoleGeometry.ToNormalized(clickedY.Value, snapshot.GuestHeight) : null,
+            changedText,
             warning,
+            error = circuitBroken ? stuckWarning : null,
             session = ConsoleGeometry.DescribeSession(snapshot, isLite),
             hasImage = image is not null,
             changed,
@@ -428,9 +468,28 @@ public sealed class ConsoleInputTools
             image = ConsoleGeometry.DescribeImage(image, isLite)
         };
         return image is not null
-            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
-            : ToolReply.Result(payload);
+            ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: circuitBroken)
+            : ToolReply.Result(payload, failed: circuitBroken);
     });
+
+    private async Task<string?> DetectRdpBasicChineseImeWarningAsync(
+        ManagedConsoleSession session,
+        ConsoleSessionSnapshot snapshot,
+        string typedText,
+        string usedMethod,
+        CancellationToken cancellationToken)
+    {
+        if (usedMethod != "scancode"
+            || !string.Equals(session.BackendId, ConsoleService.RdpBasicBackendId, StringComparison.Ordinal)
+            || !typedText.Any(c => c is >= 'a' and <= 'z'))
+        {
+            return null;
+        }
+
+        return await ConsoleVisualDetector.DetectChineseImeBadgeAsync(session, ocrEngine, snapshot, cancellationToken)
+            ? L.Get("Inp_RdpBasicChineseImeActiveWarning")
+            : null;
+    }
 
     [McpServerTool(Name = "console_batch", Title = "Execute Batched Console Actions", Destructive = true, OpenWorld = false)]
     [Description("Execute an ordered sequence of actions (click, markId click, OCR click_text, drag, wheel, key, type, clipboard_set, and wait/wait_idle/wait_change/wait_text) in a single tool call. Serialized per session and stops on first error with a diagnostic screenshot by default.")]
@@ -465,7 +524,8 @@ public sealed class ConsoleInputTools
         [
             "move", "click", "double_click", "down", "up", "drag", "wheel",
             "key", "type", "clipboard_set",
-            "wait", "wait_idle", "wait_change", "wait_text", "click_text"
+            "wait", "wait_idle", "wait_change", "wait_text", "click_text",
+            "screenshot"
         ];
         for (int i = 0; i < steps.Length; i++)
         {
@@ -481,8 +541,10 @@ public sealed class ConsoleInputTools
         long seqBefore = session.LastFrameSequence;
         int completedSteps = 0;
         int? failedStepIndex = null;
+        string? failedStepOp = null;
         string? failedError = null;
         var stepLogs = new List<object>(steps.Length);
+        var completedLabels = new List<string>(steps.Length);
 
         for (int i = 0; i < steps.Length; i++)
         {
@@ -492,11 +554,13 @@ public sealed class ConsoleInputTools
             {
                 await executor.ExecuteBatchStepAsync(session, step, op, defaultCoordinateSpace, cancellationToken);
                 completedSteps++;
+                completedLabels.Add(FormatBatchStepLabel(i, op, step));
                 stepLogs.Add(new { index = i, op, success = true, error = (string?)null });
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 failedStepIndex ??= i;
+                failedStepOp ??= op;
                 failedError ??= error.Message;
                 stepLogs.Add(new { index = i, op, success = false, error = error.Message });
                 if (stopOnError) break;
@@ -517,22 +581,53 @@ public sealed class ConsoleInputTools
             ConsoleCropRect? crop = cropToChanged
                 ? ConsoleGeometry.BuildChangedCrop(rawReg, preSnap.GuestWidth, preSnap.GuestHeight, cropPadding)
                 : null;
-            (image, marks) = await session.CaptureAtomicWithMarksAsync(
-                ocrEngine, imageFormat, imageQuality, maxImageWidth, crop,
-                showGrid, showMarks, includeIcons, ocrLanguage, showLastAction, cancellationToken);
+            var lastShotStep = steps.LastOrDefault(static s => string.Equals(s.Op.Trim(), "screenshot", StringComparison.OrdinalIgnoreCase));
+            bool effectiveShowMarks = showMarks || (lastShotStep is not null && (lastShotStep.ShowMarks ?? true));
+            bool effectiveShowGrid = showGrid || lastShotStep?.ShowGrid == true;
+            bool effectiveIncludeIcons = lastShotStep?.IncludeIcons ?? includeIcons;
+            string? effectiveOcrLang = ocrLanguage ?? lastShotStep?.Language;
+            if (textOnlyVision)
+            {
+                marks = await session.CaptureMarksOnlyAsync(ocrEngine, crop, includeIcons: true, effectiveOcrLang, cancellationToken);
+            }
+            else
+            {
+                (image, marks) = await session.CaptureAtomicWithMarksAsync(
+                    ocrEngine, imageFormat, imageQuality, maxImageWidth, crop,
+                    effectiveShowGrid, effectiveShowMarks, effectiveIncludeIcons, effectiveOcrLang, showLastAction, cancellationToken);
+            }
         }
 
         var snapshot = session.Snapshot();
         bool changed = session.LastFrameSequence > seqBefore;
-        string? warning = session.RecordActionAndCheckStuck("batch", session.LastClick?.X, session.LastClick?.Y, changed, $"{completedSteps}/{steps.Length}");
-        bool allSucceeded = failedStepIndex is null;
+        string? changedText = await executor.CaptureChangedTextSummaryAsync(session, seqBefore, changed, ocrLanguage, cancellationToken);
+        var (warning, circuitBroken) = session.RecordActionWithBreaker("batch", session.LastClick?.X, session.LastClick?.Y, changed, $"{completedSteps}/{steps.Length}");
+        bool allSucceeded = failedStepIndex is null && !circuitBroken;
+        string? completedStepsSummary = failedStepIndex.HasValue && completedLabels.Count > 0
+            ? string.Join(" -> ", completedLabels)
+            : null;
+        string? summaryError = null;
+        if (failedStepIndex is not null)
+        {
+            summaryError = L.Format("Inp_BatchStepFailedSummary", failedStepIndex.Value, failedStepOp ?? string.Empty, failedError ?? L.Get("Reply_DefaultFailure"));
+            if (completedStepsSummary is not null)
+                summaryError += " " + L.Format("Inp_BatchCompletedResumeHint", completedStepsSummary);
+        }
+        else if (circuitBroken)
+        {
+            summaryError = warning;
+        }
         var payload = new
         {
             completedSteps,
             totalSteps = steps.Length,
             failedStepIndex,
+            failedStepOp,
             failedError,
+            completedStepsSummary,
+            error = summaryError,
             results = stepLogs,
+            changedText,
             warning,
             session = snapshot,
             hasImage = image is not null,
@@ -545,4 +640,19 @@ public sealed class ConsoleInputTools
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType, failed: !allSucceeded)
             : ToolReply.Result(payload, failed: !allSucceeded);
     });
+
+    private static string FormatBatchStepLabel(int index, string op, ConsoleBatchStep step)
+    {
+        string? arg = op switch
+        {
+            "key" when step.Keys is { Length: > 0 } => string.Join("+", step.Keys),
+            "type" or "wait_text" or "click_text" => string.Join("||", ConsoleVisualDetector.ParseTargetCandidates(step.Text, step.TextAnyOf)),
+            _ => null
+        };
+        if (string.IsNullOrWhiteSpace(arg))
+            return $"{index}:{op}";
+        if (arg.Length > 18)
+            arg = arg[..18];
+        return $"{index}:{op}({arg})";
+    }
 }

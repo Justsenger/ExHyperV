@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ExHyperV.Mcp.Api;
 using ExHyperV.Mcp.Hosting;
 using ExHyperV.Mcp.Localization;
@@ -34,7 +35,25 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
             || member.MemberType.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase))
             .Select(member => catalog.Describe(member, detail: false))
             .Where(item => string.IsNullOrWhiteSpace(search) || JsonSerializer.Serialize(item, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
-        return ToolReply.Result(new { total = items.Length, offset, limit, coreModuleId = ApiCatalog.Core.ManifestModule.ModuleVersionId, entries = items.Skip(offset).Take(limit) });
+        return ToolReply.Result(new
+        {
+            total = items.Length,
+            offset,
+            limit,
+            coreModuleId = ApiCatalog.Core.ManifestModule.ModuleVersionId,
+            entries = items.Skip(offset).Take(limit).Select(CompactListEntry)
+        });
+    }
+
+    private static JsonObject CompactListEntry(object item)
+    {
+        var obj = JsonSerializer.SerializeToNode(item)!.AsObject();
+        foreach (var pair in obj.ToArray())
+        {
+            if (pair.Value is null || (pair.Value is JsonArray arr && arr.Count == 0))
+                obj.Remove(pair.Key);
+        }
+        return obj;
     }
 
     [McpServerTool(Name = "core_api_describe", Title = "Describe Core API Signature", ReadOnly = true, OpenWorld = false)]
@@ -42,7 +61,8 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     public Task<CallToolResult> Describe(string apiId) => ToolReply.Run(() =>
     {
         var member = catalog.Find(apiId);
-        if (!policy.Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", catalog.Group(member)));
+        if (!policy.Visible(member))
+            throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", catalog.Group(member)));
         return Task.FromResult(ToolReply.Result(catalog.Describe(member)));
     });
 
@@ -55,7 +75,7 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
     {
         var member = catalog.Find(apiId);
         policy.Demand(member);
-        if (member is MethodInfo && catalog.Group(member) is "host" or "vm" or "devices" or "console") ToolReply.RequireAdministrator();
+        if (member is MethodInfo && catalog.Group(member) is "host" or "vm" or "devices" or "console" or "utilities") ToolReply.RequireAdministrator();
         JsonElement inputs = (arguments ?? default).CloneOrDefault();
         var operation = execution.Start(current => execution.InvokeAsync(apiId, inputs, target, typeArguments, methodArguments, current), retainResult || member is ConstructorInfo, apiId);
         if (background) return ToolReply.Result(new { accepted = true, operationId = operation.Id });

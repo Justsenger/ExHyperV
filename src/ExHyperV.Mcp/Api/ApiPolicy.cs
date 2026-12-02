@@ -10,7 +10,15 @@ namespace ExHyperV.Mcp.Api;
 
 public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
 {
-    public bool Visible(MemberInfo member) => catalog.IsClassified(member) && launch.Toolsets.Contains(catalog.Group(member));
+    public bool Visible(MemberInfo member)
+    {
+        if (!catalog.IsClassified(member)) return false;
+        string group = catalog.Group(member);
+        if (!launch.Toolsets.Contains(group)) return false;
+        if (IsBlockedByIsoSandbox(member)) return false;
+        if (launch.HasVmAllowlist && IsBlockedByVmScope(member, group)) return false;
+        return true;
+    }
 
     public void DemandSecretEnvironment()
     {
@@ -19,7 +27,12 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
 
     public void Demand(MemberInfo member, bool write = false)
     {
-        if (!Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", catalog.Group(member)));
+        string group = catalog.Group(member);
+        if (IsBlockedByIsoSandbox(member))
+            throw new UnauthorizedAccessException(L.Get("Policy_IsoSandboxReflectionBlocked"));
+        if (launch.HasVmAllowlist && IsBlockedByVmScope(member, group, write))
+            throw new UnauthorizedAccessException(L.Get("Policy_VmScopeReflectionBlocked"));
+        if (!Visible(member)) throw new UnauthorizedAccessException(L.Format("Policy_GroupDisabled", group));
         if (launch.ReadOnly && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
             throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyBlocked"));
     }
@@ -30,6 +43,21 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
         if (!Visible(constructor)) throw new UnauthorizedAccessException(L.Get("Policy_ModelGroupDisabled"));
         if (launch.ReadOnly && ApiValuePolicy.HasIdentity(constructor.DeclaringType!))
             throw new UnauthorizedAccessException(L.Get("Policy_ReadOnlyIdentityBlocked"));
+    }
+
+    private bool IsBlockedByIsoSandbox(MemberInfo member)
+    {
+        if (launch.AllowedIsoPaths is not { Count: > 0 }) return false;
+        Type? owner = member as Type ?? member.DeclaringType;
+        return owner == typeof(IsoBuilderService);
+    }
+
+    private bool IsBlockedByVmScope(MemberInfo member, string group, bool write = false)
+    {
+        if (group is "vm" or "devices" or "console" or "utilities") return true;
+        if (group == "host" && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
+            return true;
+        return false;
     }
 }
 

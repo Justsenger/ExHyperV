@@ -277,4 +277,142 @@ public sealed class ConsoleSessionAndLifecycleTests
         Assert.IsFalse(cpCreated, "关机状态应在创建检查点前快速失败。");
         Assert.Contains("vm_power", offReply.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
     }
+
+    [TestMethod]
+    public async Task UsingDisconnectedSessionIdReturnsAlreadyClosedMessage()
+    {
+        var objects = new ApiObjects();
+        var fake = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(800, 600, 1); }
+        };
+        var suite = new ConsoleToolSuite(new ConsoleSessions(objects, (_, _) => fake));
+        var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false));
+        Guid sessionId = conn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        await suite.Session.Disconnect(sessionId);
+
+        var afterDisconnect = ToolReply.Normalize(await suite.Vision.Screenshot(sessionId));
+        Assert.IsTrue(afterDisconnect.IsError);
+        Assert.Contains("console_disconnect", afterDisconnect.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
+    }
+
+    [TestMethod]
+    public async Task TextOnlyVisionAndConnectCapabilityProbeBehaveCorrectly()
+    {
+        // 1. CLI flag + env parsing for --text-only-vision
+        var parsedCli = McpLaunchOptions.Parse(["--text-only-vision"]);
+        Assert.IsTrue(parsedCli.TextOnlyVision);
+        string? prevEnv = Environment.GetEnvironmentVariable("EXHYPERV_MCP_TEXT_ONLY");
+        try
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_MCP_TEXT_ONLY", "true");
+            Assert.IsTrue(McpLaunchOptions.Parse([]).TextOnlyVision);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EXHYPERV_MCP_TEXT_ONLY", prevEnv);
+        }
+
+        // 2. --text-only-vision suppresses ImageContentBlock while emitting marks and changedText across Connect/Screenshot/Mouse/Type/Wait/Batch.
+        var objects = new ApiObjects();
+        long frameSeq = 1;
+        var enhanced = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: true)
+        {
+            OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(1280, 800, frameSeq++); },
+            OnPointer = (c, _, _, btn, down, _) =>
+            {
+                if (btn == ConsolePointerButton.Left && !down)
+                    c.EmitDeltaFrame(1280, 800, frameSeq++, new ConsoleFrameRegion(100, 100, 320, 120));
+            }
+        };
+        var ocr = new FakeConsoleOcrEngine
+        {
+            NextLines =
+            [
+                new ConsoleOcrLine("Notepad", 120, 120, 140, 24, 94, 150, 203, 180, 148, 165, null)
+            ]
+        };
+        var textOnlySuite = new ConsoleToolSuite(
+            new ConsoleSessions(objects, (_, _) => enhanced),
+            ocr,
+            launch: parsedCli);
+
+        var conn = ToolReply.Normalize(await textOnlySuite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpEnhancedBackendId, includeScreenshot: true));
+        Assert.IsFalse(conn.IsError == true);
+        Assert.IsFalse(conn.Content.Any(b => b is ModelContextProtocol.Protocol.ImageContentBlock), "Connect should omit ImageContentBlock in --text-only-vision.");
+        var connData = conn.StructuredContent!.Value.GetProperty("data");
+        Assert.IsTrue(connData.GetProperty("textOnlyVision").GetBoolean());
+        Assert.IsFalse(connData.GetProperty("hasImage").GetBoolean());
+        Assert.IsTrue(connData.GetProperty("marks").GetArrayLength() >= 1);
+        var caps = connData.GetProperty("capabilities");
+        Assert.IsTrue(caps.GetProperty("clipboard").GetBoolean());
+        Assert.IsTrue(caps.GetProperty("unicode").GetBoolean());
+        Assert.IsTrue(caps.GetProperty("dynamicResize").GetBoolean());
+        Assert.IsTrue(connData.GetProperty("guidance").ValueKind == System.Text.Json.JsonValueKind.Null);
+
+        Guid sessionId = connData.GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        var shot = ToolReply.Normalize(await textOnlySuite.Vision.Screenshot(sessionId, showMarks: false));
+        Assert.IsFalse(shot.Content.Any(b => b is ModelContextProtocol.Protocol.ImageContentBlock));
+        Assert.IsFalse(shot.StructuredContent!.Value.GetProperty("data").GetProperty("hasImage").GetBoolean());
+        Assert.IsTrue(shot.StructuredContent!.Value.GetProperty("data").GetProperty("marks").GetArrayLength() >= 1);
+
+        var mouse = ToolReply.Normalize(await textOnlySuite.Input.Mouse(sessionId, "click", x: 140, y: 140, coordinateSpace: "guest", captureAfterMs: 10));
+        Assert.IsFalse(mouse.Content.Any(b => b is ModelContextProtocol.Protocol.ImageContentBlock));
+        Assert.IsFalse(mouse.StructuredContent!.Value.GetProperty("data").GetProperty("hasImage").GetBoolean());
+        Assert.IsTrue(mouse.StructuredContent!.Value.GetProperty("data").GetProperty("marks").GetArrayLength() >= 1);
+        Assert.Contains("Notepad", mouse.StructuredContent!.Value.GetProperty("data").GetProperty("changedText").GetString()!);
+
+        var type = ToolReply.Normalize(await textOnlySuite.Input.Type(sessionId, "hi", x: 140, y: 140, coordinateSpace: "guest", captureAfterMs: 10));
+        Assert.IsFalse(type.Content.Any(b => b is ModelContextProtocol.Protocol.ImageContentBlock));
+        Assert.IsTrue(type.StructuredContent!.Value.GetProperty("data").GetProperty("marks").GetArrayLength() >= 1);
+
+        var wait = ToolReply.Normalize(await textOnlySuite.Vision.Wait(sessionId, timeoutMs: 250, untilTextContains: "Notepad", includeScreenshot: true));
+        Assert.IsFalse(wait.Content.Any(b => b is ModelContextProtocol.Protocol.ImageContentBlock));
+        Assert.IsTrue(wait.StructuredContent!.Value.GetProperty("data").GetProperty("marks").GetArrayLength() >= 1);
+
+        var batch = ToolReply.Normalize(await textOnlySuite.Input.Batch(sessionId, [new ConsoleBatchStep { Op = "wait", Ms = 10 }], includeScreenshot: true));
+        Assert.IsFalse(batch.Content.Any(b => b is ModelContextProtocol.Protocol.ImageContentBlock));
+        Assert.IsFalse(batch.StructuredContent!.Value.GetProperty("data").GetProperty("hasImage").GetBoolean());
+        Assert.IsTrue(batch.StructuredContent!.Value.GetProperty("data").GetProperty("marks").GetArrayLength() >= 1);
+
+        await textOnlySuite.Session.Disconnect(sessionId);
+
+        // 3. RdpBasic connect emits channel guidance (and omits hidden non-lite tool names in lite profile).
+        var basicObjects = new ApiObjects();
+        var basic = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(1280, 800, 1); }
+        };
+        var imeOcr = new FakeConsoleOcrEngine
+        {
+            NextLines =
+            [
+                new ConsoleOcrLine("\u4E2D", 1400, 860, 20, 20, 875, 972, 12, 22, 875, 972, null),
+                new ConsoleOcrLine("\u62FC", 1435, 860, 20, 20, 897, 972, 12, 22, 897, 972, null)
+            ]
+        };
+        var fullBasicSuite = new ConsoleToolSuite(new ConsoleSessions(basicObjects, (_, _) => basic), imeOcr);
+        var fullBasic = ToolReply.Normalize(await fullBasicSuite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false));
+        var fbData = fullBasic.StructuredContent!.Value.GetProperty("data");
+        Assert.AreEqual("chinese_ime_suspected", fbData.GetProperty("capabilities").GetProperty("imeMode").GetString());
+        string fbGuide = fbData.GetProperty("guidance").GetString()!;
+        Assert.Contains("vm_kvp_set", fbGuide);
+        Assert.Contains("Shift", fbGuide);
+        await fullBasicSuite.Session.Disconnect(fbData.GetProperty("session").GetProperty("sessionId").GetGuid());
+
+        var liteSuite = new ConsoleToolSuite(
+            new ConsoleSessions(new ApiObjects(), (_, _) => basic),
+            imeOcr,
+            launch: McpLaunchOptions.Parse(["--profile", "lite"]));
+        var liteBasic = ToolReply.Normalize(await liteSuite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false));
+        var lbData = liteBasic.StructuredContent!.Value.GetProperty("data");
+        Assert.IsTrue(lbData.GetProperty("capabilities").ValueKind == System.Text.Json.JsonValueKind.Null);
+        string lbGuide = lbData.GetProperty("guidance").GetString()!;
+        Assert.Contains("Shift", lbGuide);
+        Assert.IsFalse(lbGuide.Contains("vm_kvp_set", StringComparison.Ordinal));
+        Assert.IsFalse(lbGuide.Contains("console_serial_connect", StringComparison.Ordinal));
+        await liteSuite.Session.Disconnect(lbData.GetProperty("session").GetProperty("sessionId").GetGuid());
+    }
 }

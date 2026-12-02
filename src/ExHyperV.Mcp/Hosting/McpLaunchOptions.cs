@@ -13,9 +13,12 @@ public sealed class McpLaunchOptions
     public bool ReadOnly { get; private init; }
     public string Profile { get; private init; } = "full";
     public bool IsLite => Profile == "lite";
+    public bool TextOnlyVision { get; private init; }
     public string Language { get; private init; } = "auto";
     public IReadOnlySet<string> Toolsets { get; private init; } = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities"], StringComparer.Ordinal);
     public IReadOnlyList<string>? AllowedIsoPaths { get; private init; }
+    public IReadOnlyList<string>? VmAllowlist { get; private init; }
+    public bool HasVmAllowlist => VmAllowlist is { Count: > 0 };
     internal byte[]? TokenHash { get; private init; }
     public string Authentication => Transport == "stdio" ? "process" : TokenHash is null ? "loopback" : "bearer";
 
@@ -25,19 +28,23 @@ public sealed class McpLaunchOptions
         string? url = null;
         bool readOnly = false;
         string profile = "full";
+        bool textOnlyVision = IsTruthyEnv(Environment.GetEnvironmentVariable("EXHYPERV_MCP_TEXT_ONLY"));
         string? langArg = null;
         string? allowedIsoArg = null;
+        string? vmAllowlistArg = null;
         var toolsets = new HashSet<string>(["core", "host", "vm", "devices", "console", "utilities"], StringComparer.Ordinal);
         for (int index = 0; index < args.Length; index++)
         {
             string name = args[index];
             if (name == "--read-only") { readOnly = true; continue; }
-            if (name is not ("--transport" or "--url" or "--toolsets" or "--profile" or "--allowed-iso-paths" or "--lang"))
+            if (name == "--text-only-vision") { textOnlyVision = true; continue; }
+            if (name is not ("--transport" or "--url" or "--toolsets" or "--profile" or "--allowed-iso-paths" or "--vm-allowlist" or "--lang"))
                 throw new ArgumentException(L.Format("Err_UnknownArg", name));
             if (++index >= args.Length) throw new ArgumentException(L.Format("Err_MissingArgValue", name));
             if (name == "--transport") transport = args[index].ToLowerInvariant();
             else if (name == "--url") url = args[index];
             else if (name == "--allowed-iso-paths") allowedIsoArg = args[index];
+            else if (name == "--vm-allowlist") vmAllowlistArg = args[index];
             else if (name == "--lang") langArg = args[index];
             else if (name == "--profile")
             {
@@ -66,11 +73,14 @@ public sealed class McpLaunchOptions
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
+        string? rawVmAllowlist = vmAllowlistArg ?? Environment.GetEnvironmentVariable("EXHYPERV_MCP_VM_ALLOWLIST");
+        string[]? vmAllowlist = ParseVmAllowlist(rawVmAllowlist);
+
         if (transport is not ("stdio" or "http")) throw new ArgumentException(L.Get("Err_InvalidTransport"));
         if (transport == "stdio")
         {
             if (url is not null) throw new ArgumentException(L.Get("Err_UrlRequiresHttp"));
-            return new() { ReadOnly = readOnly, Profile = profile, Language = normalizedLang, Toolsets = toolsets, AllowedIsoPaths = explicitIsoRoots };
+            return new() { ReadOnly = readOnly, Profile = profile, TextOnlyVision = textOnlyVision, Language = normalizedLang, Toolsets = toolsets, AllowedIsoPaths = explicitIsoRoots, VmAllowlist = vmAllowlist };
         }
 
         if (!Uri.TryCreate(url ?? "http://127.0.0.1:5188", UriKind.Absolute, out var address)
@@ -87,7 +97,8 @@ public sealed class McpLaunchOptions
         string? token = Environment.GetEnvironmentVariable("EXHYPERV_MCP_TOKEN");
         if (string.IsNullOrEmpty(token)) token = null;
         if (token is not null && (token.Length < 32 || token.Length > 512
-            || token.Any(c => !(char.IsAsciiLetterOrDigit(c) || "-._~+/=".Contains(c)))))
+            || token.Any(c => !(char.IsAsciiLetterOrDigit(c) || "-._~+/=".Contains(c)))
+            || token.Distinct().Count() < 8))
             throw new ArgumentException(L.Get("Err_InvalidTokenFormat"));
         if (!loopback && token is null)
             throw new ArgumentException(L.Get("Err_LanRequiresToken"));
@@ -99,9 +110,30 @@ public sealed class McpLaunchOptions
         return new()
         {
             Transport = transport, Url = address, LoopbackOnly = loopback,
-            ReadOnly = readOnly, Profile = profile, Language = normalizedLang, Toolsets = toolsets,
-            AllowedIsoPaths = effectiveIsoRoots,
+            ReadOnly = readOnly, Profile = profile, TextOnlyVision = textOnlyVision, Language = normalizedLang, Toolsets = toolsets,
+            AllowedIsoPaths = effectiveIsoRoots, VmAllowlist = vmAllowlist,
             TokenHash = token is null ? null : SHA256.HashData(Encoding.UTF8.GetBytes(token))
         };
     }
+
+    private static string[]? ParseVmAllowlist(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        string[] entries = raw.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (entries.Length == 0) return null;
+        if (entries.Length > 256)
+            throw new ArgumentException(L.Get("Scope_AllowlistTooMany"));
+        foreach (string entry in entries)
+        {
+            if (!Guid.TryParse(entry, out _))
+                VmScopeGuard.ValidateWildcardPattern(entry);
+        }
+        return entries;
+    }
+
+    private static bool IsTruthyEnv(string? raw) =>
+        string.Equals(raw?.Trim(), "1", StringComparison.Ordinal)
+        || string.Equals(raw?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 }

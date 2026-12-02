@@ -12,15 +12,17 @@ public sealed class ConsoleSerialTools
 {
     private readonly SerialConsoleSessions sessions;
     private readonly Action requireAdministrator;
+    private readonly VmScopeGuard scopeGuard;
 
-    public ConsoleSerialTools(SerialConsoleSessions sessions)
-        : this(sessions, ToolReply.RequireAdministrator)
+    public ConsoleSerialTools(SerialConsoleSessions sessions, VmScopeGuard scopeGuard)
+        : this(sessions, ToolReply.RequireAdministrator, scopeGuard)
     { }
 
-    internal ConsoleSerialTools(SerialConsoleSessions sessions, Action requireAdministrator)
+    internal ConsoleSerialTools(SerialConsoleSessions sessions, Action requireAdministrator, VmScopeGuard? scopeGuard = null)
     {
         this.sessions = sessions;
         this.requireAdministrator = requireAdministrator;
+        this.scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
     }
 
     [McpServerTool(Name = "console_serial_connect", Title = "Connect VM Serial Console", Destructive = true, OpenWorld = false)]
@@ -34,6 +36,7 @@ public sealed class ConsoleSerialTools
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
         if (connectTimeoutMs is < 200 or > 15000)
             throw new ArgumentException(L.Get("Ser_ConnectTimeoutRange"));
 

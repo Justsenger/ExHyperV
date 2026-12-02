@@ -99,7 +99,7 @@ internal static class ConsoleVisualDetector
         int y2 = cluster.Max(w => w.Y + w.Height);
         int w = Math.Max(1, x2 - x1);
         int h = Math.Max(1, y2 - y1);
-        string text = string.Join(" ", cluster.Select(c => c.Text));
+        string text = JoinOcrWords(cluster, h);
         return new ConsoleOcrLine(
             text, x1, y1, w, h,
             NormPos(x1, guestW), NormPos(y1, guestH), NormSpan(w, guestW), NormSpan(h, guestH),
@@ -113,10 +113,51 @@ internal static class ConsoleVisualDetector
         int y1 = cluster.Min(w => w.Y);
         int x2 = cluster.Max(w => w.X + w.Width);
         int y2 = cluster.Max(w => w.Y + w.Height);
-        string text = string.Join(" ", cluster.Select(w => w.Text));
+        int h = Math.Max(1, y2 - y1);
+        string text = JoinOcrWords(cluster, h);
         if (string.IsNullOrWhiteSpace(text)) return;
-        marks.Add(CreateMark(nextId++, "text", text, x1, y1, Math.Max(1, x2 - x1), Math.Max(1, y2 - y1), guestW, guestH));
+        marks.Add(CreateMark(nextId++, "text", text, x1, y1, Math.Max(1, x2 - x1), h, guestW, guestH));
     }
+
+    internal static string JoinOcrWords(IReadOnlyList<ConsoleOcrWord> words, int lineHeight = 0)
+    {
+        if (words.Count == 0) return string.Empty;
+        if (words.Count == 1) return words[0].Text.Trim();
+
+        var sb = new StringBuilder();
+        double tightCjkGap = Math.Max(6.0, lineHeight * 0.55);
+        ConsoleOcrWord? prev = null;
+        foreach (var word in words)
+        {
+            string part = word.Text.Trim();
+            if (part.Length == 0) continue;
+            if (sb.Length > 0 && prev is not null)
+            {
+                char left = sb[^1];
+                char right = part[0];
+                int gap = word.X - (prev.X + prev.Width);
+                bool bothCjk = IsCjkOrFullwidth(left) && IsCjkOrFullwidth(right);
+                bool tightPunct = IsTightPunctuation(left) || IsTightPunctuation(right);
+                if (!((bothCjk || tightPunct) && gap <= tightCjkGap))
+                    sb.Append(' ');
+            }
+            sb.Append(part);
+            prev = word;
+        }
+        return sb.ToString();
+    }
+
+    private static bool IsCjkOrFullwidth(char ch) =>
+        ch is (>= '\u3040' and <= '\u30FF')
+            or (>= '\u3400' and <= '\u4DBF')
+            or (>= '\u4E00' and <= '\u9FFF')
+            or (>= '\uAC00' and <= '\uD7AF')
+            or (>= '\uF900' and <= '\uFAFF')
+            or (>= '\u3001' and <= '\u303F')
+            or (>= '\uFF01' and <= '\uFF60');
+
+    private static bool IsTightPunctuation(char ch) =>
+        ch is '(' or ')' or '[' or ']' or ':' or '/' or '\\' or '-' or '.';
 
     private static ConsoleScreenMark CreateMark(int id, string kind, string text, int x, int y, int w, int h, int guestW, int guestH)
     {
@@ -256,7 +297,7 @@ internal static class ConsoleVisualDetector
                 sumB2 += pb * pb; sumG2 += pg * pg; sumR2 += pr * pr;
             }
             double haloDensity = haloCells > 0 ? (double)haloActive / haloCells : 0.0;
-            double maxHaloDensity = isWideButton ? 0.08 : 0.14;
+            double maxHaloDensity = isWideButton ? 0.08 : 0.10;
             if (haloDensity > maxHaloDensity) continue;
             if (haloCells >= 6)
             {
@@ -265,7 +306,7 @@ internal static class ConsoleVisualDetector
                 double varG = sumG2 / haloCells - meanG * meanG;
                 double varR = sumR2 / haloCells - meanR * meanR;
                 double avgVar = (varB + varG + varR) / 3.0;
-                double maxAvgVar = isWideButton ? 180.0 : 420.0;
+                double maxAvgVar = isWideButton ? 160.0 : 110.0;
                 if (avgVar > maxAvgVar) continue;
             }
 
@@ -380,12 +421,108 @@ internal static class ConsoleVisualDetector
         return result;
     }
 
+    public static string[] ParseTargetCandidates(string? primary, IReadOnlyList<string>? anyOf = null)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+
+        void AddTokens(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            foreach (string part in raw.Split(["||"], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (seen.Add(part))
+                    list.Add(part);
+            }
+        }
+
+        if (anyOf is { Count: > 0 })
+        {
+            foreach (string item in anyOf)
+                AddTokens(item);
+        }
+        AddTokens(primary);
+        return list.ToArray();
+    }
+
+    public static bool ContainsAnyLiteralText(string haystack, IReadOnlyList<string> needles, bool ignoreSpaces)
+    {
+        foreach (string needle in needles)
+        {
+            if (ContainsLiteralText(haystack, needle, ignoreSpaces))
+                return true;
+        }
+        return false;
+    }
+
+    public static bool MatchesAnyLiteralText(string candidate, IReadOnlyList<string> needles, bool exact, bool ignoreSpaces)
+    {
+        foreach (string needle in needles)
+        {
+            if (MatchesLiteralText(candidate, needle, exact, ignoreSpaces))
+                return true;
+        }
+        return false;
+    }
+
+    public static bool HasChineseImeBadge(IEnumerable<string> rawTexts)
+    {
+        const string zhong = "\u4E2D";
+        const string pinyin = "\u62FC";
+        const string zhuyin = "\u6CE8";
+        const string engChar = "\u82F1";
+
+        bool hasZhong = false;
+        bool hasBadge = false;
+        bool hasEng = false;
+        foreach (string raw in rawTexts)
+        {
+            string token = raw.Replace(" ", string.Empty, StringComparison.Ordinal).Trim();
+            if (token.Length == 0) continue;
+            if (token == zhong || (token.Contains(zhong, StringComparison.Ordinal) && !token.Contains(engChar, StringComparison.Ordinal)))
+                hasZhong = true;
+            if (token == pinyin || token == zhuyin || token.Contains(pinyin, StringComparison.Ordinal))
+                hasBadge = true;
+            if (token == engChar || token.StartsWith("ENG", StringComparison.OrdinalIgnoreCase))
+                hasEng = true;
+        }
+        return hasZhong && hasBadge && !hasEng;
+    }
+
+    public static async Task<bool> DetectChineseImeBadgeAsync(
+        ManagedConsoleSession session,
+        IConsoleOcrEngine ocrEngine,
+        ConsoleSessionSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        if (session.IsDisconnected
+            || snapshot.LastFrameSequence <= 0
+            || snapshot.GuestWidth < 400
+            || snapshot.GuestHeight < 300)
+        {
+            return false;
+        }
+
+        int cropW = Math.Clamp(snapshot.GuestWidth / 4, 240, snapshot.GuestWidth);
+        int cropH = Math.Clamp(snapshot.GuestHeight / 10, 64, snapshot.GuestHeight);
+        var imeCrop = new ConsoleCropRect(snapshot.GuestWidth - cropW, snapshot.GuestHeight - cropH, cropW, cropH);
+        var ocr = await session.RecognizeOcrAsync(ocrEngine, imeCrop, null, includeWords: true, cancellationToken);
+        if (ocr is null) return false;
+
+        return HasChineseImeBadge(SplitOcrLineSegments(ocr).Select(seg => seg.Text));
+    }
+
     public static bool ContainsLiteralText(string haystack, string needle, bool ignoreSpaces)
     {
         if (string.IsNullOrEmpty(needle)) return true;
         if (string.IsNullOrEmpty(haystack)) return false;
-        if (!ignoreSpaces) return haystack.Contains(needle, StringComparison.OrdinalIgnoreCase);
-        return StripWhitespace(haystack).Contains(StripWhitespace(needle), StringComparison.OrdinalIgnoreCase);
+        if (!ignoreSpaces)
+        {
+            if (haystack.Contains(needle, StringComparison.OrdinalIgnoreCase)) return true;
+            return NormalizeCompatibility(haystack).Contains(NormalizeCompatibility(needle), StringComparison.OrdinalIgnoreCase);
+        }
+        if (StripWhitespace(haystack).Contains(StripWhitespace(needle), StringComparison.OrdinalIgnoreCase)) return true;
+        return StripWhitespace(NormalizeCompatibility(haystack)).Contains(StripWhitespace(NormalizeCompatibility(needle)), StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool MatchesLiteralText(string candidate, string needle, bool exact, bool ignoreSpaces)
@@ -394,10 +531,21 @@ internal static class ConsoleVisualDetector
         string left = ignoreSpaces ? StripWhitespace(candidate) : candidate.Trim();
         string right = ignoreSpaces ? StripWhitespace(needle) : needle.Trim();
         if (right.Length == 0) return false;
-        return exact
+        bool direct = exact
             ? string.Equals(left, right, StringComparison.OrdinalIgnoreCase)
             : left.Contains(right, StringComparison.OrdinalIgnoreCase);
+        if (direct) return true;
+
+        string normLeft = ignoreSpaces ? StripWhitespace(NormalizeCompatibility(candidate)) : NormalizeCompatibility(candidate).Trim();
+        string normRight = ignoreSpaces ? StripWhitespace(NormalizeCompatibility(needle)) : NormalizeCompatibility(needle).Trim();
+        if (normRight.Length == 0) return false;
+        return exact
+            ? string.Equals(normLeft, normRight, StringComparison.OrdinalIgnoreCase)
+            : normLeft.Contains(normRight, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static string NormalizeCompatibility(string value)
+        => value.Normalize(NormalizationForm.FormKC);
 
     private static string StripWhitespace(string value)
     {

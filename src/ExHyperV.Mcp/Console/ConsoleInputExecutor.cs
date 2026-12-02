@@ -190,6 +190,37 @@ public sealed class ConsoleInputExecutor
         return chords.Length;
     }
 
+    internal static string? FindSeparateModifierWarning(string[]? keys)
+    {
+        if (keys is not { Length: >= 2 }) return null;
+        for (int i = 0; i < keys.Length - 1; i++)
+        {
+            if (!IsStandaloneModifierToken(keys[i])) continue;
+            int end = i + 1;
+            while (end < keys.Length - 1 && IsStandaloneModifierToken(keys[end]))
+                end++;
+            if (IsStandaloneModifierToken(keys[end]))
+                return null;
+            string rawSlice = string.Join(", ", keys.Skip(i).Take(end - i + 1).Select(k => $"\"{k.Trim()}\""));
+            string combined = string.Join("+", keys.Skip(i).Take(end - i + 1).Select(k => k.Trim()));
+            return L.Format("Key_SeparateModifierWarning", rawSlice, combined);
+        }
+        return null;
+    }
+
+    private static bool IsStandaloneModifierToken(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || key.Contains('+')) return false;
+        return key.Trim().ToLowerInvariant() switch
+        {
+            "ctrl" or "control" or "lctrl" or "rctrl" or
+            "shift" or "lshift" or "rshift" or
+            "alt" or "lalt" or "ralt" or
+            "win" or "lwin" or "rwin" or "windows" or "meta" or "cmd" or "super" => true,
+            _ => false
+        };
+    }
+
     public async Task<(string UsedMethod, int BatchesSent)> ExecuteTypeAsync(
         ManagedConsoleSession session,
         string text,
@@ -207,13 +238,13 @@ public sealed class ConsoleInputExecutor
             throw new ArgumentException(L.Get("Inp_InvalidTypeMethod"));
 
         var input = session.Connection.Input ?? throw new InvalidOperationException(L.Get("Inp_NoInputChannel"));
+        bool isBasic = string.Equals(session.BackendId, ConsoleService.RdpBasicBackendId, StringComparison.Ordinal);
         string usedMethod = "none";
         int batchesSent = 0;
 
         if (text.Length > 0)
         {
             bool pureAscii = ConsoleKeyMap.IsPureAsciiTypeable(text);
-            bool isBasic = string.Equals(session.BackendId, ConsoleService.RdpBasicBackendId, StringComparison.Ordinal);
             bool clipboardReady = session.Connection.Clipboard is { IsAvailable: true };
 
             if (mode == "auto")
@@ -234,17 +265,22 @@ public sealed class ConsoleInputExecutor
                 {
                     if (text.Length > 4096)
                         throw new ArgumentException(L.Get("Inp_RdpBasicScancodeLimit"));
-                    var batches = ConsoleKeyMap.BuildAsciiBatches(text, 128);
-                    bool firstEvent = true;
+                    var batches = ConsoleKeyMap.BuildAsciiBatches(text, ConsoleKeyMap.DefaultTypeBatchEvents);
+                    bool needBatchRest = false;
                     foreach (var batch in batches)
                     {
+                        bool firstInBatch = true;
                         foreach (var ev in batch)
                         {
-                            if (!firstEvent) await Task.Delay(12, cancellationToken);
+                            if (firstInBatch && needBatchRest)
+                                await Task.Delay(35, cancellationToken);
+                            else if (!firstInBatch)
+                                await Task.Delay(22, cancellationToken);
                             var keyEvent = ev;
                             await EnsureAcceptedWithRetryAsync(session, () => input.SendKey(keyEvent.ScanCode, keyEvent.Extended, keyEvent.Down), L.Get("Inp_OpSendScancode"), cancellationToken);
-                            firstEvent = false;
+                            firstInBatch = false;
                         }
+                        needBatchRest = true;
                         batchesSent++;
                     }
                 }
@@ -312,8 +348,8 @@ public sealed class ConsoleInputExecutor
         if (submitEnter)
         {
             // RDP clipboard uses delayed rendering (CB_FORMAT_DATA_REQUEST round-trip + terminal insertion),
-            // so wait longer than scancode/unicode typing to prevent Enter from arriving before pasted text.
-            int enterDelay = text.Length == 0 ? 0 : (usedMethod == "clipboard" ? 160 : 45);
+            // and RdpBasic scancode typing needs a short buffer drain so Enter arrives after the final character.
+            int enterDelay = text.Length == 0 ? 0 : (usedMethod == "clipboard" ? 160 : (isBasic ? 100 : 45));
             if (enterDelay > 0) await Task.Delay(enterDelay, cancellationToken);
             var enterEvents = ConsoleKeyMap.ParseChord("Enter").Events;
             await EnsureAcceptedWithRetryAsync(session, () => input.SendKeys(enterEvents), L.Get("Inp_OpSubmitEnter"), cancellationToken);
@@ -341,31 +377,36 @@ public sealed class ConsoleInputExecutor
             throw new InvalidOperationException(L.Get("Clip_SendFailed"));
     }
 
-    public async Task<bool> WaitForLiteralTextAsync(
+    public async Task<(bool Matched, string? VisibleCandidates)> WaitForLiteralTextAsync(
         ManagedConsoleSession session,
-        string literalText,
+        string? literalText,
         bool disappear,
         bool ignoreSpaces,
         string? language,
         int timeoutMs,
         int pollIntervalMs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string[]? textAnyOf = null)
     {
+        string[] targets = ConsoleVisualDetector.ParseTargetCandidates(literalText, textAnyOf);
         long deadline = Environment.TickCount64 + timeoutMs;
         long lastCheckedSeq = -1;
         bool hasCheckedFrame = false;
+        ConsoleOcrResult? lastOcr = null;
         while (!session.IsDisconnected)
         {
             long curSeq = session.LastFrameSequence;
             if (curSeq != lastCheckedSeq || !hasCheckedFrame)
             {
-                var ocr = await session.RecognizeOcrAsync(ocrEngine, null, language, includeWords: false, cancellationToken);
+                var ocr = await session.RecognizeOcrAsync(ocrEngine, null, language, includeWords: true, cancellationToken);
                 if (ocr is not null)
                 {
+                    lastOcr = ocr;
                     hasCheckedFrame = true;
                     lastCheckedSeq = ocr.FrameSequence;
-                    bool present = ConsoleVisualDetector.ContainsLiteralText(ocr.FullText, literalText, ignoreSpaces);
-                    if (disappear ? !present : present) return true;
+                    bool present = targets.Length == 0
+                        || ConsoleVisualDetector.ContainsAnyLiteralText(ocr.FullText, targets, ignoreSpaces);
+                    if (disappear ? !present : present) return (true, null);
                 }
                 else
                 {
@@ -375,15 +416,18 @@ public sealed class ConsoleInputExecutor
             }
 
             long left = deadline - Environment.TickCount64;
-            if (left <= 0) return false;
+            if (left <= 0) break;
             await session.WaitForFrameAfterAsync(lastCheckedSeq, (int)Math.Min(pollIntervalMs, left), cancellationToken);
         }
-        return false;
+        string? visibleCandidates = lastOcr is null
+            ? null
+            : FormatOcrCandidates(ConsoleVisualDetector.SplitOcrLineSegments(lastOcr));
+        return (false, visibleCandidates);
     }
 
     public async Task<ConsoleClickTextHit> ExecuteClickTextAsync(
         ManagedConsoleSession session,
-        string literalText,
+        string? literalText,
         bool doubleClick,
         ConsolePointerButton button,
         int holdMs,
@@ -395,9 +439,15 @@ public sealed class ConsoleInputExecutor
         string? language,
         ConsoleCropRect? searchCrop,
         IReadOnlyList<string>? modifiers,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string[]? textAnyOf = null)
     {
         RequireButton(button);
+        string[] targets = ConsoleVisualDetector.ParseTargetCandidates(literalText, textAnyOf);
+        if (targets.Length == 0)
+            throw new ArgumentException(L.Get("Inp_TextRequired"));
+        string targetDisplay = string.Join(" || ", targets);
+
         long deadline = Environment.TickCount64 + waitMs;
         ConsoleOcrResult? lastOcr = null;
         List<ConsoleOcrLine> allSegments = [];
@@ -415,7 +465,7 @@ public sealed class ConsoleInputExecutor
                 {
                     allSegments = ConsoleVisualDetector.SplitOcrLineSegments(lastOcr);
                     matches = allSegments
-                        .Where(seg => ConsoleVisualDetector.MatchesLiteralText(seg.Text, literalText, exact, ignoreSpaces))
+                        .Where(seg => ConsoleVisualDetector.MatchesAnyLiteralText(seg.Text, targets, exact, ignoreSpaces))
                         .ToList();
                     if (matches.Count > 0) break;
                 }
@@ -430,16 +480,20 @@ public sealed class ConsoleInputExecutor
             throw new InvalidOperationException(L.Get("Vis_NoFrameYet"));
         if (matches.Count == 0)
         {
+            int missStreak = session.RecordClickTextOutcome(false);
             string langs = lastOcr.AvailableLanguages.Count == 0 ? L.Get("Ocr_NoneWord") : string.Join(", ", lastOcr.AvailableLanguages);
             string? candidates = FormatOcrCandidates(allSegments);
-            throw new InvalidOperationException(candidates is null
-                ? L.Format("Inp_ClickTextNotFound", literalText, lastOcr.UsedLanguage, langs)
-                : L.Format("Inp_ClickTextNotFoundWithCandidates", literalText, lastOcr.UsedLanguage, langs, candidates));
+            string message = candidates is null
+                ? L.Format("Inp_ClickTextNotFound", targetDisplay, lastOcr.UsedLanguage, langs)
+                : L.Format("Inp_ClickTextNotFoundWithCandidates", targetDisplay, lastOcr.UsedLanguage, langs, candidates);
+            if (missStreak >= 2)
+                message += " " + L.Format("Inp_ClickTextRepeatedMissHint", missStreak);
+            throw new InvalidOperationException(message);
         }
 
         int index = occurrence < 0 ? matches.Count + occurrence : occurrence;
         if (index < 0 || index >= matches.Count)
-            throw new ArgumentException(L.Format("Inp_ClickTextOccurrenceRange", literalText, matches.Count, occurrence));
+            throw new ArgumentException(L.Format("Inp_ClickTextOccurrenceRange", targetDisplay, matches.Count, occurrence));
 
         var target = matches[index];
         double gx = target.X + target.Width / 2.0;
@@ -448,6 +502,7 @@ public sealed class ConsoleInputExecutor
             session, doubleClick ? "double_click" : "click", gx, gy, "guest",
             button, null, null, 10, 0, holdMs, modifiers, cancellationToken);
 
+        session.RecordClickTextOutcome(true);
         return new ConsoleClickTextHit(target, matches.Count, index, px, py);
     }
 
@@ -541,24 +596,27 @@ public sealed class ConsoleInputExecutor
                 break;
 
             case "wait_text":
-                if (string.IsNullOrWhiteSpace(step.Text)) throw new ArgumentException(L.Get("Inp_WaitTextRequiresText"));
+                string[] waitTargets = ConsoleVisualDetector.ParseTargetCandidates(step.Text, step.TextAnyOf);
+                if (waitTargets.Length == 0) throw new ArgumentException(L.Get("Inp_WaitTextRequiresText"));
+                string waitDisplay = string.Join(" || ", waitTargets);
                 int textTimeout = step.Ms ?? 10000;
                 int textPoll = step.PollIntervalMs ?? 350;
                 if (textTimeout is < 100 or > 30000) throw new ArgumentException(L.Get("Inp_BatchWaitTextRange"));
                 if (textPoll is < 100 or > 5000) throw new ArgumentException(L.Get("Vis_PollIntervalRange"));
-                bool foundText = await WaitForLiteralTextAsync(
+                var (foundText, visibleCandidates) = await WaitForLiteralTextAsync(
                     session, step.Text, step.Disappear ?? false, step.IgnoreSpaces ?? true,
-                    step.Language, textTimeout, textPoll, cancellationToken);
+                    step.Language, textTimeout, textPoll, cancellationToken, step.TextAnyOf);
                 if (!foundText)
                 {
                     throw new TimeoutException(step.Disappear == true
-                        ? L.Format("Inp_WaitTextDisappearTimedOut", step.Text)
-                        : L.Format("Inp_WaitTextAppearTimedOut", step.Text));
+                        ? (visibleCandidates is null ? L.Format("Inp_WaitTextDisappearTimedOut", waitDisplay) : L.Format("Inp_WaitTextDisappearTimedOutWithCandidates", waitDisplay, visibleCandidates))
+                        : (visibleCandidates is null ? L.Format("Inp_WaitTextAppearTimedOut", waitDisplay) : L.Format("Inp_WaitTextAppearTimedOutWithCandidates", waitDisplay, visibleCandidates)));
                 }
                 break;
 
             case "click_text":
-                if (string.IsNullOrWhiteSpace(step.Text)) throw new ArgumentException(L.Get("Inp_ClickTextRequiresText"));
+                string[] clickTargets = ConsoleVisualDetector.ParseTargetCandidates(step.Text, step.TextAnyOf);
+                if (clickTargets.Length == 0) throw new ArgumentException(L.Get("Inp_ClickTextRequiresText"));
                 int clickTextWait = step.Ms ?? 0;
                 int clickTextPoll = step.PollIntervalMs ?? 350;
                 int clickTextHold = step.HoldMs ?? 30;
@@ -568,7 +626,16 @@ public sealed class ConsoleInputExecutor
                 await ExecuteClickTextAsync(
                     session, step.Text, step.DoubleClick ?? false, step.Button ?? ConsolePointerButton.Left,
                     clickTextHold, step.Exact ?? false, step.IgnoreSpaces ?? true, step.Occurrence ?? 0,
-                    clickTextWait, clickTextPoll, step.Language, null, step.Modifiers, cancellationToken);
+                    clickTextWait, clickTextPoll, step.Language, null, step.Modifiers, cancellationToken, step.TextAnyOf);
+                break;
+
+            case "screenshot":
+                if (step.ShowMarks ?? true)
+                {
+                    await session.CaptureMarksOnlyAsync(
+                        ocrEngine, null, step.IncludeIcons ?? true, step.Language, cancellationToken);
+                }
+                session.RecordScreenInspection();
                 break;
         }
     }
@@ -592,7 +659,8 @@ public sealed class ConsoleInputExecutor
         string? ocrLanguage,
         bool showLastClick,
         CancellationToken cancellationToken,
-        int firstChangeTimeoutMs = 900)
+        int firstChangeTimeoutMs = 900,
+        bool textOnlyVision = false)
     {
         if (!waitForIdleMs.HasValue && !captureAfterMs.HasValue) return (null, null);
         if (waitForIdleMs is int idleMs and > 0)
@@ -603,9 +671,83 @@ public sealed class ConsoleInputExecutor
         var preSnap = session.Snapshot();
         var rawRegion = session.GetChangedRegionSince(seqBefore);
         ConsoleCropRect? crop = cropToChanged ? ConsoleGeometry.BuildChangedCrop(rawRegion, preSnap.GuestWidth, preSnap.GuestHeight, cropPadding) : null;
+        if (textOnlyVision)
+        {
+            var marks = await session.CaptureMarksOnlyAsync(
+                ocrEngine, crop, includeIcons: showMarks || includeIcons, ocrLanguage, cancellationToken);
+            return (null, marks);
+        }
         return await session.CaptureAtomicWithMarksAsync(
             ocrEngine, imageFormat, imageQuality, maxImageWidth, crop,
             showGrid, showMarks, includeIcons, ocrLanguage, showLastClick, cancellationToken);
+    }
+
+    public async Task<string?> CaptureChangedTextSummaryAsync(
+        ManagedConsoleSession session,
+        long seqBefore,
+        bool changed,
+        string? ocrLanguage,
+        CancellationToken cancellationToken)
+    {
+        if (!changed || session.IsDisconnected) return null;
+        var snap = session.Snapshot();
+        var rawRegion = session.GetChangedRegionSince(seqBefore);
+        if (rawRegion is not { IsEmpty: false } region) return null;
+
+        long area = (long)region.Width * region.Height;
+        long total = (long)Math.Max(1, snap.GuestWidth) * Math.Max(1, snap.GuestHeight);
+        ConsoleCropRect? crop = area * 10 >= total * 6
+            ? null
+            : ConsoleGeometry.BuildChangedCrop(region, snap.GuestWidth, snap.GuestHeight, padding: 24);
+        var ocr = await session.RecognizeOcrAsync(ocrEngine, crop, ocrLanguage, includeWords: false, cancellationToken);
+        if (ocr is null || ocr.Lines.Count == 0) return null;
+
+        return FormatTextList(ocr.Lines.Select(static line => line.Text), " | ", maxItems: 8, maxItemLen: 60, maxTotalLen: 260);
+    }
+
+    public static string? DetectSelectionOnlyHint(
+        bool isSingleLeftClick,
+        bool changed,
+        int guestX,
+        int guestY,
+        ConsoleFrameRegion? rawRegion,
+        int guestWidth,
+        int guestHeight,
+        bool clickedTextOrMark = false,
+        string? changedText = null,
+        IEnumerable<string>? preClickTexts = null)
+    {
+        if (!isSingleLeftClick || !changed || rawRegion is not { IsEmpty: false } region) return null;
+        if (guestHeight > 200 && guestY >= guestHeight - 52) return null;
+
+        long area = (long)region.Width * region.Height;
+        long maxArea = guestWidth > 0 && guestHeight > 0
+            ? Math.Max(22000L, (long)guestWidth * guestHeight / 30)
+            : 25600L;
+        bool smallDeltaNearClick = region.Width <= 160 && region.Height <= 160 && area <= maxArea
+            && guestX >= region.X - 36
+            && guestX <= region.X + region.Width + 36
+            && guestY >= region.Y - 36
+            && guestY <= region.Y + region.Height + 36;
+        if (smallDeltaNearClick) return L.Get("Inp_ClickSelectionOnlyHint");
+
+        if (!clickedTextOrMark) return null;
+
+        string[]? baselineTexts = preClickTexts?
+            .Where(static t => !string.IsNullOrWhiteSpace(t))
+            .ToArray();
+        if (baselineTexts is not { Length: > 0 }) return null;
+
+        if (string.IsNullOrWhiteSpace(changedText))
+            return L.Get("Inp_ClickSelectionOnlyHint");
+
+        string[] tokens = changedText.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        bool hasNewText = tokens.Any(token =>
+            token.Length >= 2
+            && !baselineTexts.Any(baseline =>
+                ConsoleVisualDetector.ContainsLiteralText(baseline, token, ignoreSpaces: true)
+                || ConsoleVisualDetector.ContainsLiteralText(token, baseline, ignoreSpaces: true)));
+        return hasNewText ? null : L.Get("Inp_ClickSelectionOnlyHint");
     }
 
     private static async Task SendReliableClickAsync(
@@ -659,20 +801,28 @@ public sealed class ConsoleInputExecutor
     }
 
     private static string? FormatOcrCandidates(List<ConsoleOcrLine> segments)
+        => FormatTextList(segments.Select(static s => s.Text), ", ", maxItems: 18, maxItemLen: 40, maxTotalLen: 280);
+
+    private static string? FormatTextList(
+        IEnumerable<string> items,
+        string separator,
+        int maxItems,
+        int maxItemLen,
+        int maxTotalLen)
     {
-        if (segments.Count == 0) return null;
         var sb = new StringBuilder();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int count = 0;
-        foreach (var seg in segments)
+        foreach (string raw in items)
         {
-            string text = seg.Text.Trim();
+            string text = raw.Trim();
             if (text.Length == 0 || !seen.Add(text)) continue;
-            if (text.Length > 40) text = text[..40];
-            if (sb.Length > 0) sb.Append(", ");
-            if (sb.Length + text.Length > 280) break;
+            if (text.Length > maxItemLen) text = text[..maxItemLen];
+            int sepLen = sb.Length > 0 ? separator.Length : 0;
+            if (sb.Length + sepLen + text.Length > maxTotalLen) break;
+            if (sb.Length > 0) sb.Append(separator);
             sb.Append(text);
-            if (++count >= 18) break;
+            if (++count >= maxItems) break;
         }
         return sb.Length > 0 ? sb.ToString() : null;
     }

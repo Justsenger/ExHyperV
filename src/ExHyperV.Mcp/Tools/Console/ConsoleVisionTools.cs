@@ -19,6 +19,7 @@ public sealed class ConsoleVisionTools
     private readonly Action requireAdministrator;
     private readonly Func<Guid, CancellationToken, Task<object?>> queryHostVmDiagnostic;
     private readonly bool isLite;
+    private readonly bool textOnlyVision;
 
     public ConsoleVisionTools(
         ConsoleSessions sessions,
@@ -49,6 +50,7 @@ public sealed class ConsoleVisionTools
         this.requireAdministrator = requireAdministrator;
         this.queryHostVmDiagnostic = queryHostVmDiagnostic ?? ((_, _) => Task.FromResult<object?>(null));
         this.isLite = launch?.IsLite == true;
+        this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
     [McpServerTool(Name = "console_screenshot", Title = "Capture VM Console Screenshot", ReadOnly = true, OpenWorld = false)]
@@ -131,11 +133,16 @@ public sealed class ConsoleVisionTools
         var rawRegion = session.GetChangedRegionSince(baseline);
         ConsoleCropRect? effectiveCrop = explicitCrop
             ?? (cropToChanged ? ConsoleGeometry.BuildChangedCrop(rawRegion, snapshotBefore.GuestWidth, snapshotBefore.GuestHeight, cropPadding) : null);
-        var (image, marks) = await session.CaptureAtomicWithMarksAsync(
-            ocrEngine, format, quality, maxWidth, effectiveCrop,
-            showGrid, showMarks, includeIcons, ocrLanguage, showLastAction, cancellationToken);
+        if (showMarks || textOnlyVision)
+            session.RecordScreenInspection();
+        var (image, marks) = textOnlyVision
+            ? ((EncodedConsoleImage?)null, await session.CaptureMarksOnlyAsync(
+                ocrEngine, effectiveCrop, includeIcons: showMarks || includeIcons, ocrLanguage, cancellationToken))
+            : await session.CaptureAtomicWithMarksAsync(
+                ocrEngine, format, quality, maxWidth, effectiveCrop,
+                showGrid, showMarks, includeIcons, ocrLanguage, showLastAction, cancellationToken);
         var snapshot = session.Snapshot();
-        bool changed = image is not null && image.FrameSequence > baseline;
+        bool changed = !session.IsDisconnected && (image is not null ? image.FrameSequence : snapshot.LastFrameSequence) > baseline;
         var payload = new
         {
             session = ConsoleGeometry.DescribeSession(snapshot, isLite),
@@ -172,6 +179,7 @@ public sealed class ConsoleVisionTools
         var result = await session.RecognizeOcrAsync(ocrEngine, crop, language, includeWords, cancellationToken);
         if (result is null)
             return ToolReply.Error(L.Get("Vis_NoFrameYet"), ApiErrorKind.InvalidState);
+        session.RecordScreenInspection();
 
         return ToolReply.Result(new
         {
@@ -215,6 +223,7 @@ public sealed class ConsoleVisionTools
         [Description("Minimum changed pixel area threshold used with untilIdle, default 0.")] int minChangedArea = 0,
         [Description("Ignore whitespace differences when matching OCR literal text, default true.")] bool ignoreSpaces = true,
         [Description("Overlay numbered Set-of-Mark boxes on the screenshot, default false.")] bool showMarks = false,
+        [Description("Optional alternative literal texts expected to appear via OCR (matches if any matches).")] string[]? untilTextAnyOf = null,
         CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         if (timeoutMs is < 100 or > 60000) throw new ArgumentException(L.Get("Vis_Timeout60sRange"));
@@ -229,7 +238,9 @@ public sealed class ConsoleVisionTools
             if (maxImageWidth == 1280) maxImageWidth = 1024;
         }
 
-        bool hasTextCond = !string.IsNullOrEmpty(untilTextContains) || !string.IsNullOrEmpty(untilTextDisappears);
+        string[] appearTargets = ConsoleVisualDetector.ParseTargetCandidates(untilTextContains, untilTextAnyOf);
+        string[] disappearTargets = ConsoleVisualDetector.ParseTargetCandidates(untilTextDisappears);
+        bool hasTextCond = appearTargets.Length > 0 || disappearTargets.Length > 0;
         if (!untilNonBlank && !untilChanged && !untilIdle && !hasTextCond)
         {
             if (isLite)
@@ -299,10 +310,10 @@ public sealed class ConsoleVisionTools
                 }
                 if (lastOcrText is not null)
                 {
-                    bool containsOk = string.IsNullOrEmpty(untilTextContains)
-                        || ConsoleVisualDetector.ContainsLiteralText(lastOcrText, untilTextContains, ignoreSpaces);
-                    bool disappearsOk = string.IsNullOrEmpty(untilTextDisappears)
-                        || !ConsoleVisualDetector.ContainsLiteralText(lastOcrText, untilTextDisappears, ignoreSpaces);
+                    bool containsOk = appearTargets.Length == 0
+                        || ConsoleVisualDetector.ContainsAnyLiteralText(lastOcrText, appearTargets, ignoreSpaces);
+                    bool disappearsOk = disappearTargets.Length == 0
+                        || !ConsoleVisualDetector.ContainsAnyLiteralText(lastOcrText, disappearTargets, ignoreSpaces);
                     if (containsOk && disappearsOk)
                     {
                         matched = true;
@@ -339,9 +350,12 @@ public sealed class ConsoleVisionTools
             ? ConsoleGeometry.BuildChangedCrop(rawRegion, snapshotBefore.GuestWidth, snapshotBefore.GuestHeight, cropPadding)
             : null;
         var (image, marks) = includeScreenshot && !session.IsDisconnected
-            ? await session.CaptureAtomicWithMarksAsync(
-                ocrEngine, imageFormat, imageQuality, maxImageWidth, crop,
-                showGrid, showMarks, includeIcons: true, ocrLanguage, showLastClick: false, cancellationToken)
+            ? (textOnlyVision
+                ? ((EncodedConsoleImage?)null, await session.CaptureMarksOnlyAsync(
+                    ocrEngine, crop, includeIcons: true, ocrLanguage, cancellationToken))
+                : await session.CaptureAtomicWithMarksAsync(
+                    ocrEngine, imageFormat, imageQuality, maxImageWidth, crop,
+                    showGrid, showMarks, includeIcons: true, ocrLanguage, showLastClick: false, cancellationToken))
             : (null, null);
         var snapshot = session.Snapshot();
         var payload = new
@@ -354,7 +368,7 @@ public sealed class ConsoleVisionTools
             hostDiagnostic,
             session = ConsoleGeometry.DescribeSession(snapshot, isLite),
             hasImage = image is not null,
-            changed = image is not null && image.FrameSequence > baseline,
+            changed = !session.IsDisconnected && (image is not null ? image.FrameSequence : snapshot.LastFrameSequence) > baseline,
             changedRegion = ConsoleGeometry.DescribeRegion(rawRegion, snapshot.GuestWidth, snapshot.GuestHeight, isLite),
             marks = ConsoleGeometry.DescribeMarks(marks, isLite),
             image = ConsoleGeometry.DescribeImage(image, isLite)
@@ -420,7 +434,7 @@ public sealed class ConsoleVisionTools
             await CollectCurrentScreenAsync();
         }
 
-        var (image, _) = includeFinalScreenshot && !session.IsDisconnected
+        var (image, _) = includeFinalScreenshot && !session.IsDisconnected && !textOnlyVision
             ? await session.CaptureAtomicWithMarksAsync(ocrEngine, "jpeg", 85, 1280, null, false, false, false, language, false, cancellationToken)
             : (null, null);
 

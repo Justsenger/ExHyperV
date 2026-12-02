@@ -64,6 +64,16 @@ if (launch.Transport == "http")
 {
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
     builder.WebHost.UseUrls(launch.Url!.GetLeftPart(UriPartial.Authority));
+    builder.WebHost.ConfigureKestrel(options =>
+    {
+        options.AddServerHeader = false;
+        options.Limits.MaxRequestBodySize = 24L * 1024 * 1024;
+        options.Limits.MaxRequestHeadersTotalSize = 16 * 1024;
+        options.Limits.MaxRequestHeaderCount = 64;
+        options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
+        options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(60);
+        options.Limits.MaxConcurrentConnections = 64;
+    });
     ConfigureServices(builder, launch);
     var app = builder.Build();
     app.Use((context, next) => HttpAccess.InvokeAsync(context, next, launch));
@@ -108,6 +118,7 @@ static void ConfigureServices(IHostApplicationBuilder builder, McpLaunchOptions 
 
     // VM & Console Domain Services
     builder.Services.AddSingleton<VmQueryService>();
+    builder.Services.AddSingleton<VmScopeGuard>();
     builder.Services.AddSingleton<VmGpuService>();
     builder.Services.AddSingleton<VmCheckpointCoordinator>();
     builder.Services.AddSingleton<GpuSessions>();

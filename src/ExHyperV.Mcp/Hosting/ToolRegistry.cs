@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExHyperV.Mcp.Api;
+using ExHyperV.Mcp.Console;
 using ExHyperV.Mcp.Localization;
 using ExHyperV.Mcp.Tools;
 using ExHyperV.Mcp.Tools.Console;
@@ -107,7 +108,7 @@ public static class ToolRegistry
                             }
                         }
                         if (stepProps["op"] is JsonObject opField)
-                            opField["enum"] = new JsonArray("move", "click", "double_click", "down", "up", "drag", "wheel", "key", "type", "clipboard_set", "wait", "wait_idle", "wait_change", "wait_text", "click_text");
+                            opField["enum"] = new JsonArray("move", "click", "double_click", "down", "up", "drag", "wheel", "key", "type", "clipboard_set", "wait", "wait_idle", "wait_change", "wait_text", "click_text", "screenshot");
                         if (stepProps["button"] is JsonObject batchButtonField)
                             batchButtonField["enum"] = new JsonArray("Left", "Right", "Middle", null);
                     }
@@ -134,8 +135,10 @@ public static class ToolRegistry
                 ["description"] = L.Get("Schema_RequestKeyDesc")
             };
         }
+        bool hasConsoleSessionId = name.StartsWith("console_", StringComparison.Ordinal)
+            && input["properties"] is JsonObject propsObj && propsObj.ContainsKey("sessionId");
         protocol.InputSchema = JsonSerializer.SerializeToElement(input);
-        return new RegisteredTool(inner, protocol, journaled);
+        return new RegisteredTool(inner, protocol, journaled, launch.IsLite, hasConsoleSessionId);
     }
 
     private static void ConstrainToolProperty(string toolName, string propertyName, JsonObject propObj)
@@ -147,6 +150,14 @@ public static class ToolRegistry
         else if (toolName is "console_mouse" or "console_click_text" && propertyName == "button")
         {
             propObj["enum"] = new JsonArray("Left", "Right", "Middle");
+        }
+        else if (toolName == "core_api_list" && propertyName == "kind")
+        {
+            propObj["enum"] = new JsonArray("Method", "All", "Type", "Constructor", "Property", "Field", "Event");
+        }
+        else if (toolName == "core_api_list" && propertyName == "group")
+        {
+            propObj["enum"] = new JsonArray("host", "vm", "devices", "console", "utilities", "core");
         }
     }
 
@@ -167,7 +178,7 @@ public static class ToolRegistry
 
     private static HashSet<string>? LiteAllowedParameters(string name) => name switch
     {
-        "vm_query" => new(["vmIds"], StringComparer.Ordinal),
+        "vm_query" => new(["names", "vmIds"], StringComparer.Ordinal),
         "vm_power" => new(["vmId", "action"], StringComparer.Ordinal),
         "console_connect" => new(["vmId", "checkpointName", "showMarks"], StringComparer.Ordinal),
         "console_screenshot" => new(["sessionId", "showMarks", "cropToChanged"], StringComparer.Ordinal),
@@ -219,7 +230,7 @@ public static class ToolRegistry
         else if (name == "core_api_guide") data = Shape(("totalLines", "integer"), ("startLine", "integer"), ("text", "string"), ("matches", "array"));
         else if (name == "core_callback_prompt") data = Shape(("operationId", "string"), ("requestId", "string"), ("action", "string"), ("state", "string"), ("replyWith", "string"));
         else if (name == "core_operation_cancel") data = Shape(("operationId", "string"), ("cancellationRequested", "boolean"));
-        else if (name == "server_info") data = Shape(("success", "boolean"), ("transport", "string"), ("authentication", "string"), ("language", "string"), ("readOnly", "boolean"), ("profile", "string"),
+        else if (name == "server_info") data = Shape(("success", "boolean"), ("transport", "string"), ("authentication", "string"), ("language", "string"), ("readOnly", "boolean"), ("profile", "string"), ("vmScopeRestricted", "boolean"),
             ("toolsets", "array"), ("processId", "integer"), ("coreModuleId", "string"), ("responseContract", "integer"));
         else if (name == "server_requests") data = Shape(("total", "integer"), ("offset", "integer"), ("entries", "array"));
         else if (name == "host_hyperv_status") data = Shape(("success", "boolean"), ("isReady", "boolean"), ("statusText", "string"), ("diagnostics", "object"));
@@ -227,19 +238,19 @@ public static class ToolRegistry
         else if (name == "vm_query_fields") data = Shape(("success", "boolean"), ("total", "integer"), ("offset", "integer"), ("limit", "integer"), ("fields", "array"));
         else if (name == "console_sessions") data = Shape(("sessions", "array"), ("serialSessions", "array"), ("isoDeliveries", "array"));
         else if (name == "console_trace") data = Shape(("session", "object"), ("entries", "array"));
-        else if (name == "console_connect") data = ShapeWithNullable([("image", "object"), ("marks", "array"), ("fallbackReason", "string"), ("checkpointId", "string"), ("checkpointName", "string")], ("session", "object"), ("requestedBackend", "string"), ("fallbackUsed", "boolean"), ("hasImage", "boolean"));
+        else if (name == "console_connect") data = ShapeWithNullable([("image", "object"), ("marks", "array"), ("fallbackReason", "string"), ("checkpointId", "string"), ("checkpointName", "string"), ("capabilities", "object"), ("guidance", "string")], ("session", "object"), ("requestedBackend", "string"), ("fallbackUsed", "boolean"), ("textOnlyVision", "boolean"), ("hasImage", "boolean"));
         else if (name == "console_reconnect") data = ShapeWithNullable([("image", "object"), ("marks", "array")], ("session", "object"), ("hasImage", "boolean"));
         else if (name == "console_rollback") data = ShapeWithNullable([("image", "object"), ("marks", "array")], ("success", "boolean"), ("checkpointId", "string"), ("checkpointName", "string"), ("session", "object"), ("hasImage", "boolean"));
         else if (name == "console_screenshot") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array")], ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"), ("skippedUnchanged", "boolean"));
         else if (name == "console_ocr") data = Shape(("usedLanguage", "string"), ("availableLanguages", "array"), ("guestWidth", "integer"), ("guestHeight", "integer"), ("cropX", "integer"), ("cropY", "integer"), ("cropWidth", "integer"), ("cropHeight", "integer"), ("frameSequence", "integer"), ("fullText", "string"), ("lineCount", "integer"), ("lines", "array"));
         else if (name == "console_wait") data = ShapeWithNullable([("ocrText", "string"), ("hostDiagnostic", "object"), ("changedRegion", "object"), ("marks", "array"), ("image", "object")], ("matched", "boolean"), ("timedOut", "boolean"), ("elapsedMs", "integer"), ("reason", "string"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
-        else if (name == "console_batch") data = ShapeWithNullable([("failedStepIndex", "integer"), ("failedError", "string"), ("warning", "string"), ("changedRegion", "object"), ("marks", "array"), ("image", "object")], ("completedSteps", "integer"), ("totalSteps", "integer"), ("results", "array"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_batch") data = ShapeWithNullable([("failedStepIndex", "integer"), ("failedStepOp", "string"), ("failedError", "string"), ("completedStepsSummary", "string"), ("error", "string"), ("changedText", "string"), ("warning", "string"), ("changedRegion", "object"), ("marks", "array"), ("image", "object")], ("completedSteps", "integer"), ("totalSteps", "integer"), ("results", "array"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
         else if (name == "console_capture_scroll") data = ShapeWithNullable([("image", "object")], ("screensCaptured", "integer"), ("reachedEnd", "boolean"), ("lineCount", "integer"), ("lines", "array"), ("combinedText", "string"), ("session", "object"), ("hasImage", "boolean"));
         else if (name == "console_resize") data = NullableObjectShape(["image"], ("session", "object"), ("accepted", "boolean"), ("applied", "boolean"), ("hasImage", "boolean"));
-        else if (name == "console_mouse") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("warning", "string")], ("accepted", "boolean"), ("action", "string"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
-        else if (name == "console_click_text") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("warning", "string")], ("accepted", "boolean"), ("matchedText", "string"), ("matchCount", "integer"), ("selectedOccurrence", "integer"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
-        else if (name == "console_key") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("warning", "string")], ("accepted", "boolean"), ("sentCount", "integer"), ("releasedAll", "boolean"), ("syncedLocks", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
-        else if (name == "console_type") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("warning", "string")], ("accepted", "boolean"), ("method", "string"), ("length", "integer"), ("batchesSent", "integer"), ("submittedEnter", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_mouse") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("changedText", "string"), ("hint", "string"), ("warning", "string"), ("error", "string")], ("accepted", "boolean"), ("action", "string"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_click_text") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("changedText", "string"), ("hint", "string"), ("warning", "string"), ("error", "string")], ("accepted", "boolean"), ("matchedText", "string"), ("matchCount", "integer"), ("selectedOccurrence", "integer"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("cursorChanged", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_key") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("changedText", "string"), ("warning", "string"), ("error", "string")], ("accepted", "boolean"), ("sentCount", "integer"), ("releasedAll", "boolean"), ("syncedLocks", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
+        else if (name == "console_type") data = ShapeWithNullable([("image", "object"), ("changedRegion", "object"), ("marks", "array"), ("markId", "integer"), ("guestX", "integer"), ("guestY", "integer"), ("normalizedX", "integer"), ("normalizedY", "integer"), ("changedText", "string"), ("warning", "string"), ("error", "string")], ("accepted", "boolean"), ("method", "string"), ("length", "integer"), ("batchesSent", "integer"), ("submittedEnter", "boolean"), ("session", "object"), ("hasImage", "boolean"), ("changed", "boolean"));
         else if (name == "console_clipboard_get") data = ShapeWithNullable([("text", "string"), ("html", "string"), ("updatedAt", "string")], ("available", "boolean"), ("hasText", "boolean"), ("hasHtml", "boolean"), ("hasImage", "boolean"), ("imageByteLength", "integer"), ("truncated", "boolean"), ("totalLength", "integer"), ("updateCount", "integer"), ("updated", "boolean"));
         else if (name == "console_clipboard_set") data = Shape(("accepted", "boolean"), ("length", "integer"));
         else if (name == "console_audio_capture") data = Shape(("hasAudio", "boolean"), ("hasSound", "boolean"), ("peakDb", "number"), ("rmsDb", "number"), ("durationMs", "integer"), ("requestedDurationMs", "integer"), ("packetCount", "integer"), ("sampleRate", "integer"), ("channels", "integer"), ("wavByteLength", "integer"), ("session", "object"));
@@ -348,7 +359,7 @@ public static class ToolRegistry
         else if (node is JsonArray array) foreach (var child in array) if (child != null) CamelCaseProperties(child);
     }
 
-    private sealed class RegisteredTool(McpServerTool inner, Tool protocol, bool journaled) : McpServerTool
+    private sealed class RegisteredTool(McpServerTool inner, Tool protocol, bool journaled, bool isLite, bool hasConsoleSessionId) : McpServerTool
     {
         public override IReadOnlyList<object> Metadata => inner.Metadata;
         public override Tool ProtocolTool => protocol;
@@ -356,15 +367,85 @@ public static class ToolRegistry
         {
             var result = await ToolReply.Run(async () =>
             {
-                if (!journaled) return await inner.InvokeAsync(request, cancellationToken);
-                var args = request.Params!.Arguments?.ToDictionary(pair => pair.Key, pair => pair.Value) ?? [];
-                string? key = args.Remove("requestKey", out var value) ? value.GetString() : null;
-                request.Params.Arguments = args;
-                return await request.Services!.GetRequiredService<InvocationJournal>().RunAsync(key, protocol.Name,
-                    JsonSerializer.SerializeToElement(args), async () => await inner.InvokeAsync(request, cancellationToken),
-                    id => request.Services!.GetRequiredService<ApiExecution>().Get(id).Task);
+                if (hasConsoleSessionId)
+                {
+                    if (PrepareConsoleSessionArguments(request.Params?.Arguments, request.Services?.GetService<ConsoleSessions>(), isLite) is { } updatedArgs)
+                    {
+                        request.Params ??= new CallToolRequestParams { Name = protocol.Name };
+                        request.Params.Arguments = updatedArgs;
+                    }
+                }
+
+                try
+                {
+                    if (!journaled) return await inner.InvokeAsync(request, cancellationToken);
+                    var args = request.Params!.Arguments?.ToDictionary(pair => pair.Key, pair => pair.Value) ?? [];
+                    string? key = args.Remove("requestKey", out var value) ? value.GetString() : null;
+                    request.Params.Arguments = args;
+                    return await request.Services!.GetRequiredService<InvocationJournal>().RunAsync(key, protocol.Name,
+                        JsonSerializer.SerializeToElement(args), async () => await inner.InvokeAsync(request, cancellationToken),
+                        id => request.Services!.GetRequiredService<ApiExecution>().Get(id).Task);
+                }
+                catch (Exception ex) when (TryBuildFriendlyBindingException(ex) is { } friendly)
+                {
+                    throw friendly;
+                }
             });
             return ToolReply.Normalize(result);
         }
+    }
+
+    internal static Dictionary<string, JsonElement>? PrepareConsoleSessionArguments(
+        IDictionary<string, JsonElement>? rawArgs,
+        ConsoleSessions? sessions,
+        bool isLite)
+    {
+        bool missingSessionId = rawArgs is null
+            || !rawArgs.TryGetValue("sessionId", out var sidEl)
+            || sidEl.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+            || (sidEl.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(sidEl.GetString()));
+        if (!missingSessionId) return null;
+
+        var active = sessions?.List() ?? [];
+        if (isLite && active.Length == 1)
+        {
+            var updated = rawArgs is null
+                ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                : new Dictionary<string, JsonElement>(rawArgs, StringComparer.Ordinal);
+            updated["sessionId"] = JsonSerializer.SerializeToElement(active[0].SessionId);
+            return updated;
+        }
+        if (active.Length > 0)
+        {
+            string activeList = string.Join(", ", active.Select(s => s.SessionId.ToString("D")));
+            throw new ArgumentException(L.Format("Con_MissingSessionIdWithActive", activeList));
+        }
+        throw new ArgumentException(L.Get("Con_MissingSessionIdNoActive"));
+    }
+
+    internal static ArgumentException? TryBuildFriendlyBindingException(Exception error)
+    {
+        for (Exception? cur = error; cur is not null; cur = cur.InnerException)
+        {
+            if (cur is JsonException jsonEx
+                && (jsonEx.Message.Contains("System.Guid", StringComparison.Ordinal)
+                    || error.Message.Contains("System.Guid", StringComparison.Ordinal)))
+            {
+                string paramHint = ExtractJsonParameterName(jsonEx.Path) ?? "GUID";
+                return new ArgumentException(L.Format("Err_InvalidGuidArgument", paramHint), error);
+            }
+        }
+        return null;
+    }
+
+    private static string? ExtractJsonParameterName(string? jsonPath)
+    {
+        if (string.IsNullOrWhiteSpace(jsonPath)) return null;
+        string cleaned = jsonPath.TrimStart('$', '.');
+        int bracket = cleaned.IndexOf('[');
+        if (bracket >= 0) cleaned = cleaned[..bracket];
+        int dot = cleaned.IndexOf('.');
+        if (dot >= 0) cleaned = cleaned[..dot];
+        return string.IsNullOrWhiteSpace(cleaned) ? null : cleaned;
     }
 }

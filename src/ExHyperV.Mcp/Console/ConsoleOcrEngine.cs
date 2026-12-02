@@ -92,12 +92,22 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
             cropH = crop.Height;
         }
 
-        // Auto-downscale oversized (>4096px) frames so 5K/8K VMs never fail WinRT OcrEngine.MaxImageDimension.
+        if (!string.IsNullOrWhiteSpace(languageTag))
+        {
+            string trimmedLang = languageTag.Trim();
+            if (trimmedLang.Length > 64 || !trimmedLang.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+                throw new ArgumentException(L.Format("Ocr_LangNotInstalled", languageTag, string.Empty));
+        }
+
+        // Downscale oversized (>4096px) frames for OcrEngine limits.
+        // Upscale small local crops 3x (and full <=2048px frames 2x) with edge-clamped border padding
+        // so small 96-DPI UI text and glyphs touching crop boundaries stay crisp for Windows.Media.Ocr.
         const int maxOcrDim = 4096;
         int ocrW = cropW;
         int ocrH = cropH;
         double scaleBackX = 1.0;
         double scaleBackY = 1.0;
+        int padPx = 0;
         if (cropW > maxOcrDim || cropH > maxOcrDim)
         {
             double factor = Math.Min((double)maxOcrDim / cropW, (double)maxOcrDim / cropH);
@@ -106,40 +116,73 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
             scaleBackX = (double)cropW / ocrW;
             scaleBackY = (double)cropH / ocrH;
         }
+        else if (crop is not null && cropW >= 8 && cropH >= 8 && cropW <= 1280 && cropH <= 640
+            && cropW * 3 + 16 <= maxOcrDim && cropH * 3 + 16 <= maxOcrDim)
+        {
+            ocrW = cropW * 3;
+            ocrH = cropH * 3;
+            scaleBackX = 1.0 / 3.0;
+            scaleBackY = 1.0 / 3.0;
+            padPx = 8;
+        }
+        else if (cropW >= 8 && cropH >= 8 && cropW * 2 <= maxOcrDim && cropH * 2 <= maxOcrDim)
+        {
+            ocrW = cropW * 2;
+            ocrH = cropH * 2;
+            scaleBackX = 0.5;
+            scaleBackY = 0.5;
+            if (crop is not null && ocrW + 16 <= maxOcrDim && ocrH + 16 <= maxOcrDim)
+                padPx = 8;
+        }
 
-        int byteCount = checked(ocrW * ocrH * 4);
+        int bitmapW = ocrW + padPx * 2;
+        int bitmapH = ocrH + padPx * 2;
+        int byteCount = checked(bitmapW * bitmapH * 4);
         byte[] packed = ArrayPool<byte>.Shared.Rent(byteCount);
         try
         {
             ReadOnlySpan<byte> src = frame.Pixels;
-            if (ocrW == cropW && ocrH == cropH)
+            int dstRowBytes = bitmapW * 4;
+            if (ocrW == cropW && ocrH == cropH && padPx == 0)
             {
-                int dstRowBytes = cropW * 4;
                 for (int y = 0; y < cropH; y++)
                     src.Slice((cropY + y) * frame.Stride + cropX * 4, dstRowBytes).CopyTo(packed.AsSpan(y * dstRowBytes, dstRowBytes));
             }
             else
             {
-                int dstRowBytes = ocrW * 4;
-                for (int y = 0; y < ocrH; y++)
+                for (int by = 0; by < bitmapH; by++)
                 {
-                    int sy0 = cropY + Math.Min(cropH - 1, (int)(y * scaleBackY));
+                    int y = Math.Clamp(by - padPx, 0, ocrH - 1);
+                    double gy = y * scaleBackY;
+                    int iy = (int)gy;
+                    int sy0 = cropY + Math.Min(cropH - 1, iy);
                     int sy1 = Math.Min(cropY + cropH - 1, sy0 + 1);
+                    int wy1 = (int)Math.Round((gy - iy) * 256.0);
+                    int wy0 = 256 - wy1;
                     int srcRow0 = sy0 * frame.Stride;
                     int srcRow1 = sy1 * frame.Stride;
-                    int dstRow = y * dstRowBytes;
-                    for (int x = 0; x < ocrW; x++)
+                    int dstRow = by * dstRowBytes;
+                    for (int bx = 0; bx < bitmapW; bx++)
                     {
-                        int sx0 = cropX + Math.Min(cropW - 1, (int)(x * scaleBackX));
+                        int x = Math.Clamp(bx - padPx, 0, ocrW - 1);
+                        double gx = x * scaleBackX;
+                        int ix = (int)gx;
+                        int sx0 = cropX + Math.Min(cropW - 1, ix);
                         int sx1 = Math.Min(cropX + cropW - 1, sx0 + 1);
+                        int wx1 = (int)Math.Round((gx - ix) * 256.0);
+                        int wx0 = 256 - wx1;
+                        int w00 = wx0 * wy0;
+                        int w01 = wx1 * wy0;
+                        int w10 = wx0 * wy1;
+                        int w11 = wx1 * wy1;
                         int p00 = srcRow0 + sx0 * 4;
                         int p01 = srcRow0 + sx1 * 4;
                         int p10 = srcRow1 + sx0 * 4;
                         int p11 = srcRow1 + sx1 * 4;
-                        int dOff = dstRow + x * 4;
-                        packed[dOff] = (byte)((src[p00] + src[p01] + src[p10] + src[p11] + 2) >> 2);
-                        packed[dOff + 1] = (byte)((src[p00 + 1] + src[p01 + 1] + src[p10 + 1] + src[p11 + 1] + 2) >> 2);
-                        packed[dOff + 2] = (byte)((src[p00 + 2] + src[p01 + 2] + src[p10 + 2] + src[p11 + 2] + 2) >> 2);
+                        int dOff = dstRow + bx * 4;
+                        packed[dOff] = (byte)((src[p00] * w00 + src[p01] * w01 + src[p10] * w10 + src[p11] * w11 + 32768) >> 16);
+                        packed[dOff + 1] = (byte)((src[p00 + 1] * w00 + src[p01 + 1] * w01 + src[p10 + 1] * w10 + src[p11 + 1] * w11 + 32768) >> 16);
+                        packed[dOff + 2] = (byte)((src[p00 + 2] * w00 + src[p01 + 2] * w01 + src[p10 + 2] * w10 + src[p11 + 2] * w11 + 32768) >> 16);
                         packed[dOff + 3] = 255;
                     }
                 }
@@ -160,7 +203,7 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         {
             try
             {
-                return RecognizePacked(packed, byteCount, guestW, guestH, cropX, cropY, cropW, cropH, ocrW, ocrH, scaleBackX, scaleBackY, sequence, languageTag, includeWords, cancellationToken);
+                return RecognizePacked(packed, byteCount, guestW, guestH, cropX, cropY, cropW, cropH, bitmapW, bitmapH, padPx, scaleBackX, scaleBackY, sequence, languageTag, includeWords, cancellationToken);
             }
             finally
             {
@@ -175,6 +218,7 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         int guestW, int guestH,
         int cropX, int cropY, int cropW, int cropH,
         int ocrW, int ocrH,
+        int padPx,
         double scaleBackX, double scaleBackY,
         long sequence,
         string? languageTag,
@@ -211,7 +255,7 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
                         nint ocrResult = GetAsyncResult(asyncOp);
                         try
                         {
-                            return ReadOcrResult(ocrResult, usedLanguage, availableLanguages, guestW, guestH, cropX, cropY, cropW, cropH, scaleBackX, scaleBackY, sequence, includeWords);
+                            return ReadOcrResult(ocrResult, usedLanguage, availableLanguages, guestW, guestH, cropX, cropY, cropW, cropH, padPx, scaleBackX, scaleBackY, sequence, includeWords);
                         }
                         finally { Release(ocrResult); }
                     }
@@ -238,6 +282,7 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
         string[] availableLanguages,
         int guestW, int guestH,
         int cropX, int cropY, int cropW, int cropH,
+        int padPx,
         double scaleBackX, double scaleBackY,
         long sequence,
         bool includeWords)
@@ -271,8 +316,8 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
                             {
                                 // IOcrWord: slot 6 get_BoundingRect, slot 7 get_Text
                                 WinRtRect rect = GetBoundingRect(wordObj);
-                                double wx1 = cropX + rect.X * scaleBackX;
-                                double wy1 = cropY + rect.Y * scaleBackY;
+                                double wx1 = cropX + Math.Max(0.0, rect.X - padPx) * scaleBackX;
+                                double wy1 = cropY + Math.Max(0.0, rect.Y - padPx) * scaleBackY;
                                 double ww = rect.Width * scaleBackX;
                                 double wh = rect.Height * scaleBackY;
                                 double wx2 = wx1 + ww;

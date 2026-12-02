@@ -77,6 +77,8 @@ public sealed class ManagedTempIsoDelivery : IAsyncDisposable
 public sealed class TempIsoDeliveries
 {
     public const int MaxDeliveries = 32;
+    public const int MaxFileCount = 4096;
+    public const int MaxDirectoryDepth = 32;
     public const long MaxTotalBytes = 2L * 1024 * 1024 * 1024; // 2 GiB safety limit
 
     private readonly ApiObjects objects;
@@ -148,34 +150,86 @@ public sealed class TempIsoDeliveries
         return list.Length == 0 ? null : list;
     }
 
-    private void ValidateSourcePathAllowed(string fullPath)
+    private void ValidateSourcePathAllowed(string rawPath, string fullPath)
     {
-        if (allowedSourceRoots is null) return;
-        string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(fullPath));
-        string withSep = normalized + Path.DirectorySeparatorChar;
-        string? matchedRoot = null;
-        foreach (string root in allowedSourceRoots)
+        string trimmedRaw = rawPath.Trim();
+        if (trimmedRaw.StartsWith(@"\\", StringComparison.Ordinal)
+            || trimmedRaw.StartsWith("//", StringComparison.Ordinal)
+            || fullPath.StartsWith(@"\\", StringComparison.Ordinal)
+            || fullPath.Length < 3
+            || !char.IsAsciiLetter(fullPath[0])
+            || fullPath[1] != ':'
+            || fullPath.IndexOf(':', 2) >= 0)
         {
-            if (withSep.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-            {
-                matchedRoot = Path.TrimEndingDirectorySeparator(root);
-                break;
-            }
+            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", rawPath));
         }
+
+        string normalized = Path.TrimEndingDirectorySeparator(fullPath);
+
+        if (allowedSourceRoots is null)
+        {
+            EnsureNoAncestorReparsePoint(normalized, stopAtRoot: null);
+            return;
+        }
+
+        string? matchedRoot = MatchAllowedRoot(normalized);
         if (matchedRoot is null)
             throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", fullPath));
 
         // Reject directory junctions or symbolic links anywhere along the path inside the allowed root.
-        DirectoryInfo? cursor = File.Exists(normalized)
-            ? new FileInfo(normalized).Directory
-            : new DirectoryInfo(normalized);
-        while (cursor is not null)
+        EnsureNoAncestorReparsePoint(normalized, stopAtRoot: matchedRoot);
+
+        string? resolvedTarget = ResolveFinalTargetPath(normalized);
+        if (resolvedTarget is not null && MatchAllowedRoot(resolvedTarget) is null)
+            throw new UnauthorizedAccessException(L.Format("Iso_PathNotAllowed", fullPath));
+    }
+
+    private string? MatchAllowedRoot(string normalizedPath)
+    {
+        if (allowedSourceRoots is null) return null;
+        string withSep = Path.TrimEndingDirectorySeparator(Path.GetFullPath(normalizedPath)) + Path.DirectorySeparatorChar;
+        foreach (string root in allowedSourceRoots)
         {
-            if (cursor.Exists && (cursor.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new UnauthorizedAccessException(L.Format("Iso_ReparseDirUnsupported", cursor.FullName));
-            if (string.Equals(Path.TrimEndingDirectorySeparator(cursor.FullName), matchedRoot, StringComparison.OrdinalIgnoreCase))
+            if (withSep.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                return Path.TrimEndingDirectorySeparator(root);
+        }
+        return null;
+    }
+
+    private static void EnsureNoAncestorReparsePoint(string fullPath, string? stopAtRoot)
+    {
+        string? driveRoot = Path.GetPathRoot(fullPath);
+        string? cursor = File.Exists(fullPath) ? Path.GetDirectoryName(fullPath) : fullPath;
+        while (!string.IsNullOrEmpty(cursor) && !string.Equals(cursor, driveRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            if (Directory.Exists(cursor))
+            {
+                var attrs = File.GetAttributes(cursor);
+                if ((attrs & FileAttributes.ReparsePoint) != 0)
+                    throw new UnauthorizedAccessException(L.Format("Iso_ReparseDirUnsupported", cursor));
+            }
+            if (stopAtRoot is not null && string.Equals(Path.TrimEndingDirectorySeparator(cursor), stopAtRoot, StringComparison.OrdinalIgnoreCase))
                 break;
-            cursor = cursor.Parent;
+            string? parent = Path.GetDirectoryName(cursor);
+            if (string.Equals(parent, cursor, StringComparison.OrdinalIgnoreCase)) break;
+            cursor = parent;
+        }
+    }
+
+    private static string? ResolveFinalTargetPath(string fullPath)
+    {
+        try
+        {
+            FileSystemInfo? info = File.Exists(fullPath)
+                ? new FileInfo(fullPath)
+                : Directory.Exists(fullPath)
+                    ? new DirectoryInfo(fullPath)
+                    : null;
+            return info?.ResolveLinkTarget(returnFinalTarget: true)?.FullName;
+        }
+        catch
+        {
+            return null;
         }
     }
 
@@ -263,6 +317,8 @@ public sealed class TempIsoDeliveries
         }
 
         string cleanLabel = string.IsNullOrWhiteSpace(volumeLabel) ? "EXHYPERV_AI" : volumeLabel.Trim();
+        if (cleanLabel.Length > 32 || !cleanLabel.All(static c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+            throw new ArgumentException(L.Get("Iso_InvalidVolumeLabel"));
         Directory.CreateDirectory(isoRootDirectory);
         string stagingDir = Path.Combine(isoRootDirectory, $"stage-{Guid.NewGuid():N}");
         string isoPath = Path.Combine(isoRootDirectory, $"deliver-{Guid.NewGuid():N}.iso");
@@ -284,13 +340,15 @@ public sealed class TempIsoDeliveries
                     if (string.IsNullOrWhiteSpace(rawPath))
                         throw new ArgumentException(L.Get("Iso_BlankPath"));
                     string full = Path.GetFullPath(rawPath.Trim());
-                    ValidateSourcePathAllowed(full);
+                    ValidateSourcePathAllowed(rawPath, full);
 
                     if (File.Exists(full))
                     {
                         var info = new FileInfo(full);
                         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                             throw new ArgumentException(L.Format("Iso_ReparseFileUnsupported", full));
+                        if (count + 1 > MaxFileCount)
+                            throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
                         bytes += info.Length;
                         if (bytes > MaxTotalBytes)
                             throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
@@ -323,7 +381,7 @@ public sealed class TempIsoDeliveries
                             while (!usedRootNames.Add($"{dirInfo.Name}_{suffix}")) suffix++;
                             targetDirName = $"{dirInfo.Name}_{suffix}";
                         }
-                        CopyDirectoryBounded(dirInfo, Path.Combine(stagingDir, targetDirName), ref count, ref bytes, cancellationToken);
+                        CopyDirectoryBounded(dirInfo, Path.Combine(stagingDir, targetDirName), ref count, ref bytes, 0, cancellationToken);
                     }
                     else
                     {
@@ -474,13 +532,17 @@ public sealed class TempIsoDeliveries
         }
     }
 
-    private static void CopyDirectoryBounded(DirectoryInfo source, string destination, ref int fileCount, ref long totalBytes, CancellationToken ct)
+    private static void CopyDirectoryBounded(DirectoryInfo source, string destination, ref int fileCount, ref long totalBytes, int depth, CancellationToken ct)
     {
+        if (depth > MaxDirectoryDepth)
+            throw new ArgumentException(L.Format("Iso_MaxDepthExceeded", MaxDirectoryDepth));
         Directory.CreateDirectory(destination);
         foreach (var file in source.GetFiles())
         {
             ct.ThrowIfCancellationRequested();
             if ((file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            if (fileCount + 1 > MaxFileCount)
+                throw new ArgumentException(L.Format("Iso_MaxFilesExceeded", MaxFileCount));
             totalBytes += file.Length;
             if (totalBytes > MaxTotalBytes)
                 throw new ArgumentException(L.Get("Iso_TotalSizeExceeded"));
@@ -491,7 +553,7 @@ public sealed class TempIsoDeliveries
         {
             ct.ThrowIfCancellationRequested();
             if ((sub.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-            CopyDirectoryBounded(sub, Path.Combine(destination, sub.Name), ref fileCount, ref totalBytes, ct);
+            CopyDirectoryBounded(sub, Path.Combine(destination, sub.Name), ref fileCount, ref totalBytes, depth + 1, ct);
         }
     }
 

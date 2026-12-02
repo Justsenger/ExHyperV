@@ -134,8 +134,13 @@ public sealed class PersistentTaskStore : IMcpTaskStore, IDisposable
         { File.Delete(FileName(info.TaskId)); tasks.Remove(info.TaskId); }
         foreach (string file in Directory.EnumerateFiles(directory, "*.json").Where(file => DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromDays(7)))
         {
-            var info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file))!;
-            if (!OwnerAlive(info.TaskId[..32])) File.Delete(file);
+            try
+            {
+                var info = JsonSerializer.Deserialize<McpTaskInfo>(File.ReadAllText(file));
+                if (info is null || info.TaskId.Length < 32 || !OwnerAlive(info.TaskId[..32]))
+                    File.Delete(file);
+            }
+            catch { }
         }
     }
     private bool OwnerAlive(string id)

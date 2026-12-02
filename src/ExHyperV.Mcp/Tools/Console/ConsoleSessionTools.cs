@@ -23,7 +23,9 @@ public sealed class ConsoleSessionTools
     private readonly Func<Guid, string, Task<string>> applyCheckpoint;
     private readonly Func<Guid, string, Task> deleteCheckpoint;
     private readonly Func<Guid, CancellationToken, Task<VmState?>>? queryVmState;
+    private readonly VmScopeGuard scopeGuard;
     private readonly bool isLite;
+    private readonly bool textOnlyVision;
 
     public ConsoleSessionTools(
         ConsoleSessions sessions,
@@ -32,6 +34,7 @@ public sealed class ConsoleSessionTools
         SerialConsoleSessions serialSessions,
         TempIsoDeliveries isoDeliveries,
         McpLaunchOptions launch,
+        VmScopeGuard scopeGuard,
         VmQueryService? vmQuery = null)
         : this(
             sessions,
@@ -43,7 +46,8 @@ public sealed class ConsoleSessionTools
             serialSessions,
             isoDeliveries,
             launch,
-            vmQuery is null ? null : (vmId, ct) => QueryVmStateCoreAsync(vmQuery, vmId, ct))
+            vmQuery is null ? null : (vmId, ct) => QueryVmStateCoreAsync(vmQuery, vmId, ct),
+            scopeGuard)
     { }
 
     internal ConsoleSessionTools(
@@ -56,7 +60,8 @@ public sealed class ConsoleSessionTools
         SerialConsoleSessions? serialSessions = null,
         TempIsoDeliveries? isoDeliveries = null,
         McpLaunchOptions? launch = null,
-        Func<Guid, CancellationToken, Task<VmState?>>? queryVmState = null)
+        Func<Guid, CancellationToken, Task<VmState?>>? queryVmState = null,
+        VmScopeGuard? scopeGuard = null)
     {
         var defaultCoordinator = createCheckpoint is null || applyCheckpoint is null || deleteCheckpoint is null
             ? new VmCheckpointCoordinator()
@@ -70,7 +75,9 @@ public sealed class ConsoleSessionTools
         this.serialSessions = serialSessions;
         this.isoDeliveries = isoDeliveries;
         this.queryVmState = queryVmState;
+        this.scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
         this.isLite = launch?.IsLite == true;
+        this.textOnlyVision = launch?.TextOnlyVision == true;
     }
 
     [McpServerTool(Name = "console_connect", Title = "Connect VM Console", Destructive = true, OpenWorld = false)]
@@ -97,6 +104,7 @@ public sealed class ConsoleSessionTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
         if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
 
@@ -149,20 +157,45 @@ public sealed class ConsoleSessionTools
             if (maxImageWidth == 1280) maxImageWidth = 1024;
         }
 
-        var (image, marks) = includeScreenshot
-            ? await session.CaptureAtomicWithMarksAsync(
-                ocrEngine, imageFormat, imageQuality, maxImageWidth, null,
-                showGrid, showMarks, includeIcons, ocrLanguage, showLastClick: false, cancellationToken)
-            : (null, null);
+        var (image, marks) = await CaptureSessionVisualAsync(
+            session, includeScreenshot, imageFormat, imageQuality, maxImageWidth,
+            showGrid, showMarks, includeIcons, ocrLanguage, cancellationToken, retryBlank: true);
+
+        var connectSnap = session.Snapshot();
+        bool isRdpBasic = string.Equals(session.BackendId, ConsoleService.RdpBasicBackendId, StringComparison.Ordinal);
+        bool chineseImeActive = isRdpBasic
+            && await ConsoleVisualDetector.DetectChineseImeBadgeAsync(session, ocrEngine, connectSnap, cancellationToken);
+        object? capabilities = isLite
+            ? null
+            : new
+            {
+                clipboard = session.Connection.Clipboard is not null,
+                unicode = string.Equals(session.BackendId, ConsoleService.RdpEnhancedBackendId, StringComparison.Ordinal),
+                dynamicResize = session.Connection.Video?.SupportsResize == true,
+                audioOut = session.Connection.AudioOutput?.IsAvailable == true,
+                audioIn = session.Connection.AudioInput?.IsAvailable == true,
+                imeMode = chineseImeActive ? "chinese_ime_suspected" : "standard_or_unknown",
+                serialSessionCount = serialSessions is null ? 0 : Enumerable.Count(serialSessions.List()),
+                isoDeliveryCount = isoDeliveries is null ? 0 : Enumerable.Count(isoDeliveries.List()),
+                alternateChannels = new[] { "serial", "kvp", "iso" }
+            };
+        string? guidance = isRdpBasic
+            ? isLite
+                ? (chineseImeActive ? L.Get("Con_ConnectRdpBasicLiteImeGuidance") : null)
+                : L.Format("Con_ConnectRdpBasicGuidance", chineseImeActive ? L.Get("Con_ConnectImeToggleClause") : string.Empty)
+            : null;
 
         var payload = new
         {
-            session = ConsoleGeometry.DescribeSession(session.Snapshot(), isLite),
+            session = ConsoleGeometry.DescribeSession(connectSnap, isLite),
             requestedBackend = outcome.RequestedBackend,
             fallbackUsed = outcome.FallbackUsed,
             fallbackReason = outcome.FallbackReason,
             checkpointId = boundCpId,
             checkpointName = boundCpName,
+            textOnlyVision,
+            capabilities,
+            guidance,
             hasImage = image is not null,
             marks = ConsoleGeometry.DescribeMarks(marks, isLite),
             image = ConsoleGeometry.DescribeImage(image, isLite)
@@ -198,11 +231,10 @@ public sealed class ConsoleSessionTools
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
 
         var session = await sessions.ReconnectAsync(sessionId, backend, width, height, desktopScale, connectTimeoutSeconds, waitForFirstFrameMs, cancellationToken, wakeOnBlank);
-        var (image, marks) = includeScreenshot
-            ? await session.CaptureAtomicWithMarksAsync(
-                ocrEngine, imageFormat, imageQuality, maxImageWidth, null,
-                showGrid, showMarks, includeIcons, ocrLanguage, showLastClick: false, cancellationToken)
-            : (null, null);
+        session.RecordScreenInspection();
+        var (image, marks) = await CaptureSessionVisualAsync(
+            session, includeScreenshot, imageFormat, imageQuality, maxImageWidth,
+            showGrid, showMarks, includeIcons, ocrLanguage, cancellationToken, retryBlank: true);
 
         var payload = new
         {
@@ -243,13 +275,12 @@ public sealed class ConsoleSessionTools
 
         string appliedName = await applyCheckpoint(vmId, targetCheckpointId);
         var reconnected = await sessions.ReconnectAsync(sessionId, backend, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);
+        reconnected.RecordScreenInspection();
         int quality = isLite ? 75 : 85;
         int maxWidth = isLite ? 1024 : 1280;
-        var (image, marks) = includeScreenshot
-            ? await reconnected.CaptureAtomicWithMarksAsync(
-                ocrEngine, "jpeg", quality, maxWidth, null,
-                showGrid: false, showMarks, includeIcons: true, ocrLanguage: null, showLastClick: false, cancellationToken)
-            : (null, null);
+        var (image, marks) = await CaptureSessionVisualAsync(
+            reconnected, includeScreenshot, "jpeg", quality, maxWidth,
+            showGrid: false, showMarks, includeIcons: true, ocrLanguage: null, cancellationToken);
 
         var payload = new
         {
@@ -337,7 +368,7 @@ public sealed class ConsoleSessionTools
             && await session.WaitForSizeAsync(width, height, waitForChangeMs, cancellationToken)
             && !session.IsDisconnected;
 
-        EncodedConsoleImage? image = includeScreenshot
+        EncodedConsoleImage? image = includeScreenshot && !textOnlyVision
             ? session.CaptureImage(ConsoleGeometry.BuildImageOptions(imageFormat, imageQuality, maxImageWidth, showGrid: showGrid))
             : null;
         var snapshot = session.Snapshot();
@@ -356,6 +387,51 @@ public sealed class ConsoleSessionTools
             ? ToolReply.ResultWithImage(payload, image.Bytes, image.MimeType)
             : ToolReply.Result(payload);
     });
+
+    private async Task<(EncodedConsoleImage? Image, ConsoleScreenMark[]? Marks)> CaptureSessionVisualAsync(
+        ManagedConsoleSession session,
+        bool includeScreenshot,
+        string imageFormat,
+        int imageQuality,
+        int maxImageWidth,
+        bool showGrid,
+        bool showMarks,
+        bool includeIcons,
+        string? ocrLanguage,
+        CancellationToken cancellationToken,
+        bool retryBlank = false)
+    {
+        if (!includeScreenshot) return (null, null);
+        long seqAtStart = session.LastFrameSequence;
+        if (textOnlyVision)
+        {
+            bool effectiveIcons = showMarks || includeIcons;
+            var marks = await session.CaptureMarksOnlyAsync(
+                ocrEngine, null, effectiveIcons, ocrLanguage, cancellationToken);
+            if (retryBlank && !session.IsDisconnected && (marks is { Length: 0 } || session.LastFrameSequence != seqAtStart))
+            {
+                await session.WaitForIdleAsync(session.LastFrameSequence, 450, 120, cancellationToken, requireChange: false);
+                marks = await session.CaptureMarksOnlyAsync(
+                    ocrEngine, null, effectiveIcons, ocrLanguage, cancellationToken);
+            }
+            return (null, marks);
+        }
+
+        var (image, marksWithImage) = await session.CaptureAtomicWithMarksAsync(
+            ocrEngine, imageFormat, imageQuality, maxImageWidth, null,
+            showGrid, showMarks, includeIcons, ocrLanguage, showLastClick: false, cancellationToken);
+        if (retryBlank && !session.IsDisconnected
+            && ((image is { IsBlank: true } && !session.LastFrameIsBlank)
+                || (showMarks && marksWithImage is { Length: 0 })
+                || (showMarks && session.LastFrameSequence != seqAtStart)))
+        {
+            await session.WaitForIdleAsync(session.LastFrameSequence, 450, 120, cancellationToken, requireChange: false);
+            (image, marksWithImage) = await session.CaptureAtomicWithMarksAsync(
+                ocrEngine, imageFormat, imageQuality, maxImageWidth, null,
+                showGrid, showMarks, includeIcons, ocrLanguage, showLastClick: false, cancellationToken);
+        }
+        return (image, marksWithImage);
+    }
 
     private static async Task<VmState?> QueryVmStateCoreAsync(VmQueryService queryService, Guid vmId, CancellationToken cancellationToken)
     {

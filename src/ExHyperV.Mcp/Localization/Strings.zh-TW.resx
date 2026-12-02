@@ -21,7 +21,9 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
 --lang auto|zh-CN|zh-TW|en 選擇提示與工具描述語言（也可通過 EXHYPERV_MCP_LANG 設定）。
 --api-catalog 導出當前 Core 的完整 API 目錄。
 --read-only 僅開放只讀操作，--toolsets host,vm,devices,console,utilities 選擇工具組，--profile full|computer-use|lite|vm-ops 選擇精簡模式。
---allowed-iso-paths &lt;目錄1,目錄2&gt; 限制臨時 ISO 可讀取的宿主機目錄（也可通過 EXHYPERV_MCP_ISO_ROOTS 設定）。</value>
+--text-only-vision 省略擷圖像素並輸出結構化編號與變化文字（也可設 EXHYPERV_MCP_TEXT_ONLY=1）。
+--allowed-iso-paths &lt;目錄1,目錄2&gt; 限制臨時 ISO 可讀取的宿主機目錄（也可通過 EXHYPERV_MCP_ISO_ROOTS 設定）。
+--vm-allowlist &lt;GUID或萬用字元,...&gt; 按 GUID 或名稱萬用字元限制可存取的虛擬機範圍（也可通過 EXHYPERV_MCP_VM_ALLOWLIST 設定）。</value>
   </data>
   <data name="Cli_ContractChanged" xml:space="preserve">
     <value>Core 的公開契約已變化。請核對新增、刪除、參數、分類與只讀聲明，再更新 Api/Contracts.sha256。</value>
@@ -57,7 +59,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>監聽地址使用 IP 或 localhost，0.0.0.0 監聽全部 IPv4 網路卡，[::] 監聽 IPv6。</value>
   </data>
   <data name="Err_InvalidTokenFormat" xml:space="preserve">
-    <value>EXHYPERV_MCP_TOKEN 使用 32 至 512 位字母、數字或 -._~+/= 字元。</value>
+    <value>EXHYPERV_MCP_TOKEN 使用 32 至 512 位且至少包含 8 種不同字元的字母、數字或 -._~+/=。</value>
   </data>
   <data name="Err_LanRequiresToken" xml:space="preserve">
     <value>內網監聽需要訪問權杖。請先設定 EXHYPERV_MCP_TOKEN，再啟動 HTTP 服務。</value>
@@ -155,10 +157,10 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>請提供有效的虛擬機 GUID。</value>
   </data>
   <data name="Schema_ArgumentsDesc" xml:space="preserve">
-    <value>參數名到值的映射，準確結構見 core_api_describe.inputSchema。</value>
+    <value>參數對應，型別見 core_api_describe。</value>
   </data>
   <data name="Schema_RequestKeyDesc" xml:space="preserve">
-    <value>可選的請求去重鍵。網路重試使用相同鍵及參數，不同操作使用新鍵。</value>
+    <value>重試冪等鍵。</value>
   </data>
   <data name="Schema_DataDesc" xml:space="preserve">
     <value>工具結果，Core 原始狀態、部分完成步驟與清理資訊保留在這里。</value>
@@ -428,7 +430,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>offset 至少為 0，limit 為 1 至 200。</value>
   </data>
   <data name="Vm_InvalidQueryField" xml:space="preserve">
-    <value>查詢字段無效：{0}。請先查詢 vm_query_fields。</value>
+    <value>未知查詢欄位「{0}」。省略 fields 可使用預設名稱/狀態/代數，或先呼叫 vm_query_fields。</value>
   </data>
   <data name="Vm_SelectMemoryField" xml:space="preserve">
     <value>請至少選擇一項記憶體字段。</value>
@@ -1022,7 +1024,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>單次批量動作最多 40 步。</value>
   </data>
   <data name="Inp_InvalidBatchOp" xml:space="preserve">
-    <value>第 {0} 步的 op 無效：{1}。支持 move、click、double_click、down、up、drag、wheel、key、type、clipboard_set、wait、wait_idle、wait_change、wait_text 或 click_text。</value>
+    <value>第 {0} 步的 op 無效：{1}。支持 move、click、double_click、down、up、drag、wheel、key、type、clipboard_set、wait、wait_idle、wait_change、wait_text、click_text 或 screenshot。</value>
   </data>
   <data name="Ser_Disconnected" xml:space="preserve">
     <value>序列埠會話已斷開連接。</value>
@@ -1073,22 +1075,22 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>目標虛擬機 GUID。</value>
   </data>
   <data name="Param_sessionId" xml:space="preserve">
-    <value>由 console_connect 或 gpu_deployment_create 返回的會話編號。</value>
+    <value>來自 console_connect 或 gpu_deployment_create 的工作階段 ID。</value>
   </data>
   <data name="Param_serialSessionId" xml:space="preserve">
-    <value>console_serial_connect 返回的 serialSessionId。</value>
+    <value>來自 console_serial_connect 的序列埠工作階段 ID。</value>
   </data>
   <data name="Param_apiId" xml:space="preserve">
-    <value>core_api_list 返回的 Core API 成員標識。</value>
+    <value>來自 core_api_list 的 API 識別碼。</value>
   </data>
   <data name="Param_operationId" xml:space="preserve">
-    <value>core_api_call 或 core_api_query 返回的操作編號。</value>
+    <value>來自 core_api_call 或 query 的操作 ID。</value>
   </data>
   <data name="Param_requestId" xml:space="preserve">
-    <value>當前待確認事項的請求編號。</value>
+    <value>暫止的回呼或決策請求 ID。</value>
   </data>
   <data name="Param_handle" xml:space="preserve">
-    <value>當前 MCP 行程持有的對象或二進制數據編號。</value>
+    <value>保留的 Core 物件或二進位控制代碼。</value>
   </data>
   <data name="Param_subscriptionId" xml:space="preserve">
     <value>core_event_subscribe 返回的事件訂閱編號。</value>
@@ -1097,13 +1099,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>實例成員對應的目標對象編號。</value>
   </data>
   <data name="Param_typeArguments" xml:space="preserve">
-    <value>開放泛型類型的類型參數名稱列表。</value>
+    <value>開放泛型宣告型別的型別實參名稱清單。</value>
   </data>
   <data name="Param_methodArguments" xml:space="preserve">
-    <value>泛型方法的類型參數名稱列表。</value>
+    <value>泛型方法型別實參名稱清單。</value>
   </data>
   <data name="Param_background" xml:space="preserve">
-    <value>是否后臺非同步執行并返回 operationId。</value>
+    <value>背景非同步執行並傳回 operationId。</value>
   </data>
   <data name="Param_offset" xml:space="preserve">
     <value>分頁起點，從 0 開始。</value>
@@ -1115,172 +1117,172 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>可選搜索關鍵詞。</value>
   </data>
   <data name="Param_imageFormat" xml:space="preserve">
-    <value>附帶截圖格式：jpeg 或 png，預設 jpeg。</value>
+    <value>擷圖格式：jpeg（預設）或 png。</value>
   </data>
   <data name="Param_imageQuality" xml:space="preserve">
-    <value>JPEG 質量（10 至 100），預設 85。</value>
+    <value>JPEG 品質(10..100)，預設 85。</value>
   </data>
   <data name="Param_maxImageWidth" xml:space="preserve">
-    <value>附帶截圖最大寬度（像素），0 表示原始解析度，預設 1280。</value>
+    <value>最大寬(0=原生)，預設 1280。</value>
   </data>
   <data name="Param_showGrid" xml:space="preserve">
-    <value>是否在截圖上疊加 0 至 1000 淡色坐標標尺，預設 false。</value>
+    <value>疊 0..1000 格線，預設 false。</value>
   </data>
   <data name="Param_showMarks" xml:space="preserve">
-    <value>是否在截圖上疊加 OCR 編號標注框（Set-of-Mark）并輸出編號坐標表，預設 false。</value>
+    <value>疊編號框，預設 false。</value>
   </data>
   <data name="Param_ocrLanguage" xml:space="preserve">
-    <value>可選 BCP-47 OCR 識別語言標簽（例如 zh-Hans、zh-Hant、en-US、ja）。</value>
+    <value>BCP-47 OCR 語言標籤（如 zh-Hans、en-US）。</value>
   </data>
   <data name="Param_includeIcons" xml:space="preserve">
-    <value>配合 showMarks 時是否同時自動檢測無文字圖標、按鈕與開關并補充編號框，預設 true。</value>
+    <value>含無字圖示，預設 true。</value>
   </data>
   <data name="Param_showLastAction" xml:space="preserve">
-    <value>是否在截圖上疊加最近一次滑鼠點擊位置的紅色準星，預設 false。</value>
+    <value>標末次點擊準星，預設 false。</value>
   </data>
   <data name="Param_cropX" xml:space="preserve">
-    <value>可選裁剪起點 X（來賓像素）。四個裁剪參數須同時填寫或同時省略。</value>
+    <value>裁切起點 X（客體像素，需四參數全填）。</value>
   </data>
   <data name="Param_cropY" xml:space="preserve">
-    <value>可選裁剪起點 Y（來賓像素）。</value>
+    <value>裁切起點 Y（客體像素）。</value>
   </data>
   <data name="Param_cropWidth" xml:space="preserve">
-    <value>可選裁剪寬度（來賓像素）。</value>
+    <value>裁切寬度（客體像素）。</value>
   </data>
   <data name="Param_cropHeight" xml:space="preserve">
-    <value>可選裁剪高度（來賓像素）。</value>
+    <value>裁切高度（客體像素）。</value>
   </data>
   <data name="Param_cropToChanged" xml:space="preserve">
-    <value>若畫面發生局部變化，是否自動按變化區域外擴邊距 1:1 裁剪回傳，預設 false。</value>
+    <value>裁切變更區，預設 false。</value>
   </data>
   <data name="Param_cropPadding" xml:space="preserve">
-    <value>cropToChanged 外擴邊距（像素，0 至 200），預設 24。</value>
+    <value>裁切邊距(0..200)，預設 24。</value>
   </data>
   <data name="Param_captureAfterMs" xml:space="preserve">
-    <value>可選動作后等待固定毫秒數（0 至 10000）并附帶返回結果截圖，省略則不截屏。</value>
+    <value>擷圖前延遲毫秒。</value>
   </data>
   <data name="Param_waitForIdleMs" xml:space="preserve">
-    <value>可選等待畫面更新并連續靜默穩定的最長毫秒數，設定后優先于 captureAfterMs。</value>
+    <value>等靜止擷圖毫秒，覆寫 captureAfterMs。</value>
   </data>
   <data name="Param_settleMs" xml:space="preserve">
-    <value>畫面連續靜默判定毫秒數（40 至 2000），預設 180。</value>
+    <value>靜止毫秒(40..2000)，預設 180。</value>
   </data>
   <data name="Param_minWaitMs" xml:space="preserve">
-    <value>最小等待毫秒數（0 至 10000），避免被啟動頁或懸停動畫提前判定靜默，預設 0。</value>
+    <value>最短等毫秒(0..10000)，預設 0。</value>
   </data>
   <data name="Param_minChangedArea" xml:space="preserve">
-    <value>最小變化像素面積閾值，用于忽略光標閃爍等微小變化，預設 0。</value>
+    <value>最小變化像素，預設 0。</value>
   </data>
   <data name="Param_sinceSequence" xml:space="preserve">
-    <value>可選基線幀序號，省略時以呼叫前當前幀為準。</value>
+    <value>基準幀序號。</value>
   </data>
   <data name="Param_includeScreenshot" xml:space="preserve">
-    <value>是否在返回結果中附帶截圖，預設 true。</value>
+    <value>是否附帶螢幕擷圖，預設 true。</value>
   </data>
   <data name="Param_wakeOnBlank" xml:space="preserve">
-    <value>首幀仍為純黑或空白時是否發送 1 像素滑鼠微動喚醒息屏，預設 true。</value>
+    <value>黑畫面喚醒，預設 true。</value>
   </data>
   <data name="Param_modifiers" xml:space="preserve">
-    <value>可選伴隨滑鼠動作按住的修飾鍵列表，例如 ["Ctrl"] 或 ["Shift"]。</value>
+    <value>點擊時按住的修飾鍵，如 ["Ctrl"]。</value>
   </data>
   <data name="Param_holdMs" xml:space="preserve">
-    <value>滑鼠按鍵按下保持毫秒數（0 至 2000），預設 30。</value>
+    <value>按下持續毫秒(0..2000)，預設 30。</value>
   </data>
   <data name="Param_stripAnsi" xml:space="preserve">
-    <value>是否去除 ANSI 終端轉義色碼，預設 true。</value>
+    <value>剝離 ANSI 終端控制序列，預設 true。</value>
   </data>
   <data name="BatchStep_op" xml:space="preserve">
-    <value>步驟動作：move、click、double_click、down、up、drag、wheel、key、type、clipboard_set、wait、wait_idle、wait_change、wait_text 或 click_text。</value>
+    <value>批次處理步驟動作名稱（含 screenshot）。</value>
   </data>
   <data name="BatchStep_x" xml:space="preserve">
-    <value>滑鼠橫坐標（guest 像素、image 截圖像素或 0 至 1000 歸一化坐標），使用 markId 時可省略。</value>
+    <value>X 座標，有 markId 時省略。</value>
   </data>
   <data name="BatchStep_y" xml:space="preserve">
-    <value>滑鼠縱坐標，使用 markId 時可省略。</value>
+    <value>Y 座標，有 markId 時省略。</value>
   </data>
   <data name="BatchStep_markId" xml:space="preserve">
-    <value>可選界面標注編號（來自 showMarks=true 的截圖），指定后自動以該編號框中心作為坐標。</value>
+    <value>來自 showMarks=true 擷圖的 markId 編號。</value>
   </data>
   <data name="BatchStep_allowStaleMark" xml:space="preserve">
-    <value>是否允許使用可能已過期的 markId，預設 false。</value>
+    <value>允許過期 markId，預設 false。</value>
   </data>
   <data name="BatchStep_coordinateSpace" xml:space="preserve">
-    <value>坐標空間：guest、normalized 或 image，省略時沿用本批次預設值。</value>
+    <value>空間：guest/normalized/image。</value>
   </data>
   <data name="BatchStep_button" xml:space="preserve">
-    <value>滑鼠按鍵：Left、Right 或 Middle。</value>
+    <value>滑鼠按鍵。</value>
   </data>
   <data name="BatchStep_modifiers" xml:space="preserve">
-    <value>可選伴隨滑鼠操作按住的修飾鍵列表，例如 ["Ctrl"] 或 ["Shift"]。</value>
+    <value>按住修飾鍵，如 ["Ctrl"]。</value>
   </data>
   <data name="BatchStep_holdMs" xml:space="preserve">
-    <value>click、double_click 或 click_text 的按鍵按下保持毫秒數（0 至 2000），預設 30。</value>
+    <value>按住毫秒(0..2000)。</value>
   </data>
   <data name="BatchStep_toX" xml:space="preserve">
-    <value>drag 終點橫坐標。</value>
+    <value>拖曳終點 X。</value>
   </data>
   <data name="BatchStep_toY" xml:space="preserve">
-    <value>drag 終點縱坐標。</value>
+    <value>拖曳終點 Y。</value>
   </data>
   <data name="BatchStep_steps" xml:space="preserve">
-    <value>drag 步數（1 至 60）。</value>
+    <value>拖曳步數(1..60)。</value>
   </data>
   <data name="BatchStep_wheelDelta" xml:space="preserve">
-    <value>wheel 滾輪增量，正向上負向下。</value>
+    <value>滾輪增量（正上負下）。</value>
   </data>
   <data name="BatchStep_keys" xml:space="preserve">
-    <value>key 動作的按鍵或組合鍵數組。</value>
+    <value>key 動作的按鍵或組合鍵陣列。</value>
   </data>
   <data name="BatchStep_releaseAll" xml:space="preserve">
-    <value>key 動作前是否釋放全部按住狀態。</value>
+    <value>key 動作前先釋放所有按下狀態。</value>
   </data>
   <data name="BatchStep_intervalMs" xml:space="preserve">
-    <value>key 動作中多個表達式之間的間隔毫秒數。</value>
+    <value>按鍵毫秒間隔。</value>
   </data>
   <data name="BatchStep_text" xml:space="preserve">
-    <value>type、clipboard_set、wait_text 或 click_text 的文本內容。</value>
+    <value>文字內容。</value>
   </data>
   <data name="BatchStep_submitEnter" xml:space="preserve">
     <value>type 后是否按 Enter 提交。</value>
   </data>
   <data name="BatchStep_method" xml:space="preserve">
-    <value>type 輸入方式：auto、scancode、unicode 或 clipboard。</value>
+    <value>輸入方式：auto、scancode、unicode、clipboard。</value>
   </data>
   <data name="BatchStep_pasteShortcut" xml:space="preserve">
-    <value>type 走剪貼簿粘貼時的自定義快捷鍵（預設 Ctrl+V，例如 Linux 終端可用 Ctrl+Shift+V）。</value>
+    <value>貼上快速鍵，預設 Ctrl+V。</value>
   </data>
   <data name="BatchStep_ms" xml:space="preserve">
-    <value>wait、wait_idle、wait_change、wait_text 或 click_text 的毫秒數。</value>
+    <value>等待時長或逾時毫秒。</value>
   </data>
   <data name="BatchStep_settleMs" xml:space="preserve">
-    <value>wait_idle 的靜默判定毫秒數（40 至 2000）。</value>
+    <value>靜止視窗毫秒(40..2000)。</value>
   </data>
   <data name="BatchStep_minWaitMs" xml:space="preserve">
-    <value>wait_idle 的最小等待毫秒數（0 至 10000），避免被啟動頁或懸停動畫提前觸發靜默。</value>
+    <value>最短等待毫秒(0..10000)。</value>
   </data>
   <data name="BatchStep_minChangedArea" xml:space="preserve">
-    <value>wait_idle 或 wait_change 的最小變化像素面積閾值，用于忽略光標閃爍等微弱變化。</value>
+    <value>最小變化像素面積。</value>
   </data>
   <data name="BatchStep_disappear" xml:space="preserve">
-    <value>wait_text 是否等待文字消失而非出現，預設 false。</value>
+    <value>等待消失，預設 false。</value>
   </data>
   <data name="BatchStep_exact" xml:space="preserve">
-    <value>click_text 是否要求整行或獨立詞段精確匹配，預設 false（子串匹配）。</value>
+    <value>精確比對，預設 false。</value>
   </data>
   <data name="BatchStep_ignoreSpaces" xml:space="preserve">
-    <value>wait_text 或 click_text 匹配時是否忽略空白字元差異，預設 true。</value>
+    <value>忽略空格，預設 true。</value>
   </data>
   <data name="BatchStep_occurrence" xml:space="preserve">
-    <value>click_text 存在多處匹配時的序號（0 起，負數表示倒數），預設 0。</value>
+    <value>比對索引(0起)，預設 0。</value>
   </data>
   <data name="BatchStep_doubleClick" xml:space="preserve">
-    <value>click_text 是否執行雙擊，預設 false。</value>
+    <value>click_text 是否雙擊，預設 false。</value>
   </data>
   <data name="BatchStep_language" xml:space="preserve">
-    <value>wait_text 或 click_text 的可選 OCR 語言標簽。</value>
+    <value>wait_text/click_text 的 OCR 語言標籤。</value>
   </data>
   <data name="BatchStep_pollIntervalMs" xml:space="preserve">
-    <value>wait_text 或 click_text 等待時的 OCR 輪詢間隔毫秒數（100 至 5000），預設 350。</value>
+    <value>OCR 輪詢毫秒(100..5000)。</value>
   </data>
   <data name="Tool_server_info_Title" xml:space="preserve">
     <value>查看 MCP 運行環境</value>
@@ -1292,13 +1294,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>查看請求執行收據</value>
   </data>
   <data name="Tool_server_requests_Desc" xml:space="preserve">
-    <value>查詢當前帳戶保存的修改請求記錄。跨行程記錄僅供核對，資源編號屬于建立它的行程。記錄包含操作名稱和狀態，參數原文保持私密。</value>
+    <value>列出目前使用者的永續請求回執（跨處理序回執僅作狀態對帳）。</value>
   </data>
   <data name="Tool_server_request_release_Title" xml:space="preserve">
     <value>釋放已核對的結束記錄</value>
   </data>
   <data name="Tool_server_request_release_Desc" xml:space="preserve">
-    <value>移除已結束的請求收據。執行中、已接收和結果待核實的收據繼續保留，釋放后該 requestKey 可重新使用。</value>
+    <value>刪除已完成請求回執以便複用 requestKey，未確認完成的需傳 verified=true。</value>
   </data>
   <data name="Tool_server_request_release_Param_id" xml:space="preserve">
     <value>server_requests 返回的收據記錄 ID。</value>
@@ -1310,7 +1312,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>釋放已結束的協議任務</value>
   </data>
   <data name="Tool_server_task_release_Desc" xml:space="preserve">
-    <value>讀取結果后清理標準 Tasks 任務記錄，釋放記錄容量。Core 操作與資源繼續由 core_operation_status 和 core_object_release 管理。</value>
+    <value>讀取結果後清理已結束的 MCP 工作記錄。</value>
   </data>
   <data name="Tool_server_task_release_Param_taskId" xml:space="preserve">
     <value>MCP 協議任務編號。</value>
@@ -1319,7 +1321,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>檢查 Hyper-V</value>
   </data>
   <data name="Tool_host_hyperv_status_Desc" xml:space="preserve">
-    <value>按監控程序、VMMS、WMI 順序檢查 Hyper-V，返回 Core 的分階段診斷、首個問題和原始錯誤。isInstalled 為 null 表示服務存在性尚待確認，根據 diagnostics 區分 Unknown、NotChecked 與明確缺失。</value>
+    <value>依序檢測虛擬化底層、VMMS 與 WMI 就緒狀態與診斷。</value>
   </data>
   <data name="Tool_host_system_info_Title" xml:space="preserve">
     <value>查看宿主系統</value>
@@ -1343,25 +1345,25 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>列出宿主顯示卡</value>
   </data>
   <data name="Tool_host_gpus_Desc" xml:space="preserve">
-    <value>讀取顯示卡 InstanceId、驅動和 IsPartitionable，GPU 部署使用這里返回的穩定設備身份。</value>
+    <value>讀取主機 GPU 的 InstanceId、驅動版本與可分割區能力。</value>
   </data>
   <data name="Tool_host_switches_Title" xml:space="preserve">
     <value>列出可用交換器</value>
   </data>
   <data name="Tool_host_switches_Desc" xml:space="preserve">
-    <value>讀取可用虛擬交換器的 GUID 到名稱映射。建立及連接操作使用 GUID，名稱用于顯示。</value>
+    <value>讀取 Hyper-V 虛擬交換器 GUID 與顯示名稱對應。</value>
   </data>
   <data name="Tool_vm_creation_options_Title" xml:space="preserve">
     <value>查看虛擬機建立選項</value>
   </data>
   <data name="Tool_vm_creation_options_Desc" xml:space="preserve">
-    <value>建立前讀取宿主預設目錄、支持的配置版本、隔離方式和交換器。</value>
+    <value>讀取預設路徑、設定版本、隔離模式與交換器供 vm_create 使用。</value>
   </data>
   <data name="Tool_vm_query_fields_Title" xml:space="preserve">
     <value>查找虛擬機查詢字段</value>
   </data>
   <data name="Tool_vm_query_fields_Desc" xml:space="preserve">
-    <value>搜索 Core 的完整查詢字段目錄。返回字段 ID、中文名稱、所屬集合和數據類型，將 ID 傳給 vm_query。</value>
+    <value>搜尋可傳入 vm_query 的欄位目錄。</value>
   </data>
   <data name="Tool_vm_query_fields_Param_search" xml:space="preserve">
     <value>按字段 ID、名稱或分類搜索，省略時列出全部領域。</value>
@@ -1373,25 +1375,25 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>查詢虛擬機</value>
   </data>
   <data name="Tool_vm_query_Desc" xml:space="preserve">
-    <value>按 GUID 和字段查詢虛擬機。省略字段返回名稱、狀態、代數，空字段只返回身份。省略 vmIds 查詢全部，空 vmIds 返回空集合。字段和設備集合分別保留讀取狀態、錯誤與時間。</value>
+    <value>依 GUID、名稱篩選或欄位查詢虛擬機器。省略 vmIds 與 names 則查詢全部。</value>
   </data>
   <data name="Tool_vm_query_Param_fields" xml:space="preserve">
-    <value>vm_query_fields 返回的字段 ID 數組。</value>
+    <value>來自 vm_query_fields 的欄位 ID（預設傳回名稱、狀態、代數）。</value>
   </data>
   <data name="Tool_vm_query_Param_vmIds" xml:space="preserve">
-    <value>虛擬機 GUID 數組，省略為全部，空數組為零臺。</value>
+    <value>虛擬機器 GUID 陣列（省略查全部，依名稱篩選請用 names，空陣列傳回 0 台）。</value>
   </data>
   <data name="Tool_vm_memory_get_Title" xml:space="preserve">
     <value>讀取虛擬機記憶體配置</value>
   </data>
   <data name="Tool_vm_memory_get_Desc" xml:space="preserve">
-    <value>讀取記憶體配置和宿主支持情況。Startup、Minimum、Maximum 的單位為 MiB。</value>
+    <value>讀取虛擬機器記憶體設定（單位 MiB）與可編輯條件。</value>
   </data>
   <data name="Tool_vm_memory_set_Title" xml:space="preserve">
     <value>修改虛擬機記憶體配置</value>
   </data>
   <data name="Tool_vm_memory_set_Desc" xml:space="preserve">
-    <value>僅修改本次填寫的記憶體字段，其余字段由 Core 保留。容量使用 MiB，執行條件和字段聯動由 Core 校驗。</value>
+    <value>依 MiB 更新指定記憶體欄位，未傳欄位保持不變。</value>
   </data>
   <data name="Tool_vm_memory_set_Param_startupMiB" xml:space="preserve">
     <value>啟動記憶體，MiB。</value>
@@ -1415,13 +1417,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>讀取虛擬機處理器配置</value>
   </data>
   <data name="Tool_vm_processor_get_Desc" xml:space="preserve">
-    <value>讀取虛擬處理器配置。Reservation、Limit 使用 0.001% 原始單位，100000 表示 100%。</value>
+    <value>讀取虛擬處理器設定（保留/上限單位 0.001%，100000=100%）。</value>
   </data>
   <data name="Tool_vm_processor_set_Title" xml:space="preserve">
     <value>修改虛擬機處理器配置</value>
   </data>
   <data name="Tool_vm_processor_set_Desc" xml:space="preserve">
-    <value>僅提交填寫的處理器字段，數量、運行狀態與宿主能力由 Core 校驗。比例使用 0.001%，100000 表示 100%。</value>
+    <value>更新指定處理器欄位（比例單位 0.001%，100000=100%）。</value>
   </data>
   <data name="Tool_vm_processor_set_Param_count" xml:space="preserve">
     <value>虛擬處理器數量。</value>
@@ -1445,7 +1447,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>執行虛擬機電源操作</value>
   </data>
   <data name="Tool_vm_power_Desc" xml:space="preserve">
-    <value>執行一項明確的電源操作：Start 啟動、Stop 正常關機、Restart 正常重啟、Save 保存、Suspend 暫停、TurnOff 強制斷電。原樣報告失敗，后續修復由呼叫方另行決定。</value>
+    <value>切換虛擬機器電源狀態：Start、Stop、Restart、Save、Suspend 或 TurnOff。</value>
   </data>
   <data name="Tool_vm_power_Param_action" xml:space="preserve">
     <value>電源動作：Start、Stop、Restart、Save、Suspend 或 TurnOff。</value>
@@ -1463,7 +1465,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>建立虛擬機</value>
   </data>
   <data name="Tool_vm_create_Desc" xml:space="preserve">
-    <value>建立一臺虛擬機，完成后保持 Core 的建立狀態，開機使用 vm_power。先讀取 vm_creation_options。Path 是配置根目錄，MemoryMiB 為 MiB，DiskSizeGiB 為 GiB，DiskMode 為 0 新建、1 已有、2 稍后添加。SwitchId 填寫交換器 GUID，null 表示保持斷開。返回實際名稱、路徑及失敗后的保留資源。</value>
+    <value>先查 vm_creation_options 再建立虛擬機器。記憶體單位 MiB，磁碟 GiB，DiskMode 為 0(新建)/1(現有)/2(稍後)，SwitchId 為交換器 GUID 或 null。</value>
   </data>
   <data name="Tool_vm_create_Param_parameters" xml:space="preserve">
     <value>Core 的建立參數，Name、Path、Version 等值依據用戶要求及宿主能力填寫。</value>
@@ -1472,7 +1474,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>預覽虛擬機檔案清理</value>
   </data>
   <data name="Tool_vm_delete_preview_Desc" xml:space="preserve">
-    <value>預覽徹底刪除的配置、磁碟和保留項。執行時 Core 會再次核對歸屬。</value>
+    <value>預覽 vm_purge 將刪除或保留的設定檔與磁碟。</value>
   </data>
   <data name="Tool_vm_unregister_Title" xml:space="preserve">
     <value>注銷虛擬機并保留檔案</value>
@@ -1487,7 +1489,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>刪除虛擬機及專屬檔案</value>
   </data>
   <data name="Tool_vm_purge_Desc" xml:space="preserve">
-    <value>注銷虛擬機并清理 Core 確認專屬的配置和磁碟。先查看 vm_delete_preview 并取得用戶對刪除范圍的決定，執行結果中 RetainedPaths 與 CleanupError 需要繼續核對。</value>
+    <value>取消登錄虛擬機器並刪除獨占設定與磁碟。先用 vm_delete_preview 預覽並確認範圍。</value>
   </data>
   <data name="Tool_vm_purge_Param_displayName" xml:space="preserve">
     <value>用于操作說明的虛擬機名稱。</value>
@@ -1502,19 +1504,19 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>讀取虛擬機快照</value>
   </data>
   <data name="Tool_vm_checkpoints_Desc" xml:space="preserve">
-    <value>讀取原始快照節點（日常檢查點管理推薦優先使用 vm_checkpoint_list 及其配套建立、回滾與刪除工具）。</value>
+    <value>讀取原始 Core 快照節點（一般情境優先使用 vm_checkpoint_list 等工具）。</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Title" xml:space="preserve">
     <value>列出虛擬機檢查點</value>
   </data>
   <data name="Tool_vm_checkpoint_list_Desc" xml:space="preserve">
-    <value>查詢虛擬機當前的檢查點樹及啟用狀態，用于在高風險操作前核對快照結構或在需要時定位可回滾的檢查點編號。</value>
+    <value>查詢虛擬機器檢查點樹，定位要還原或刪除的檢查點。</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Title" xml:space="preserve">
     <value>建立虛擬機檢查點</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Desc" xml:space="preserve">
-    <value>為虛擬機建立一個檢查點（適合在修改系統設定、注冊表或安裝軟體前快速存檔），可選建立后立即自定義名稱，返回新檢查點的 checkpointId 供后續回滾或清理。</value>
+    <value>建立虛擬機器檢查點並可選立即重新命名，傳回 checkpointId。</value>
   </data>
   <data name="Tool_vm_checkpoint_create_Param_name" xml:space="preserve">
     <value>可選自定義檢查點名稱（不超過 100 字元），省略則保留 Hyper-V 預設名稱。</value>
@@ -1523,7 +1525,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>回滾應用虛擬機檢查點</value>
   </data>
   <data name="Tool_vm_checkpoint_apply_Desc" xml:space="preserve">
-    <value>將虛擬機狀態回滾到指定 checkpointId 的檢查點。回滾后若此前持有主控臺會話，建議呼叫 console_reconnect 恢復畫面連接。</value>
+    <value>將虛擬機器還原至指定 checkpointId，若已開主控台需重連。</value>
   </data>
   <data name="Tool_vm_checkpoint_apply_Param_checkpointId" xml:space="preserve">
     <value>要回滾的目標檢查點 ID（來自 vm_checkpoint_list 或 vm_checkpoint_create）。</value>
@@ -1532,7 +1534,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>刪除虛擬機檢查點（含子代級聯刪除）</value>
   </data>
   <data name="Tool_vm_checkpoint_delete_Desc" xml:space="preserve">
-    <value>刪除指定的歷史檢查點并合并差異磁碟。注意：底層 Hyper-V 刪除行為會連同目標檢查點之下的所有子代檢查點一并級聯刪除，呼叫前請先用 vm_checkpoint_list 核對快照樹結構。</value>
+    <value>刪除檢查點並合併差異磁碟（同時會刪除其所有子檢查點，先查 vm_checkpoint_list）。</value>
   </data>
   <data name="Tool_vm_checkpoint_delete_Param_checkpointId" xml:space="preserve">
     <value>要刪除的檢查點 ID（來自 vm_checkpoint_list 或 vm_checkpoint_create）。</value>
@@ -1541,7 +1543,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>通過臨時只讀光碟向虛擬機投遞檔案</value>
   </data>
   <data name="Tool_vm_iso_mount_files_Desc" xml:space="preserve">
-    <value>將指定的宿主機檔案或目錄打包為臨時只讀 ISO 9660/UDF 光碟映像并掛載到虛擬機光碟機（優先使用現有空光碟機，否則自動添加光碟機），適用于無網路、WinPE、Linux 或桌面內快速傳檔案。使用完畢后請呼叫 vm_iso_eject_files 彈出并清理臨時映像。</value>
+    <value>將主機檔案封裝為唯讀暫存 ISO 掛載至虛擬機器光碟機，用畢後呼叫 vm_iso_eject_files 退出。</value>
   </data>
   <data name="Tool_vm_iso_mount_files_Param_paths" xml:space="preserve">
     <value>要打包進光碟根目錄的宿主機檔案或目錄絕對路徑列表（1 至 64 項，總大小不超過 2 GiB）。</value>
@@ -1553,7 +1555,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>彈出并清理臨時投遞光碟</value>
   </data>
   <data name="Tool_vm_iso_eject_files_Desc" xml:space="preserve">
-    <value>彈出此前通過 vm_iso_mount_files 掛載到虛擬機的臨時光碟（若是自動新增的光碟機則同步移除），并刪除宿主機臨時 ISO 檔案。</value>
+    <value>退出 vm_iso_mount_files 掛載的暫存 ISO 並清理暫存映像檔。</value>
   </data>
   <data name="Tool_vm_iso_eject_files_Param_deliveryId" xml:space="preserve">
     <value>vm_iso_mount_files 返回的 deliveryId。</value>
@@ -1562,7 +1564,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>讀取虛擬機 KVP 數據交換鍵值</value>
   </data>
   <data name="Tool_vm_kvp_read_Desc" xml:space="preserve">
-    <value>通過 Hyper-V 數據交換集成服務（KVP）無網路讀取來賓系統資訊（intrinsic：系統版本、主機名、IP 等）、來賓寫入宿主的數據（guest：Windows 注冊表 Virtual Machine\Guest 或 Linux .kvp_pool_1），以及宿主寫入來賓的數據（host）。</value>
+    <value>無需網路讀取 Hyper-V 資料交換 (KVP) 集區：intrinsic(系統)、guest(客體) 與 host(主機)。</value>
   </data>
   <data name="Tool_vm_kvp_read_Param_pool" xml:space="preserve">
     <value>要讀取的池：all（預設）、intrinsic、guest 或 host。</value>
@@ -1574,7 +1576,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>向虛擬機寫入 KVP 鍵值</value>
   </data>
   <data name="Tool_vm_kvp_set_Desc" xml:space="preserve">
-    <value>通過 Hyper-V KVP 向虛擬機寫入或更新宿主鍵值對（無需網路，Windows 來賓可在 HKLM\SOFTWARE\Microsoft\Virtual Machine\External 讀取，Linux 來賓可在 /var/lib/hyperv/.kvp_pool_0 讀取）。</value>
+    <value>無需網路寫入主機到客體 KVP 鍵值（Windows External 登錄或 Linux .kvp_pool_0）。</value>
   </data>
   <data name="Tool_vm_kvp_set_Param_items" xml:space="preserve">
     <value>要寫入的鍵值對字典（單次最多 32 項，鍵名 UTF-8 最長 512 位元組，值 UTF-8 最長 2048 位元組）。</value>
@@ -1598,7 +1600,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>建立 GPU 部署流程</value>
   </data>
   <data name="Tool_gpu_deployment_create_Desc" xml:space="preserve">
-    <value>為指定虛擬機和一張或多張顯示卡建立行程內流程編號，返回 Created 狀態。實際部署由 gpu_deployment_start 開始。顯示卡身份來自 host_gpus。</value>
+    <value>為虛擬機器與主機 GPU 建立部署工作階段，隨後呼叫 gpu_deployment_start。</value>
   </data>
   <data name="Tool_gpu_deployment_create_Param_gpuInstanceId" xml:space="preserve">
     <value>host_gpus 返回的顯示卡 InstanceId。</value>
@@ -1625,7 +1627,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>提交 GPU 部署確認</value>
   </data>
   <data name="Tool_gpu_deployment_confirm_Desc" xml:space="preserve">
-    <value>將 PendingDecision 中的具體內容交給用戶決定，再傳回 Accepted。requestId 必須為當前 PendingDecision.Id。PowerOff 確認會直接斷電。</value>
+    <value>提交暫止決策 PendingDecision.Id 的確認（PowerOff 會立即斷電）。</value>
   </data>
   <data name="Tool_gpu_deployment_confirm_Param_accepted" xml:space="preserve">
     <value>用戶是否同意當前待確認事項。</value>
@@ -1670,7 +1672,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>校驗本地 Linux GPU-PV 部署包</value>
   </data>
   <data name="Tool_gpu_linux_bundle_inspect_Desc" xml:space="preserve">
-    <value>只讀校驗本地 .zip 部署包的清單、架構、ELF64 與 SHA-256 完整性。</value>
+    <value>驗證本機 Linux GPU-PV .zip 壓縮檔的資訊清單、ELF64 與 SHA-256。</value>
   </data>
   <data name="Tool_gpu_linux_bundle_inspect_Param_bundlePath" xml:space="preserve">
     <value>本地 Linux GPU-PV .zip 部署包路徑。</value>
@@ -1697,19 +1699,19 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>連接虛擬機主控臺</value>
   </data>
   <data name="Tool_console_connect_Desc" xml:space="preserve">
-    <value>建立虛擬機主控臺會話，自動等待連接和首幀就緒（跳過純黑占位幀，可選在息屏黑幀時輕晃滑鼠喚醒，并開啟遠端光標形態感知）。backend 預設 auto（優先增強會話，若握手逾時或停留在憑證鎖屏則自動回落 RdpBasic），可選傳入 checkpointName 在連接前自動建立基準檢查點供 console_rollback 回滾。</value>
+    <value>建立虛擬機器主控台連線並取得首幀（可選建立還原基線檢查點）。backend=auto 優先 RdpEnhanced，失敗或遇鎖定畫面則回落 RdpBasic。</value>
   </data>
   <data name="Tool_console_connect_Param_backend" xml:space="preserve">
-    <value>主控臺后端：auto（預設，優先增強會話并自動回落）、RdpBasic 或 RdpEnhanced。</value>
+    <value>連線協定：auto（預設優先增強並支援回落）、RdpBasic 或 RdpEnhanced。</value>
   </data>
   <data name="Tool_console_connect_Param_width" xml:space="preserve">
-    <value>增強會話初始桌面寬度（像素，200 至 8192），預設 1280。</value>
+    <value>RdpEnhanced 寬(200..8192)，預設 1280。</value>
   </data>
   <data name="Tool_console_connect_Param_height" xml:space="preserve">
-    <value>增強會話初始桌面高度（像素，200 至 8192），預設 800。</value>
+    <value>RdpEnhanced 高(200..8192)，預設 800。</value>
   </data>
   <data name="Tool_console_connect_Param_desktopScale" xml:space="preserve">
-    <value>增強會話初始 DPI 縮放百分比（100 至 500），預設 100。</value>
+    <value>DPI 縮放(100..500)，預設 100。</value>
   </data>
   <data name="Tool_console_connect_Param_connectTimeoutSeconds" xml:space="preserve">
     <value>底層連接逾時秒數（1 至 120），預設 5。</value>
@@ -1718,13 +1720,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>等待首幀就緒的最長毫秒數（0 至 30000），預設 5000。</value>
   </data>
   <data name="Tool_console_connect_Param_checkpointName" xml:space="preserve">
-    <value>可選在連接前自動建立的基準檢查點名稱（供后續 console_rollback 一鍵回檔），省略則不建立。</value>
+    <value>可選連線前基線檢查點名稱。</value>
   </data>
   <data name="Tool_console_reconnect_Title" xml:space="preserve">
     <value>原位重連虛擬機主控臺</value>
   </data>
   <data name="Tool_console_reconnect_Desc" xml:space="preserve">
-    <value>保持原有 sessionId 不變并重新建立主控臺連接，適用于虛擬機重啟、顯示驅動切換或短暫被擠掉后恢復，也可在同會話內切換 auto、RdpBasic 與 RdpEnhanced。</value>
+    <value>重啟、切換顯示或更改傳輸協定後保持同一 sessionId 重新連線主控台。</value>
   </data>
   <data name="Tool_console_reconnect_Param_backend" xml:space="preserve">
     <value>可選新后端：auto、RdpBasic 或 RdpEnhanced，省略則沿用原后端。</value>
@@ -1748,16 +1750,16 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>回滾會話檢查點并自動原位重連</value>
   </data>
   <data name="Tool_console_rollback_Desc" xml:space="preserve">
-    <value>將主控臺關聯虛擬機一鍵回滾到連接時綁定的基準檢查點（或顯式指定的 checkpointId），隨后保持原 sessionId 自動原位重連（預設 backend=auto，遇到憑證鎖屏自動回落 RdpBasic）并返回恢復后的桌面畫面。</value>
+    <value>還原基線檢查點（或指定 checkpointId），原 sessionId 原地重連並傳回還原後的桌面。</value>
   </data>
   <data name="Tool_console_rollback_Param_checkpointId" xml:space="preserve">
-    <value>可選指定要回滾的檢查點 ID，省略則使用本會話綁定的基準檢查點。</value>
+    <value>指定檢查點 ID，預設還原至 console_connect 建立的基線。</value>
   </data>
   <data name="Tool_console_rollback_Param_waitForFirstFrameMs" xml:space="preserve">
     <value>回滾后等待主控臺重連首幀的最長毫秒數（0 至 30000），預設 8000。</value>
   </data>
   <data name="Tool_console_rollback_Param_backend" xml:space="preserve">
-    <value>回滾后的主控臺后端：auto（預設，優先增強會話并在憑證鎖屏時自動回落 RdpBasic）、RdpBasic 或 RdpEnhanced。</value>
+    <value>還原後重連協定：auto（預設）、RdpBasic 或 RdpEnhanced。</value>
   </data>
   <data name="Tool_console_sessions_Title" xml:space="preserve">
     <value>列出活動主控臺與資源會話</value>
@@ -1796,13 +1798,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>目標 DPI 縮放百分比（100 至 500），預設 100。</value>
   </data>
   <data name="Tool_console_resize_Param_waitForChangeMs" xml:space="preserve">
-    <value>等待新解析度幀生效的最長毫秒數（0 至 15000），預設 3000。</value>
+    <value>等解析度生效毫秒(0..15000)，預設 3000。</value>
   </data>
   <data name="Tool_console_screenshot_Title" xml:space="preserve">
     <value>截取虛擬機主控臺畫面</value>
   </data>
   <data name="Tool_console_screenshot_Desc" xml:space="preserve">
-    <value>同幀原子抓取畫面并可選疊加 Set-of-Mark 編號標注框（文字與圖標）和坐標網格。支持 cropToChanged 1:1 局部精查、skipUnchangedImage 靜止免傳圖省 token、showLastAction 上一擊準星，以及等待畫面更新或穩定后再截屏。</value>
+    <value>原子擷取主控台畫面，支援 showMarks 標註、格線、cropToChanged 局部放大、去重及變化/靜止等待。</value>
   </data>
   <data name="Tool_console_screenshot_Param_format" xml:space="preserve">
     <value>圖像格式：jpeg 或 png，預設 jpeg。</value>
@@ -1811,22 +1813,22 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>JPEG 質量（10 至 100），預設 85。</value>
   </data>
   <data name="Tool_console_screenshot_Param_maxWidth" xml:space="preserve">
-    <value>輸出圖片最大寬度（像素），0 表示原始解析度，預設 1280。</value>
+    <value>最大寬(0=原生)，預設 1280。</value>
   </data>
   <data name="Tool_console_screenshot_Param_waitForChangeMs" xml:space="preserve">
-    <value>等待畫面相對基線出現更新的最長毫秒數（0 至 30000），預設 0 表示立即抓取。</value>
+    <value>等畫面變化上限毫秒(0..30000)。</value>
   </data>
   <data name="Tool_console_screenshot_Param_waitForIdleMs" xml:space="preserve">
-    <value>等待畫面更新并連續靜默穩定后再截屏的最長毫秒數（0 至 30000），大于 0 時優先于 waitForChangeMs。</value>
+    <value>等靜止擷圖毫秒，覆寫 waitForChangeMs。</value>
   </data>
   <data name="Tool_console_screenshot_Param_skipUnchangedImage" xml:space="preserve">
-    <value>當傳入 sinceSequence 且畫面幀序號未變化時，是否跳過回傳重復圖片塊以節省視覺 token，預設 false。</value>
+    <value>無變化跳過圖片，預設 false。</value>
   </data>
   <data name="Tool_console_ocr_Title" xml:space="preserve">
     <value>識別虛擬機畫面文字與坐標</value>
   </data>
   <data name="Tool_console_ocr_Desc" xml:space="preserve">
-    <value>呼叫宿主機離線 Windows OCR 識別當前虛擬機畫面（或指定裁剪區域）的全部文字行、詞組及 0 至 1000 歸一化中心坐標（同幀自動命中快取避免重復計算）。不做本地語言關鍵詞過濾，原樣返回識別結果與可用語言列表供 AI 自行判定。</value>
+    <value>對目前畫面或裁切區執行主機離線 OCR，傳回行、詞與 0..1000 正規化中心座標。</value>
   </data>
   <data name="Tool_console_ocr_Param_language" xml:space="preserve">
     <value>可選 BCP-47 識別語言標簽（如 zh-Hans、zh-Hant、en-US、ja），省略時自動采用系統配置語言。</value>
@@ -1838,7 +1840,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>本地條件等待虛擬機畫面就緒</value>
   </data>
   <data name="Tool_console_wait_Desc" xml:space="preserve">
-    <value>在 MCP 行程本地零 token 輪詢等待虛擬機滿足條件（非黑屏、畫面變化、畫面穩定，或等待 AI 顯式提供的字面文本出現或消失，靜態幀自動跳過重復 OCR），滿足或逾時后一次返回結果與可選截圖。</value>
+    <value>本機輪詢等待（零模型 token 消耗）直至非黑畫面、畫面變化、靜止或目標 OCR 文字出現/消失。</value>
   </data>
   <data name="Tool_console_wait_Param_timeoutMs" xml:space="preserve">
     <value>最長等待毫秒數（100 至 60000），預設 15000。</value>
@@ -1847,34 +1849,34 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>等待當前畫面不再是純黑或純色空白幀，預設 false。</value>
   </data>
   <data name="Tool_console_wait_Param_untilChanged" xml:space="preserve">
-    <value>等待畫面相對 sinceSequence 出現新幀變化，預設 false。</value>
+    <value>等待畫面幀更新，預設 false。</value>
   </data>
   <data name="Tool_console_wait_Param_untilIdle" xml:space="preserve">
     <value>等待畫面連續靜默 settleMs 毫秒穩定（未開啟 untilChanged 且畫面已靜止時立即滿足），預設 false。</value>
   </data>
   <data name="Tool_console_wait_Param_untilTextContains" xml:space="preserve">
-    <value>可選由 AI 顯式指定要等待出現的字面文本（經宿主離線 OCR 檢查，區分語言由 AI 自行傳入）。</value>
+    <value>等待出現的 OCR 文字（支援 "a||b" 多候選）。</value>
   </data>
   <data name="Tool_console_wait_Param_untilTextDisappears" xml:space="preserve">
-    <value>可選由 AI 顯式指定要等待消失的字面文本（經宿主離線 OCR 檢查）。</value>
+    <value>等待消失的字面 OCR 文字。</value>
   </data>
   <data name="Tool_console_wait_Param_pollIntervalMs" xml:space="preserve">
-    <value>OCR 輪詢間隔毫秒數（100 至 5000），預設 400。</value>
+    <value>OCR 輪詢間隔毫秒(100..5000)，預設 400。</value>
   </data>
   <data name="Tool_console_wait_Param_ignoreSpaces" xml:space="preserve">
-    <value>OCR 字面文本匹配時是否忽略空白字元差異（適配中日韓 OCR 字間空格），預設 true。</value>
+    <value>OCR 比對忽略空格差異，預設 true。</value>
   </data>
   <data name="Tool_console_capture_scroll_Title" xml:space="preserve">
     <value>自動滾動并提取長頁面全部文字</value>
   </data>
   <data name="Tool_console_capture_scroll_Desc" xml:space="preserve">
-    <value>在單次呼叫中自動向下或向上滾動多屏，在每屏運行宿主機離線 OCR、自動濾除固定側邊欄或任務欄，并執行跨屏行重疊去重，一次讀完長設定頁、長列表或終端日志。</value>
+    <value>連續捲動並 OCR 擷取，自動過濾固定邊框並去重重疊行，用於讀取長頁面或日誌。</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_scrollCount" xml:space="preserve">
     <value>滾動次數（1 至 12），預設 4。</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_wheelDelta" xml:space="preserve">
-    <value>每次滾動的滾輪增量（負值向下，正值向上，120 為一格），預設 -600。</value>
+    <value>每次捲動增量（負下正上），預設 -600。</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_normalizedX" xml:space="preserve">
     <value>滾輪定位橫坐標（歸一化 0 至 1000），預設 500。</value>
@@ -1883,31 +1885,31 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>滾輪定位縱坐標（歸一化 0 至 1000），預設 500。</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_settleDelayMs" xml:space="preserve">
-    <value>每次滾動后的穩定等待毫秒數（100 至 3000），預設 350。</value>
+    <value>每次捲動後等待毫秒(100..3000)，預設 350。</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_language" xml:space="preserve">
     <value>可選 OCR 語言標簽。</value>
   </data>
   <data name="Tool_console_capture_scroll_Param_includeFinalScreenshot" xml:space="preserve">
-    <value>滾動結束后是否附帶返回最后一屏截圖，預設 true。</value>
+    <value>附帶結束擷圖，預設 true。</value>
   </data>
   <data name="Tool_console_mouse_Title" xml:space="preserve">
     <value>向虛擬機發送滑鼠操作</value>
   </data>
   <data name="Tool_console_mouse_Desc" xml:space="preserve">
-    <value>執行滑鼠移動懸停、單擊、雙擊、按下、釋放、平滑拖拽或滾輪滾動。支持 guest 來賓像素、normalized（0 至 1000）、image（與上次截圖 1:1 像素）或直接傳入 showMarks 截圖的 markId，并支持 modifiers（如 Ctrl+點擊、Shift+多選）。未傳 markId 時必須顯式提供 x 與 y。</value>
+    <value>執行滑鼠移動、點擊、雙擊、按住/釋放、拖曳或滾輪，支援 image（預設）、guest、normalized(0..1000) 或 markId。</value>
   </data>
   <data name="Tool_console_mouse_Param_action" xml:space="preserve">
     <value>動作：move、click、double_click、down、up、drag 或 wheel。</value>
   </data>
   <data name="Tool_console_mouse_Param_x" xml:space="preserve">
-    <value>橫坐標（guest 像素、image 截圖像素或 0 至 1000 歸一化坐標），傳 markId 時可省略。</value>
+    <value>X 座標，使用 markId 時省略。</value>
   </data>
   <data name="Tool_console_mouse_Param_y" xml:space="preserve">
     <value>縱坐標，傳 markId 時可省略。</value>
   </data>
   <data name="Tool_console_mouse_Param_coordinateSpace" xml:space="preserve">
-    <value>坐標空間：image（預設，與最近一次返回圖片等像素，未截過圖時自動退回 guest）、guest 或 normalized（0 至 1000）。</value>
+    <value>座標空間：image(預設)/guest/normalized。</value>
   </data>
   <data name="Tool_console_mouse_Param_button" xml:space="preserve">
     <value>滑鼠按鍵：Left（預設）、Right 或 Middle。move 和 wheel 可省略。</value>
@@ -1922,43 +1924,43 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>drag 動作插值步數（1 至 60），預設 10。</value>
   </data>
   <data name="Tool_console_mouse_Param_wheelDelta" xml:space="preserve">
-    <value>wheel 動作的垂直滾輪增量，正值向上、負值向下，120 通常為一格，超出 120 自動按標準刻度分步發送。</value>
+    <value>滾輪增量(正上負下)。</value>
   </data>
   <data name="Tool_console_mouse_Param_markId" xml:space="preserve">
     <value>可選界面標注編號（來自 showMarks=true 截圖），指定后自動以該編號框中心作為操作坐標。</value>
   </data>
   <data name="Tool_console_mouse_Param_allowStaleMark" xml:space="preserve">
-    <value>是否允許使用可能已過期的 markId，預設 false。</value>
+    <value>允許點擊畫面已變的舊 markId，預設 false。</value>
   </data>
   <data name="Tool_console_click_text_Title" xml:space="preserve">
     <value>按畫面 OCR 文字直接點擊</value>
   </data>
   <data name="Tool_console_click_text_Desc" xml:space="preserve">
-    <value>在當前畫面（或指定裁剪區域）通過宿主機離線 OCR 按詞間距精準定位 AI 顯式提供的字面文字并直接點擊其中心，省去先 OCR 再點擊的往返。本地不內置語言規則，目標文字完全由 AI 指定。</value>
+    <value>透過主機離線 OCR 定位螢幕文字並點擊中心。</value>
   </data>
   <data name="Tool_console_click_text_Param_text" xml:space="preserve">
-    <value>AI 顯式指定的目標字面文字（例如 OK 或 Settings）。</value>
+    <value>目標字面文字（支援 "a||b" 多候選）。</value>
   </data>
   <data name="Tool_console_click_text_Param_doubleClick" xml:space="preserve">
-    <value>是否執行雙擊，預設 false。</value>
+    <value>是否雙擊（點擊桌面圖示時請設為 true），預設 false。</value>
   </data>
   <data name="Tool_console_click_text_Param_button" xml:space="preserve">
     <value>滑鼠按鍵：Left（預設）、Right 或 Middle。</value>
   </data>
   <data name="Tool_console_click_text_Param_exact" xml:space="preserve">
-    <value>是否要求獨立詞段或整行精確匹配，預設 false（子串匹配）。</value>
+    <value>要求精確片段或整行比對，預設 false（子字串）。</value>
   </data>
   <data name="Tool_console_click_text_Param_ignoreSpaces" xml:space="preserve">
-    <value>匹配時是否忽略空白字元差異（適配中日韓 OCR 字間空格），預設 true。</value>
+    <value>比對文字時忽略空格差異，預設 true。</value>
   </data>
   <data name="Tool_console_click_text_Param_occurrence" xml:space="preserve">
-    <value>存在多處匹配時的序號（0 起，負數表示倒數，例如 -1 表示最后一個），預設 0。</value>
+    <value>多個比對時的索引（0 起，負數從末尾計數），預設 0。</value>
   </data>
   <data name="Tool_console_click_text_Param_waitMs" xml:space="preserve">
-    <value>若當前未找到文字，最長輪詢等待毫秒數（0 至 30000），預設 0 表示立即查找。</value>
+    <value>文字未出現時輪詢等待毫秒(0..30000)，預設 0。</value>
   </data>
   <data name="Tool_console_click_text_Param_pollIntervalMs" xml:space="preserve">
-    <value>等待期間的 OCR 輪詢間隔毫秒數（100 至 5000），預設 350。</value>
+    <value>OCR 輪詢間隔毫秒(100..5000)，預設 350。</value>
   </data>
   <data name="Tool_console_click_text_Param_language" xml:space="preserve">
     <value>可選 OCR 語言標簽。</value>
@@ -1967,25 +1969,25 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>向虛擬機發送按鍵或快捷鍵</value>
   </data>
   <data name="Tool_console_key_Desc" xml:space="preserve">
-    <value>發送一個或多個按鍵或組合鍵表達式（如 Enter、Esc、Tab、Alt+Tab、Win+R、Ctrl+C、Ctrl+Shift+Esc、Ctrl+Alt+Del、NumPad0），支持 releaseAll 釋放全部按住狀態和 syncLocks 同步 CapsLock/NumLock/ScrollLock。</value>
+    <value>傳送按鍵或組合鍵（如 Enter、Esc、Win+R、Ctrl+C、Ctrl+Alt+Del），支援 releaseAll 與 syncLocks。</value>
   </data>
   <data name="Tool_console_key_Param_keys" xml:space="preserve">
-    <value>按順序發送的按鍵或組合鍵列表，例如 ["Win+R"] 或 ["Ctrl+A", "Backspace"]。</value>
+    <value>按鍵或組合鍵陣列，例如 ["Win+R"]。</value>
   </data>
   <data name="Tool_console_key_Param_releaseAll" xml:space="preserve">
-    <value>是否在執行前先釋放本連接記錄的全部按住鍵鼠狀態，預設 false。</value>
+    <value>先釋放按下按鍵，預設 false。</value>
   </data>
   <data name="Tool_console_key_Param_intervalMs" xml:space="preserve">
-    <value>多個按鍵表達式之間的間隔毫秒數（0 至 2000），預設 30。</value>
+    <value>按鍵間隔毫秒(0..2000)，預設 30。</value>
   </data>
   <data name="Tool_console_key_Param_syncLocks" xml:space="preserve">
-    <value>可選將虛擬機鎖定鍵同步到指定狀態（如 ["None"] 關閉全部大寫和數字鎖，或 ["NumLock"]），省略則不同步。</value>
+    <value>要同步的鎖定鍵，例如 ["None"]。</value>
   </data>
   <data name="Tool_console_type_Title" xml:space="preserve">
     <value>向虛擬機輸入文本</value>
   </data>
   <data name="Tool_console_type_Desc" xml:space="preserve">
-    <value>向來賓窗口輸入文本。支持 scancode 掃描碼、unicode 原生 RDP Unicode 按鍵（增強會話下獨立于來賓鍵盤布局且不污染剪貼簿）與 clipboard 剪貼簿粘貼（支持自定義 pasteShortcut 適配 Linux 終端），可選傳入 x 與 y 或 markId 在單次呼叫中先點擊聚焦輸入框再打字，預設 auto 自動選擇最佳通道。</value>
+    <value>透過掃描碼、Unicode 或剪貼簿輸入文字，可搭配 x/y 或 markId 先點擊聚焦。RdpBasic 下輸入英文請確保客體處於英文輸入法狀態。</value>
   </data>
   <data name="Tool_console_type_Param_text" xml:space="preserve">
     <value>要輸入的文本內容。</value>
@@ -1997,25 +1999,25 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>輸入方式：auto（預設）、scancode、unicode 或 clipboard。</value>
   </data>
   <data name="Tool_console_type_Param_pasteShortcut" xml:space="preserve">
-    <value>剪貼簿粘貼快捷鍵，預設 Ctrl+V（Linux 終端可用 Ctrl+Shift+V 或 Shift+Insert）。</value>
+    <value>剪貼簿貼上快速鍵，預設 Ctrl+V（Linux 終端機可用 Ctrl+Shift+V）。</value>
   </data>
   <data name="Tool_console_type_Param_x" xml:space="preserve">
-    <value>可選在打字前先點擊聚焦的橫坐標，省略則直接在當前焦點輸入。</value>
+    <value>輸入前先點擊聚焦的 X 座標，省略則在目前焦點輸入。</value>
   </data>
   <data name="Tool_console_type_Param_y" xml:space="preserve">
-    <value>可選在打字前先點擊聚焦的縱坐標，省略則直接在當前焦點輸入。</value>
+    <value>輸入前先點擊聚焦的 Y 座標。</value>
   </data>
   <data name="Tool_console_type_Param_markId" xml:space="preserve">
     <value>可選在打字前先點擊聚焦的界面標注編號 markId。</value>
   </data>
   <data name="Tool_console_type_Param_coordinateSpace" xml:space="preserve">
-    <value>設定 x 與 y 時的坐標空間：image（預設，lite 模式下預設 normalized）、guest 或 normalized（0 至 1000）。</value>
+    <value>x/y 空間：image/guest/normalized。</value>
   </data>
   <data name="Tool_console_type_Param_allowStaleMark" xml:space="preserve">
-    <value>是否允許點擊標注后畫面區域發生過變化的 markId，預設 false。</value>
+    <value>允許點擊畫面已變的舊 markId，預設 false。</value>
   </data>
   <data name="LiteTool_vm_query_Desc" xml:space="preserve">
-    <value>查詢虛擬機列表及其 vmId、名稱、運行狀態與代數。</value>
+    <value>列出虛擬機器（含 vmId、name、state、generation）。省略參數查全部，或傳 names 篩選。</value>
   </data>
   <data name="LiteTool_vm_power_Desc" xml:space="preserve">
     <value>控制虛擬機電源：Start、Stop、Restart、Save、Suspend 或 TurnOff。</value>
@@ -2036,7 +2038,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>發送按鍵或組合快捷鍵（如 ["Win+R"]、["Enter"]、["Alt+F4"]）并自動返回最新截圖。</value>
   </data>
   <data name="LiteTool_console_type_Desc" xml:space="preserve">
-    <value>輸入中英文文本并自動返回最新截圖，可選同時傳入 x、y（0 至 1000）或 markId 先點擊輸入框再打字。</value>
+    <value>輸入文字並傳回螢幕擷圖，可傳 x/y(0..1000) 或 markId 先點擊聚焦。若純英文輸入變成注音或拼音候選字，請按 Shift 切英文輸入法。</value>
   </data>
   <data name="LiteTool_console_wait_Desc" xml:space="preserve">
     <value>等待畫面穩定或出現指定文字后返回最新截圖。</value>
@@ -2066,13 +2068,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>批量執行虛擬機主控臺動作序列</value>
   </data>
   <data name="Tool_console_batch_Desc" xml:space="preserve">
-    <value>在單次工具呼叫中按順序執行多步操作（點擊、按 markId 點擊、按 OCR 文字 click_text、拖拽、滾輪、按鍵、打字、剪貼簿、等待變化或穩定或文字），大幅減少 AI 往返輪次。同會話自動串行加鎖，預設遇錯即停并附帶現場截圖。</value>
+    <value>單次循序執行多個主控台步驟（點擊、拖曳、按鍵、輸入、等待靜止/文字、文字點擊、擷圖標註）。</value>
   </data>
   <data name="Tool_console_batch_Param_steps" xml:space="preserve">
     <value>按順序執行的動作列表（1 至 40 步）。</value>
   </data>
   <data name="Tool_console_batch_Param_defaultCoordinateSpace" xml:space="preserve">
-    <value>預設坐標空間：image（預設，與最近返回圖片等像素，未截過圖時自動退回 guest）、guest 或 normalized。</value>
+    <value>預設座標空間：image/guest/normalized。</value>
   </data>
   <data name="Tool_console_batch_Param_stopOnError" xml:space="preserve">
     <value>某一步失敗時是否立即中止后續步驟，預設 true。</value>
@@ -2081,10 +2083,10 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>讀取虛擬機剪貼簿內容</value>
   </data>
   <data name="Tool_console_clipboard_get_Desc" xml:space="preserve">
-    <value>讀取增強會話（RdpEnhanced）中最近從虛擬機收到的剪貼簿內容（支持 text、html 與 image，位圖自動轉為標準 image/png），自動限制超長文本防止撐爆上下文，不讀寫宿主機剪貼簿。</value>
+    <value>在 RdpEnhanced 中讀取客體最新剪貼簿（文字、HTML 或轉 PNG 圖片），不修改主機剪貼簿。</value>
   </data>
   <data name="Tool_console_clipboard_get_Param_waitForUpdateMs" xml:space="preserve">
-    <value>可選等待剪貼簿相對當前更新的最長毫秒數（0 至 10000），預設 0 立即讀取快取。</value>
+    <value>等剪貼簿更新毫秒(0..10000)。</value>
   </data>
   <data name="Tool_console_clipboard_get_Param_sinceUpdateCount" xml:space="preserve">
     <value>可選基線更新計數，配合 waitForUpdateMs 判斷是否有更新到達。</value>
@@ -2093,13 +2095,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>讀取格式：text（預設）、html 或 image（將 CF_DIB 位圖編碼為標準 PNG 圖片塊返回）。</value>
   </data>
   <data name="Tool_console_clipboard_get_Param_maxLength" xml:space="preserve">
-    <value>文本或 HTML 返回字元上限（256 至 262144），預設 32768，超出自動截斷并標記 truncated。</value>
+    <value>最大字元數(256..262144)，預設 32768。</value>
   </data>
   <data name="Tool_console_clipboard_set_Title" xml:space="preserve">
     <value>寫入虛擬機剪貼簿文本</value>
   </data>
   <data name="Tool_console_clipboard_set_Desc" xml:space="preserve">
-    <value>向增強會話（RdpEnhanced）的虛擬機剪貼簿寫入純文本（可選同時附帶 HTML 格式），不修改宿主機系統剪貼簿。</value>
+    <value>在 RdpEnhanced 中寫入文字或 HTML 到客體剪貼簿，不修改主機剪貼簿。</value>
   </data>
   <data name="Tool_console_clipboard_set_Param_text" xml:space="preserve">
     <value>要寫入虛擬機剪貼簿的純文本內容。</value>
@@ -2111,16 +2113,16 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>錄制虛擬機聲音輸出</value>
   </data>
   <data name="Tool_console_audio_capture_Desc" xml:space="preserve">
-    <value>在增強會話（RdpEnhanced）下錄制一段虛擬機音頻輸出，返回靜音、峰值與 RMS 指標，并可選以 WAV 音頻塊（audio/wav）返回給多模態 AI 直接聽音分析。</value>
+    <value>在 RdpEnhanced 中錄製客體音訊，傳回靜音/RMS 指標與可選 WAV 音訊塊。</value>
   </data>
   <data name="Tool_console_audio_capture_Param_durationMs" xml:space="preserve">
     <value>錄制時長（毫秒，200 至 10000），預設 3000。</value>
   </data>
   <data name="Tool_console_audio_capture_Param_downsample" xml:space="preserve">
-    <value>是否降采樣并混成 16kHz 單聲道 WAV 以節省體積，預設 true。</value>
+    <value>重取樣 16kHz 單聲道，預設 true。</value>
   </data>
   <data name="Tool_console_audio_capture_Param_includeAudio" xml:space="preserve">
-    <value>是否在收到音頻時附帶返回 MCP 音頻塊（audio/wav），預設 true。</value>
+    <value>附帶 WAV 音訊塊，預設 true。</value>
   </data>
   <data name="Tool_console_audio_send_Title" xml:space="preserve">
     <value>向虛擬機注入麥克風音頻</value>
@@ -2129,10 +2131,10 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>在增強會話（RdpEnhanced）且來賓應用打開麥克風時，向虛擬機注入一段 16-bit PCM WAV 音頻（Base64）或內置測試純音，用于語音輸入與音頻測試。</value>
   </data>
   <data name="Tool_console_audio_send_Param_wavBase64" xml:space="preserve">
-    <value>可選 16-bit PCM WAV 音頻的 Base64 編碼（上限 4 MiB），省略時需提供 toneFrequencyHz 生成測試音。</value>
+    <value>Base64 16 位元 PCM WAV(&lt;= 4 MiB)。</value>
   </data>
   <data name="Tool_console_audio_send_Param_toneFrequencyHz" xml:space="preserve">
-    <value>未提供 wavBase64 時生成的正弦測試音頻率（Hz，100 至 4000），預設 440。</value>
+    <value>未傳 WAV 時的測試音頻率(100..4000Hz)。</value>
   </data>
   <data name="Tool_console_audio_send_Param_toneDurationMs" xml:space="preserve">
     <value>測試音時長（毫秒，100 至 5000），預設 500。</value>
@@ -2141,7 +2143,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>連接虛擬機序列埠主控臺</value>
   </data>
   <data name="Tool_console_serial_connect_Desc" xml:space="preserve">
-    <value>直連 Hyper-V 虛擬機 COM1 或 COM2 具名管線序列埠主控臺（自動從 Core 讀取虛擬機序列埠管道配置）。適用于 Linux、cloud-init、UEFI Shell 與 Windows EMS，實現零視覺 Token、100% 字元保真的純文本交互。</value>
+    <value>連線虛擬機器 COM1/COM2 具名管線序列埠，實現零視覺 token 的精確字元互動。</value>
   </data>
   <data name="Tool_console_serial_connect_Param_portNumber" xml:space="preserve">
     <value>序列埠編號：1（COM1，預設）或 2（COM2）。</value>
@@ -2159,7 +2161,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>向序列埠主控臺發送命令或控制鍵</value>
   </data>
   <data name="Tool_console_serial_send_Desc" xml:space="preserve">
-    <value>向已連接的虛擬機序列埠發送文本命令或終端特殊按鍵（如 Ctrl+C、Ctrl+D、Esc、Up/Down、F2 用于 UEFI、GRUB 與 Linux 排障），可選等待指定字面提示符并返回本次新增輸出。</value>
+    <value>向序列埠傳送文字或 VT100 控制鍵（如 Ctrl+C、方向鍵），可選等待特定輸出文字。</value>
   </data>
   <data name="Tool_console_serial_send_Param_text" xml:space="preserve">
     <value>要發送的文本內容（使用 specialKey 時可省略）。</value>
@@ -2177,7 +2179,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>發送后最長等待毫秒數（0 至 30000），傳 waitForText 時預設 5000，否則預設 200。</value>
   </data>
   <data name="Tool_console_serial_send_Param_specialKey" xml:space="preserve">
-    <value>可選發送特殊控制鍵或 VT100 序列（例如 Ctrl+C、Ctrl+D、Ctrl+]、Esc、Enter、Tab、Backspace、Up/Down/Left/Right、F1 至 F12），與 text 二選一。</value>
+    <value>控制或 VT100 鍵（如 Ctrl+C、Esc、Enter、Up）。</value>
   </data>
   <data name="Tool_console_serial_read_Title" xml:space="preserve">
     <value>讀取序列埠主控臺緩衝輸出</value>
@@ -2219,7 +2221,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>搜索完整 Core API</value>
   </data>
   <data name="Tool_core_api_list_Desc" xml:space="preserve">
-    <value>按說明、分類、類型名或方法名檢索當前 Core 全部公開 API，覆蓋宿主、虛擬機、網路、PCIe、GPU、導入導出、主控臺、監控和工具。預設返回可呼叫方法及構造函數，kind 可選 All、Type、Method、Constructor、Property、Field、Event。取 apiId 后呼叫 core_api_describe。</value>
+    <value>依描述、類別、型別或成員名稱搜尋全部 Core 公開 API。將傳回的 apiId 傳入 core_api_describe 取得詳參。</value>
   </data>
   <data name="Tool_core_api_list_Param_kind" xml:space="preserve">
     <value>成員種類篩選：Method（預設）、All、Type、Constructor、Property、Field 或 Event。</value>
@@ -2234,13 +2236,13 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>讀取 API 參數和用法</value>
   </data>
   <data name="Tool_core_api_describe_Desc" xml:space="preserve">
-    <value>讀取準確簽名、說明、參數、返回值、泛型參數和讀寫能力。對象參數可用 JSON 構造，或傳 {"$handle":"對象編號"} 保留 Core 原始身份，抽象模型可加 $type 指定目錄中的具體類型。</value>
+    <value>取得 apiId 的完整簽章、文件註解、參數清單與讀寫能力。</value>
   </data>
   <data name="Tool_core_api_call_Title" xml:space="preserve">
     <value>呼叫 Core API 或構造對象</value>
   </data>
   <data name="Tool_core_api_call_Desc" xml:space="preserve">
-    <value>執行目錄中的任意公開方法或構造函數。arguments 按參數名稱填寫，實例方法提供 target 對象編號，靜態方法省略。泛型類型與泛型方法分別用 typeArguments、methodArguments。預設后臺執行并返回 operationId，用 core_operation_status 查看進度。CancellationToken、進度由 MCP 接管，可選 Func 回調省略時保留 Core 預設行為，填寫 {"$callback":true} 時轉為待回答事項，由 core_callback_reply 提交。執行真實管理操作，按 Core 文檔核對范圍。</value>
+    <value>呼叫任意公開 Core 方法或建構函式，支援具名引數、執行個體 target 與背景 operationId。</value>
   </data>
   <data name="Tool_core_api_call_Param_retainResult" xml:space="preserve">
     <value>保留返回數據的原對象編號，供后續實例方法或屬性賦值使用。構造函數自動保留，普通查詢預設直接返回數據。</value>
@@ -2249,19 +2251,19 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>呼叫只讀 Core API</value>
   </data>
   <data name="Tool_core_api_query_Desc" xml:space="preserve">
-    <value>呼叫目錄中 readOnly 為 true 的方法。參數結構由 core_api_describe.inputSchema 給出，讀寫分類在服務端校驗。預設等待返回，需要長時間查詢時可設定 background。</value>
+    <value>呼叫唯讀 Core 方法，預設同步等待（可設 background=true）。</value>
   </data>
   <data name="Tool_core_api_get_Title" xml:space="preserve">
     <value>讀取 Core 屬性或字段</value>
   </data>
   <data name="Tool_core_api_get_Desc" xml:space="preserve">
-    <value>讀取公開屬性、索引器、常量或字段。實例成員填寫 target，索引器按參數名填寫 arguments。返回 $handle 可繼續讀取和呼叫原對象。像素等二進制內容轉成 Base64 或分塊編號。</value>
+    <value>讀取公開屬性、索引子、常數或欄位。</value>
   </data>
   <data name="Tool_core_api_set_Title" xml:space="preserve">
     <value>寫入 Core 屬性或字段</value>
   </data>
   <data name="Tool_core_api_set_Desc" xml:space="preserve">
-    <value>寫入目錄允許設定的公開屬性或字段。模型賦值后仍需呼叫對應保存 API 才會應用到宿主，靜態配置屬性可能即時生效。索引器使用 arguments 提供索引。</value>
+    <value>設定可寫屬性或欄位（設定修改後仍需呼叫對應儲存方法生效）。</value>
   </data>
   <data name="Tool_core_api_set_Param_value" xml:space="preserve">
     <value>要寫入的 JSON 值或對象編號。</value>
@@ -2285,7 +2287,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>請求取消 API 操作</value>
   </data>
   <data name="Tool_core_operation_cancel_Desc" xml:space="preserve">
-    <value>向此操作的 Core CancellationToken 與待回答回調發送取消請求。同步原生操作可能繼續執行，通過 core_operation_status 核對結果及待清理資源。</value>
+    <value>請求取消背景 Core 操作，之後用 core_operation_status 確認結果。</value>
   </data>
   <data name="Tool_core_callback_reply_Title" xml:space="preserve">
     <value>回答 Core 確認回調</value>
@@ -2306,7 +2308,7 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
     <value>清理已結束的操作記錄</value>
   </data>
   <data name="Tool_core_operation_release_Desc" xml:space="preserve">
-    <value>移除已結束操作的進度記錄。返回的 Core 對象仍由 core_object_release 單獨釋放。</value>
+    <value>清理已完成的操作記錄（物件控制代碼需另行呼叫 core_object_release）。</value>
   </data>
   <data name="Tool_core_objects_Title" xml:space="preserve">
     <value>列出持有的 Core 對象</value>
@@ -2379,5 +2381,140 @@ MCP 地址：監聽地址 + /mcp。內網監聽先設定環境變量 EXHYPERV_MC
   </data>
   <data name="Tool_core_api_guide_Param_lineCount" xml:space="preserve">
     <value>返回行數或匹配條數（1 至 300），預設 100。</value>
+  </data>
+  <data name="Tool_vm_query_Param_names" xml:space="preserve">
+    <value>可選虛擬機器精確名稱或 * 萬用字元篩選（不分大小寫）。</value>
+  </data>
+  <data name="LiteParam_names" xml:space="preserve">
+    <value>要篩選的虛擬機器名稱或 * 萬用字元（例如 ["Win11*"]）。</value>
+  </data>
+  <data name="LiteParam_vmIds" xml:space="preserve">
+    <value>可選虛擬機器 GUID 清單（省略即可查全部，勿傳空陣列）。</value>
+  </data>
+  <data name="Vm_LiteEmptyVmIdsHint" xml:space="preserve">
+    <value>傳入了空陣列 vmIds=[]（語意為查 0 台）。請不帶參數呼叫 vm_query() 查看全部虛擬機器，或傳入 names=[...]。</value>
+  </data>
+  <data name="Err_InvalidGuidArgument" xml:space="preserve">
+    <value>{0} 需要標準 UUID（不能直接傳名稱）。請先呼叫 vm_query(names=[...]) 取得 vmId，或呼叫 console_connect 取得 sessionId。</value>
+  </data>
+  <data name="Con_MissingSessionIdNoActive" xml:space="preserve">
+    <value>缺少必需參數 sessionId，且目前沒有作用中的主控台工作階段。請先呼叫 console_connect(vmId) 建立連線。</value>
+  </data>
+  <data name="Con_MissingSessionIdWithActive" xml:space="preserve">
+    <value>缺少必需參數 sessionId。請傳入目前作用中的主控台 sessionId：{0}</value>
+  </data>
+  <data name="Con_SessionAlreadyClosed" xml:space="preserve">
+    <value>主控台工作階段 {0} 已被 console_disconnect 關閉，無法繼續使用。如需繼續操作請呼叫 console_connect(vmId) 建立新工作階段。</value>
+  </data>
+  <data name="Geom_FractionalRatioCoord" xml:space="preserve">
+    <value>座標 ({0}, {1}) 像是 0 到 1 的小數比例，在像素模式下無效。請傳入像素整數，或設 coordinateSpace="normalized" 並用 0 到 1000 範圍。</value>
+  </data>
+  <data name="Key_SeparateModifierWarning" xml:space="preserve">
+    <value>按鍵陣列 {0} 會逐一單獨按下並放開（不會組合按住）。如需組合快速鍵，請合併成單一字串 "{1}"。</value>
+  </data>
+  <data name="Inp_ClickTextRepeatedMissHint" xml:space="preserve">
+    <value>console_click_text 已連續 {0} 次未比對到目標文字，請改用 console_screenshot(showMarks=true) 後依 markId 或座標點擊。</value>
+  </data>
+  <data name="Inp_WaitTextAppearTimedOutWithCandidates" xml:space="preserve">
+    <value>等待螢幕出現文字逾時：{0}。目前螢幕可見文字：{1}</value>
+  </data>
+  <data name="Inp_WaitTextDisappearTimedOutWithCandidates" xml:space="preserve">
+    <value>等待螢幕文字消失逾時：{0}。目前螢幕可見文字：{1}</value>
+  </data>
+  <data name="Inp_BatchStepFailedSummary" xml:space="preserve">
+    <value>批次處理在第 {0} 步 ({1}) 失敗：{2}</value>
+  </data>
+  <data name="Inp_RdpBasicChineseImeActiveWarning" xml:space="preserve">
+    <value>偵測到客體輸入法在 RdpBasic 掃描碼輸入期間處於中文模式（中/拼）。若英文變成中文字或遺漏空格，請按一次 Shift 切為英文（英），Ctrl+A 清空後重輸。</value>
+  </data>
+  <data name="Con_StuckCircuitBreak" xml:space="preserve">
+    <value>已觸發防卡死熔斷：連續 {0} 次互動操作未產生任何畫面變化。請先呼叫 console_screenshot(showMarks=true) 或 console_ocr 重新觀察介面，或使用 console_rollback 還原並更換方案。</value>
+  </data>
+  <data name="Inp_ClickSelectionOnlyHint" xml:space="preserve">
+    <value>點擊位置附近僅出現小範圍選取框變化。若目的是開啟桌面圖示或清單項目，請改用 double_click（或傳入 doubleClick=true）。</value>
+  </data>
+  <data name="Con_ConnectRdpBasicGuidance" xml:space="preserve">
+    <value>目前為 RdpBasic 連線（僅掃描碼輸入，無剪貼簿/Unicode/動態改解析度）。{0}傳指令碼、檔案或結構化執行建議優先用 vm_kvp_set、vm_iso_mount_files 或 console_serial_connect。</value>
+  </data>
+  <data name="Con_ConnectImeToggleClause" xml:space="preserve">
+    <value>偵測到工作列可能為中文輸入法，輸入英文命令前可先按 Shift 切換。</value>
+  </data>
+  <data name="Con_ConnectRdpBasicLiteImeGuidance" xml:space="preserve">
+    <value>RdpBasic 下偵測到中文輸入法可能開啟，輸入英文命令前建議先傳送一次 Shift 切回英文模式。</value>
+  </data>
+  <data name="Inp_BatchCompletedResumeHint" xml:space="preserve">
+    <value>失敗前已完成步驟：{0}。請從剩餘步驟繼續，不要重複執行前面已成功的步驟。</value>
+  </data>
+  <data name="Tool_console_click_text_Param_textAnyOf" xml:space="preserve">
+    <value>候選目標文字陣列（命中任一即點擊）。</value>
+  </data>
+  <data name="Tool_console_wait_Param_untilTextAnyOf" xml:space="preserve">
+    <value>候選 OCR 出現文字陣列（命中任一即滿足）。</value>
+  </data>
+  <data name="BatchStep_textAnyOf" xml:space="preserve">
+    <value>wait_text/click_text 候選文字陣列。</value>
+  </data>
+  <data name="BatchStep_showMarks" xml:space="preserve">
+    <value>screenshot 步驟是否重新整理編號框，預設 true。</value>
+  </data>
+  <data name="BatchStep_includeIcons" xml:space="preserve">
+    <value>screenshot 步驟含圖示標註，預設 true。</value>
+  </data>
+  <data name="BatchStep_showGrid" xml:space="preserve">
+    <value>screenshot 步驟格線開關。</value>
+  </data>
+  <data name="Err_InvalidWildcardPattern" xml:space="preserve">
+    <value>萬用字元模式不可為空。</value>
+  </data>
+  <data name="Err_WildcardPatternTooLong" xml:space="preserve">
+    <value>萬用字元模式長度不可超過 {0} 個字元。</value>
+  </data>
+  <data name="Err_WildcardTooComplex" xml:space="preserve">
+    <value>萬用字元模式最多只能包含 {0} 個星號。</value>
+  </data>
+  <data name="Scope_VmNotAllowed" xml:space="preserve">
+    <value>目標虛擬機不在目前 --vm-allowlist 允許範圍內。</value>
+  </data>
+  <data name="Scope_VmNameNotAllowed" xml:space="preserve">
+    <value>虛擬機名稱不符合目前 --vm-allowlist 允許的名稱規則。</value>
+  </data>
+  <data name="Scope_AllowlistTooMany" xml:space="preserve">
+    <value>--vm-allowlist 最多支援 256 條規則。</value>
+  </data>
+  <data name="Http_NotFound" xml:space="preserve">
+    <value>路徑不存在，請使用 /mcp 端點。</value>
+  </data>
+  <data name="Http_TooManyAuthFailures" xml:space="preserve">
+    <value>認證失敗次數過多，請稍後重試。</value>
+  </data>
+  <data name="Policy_VmScopeReflectionBlocked" xml:space="preserve">
+    <value>啟用 --vm-allowlist 時禁止透過底層 Core 反射直接呼叫 vm、devices 與 console 工具組，請使用受白名單保護的專用工具。</value>
+  </data>
+  <data name="Codec_MaxDepthExceeded" xml:space="preserve">
+    <value>JSON 巢狀深度不可超過 {0} 層。</value>
+  </data>
+  <data name="Codec_SecretEnvReserved" xml:space="preserve">
+    <value>禁止透過 $environment 讀取內部保留的 EXHYPERV_MCP_* 環境變數。</value>
+  </data>
+  <data name="Codec_CollectionTooLarge" xml:space="preserve">
+    <value>集合元素數量不可超過 {0} 項。</value>
+  </data>
+  <data name="Ser_PipeNotBoundToVm" xml:space="preserve">
+    <value>明確指定的序列埠管線路徑必須與目標虛擬機已設定的 COM 管線一致。</value>
+  </data>
+  <data name="Ser_LocalPipeOnly" xml:space="preserve">
+    <value>僅允許連線 \\.\pipe\ 下的本機具名管線。</value>
+  </data>
+  <data name="Iso_InvalidVolumeLabel" xml:space="preserve">
+    <value>volumeLabel 必須為 1 至 32 位 ASCII 字母、數字、底線或連字號。</value>
+  </data>
+  <data name="Iso_MaxFilesExceeded" xml:space="preserve">
+    <value>臨時 ISO 打包檔案總數不可超過 {0} 個。</value>
+  </data>
+  <data name="Iso_MaxDepthExceeded" xml:space="preserve">
+    <value>臨時 ISO 打包目錄層級不可超過 {0} 層。</value>
+  </data>
+  <data name="Policy_IsoSandboxReflectionBlocked" xml:space="preserve">
+    <value>啟用 ISO 路徑限制時禁止直接反射呼叫 IsoBuilderService，請使用受沙盒保護的 vm_iso_mount_files。</value>
   </data>
 </root>

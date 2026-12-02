@@ -104,6 +104,14 @@ public sealed record ConsoleBatchStep
     public int? IntervalMs { get; init; }
     [Description("Text payload for type, clipboard_set, wait_text, or click_text.")]
     public string? Text { get; init; }
+    [Description("Alternative target texts (any match passes) for wait_text or click_text.")]
+    public string[]? TextAnyOf { get; init; }
+    [Description("Overlay Set-of-Mark boxes when op is screenshot.")]
+    public bool? ShowMarks { get; init; }
+    [Description("Include unlabeled icons when op is screenshot and showMarks is true.")]
+    public bool? IncludeIcons { get; init; }
+    [Description("Overlay 0..1000 coordinate grid when op is screenshot.")]
+    public bool? ShowGrid { get; init; }
     [Description("Press Enter after typing text.")]
     public bool? SubmitEnter { get; init; }
     [Description("Typing method: auto, scancode, unicode, or clipboard.")]
@@ -187,6 +195,8 @@ internal static class ConsoleGeometry
     {
         if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y))
             throw new ArgumentException(L.Get("Geom_CoordNotFinite"));
+        if (IsFractionalUnitRatio(x) || IsFractionalUnitRatio(y))
+            throw new ArgumentException(L.Format("Geom_FractionalRatioCoord", x, y, Math.Clamp((int)Math.Round(x * 1000.0), 0, 1000), Math.Clamp((int)Math.Round(y * 1000.0), 0, 1000)));
 
         string space = (coordinateSpace ?? "guest").Trim().ToLowerInvariant();
         if (space == "guest")
@@ -226,6 +236,9 @@ internal static class ConsoleGeometry
         }
         throw new ArgumentException(L.Get("Geom_InvalidCoordSpace"));
     }
+
+    private static bool IsFractionalUnitRatio(double value)
+        => value > 0.0 && value < 1.0 && Math.Abs(value - Math.Round(value)) > 1e-6;
 
     public static int ToNormalized(int value, int total)
         => total <= 1 ? 0 : Math.Clamp((int)Math.Round((double)value / (total - 1) * 1000.0), 0, 1000);

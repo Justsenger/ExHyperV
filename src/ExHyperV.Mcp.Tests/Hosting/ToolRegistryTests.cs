@@ -105,6 +105,82 @@ public sealed class ToolRegistryTests
         CollectionAssert.Contains(batchOpEnum, "click_text");
         var batchBtnEnum = batchStepProps.GetProperty("button").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
         CollectionAssert.DoesNotContain(batchBtnEnum, "None");
+
+        var liteVmQueryProps = liteTools.Single(t => t.ProtocolTool.Name == "vm_query").ProtocolTool.InputSchema.GetProperty("properties");
+        CollectionAssert.AreEquivalent(new[] { "names", "vmIds" }, liteVmQueryProps.EnumerateObject().Select(p => p.Name).ToArray());
+
+        var apiListProps = allTools.Single(t => t.ProtocolTool.Name == "core_api_list").ProtocolTool.InputSchema.GetProperty("properties");
+        var kindEnum = apiListProps.GetProperty("kind").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
+        var groupEnum = apiListProps.GetProperty("group").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
+        CollectionAssert.Contains(kindEnum, "Method");
+        CollectionAssert.Contains(groupEnum, "host");
+    }
+
+    [TestMethod]
+    public async Task VmQueryNameFilterLiteAutoSessionBindAndGuidErrorTranslationWork()
+    {
+        static ExHyperV.Services.VmQueryValue MakeCell<T>(T value) =>
+            (ExHyperV.Services.VmQueryValue)Activator.CreateInstance(
+                typeof(ExHyperV.Services.VmQueryValue<T>),
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [ExHyperV.Services.VmQueryValueState.Available, value, DateTimeOffset.UtcNow, null],
+                null)!;
+
+        static ExHyperV.Services.VmQueryRow MakeRow(string key, string name, ExHyperV.Models.VmState state, int gen)
+        {
+            var ctor = typeof(ExHyperV.Services.VmQueryRow).GetConstructor(
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [typeof(string), typeof(IDictionary<string, ExHyperV.Services.VmQueryValue>), typeof(IDictionary<ExHyperV.Services.VmQueryCollection, ExHyperV.Services.VmQueryCollectionResult>)],
+                null)!;
+            var values = new Dictionary<string, ExHyperV.Services.VmQueryValue>(StringComparer.Ordinal)
+            {
+                ["Identity.Name"] = MakeCell(name),
+                ["Identity.State"] = MakeCell(state),
+                ["Identity.Generation"] = MakeCell(gen)
+            };
+            return (ExHyperV.Services.VmQueryRow)ctor.Invoke([key, values, null]);
+        }
+
+        Guid vm1 = Guid.NewGuid();
+        Guid vm2 = Guid.NewGuid();
+        var rows = new[]
+        {
+            MakeRow(vm1.ToString("D"), "MOBAN11", ExHyperV.Models.VmState.PoweredOff, 2),
+            MakeRow(vm2.ToString("D"), "ExHV-Bench-Win11", ExHyperV.Models.VmState.Running, 2)
+        };
+        var filtered = ExHyperV.Mcp.Tools.VmTools.FilterRowsByName(rows, ["*Bench*"]);
+        Assert.AreEqual(1, filtered.Count);
+        Assert.AreEqual(vm2.ToString("D"), filtered[0].Key);
+
+        var liteJson = System.Text.Json.JsonSerializer.SerializeToElement(ExHyperV.Mcp.Tools.VmTools.ProjectLiteResult(filtered));
+        Assert.AreEqual(1, liteJson.GetProperty("total").GetInt32());
+        Assert.AreEqual("ExHV-Bench-Win11", liteJson.GetProperty("vms")[0].GetProperty("name").GetString());
+
+        // Single active console session auto-binds omitted sessionId in lite profile.
+        var objects = new ExHyperV.Mcp.Api.ApiObjects();
+        var fake = new ExHyperV.Mcp.Tests.Fakes.FakeConsoleConnection(ExHyperV.Services.ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(800, 600, 1); }
+        };
+        var sessions = new ExHyperV.Mcp.Console.ConsoleSessions(objects, (_, _) => fake);
+        var suite = new ExHyperV.Mcp.Tests.Fakes.ConsoleToolSuite(sessions);
+        var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ExHyperV.Services.ConsoleService.RdpBasicBackendId, includeScreenshot: false));
+        Guid sessionId = conn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        var bound = ToolRegistry.PrepareConsoleSessionArguments(null, sessions, isLite: true);
+        Assert.IsNotNull(bound);
+        Assert.AreEqual(sessionId, bound["sessionId"].GetGuid());
+
+        Assert.Throws<ArgumentException>(() => ToolRegistry.PrepareConsoleSessionArguments(null, sessions, isLite: false));
+        await suite.Session.Disconnect(sessionId);
+        Assert.Throws<ArgumentException>(() => ToolRegistry.PrepareConsoleSessionArguments(null, sessions, isLite: true));
+
+        var guidEx = new System.Text.Json.JsonException("The JSON value could not be converted to System.Guid[].", "$.vmIds[0]", null, null);
+        var friendly = ToolRegistry.TryBuildFriendlyBindingException(guidEx);
+        Assert.IsNotNull(friendly);
+        Assert.Contains("vmIds", friendly.Message);
     }
 
     [TestMethod]
@@ -125,5 +201,11 @@ public sealed class ToolRegistryTests
             if (desc is not null)
                 Assert.IsFalse(desc.Contains('；') || desc.Contains('·'), $"Prompt {method.Name} 描述包含禁用标点：{desc}");
         }
+
+        var batchTool = allTools.Single(t => t.ProtocolTool.Name == "console_batch");
+        var opEnum = batchTool.ProtocolTool.InputSchema.GetProperty("properties")
+            .GetProperty("steps").GetProperty("items").GetProperty("properties").GetProperty("op").GetProperty("enum")
+            .EnumerateArray().Select(e => e.GetString()).ToArray();
+        Assert.IsTrue(opEnum.Contains("screenshot", StringComparer.Ordinal), "console_batch op enum must include screenshot.");
     }
 }

@@ -335,4 +335,204 @@ public sealed class ConsoleInputAndBatchTests
 
         await suite.Session.Disconnect(sessionId);
     }
+
+    [TestMethod]
+    public async Task Round2InputGuardsExposeModifierChordFractionalCoordRepeatedClickMissAndBatchWaitTextErrors()
+    {
+        var objects = new ApiObjects();
+        int frameSeq = 1;
+        var fake = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(1280, 800, frameSeq++); }
+        };
+        var fakeOcr = new FakeConsoleOcrEngine
+        {
+            NextLines = [new ConsoleOcrLine("Confirm", 100, 100, 60, 20, 78, 125, 47, 25, 102, 138, null)]
+        };
+        var suite = new ConsoleToolSuite(new ConsoleSessions(objects, (_, _) => fake), fakeOcr);
+        var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false));
+        Guid sessionId = conn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        var splitModReply = ToolReply.Normalize(await suite.Input.Key(sessionId, keys: ["Ctrl", "V"]));
+        Assert.IsFalse(splitModReply.IsError == true);
+        string? splitWarn = splitModReply.StructuredContent!.Value.GetProperty("data").GetProperty("warning").GetString();
+        Assert.IsFalse(string.IsNullOrWhiteSpace(splitWarn));
+        Assert.Contains("Ctrl+V", splitWarn!);
+
+        var chordReply = ToolReply.Normalize(await suite.Input.Key(sessionId, keys: ["Ctrl+V"]));
+        Assert.IsTrue(chordReply.StructuredContent!.Value.GetProperty("data").GetProperty("warning").ValueKind == System.Text.Json.JsonValueKind.Null);
+
+        var ratioReply = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 0.15, y: 0.8));
+        Assert.IsTrue(ratioReply.IsError);
+        Assert.Contains("normalized", ratioReply.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!);
+
+        var miss1 = ToolReply.Normalize(await suite.Input.ClickText(sessionId, "MissingBtn"));
+        string err1 = miss1.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.IsFalse(err1.Contains("showMarks=true", StringComparison.Ordinal));
+
+        var miss2 = ToolReply.Normalize(await suite.Input.ClickText(sessionId, "MissingBtn"));
+        string err2 = miss2.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.Contains("showMarks=true", err2);
+
+        var batchTimeout = ToolReply.Normalize(await suite.Input.Batch(
+            sessionId,
+            [new ConsoleBatchStep { Op = "wait_text", Text = "MissingDialog", Ms = 120, PollIntervalMs = 100 }],
+            includeScreenshot: false));
+        Assert.IsTrue(batchTimeout.IsError);
+        string batchErr = batchTimeout.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.Contains("wait_text", batchErr);
+        Assert.Contains("Confirm", batchErr);
+
+        // Taskbar OCR showing Chinese Pinyin ("中" + "拼") emits IME warning on RdpBasic ASCII scancodes,
+        // whereas English mode ("英" + "拼") produces no false positive warning.
+        fakeOcr.NextLines =
+        [
+            new ConsoleOcrLine("\u4E2D", 1400, 860, 20, 20, 875, 972, 12, 22, 875, 972, null),
+            new ConsoleOcrLine("\u62FC", 1435, 860, 20, 20, 897, 972, 12, 22, 897, 972, null)
+        ];
+        fake.EmitPatternFrame(1280, 800, frameSeq++);
+        var imeWarnReply = ToolReply.Normalize(await suite.Input.Type(sessionId, "ExHyperV MCP 2026"));
+        Assert.IsFalse(imeWarnReply.IsError == true);
+        string? imeWarn = imeWarnReply.StructuredContent!.Value.GetProperty("data").GetProperty("warning").GetString();
+        Assert.IsFalse(string.IsNullOrWhiteSpace(imeWarn));
+        Assert.Contains("Shift", imeWarn!);
+
+        fakeOcr.NextLines =
+        [
+            new ConsoleOcrLine("\u82F1", 1400, 860, 20, 20, 875, 972, 12, 22, 875, 972, null),
+            new ConsoleOcrLine("\u62FC", 1435, 860, 20, 20, 897, 972, 12, 22, 897, 972, null)
+        ];
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(120);
+            fake.EmitPatternFrame(1280, 800, frameSeq++);
+        });
+        var engReply = ToolReply.Normalize(await suite.Input.Type(sessionId, "ExHyperV MCP 2026"));
+        Assert.IsFalse(engReply.IsError == true);
+        Assert.IsTrue(engReply.StructuredContent!.Value.GetProperty("data").GetProperty("warning").ValueKind == System.Text.Json.JsonValueKind.Null);
+
+        await suite.Session.Disconnect(sessionId);
+    }
+
+    [TestMethod]
+    public async Task Round3CircuitBreakerChangedTextSelectionHintAndBatchResume()
+    {
+        var objects = new ApiObjects();
+        long frameSeq = 1;
+        long nextDeltaX = 100;
+        long nextDeltaY = 100;
+        int nextDeltaW = 80;
+        int nextDeltaH = 80;
+        bool emitDeltaOnPointer = false;
+
+        var fake = new FakeConsoleConnection(ConsoleService.RdpEnhancedBackendId, supportsResize: true, clipboardAvailable: true)
+        {
+            OnStart = conn => { conn.EmitConnected(); conn.EmitPatternFrame(1280, 800, frameSeq++); },
+            OnPointer = (conn, _, _, button, down, _) =>
+            {
+                if (emitDeltaOnPointer && button == ConsolePointerButton.Left && !down)
+                {
+                    conn.EmitDeltaFrame(1280, 800, frameSeq++, new ConsoleFrameRegion((int)nextDeltaX - 20, (int)nextDeltaY - 20, nextDeltaW, nextDeltaH));
+                }
+            }
+        };
+        var fakeOcr = new FakeConsoleOcrEngine
+        {
+            NextLines =
+            [
+                new ConsoleOcrLine("Run Dialog", 100, 100, 120, 24, 78, 125, 172, 155, 125, 140, null),
+                new ConsoleOcrLine("Confirm", 300, 300, 80, 24, 234, 375, 297, 405, 265, 390, null)
+            ]
+        };
+        var suite = new ConsoleToolSuite(new ConsoleSessions(objects, (_, _) => fake), fakeOcr);
+        var conn = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpEnhancedBackendId, includeScreenshot: false));
+        Guid sessionId = conn.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        // 1. Passive mouse:move does not advance or trip the circuit breaker; 5th unchanged interactive action trips it cleanly.
+        for (int i = 0; i < 6; i++)
+        {
+            var move = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "move", x: 100 + i, y: 100));
+            Assert.IsFalse(move.IsError == true);
+        }
+        for (int i = 1; i <= 4; i++)
+        {
+            var noop = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 500, y: 400, coordinateSpace: "guest"));
+            Assert.IsFalse(noop.IsError == true, $"Click #{i} should not hard-fail yet.");
+        }
+        var trip5 = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 500, y: 400, coordinateSpace: "guest"));
+        Assert.IsTrue(trip5.IsError == true, "5th consecutive unchanged interactive action should trip the soft circuit breaker.");
+        string tripErr = trip5.StructuredContent!.Value.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.Contains("5", tripErr);
+
+        // 2. Re-inspecting via console_screenshot(showMarks=true) or console_ocr resets the breaker.
+        var inspect = ToolReply.Normalize(await suite.Vision.Screenshot(sessionId, showMarks: true));
+        Assert.IsFalse(inspect.IsError == true);
+        var recovered = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 500, y: 400, coordinateSpace: "guest"));
+        Assert.IsFalse(recovered.IsError == true, "showMarks screenshot must reset unchanged interactive streak.");
+
+        // 3. changedText & selection-only hint heuristic on single click vs window open vs double_click.
+        emitDeltaOnPointer = true;
+        nextDeltaX = 120;
+        nextDeltaY = 120;
+        nextDeltaW = 88;
+        nextDeltaH = 88;
+        var smallIconClick = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 120, y: 120, coordinateSpace: "guest"));
+        Assert.IsFalse(smallIconClick.IsError == true);
+        var smallData = smallIconClick.StructuredContent!.Value.GetProperty("data");
+        Assert.Contains("Run Dialog", smallData.GetProperty("changedText").GetString()!);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(smallData.GetProperty("hint").GetString()));
+        Assert.Contains("double_click", smallData.GetProperty("hint").GetString()!);
+
+        nextDeltaW = 420;
+        nextDeltaH = 300;
+        var windowOpenClick = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", x: 120, y: 120, coordinateSpace: "guest"));
+        Assert.IsTrue(windowOpenClick.StructuredContent!.Value.GetProperty("data").GetProperty("hint").ValueKind == JsonValueKind.Null);
+
+        // Coarse union dirty rect when clicking a markId with zero new OCR text still warns about double_click.
+        var markOnlyHintClick = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "click", markId: 1, allowStaleMark: true));
+        Assert.Contains("double_click", markOnlyHintClick.StructuredContent!.Value.GetProperty("data").GetProperty("hint").GetString()!);
+
+        nextDeltaW = 88;
+        nextDeltaH = 88;
+        var dblIconClick = ToolReply.Normalize(await suite.Input.Mouse(sessionId, "double_click", x: 120, y: 120, coordinateSpace: "guest"));
+        Assert.IsTrue(dblIconClick.StructuredContent!.Value.GetProperty("data").GetProperty("hint").ValueKind == JsonValueKind.Null);
+        emitDeltaOnPointer = false;
+
+        // 4. Multi-candidate "a||b" & *AnyOf matching in Wait, ClickText, and Batch + batch screenshot step + resume hint.
+        var waitPipe = ToolReply.Normalize(await suite.Vision.Wait(sessionId, timeoutMs: 300, untilTextContains: "Missing||Run Dialog", includeScreenshot: false));
+        Assert.IsTrue(waitPipe.StructuredContent!.Value.GetProperty("data").GetProperty("matched").GetBoolean());
+
+        var waitArr = ToolReply.Normalize(await suite.Vision.Wait(sessionId, timeoutMs: 300, untilTextAnyOf: ["Missing", "Confirm"], includeScreenshot: false));
+        Assert.IsTrue(waitArr.StructuredContent!.Value.GetProperty("data").GetProperty("matched").GetBoolean());
+
+        var clickAny = ToolReply.Normalize(await suite.Input.ClickText(sessionId, textAnyOf: ["Missing", "Confirm"]));
+        Assert.IsFalse(clickAny.IsError == true);
+        Assert.AreEqual("Confirm", clickAny.StructuredContent!.Value.GetProperty("data").GetProperty("matchedText").GetString());
+
+        var batchShot = ToolReply.Normalize(await suite.Input.Batch(
+            sessionId,
+            [
+                new ConsoleBatchStep { Op = "wait_text", Text = "NoMatch||Run Dialog", Ms = 250, PollIntervalMs = 100 },
+                new ConsoleBatchStep { Op = "screenshot", ShowMarks = true },
+                new ConsoleBatchStep { Op = "click_text", TextAnyOf = ["NoMatch", "Confirm"] }
+            ],
+            includeScreenshot: true));
+        Assert.IsFalse(batchShot.IsError == true);
+        Assert.IsTrue(batchShot.StructuredContent!.Value.GetProperty("data").GetProperty("marks").GetArrayLength() >= 2);
+
+        var batchFailResume = ToolReply.Normalize(await suite.Input.Batch(
+            sessionId,
+            [
+                new ConsoleBatchStep { Op = "key", Keys = ["Enter"] },
+                new ConsoleBatchStep { Op = "wait_text", Text = "NeverAppears", Ms = 120, PollIntervalMs = 100 }
+            ],
+            includeScreenshot: false));
+        Assert.IsTrue(batchFailResume.IsError == true);
+        var resumeData = batchFailResume.StructuredContent!.Value.GetProperty("data");
+        string completedSummary = resumeData.GetProperty("completedStepsSummary").GetString()!;
+        Assert.Contains("0:key(Enter)", completedSummary);
+        Assert.Contains(completedSummary, resumeData.GetProperty("error").GetString()!);
+
+        await suite.Session.Disconnect(sessionId);
+    }
 }

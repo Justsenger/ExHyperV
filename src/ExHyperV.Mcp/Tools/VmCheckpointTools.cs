@@ -13,15 +13,17 @@ public sealed class VmCheckpointTools
 {
     private readonly VmCheckpointCoordinator coordinator;
     private readonly Action requireAdministrator;
+    private readonly VmScopeGuard scopeGuard;
 
-    public VmCheckpointTools(VmCheckpointCoordinator coordinator)
-        : this(coordinator, ToolReply.RequireAdministrator)
+    public VmCheckpointTools(VmCheckpointCoordinator coordinator, VmScopeGuard scopeGuard)
+        : this(coordinator, ToolReply.RequireAdministrator, scopeGuard)
     { }
 
-    internal VmCheckpointTools(VmCheckpointCoordinator coordinator, Action requireAdministrator)
+    internal VmCheckpointTools(VmCheckpointCoordinator coordinator, Action requireAdministrator, VmScopeGuard? scopeGuard = null)
     {
         this.coordinator = coordinator;
         this.requireAdministrator = requireAdministrator;
+        this.scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
     }
 
     [McpServerTool(Name = "vm_checkpoint_list", Title = "List VM Checkpoints", ReadOnly = true, OpenWorld = false)]
@@ -30,6 +32,7 @@ public sealed class VmCheckpointTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId);
 
         var reply = await coordinator.ListAsync(vmId);
         if (!reply.Success || reply.Data is null)
@@ -52,6 +55,7 @@ public sealed class VmCheckpointTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId);
 
         var reply = await coordinator.CreateAsync(vmId, name);
         if (!reply.Success || reply.Data is null)
@@ -77,6 +81,7 @@ public sealed class VmCheckpointTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId);
 
         var reply = await coordinator.ApplyAsync(vmId, checkpointId);
         if (!reply.Success || reply.Data is null)
@@ -99,6 +104,7 @@ public sealed class VmCheckpointTools
     {
         if (vmId == Guid.Empty) throw new ArgumentException(L.Get("Err_InvalidVmGuid"));
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId);
 
         var reply = await coordinator.DeleteAsync(vmId, checkpointId);
         if (!reply.Success || reply.Data is null)

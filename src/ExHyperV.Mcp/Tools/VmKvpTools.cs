@@ -13,15 +13,17 @@ public sealed class VmKvpTools
 {
     private readonly IHyperVKvpBridge bridge;
     private readonly Action requireAdministrator;
+    private readonly VmScopeGuard scopeGuard;
 
-    public VmKvpTools(IHyperVKvpBridge bridge)
-        : this(bridge, ToolReply.RequireAdministrator)
+    public VmKvpTools(IHyperVKvpBridge bridge, VmScopeGuard scopeGuard)
+        : this(bridge, ToolReply.RequireAdministrator, scopeGuard)
     { }
 
-    internal VmKvpTools(IHyperVKvpBridge bridge, Action requireAdministrator)
+    internal VmKvpTools(IHyperVKvpBridge bridge, Action requireAdministrator, VmScopeGuard? scopeGuard = null)
     {
         this.bridge = bridge;
         this.requireAdministrator = requireAdministrator;
+        this.scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
     }
 
     [McpServerTool(Name = "vm_kvp_read", Title = "Read VM KVP Exchange Pools", ReadOnly = true, OpenWorld = false)]
@@ -37,6 +39,7 @@ public sealed class VmKvpTools
         if (normalizedPool is not ("all" or "intrinsic" or "guest" or "host"))
             throw new ArgumentException(L.Get("Kvp_InvalidPool"));
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
 
         var snap = await bridge.ReadAsync(vmId, cancellationToken);
         Dictionary<string, string>? Filter(Dictionary<string, string> src, bool include)
@@ -76,6 +79,7 @@ public sealed class VmKvpTools
                 throw new ArgumentException(L.Format("Kvp_InvalidValueLength", k));
         }
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
 
         int updatedCount = await bridge.SetHostItemsAsync(vmId, items, cancellationToken);
         return ToolReply.Result(new
@@ -103,6 +107,7 @@ public sealed class VmKvpTools
                 throw new ArgumentException(L.Get("Kvp_BlankKey"));
         }
         requireAdministrator();
+        await scopeGuard.DemandVmIdAsync(vmId, cancellationToken);
 
         int removedCount = await bridge.RemoveHostItemsAsync(vmId, keys, cancellationToken);
         return ToolReply.Result(new
