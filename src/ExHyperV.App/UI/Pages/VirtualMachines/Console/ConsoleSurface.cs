@@ -252,44 +252,55 @@ internal sealed partial class ConsoleSurface : UserControl
         public nint Mask, Color;
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int nIndex);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial uint GetDpiForWindow(nint hwnd);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetricsForDpi(int nIndex, uint dpi);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int RegGetValueW(
         nint hkey, string? lpSubKey, string? lpValue, uint dwFlags,
         out uint pdwType, out uint pvData, ref uint pcbData);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial nint CreateCursor(
         nint hInst, int xHotSpot, int yHotSpot, int nWidth, int nHeight,
         ReadOnlySpan<byte> pvAndPlane, ReadOnlySpan<byte> pvXorPlane);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial nint CreateIconIndirect(ref IconInfo piconinfo);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DestroyIcon(nint hIcon);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DestroyCursor(nint cursor);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateDIBSection(
         nint hdc, ref BitmapInfoHeader pbmi, uint usage, out nint ppvBits, nint hSection, uint offset);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateBitmap(
         int nWidth, int nHeight, uint nPlanes, uint nBitCount, ReadOnlySpan<byte> lpBits);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteObject(nint ho);

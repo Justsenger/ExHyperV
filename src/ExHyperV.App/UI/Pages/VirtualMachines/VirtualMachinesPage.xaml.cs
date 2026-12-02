@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Feedback;
@@ -670,10 +670,7 @@ public sealed partial class VirtualMachinesPage : Page
         var cfgPath = res.HasData ? res.Data!.VirtualMachines.FirstOrDefault()?.Get(VmIdentityFields.ConfigurationFilePath).Value : null;
         if (string.IsNullOrWhiteSpace(cfgPath))
             throw new InvalidOperationException(L10n.Get("VmList_NoConfigPath"));
-        if (File.Exists(cfgPath))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{cfgPath}\"") { UseShellExecute = true });
-        else if (Directory.Exists(Path.GetDirectoryName(cfgPath)))
-            Process.Start(new ProcessStartInfo("explorer.exe", Path.GetDirectoryName(cfgPath)!) { UseShellExecute = true });
+        await FileShell.RevealInExplorerAsync(cfgPath, L10n.Format("Dev_OpenFolderFailed", cfgPath));
     }
 
     private async Task ShowDeleteVmDialogAsync(VmListItem vm)

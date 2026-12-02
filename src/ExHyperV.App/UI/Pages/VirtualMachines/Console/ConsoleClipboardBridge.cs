@@ -72,14 +72,18 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                 {
                     try
                     {
-                        var data = guest ?? Read();
-                        if (data == null) return;
-                        byte[] hash = Hash(data);
-                        if (fingerprint == null || !hash.AsSpan().SequenceEqual(fingerprint))
+                        if (guest != null)
+                            Write(guest);
+                        else
                         {
-                            if (guest != null) Write(guest);
-                            else if (!channel.SetClipboard(data)) return;
-                            fingerprint = hash;
+                            var data = Read();
+                            if (data == null) return;
+                            byte[] hash = Hash(data);
+                            if (fingerprint == null || !hash.AsSpan().SequenceEqual(fingerprint))
+                            {
+                                if (!channel.SetClipboard(data)) return;
+                                fingerprint = hash;
+                            }
                         }
                         observedSequence = GetClipboardSequenceNumber();
                     }
@@ -139,18 +143,46 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         return formats.Count != 0 || CountClipboardFormats() == 0 ? new(formats) : null;
     }
 
-    private static unsafe void Write(ConsoleClipboardData data)
+    private static ConsoleClipboardData? ValidateForWrite(ConsoleClipboardData data)
     {
+        var accepted = new List<ConsoleClipboardFormat>(3);
+        int total = 4;
+        int seen = 0;
+        foreach (var format in data.Formats)
+        {
+            uint id = format.Name == "HTML Format" ? Html : format.Id;
+            if (id == 0 || (id != Html && id is not (8 or 13))) continue;
+            int bit = id switch { 13 => 1, 8 => 2, _ => 4 };
+            if ((seen & bit) != 0) continue;
+            var bytes = format.Data.Span;
+            if (bytes.Length is 0 or > FormatLimit ||
+                (id == 13 && ((bytes.Length & 1) != 0 || bytes[^2] != 0 || bytes[^1] != 0)))
+                continue;
+            int size = bytes.Length + 12 + (id == Html ? 11 : 0);
+            if (size > TotalLimit - total) continue;
+            seen |= bit;
+            total += size;
+            accepted.Add(new(id, id == Html ? "HTML Format" : null, format.Data));
+            if (accepted.Count == 3) break;
+        }
+        return accepted.Count == 0 && data.Formats.Count != 0 ? null : new(accepted);
+    }
+
+    private unsafe void Write(ConsoleClipboardData data)
+    {
+        var valid = ValidateForWrite(data);
+        if (valid == null) return;
+        byte[] hash = Hash(valid);
+        if (fingerprint != null && hash.AsSpan().SequenceEqual(fingerprint)) return;
+
         var blocks = new List<(uint Id, nint Handle)>();
         try
         {
-            foreach (var format in data.Formats)
+            foreach (var format in valid.Formats)
             {
-                uint id = format.Name == "HTML Format" ? Html : format.Id;
-                if (id == 0 || (id != Html && id is not (8 or 13))) continue;
-                nint block = GlobalAlloc(0x42, (nuint)Math.Max(1, format.Data.Length));
+                nint block = GlobalAlloc(0x42, (nuint)format.Data.Length);
                 if (block == 0) throw new OutOfMemoryException();
-                blocks.Add((id, block));
+                blocks.Add((format.Id, block));
                 nint ptr = GlobalLock(block);
                 if (ptr == 0) throw new IOException();
                 try { format.Data.Span.CopyTo(new Span<byte>((void*)ptr, format.Data.Length)); }
@@ -165,6 +197,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
             }
         }
         finally { foreach (var block in blocks) if (block.Handle != 0) GlobalFree(block.Handle); }
+        fingerprint = hash;
     }
 
     public void Dispose()
@@ -175,18 +208,32 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         channel.ClipboardReceived -= OnGuestChanged;
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)] private static partial uint RegisterClipboardFormatW(string name);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial int OpenClipboard(nint window);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial int CloseClipboard();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial int EmptyClipboard();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial int CountClipboardFormats();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial int IsClipboardFormatAvailable(uint format);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial uint GetClipboardSequenceNumber();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial nint GetClipboardData(uint format);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")] private static partial nint SetClipboardData(uint format, nint memory);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")] private static partial nuint GlobalSize(nint memory);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")] private static partial nint GlobalAlloc(uint flags, nuint bytes);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")] private static partial nint GlobalLock(nint memory);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")] private static partial int GlobalUnlock(nint memory);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")] private static partial nint GlobalFree(nint memory);
 }

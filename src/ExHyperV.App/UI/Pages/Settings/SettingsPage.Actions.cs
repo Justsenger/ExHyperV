@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -79,11 +78,7 @@ public sealed partial class SettingsPage
     }
 
     private static Task OpenDirectoryAsync(string path)
-    {
-        Directory.CreateDirectory(path);
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
-        return Task.CompletedTask;
-    }
+        => FileShell.OpenOrCreateDirectoryAsync(path, L10n.Format("Dev_OpenFolderFailed", path));
 
     private async Task ExportLogsAsync()
     {

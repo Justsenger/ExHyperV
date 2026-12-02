@@ -7,6 +7,7 @@ internal sealed class ConsoleRenderWorker : IDisposable
 {
     private readonly ConcurrentQueue<Action> queue = new();
     private readonly AutoResetEvent wake = new(false);
+    private readonly Lock enqueueGate = new();
     private readonly Thread thread;
     private volatile bool disposed;
 
@@ -23,10 +24,13 @@ internal sealed class ConsoleRenderWorker : IDisposable
 
     internal bool Enqueue(Action work)
     {
-        if (disposed) return false;
-        queue.Enqueue(work);
-        wake.Set();
-        return true;
+        lock (enqueueGate)
+        {
+            if (disposed) return false;
+            queue.Enqueue(work);
+            wake.Set();
+            return true;
+        }
     }
 
     internal Task<T?> InvokeAsync<T>(Func<T?> work)
@@ -52,19 +56,28 @@ internal sealed class ConsoleRenderWorker : IDisposable
                 try { work(); }
                 catch (Exception) { /* Callers isolate fatal device errors inside renderer or task completion. */ }
             }
-            if (disposed && queue.IsEmpty) break;
+            if (disposed && queue.IsEmpty)
+            {
+                // Wait for the final producer to finish signalling before closing the event.
+                lock (enqueueGate) wake.Dispose();
+                return;
+            }
             wake.WaitOne();
         }
     }
 
     internal void DisposeWith(Action? cleanup)
     {
-        if (disposed) return;
-        if (cleanup != null) queue.Enqueue(cleanup);
-        disposed = true;
-        wake.Set();
-        thread.Join(1000);
-        wake.Dispose();
+        lock (enqueueGate)
+        {
+            if (disposed) return;
+            if (cleanup != null) queue.Enqueue(cleanup);
+            disposed = true;
+            wake.Set();
+        }
+        // On timeout the render thread still owns cleanup and the event.
+        if (Thread.CurrentThread != thread && !thread.Join(1000))
+            System.Diagnostics.Debug.WriteLine("Console render cleanup is still running.");
     }
 
     public void Dispose() => DisposeWith(null);

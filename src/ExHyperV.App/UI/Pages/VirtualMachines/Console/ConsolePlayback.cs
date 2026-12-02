@@ -149,10 +149,16 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
         public nuint Reserved;
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveOutOpen(out nint device, uint id, WaveFormat* format, nuint callback, nuint instance, uint flags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveOutPrepareHeader(nint device, WaveHeader* header, uint size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveOutWrite(nint device, WaveHeader* header, uint size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveOutReset(nint device);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveOutUnprepareHeader(nint device, WaveHeader* header, uint size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveOutClose(nint device);
 }

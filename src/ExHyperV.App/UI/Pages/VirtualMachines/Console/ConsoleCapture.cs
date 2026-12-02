@@ -308,8 +308,23 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         {
             if (Interlocked.Exchange(ref disposedFlag, 1) != 0) return;
             stopEvent.Set();
+            var thread = worker!;
+            if (thread == Thread.CurrentThread || !thread.Join(2000))
+            {
+                // SendAudio may still be using a span over a native buffer.
+                _ = Task.Run(() =>
+                {
+                    thread.Join();
+                    ReleaseBuffers();
+                });
+                return;
+            }
+            ReleaseBuffers();
+        }
+
+        private void ReleaseBuffers()
+        {
             waveInReset(device);
-            worker?.Join(2000);
             for (int i = 0; i < headers.Length; i++)
             {
                 if (headers[i] != 0)
@@ -344,12 +359,20 @@ internal sealed unsafe partial class ConsoleCapture : IDisposable
         public nuint Reserved;
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInGetNumDevs();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInOpen(out nint device, uint id, WaveFormat* format, nuint callback, nuint instance, uint flags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInPrepareHeader(nint device, WaveHeader* header, uint size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInAddBuffer(nint device, WaveHeader* header, uint size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInStart(nint device);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInReset(nint device);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInUnprepareHeader(nint device, WaveHeader* header, uint size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("winmm.dll")] private static partial uint waveInClose(nint device);
 }

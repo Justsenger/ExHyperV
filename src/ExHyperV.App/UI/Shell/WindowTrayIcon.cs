@@ -126,34 +126,49 @@ internal sealed unsafe partial class WindowTrayIcon : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private struct Point { internal int X, Y; }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")]
     private static partial int ShellNotifyIcon(uint command, ref IconData data);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("comctl32.dll")]
     private static partial int SetWindowSubclass(nint hwnd, delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nuint, nint, nint> proc, nuint id, nint reference);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("comctl32.dll")]
     private static partial int RemoveWindowSubclass(nint hwnd, delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nuint, nint, nint> proc, nuint id);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("comctl32.dll")]
     private static partial nint DefSubclassProc(nint hwnd, uint message, nuint wParam, nint lParam);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint RegisterWindowMessage(string message);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int ChangeWindowMessageFilterEx(nint hwnd, uint message, uint action, nint change);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", EntryPoint = "LoadImageW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint LoadImage(nint instance, string name, uint type, int width, int height, uint flags);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int DestroyIcon(nint icon);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial nint CreatePopupMenu();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", EntryPoint = "AppendMenuW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int AppendMenu(nint menu, uint flags, nuint id, string text);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int DestroyMenu(nint menu);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int GetCursorPos(out Point point);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial int SetForegroundWindow(nint hwnd);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
     private static partial int PostMessage(nint hwnd, uint message, nuint wParam, nint lParam);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]
     private static partial uint TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint hwnd, nint rect);
 }

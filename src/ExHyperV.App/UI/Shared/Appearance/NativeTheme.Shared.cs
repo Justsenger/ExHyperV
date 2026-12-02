@@ -69,9 +69,11 @@ internal static unsafe partial class NativeTheme
         }
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint LoadLibraryExW(string lpLibFileName, nint hFile, uint dwFlags);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")]
     private static partial nint GetProcAddress(nint hModule, nint lpProcName);
 }

@@ -32,6 +32,9 @@ internal static class AppUpdates
 
     internal static async Task OpenLinkAsync(string url)
     {
-        if (!await Launcher.LaunchUriAsync(new Uri(url))) throw new IOException(L10n.Get("Settings_OpenLinkFailed"));
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            !await Launcher.LaunchUriAsync(uri))
+            throw new IOException(L10n.Get("Settings_OpenLinkFailed"));
     }
 }
