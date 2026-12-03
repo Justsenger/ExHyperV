@@ -10,7 +10,12 @@
 #define CLIP_LIMIT (32u * 1024u * 1024u)
 #define CLIP_ITEM_LIMIT (16u * 1024u * 1024u)
 #define CLIP_REQUEST_TIMEOUT 30000u
+#define CLIP_LIST_ACK_TIMEOUT 3000u
 #define INPUT_COUNT 256
+#define FILE_CLIP_CHUNK (1024u * 1024u)
+#define FILE_CLIP_COUNT 4096u
+#define FILE_CLIP_SLOTS 32
+typedef struct { BOOL used; UINT32 id, revision, limit, flags; UINT64 at; } ClipStream;
 typedef struct { UINT32 id, size; char name[12]; BYTE* data; } ClipItem;
 typedef struct { UINT32 kind, size; BYTE* data; UINT32 revision; } ConsoleInput;
 typedef exhv_rect ConsoleRect;
@@ -25,6 +30,10 @@ typedef struct {
     ConsoleFrames* frames;
     BYTE* pendingClipboard; UINT32 pendingClipboardSize;
     UINT32 pendingClipboardRevision;
+    UINT32 pendingClipboardKind, pendingClipboardEpoch;
+    BOOL fileResetPending, fileAckPending;
+    UINT32 resetRevision, resetEpoch, ackRevision;
+    BOOL ackSuccess;
     BOOL readyPending; UINT32 readyValue;
     BOOL commandFailurePending; UINT32 failedCommand, commandError;
     ConsoleInput input[INPUT_COUNT]; unsigned head, count; UINT32 inputBytes;
@@ -39,8 +48,13 @@ typedef struct {
     ClipItem local[3], remote[3]; UINT32 localCount, remoteCount, remoteIndex;
     BOOL remoteWaiting, remoteObsolete, remotePending, remoteTimedOut;
     volatile LONG clipboardRevision;
+    volatile LONG receiveFileLists;
     UINT32 remoteRevision;
-    UINT64 remoteRequestAt;
+    UINT32 fileCaps, localRevision, fileEpoch, announcedRevision;
+    BOOL waitingListAck, announceAgain, descriptorServed, remoteFileList, fileAcked;
+    BYTE* localFiles; UINT32 localFilesSize, remoteFileCount;
+    ClipStream outgoing[FILE_CLIP_SLOTS], incoming[FILE_CLIP_SLOTS];
+    UINT64 remoteRequestAt, listAckAt;
     pSaveSessionInfo previousSaveSessionInfo;
     void* audioDevs; void* activePlayback; void* activeCapture;
     void* audinReceive; void* audinUserData;
@@ -93,6 +107,9 @@ UINT VCAPITYPE console_fbr_entry(IDRDYNVC_ENTRY_POINTS*);
 int console_fbr_selftest(void);
 BOOL console_clip_valid(const BYTE*,UINT32);
 BOOL console_clip_set(ConsoleContext*,const BYTE*,UINT32,UINT32);
+BOOL console_file_input_valid(UINT32,const BYTE*,UINT32);
+void console_file_input(ConsoleContext*,UINT32,const BYTE*,UINT32,UINT32);
+BOOL console_clip_can_paste(ConsoleContext*,UINT32);
 DWORD console_clip_wait_timeout(ConsoleContext*,UINT64);
 void console_clip_connect(ConsoleContext*,CliprdrClientContext*);
 void console_clip_disconnect(ConsoleContext*);

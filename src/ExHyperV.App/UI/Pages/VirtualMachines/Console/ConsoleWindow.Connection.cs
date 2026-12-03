@@ -88,6 +88,7 @@ public sealed partial class ConsoleWindow
         if (!preserveManual) manualWindowSize = false;
         userResizePending = false;
         autoResizeTimer.Stop();
+        ClearResizeFreeze();
     }
 
     private static ConsoleSessionMode PreferredMode(Guid id)
@@ -443,6 +444,8 @@ public sealed partial class ConsoleWindow
         {
             if (reconnect || extensionStatus || !Granted(ConsoleCapabilities.Video)) return;
             guestEstablished = true;
+            guestLoggedIn = false;
+            SuppressAutoRelativeMouse(2500);
             connectedAt = Environment.TickCount64;
             retriedExtension = false;
             retryBudget = 0;
@@ -455,6 +458,8 @@ public sealed partial class ConsoleWindow
         });
         void Login() => Post(() =>
         {
+            guestLoggedIn = true;
+            SuppressAutoRelativeMouse(2500);
             ScheduleAutoGuestResize();
             if (Surface.FocusState != FocusState.Unfocused) SyncLocks();
         });

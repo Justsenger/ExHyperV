@@ -470,7 +470,10 @@ public sealed partial class ConsoleWindow
                     XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
                     Title = L10n.Format("Dash_PowerConfirmTitle", label, vm.Name),
                     Content = L10n.Get("Dash_PowerConfirm_TurnOffBody"),
-                    PrimaryButtonText = label, CloseButtonText = L10n.Get("Common_Cancel"), DefaultButton = ContentDialogButton.Close
+                    PrimaryButtonText = label,
+                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                    CloseButtonText = L10n.Get("Common_Cancel"),
+                    DefaultButton = ContentDialogButton.None
                 };
                 var decision = await confirmation.ShowAsync();
                 if (!CurrentOperation() || decision != ContentDialogResult.Primary) return;

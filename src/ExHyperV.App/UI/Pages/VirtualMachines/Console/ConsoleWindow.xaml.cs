@@ -1,6 +1,7 @@
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
+using ExHyperV.Services;
 using Microsoft.UI.Input;
 using Microsoft.UI.System;
 using Microsoft.UI.Windowing;
@@ -23,6 +24,9 @@ public sealed partial class ConsoleWindow : Window
     private readonly DispatcherTimer capsuleTimer = new() { Interval = TimeSpan.FromMilliseconds(1200) };
     private readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private Task switchWork = Task.CompletedTask;
+    private ConsoleFileDropHost? fileDropHost;
+    private bool droppingFiles;
+    private Task dropWork = Task.CompletedTask;
     private Task? closeWork;
     private volatile bool closing;
     private bool active, fullscreen, updatingFullscreen, updatingWindowSize, pinned = true, manualWindowSize, verifyFit, viewportReady;
@@ -66,6 +70,9 @@ public sealed partial class ConsoleWindow : Window
         capsuleTimer.Tick += (_, _) => { capsuleTimer.Stop(); Capsule.Visibility = Visibility.Collapsed; };
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
         autoResizeTimer.Tick += (_, _) => OnAutoResizeTick();
+        resizeSettleTimer.Tick += (_, _) => FadeOutResizeFreeze();
+        resizeMaxHoldTimer.Tick += (_, _) => FadeOutResizeFreeze();
+        resizeSafetyTimer.Tick += (_, _) => FadeOutResizeFreeze();
         fpsTimer.Tick += (_, _) => UpdateFpsReadout();
         touchHoldTimer.Tick += OnTouchHoldTick;
         relativeExitTimer.Tick += OnRelativeExitTick;
@@ -158,11 +165,13 @@ public sealed partial class ConsoleWindow : Window
         await StopMonitoringAsync();
         await externalMuteSave;
         AppWindow.Closing -= OnClosing;
+        await dropWork;
         Close();
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        fileDropHost?.Dispose();
         WindowsByVm.Remove(vm.Id);
         Appearance.Changed -= OnAppearance;
         L10n.LanguageChanged -= OnLanguage;
@@ -176,6 +185,7 @@ public sealed partial class ConsoleWindow : Window
         capsuleTimer.Stop();
         noticeTimer.Stop();
         autoResizeTimer.Stop();
+        ClearResizeFreeze();
         fpsTimer.Stop();
         if (WindowsByVm.Count == 0)
             GC.Collect(2, GCCollectionMode.Optimized, false);
@@ -184,6 +194,11 @@ public sealed partial class ConsoleWindow : Window
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         Root.Loaded -= OnLoaded;
+        fileDropHost = new(WinRT.Interop.WindowNative.GetWindowHandle(this), paths =>
+        {
+            if (!closing && dropWork.IsCompleted)
+                dropWork = UiEvent.RunAsync(() => DropFilesAsync(paths), _ => Notify(L10n.Get("Console_ClipboardFailed")));
+        });
         Root.XamlRoot.Changed += OnRootChanged;
         AppWindow.Changed += OnAppWindowChanged;
         UpdateLayoutMetrics();
@@ -198,6 +213,44 @@ public sealed partial class ConsoleWindow : Window
     }
 
     private void OnRootChanged(XamlRoot root, XamlRootChangedEventArgs args) => UpdateLayoutMetrics();
+
+    private async Task DropFilesAsync(string[] paths)
+    {
+        var session = connection;
+        if (session?.BackendId == ConsoleService.RdpBasicBackendId)
+        {
+            Notify(L10n.Get("Console_DropEnhancedOnly"));
+            return;
+        }
+        if (session?.BackendId != ConsoleService.RdpEnhancedBackendId || clipboard is not { } bridge ||
+            relativeMouseActive || !Granted(ConsoleCapabilities.Clipboard) || confirmation != null) return;
+        droppingFiles = true;
+        try
+        {
+            if (!active)
+            {
+                TaskCompletionSource activated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                void Ready(object sender, WindowActivatedEventArgs e)
+                {
+                    if (e.WindowActivationState != WindowActivationState.Deactivated) activated.TrySetResult();
+                }
+                Activated += Ready;
+                try
+                {
+                    Activate();
+                    if (!active) await activated.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                }
+                catch (TimeoutException) { return; }
+                finally { Activated -= Ready; }
+            }
+            if (bridge != clipboard || relativeMouseActive || !FocusGuestSurface()) return;
+            bool pasted = await bridge.DropAsync(paths, () => !closing && active && session == connection && bridge == clipboard &&
+                !relativeMouseActive && Granted(ConsoleCapabilities.Clipboard) && FocusGuestSurface());
+            if (closing || !active || session != connection || bridge != clipboard) return;
+            if (!pasted) Notify(L10n.Get("Console_ClipboardFailed"));
+        }
+        finally { droppingFiles = false; }
+    }
     private void OnTitleLayout(object? sender, object args) => UpdateLayoutMetrics();
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
@@ -212,24 +265,28 @@ public sealed partial class ConsoleWindow : Window
         bool stateChanged = kind != lastPresenterKind || state != lastPresenterState;
         lastPresenterKind = kind;
         lastPresenterState = state;
+        if (args.DidSizeChange && !closing && viewportReady)
+            StretchSwapChainForClientSize(sender.ClientSize.Width, sender.ClientSize.Height);
         if (updatingWindowSize) return;
         if (stateChanged && state == OverlappedPresenterState.Restored && !closing && !fullscreen && viewportReady)
         {
             pendingAutoResizes.Clear();
+            immediateResizePending = true;
             if (!manualWindowSize)
             {
                 FitWindowToAspect();
                 if (IsEnhanced) RestoreEnhancedGuestSizeIfNeeded();
             }
-            else ScheduleAutoGuestResize();
+            else { immediateResizePending = true; ScheduleAutoGuestResize(immediate: true); }
             return;
         }
         if (!args.DidSizeChange || closing || fullscreen || !viewportReady || state != OverlappedPresenterState.Restored || stateChanged)
         {
+            if (stateChanged && !closing) immediateResizePending = true;
             if (args.DidSizeChange && viewportReady)
             {
                 pendingAutoResizes.Clear();
-                if (!closing && !fullscreen) ScheduleAutoGuestResize();
+                if (!closing && !fullscreen) ScheduleAutoGuestResize(immediate: stateChanged);
             }
             return;
         }
@@ -425,7 +482,7 @@ public sealed partial class ConsoleWindow : Window
         if (!active) ReleaseInput();
         else
         {
-            clipboard?.Activated();
+            if (!droppingFiles) clipboard?.Activated();
             if (Surface.FocusState != FocusState.Unfocused && Input != null && confirmation == null)
             {
                 keyboardCaptured = true;
@@ -487,7 +544,7 @@ public sealed partial class ConsoleWindow : Window
                 }
             });
         }
-        else ScheduleAutoGuestResize();
+        else { immediateResizePending = true; ScheduleAutoGuestResize(immediate: true); }
         if (value) Pin.Focus(FocusState.Programmatic);
         else Fullscreen.Focus(FocusState.Programmatic);
         capsuleTimer.Stop();

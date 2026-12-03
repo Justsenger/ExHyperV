@@ -33,6 +33,20 @@ internal sealed class ConsoleRenderWorker : IDisposable
         }
     }
 
+    internal bool InvokeSync(Action work, int timeoutMs = 25)
+    {
+        if (disposed) return false;
+        if (Thread.CurrentThread == thread) { work(); return true; }
+        using var done = new ManualResetEventSlim(false);
+        if (!Enqueue(() =>
+        {
+            try { if (!disposed) work(); }
+            finally { done.Set(); }
+        }))
+            return false;
+        return done.Wait(timeoutMs);
+    }
+
     internal Task<T?> InvokeAsync<T>(Func<T?> work)
     {
         if (disposed) return Task.FromResult(default(T));

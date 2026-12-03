@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Security.Cryptography;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.Services;
 using Microsoft.UI.Dispatching;
@@ -26,6 +28,11 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     private long revision;
     private uint observedSequence;
     private byte[]? fingerprint;
+    private readonly IConsoleFileClipboard? fileChannel;
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? capture;
+    private nint oleObject;
+    private bool oleInitialized;
 
     internal ConsoleClipboardBridge(IConsoleClipboard channel, DispatcherQueue dispatcher, nint hwnd, Guid vmId,
         Func<bool> focused, Action<string> notify)
@@ -36,16 +43,26 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         this.hwnd = hwnd;
         this.focused = focused;
         this.notify = notify;
+        fileChannel = channel as IConsoleFileClipboard;
+        if (fileChannel != null) fileChannel.FilesReceived += OnGuestFiles;
         Clipboard.ContentChanged += OnHostChanged;
         channel.ClipboardAvailabilityChanged += OnAvailability;
         channel.ClipboardReceived += OnGuestChanged;
     }
 
     internal void Activated() => Schedule(null);
-    private void OnHostChanged(object? sender, object args) => Schedule(null);
+    private void OnHostChanged(object? sender, object args) => dispatcher.TryEnqueue(() =>
+    {
+        if (disposed || AlreadyObserved() || OwnsFileClipboard) return;
+        capture?.Cancel();
+        fileChannel?.RevokeFiles();
+        ReleaseFileObject();
+        Schedule(null);
+    });
     private void OnAvailability(bool available) => dispatcher.TryEnqueue(() =>
     {
         if (disposed) return;
+        AppDiagnostics.Write("Clipboard", "Availability", $"available={available} focused={focused()}");
         revision++;
         observedSequence = 0;
         fingerprint = null;
@@ -55,7 +72,8 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
 
     private void Schedule(ConsoleClipboardData? guest) => dispatcher.TryEnqueue(() =>
     {
-        if (!disposed && focused() && CanTransfer(guest != null))
+        if (!disposed && focused() && CanTransfer(guest != null) &&
+            (guest != null || !OwnsFileClipboard && !AlreadyObserved()))
             _ = SynchronizeAsync(guest, ++revision);
     });
 
@@ -70,31 +88,168 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                 if (guest == null && sequence != 0 && sequence == observedSequence) return;
                 if (OpenClipboard(hwnd) != 0)
                 {
+                    string[]? paths = null;
                     try
                     {
                         if (guest != null)
+                        {
                             Write(guest);
+                            observedSequence = GetClipboardSequenceNumber();
+                            AppDiagnostics.Write("Clipboard", "GuestToHost", $"formats={guest.Formats.Count} seq={observedSequence}");
+                        }
+                        else if (fileChannel != null && IsClipboardFormatAvailable(15) != 0)
+                        {
+                            if (!OwnsFileClipboard) ReleaseFileObject();
+                            paths = ConsoleFileDropHost.ReadPaths(GetClipboardData(15));
+                        }
                         else
                         {
+                            if (!OwnsFileClipboard) ReleaseFileObject();
                             var data = Read();
-                            if (data == null) return;
+                            if (data == null)
+                            {
+                                fileChannel?.RevokeFiles();
+                                fingerprint = null;
+                                observedSequence = GetClipboardSequenceNumber();
+                                AppDiagnostics.Write("Clipboard", "HostUnsupported", $"seq={observedSequence}");
+                                return;
+                            }
                             byte[] hash = Hash(data);
                             if (fingerprint == null || !hash.AsSpan().SequenceEqual(fingerprint))
                             {
-                                if (!channel.SetClipboard(data)) return;
+                                if (!channel.SetClipboard(data))
+                                {
+                                    AppDiagnostics.Write("Clipboard", "HostToGuestRejected", $"formats={data.Formats.Count}");
+                                    return;
+                                }
                                 fingerprint = hash;
+                                AppDiagnostics.Write("Clipboard", "HostToGuest", $"formats={data.Formats.Count} seq={sequence}");
                             }
+                            observedSequence = GetClipboardSequenceNumber();
                         }
-                        observedSequence = GetClipboardSequenceNumber();
                     }
                     finally { CloseClipboard(); }
+                    if (paths != null)
+                    {
+                        bool ok = await SendFilesAsync(paths, version);
+                        if (ok && !disposed && version == revision)
+                            observedSequence = sequence;
+                        AppDiagnostics.Write("Clipboard", "HostFiles", $"count={paths.Length} ok={ok} seq={sequence}");
+                    }
                     return;
                 }
                 await Task.Delay(25 * (attempt + 1));
             }
+            AppDiagnostics.Write("Clipboard", "OpenFailed", $"guest={guest != null}");
             if (!disposed && focused()) notify(L10n.Get("Console_ClipboardBusy"));
         }
-        catch (Exception) when (!disposed) { notify(L10n.Get("Console_ClipboardFailed")); }
+        catch (Exception ex)
+        {
+            AppDiagnostics.Write("Clipboard", "SyncError", $"guest={guest != null} error={ex.GetType().Name}:{ex.Message}");
+            if (!disposed && version == revision) notify(L10n.Get("Console_ClipboardFailed"));
+        }
+    }
+
+    internal Task<bool> DropAsync(string[] paths, Func<bool> focusForPaste)
+    {
+        observedSequence = GetClipboardSequenceNumber();
+        return SendFilesAsync(paths, ++revision, focusForPaste);
+    }
+
+    private async Task<bool> SendFilesAsync(string[] paths, long version, Func<bool>? focusForPaste = null)
+    {
+        if (fileChannel == null || disposed || !focused() || !CanTransfer(false)) return false;
+        capture?.Cancel();
+        using var current = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        capture = current;
+        try
+        {
+            var selection = await CaptureFilesAsync(paths, current.Token);
+            if (disposed || version != revision || !focused() || !CanTransfer(false) || current.IsCancellationRequested)
+            {
+                selection.Dispose();
+                return false;
+            }
+            fingerprint = null;
+            bool ok = await fileChannel.AnnounceAsync(selection, current.Token);
+            return ok && !disposed && version == revision && fileChannel.IsCurrent(selection) &&
+                (focusForPaste == null || focusForPaste() && fileChannel.PasteIfCurrent(selection));
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { return false; }
+        finally { if (capture == current) capture = null; }
+    }
+
+    private static async Task<ConsoleLocalFiles> CaptureFilesAsync(string[] paths, CancellationToken token)
+    {
+        // A network filesystem call may outlive the window. Cancellation releases the UI
+        // immediately. The worker closes any handles that arrive after cancellation.
+        TaskCompletionSource<ConsoleLocalFiles> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = token.Register(() => result.TrySetCanceled(token));
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var selection = ConsoleFileDropHost.Capture(paths, token);
+                if (!result.TrySetResult(selection)) selection.Dispose();
+            }
+            catch (Exception error) { result.TrySetException(error); }
+        });
+        return await result.Task.ConfigureAwait(false);
+    }
+
+    private bool OwnsFileClipboard => oleObject != 0 && OleIsCurrentClipboard(oleObject) == 0;
+    private bool AlreadyObserved() => observedSequence != 0 && observedSequence == GetClipboardSequenceNumber();
+
+    private void OnGuestFiles(ConsoleRemoteFiles files) => dispatcher.TryEnqueue(() =>
+    {
+        if (disposed || !focused() || !CanTransfer(true) || !files.IsCurrent) return;
+        capture?.Cancel();
+        _ = PublishGuestFilesAsync(files, ++revision);
+    });
+
+    private async Task PublishGuestFilesAsync(ConsoleRemoteFiles files, long version)
+    {
+        try
+        {
+            for (int attempt = 1; attempt <= 5; attempt++)
+            {
+                if (disposed || !focused() || !CanTransfer(true) || revision != version || !files.IsCurrent) return;
+                try { PublishFileObject(files); return; }
+                catch (COMException e) when (e.HResult == unchecked((int)0x800401d0) && attempt < 5)
+                {
+                    await Task.Delay(25 * attempt, lifetime.Token);
+                }
+            }
+        }
+        catch (Exception) { if (!disposed && revision == version) notify(L10n.Get("Console_ClipboardFailed")); }
+    }
+
+    private unsafe void PublishFileObject(ConsoleRemoteFiles files)
+    {
+        if (!dispatcher.HasThreadAccess) throw new InvalidOperationException();
+        if (!oleInitialized)
+        {
+            Marshal.ThrowExceptionForHR(OleInitialize(0));
+            oleInitialized = true;
+        }
+        nint next = (nint)ComInterfaceMarshaller<IShellDataObject>.ConvertToUnmanaged(new ConsoleFileDataObject(files));
+        try
+        {
+            Marshal.ThrowExceptionForHR(OleSetClipboard(next));
+            ReleaseFileObject();
+            oleObject = next;
+            next = 0;
+            observedSequence = GetClipboardSequenceNumber();
+            fingerprint = null;
+        }
+        finally { if (next != 0) ComInterfaceMarshaller<IShellDataObject>.Free((void*)next); }
+    }
+
+    private unsafe void ReleaseFileObject()
+    {
+        if (oleObject != 0) ComInterfaceMarshaller<IShellDataObject>.Free((void*)oleObject);
+        oleObject = 0;
     }
 
     private static byte[] Hash(ConsoleClipboardData data)
@@ -203,6 +358,12 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     public void Dispose()
     {
         disposed = true;
+        lifetime.Cancel();
+        lifetime.Dispose();
+        if (fileChannel != null) { fileChannel.FilesReceived -= OnGuestFiles; fileChannel.RevokeFiles(); }
+        if (OwnsFileClipboard) OleSetClipboard(0);
+        ReleaseFileObject();
+        if (oleInitialized) OleUninitialize();
         Clipboard.ContentChanged -= OnHostChanged;
         channel.ClipboardAvailabilityChanged -= OnAvailability;
         channel.ClipboardReceived -= OnGuestChanged;
@@ -236,4 +397,12 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
     [LibraryImport("kernel32.dll")] private static partial int GlobalUnlock(nint memory);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("kernel32.dll")] private static partial nint GlobalFree(nint memory);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("ole32.dll")] private static partial int OleInitialize(nint reserved);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("ole32.dll")] private static partial void OleUninitialize();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("ole32.dll")] private static partial int OleSetClipboard(nint dataObject);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("ole32.dll")] private static partial int OleIsCurrentClipboard(nint dataObject);
 }

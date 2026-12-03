@@ -1,0 +1,195 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace ExHyperV.Services;
+
+internal sealed partial class FreeRdpConsoleConnection
+{
+    private ConsoleLocalFiles? localFiles;
+    private ConsoleRemoteFiles? remoteFiles;
+    private TaskCompletionSource<bool>? announcement;
+    private readonly Dictionary<uint, TaskCompletionSource<byte[]>> reads = [];
+    private uint nextStreamId, remoteFileEpoch;
+    private static readonly TimeSpan FileTimeout = TimeSpan.FromSeconds(30);
+    private Action<ConsoleRemoteFiles>? filesReceived;
+    public event Action<ConsoleRemoteFiles>? FilesReceived
+    {
+        add
+        {
+            lock (gate)
+            {
+                if (!stopping && filesReceived == null) native?.Send(15, [1, 0, 0, 0]);
+                filesReceived += value;
+            }
+        }
+        remove
+        {
+            lock (gate)
+            {
+                filesReceived -= value;
+                if (!stopping && filesReceived == null) native?.Send(15, [0, 0, 0, 0]);
+            }
+        }
+    }
+
+    private bool FileChannelReady => !stopping && native != null && clipboardAvailable && state == ConsoleConnectionState.Connected;
+    internal bool IsCurrent(ConsoleRemoteFiles files) { lock (gate) return FileChannelReady && files == remoteFiles; }
+    bool IConsoleFileClipboard.IsCurrent(ConsoleLocalFiles files) { lock (gate) return FileChannelReady && files == localFiles; }
+
+    public bool PasteIfCurrent(ConsoleLocalFiles selection)
+    {
+        lock (gate)
+        {
+            if (!FileChannelReady || localFiles != selection || announcement?.Task is not { IsCompletedSuccessfully: true, Result: true })
+                return false;
+            Span<byte> revision = stackalloc byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(revision, clipboardRevision);
+            return native!.Send(14, revision);
+        }
+    }
+
+    private void ClearFileState()
+    {
+        localFiles?.Dispose();
+        localFiles = null;
+        remoteFiles = null;
+        announcement?.TrySetResult(false);
+        announcement = null;
+        foreach (var pending in reads.Values) pending.TrySetCanceled();
+        reads.Clear();
+    }
+
+    public void RevokeFiles()
+    {
+        lock (gate)
+        {
+            if (localFiles != null && FileChannelReady && native!.Send(4, new byte[4])) unchecked { clipboardRevision++; }
+            ClearFileState();
+        }
+    }
+
+    public async Task<bool> AnnounceAsync(ConsoleLocalFiles files, CancellationToken token)
+    {
+        Task<bool> accepted;
+        lock (gate)
+        {
+            if (token.IsCancellationRequested || !FileChannelReady || !native!.Send(11, files.Descriptor))
+            {
+                files.Dispose();
+                return false;
+            }
+            ClearFileState();
+            unchecked { clipboardRevision++; }
+            localFiles = files;
+            announcement = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            accepted = announcement.Task;
+        }
+        try
+        {
+            if (await accepted.WaitAsync(FileTimeout, token).ConfigureAwait(false))
+            {
+                lock (gate)
+                    if (localFiles == files && FileChannelReady && !token.IsCancellationRequested) return true;
+            }
+        }
+        catch (TimeoutException) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        lock (gate) { if (localFiles == files) RevokeFiles(); }
+        return false;
+    }
+
+    private void OnFileEvent(uint kind, byte[] data, uint a, uint b)
+    {
+        lock (gate)
+        {
+            if (!FileChannelReady) return;
+            switch (kind)
+            {
+                case 12 when data.Length == 28:
+                    // At most 32 native requests can be outstanding. Disk IO runs outside both transport locks.
+                    var source = a == clipboardRevision ? localFiles : null;
+                    ThreadPool.QueueUserWorkItem(_ => ReplyToFileRequest(source, a, data));
+                    break;
+                case 13 when a == clipboardRevision && b == remoteFileEpoch:
+                    ConsoleFileDescriptor[] entries;
+                    try { entries = ConsoleFileDescriptor.Decode(data); }
+                    catch (Exception e) when (e is InvalidDataException or DecoderFallbackException) { return; }
+                    var files = new ConsoleRemoteFiles(entries, b, this);
+                    remoteFiles = files;
+                    Raise(filesReceived, files);
+                    break;
+                case 14 when reads.TryGetValue(a, out var pending):
+                    if (b == 1) pending.TrySetResult(data);
+                    else pending.TrySetException(new IOException("The remote clipboard read failed."));
+                    break;
+                case 15 when a == clipboardRevision:
+                    announcement?.TrySetResult(b == 1);
+                    break;
+                case 16 when a == clipboardRevision:
+                    ClearFileState();
+                    remoteFileEpoch = b;
+                    break;
+            }
+        }
+    }
+
+    private void ReplyToFileRequest(ConsoleLocalFiles? source, uint revision, byte[] request)
+    {
+        byte[]? content = null;
+        try
+        {
+            content = source?.Read(BinaryPrimitives.ReadUInt32LittleEndian(request.AsSpan(4)),
+                BinaryPrimitives.ReadUInt32LittleEndian(request.AsSpan(8)), BinaryPrimitives.ReadInt64LittleEndian(request.AsSpan(12)),
+                BinaryPrimitives.ReadUInt32LittleEndian(request.AsSpan(20)));
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or ObjectDisposedException or UnauthorizedAccessException) { }
+        lock (gate)
+        {
+            if (!FileChannelReady) return;
+            if (revision != clipboardRevision || source != localFiles) content = null;
+            byte[] packet = new byte[12 + (content?.Length ?? 0)];
+            BinaryPrimitives.WriteUInt32LittleEndian(packet, revision);
+            request.AsSpan(0, 4).CopyTo(packet.AsSpan(4));
+            if (content != null)
+            {
+                packet[8] = 1;
+                content.CopyTo(packet, 12);
+            }
+            native!.Send(12, packet);
+        }
+    }
+
+    internal async Task<byte[]> RequestFileAsync(ConsoleRemoteFiles files, int index, uint flags, long offset, int length, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if ((uint)index >= files.Entries.Count || files.Entries[index].Directory || offset < 0 ||
+            length is < 0 or > ConsoleFileDescriptor.MaxChunk || flags is not (1 or 2) || flags == 1 && (offset != 0 || length != 8) ||
+            flags == 2 && files.Entries[index].Size is long size && (offset > size || length > size - offset))
+            throw new InvalidDataException("Invalid remote file request.");
+        uint streamId;
+        TaskCompletionSource<byte[]> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (gate)
+        {
+            if (!IsCurrent(files) || reads.Count >= 32 || nextStreamId == uint.MaxValue)
+                throw new IOException("The file clipboard is unavailable.");
+            streamId = ++nextStreamId; // Never reuse an ID in a connection, including after timeout.
+            Span<byte> packet = stackalloc byte[28];
+            BinaryPrimitives.WriteUInt32LittleEndian(packet, files.Epoch);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet[4..], streamId);
+            BinaryPrimitives.WriteInt32LittleEndian(packet[8..], index);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet[12..], flags);
+            BinaryPrimitives.WriteInt64LittleEndian(packet[16..], offset);
+            BinaryPrimitives.WriteInt32LittleEndian(packet[24..], length);
+            reads.Add(streamId, pending);
+            if (!native!.Send(13, packet)) { reads.Remove(streamId); throw new IOException("The clipboard request was refused."); }
+        }
+        try
+        {
+            var bytes = await pending.Task.WaitAsync(FileTimeout, token).ConfigureAwait(false);
+            if (!IsCurrent(files) || bytes.Length > length || flags == 1 && bytes.Length != 8)
+                throw new IOException("Invalid or obsolete clipboard response.");
+            return bytes;
+        }
+        finally { lock (gate) reads.Remove(streamId); }
+    }
+}

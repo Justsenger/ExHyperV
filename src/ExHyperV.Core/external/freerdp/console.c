@@ -33,9 +33,9 @@ static BOOL dimensions(UINT32 w,UINT32 h) {
 void console_fail(ConsoleContext* c,UINT32 error){InterlockedCompareExchange(&c->internalError,(LONG)(error?error:ERROR_INVALID_DATA),0);SetEvent(c->stop);freerdp_abort_connect_context(&c->common.context);}
 static UINT32 final_error(ConsoleContext* c,UINT32 error){UINT32 failure=(UINT32)InterlockedCompareExchange(&c->internalError,0,0);return failure?failure:InterlockedCompareExchange(&c->callerStop,0,0)?0:error;}
 void console_emit(ConsoleContext* c,UINT32 kind,const BYTE* data,UINT32 length,UINT32 a,UINT32 b) {
-    if(kind==4){
+    if(kind==4||kind==13){
         BYTE* copy=malloc(length);if(!copy)return;memcpy(copy,data,length);
-        EnterCriticalSection(&c->outputGate);free(c->pendingClipboard);c->pendingClipboard=copy;c->pendingClipboardSize=length;c->pendingClipboardRevision=a;LeaveCriticalSection(&c->outputGate);SetEvent(c->outputReady);return;
+        EnterCriticalSection(&c->outputGate);free(c->pendingClipboard);c->pendingClipboard=copy;c->pendingClipboardKind=kind;c->pendingClipboardEpoch=b;c->pendingClipboardSize=length;c->pendingClipboardRevision=a;LeaveCriticalSection(&c->outputGate);SetEvent(c->outputReady);return;
     }
     if(kind==5){EnterCriticalSection(&c->outputGate);c->readyPending=TRUE;c->readyValue=a;LeaveCriticalSection(&c->outputGate);SetEvent(c->outputReady);return;}
     if(kind==6){EnterCriticalSection(&c->outputGate);c->commandFailurePending=TRUE;c->failedCommand=a;c->commandError=b;LeaveCriticalSection(&c->outputGate);SetEvent(c->outputReady);return;}
@@ -45,11 +45,17 @@ void console_deliver_aux(ConsoleContext* c){
     if(!InterlockedCompareExchange(&c->connectedNotified,0,0))return;
     EnterCriticalSection(&c->outputGate);BYTE* clip=c->pendingClipboard;UINT32 size=c->pendingClipboardSize,revision=c->pendingClipboardRevision;BOOL ready=c->readyPending;UINT32 value=c->readyValue;
     BOOL failed=c->commandFailurePending;UINT32 command=c->failedCommand,error=c->commandError;
+    UINT32 kind=c->pendingClipboardKind,epoch=c->pendingClipboardEpoch;
+    BOOL reset=c->fileResetPending,ack=c->fileAckPending,success=c->ackSuccess;
+    UINT32 resetRev=c->resetRevision,resetEpoch=c->resetEpoch,ackRev=c->ackRevision;
+    c->fileResetPending=FALSE;c->fileAckPending=FALSE;
     c->pendingClipboard=NULL;c->pendingClipboardSize=0;c->readyPending=FALSE;c->commandFailurePending=FALSE;LeaveCriticalSection(&c->outputGate);
     UINT32 cw=0,ch=0,chx=0,chy=0,cbytes=0;BYTE* cpixels=NULL;BOOL emitCursor=console_cursor_pop_pending(c,&cw,&ch,&chx,&chy,&cpixels,&cbytes);
     if(c->callback&&WaitForSingleObject(c->stop,0)!=WAIT_OBJECT_0){
         if(ready)c->callback(5,NULL,0,value,0,c->user);
-        if(clip)c->callback(4,clip,size,revision,0,c->user);
+        if(reset)c->callback(16,NULL,0,resetRev,resetEpoch,c->user);
+        if(ack)c->callback(15,NULL,0,ackRev,success,c->user);
+        if(clip)c->callback(kind,clip,size,revision,epoch,c->user);
         if(emitCursor){
             UINT32 dim=(cw&0xFFFFu)|((ch&0xFFFFu)<<16),hot=(chx&0xFFFFu)|((chy&0xFFFFu)<<16);
             c->callback(11,cpixels,cbytes,dim,hot,c->user);
@@ -79,6 +85,9 @@ static BOOL input_valid(UINT32 kind,const BYTE* b,UINT32 n) {
     case 2:{if(n!=8)return FALSE;UINT16 buttons=get16(b+4);INT16 wheel=(INT16)get16(b+6);return !(buttons&~15)&&((buttons&7)==0||(buttons&7)==1||(buttons&7)==2||(buttons&7)==4)&&buttons!=8&&(!wheel||buttons==0)&&wheel>=-255&&wheel<=255;}
     case 3:return n==12&&dimensions(get32(b),get32(b+4))&&get32(b+8)>=100&&get32(b+8)<=500;
     case 4:return console_clip_valid(b,n);
+    case 11:case 12:case 13:return console_file_input_valid(kind,b,n);
+    case 14:return n==4;
+    case 15:return n==4&&get32(b)<=1;
     case 5:return n==4&&!(get32(b)&~15u);
     case 7:return console_audio_input_valid(b,n);
     case 8:return n==4&&get32(b)<=1u;
@@ -87,8 +96,20 @@ static BOOL input_valid(UINT32 kind,const BYTE* b,UINT32 n) {
     default:return FALSE;
     }
 }
+static BOOL pure_mouse_move(UINT32 kind,const BYTE* data,UINT32 size) {
+    return (kind==2||kind==10)&&size==8&&!(get16(data+4)&7)&&(INT16)get16(data+6)==0;
+}
+static void add_mouse_delta(BYTE* queued,const BYTE* next) {
+    INT32 sum=(INT16)get16(queued)+(INT16)get16(next);
+    put16(queued,(UINT16)MAX(INT16_MIN,MIN(INT16_MAX,sum)));
+}
 int EXHV_CALL exhv_send(void* handle,UINT32 kind,const BYTE* b,UINT32 n) {
     ConsoleContext* c=handle;if(!c||!input_valid(kind,b,n)||WaitForSingleObject(c->stop,0)==WAIT_OBJECT_0)return 0;
+    if(kind==15){
+        if(!c->enhanced)return 0;
+        InterlockedExchange(&c->receiveFileLists,(LONG)get32(b));
+        return 1;
+    }
     if(kind==8){
         LONG enabled=get32(b)!=0?1:0;
         InterlockedExchange(&c->nativeCursor,enabled);
@@ -97,16 +118,46 @@ int EXHV_CALL exhv_send(void* handle,UINT32 kind,const BYTE* b,UINT32 n) {
     }
     if(!InterlockedCompareExchange(&c->connected,0,0))return 0;
     if(kind==7)return console_audio_send(c,b,n)?1:0;
-    if((kind<=2||kind==6||kind==9||kind==10)&&!InterlockedCompareExchange(&c->displayReady,0,0))return 0;
+    // A response completes a previously reserved request slot. Send it directly through
+    // the synchronized cliprdr channel so a full input queue cannot strand that slot.
+    if(kind==12 && c->enhanced){console_file_input(c,kind,b,n,0);return 1;}
+    if((kind<=2||kind==6||kind==9||kind==10||kind==14)&&!InterlockedCompareExchange(&c->displayReady,0,0))return 0;
     if(kind==9&&(!c->enhanced||!freerdp_settings_get_bool(c->common.context.settings,FreeRDP_UnicodeInput)))return 0;
     if(kind==10&&(!c->enhanced||!freerdp_settings_get_bool(c->common.context.settings,FreeRDP_HasRelativeMouseEvent)))return 0;
     if(kind==2){EnterCriticalSection(&c->outputGate);BOOL inside=get16(b)<c->frameWidth&&get16(b+2)<c->frameHeight;LeaveCriticalSection(&c->outputGate);if(!inside)return 0;}
     if(kind==3&&(!c->enhanced||!InterlockedCompareExchange(&c->resizeReady,0,0)))return 0;
-    if(kind==4){EnterCriticalSection(&c->clipGate);BOOL ready=c->enhanced&&c->clipReady;LeaveCriticalSection(&c->clipGate);if(!ready)return 0;}
-    BYTE* copy=n?malloc(n):NULL;if(n&&!copy)return 0;if(n)memcpy(copy,b,n);
+    if(kind==4||kind>=11){
+        EnterCriticalSection(&c->clipGate);
+        BOOL ready=c->enhanced&&c->clipReady&&(kind==4||(c->fileCaps&CB_STREAM_FILECLIP_ENABLED));
+        if(kind==14)ready=ready&&console_clip_can_paste(c,get32(b));
+        LeaveCriticalSection(&c->clipGate);if(!ready)return 0;
+    }
+    BOOL move=pure_mouse_move(kind,b,n);
+    BYTE* copy=NULL;
+    if(!move&&n){ // Keep large clipboard copies outside the input lock.
+        copy=malloc(n);if(!copy)return 0;
+        memcpy(copy,b,n);
+    }
     EnterCriticalSection(&c->inputGate);
-    if(c->count==INPUT_COUNT||n>CLIP_LIMIT-c->inputBytes||WaitForSingleObject(c->stop,0)==WAIT_OBJECT_0){LeaveCriticalSection(&c->inputGate);free(copy);return 0;}
-    UINT32 revision=kind==4?(UINT32)InterlockedIncrement(&c->clipboardRevision):0;
+    if(WaitForSingleObject(c->stop,0)==WAIT_OBJECT_0){LeaveCriticalSection(&c->inputGate);free(copy);return 0;}
+    if(move&&c->count){
+        ConsoleInput* tail=&c->input[(c->head+c->count-1)%INPUT_COUNT];
+        if(tail->kind==kind&&pure_mouse_move(tail->kind,tail->data,tail->size)){
+            if(kind==2)memcpy(tail->data,b,8);
+            else{
+                add_mouse_delta(tail->data,b);
+                add_mouse_delta(tail->data+2,b+2);
+            }
+            LeaveCriticalSection(&c->inputGate);SetEvent(c->inputReady);return 1;
+        }
+    }
+    if(c->count==INPUT_COUNT||n>CLIP_LIMIT-c->inputBytes){LeaveCriticalSection(&c->inputGate);free(copy);return 0;}
+    if(move){
+        copy=malloc(8);
+        if(!copy){LeaveCriticalSection(&c->inputGate);return 0;}
+        memcpy(copy,b,8);
+    }
+    UINT32 revision=(kind==4||kind==11)?(UINT32)InterlockedIncrement(&c->clipboardRevision):0;
     unsigned i=(c->head+c->count)%INPUT_COUNT;c->input[i]=(ConsoleInput){kind,n,copy,revision};c->inputBytes+=n;c->count++;
     LeaveCriticalSection(&c->inputGate);SetEvent(c->inputReady);return 1;
 }
@@ -114,26 +165,6 @@ static BOOL process_input(ConsoleContext* c) {
     if(!console_audio_process_input(c))return FALSE;
     for(;;){if(WaitForSingleObject(c->stop,0)==WAIT_OBJECT_0)return TRUE;ConsoleInput entry={0};EnterCriticalSection(&c->inputGate);if(!c->count){LeaveCriticalSection(&c->inputGate);return TRUE;}
         entry=c->input[c->head];memset(&c->input[c->head],0,sizeof(entry));c->head=(c->head+1)%INPUT_COUNT;c->count--;c->inputBytes-=entry.size;
-        // Coalesce back-to-back pure pointer moves so stale positions never queue behind a busy loop.
-        while(entry.kind==2&&!(get16(entry.data+4)&7)&&(INT16)get16(entry.data+6)==0&&c->count>0){
-            ConsoleInput* next=&c->input[c->head];
-            if(next->kind!=2||(get16(next->data+4)&7)||(INT16)get16(next->data+6)!=0)break;
-            free(entry.data);
-            entry=*next;memset(next,0,sizeof(*next));c->head=(c->head+1)%INPUT_COUNT;c->count--;c->inputBytes-=entry.size;
-        }
-        // Coalesce back-to-back pure relative mouse moves by summing deltas without loss.
-        while(entry.kind==10&&!(get16(entry.data+4)&7)&&(INT16)get16(entry.data+6)==0&&c->count>0){
-            ConsoleInput* next=&c->input[c->head];
-            if(next->kind!=10||(get16(next->data+4)&7)||(INT16)get16(next->data+6)!=0)break;
-            INT32 sumX=(INT32)(INT16)get16(entry.data)+(INT32)(INT16)get16(next->data);
-            INT32 sumY=(INT32)(INT16)get16(entry.data+2)+(INT32)(INT16)get16(next->data+2);
-            if(sumX<-32768)sumX=-32768;else if(sumX>32767)sumX=32767;
-            if(sumY<-32768)sumY=-32768;else if(sumY>32767)sumY=32767;
-            put16(entry.data,(UINT16)(INT16)sumX);
-            put16(entry.data+2,(UINT16)(INT16)sumY);
-            UINT32 nextSize=next->size;
-            free(next->data);memset(next,0,sizeof(*next));c->head=(c->head+1)%INPUT_COUNT;c->count--;c->inputBytes-=nextSize;
-        }
         LeaveCriticalSection(&c->inputGate);
         BYTE* b=entry.data;BOOL ok=TRUE;rdpContext* ctx=&c->common.context;
         if(entry.kind==1){UINT16 flags=(b[2]?KBD_FLAGS_EXTENDED:0)|(b[3]?KBD_FLAGS_DOWN:KBD_FLAGS_RELEASE);ok=freerdp_input_send_keyboard_event(ctx->input,flags,get16(b));}
@@ -158,6 +189,18 @@ static BOOL process_input(ConsoleContext* c) {
             LeaveCriticalSection(&c->displayGate);
             if(resizeResult!=CHANNEL_RC_OK)console_emit(c,6,NULL,0,3,resizeResult);
         }else if(entry.kind==4){(void)console_clip_set(c,b,entry.size,entry.revision);}
+        else if(entry.kind==14){
+            EnterCriticalSection(&c->clipGate);
+            if(console_clip_can_paste(c,get32(b))){
+                BOOL ctrl=freerdp_input_send_keyboard_event(ctx->input,KBD_FLAGS_DOWN,0x1d);
+                BOOL v=ctrl && freerdp_input_send_keyboard_event(ctx->input,KBD_FLAGS_DOWN,0x2f);
+                if(v)ok=freerdp_input_send_keyboard_event(ctx->input,KBD_FLAGS_RELEASE,0x2f);
+                if(ctrl)ok=freerdp_input_send_keyboard_event(ctx->input,KBD_FLAGS_RELEASE,0x1d)&&ok;
+                ok=ok&&v;
+            }
+            LeaveCriticalSection(&c->clipGate);
+        }
+        else if(entry.kind>=11){console_file_input(c,entry.kind,b,entry.size,entry.revision);}
         else if(entry.kind==5){ok=freerdp_input_send_focus_in_event(ctx->input,(UINT16)get32(b));}
         else if(entry.kind==6){ok=freerdp_input_send_keyboard_pause_event(ctx->input);}
         else if(entry.kind==9){
@@ -335,7 +378,7 @@ void* EXHV_CALL exhv_create(const char* id,UINT32 enhanced,UINT32 w,UINT32 h,UIN
     BOOL useD3D11Gfx=isEnhanced&&!InterlockedCompareExchange(&gfxForceDisable,0,0)&&console_gfx_init(c);
     SET_INT(DesktopWidth,w);SET_INT(DesktopHeight,h);SET_INT(DesktopScaleFactor,scale);SET_INT(DeviceScaleFactor,100);SET_INT(TcpConnectTimeout,timeout);SET_INT(ColorDepth,32);
     SET_BOOL(SoftwareGdi,!useD3D11Gfx);SET_BOOL(SupportGraphicsPipeline,TRUE);
-    SET_BOOL(GfxThinClient,FALSE);SET_BOOL(GfxSmallCache,FALSE);
+    SET_BOOL(GfxThinClient,useH264);SET_BOOL(GfxSmallCache,FALSE);
     SET_BOOL(GfxProgressive,TRUE);SET_BOOL(GfxProgressiveV2,TRUE);
     SET_BOOL(GfxH264,useH264);SET_BOOL(GfxAVC444,useH264);SET_BOOL(GfxAVC444v2,useH264);
     SET_BOOL(GfxSendQoeAck,TRUE);SET_BOOL(GfxSuspendFrameAck,FALSE);SET_INT(FrameAcknowledge,2);
@@ -504,7 +547,7 @@ UINT32 EXHV_CALL exhv_selftest(void){
     if(!freerdp_settings_get_bool(actual->common.context.settings,FreeRDP_AllowFontSmoothing)){exhv_destroy(actual);return 48;}
     if(freerdp_settings_get_bool(settings,FreeRDP_ExtSecurity)){exhv_destroy(actual);return 63;}
     BOOL expectedH264=h264_available();
-    if(freerdp_settings_get_bool(settings,FreeRDP_GfxSmallCache)||freerdp_settings_get_bool(settings,FreeRDP_GfxThinClient)||
+    if(freerdp_settings_get_bool(settings,FreeRDP_GfxSmallCache)||freerdp_settings_get_bool(settings,FreeRDP_GfxThinClient)!=expectedH264||
         !freerdp_settings_get_bool(settings,FreeRDP_GfxProgressive)||!freerdp_settings_get_bool(settings,FreeRDP_GfxProgressiveV2)||
         !freerdp_settings_get_bool(settings,FreeRDP_GfxSendQoeAck)||freerdp_settings_get_bool(settings,FreeRDP_GfxSuspendFrameAck)||
         freerdp_settings_get_uint32(settings,FreeRDP_FrameAcknowledge)!=2u||
@@ -562,6 +605,7 @@ UINT32 EXHV_CALL exhv_selftest(void){
     if(!fallback)return 81;
     rdpSettings* fbSettings=fallback->common.context.settings;
     if(freerdp_settings_get_bool(fbSettings,FreeRDP_GfxH264)||
+        freerdp_settings_get_bool(fbSettings,FreeRDP_GfxThinClient)||
         freerdp_settings_get_bool(fbSettings,FreeRDP_GfxAVC444)||
         freerdp_settings_get_bool(fbSettings,FreeRDP_GfxAVC444v2)||
         !freerdp_settings_get_bool(fbSettings,FreeRDP_SupportGraphicsPipeline)||

@@ -101,6 +101,16 @@ EXHV_API void EXHV_CALL exhv_destroy(void* connection);
  * input 10 (Enhanced mode with server HasRelativeMouseEvent capability): i16 dx, i16 dy,
  * u16 buttons, i16 wheel. Buttons 0=move,1=left,2=right,4=middle,8=down modifier. Wheel -255..255.
  * Callback kind 1 (connected): a bit 0 indicates relative pointer capability (enhanced && HasRelativeMouseEvent).
+ * Enhanced file clipboard (all scalars u32 unless specified). A successful input 11 increments
+ * the same local revision counter as input 4. File contents are limited to 1 MiB per response.
+ * Input 11: FILEGROUPDESCRIPTORW (1..4096 entries). Kind 15: format-list ACK (a=local revision,b=ok).
+ * Kind 12: guest read (a=local revision), payload streamId,index,flags,u64 offset,count,clipDataId.
+ * Input 12: local revision,streamId,ok,bytes. Locked clipboard generations are not negotiated.
+ * Kind 16: new guest format list (a=local revision,b=guest epoch), invalidates outstanding streams.
+ * Kind 13: guest FILEGROUPDESCRIPTORW (a=local revision,b=guest epoch).
+ * Input 13: guest epoch,unique streamId,index,flags,u64 offset,count. Kind 14: bytes (a=streamId,b=ok).
+ * Input 14: local revision. Paste only if that file announcement is still current and acknowledged.
+ * Input 15: u32 enable file-list reception. Scalar-only consumers keep their existing format selection.
  */
 EXHV_API int EXHV_CALL exhv_send(void* connection, uint32_t kind,
     const uint8_t* data, uint32_t length);

@@ -150,6 +150,7 @@ typedef struct {
     BOOL mappedToOutput;
     UINT32 originX, originY;
     BOOL hasContent;
+    INT32 paintMinX, paintMinY, paintMaxX, paintMaxY;
 } GfxSurface;
 
 typedef struct {
@@ -173,6 +174,8 @@ struct ConsoleGfx {
     ConsoleContext* c;
     RdpgfxClientContext* rdpgfx;
     CRITICAL_SECTION lock;
+    /* When both are needed, acquire lock before poolLock. TakeLatest uses only poolLock. */
+    CRITICAL_SECTION poolLock;
     ID3D11Device* dev;
     ID3D11DeviceContext* ctx;
     IMFDXGIDeviceManager* dxgiMgr;
@@ -193,6 +196,7 @@ struct ConsoleGfx {
 
     ID3D11Texture2D* stagingTex;
     UINT32 stagingW, stagingH;
+    ID3D11Texture2D* probeTex;
     ID3D11Texture2D* uploadTex;
     UINT32 uploadW, uploadH;
 
@@ -211,6 +215,8 @@ struct ConsoleGfx {
     BOOL inFrame;
     UINT32 activeFrameId;
     UINT32 totalFramesDecoded;
+    BOOL awaitingFullResizeFrame;
+    UINT64 resizeGateStartMs;
 
     GfxPoolSlot pool[GFX_GPU_POOL_SLOTS];
     UINT32 poolW, poolH;
@@ -297,24 +303,17 @@ static GfxSurface* gfx_find_surface(ConsoleGfx* gfx, UINT16 surfaceId) {
     return NULL;
 }
 
-static void pool_release_slots(ConsoleGfx* gfx) {
+static void pool_release_slots(GfxPoolSlot* slots) {
     for (UINT32 i = 0; i < GFX_GPU_POOL_SLOTS; i++) {
-        GfxPoolSlot* s = &gfx->pool[i];
-        if (s->sharedHandle) { CloseHandle(s->sharedHandle); s->sharedHandle = NULL; }
-        safe_release(s->mutex); s->mutex = NULL;
-        safe_release(s->tex); s->tex = NULL;
-        s->readKey = s->returnKey = s->expectedAcquireKey = 0;
-        s->handedOut = FALSE;
+        if (slots[i].sharedHandle) CloseHandle(slots[i].sharedHandle);
+        safe_release(slots[i].mutex);
+        safe_release(slots[i].tex);
     }
-    gfx->poolW = gfx->poolH = 0;
-    gfx->latestSlot = -1;
-    gfx->gpuReadyForTake = FALSE;
 }
 
-static BOOL pool_ensure(ConsoleGfx* gfx, UINT32 w, UINT32 h) {
-    if (!w || !h || w > GFX_MAX_SURFACE_DIM || h > GFX_MAX_SURFACE_DIM) return FALSE;
-    if (gfx->poolW == w && gfx->poolH == h && gfx->pool[0].tex) return TRUE;
-    pool_release_slots(gfx);
+static BOOL pool_resize(ConsoleGfx* gfx, UINT32 w, UINT32 h) {
+    GfxPoolSlot replacement[GFX_GPU_POOL_SLOTS] = {0};
+    GfxPoolSlot retired[GFX_GPU_POOL_SLOTS];
     D3D11_TEXTURE2D_DESC td = {
         .Width = w, .Height = h, .MipLevels = 1, .ArraySize = 1,
         .Format = DXGI_FORMAT_B8G8R8A8_UNORM, .SampleDesc = {1, 0},
@@ -324,31 +323,64 @@ static BOOL pool_ensure(ConsoleGfx* gfx, UINT32 w, UINT32 h) {
         .MiscFlags = D3D11_RESOURCE_MISC_SHARED_NTHANDLE | D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX
     };
     for (UINT32 i = 0; i < GFX_GPU_POOL_SLOTS; i++) {
-        GfxPoolSlot* s = &gfx->pool[i];
+        GfxPoolSlot* s = &replacement[i];
         if (FAILED(ID3D11Device_CreateTexture2D(gfx->dev, &td, NULL, &s->tex))) {
-            pool_release_slots(gfx);
-            return FALSE;
+            goto fail;
         }
         if (FAILED(ID3D11Texture2D_QueryInterface(s->tex, &kIID_IDXGIKeyedMutex, (void**)&s->mutex))) {
-            pool_release_slots(gfx);
-            return FALSE;
+            goto fail;
         }
         IDXGIResource1* res1 = NULL;
         if (FAILED(ID3D11Texture2D_QueryInterface(s->tex, &kIID_IDXGIResource1, (void**)&res1))) {
-            pool_release_slots(gfx);
-            return FALSE;
+            goto fail;
         }
         HRESULT hr = IDXGIResource1_CreateSharedHandle(res1, NULL, GENERIC_ALL, NULL, &s->sharedHandle);
         safe_release(res1);
         if (FAILED(hr) || !s->sharedHandle) {
-            pool_release_slots(gfx);
-            return FALSE;
+            goto fail;
         }
     }
+    EnterCriticalSection(&gfx->poolLock);
+    memcpy(retired, gfx->pool, sizeof(retired));
+    memcpy(gfx->pool, replacement, sizeof(replacement));
     gfx->poolW = w;
     gfx->poolH = h;
+    gfx->latestSlot = -1;
+    gfx->gpuReadyForTake = FALSE;
     gfx->epoch++;
+    LeaveCriticalSection(&gfx->poolLock);
+    pool_release_slots(retired);
     return TRUE;
+
+fail:
+    pool_release_slots(replacement);
+    return FALSE;
+}
+
+/* The publisher holds gfx->lock, so the pool and its keys survive the wait. */
+static INT32 pool_acquire_slot(ConsoleGfx* gfx) {
+    INT32 waitSlot = -1;
+    UINT64 returnKey = 0;
+    EnterCriticalSection(&gfx->poolLock);
+    for (UINT32 step = 0; step < GFX_GPU_POOL_SLOTS; step++) {
+        UINT32 idx = (gfx->lastPublishedSlot + 1u + step) % GFX_GPU_POOL_SLOTS;
+        GfxPoolSlot* slot = &gfx->pool[idx];
+        UINT64 key = slot->handedOut ? slot->returnKey : slot->expectedAcquireKey;
+        if (IDXGIKeyedMutex_AcquireSync(slot->mutex, key, 0) == S_OK) {
+            /* Withdraw an untaken latest frame before overwriting its texture. */
+            if ((INT32)idx == gfx->latestSlot) gfx->gpuReadyForTake = FALSE;
+            LeaveCriticalSection(&gfx->poolLock);
+            return (INT32)idx;
+        }
+        if (slot->handedOut && waitSlot < 0) {
+            waitSlot = (INT32)idx;
+            returnKey = slot->returnKey;
+        }
+    }
+    LeaveCriticalSection(&gfx->poolLock);
+    if (waitSlot >= 0 && IDXGIKeyedMutex_AcquireSync(gfx->pool[waitSlot].mutex, returnKey, 2) == S_OK)
+        return waitSlot;
+    return -1;
 }
 
 static BOOL ensure_staging(ConsoleGfx* gfx, UINT32 w, UINT32 h) {
@@ -411,6 +443,10 @@ static void surface_record_dirty(GfxSurface* s, ConsoleRect r) {
     r.bottom = i32_max(r.top, i32_min((INT32)s->height, r.bottom));
     if (r.right <= r.left || r.bottom <= r.top) return;
     s->hasContent = TRUE;
+    if (r.left < s->paintMinX) s->paintMinX = r.left;
+    if (r.top < s->paintMinY) s->paintMinY = r.top;
+    if (r.right > s->paintMaxX) s->paintMaxX = r.right;
+    if (r.bottom > s->paintMaxY) s->paintMaxY = r.bottom;
     if (s->frameDirtyFull) return;
     for (UINT32 i = 0; i < s->frameDirtyCount; i++) {
         ConsoleRect* e = &s->frameDirty[i];
@@ -757,6 +793,61 @@ static BOOL surface_ensure_cpu_h264(GfxSurface* s) {
     return TRUE;
 }
 
+static BOOL surface_looks_transitional_black(ConsoleGfx* gfx, GfxSurface* s) {
+    if (!gfx || !gfx->dev || !gfx->ctx || !s || !s->texBGRA || s->width < 8u || s->height < 8u) return FALSE;
+    if (!gfx->probeTex) {
+        D3D11_TEXTURE2D_DESC td = { 0 };
+        td.Width = 8u;
+        td.Height = 1u;
+        td.MipLevels = 1u;
+        td.ArraySize = 1u;
+        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        td.SampleDesc.Count = 1u;
+        td.Usage = D3D11_USAGE_STAGING;
+        td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(ID3D11Device_CreateTexture2D(gfx->dev, &td, NULL, &gfx->probeTex))) return FALSE;
+    }
+    // 2 points per quadrant: [0,1]=TL, [2,3]=TR, [4,5]=BL, [6,7]=BR
+    const UINT32 xs[8] = {
+        s->width / 6u, (s->width * 2u) / 6u,
+        (s->width * 4u) / 6u, (s->width * 5u) / 6u,
+        s->width / 6u, (s->width * 2u) / 6u,
+        (s->width * 4u) / 6u, (s->width * 5u) / 6u
+    };
+    const UINT32 ys[8] = {
+        s->height / 6u, (s->height * 2u) / 6u,
+        s->height / 6u, (s->height * 2u) / 6u,
+        (s->height * 4u) / 6u, (s->height * 5u) / 6u,
+        (s->height * 4u) / 6u, (s->height * 5u) / 6u
+    };
+    for (UINT32 i = 0; i < 8u; i++) {
+        D3D11_BOX box = { xs[i], ys[i], 0u, xs[i] + 1u, ys[i] + 1u, 1u };
+        ID3D11DeviceContext_CopySubresourceRegion(gfx->ctx, (ID3D11Resource*)gfx->probeTex, 0, i, 0, 0,
+            (ID3D11Resource*)s->texBGRA, 0, &box);
+    }
+    D3D11_MAPPED_SUBRESOURCE map;
+    if (FAILED(ID3D11DeviceContext_Map(gfx->ctx, (ID3D11Resource*)gfx->probeTex, 0, D3D11_MAP_READ, 0, &map)))
+        return FALSE;
+    const BYTE* p = (const BYTE*)map.pData;
+    BOOL qLit[4] = { FALSE, FALSE, FALSE, FALSE };
+    for (UINT32 i = 0; i < 8u; i++) {
+        const BYTE* px = p + i * 4u;
+        if (px[0] > 4u || px[1] > 4u || px[2] > 4u)
+            qLit[i / 2u] = TRUE;
+    }
+    ID3D11DeviceContext_Unmap(gfx->ctx, (ID3D11Resource*)gfx->probeTex, 0);
+    // Reject full-black frames AND L-shaped transitional frames (old small desktop in TL, black in TR/BL/BR).
+    if (!qLit[0] && !qLit[1] && !qLit[2] && !qLit[3]) return TRUE;
+    if (qLit[0] && (!qLit[1] || !qLit[2] || !qLit[3])) return TRUE;
+    return FALSE;
+}
+
+static void advance_cpu_sequence(ConsoleGfx* gfx) {
+    EnterCriticalSection(&gfx->poolLock);
+    gfx->syncedCpuSeq = ++gfx->gpuSeq;
+    LeaveCriticalSection(&gfx->poolLock);
+}
+
 static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, void** outUser) {
     *outCb = NULL;
     *outUser = NULL;
@@ -770,37 +861,30 @@ static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, voi
     outH = u32_min(outH, GFX_MAX_SURFACE_DIM);
     if (!outW || !outH) return;
 
-    if (gfx->gpuOpenCount > 0 && !gfx->cpuForced) {
-        if (!pool_ensure(gfx, outW, outH)) return;
+    // After ResetGraphics changes resolution, hold back partial/undersized and solid-black
+    // transitional frames so the host scales the previous complete frame without flashing black.
+    if (gfx->awaitingFullResizeFrame) {
+        UINT64 elapsed = GetTickCount64() - gfx->resizeGateStartMs;
+        BOOL exactSurface = (s->originX == 0 && s->originY == 0 && s->width == outW && s->height == outH);
+        INT32 tolX = (INT32)(outW / 10u);
+        INT32 tolY = (INT32)(outH / 10u);
+        BOOL covered = exactSurface &&
+            s->paintMinX <= tolX && s->paintMaxX >= (INT32)outW - tolX &&
+            s->paintMinY <= tolY && s->paintMaxY >= (INT32)outH - tolY;
+        BOOL ready = covered && !surface_looks_transitional_black(gfx, s);
+        if (!ready && elapsed < 800u) return;
+        gfx->awaitingFullResizeFrame = FALSE;
+        s->frameDirtyFull = TRUE;
+    }
 
-        INT32 chosen = -1;
-        for (UINT32 step = 0; step < GFX_GPU_POOL_SLOTS; step++) {
-            UINT32 idx = (gfx->lastPublishedSlot + 1u + step) % GFX_GPU_POOL_SLOTS;
-            GfxPoolSlot* slot = &gfx->pool[idx];
-            if (!slot->handedOut) {
-                if (IDXGIKeyedMutex_AcquireSync(slot->mutex, slot->expectedAcquireKey, 0) == S_OK) {
-                    chosen = (INT32)idx;
-                    break;
-                }
-            } else {
-                if (IDXGIKeyedMutex_AcquireSync(slot->mutex, slot->returnKey, 0) == S_OK ||
-                    IDXGIKeyedMutex_AcquireSync(slot->mutex, slot->readKey, 0) == S_OK) {
-                    slot->handedOut = FALSE;
-                    chosen = (INT32)idx;
-                    break;
-                }
-            }
-        }
-        if (chosen < 0) {
-            UINT32 idx = (gfx->lastPublishedSlot + 1u) % GFX_GPU_POOL_SLOTS;
-            GfxPoolSlot* slot = &gfx->pool[idx];
-            if (IDXGIKeyedMutex_AcquireSync(slot->mutex, slot->handedOut ? slot->returnKey : slot->expectedAcquireKey, 5) == S_OK) {
-                slot->handedOut = FALSE;
-                chosen = (INT32)idx;
-            } else {
-                return;
-            }
-        }
+    EnterCriticalSection(&gfx->poolLock);
+    BOOL useGpu = gfx->gpuOpenCount > 0 && !gfx->cpuForced;
+    BOOL resizePool = gfx->poolW != outW || gfx->poolH != outH;
+    LeaveCriticalSection(&gfx->poolLock);
+    if (useGpu) {
+        if (resizePool && !pool_resize(gfx, outW, outH)) return;
+        INT32 chosen = pool_acquire_slot(gfx);
+        if (chosen < 0) return;
 
         GfxPoolSlot* dst = &gfx->pool[chosen];
         if (s->originX == 0 && s->originY == 0 && s->width == outW && s->height == outH) {
@@ -820,16 +904,20 @@ static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, voi
 
         UINT64 rk = ++gfx->nextMutexKey;
         UINT64 retk = ++gfx->nextMutexKey;
+        if (IDXGIKeyedMutex_ReleaseSync(dst->mutex, rk) != S_OK) return;
+        EnterCriticalSection(&gfx->poolLock);
         dst->readKey = rk;
         dst->returnKey = retk;
         dst->expectedAcquireKey = rk;
         dst->handedOut = FALSE;
-        IDXGIKeyedMutex_ReleaseSync(dst->mutex, rk);
 
         gfx->lastPublishedSlot = (UINT32)chosen;
         gfx->latestSlot = chosen;
         gfx->gpuSeq++;
         gfx->gpuReadyForTake = TRUE;
+        *outCb = gfx->gpuCallback;
+        *outUser = gfx->gpuCallbackUser;
+        LeaveCriticalSection(&gfx->poolLock);
         s->frameDirtyCount = 0;
         s->frameDirtyFull = FALSE;
 
@@ -839,10 +927,6 @@ static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, voi
         InterlockedExchange(&gfx->c->displayReady, TRUE);
         LeaveCriticalSection(&gfx->c->outputGate);
 
-        if (gfx->gpuCallback) {
-            *outCb = gfx->gpuCallback;
-            *outUser = gfx->gpuCallbackUser;
-        }
         return;
     }
 
@@ -858,8 +942,7 @@ static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, voi
             s->gpuAheadValid = FALSE;
             s->frameDirtyCount = 0;
             s->frameDirtyFull = FALSE;
-            gfx->gpuSeq++;
-            gfx->syncedCpuSeq = gfx->gpuSeq;
+            advance_cpu_sequence(gfx);
             (void)console_frame(gfx->c, s->cpuMirror, s->width, s->height, s->cpuStride, FALSE);
         }
         return;
@@ -879,8 +962,7 @@ static void publish_output_locked(ConsoleGfx* gfx, exhv_gpu_callback* outCb, voi
         s->gpuAheadValid = FALSE;
         s->frameDirtyCount = 0;
         s->frameDirtyFull = FALSE;
-        gfx->gpuSeq++;
-        gfx->syncedCpuSeq = gfx->gpuSeq;
+        advance_cpu_sequence(gfx);
         (void)console_frame_regions(gfx->c, s->cpuMirror, s->width, s->height, s->cpuStride, FALSE, rects, rcCount, FALSE);
     }
 }
@@ -908,11 +990,16 @@ static UINT gfx_ResetGraphics(RdpgfxClientContext* context, const RDPGFX_RESET_G
     }
     gfx->surfaceCount = 0;
     gfx->surfaceBytes = 0;
+    EnterCriticalSection(&gfx->poolLock);
+    BOOL sizeChanged = gfx->gpuSeq > 0 && (gfx->outputWidth != pdu->width || gfx->outputHeight != pdu->height);
+    LeaveCriticalSection(&gfx->poolLock);
     gfx->hasMappedSurface = FALSE;
     gfx->mappedSurfaceId = 0;
     gfx->outputWidth = pdu->width;
     gfx->outputHeight = pdu->height;
     gfx->inFrame = FALSE;
+    gfx->awaitingFullResizeFrame = sizeChanged;
+    if (sizeChanged) gfx->resizeGateStartMs = GetTickCount64();
     if (gfx->codecs && gfx->preparedCodecFlags) {
         (void)freerdp_client_codecs_reset(gfx->codecs,
             gfx->preparedCodecFlags,
@@ -954,6 +1041,10 @@ static UINT gfx_CreateSurface(RdpgfxClientContext* context, const RDPGFX_CREATE_
     s->width = pdu->width;
     s->height = pdu->height;
     s->pixelFormat = (pdu->pixelFormat == GFX_PIXEL_FORMAT_ARGB_8888) ? PIXEL_FORMAT_BGRA32 : PIXEL_FORMAT_BGRX32;
+    s->paintMinX = INT32_MAX;
+    s->paintMinY = INT32_MAX;
+    s->paintMaxX = 0;
+    s->paintMaxY = 0;
 
     D3D11_TEXTURE2D_DESC td = {
         .Width = pdu->width, .Height = pdu->height, .MipLevels = 1, .ArraySize = 1,
@@ -1443,7 +1534,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             ConsoleRect cr = { i32_max(0, (INT32)cmd->left), i32_max(0, (INT32)cmd->top),
                                i32_min((INT32)s->width, (INT32)cmd->right), i32_min((INT32)s->height, (INT32)cmd->bottom) };
             if (cr.right <= cr.left || cr.bottom <= cr.top) break;
-            if (!surface_ensure_cpu_mirror(gfx, s, cr, TRUE)) break;
+            if (!surface_ensure_cpu_mirror(gfx, s, cr, FALSE)) break;
             if (clear_decompress(gfx->codecs->clear, cmd->data, cmd->length, cmd->width, cmd->height,
                                  s->cpuMirror, s->pixelFormat, s->cpuStride,
                                  (UINT32)cr.left, (UINT32)cr.top, s->width, s->height, NULL) >= 0) {
@@ -1457,7 +1548,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             if (cmd->left >= s->width || cmd->top >= s->height) break;
             if (!gfx_ensure_codec(gfx, FREERDP_CODEC_PROGRESSIVE) || !gfx->codecs->progressive || !cmd->data) break;
             ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
-            if (!surface_ensure_cpu_mirror(gfx, s, fullR, TRUE)) break;
+            if (!surface_ensure_cpu_mirror(gfx, s, fullR, FALSE)) break;
             REGION16 invalid;
             region16_init(&invalid);
             if (progressive_decompress(gfx->codecs->progressive, cmd->data, cmd->length,
@@ -1481,7 +1572,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             ConsoleRect cr = { i32_max(0, (INT32)cmd->left), i32_max(0, (INT32)cmd->top),
                                i32_min((INT32)s->width, (INT32)cmd->right), i32_min((INT32)s->height, (INT32)cmd->bottom) };
             if (cr.right <= cr.left || cr.bottom <= cr.top) break;
-            if (!surface_ensure_cpu_mirror(gfx, s, cr, TRUE)) break;
+            if (!surface_ensure_cpu_mirror(gfx, s, cr, FALSE)) break;
             if (freerdp_bitmap_decompress_planar(gfx->codecs->planar, cmd->data, cmd->length,
                                                  cmd->width, cmd->height, s->cpuMirror, s->pixelFormat,
                                                  s->cpuStride, (UINT32)cr.left, (UINT32)cr.top,
@@ -1496,7 +1587,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             ConsoleRect cr = { i32_max(0, (INT32)cmd->left), i32_max(0, (INT32)cmd->top),
                                i32_min((INT32)s->width, (INT32)cmd->right), i32_min((INT32)s->height, (INT32)cmd->bottom) };
             if (cr.right <= cr.left || cr.bottom <= cr.top) break;
-            if (!surface_ensure_cpu_mirror(gfx, s, cr, TRUE)) break;
+            if (!surface_ensure_cpu_mirror(gfx, s, cr, FALSE)) break;
             REGION16 invalid;
             region16_init(&invalid);
             if (rfx_process_message(gfx->codecs->rfx, cmd->data, cmd->length, cmd->left, cmd->top,
@@ -1560,6 +1651,7 @@ BOOL console_gfx_init(ConsoleContext* c) {
     gfx->epoch = 1;
     gfx->latestSlot = -1;
     InitializeCriticalSection(&gfx->lock);
+    InitializeCriticalSection(&gfx->poolLock);
 
     D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0 };
     D3D_FEATURE_LEVEL outFl;
@@ -1576,9 +1668,8 @@ BOOL console_gfx_init(ConsoleContext* c) {
                                        levels, 3, D3D11_SDK_VERSION, &gfx->dev, &outFl, &gfx->ctx);
     }
     if (FAILED(hr) || !gfx->dev || !gfx->ctx) {
+        c->gfx = gfx;
         console_gfx_free(c);
-        DeleteCriticalSection(&gfx->lock);
-        free(gfx);
         return FALSE;
     }
 
@@ -1686,12 +1777,16 @@ void console_gfx_free(ConsoleContext* c) {
     InterlockedExchange(&c->gfxD3D11, 0);
 
     EnterCriticalSection(&gfx->lock);
-    pool_release_slots(gfx);
+    EnterCriticalSection(&gfx->poolLock);
+    gfx->gpuReadyForTake = FALSE;
+    pool_release_slots(gfx->pool);
+    LeaveCriticalSection(&gfx->poolLock);
     for (UINT32 i = 0; i < gfx->surfaceCount; i++) surface_free(gfx->surfaces[i]);
     free(gfx->surfaces);
     for (UINT32 i = 0; i < gfx->cacheCap; i++) safe_release(gfx->cache[i].tex);
     free(gfx->cache);
     safe_release(gfx->stagingTex);
+    safe_release(gfx->probeTex);
     safe_release(gfx->uploadTex);
     safe_release(gfx->paramsCb);
     safe_release(gfx->rsNone);
@@ -1712,6 +1807,7 @@ void console_gfx_free(ConsoleContext* c) {
     safe_release(gfx->ctx);
     safe_release(gfx->dev);
     LeaveCriticalSection(&gfx->lock);
+    DeleteCriticalSection(&gfx->poolLock);
     DeleteCriticalSection(&gfx->lock);
     free(gfx);
 }
@@ -1720,7 +1816,10 @@ BOOL console_gfx_sync_cpu_if_needed(ConsoleContext* c) {
     if (!c || !c->gfx) return FALSE;
     ConsoleGfx* gfx = c->gfx;
     EnterCriticalSection(&gfx->lock);
-    if (!gfx->hasMappedSurface || gfx->syncedCpuSeq == gfx->gpuSeq) {
+    EnterCriticalSection(&gfx->poolLock);
+    UINT64 sequence = gfx->gpuSeq;
+    LeaveCriticalSection(&gfx->poolLock);
+    if (!gfx->hasMappedSurface || gfx->syncedCpuSeq == sequence) {
         LeaveCriticalSection(&gfx->lock);
         return FALSE;
     }
@@ -1737,7 +1836,7 @@ BOOL console_gfx_sync_cpu_if_needed(ConsoleContext* c) {
         return FALSE;
     }
     s->gpuAheadValid = FALSE;
-    gfx->syncedCpuSeq = gfx->gpuSeq;
+    gfx->syncedCpuSeq = sequence;
     BOOL captured = console_frame(c, s->cpuMirror, s->width, s->height, s->cpuStride, FALSE);
     LeaveCriticalSection(&gfx->lock);
 
@@ -1759,15 +1858,19 @@ int EXHV_CALL exhv_gpu_open(void* connection, exhv_gpu_callback callback, void* 
     ConsoleGfx* gfx = c->gfx;
     BOOL notifyNow = FALSE;
     EnterCriticalSection(&gfx->lock);
+    EnterCriticalSection(&gfx->poolLock);
     gfx->gpuOpenCount++;
     gfx->cpuForced = FALSE;
     gfx->gpuCallback = callback;
     gfx->gpuCallbackUser = user;
+    LeaveCriticalSection(&gfx->poolLock);
     if (gfx->hasMappedSurface) {
         exhv_gpu_callback dummyCb = NULL;
         void* dummyUser = NULL;
         publish_output_locked(gfx, &dummyCb, &dummyUser);
+        EnterCriticalSection(&gfx->poolLock);
         notifyNow = gfx->gpuReadyForTake && (callback != NULL);
+        LeaveCriticalSection(&gfx->poolLock);
     }
     LeaveCriticalSection(&gfx->lock);
     if (notifyNow) callback(user);
@@ -1779,11 +1882,14 @@ void EXHV_CALL exhv_gpu_close(void* connection) {
     if (!c || !c->gfx) return;
     ConsoleGfx* gfx = c->gfx;
     EnterCriticalSection(&gfx->lock);
+    EnterCriticalSection(&gfx->poolLock);
     if (gfx->gpuOpenCount > 0) gfx->gpuOpenCount--;
     if (gfx->gpuOpenCount == 0) {
+        gfx->gpuReadyForTake = FALSE;
         gfx->gpuCallback = NULL;
         gfx->gpuCallbackUser = NULL;
     }
+    LeaveCriticalSection(&gfx->poolLock);
     LeaveCriticalSection(&gfx->lock);
 }
 
@@ -1792,20 +1898,20 @@ int EXHV_CALL exhv_gpu_take_latest(void* connection, uint32_t version, uint32_t 
     if (!c || !c->gfx || !descriptor || version != EXHV_GPU_FRAME_VERSION || size < sizeof(*descriptor)) return 0;
     ConsoleGfx* gfx = c->gfx;
     memset(descriptor, 0, sizeof(*descriptor));
-    EnterCriticalSection(&gfx->lock);
+    EnterCriticalSection(&gfx->poolLock);
     if (!gfx->gpuOpenCount || gfx->cpuForced || !gfx->gpuReadyForTake || gfx->latestSlot < 0 ||
         gfx->latestSlot >= (INT32)GFX_GPU_POOL_SLOTS) {
-        LeaveCriticalSection(&gfx->lock);
+        LeaveCriticalSection(&gfx->poolLock);
         return 0;
     }
     GfxPoolSlot* slot = &gfx->pool[gfx->latestSlot];
     if (!slot->sharedHandle) {
-        LeaveCriticalSection(&gfx->lock);
+        LeaveCriticalSection(&gfx->poolLock);
         return 0;
     }
     HANDLE dup = NULL;
     if (!DuplicateHandle(GetCurrentProcess(), slot->sharedHandle, GetCurrentProcess(), &dup, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
-        LeaveCriticalSection(&gfx->lock);
+        LeaveCriticalSection(&gfx->poolLock);
         return 0;
     }
     slot->handedOut = TRUE;
@@ -1824,7 +1930,7 @@ int EXHV_CALL exhv_gpu_take_latest(void* connection, uint32_t version, uint32_t 
         .returnKey = slot->returnKey,
         .textureHandle = dup
     };
-    LeaveCriticalSection(&gfx->lock);
+    LeaveCriticalSection(&gfx->poolLock);
     return 1;
 }
 
@@ -1834,10 +1940,13 @@ uint64_t EXHV_CALL exhv_gpu_request_cpu(void* connection) {
     ConsoleGfx* gfx = c->gfx;
     uint64_t retEpoch = 0;
     EnterCriticalSection(&gfx->lock);
+    EnterCriticalSection(&gfx->poolLock);
     gfx->cpuForced = TRUE;
     gfx->gpuReadyForTake = FALSE;
     gfx->epoch++;
     retEpoch = gfx->epoch;
+    UINT64 sequence = gfx->gpuSeq;
+    LeaveCriticalSection(&gfx->poolLock);
     if (gfx->hasMappedSurface) {
         GfxSurface* s = gfx_find_surface(gfx, gfx->mappedSurfaceId);
         if (s && s->hasContent) {
@@ -1847,7 +1956,7 @@ uint64_t EXHV_CALL exhv_gpu_request_cpu(void* connection) {
                 s->gpuAheadValid = FALSE;
                 s->frameDirtyCount = 0;
                 s->frameDirtyFull = FALSE;
-                gfx->syncedCpuSeq = gfx->gpuSeq;
+                gfx->syncedCpuSeq = sequence;
                 (void)console_frame(c, s->cpuMirror, s->width, s->height, s->cpuStride, FALSE);
             }
         }

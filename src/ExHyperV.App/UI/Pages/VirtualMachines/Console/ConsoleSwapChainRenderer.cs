@@ -16,6 +16,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private const uint D3D11SdkVersion = 7;
     private const uint FormatBgra8Unorm = 87;
     private const uint UsageRenderTargetOutput = 0x20;
+    private const uint FrameLatencyWaitableObject = 0x40;
     private const int ScalingStretch = 0;
     private const int SwapEffectFlipSequential = 3;
     private const int AlphaModeIgnore = 3;
@@ -33,11 +34,16 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private readonly ConsoleFrameRegion[]?[] dirtyHistory = new ConsoleFrameRegion[BufferCount - 1][];
     private readonly List<ConsoleFrameRegion> scratchRegions = new(ConsoleDamageAccumulator.RegionLimit + 2);
+    // A synchronous window stretch can run on the UI thread while the render worker is presenting.
+    private readonly Lock renderGate = new();
     private nint device;
     private nint context;
     private nint factory;
     private nint swapChain;
+    private uint swapChainFlags;
+    private nint frameLatencyHandle;
     private nint backingTexture;
+    private bool latestFrameInSwapChain;
     private nint moveTexture;
     private int width;
     private int height;
@@ -56,6 +62,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     internal bool TryPresent(ConsoleFrame frame, ConsoleFrameDamage damage, double surfaceDipWidth, double surfaceDipHeight)
     {
+        using var guard = renderGate.EnterScope();
         if (disabled || disposed || frame.Width <= 0 || frame.Height <= 0) return false;
         if (hasFrame && width == frame.Width && height == frame.Height && !damage.Full &&
             damage.Dirty.Length == 0 && damage.Moves.Length == 0) return true;
@@ -79,6 +86,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     internal bool UpdateDisplaySize(double surfaceDipWidth, double surfaceDipHeight)
     {
+        using var guard = renderGate.EnterScope();
         if (disabled || disposed || swapChain == 0 || width <= 0 || height <= 0) return true;
         var (scaleX, scaleY) = ComputeScale(surfaceDipWidth, surfaceDipHeight, outputWidth, outputHeight);
         if (Math.Abs(scaleX - lastScaleX) <= 1e-5f && Math.Abs(scaleY - lastScaleY) <= 1e-5f) return true;
@@ -92,7 +100,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         }
 
         if (!hasFrame) return true;
-        hr = IsOutputScaled ? PresentGpuBacking(surfaceDipWidth, surfaceDipHeight, true) : PresentFromBacking([]);
+        hr = IsOutputScaled || latestFrameInSwapChain
+            ? PresentGpuBacking(surfaceDipWidth, surfaceDipHeight, IsOutputScaled)
+            : PresentFromBacking([]);
         if (hr >= 0) return true;
         TearDownDevice();
         return false;
@@ -100,6 +110,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     internal void Clear()
     {
+        using var guard = renderGate.EnterScope();
         disabled = false;
         hasFrame = false;
         lastPresentOccluded = false;
@@ -112,6 +123,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     public void Dispose()
     {
+        using var guard = renderGate.EnterScope();
         if (disposed) return;
         disposed = true;
         TearDownDevice();
@@ -140,8 +152,8 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             }
             if (hr < 0) return hr;
             recreated = true;
-            damage = ConsoleFrameDamage.FullFrame;
         }
+        if (!hasFrame) damage = ConsoleFrameDamage.FullFrame;
 
         var (scaleX, scaleY) = ComputeScale(surfaceDipWidth, surfaceDipHeight, width, height);
         if (Math.Abs(scaleX - lastScaleX) > 1e-5f || Math.Abs(scaleY - lastScaleY) > 1e-5f)
@@ -151,7 +163,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         }
 
         ConsoleFrameRegion[] dirty = damage.Full ? [new(0, 0, width, height)] : damage.Dirty;
-        hr = EnsureBackingTexture();
+        hr = damage.Full ? EnsureBackingTexture() : EnsureBackingFrame();
         if (hr < 0) return hr;
         if (!damage.Full && damage.Moves.Length != 0)
         {
@@ -168,6 +180,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
                     context, backingTexture, 0, &box, pixels, (uint)frame.Stride, 0);
             }
         }
+        latestFrameInSwapChain = false;
         ConsoleFrameRegion[] historyEntry;
         if (damage.Moves.Length == 0) historyEntry = dirty;
         else
@@ -251,6 +264,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private int EnsureSurfaceResources(int targetWidth, int targetHeight, int presentWidth = 0, int presentHeight = 0)
     {
         ReleaseScaler();
+        latestFrameInSwapChain = false;
         Release(ref backingTexture);
         Release(ref moveTexture);
         ClearSharedSlots();
@@ -285,24 +299,15 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
                 BufferCount = BufferCount,
                 Scaling = ScalingStretch,
                 SwapEffect = SwapEffectFlipSequential,
-                AlphaMode = AlphaModeIgnore
+                AlphaMode = AlphaModeIgnore,
+                Flags = FrameLatencyWaitableObject
             };
-            nint swapChain1 = 0;
-            hr = ((delegate* unmanaged[Stdcall]<nint, nint, DxgiSwapChainDesc1*, nint, nint*, int>)Slot(factory, 24))(
-                factory, device, &desc, 0, &swapChain1);
-            if (hr < 0 || swapChain1 == 0) return hr < 0 ? hr : unchecked((int)0x80004005);
-
-            try
+            hr = CreateCompositionSwapChain(desc);
+            if (hr < 0)
             {
-                var iidSwapChain2 = IidIDXGISwapChain2;
-                nint sc2 = 0;
-                hr = QueryInterface(swapChain1, &iidSwapChain2, &sc2);
-                if (hr < 0 || sc2 == 0) return hr < 0 ? hr : unchecked((int)0x80004002);
-                swapChain = sc2;
-            }
-            finally
-            {
-                Release(ref swapChain1);
+                desc.Flags = 0;
+                hr = CreateCompositionSwapChain(desc);
+                if (hr < 0) return hr;
             }
 
             hr = bindSwapChain(swapChain);
@@ -311,8 +316,13 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         }
         else
         {
+            if (latestFrameInSwapChain)
+            {
+                hr = EnsureBackingFrame();
+                if (hr < 0) return hr;
+            }
             hr = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, uint, uint, int>)Slot(swapChain, 13))(
-                swapChain, BufferCount, (uint)targetWidth, (uint)targetHeight, FormatBgra8Unorm, 0);
+                swapChain, BufferCount, (uint)targetWidth, (uint)targetHeight, FormatBgra8Unorm, swapChainFlags);
             if (hr < 0) return hr;
         }
 
@@ -320,6 +330,67 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         outputHeight = targetHeight;
         lastScaleX = lastScaleY = 0;
         return 0;
+    }
+
+    private int CreateCompositionSwapChain(DxgiSwapChainDesc1 desc)
+    {
+        nint chain1 = 0, chain2 = 0;
+        try
+        {
+            int hr = ((delegate* unmanaged[Stdcall]<nint, nint, DxgiSwapChainDesc1*, nint, nint*, int>)Slot(factory, 24))(
+                factory, device, &desc, 0, &chain1);
+            if (hr < 0 || chain1 == 0) return hr < 0 ? hr : unchecked((int)0x80004005);
+            var iid = IidIDXGISwapChain2;
+            hr = QueryInterface(chain1, &iid, &chain2);
+            if (hr < 0 || chain2 == 0) return hr < 0 ? hr : unchecked((int)0x80004002);
+            if ((desc.Flags & FrameLatencyWaitableObject) != 0)
+            {
+                // IDXGISwapChain2 in dxgi1_3.h: SetMaximumFrameLatency, GetFrameLatencyWaitableObject.
+                hr = ((delegate* unmanaged[Stdcall]<nint, uint, int>)Slot(chain2, 31))(chain2, 1);
+                if (hr < 0) return hr;
+                frameLatencyHandle = ((delegate* unmanaged[Stdcall]<nint, nint>)Slot(chain2, 33))(chain2);
+                if (frameLatencyHandle == 0) return unchecked((int)0x80004005);
+            }
+            swapChainFlags = desc.Flags;
+            swapChain = chain2;
+            chain2 = 0;
+            return 0;
+        }
+        finally { Release(ref chain2); Release(ref chain1); }
+    }
+
+    private int GetSwapChainBuffer(uint index, nint* buffer)
+    {
+        var iid = IidID3D11Texture2D;
+        return ((delegate* unmanaged[Stdcall]<nint, uint, Guid*, nint*, int>)Slot(swapChain, 9))(swapChain, index, &iid, buffer);
+    }
+
+    private int CopyLatestFrameTo(nint destination)
+    {
+        if (!latestFrameInSwapChain)
+        {
+            CopyResource(destination, backingTexture);
+            return 0;
+        }
+
+        // D3D11 FLIP_SEQUENTIAL rotates buffer 0 to the end of the chain on present.
+        nint previous = 0;
+        int hr = GetSwapChainBuffer(BufferCount - 1, &previous);
+        if (hr < 0) return hr;
+        try { CopyResource(destination, previous); }
+        finally { Release(ref previous); }
+        return 0;
+    }
+
+    private int EnsureBackingFrame()
+    {
+        int hr = EnsureBackingTexture();
+        if (hr >= 0 && latestFrameInSwapChain)
+        {
+            hr = CopyLatestFrameTo(backingTexture);
+            if (hr >= 0) latestFrameInSwapChain = false;
+        }
+        return hr;
     }
 
     private int EnsureBackingTexture()
@@ -368,9 +439,8 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private int PresentFromBacking(ConsoleFrameRegion[] changes)
     {
-        var iid = IidID3D11Texture2D;
         nint buffer = 0;
-        int hr = ((delegate* unmanaged[Stdcall]<nint, uint, Guid*, nint*, int>)Slot(swapChain, 9))(swapChain, 0, &iid, &buffer);
+        int hr = GetSwapChainBuffer(0, &buffer);
         if (hr < 0) return hr;
         try
         {
@@ -466,9 +536,12 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         return (x > 0 ? 1f / x : 1f, y > 0 ? 1f / y : 1f);
     }
 
-    private int Present1(DxgiPresentParameters* presentParams, uint syncInterval = 0) =>
-        ((delegate* unmanaged[Stdcall]<nint, uint, uint, DxgiPresentParameters*, int>)Slot(swapChain, 22))(
+    private int Present1(DxgiPresentParameters* presentParams, uint syncInterval = 0)
+    {
+        if (frameLatencyHandle != 0) _ = WaitForSingleObject(frameLatencyHandle, 16);
+        return ((delegate* unmanaged[Stdcall]<nint, uint, uint, DxgiPresentParameters*, int>)Slot(swapChain, 22))(
             swapChain, syncInterval, 0, presentParams);
+    }
 
     private void CopyResource(nint dst, nint src) =>
         ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Slot(context, 47))(context, dst, src);
@@ -482,9 +555,16 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         ReleaseScaler();
         outputWidth = outputHeight = 0;
         scalingUnavailable = false;
+        latestFrameInSwapChain = false;
         Release(ref backingTexture);
         Release(ref moveTexture);
         ClearSharedSlots();
+        if (frameLatencyHandle != 0)
+        {
+            _ = CloseHandle(frameLatencyHandle);
+            frameLatencyHandle = 0;
+        }
+        swapChainFlags = 0;
         if (swapChain != 0) bindSwapChain(0);
         Release(ref swapChain);
     }
@@ -598,4 +678,12 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         out nint ppDevice,
         out uint pFeatureLevel,
         out nint ppImmediateContext);
+
+    [LibraryImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial uint WaitForSingleObject(nint handle, uint milliseconds);
+
+    [LibraryImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int CloseHandle(nint handle);
 }

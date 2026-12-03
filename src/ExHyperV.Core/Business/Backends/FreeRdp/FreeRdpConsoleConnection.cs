@@ -16,7 +16,7 @@ using NativeBinderDelegate = Func<Action, (Func<(long Adapter, ulong Epoch, long
 /// 事件在后台线程触发；调用方须自行调度界面更新，不得阻塞回调线程。
 /// 此对象不读取或写入宿主剪贴板。连接停止后如需重连，应创建新对象。
 /// </remarks>
-internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVideoSource, IConsoleInput, IConsoleClipboard, IServiceProvider
+internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVideoSource, IConsoleInput, IConsoleClipboard, IConsoleFileClipboard, IServiceProvider
 {
     private readonly object gate = new();
     private readonly ConsoleConnectionOptions options;
@@ -135,6 +135,7 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
             lock (gate)
             {
                 native = owned;
+                if (!stopping && filesReceived != null) owned.Send(15, [1, 0, 0, 0]);
                 openGpuNow = !stopping && gpuSession is { IsActive: true } && !gpuCpuForced;
                 if (stopping) owned.Stop();
             }
@@ -160,7 +161,7 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
         catch (Exception ex) { error = 0xffffffff; message = ex.Message; }
         finally
         {
-            lock (gate) { native = null; stopping = true; inputRetry?.Dispose(); inputRetry = null; inputs.Clear(); }
+            lock (gate) { native = null; stopping = true; ClearFileState(); inputRetry?.Dispose(); inputRetry = null; inputs.Clear(); }
             try { owned?.CloseGpu(); } catch (Exception ex) { CoreDiagnostics.Report("NativeGpuCloseFailed", error: ex); }
             try { owned?.Dispose(); }
             catch (Exception ex) { error = 0xffffffff; message ??= ex.Message; }
@@ -220,7 +221,7 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
                 break;
             case 5:
                 bool available = enhanced && options.RedirectClipboard && a != 0;
-                lock (gate) { if (stopping || clipboardAvailable == available) return; clipboardAvailable = available; }
+                lock (gate) { if (stopping || clipboardAvailable == available) return; clipboardAvailable = available; if (!available) ClearFileState(); }
                 Raise(ClipboardAvailabilityChanged, available);
                 break;
             case 6:
@@ -272,6 +273,9 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
                     Raise(CursorChanged, new ConsoleCursor(cw, ch, hx, hy, data));
                 else
                     Raise(CursorChanged, null);
+                break;
+            case >= 12 and <= 16:
+                if (enhanced && options.RedirectClipboard) OnFileEvent(kind, data, a, b);
                 break;
         }
     }
@@ -415,6 +419,7 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
         {
             if (!clipboardAvailable || stopping || state != ConsoleConnectionState.Connected || native is null || !native.Send(4, data)) return false;
             unchecked { clipboardRevision++; }
+            ClearFileState();
             return true;
         }
     }
@@ -500,6 +505,7 @@ internal sealed class FreeRdpConsoleConnection : IConsoleConnection, IConsoleVid
             if (!stopping)
             {
                 stopping = true;
+                ClearFileState();
                 if (!started) completion.TrySetResult();
                 else { state = ConsoleConnectionState.Disconnecting; native?.Stop(); }
             }

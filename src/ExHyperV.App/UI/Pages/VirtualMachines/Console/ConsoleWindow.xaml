@@ -104,6 +104,8 @@
                     </Grid>
                 </local:ConsoleSurface>
             </ScrollViewer>
+            <Image x:Name="ResizeFreeze" Stretch="Fill" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                   Visibility="Collapsed" IsHitTestVisible="False"/>
             <Grid x:Name="Overlay" Background="#0D0D0D" Padding="24">
                 <Border x:Name="StateCard" Visibility="Collapsed" MaxWidth="340" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="24,22"
                         Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10">
