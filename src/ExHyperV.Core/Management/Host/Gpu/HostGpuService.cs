@@ -41,15 +41,23 @@ public static partial class HostGpuService
         internal static async Task<List<HostGpuInfo>> ReadHostGpusAsync()
         {
             var pciInfoProvider = new PciIds();
-            await pciInfoProvider.EnsureInitializedAsync();
-
-            var gpuList = new List<HostGpuInfo>();
+            var pciInitTask = pciInfoProvider.EnsureInitializedAsync();
 
             // 设备列表 + 完整 InstanceId + 厂商 + 驱动版本：走原生 CfgMgr 的"在位"枚举(Win32Api.GetPresentDisplayAdapters)。
             //    替代偶发数秒慢的 Win32_VideoController(它实探显示驱动、GPU 空闲会被唤醒)；FILTER_PRESENT 天然排除幻影设备。
             //    通过 CM_* 枚举在位 GPU，并从 DEVPKEY 读取 DriverVersion。
-            var displayAdapters = await Task.Run(() => Win32Api.GetPresentDisplayAdapters());
-            var memoryInfo = await Task.Run(DxgiGpuMemory.ReadAdapterMemoryInfo);
+            var displayAdaptersTask = Task.Run(() => Win32Api.GetPresentDisplayAdapters());
+            var memoryInfoTask = Task.Run(DxgiGpuMemory.ReadAdapterMemoryInfo);
+            var partRespTask = WmiApi.QueryAsync(
+                "SELECT Name FROM Msvm_PartitionableGpu",
+                obj => obj["Name"]?.ToString() ?? "");
+
+            await Task.WhenAll(pciInitTask, displayAdaptersTask, memoryInfoTask, partRespTask);
+            var displayAdapters = await displayAdaptersTask;
+            var memoryInfo = await memoryInfoTask;
+            var partResp = await partRespTask;
+
+            var gpuList = new List<HostGpuInfo>();
             foreach (var (instanceId, name, manu, driverVersion) in displayAdapters)
             {
                 if (string.IsNullOrEmpty(name)) continue;
@@ -66,11 +74,6 @@ public static partial class HostGpuService
                     SharedSystemMemoryBytes = memCaps?.SharedSystemMemory
                 });
             }
-
-            // Msvm_PartitionableGpu
-            var partResp = await WmiApi.QueryAsync(
-                "SELECT Name FROM Msvm_PartitionableGpu",
-                obj => obj["Name"]?.ToString() ?? "");
 
             if (!partResp.Success) throw new InvalidOperationException(partResp.Error, partResp.Exception);
             if (partResp.HasData)

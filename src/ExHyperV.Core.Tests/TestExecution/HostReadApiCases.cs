@@ -13,8 +13,7 @@ internal static class HostReadApiCases
     internal static bool Supports(string api) => api is "HyperVHostService.GetVmmsStatus()" or "HyperVHostService.IsHypervisorPresent()"
         or "HyperVHostService.IsHyperVWmiNamespaceAvailable()"
         or "HostNvmeService.IsNativeNvmeEnabled()" or "HostOpenHclService.IsFirmwareLoadFromFileEnabled()"
-        or "HostProductTypeService.IsServerSystem()" or "HostPowerPlanService.GetPowerPlans()"
-        or "HostPowerPlanService.GetActivePowerPlanId()" or "HostProcessorPlatformService.GetManufacturersAsync()"
+        or "HostProductTypeService.IsServerSystem()" or "HostProcessorPlatformService.GetManufacturersAsync()"
         or "HostDiskService.GetHostOpticalDrivesAsync()" or "HyperVHostService.IsIommuEnabled()"
         or "HyperVHostService.IsVirtualizationEnabled()";
 
@@ -41,24 +40,6 @@ internal static class HostReadApiCases
                 var value = ReadRegistry(@"SYSTEM\CurrentControlSet\Control\ProductOptions", "ProductType") as string;
                 if (value is null) throw new ApiCheckSkippedException("系统产品类型缺少独立基准。");
                 context.Equal(!value.Equals("WinNT", StringComparison.OrdinalIgnoreCase), context.Call(HostProductTypeService.IsServerSystem), "系统产品类型 " + value);
-                break;
-            }
-            case "HostPowerPlanService.GetPowerPlans()":
-            {
-                var baseline = ReadPowerPlans();
-                var plans = context.Call(HostPowerPlanService.GetPowerPlans);
-                if (!baseline.Keys.Order().SequenceEqual(ReadPowerPlans().Keys.Order()))
-                    throw new ApiCheckSkippedException("电源计划在采样期间变化，留待复测。");
-                context.Sequence(baseline.Keys.Order(), plans.Select(p => p.Id).Order(), "电源计划 GUID 完整性与唯一性");
-                foreach (var plan in plans) context.Equal(baseline[plan.Id], plan.Name, "计划名称 " + plan.Id);
-                break;
-            }
-            case "HostPowerPlanService.GetActivePowerPlanId()":
-            {
-                Guid Read() => Guid.Parse(Regex.Match(PowerCfg("/getactivescheme"), @"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}").Value);
-                var expectedId = Read(); var id = context.Call(HostPowerPlanService.GetActivePowerPlanId);
-                if (expectedId != Read()) throw new ApiCheckSkippedException("活动电源计划在采样期间变化，留待复测。");
-                context.Equal<Guid?>(expectedId, id, "与 powercfg 活动计划对照");
                 break;
             }
             case "HostProcessorPlatformService.GetManufacturersAsync()":

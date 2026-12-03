@@ -78,7 +78,7 @@ public static class VmPcieService
         string settingId = vssdResponse.Data!.InstanceId;
         string escapedSettingId = WmiApi.Escape(settingId);
 
-        var systemResponse = await WmiApi.QueryFirstAsync(
+        var systemTask = WmiApi.QueryFirstAsync(
             $"SELECT * FROM Msvm_VirtualSystemPciExpressSettingData " +
             $"WHERE InstanceID LIKE '{escapedSettingId}\\\\%'",
             obj => new
@@ -88,12 +88,7 @@ public static class VmPcieService
                 Topology = obj.TryGet<ushort>("Topology") ?? 0,
             });
 
-        // 旧版主机缺少可选类属于正常情况；类存在但查询失败时才向上返回错误。
-        if (!systemResponse.Success && systemResponse.Code != (int)ManagementStatus.InvalidClass)
-            return ApiResponse<VmPcieSettings>.Fail(
-                systemResponse.Error, systemResponse.Code, systemResponse.ErrorSource, systemResponse.Exception, systemResponse.ErrorKind);
-
-        var deviceResponse = await WmiApi.QueryAsync(
+        var deviceTask = WmiApi.QueryAsync(
             $"SELECT * FROM Msvm_PciExpressSettingData " +
             $"WHERE InstanceID LIKE '{escapedSettingId}\\\\%'",
             obj =>
@@ -109,52 +104,65 @@ public static class VmPcieService
                 };
             });
 
+        await Task.WhenAll(systemTask, deviceTask);
+        var systemResponse = await systemTask;
+        var deviceResponse = await deviceTask;
+
+        // 旧版主机缺少可选类属于正常情况；类存在但查询失败时才向上返回错误。
+        if (!systemResponse.Success && systemResponse.Code != (int)ManagementStatus.InvalidClass)
+            return ApiResponse<VmPcieSettings>.Fail(
+                systemResponse.Error, systemResponse.Code, systemResponse.ErrorSource, systemResponse.Exception, systemResponse.ErrorKind);
+
         if (!deviceResponse.Success)
             return ApiResponse<VmPcieSettings>.Fail(
                 deviceResponse.Error, deviceResponse.Code, deviceResponse.ErrorSource, deviceResponse.Exception, deviceResponse.ErrorKind);
 
-        // 归属由当前 GUID 的配置资源确定，宿主清单只补充物理设备资料，不再按显示名称判断归属。
-        var host = await HostPcieService.GetPCIeInfoAsync();
-        if (!host.HasData) return ApiResponse<VmPcieSettings>.Fail(host.Error, host.Code, host.ErrorSource, host.Exception, host.ErrorKind);
-        var assignedDevices = host.Data.Devices
-            .Select(device => new
-            {
-                Key = NormalizePhysicalDeviceId(device.InstanceId),
-                Device = device,
-            })
-            .Where(item => !string.IsNullOrEmpty(item.Key))
-            .GroupBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                group => group.Key,
-                group => group.First().Device,
-                StringComparer.OrdinalIgnoreCase);
-
         var devices = new List<VmPcieDeviceSetting>();
-        foreach (var device in deviceResponse.Data ?? [])
+        var deviceRows = deviceResponse.Data;
+        if (deviceRows is { Count: > 0 })
         {
-            string resourceDeviceId = ExtractPhysicalDeviceId(device.HostResource);
-            string key = NormalizePhysicalDeviceId(resourceDeviceId);
-            assignedDevices.TryGetValue(key, out var mainDevice);
+            // 归属由当前 GUID 的配置资源确定，仅存在已分配设备时才拉取宿主清单补充物理设备资料。
+            var host = await HostPcieService.GetPCIeInfoAsync();
+            if (!host.HasData) return ApiResponse<VmPcieSettings>.Fail(host.Error, host.Code, host.ErrorSource, host.Exception, host.ErrorKind);
+            var assignedDevices = host.Data.Devices
+                .Select(device => new
+                {
+                    Key = NormalizePhysicalDeviceId(device.InstanceId),
+                    Device = device,
+                })
+                .Where(item => !string.IsNullOrEmpty(item.Key))
+                .GroupBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.First().Device,
+                    StringComparer.OrdinalIgnoreCase);
 
-            string name = mainDevice?.FriendlyName ?? "PCIe 设备";
-            string classType = string.IsNullOrWhiteSpace(mainDevice?.DisplayClassType)
-                ? mainDevice?.ClassType ?? string.Empty
-                : mainDevice.DisplayClassType;
-
-            devices.Add(new VmPcieDeviceSetting
+            foreach (var device in deviceRows)
             {
-                WmiPath = device.Path,
-                WmiInstanceId = device.InstanceId,
-                Name = name,
-                HostResource = device.HostResource,
-                GuestModeAvailable = device.ModeAvailable,
-                ClassType = classType,
-                DeviceInstanceId = mainDevice?.InstanceId ?? string.Empty,
-                Path = mainDevice?.Path ?? string.Empty,
-                Vendor = mainDevice?.Vendor ?? string.Empty,
-                GuestMode = (VmPcieGuestMode)device.Mode,
-                AppliedGuestMode = (VmPcieGuestMode)device.Mode,
-            });
+                string resourceDeviceId = ExtractPhysicalDeviceId(device.HostResource);
+                string key = NormalizePhysicalDeviceId(resourceDeviceId);
+                assignedDevices.TryGetValue(key, out var mainDevice);
+
+                string name = mainDevice?.FriendlyName ?? "PCIe 设备";
+                string classType = string.IsNullOrWhiteSpace(mainDevice?.DisplayClassType)
+                    ? mainDevice?.ClassType ?? string.Empty
+                    : mainDevice.DisplayClassType;
+
+                devices.Add(new VmPcieDeviceSetting
+                {
+                    WmiPath = device.Path,
+                    WmiInstanceId = device.InstanceId,
+                    Name = name,
+                    HostResource = device.HostResource,
+                    GuestModeAvailable = device.ModeAvailable,
+                    ClassType = classType,
+                    DeviceInstanceId = mainDevice?.InstanceId ?? string.Empty,
+                    Path = mainDevice?.Path ?? string.Empty,
+                    Vendor = mainDevice?.Vendor ?? string.Empty,
+                    GuestMode = (VmPcieGuestMode)device.Mode,
+                    AppliedGuestMode = (VmPcieGuestMode)device.Mode,
+                });
+            }
         }
 
         var system = systemResponse.HasData ? systemResponse.Data : null;

@@ -47,7 +47,7 @@ void Check(bool value, string name)
     Console.WriteLine("PASS " + name);
 }
 
-var core = typeof(HostPowerPlanService).Assembly;
+var core = typeof(HyperVHostService).Assembly;
 Check(core.GetReferencedAssemblies().All(a => a.Name is not ("PresentationFramework" or "PresentationCore" or "WindowsBase" or "System.Windows.Forms")), "Core has no desktop UI dependency");
 Check(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name is "PresentationFramework" or "PresentationCore"), "Headless consumer does not load WPF");
 
@@ -147,10 +147,6 @@ if (baselineArg >= 0)
         Check(JsonSerializer.Serialize(original, baselineMemoryType) == JsonSerializer.Serialize(extracted), "Original compatibility and SGX behavior: " + culture);
     }
     ExHyperV.Properties.Resources.Culture = null;
-    var baselinePower = baseline.GetType("ExHyperV.Services.HostPowerPlanService", true)!;
-    var beforePlans = baselinePower.GetMethod("GetPowerPlans")!.Invoke(null, null)!;
-    Check(JsonSerializer.Serialize(beforePlans, beforePlans.GetType()) == JsonSerializer.Serialize(HostPowerPlanService.GetPowerPlans()), "Native power-plan query agrees with 1.5.2");
-    Check(Equals(baselinePower.GetMethod("GetActivePowerPlanId")!.Invoke(null, null), HostPowerPlanService.GetActivePowerPlanId()), "Native active power plan agrees with 1.5.2");
 }
 
 int ownedArg = Array.IndexOf(args, "--owned-native-root");

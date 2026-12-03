@@ -3918,51 +3918,6 @@
   <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
     <value>更新 MMIO 會關閉虛擬機“{0}”。如果宿主沒有已保存的上限，還會修改 MMIO 配置并啟停虛擬機進行探測。結束后虛擬機保持關機；之后拒絕其他設備確認，不會撤銷這些修改。是否繼續？</value>
   </data>
-  <data name="GenerationUpgradePrerequisites" xml:space="preserve">
-    <value>代際升級需要有效的虛擬機 GUID 和 x64 Hyper-V 宿主。</value>
-  </data>
-  <data name="GenerationUpgrade_Preflight" xml:space="preserve">
-    <value>原虛擬機未通過升級預檢。</value>
-  </data>
-  <data name="GenerationUpgrade_PrepareStorage" xml:space="preserve">
-    <value>未能完成 VHD 容器轉換。</value>
-  </data>
-  <data name="GenerationUpgrade_ExportRecovery" xml:space="preserve">
-    <value>無盤恢復配置包未通過驗證。</value>
-  </data>
-  <data name="GenerationUpgrade_CreateCandidate" xml:space="preserve">
-    <value>未能建立或配置二代候選虛擬機。</value>
-  </data>
-  <data name="GenerationUpgrade_VerifyStaged" xml:space="preserve">
-    <value>工作路徑上的二代虛擬機配置未通過回讀。</value>
-  </data>
-  <data name="GenerationUpgrade_RecheckSource" xml:space="preserve">
-    <value>原機配置或磁碟未能通過切換前復核。</value>
-  </data>
-  <data name="GenerationUpgrade_DestroySource" xml:space="preserve">
-    <value>未能確認原虛擬機的注銷結果。</value>
-  </data>
-  <data name="GenerationUpgrade_PublishStorage" xml:space="preserve">
-    <value>轉換后的磁碟未能接管正式路徑。</value>
-  </data>
-  <data name="GenerationUpgrade_RestoreDevices" xml:space="preserve">
-    <value>未能還原原機的設備、元數據或分組。</value>
-  </data>
-  <data name="GenerationUpgrade_VerifyFinal" xml:space="preserve">
-    <value>未能確認正式虛擬機配置。</value>
-  </data>
-  <data name="GenerationUpgrade_Cleanup" xml:space="preserve">
-    <value>升級已提交，恢復材料仍待清理。</value>
-  </data>
-  <data name="GenerationUpgrade_Rollback" xml:space="preserve">
-    <value>原機恢復結果尚待核實。</value>
-  </data>
-  <data name="GenerationUpgrade_Complete" xml:space="preserve">
-    <value>已完成的升級回執與宿主現狀未能核對。</value>
-  </data>
-  <data name="GenerationUpgrade_Journal" xml:space="preserve">
-    <value>未能讀取或獨占升級事務日志。</value>
-  </data>
   <data name="Task_Gpu_SelectPartition" xml:space="preserve">
     <value>選擇分區</value>
   </data>

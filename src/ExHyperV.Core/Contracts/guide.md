@@ -151,24 +151,6 @@ using ExHyperV.Services;
 - `VmDeleteService.DeleteVmAsync`：**只注销虚拟机**，配置文件和 `.vhdx` 磁盘文件都留着。
 - `VmDeleteService.PurgeVmAsync`：**彻底删除**，注销后还会顺带删掉确认专属于这台虚拟机的配置和磁盘。如果某个磁盘无法排除被其他虚拟机共享依赖，Core 会保留它并在结果里报告。删除前可以先调预览方法给用户二次确认。
 
-### 一代虚拟机直接升级为二代
-
-在 x64 Hyper-V 宿主上，以原虚拟机 GUID 调用升级。Core 请求运行中的原机正常关机，导出无盘恢复配置，并把硬盘和光驱映射到二代 SCSI 控制器。支持无盘、仅 ISO 和多盘配置。迁移范围是虚拟机硬件和磁盘容器，来宾分区、引导程序及操作系统保持原样。原来依赖 BIOS 的系统需要另行准备 UEFI 引导，升级成功仅表示关机配置已通过回读。
-
-默认将所有独立 VHD 转为同目录同主名的 VHDX，现有 VHDX 原地复用。Core 先用工作路径挂接转换结果，确认新机配置后移到正式路径，再次核验并持久提交，最后删除原 VHD。目标文件已存在、共享盘、差分盘或直通盘会导致预检拒绝。安全启动和 TPM 默认关闭。
-
-```csharp
-var upgrade = await VmGenerationUpgradeService.UpgradeToGeneration2Async(vmId, cancellationToken);
-// 需要安全启动时传入选项，省略模板 GUID 时使用 Microsoft Windows 模板。
-var options = new VmGenerationUpgradeOptions { EnableSecureBoot = true };
-// await VmGenerationUpgradeService.UpgradeToGeneration2Async(vmId, options, cancellationToken);
-```
-
-`Succeeded` 返回关机二代机的新 GUID、原名称和配置根目录。`DiskPaths` 列出所有正式硬盘，无硬盘时列表为空。`SystemDiskPath` 按固件设备顺序选择首选硬盘，无硬盘时为空。`Rejected` 表示原注册保留，`RolledBack` 表示已核实恢复原机。`CommittedCleanupPending` 和 `OutcomeUnknown` 可用原 GUID 重入，沿用已记录的选项继续清理或对账。`RetainedPaths` 给出恢复材料的位置。
-
-关机已提交但未观察到关机、分组作业未确认结束或清理写入结果未知时，保留当前阶段和恢复材料。重入时只核实日志中的本次作业与目标。无法取得终态回执、工作盘身份缺失或目录被替换时，保留相关路径供人工核对。
-
-
 ### 导入虚拟机
 
 导入分两步：**先预览拿到 `VmImportBatchSession`，等用户选好配置后再真正导入**。

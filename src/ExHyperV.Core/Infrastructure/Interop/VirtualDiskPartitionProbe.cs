@@ -69,7 +69,7 @@ internal static class VirtualDiskPartitionProbe
     internal static VirtualDiskLayout DecodeLayout(byte[] data, long capacity, Func<long, byte[]> readSector)
     {
         const int headerSize = 48, entrySize = 144;
-        VirtualDiskLayout Invalid() => new(VmPartitionLayoutMode.Corrupt, null, "分区表无法完整验证，已禁止收缩。");
+        VirtualDiskLayout Invalid() => new(VmPartitionLayoutMode.Corrupt, null, "无法验证分区表完整性，已禁止收缩。");
         if (data.Length < headerSize || capacity <= 0) return Invalid();
         int style = BitConverter.ToInt32(data), count = BitConverter.ToInt32(data, 4);
         if (style == 2) return Uninitialized(readSector(0));
@@ -111,7 +111,13 @@ internal static class VirtualDiskPartitionProbe
             if (extent.Start < previousEnd) return Invalid();
             previousEnd = extent.End;
         }
-        if (style == 1 && !VerifyGpt(mbr, capacity, readSector, extents.Count, last)) return Invalid();
+        if (style == 1)
+        {
+            var gptState = VerifyGpt(mbr, capacity, readSector, extents.Count, last);
+            if (gptState == GptVerifyResult.BackupNotAtEnd)
+                return new(VmPartitionLayoutMode.Unavailable, null, "备份 GPT 分区表尚未位于磁盘末尾，请先在系统内完成扩容后再收缩。");
+            if (gptState != GptVerifyResult.Valid) return Invalid();
+        }
         if (style == 0 && primaryTypes.All(type => type == 0) != (last == 0)) return Invalid();
         if (style == 0 && !new[] { 512L, 4096L }.Any(sector =>
             Enumerable.Range(0, 4).Where(i => primaryTypes[i] != 0).All(i =>
@@ -123,20 +129,30 @@ internal static class VirtualDiskPartitionProbe
             : new(VmPartitionLayoutMode.Regular, last, "已读取完整分区边界。");
     }
 
+    private enum GptVerifyResult { Invalid, Valid, BackupNotAtEnd }
+
+    private static bool IsUninitializedMbrSector(byte[] sector)
+    {
+        if (sector.Length < 512) return false;
+        // Windows partmgr may stamp only the 4-byte NT disk signature (0x1B8..0x1BB) on a blank RAW disk.
+        var span = sector.AsSpan(0, 512);
+        return !span[..440].ContainsAnyExcept((byte)0) && !span[444..].ContainsAnyExcept((byte)0);
+    }
+
     private static VirtualDiskLayout Uninitialized(byte[] sector) =>
-        sector.Length >= 512 && !sector.AsSpan().ContainsAnyExcept((byte)0)
-            ? new(VmPartitionLayoutMode.Empty, null, "未发现已初始化的分区表，无法证明原始数据区为空，已禁止收缩。")
-            : new(VmPartitionLayoutMode.Corrupt, null, "无法识别分区表，已禁止收缩。");
+        IsUninitializedMbrSector(sector)
+            ? new(VmPartitionLayoutMode.Empty, null, "磁盘尚未初始化分区表，当前仅支持扩展容量。")
+            : new(VmPartitionLayoutMode.Unavailable, null, "未检测到标准分区表，当前仅支持扩展容量。");
 
     // A provider may recover a degraded GPT from one copy. Before permitting
     // shrink, require both on-disk headers and entry arrays to agree with Windows.
-    private static bool VerifyGpt(byte[] firstBlock, long capacity, Func<long, byte[]> read,
+    private static GptVerifyResult VerifyGpt(byte[] firstBlock, long capacity, Func<long, byte[]> read,
         int partitionCount, long lastEnd)
     {
         int sector = firstBlock.Length >= 1024 && firstBlock.AsSpan(512, 8).SequenceEqual("EFI PART"u8) ? 512 : 4096;
-        if (capacity < 4 * sector || capacity % sector != 0) return false;
+        if (capacity < 4 * sector || capacity % sector != 0) return GptVerifyResult.Invalid;
         long lastLba = capacity / sector - 1;
-        byte[] primary = read(sector), backup = read(lastLba * sector);
+        byte[] primary = read(sector);
         bool Header(byte[] h, long self, long other)
         {
             if (h.Length < sector || !h.AsSpan(0, 8).SequenceEqual("EFI PART"u8) ||
@@ -149,41 +165,46 @@ internal static class VirtualDiskPartitionProbe
             crc.Update(header);
             return crc.Value == BitConverter.ToUInt32(h, 16);
         }
-        if (!Header(primary, 1, lastLba) || !Header(backup, lastLba, 1) ||
+        if (primary.Length < sector || !primary.AsSpan(0, 8).SequenceEqual("EFI PART"u8)) return GptVerifyResult.Invalid;
+        long altLba = BitConverter.ToInt64(primary, 32);
+        if (altLba <= 1 || altLba > lastLba) return GptVerifyResult.Invalid;
+        byte[] backup = read(altLba * sector);
+        if (!Header(primary, 1, altLba) || !Header(backup, altLba, 1) ||
             !primary.AsSpan(40, 32).SequenceEqual(backup.AsSpan(40, 32)) ||
-            !primary.AsSpan(80, 12).SequenceEqual(backup.AsSpan(80, 12))) return false;
+            !primary.AsSpan(80, 12).SequenceEqual(backup.AsSpan(80, 12))) return GptVerifyResult.Invalid;
         int count = BitConverter.ToInt32(primary, 80), stride = BitConverter.ToInt32(primary, 84);
         long bytes = (long)count * stride;
-        if (count <= 0 || stride < 128 || stride % 128 != 0 || bytes > 16 * 1024 * 1024) return false;
+        if (count <= 0 || stride < 128 || stride % 128 != 0 || bytes > 16 * 1024 * 1024) return GptVerifyResult.Invalid;
         long firstUsable = BitConverter.ToInt64(primary, 40), lastUsable = BitConverter.ToInt64(primary, 48);
         long primaryTable = BitConverter.ToInt64(primary, 72), backupTable = BitConverter.ToInt64(backup, 72);
         long sectors = 1 + (bytes - 1) / sector;
-        if (firstUsable <= 1 || lastUsable < firstUsable || lastUsable >= lastLba ||
+        if (firstUsable <= 1 || lastUsable < firstUsable || lastUsable >= altLba ||
             primaryTable < 2 || primaryTable > firstUsable - sectors ||
-            backupTable <= lastUsable || backupTable > lastLba - sectors) return false;
+            backupTable <= lastUsable || backupTable > altLba - sectors) return GptVerifyResult.Invalid;
         var table = new byte[(int)bytes];
         for (int offset = 0; offset < table.Length;)
         {
             int length = Math.Min(4096, table.Length - offset);
             byte[] front = read(primaryTable * sector + offset), back = read(backupTable * sector + offset);
-            if (front.Length < length || back.Length < length || !front.AsSpan(0, length).SequenceEqual(back.AsSpan(0, length))) return false;
+            if (front.Length < length || back.Length < length || !front.AsSpan(0, length).SequenceEqual(back.AsSpan(0, length))) return GptVerifyResult.Invalid;
             front.AsSpan(0, length).CopyTo(table.AsSpan(offset));
             offset += length;
         }
         var checksum = new Crc32();
         checksum.Update(table);
-        if (checksum.Value != BitConverter.ToUInt32(primary, 88)) return false;
+        if (checksum.Value != BitConverter.ToUInt32(primary, 88)) return GptVerifyResult.Invalid;
         long max = 0;
         int allocated = 0;
         for (int offset = 0; offset < table.Length; offset += stride)
         {
             if (new Guid(table.AsSpan(offset, 16)) == Guid.Empty) continue;
             long start = BitConverter.ToInt64(table, offset + 32), end = BitConverter.ToInt64(table, offset + 40);
-            if (start < firstUsable || end < start || end > lastUsable) return false;
+            if (start < firstUsable || end < start || end > lastUsable) return GptVerifyResult.Invalid;
             max = Math.Max(max, (end + 1) * sector);
             allocated++;
         }
-        return allocated == partitionCount && max == lastEnd;
+        if (allocated != partitionCount || max != lastEnd) return GptVerifyResult.Invalid;
+        return altLba < lastLba ? GptVerifyResult.BackupNotAtEnd : GptVerifyResult.Valid;
     }
 
     private static void Check(uint code) { if (code != 0) throw new Win32Exception((int)code); }

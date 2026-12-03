@@ -33,8 +33,6 @@ namespace ExHyperV;
 [JsonSerializable(typeof(float[]))]
 [JsonSerializable(typeof(double[]))]
 [JsonSerializable(typeof(string[]))]
-[JsonSerializable(typeof(UpgradeSource))]
-[JsonSerializable(typeof(UpgradeExtras))]
 [JsonSerializable(typeof(LinuxBundleManifest))]
 [JsonSerializable(typeof(List<LinuxBundleKernelEntry>))]
 [JsonSerializable(typeof(LinuxIsoDeviceManifest))]
@@ -46,8 +44,3 @@ internal sealed partial class CoreJson : JsonSerializerContext;
 [JsonSerializable(typeof(List<HcsCpuGroupDetail>))]
 [JsonSerializable(typeof(List<HcsLogicalProcessor>))]
 internal sealed partial class ExternalJson : JsonSerializerContext;
-
-// Published journal versions use string enum values while other Core formats use numbers.
-[JsonSourceGenerationOptions(UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]
-[JsonSerializable(typeof(UpgradeJournal))]
-internal sealed partial class UpgradeJournalJson : JsonSerializerContext;

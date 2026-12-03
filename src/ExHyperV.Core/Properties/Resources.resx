@@ -3918,51 +3918,6 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
   <data name="PCIePage_Msg_ConfirmMmioUpdate" xml:space="preserve">
     <value>Updating MMIO will turn off virtual machine “{0}”. If this host has no saved limit, the operation will also change MMIO settings and start and turn off the VM to probe the limit. The VM will remain off. Declining a later device confirmation will not undo these changes. Continue?</value>
   </data>
-  <data name="GenerationUpgradePrerequisites" xml:space="preserve">
-    <value>Generation upgrade requires a valid VM identifier and an x64 Hyper-V host.</value>
-  </data>
-  <data name="GenerationUpgrade_Preflight" xml:space="preserve">
-    <value>The original VM could not pass preflight.</value>
-  </data>
-  <data name="GenerationUpgrade_PrepareStorage" xml:space="preserve">
-    <value>Could not convert the VHD containers.</value>
-  </data>
-  <data name="GenerationUpgrade_ExportRecovery" xml:space="preserve">
-    <value>Could not verify the recovery package.</value>
-  </data>
-  <data name="GenerationUpgrade_CreateCandidate" xml:space="preserve">
-    <value>Could not prepare the generation 2 VM.</value>
-  </data>
-  <data name="GenerationUpgrade_VerifyStaged" xml:space="preserve">
-    <value>The staged VM configuration failed readback.</value>
-  </data>
-  <data name="GenerationUpgrade_RecheckSource" xml:space="preserve">
-    <value>The original configuration could not be confirmed.</value>
-  </data>
-  <data name="GenerationUpgrade_DestroySource" xml:space="preserve">
-    <value>Could not confirm unregistration of the original VM.</value>
-  </data>
-  <data name="GenerationUpgrade_PublishStorage" xml:space="preserve">
-    <value>Could not publish the converted disks.</value>
-  </data>
-  <data name="GenerationUpgrade_RestoreDevices" xml:space="preserve">
-    <value>Could not restore the original device settings.</value>
-  </data>
-  <data name="GenerationUpgrade_VerifyFinal" xml:space="preserve">
-    <value>Could not confirm the final configuration.</value>
-  </data>
-  <data name="GenerationUpgrade_Cleanup" xml:space="preserve">
-    <value>The upgrade was committed. Recovery files still need attention.</value>
-  </data>
-  <data name="GenerationUpgrade_Rollback" xml:space="preserve">
-    <value>Could not confirm restoration of the original VM.</value>
-  </data>
-  <data name="GenerationUpgrade_Complete" xml:space="preserve">
-    <value>The completed upgrade receipt could not be verified.</value>
-  </data>
-  <data name="GenerationUpgrade_Journal" xml:space="preserve">
-    <value>Could not open or lock the upgrade journal.</value>
-  </data>
   <data name="Task_Gpu_SelectPartition" xml:space="preserve">
     <value>Select partition</value>
   </data>

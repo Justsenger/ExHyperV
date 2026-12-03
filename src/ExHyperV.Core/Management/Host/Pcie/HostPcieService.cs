@@ -243,26 +243,40 @@ namespace ExHyperV.Services
         /// <param name="controllerInstanceId">控制器的完整 PnP InstanceId。</param>
         public static async Task<ApiResponse<List<ControllerDisk>>> GetControllerDisksAsync(string controllerInstanceId)
         {
-            var result = new List<ControllerDisk>();
-            if (string.IsNullOrEmpty(controllerInstanceId)) return ApiResponse<List<ControllerDisk>>.Fail("控制器 PnP 身份不能为空。", kind: ApiErrorKind.InvalidArgument);
+            if (string.IsNullOrEmpty(controllerInstanceId))
+                return ApiResponse<List<ControllerDisk>>.Fail("控制器 PnP 身份不能为空。", kind: ApiErrorKind.InvalidArgument);
+            var result = await ReadControllerDisksAsync([controllerInstanceId]);
+            return result[controllerInstanceId];
+        }
 
-            // 该控制器名下的磁盘号（磁盘 PnP 父级 == 控制器）
-            var ddResp = await WmiApi.QueryAsync(
+        // The picker checks every host device, including vendor-class storage controllers.
+        // Enumerate drives once for the whole inventory while keeping each controller's failure independent.
+        internal static async Task<Dictionary<string, ApiResponse<List<ControllerDisk>>>> ReadControllerDisksAsync(
+            IReadOnlyCollection<string> controllerIds)
+        {
+            var numbers = controllerIds.Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(id => id, _ => new HashSet<int>(), StringComparer.OrdinalIgnoreCase);
+            var result = new Dictionary<string, ApiResponse<List<ControllerDisk>>>(StringComparer.OrdinalIgnoreCase);
+            if (numbers.Count == 0) return result;
+            var drives = await WmiApi.QueryAsync(
                 "SELECT Index, PNPDeviceID FROM Win32_DiskDrive",
-                obj => new { Number = Convert.ToInt32(obj["Index"] ?? -1), Pnp = obj["PNPDeviceID"]?.ToString() ?? "" },
+                obj => (Number: Convert.ToInt32(obj["Index"] ?? -1), Pnp: obj["PNPDeviceID"]?.ToString() ?? ""),
                 WmiScope.CimV2);
-            if (!ddResp.Success) return ApiResponse<List<ControllerDisk>>.Fail(ddResp.Error, ddResp.Code, ddResp.ErrorSource, ddResp.Exception, ddResp.ErrorKind);
-
-            var diskNumbers = new HashSet<int>();
-            foreach (var d in ddResp.Data ?? [])
+            if (!drives.Success)
             {
-                if (d.Number < 0 || string.IsNullOrEmpty(d.Pnp)) continue;
-                if (string.Equals(Win32Api.GetDeviceParent(d.Pnp), controllerInstanceId, StringComparison.OrdinalIgnoreCase))
-                    diskNumbers.Add(d.Number);
+                var failure = ApiResponse<List<ControllerDisk>>.Fail(drives.Error, drives.Code, drives.ErrorSource, drives.Exception, drives.ErrorKind);
+                foreach (var id in numbers.Keys) result[id] = failure;
+                return result;
             }
-            if (diskNumbers.Count == 0) return ApiResponse<List<ControllerDisk>>.Ok(result);
+            foreach (var drive in drives.Data ?? [])
+            {
+                if (drive.Number >= 0 && drive.Pnp.Length != 0 && Win32Api.GetDeviceParent(drive.Pnp) is { } parent
+                    && numbers.TryGetValue(parent, out var attached)) attached.Add(drive.Number);
+            }
+            foreach (var (id, attached) in numbers)
+                if (attached.Count == 0) result[id] = ApiResponse<List<ControllerDisk>>.Ok([]);
+            if (result.Count == numbers.Count) return result;
 
-            // 这些磁盘的系统/启动/在线状态
             var mdResp = await WmiApi.QueryCimAsync(
                 "SELECT Number, FriendlyName, UniqueId, SerialNumber, Size, IsSystem, IsBoot, IsOffline, IsReadOnly FROM MSFT_Disk",
                 obj => new ControllerDisk(
@@ -279,16 +293,70 @@ namespace ExHyperV.Services
                         Convert.ToBoolean(obj["IsBoot"]))
                 },
                 WmiScope.Storage);
-            if (!mdResp.Success) return ApiResponse<List<ControllerDisk>>.Fail(mdResp.Error, mdResp.Code, mdResp.ErrorSource, mdResp.Exception, mdResp.ErrorKind);
-            result.AddRange((mdResp.Data ?? []).Where(x => diskNumbers.Contains(x.Number)));
-            if (result.Count != diskNumbers.Count)
-                return ApiResponse<List<ControllerDisk>>.Fail("控制器关联磁盘尚未完成枚举，请重新查询后分配。", kind: ApiErrorKind.Conflict);
-            return ApiResponse<List<ControllerDisk>>.Ok(result);
+            foreach (var (id, attached) in numbers)
+            {
+                if (attached.Count == 0) continue;
+                if (!mdResp.Success)
+                {
+                    result[id] = ApiResponse<List<ControllerDisk>>.Fail(mdResp.Error, mdResp.Code, mdResp.ErrorSource, mdResp.Exception, mdResp.ErrorKind);
+                    continue;
+                }
+                var disks = (mdResp.Data ?? []).Where(d => attached.Contains(d.Number)).ToList();
+                result[id] = disks.Count == attached.Count ? ApiResponse<List<ControllerDisk>>.Ok(disks)
+                    : ApiResponse<List<ControllerDisk>>.Fail("控制器关联磁盘尚未完成枚举，请重新查询后分配。", kind: ApiErrorKind.Conflict);
+            }
+            return result;
         }
 
         /// <summary>读取宿主 PCIe 设备、当前归属与可选虚拟机目标。</summary>
         /// <returns>设备与稳定 GUID 目标列表，显式 WMI 查询失败返回错误，原生 PnP 枚举的部分失败仍可能表现为设备缺项或空清单。</returns>
         public static Task<ApiResponse<PcieHostInfo>> GetPCIeInfoAsync() => ReadPcieInfoAsync(false);
+
+        private static async Task<ApiResponse<List<string>>> ReadAssignedIdsAsync(Guid vmId, bool requireCompleteAssignments)
+        {
+            var ids = new List<string>();
+            var settingResp = await WmiApi.QueryAsync(
+                $"SELECT InstanceID FROM Msvm_VirtualSystemSettingData " +
+                $"WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                obj => obj["InstanceID"]?.ToString() ?? string.Empty,
+                WmiScope.HyperV);
+            if (!settingResp.Success) return ApiResponse<List<string>>.Fail(settingResp.Error, settingResp.Code, settingResp.ErrorSource, settingResp.Exception, settingResp.ErrorKind);
+            if (!settingResp.HasData || settingResp.Data.Count == 0)
+                return ApiResponse<List<string>>.Fail("查询期间虚拟机配置已变化，请重新读取 PCIe 归属。", kind: ApiErrorKind.Conflict);
+            if (requireCompleteAssignments && settingResp.Data.Any(string.IsNullOrWhiteSpace))
+                return ApiResponse<List<string>>.Fail("无法确认虚拟机配置身份，未执行 PCIe 分配。", kind: ApiErrorKind.InvalidState);
+
+            foreach (var settingId in (settingResp.Data ?? []).Where(s => !string.IsNullOrEmpty(s)))
+            {
+                string escapedSettingId = WmiApi.Escape(settingId);
+                var pciResp = await WmiApi.QueryAsync(
+                    $"SELECT HostResource FROM Msvm_PciExpressSettingData " +
+                    $"WHERE InstanceID LIKE '{escapedSettingId}\\\\%'",
+                    obj => obj["HostResource"] is string[] hr && hr.Length > 0 ? hr[0] : null,
+                    WmiScope.HyperV);
+
+                if (!pciResp.Success) return ApiResponse<List<string>>.Fail(pciResp.Error, pciResp.Code, pciResp.ErrorSource, pciResp.Exception, pciResp.ErrorKind);
+                if (requireCompleteAssignments && (pciResp.Data ?? []).Any(string.IsNullOrWhiteSpace))
+                    return ApiResponse<List<string>>.Fail("PCIe 设备资源引用缺失，无法确认当前归属。", kind: ApiErrorKind.InvalidState);
+                foreach (var hostResource in (pciResp.Data ?? []).Where(r => r != null))
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(
+                        hostResource!, @"DeviceID=""Microsoft:[^\\]+\\\\(.+?)""");
+                    if (!match.Success)
+                    {
+                        if (requireCompleteAssignments)
+                            return ApiResponse<List<string>>.Fail("无法解析 PCIe 设备资源引用，未执行分配。", kind: ApiErrorKind.InvalidState);
+                        continue;
+                    }
+                    string rawId = match.Groups[1].Value.Replace("\\\\", "\\");
+                    string pureId = GetPureId(rawId);
+                    if (!string.IsNullOrEmpty(pureId)) ids.Add(pureId);
+                    else if (requireCompleteAssignments)
+                        return ApiResponse<List<string>>.Fail("PCIe 设备资源身份无效，未执行分配。", kind: ApiErrorKind.InvalidState);
+                }
+            }
+            return ApiResponse<List<string>>.Ok(ids);
+        }
 
         private static async Task<ApiResponse<PcieHostInfo>> ReadPcieInfoAsync(bool requireCompleteAssignments)
         {
@@ -300,12 +368,15 @@ namespace ExHyperV.Services
                 try
                 {
                     var pciInfoProvider = new PciIds();
-                    await pciInfoProvider.EnsureInitializedAsync();
+                    var metadata = pciInfoProvider.EnsureInitializedAsync();
+                    var enumeration = Task.Run(() => Win32Api.GetAllDevices());
                     var vmDeviceAssignments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-                    var vmResp = await WmiApi.QueryAsync(
+                    var targets = WmiApi.QueryAsync(
                         "SELECT Name, ElementName FROM Msvm_ComputerSystem",
                         obj => (Id: obj["Name"]?.ToString(), Name: obj["ElementName"]?.ToString()), WmiScope.HyperV);
+                    await Task.WhenAll(metadata, enumeration, targets);
+                    var vmResp = await targets;
                     if (!vmResp.Success) return ApiResponse<PcieHostInfo>.Fail(vmResp.Error, vmResp.Code, vmResp.ErrorSource, vmResp.Exception, vmResp.ErrorKind);
                     foreach (var vm in vmResp.Data ?? [])
                         if (Guid.TryParse(vm.Id, out var id) && id != Guid.Empty)
@@ -313,58 +384,29 @@ namespace ExHyperV.Services
 
                     // WMI 替换 Get-VMAssignableDevice：
                     // Msvm_ComputerSystem → Msvm_VirtualSystemSettingData(Realized) → Msvm_PciExpressSettingData → HostResource
-                    foreach (var target in vmTargets)
-                    {
-                        var settingResp = await WmiApi.QueryAsync(
-                            $"SELECT InstanceID FROM Msvm_VirtualSystemSettingData " +
-                            $"WHERE {VmIdentity.SettingsPredicate(target.VirtualMachineId!.Value)}",
-                            obj => obj["InstanceID"]?.ToString() ?? string.Empty,
-                            WmiScope.HyperV);
-                        if (!settingResp.Success) return ApiResponse<PcieHostInfo>.Fail(settingResp.Error, settingResp.Code, settingResp.ErrorSource, settingResp.Exception, settingResp.ErrorKind);
-                        if (!settingResp.HasData || settingResp.Data.Count == 0)
-                            return ApiResponse<PcieHostInfo>.Fail("查询期间虚拟机配置已变化，请重新读取 PCIe 归属。", kind: ApiErrorKind.Conflict);
-                        if (requireCompleteAssignments && settingResp.Data.Any(string.IsNullOrWhiteSpace))
-                            return ApiResponse<PcieHostInfo>.Fail("无法确认虚拟机配置身份，未执行 PCIe 分配。", kind: ApiErrorKind.InvalidState);
-
-                        foreach (var settingId in (settingResp.Data ?? []).Where(s => !string.IsNullOrEmpty(s)))
+                    var assignments = new ApiResponse<List<string>>[vmTargets.Count];
+                    await Parallel.ForEachAsync(Enumerable.Range(0, vmTargets.Count),
+                        new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (index, _) =>
                         {
-                            string escapedSettingId = WmiApi.Escape(settingId);
-                            var pciResp = await WmiApi.QueryAsync(
-                                $"SELECT HostResource FROM Msvm_PciExpressSettingData " +
-                                $"WHERE InstanceID LIKE '{escapedSettingId}\\\\%'",
-                                obj => obj["HostResource"] is string[] hr && hr.Length > 0 ? hr[0] : null,
-                                WmiScope.HyperV);
-
-                            if (!pciResp.Success) return ApiResponse<PcieHostInfo>.Fail(pciResp.Error, pciResp.Code, pciResp.ErrorSource, pciResp.Exception, pciResp.ErrorKind);
-                            if (requireCompleteAssignments && (pciResp.Data ?? []).Any(string.IsNullOrWhiteSpace))
-                                return ApiResponse<PcieHostInfo>.Fail("PCIe 设备资源引用缺失，无法确认当前归属。", kind: ApiErrorKind.InvalidState);
-                            foreach (var hostResource in (pciResp.Data ?? []).Where(r => r != null))
-                            {
-                                var match = System.Text.RegularExpressions.Regex.Match(
-                                    hostResource!, @"DeviceID=""Microsoft:[^\\]+\\\\(.+?)""");
-                                if (!match.Success)
-                                {
-                                    if (requireCompleteAssignments)
-                                        return ApiResponse<PcieHostInfo>.Fail("无法解析 PCIe 设备资源引用，未执行分配。", kind: ApiErrorKind.InvalidState);
-                                    continue;
-                                }
-                                string rawId = match.Groups[1].Value.Replace("\\\\", "\\");
-                                string pureId = GetPureId(rawId);
-                                if (!string.IsNullOrEmpty(pureId))
-                                {
-                                    if (requireCompleteAssignments && vmDeviceAssignments.TryGetValue(pureId, out var owner)
-                                        && !owner.Equals(target.ToInternalStatus(), StringComparison.OrdinalIgnoreCase))
-                                        return ApiResponse<PcieHostInfo>.Fail("同一 PCIe 设备出现多个虚拟机归属，未执行分配。", kind: ApiErrorKind.AmbiguousTarget);
-                                    vmDeviceAssignments[pureId] = target.ToInternalStatus();
-                                }
-                                else if (requireCompleteAssignments)
-                                    return ApiResponse<PcieHostInfo>.Fail("PCIe 设备资源身份无效，未执行分配。", kind: ApiErrorKind.InvalidState);
-                            }
+                            assignments[index] = await ReadAssignedIdsAsync(vmTargets[index].VirtualMachineId!.Value, requireCompleteAssignments);
+                        });
+                    for (int i = 0; i < assignments.Length; i++)
+                    {
+                        var result = assignments[i];
+                        if (!result.HasData)
+                            return ApiResponse<PcieHostInfo>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+                        string target = vmTargets[i].ToInternalStatus();
+                        foreach (var id in result.Data)
+                        {
+                            if (requireCompleteAssignments && vmDeviceAssignments.TryGetValue(id, out var owner)
+                                && !owner.Equals(target, StringComparison.OrdinalIgnoreCase))
+                                return ApiResponse<PcieHostInfo>.Fail("同一 PCIe 设备出现多个虚拟机归属，未执行分配。", kind: ApiErrorKind.AmbiguousTarget);
+                            vmDeviceAssignments[id] = target;
                         }
                     }
 
                     // ── 2. 枚举所有 PCI 设备（Win32Api，替换 Get-PnpDevice）──────────
-                    var allPciDevices = await Task.Run(() => Win32Api.GetAllDevices());
+                    var allPciDevices = await enumeration;
                     var childrenByParent = allPciDevices
                         .Where(d => !string.IsNullOrWhiteSpace(d.ParentInstanceId))
                         .GroupBy(d => d.ParentInstanceId, StringComparer.OrdinalIgnoreCase)

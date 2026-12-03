@@ -109,14 +109,16 @@ public static partial class VmStorageService
                     if (VirtualDiskLinkage.HasEmptyAllocationTable(file))
                         layout = new(VmPartitionLayoutMode.Empty, 0, "已确认动态磁盘尚未分配任何数据块。");
                 }
-                using var reader = new VirtualDiskMetadataReader();
-                minimum = reader.ReadMinimumSize(drive.PathOrDiskNumber);
+                if (layout?.LastEnd is >= 0)
+                {
+                    using var reader = new VirtualDiskMetadataReader();
+                    minimum = reader.ReadMinimumSize(drive.PathOrDiskNumber);
+                }
             }
             catch (Exception ex) when (ex is not CoreOperationException)
             {
-                string error = "无法可靠读取收缩下限，已禁止收缩。" + ex.Message;
-                layout = layout == null ? new(VmPartitionLayoutMode.Unavailable, null, error)
-                    : layout with { Message = layout.Message + error };
+                CoreDiagnostics.Report("DiskResizeProbeFailed", error: ex);
+                layout ??= new(VmPartitionLayoutMode.Unavailable, null, "无法确认磁盘安全收缩下限，已禁止收缩。");
             }
         }
         return CalculateResize(drive, access, minimum, layout);

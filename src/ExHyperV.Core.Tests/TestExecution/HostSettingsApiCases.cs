@@ -10,7 +10,7 @@ internal static class HostSettingsApiCases
     internal static bool Supports(CatalogTest p) => p.Api is "HostGpuService.GetAssignmentRestrictionsRelaxed()" or "HostGpuService.SetAssignmentRestrictionsRelaxed()"
         or "HostOpenHclService.SetFirmwareLoadFromFileEnabled()" or "HyperVNumaService.GetNumaSpanningEnabledAsync()" or "HyperVNumaService.SetNumaSpanningEnabledAsync()"
         or "HyperVHostSettingsService.GetAsync()" or "HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync()" or "HostDiskService.SetDefaultVirtualHardDiskPathAsync()"
-        or "HostNetworkService.SetDynamicMacAddressRangeAsync()" or "HostConsoleService.SetEnhancedSessionModeEnabledAsync()" or "HostPowerPlanService.SetActivePowerPlan()"
+        or "HostNetworkService.SetDynamicMacAddressRangeAsync()" or "HostConsoleService.SetEnhancedSessionModeEnabledAsync()"
         or "HostVolumeAutoMountService.GetState()" or "HostVolumeAutoMountService.SetEnabledAsync()";
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
@@ -46,16 +46,6 @@ internal static class HostSettingsApiCases
             restore.Registry(key, value);
             foreach (bool enabled in new[] { true, false })
             { var result = c.Call(() => HostOpenHclService.SetFirmwareLoadFromFileEnabled(enabled)); c.Require(result.Success, result.Error); using var opened = Registry.LocalMachine.OpenSubKey(key); c.Require(enabled ? opened?.GetValue(value) is int v && v == 1 : opened?.GetValue(value) is null, "OpenHCL 开关原始值"); }
-            return;
-        }
-        if (p.Api == "HostPowerPlanService.SetActivePowerPlan()")
-        {
-            var plans = await WindowsTestCommand.RunAsync("$s=powercfg /list; if($LASTEXITCODE){throw ($s -join ' ')}; @{ids=@([regex]::Matches(($s -join ' '),'[0-9a-fA-F-]{36}')|ForEach-Object {$_.Value})}|ConvertTo-Json");
-            var ids = plans.GetProperty("ids").EnumerateArray().Select(v => Guid.Parse(v.GetString()!)).ToArray();
-            if (ids.Length < 2) throw new ApiCheckSkippedException("宿主仅有一个电源计划，缺少可切换的第二个计划。");
-            await restore.PowerAsync();
-            foreach (var id in ids)
-            { c.Call(() => HostPowerPlanService.SetActivePowerPlan(id)); var actual = await WindowsTestCommand.RunAsync("$s=powercfg /getactivescheme; [regex]::Match(($s -join ' '),'[0-9a-fA-F-]{36}').Value|ConvertTo-Json"); c.Equal(id, Guid.Parse(actual.GetString()!), "活动电源计划 GUID"); }
             return;
         }
         if (p.Api.StartsWith("HostVolumeAutoMountService.", StringComparison.Ordinal))

@@ -126,6 +126,11 @@ namespace ExHyperV.Services
         private static ulong? _cachedCeilingMb;
         private static readonly SemaphoreSlim CeilingProbeLock = new(1, 1);
 
+        // vmwp.exe 对不同配置版本和代数虚拟机的 GPA 空间硬封顶（MiB）
+        private const ulong Gen1OrLegacyCeilingMiB = 1048576UL;   // 40-bit = 1 TiB（< v8.0 或 Gen 1）
+        private const ulong Gen2V9CeilingMiB = 16777216UL;        // 44-bit = 16 TiB（Gen 2 v8.0..v9.1）
+        private const ulong Gen2ModernCeilingMiB = 268435456UL;   // 48-bit = 256 TiB（Gen 2 >= v9.2）
+
         /// <summary>复用主机已保存的 MMIO 上限；无结果时通过目标虚拟机逐档启停探测，再写入 MMIO 方案。</summary>
         /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
         /// <returns>最终配置写入结果；探测或提交失败保留说明。操作可能部分改写配置，首次探测包括强制下电及保存主机级结果。</returns>
@@ -137,19 +142,32 @@ namespace ExHyperV.Services
                 return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
             try
             {
-                ulong ceilingMb = await EnsureCeilingAsync(vmId);
-
-                var p = ComputeMmioPlan(ceilingMb);
-
-                CoreDiagnostics.Report("MmioCalculated", TraceEventType.Verbose);
-                CoreDiagnostics.Report("HighMmioBase", TraceEventType.Verbose, details: $"mib={p.BaseMiB}");
-                CoreDiagnostics.Report("HighMmioSize", TraceEventType.Verbose, details: $"mib={p.HighSizeMiB}");
-                CoreDiagnostics.Report("LowMmioSize", TraceEventType.Verbose, details: $"mib={p.LowSizeMiB}");
+                ulong hostCeilingMb = await EnsureCeilingAsync(vmId);
+                uint? vmPhysicalAddressWidth = await TryReadVmPhysicalAddressWidthAsync(vmId);
 
                 var resp = await WmiApi.WithObjectAsync(
                     wql: RealizedSettingsWql(vmId),
                     modifier: obj =>
                     {
+                        string subType = obj["VirtualSystemSubType"]?.ToString() ?? string.Empty;
+                        int generation = subType == "Microsoft:Hyper-V:SubType:1" ? 1 : 2;
+                        Version? configVersion = Version.TryParse(obj["Version"]?.ToString(), out var parsed) ? parsed : null;
+                        bool isIsolated = (obj.TryGet<bool>("GuestStateIsolationEnabled") ?? false)
+                            || (obj.TryGet<ushort>("GuestStateIsolationType") is > 0);
+
+                        ulong effectiveCeilingMb = ClampCeilingForVm(
+                            hostCeilingMb,
+                            generation,
+                            configVersion,
+                            vmPhysicalAddressWidth,
+                            isIsolated);
+                        var p = ComputeMmioPlan(effectiveCeilingMb);
+
+                        CoreDiagnostics.Report("MmioCalculated", TraceEventType.Verbose);
+                        CoreDiagnostics.Report("HighMmioBase", TraceEventType.Verbose, details: $"mib={p.BaseMiB}");
+                        CoreDiagnostics.Report("HighMmioSize", TraceEventType.Verbose, details: $"mib={p.HighSizeMiB}");
+                        CoreDiagnostics.Report("LowMmioSize", TraceEventType.Verbose, details: $"mib={p.LowSizeMiB}");
+
                         obj["HighMmioGapBase"] = p.BaseMiB;
                         obj["HighMmioGapSize"] = p.HighSizeMiB;
                         obj["LowMmioGapSize"] = p.LowSizeMiB;
@@ -181,17 +199,67 @@ namespace ExHyperV.Services
             return ComputeMmioPlan(ceilingMb);
         }
 
-        private static MmioPlan ComputeMmioPlan(ulong ceilingMb)
+        internal static MmioPlan ComputeMmioPlan(ulong ceilingMb)
         {
             ulong finalBase = ceilingMb / 2;
-            ulong remaining = ceilingMb - finalBase - 1024;
+            ulong remaining = ceilingMb > finalBase + 1024 ? ceilingMb - finalBase - 1024 : 0;
             ulong finalHighSize = Math.Min(remaining, DefaultHighSizeMiB);
             return new MmioPlan(finalBase, finalHighSize, 3584UL);
         }
 
         /// <summary>
-        /// 取得本次配置操作使用的主机 MMIO 上限。配置文件里有就直接使用；
-        /// 没有才逐档启动探测，测得即写盘持久化。探测失败仅当前操作使用回退值，后续虚拟机继续探测。
+        /// 结合 vmwp.exe 对配置版本、虚拟机代数、单机物理地址位宽与隔离边界的限制，钳制目标虚拟机可用 MMIO 上限。
+        /// </summary>
+        internal static ulong ClampCeilingForVm(
+            ulong hostCeilingMb,
+            int generation,
+            Version? configVersion,
+            uint? vmPhysicalAddressWidth,
+            bool isIsolated)
+        {
+            ulong versionCapMb = configVersion is not null && configVersion < new Version(8, 0)
+                ? Gen1OrLegacyCeilingMiB
+                : generation == 1
+                    ? Gen1OrLegacyCeilingMiB
+                    : configVersion is not null && configVersion <= new Version(9, 1)
+                        ? Gen2V9CeilingMiB
+                        : Gen2ModernCeilingMiB;
+
+            ulong effective = Math.Min(hostCeilingMb, versionCapMb);
+
+            if (vmPhysicalAddressWidth is uint vmPaw &&
+                HypervisorAddressWidthInfo.ToHostMmioCeilingMiB(vmPaw) is ulong vmPawCeilingMb)
+            {
+                effective = Math.Min(effective, vmPawCeilingMb);
+            }
+
+            if (isIsolated && effective > 0)
+                effective /= 2;
+
+            return effective;
+        }
+
+        private static async Task<uint?> TryReadVmPhysicalAddressWidthAsync(Guid vmId)
+        {
+            try
+            {
+                string escapedId = WmiApi.Escape(vmId.ToString("D"));
+                var resp = await WmiApi.QueryFirstAsync(
+                    $"SELECT * FROM Msvm_ProcessorSettingData WHERE InstanceID LIKE 'Microsoft:{escapedId}\\\\%'",
+                    obj => obj.TryGet<uint>("PhysicalAddressWidth"));
+                return resp.HasData && resp.Data is uint width && HypervisorAddressWidthInfo.IsValidPhysicalAddressWidth(width)
+                    ? width
+                    : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 取得本次配置操作使用的主机 MMIO 上限。优先复用缓存与持久化配置，
+        /// 缺失时直接向 Hypervisor 查询物理地址位宽，仅在极端老旧系统查询不可用时回退启停探测。
         /// </summary>
         private static async Task<ulong> EnsureCeilingAsync(Guid vmId)
         {
@@ -206,6 +274,19 @@ namespace ExHyperV.Services
                 {
                     _cachedCeilingMb = saved;
                     return saved;
+                }
+
+                if (HypervisorAddressWidthInfo.ReadPhysicalAddressWidth() is uint hostPaw &&
+                    HypervisorAddressWidthInfo.ToHostMmioCeilingMiB(hostPaw) is ulong directCeilingMb &&
+                    directCeilingMb > 0)
+                {
+                    CoreDiagnostics.Report(
+                        "MmioCeilingDetected",
+                        TraceEventType.Information,
+                        details: $"mib={directCeilingMb},source=hypervisor,bits={hostPaw}");
+                    _cachedCeilingMb = directCeilingMb;
+                    MmioSettingsStore.SaveMmioCeilingMb(directCeilingMb);
+                    return directCeilingMb;
                 }
 
                 ulong ceilingMb = await QueryHostMmioCeilingMbAsync(vmId);

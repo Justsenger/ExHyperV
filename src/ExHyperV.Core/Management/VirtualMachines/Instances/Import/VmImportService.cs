@@ -226,27 +226,8 @@ public static partial class VmImportService
         return await ImportSessionCoreAsync(session, options, progress, operation.Token);
     }
 
-    // The no-disk recovery package is private to the upgrade. Validate the complete disk set
-    // before DestroySystem and again when registering the original identity.
-    internal static async Task<VmImportSession> OpenUpgradeRecoveryAsync(string config, Guid id, IEnumerable<string> disks)
-    {
-        string root = Directory.GetParent(Path.GetDirectoryName(config)!)!.FullName;
-        var session = await PrepareSessionAsync(root, VmImportSourceKind.Folder, VmImportPlacementMode.ExistingDirectory,
-            new SourceLayout(root, config, root, null, null, null, null), null, CancellationToken.None);
-        var expected = disks.Order(StringComparer.OrdinalIgnoreCase);
-        var actual = session.Preview.Disks.Select(d => d.SourcePath).Order(StringComparer.OrdinalIgnoreCase);
-        if (GetPreviewError([session.Preview]) == null && session.Preview.OriginalGuid == id && session.Preview.Generation == 1 &&
-            expected.SequenceEqual(actual, StringComparer.OrdinalIgnoreCase)) return session;
-        await session.DisposeAsync();
-        throw new InvalidDataException("Recovery package identity or disk inventory does not match the source.");
-    }
-
-    internal static Task<VmImportResult> RegisterUpgradeRecoveryAsync(VmImportSession session, UpgradeSource original) =>
-        ImportSessionCoreAsync(session, new VmImportOptions(VmImportGuidMode.Preserve), null, CancellationToken.None, original);
-
     private static async Task<VmImportResult> ImportSessionCoreAsync(
-        VmImportSession session, VmImportOptions options, IProgress<int>? progress, CancellationToken cancellationToken,
-        UpgradeSource? recovery = null)
+        VmImportSession session, VmImportOptions options, IProgress<int>? progress, CancellationToken cancellationToken)
     {
         RefreshRetainedImportPaths(session);
         if (session.IsRealized)
@@ -316,8 +297,8 @@ public static partial class VmImportService
                 // 配置、快照与分页文件继续留在来源目录中。
                 await MovePlannedDataRootsAsync(
                     session,
-                    recovery?.Root ?? session.SourceRoot,
-                    cancellationToken, recovery);
+                    session.SourceRoot,
+                    cancellationToken);
                 // 导出配置会保留源主机上的绝对 VHD 路径。即使那个旧路径当前仍存在，
                 // “使用现有目录”也必须把计划虚拟机显式改指向用户选择目录内的磁盘，
                 // 否则注册成功后会悄悄继续使用源盘，目录本身并不自包含。
@@ -789,7 +770,7 @@ public static partial class VmImportService
     private static async Task MovePlannedDataRootsAsync(
         VmImportSession session,
         string configRoot,
-        CancellationToken cancellationToken, UpgradeSource? recovery = null)
+        CancellationToken cancellationToken)
     {
         using var planned = new ManagementObject(session.PlannedSystemPath);
         planned.Get();
@@ -808,8 +789,7 @@ public static partial class VmImportService
                  })
         {
             if (settings.Properties[property] != null)
-                settings[property] = recovery != null && recovery.Hardware.GetProperty("System").TryGetProperty(property, out var path)
-                    ? path.GetString() : configRoot;
+                settings[property] = configRoot;
         }
 
         await InvokeObservedImportMethodAsync(session, "ModifySystemSettings",

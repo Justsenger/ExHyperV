@@ -268,7 +268,7 @@ namespace ExHyperV.Services
             if (processId <= 0)
             {
                 return requestResult.Success
-                    ? WmiJobWaiter.Unknown("已接受关机请求，但尚未确认虚拟机已关闭。")
+                    ? WmiJobWaiter.Unknown("已发送关机请求，但虚拟机未响应。")
                     : requestResult;
             }
 

@@ -138,7 +138,10 @@ public static partial class VmNetworkService
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <returns>成功时包含网卡列表，可为空，虚拟机不存在或任一必要查询失败时返回失败，不用空集合代替错误。</returns>
     /// <remarks>当前连接没有某类可选功能设置时保留模型默认值；读取这些设置发生错误时仍返回失败。</remarks>
-    public static Task<ApiResponse<List<VmNetworkAdapter>>> GetNetworkAdaptersAsync(Guid vmId) => Task.Run(async () =>
+    public static Task<ApiResponse<List<VmNetworkAdapter>>> GetNetworkAdaptersAsync(Guid vmId) =>
+        GetNetworkAdaptersAsync(vmId, includeDynamicIps: true);
+
+    internal static Task<ApiResponse<List<VmNetworkAdapter>>> GetNetworkAdaptersAsync(Guid vmId, bool includeDynamicIps) => Task.Run(async () =>
     {
         try
         {
@@ -183,18 +186,25 @@ public static partial class VmNetworkService
                 if (allocation != null)
                 {
                     adapter.IsConnected = allocation.IsConnected;
+                    Task<ApiResponse<string?>>? switchNameTask = null;
                     if (allocation.HostResources.Length > 0)
                     {
                         adapter.SwitchId = TargetSwitchId(allocation.HostResources[0]);
-                        var switchName = await GetSwitchNameByGuidAsync(adapter.SwitchId?.ToString("D"));
-                        if (!switchName.Success) return QueryFailure<List<VmNetworkAdapter>, string?>(switchName);
-                        adapter.SwitchIdentity = switchName.Data ?? string.Empty;
+                        switchNameTask = GetSwitchNameByGuidAsync(adapter.SwitchId?.ToString("D"));
                     }
                     string safeId = allocation.Id.Replace(@"\", @"\\").Replace("'", "\\'");
                     string relPath = $"Msvm_EthernetPortAllocationSettingData.InstanceID=\"{safeId}\"";
-                    var features = await WmiApi.QueryAsync(
+                    var featuresTask = WmiApi.QueryAsync(
                         $"ASSOCIATORS OF {{{relPath}}} WHERE AssocClass = Msvm_EthernetPortSettingDataComponent ResultClass = Msvm_EthernetSwitchPortFeatureSettingData",
                         feature => { ParseFeatureSettings(adapter, feature); return true; });
+                    if (switchNameTask != null)
+                    {
+                        await Task.WhenAll(switchNameTask, featuresTask);
+                        var switchName = await switchNameTask;
+                        if (!switchName.Success) return QueryFailure<List<VmNetworkAdapter>, string?>(switchName);
+                        adapter.SwitchIdentity = switchName.Data ?? string.Empty;
+                    }
+                    var features = await featuresTask;
                     if (!features.Success) return QueryFailure<List<VmNetworkAdapter>, List<bool>>(features);
                 }
                 else
@@ -204,8 +214,11 @@ public static partial class VmNetworkService
                 }
                 adapters.Add(adapter);
             }
-            var addresses = await FillDynamicIpsAsync(vmId, adapters);
-            if (!addresses.Success) CoreDiagnostics.Report("AdapterAddressLookupFailed", details: addresses.Error);
+            if (includeDynamicIps)
+            {
+                var addresses = await FillDynamicIpsCoreAsync(vmId, adapters, validateOwnership: false);
+                if (!addresses.Success) CoreDiagnostics.Report("AdapterAddressLookupFailed", details: addresses.Error);
+            }
             return ApiResponse<List<VmNetworkAdapter>>.Ok(adapters);
         }
         catch (Exception ex)
@@ -274,31 +287,31 @@ public static partial class VmNetworkService
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <param name="adapters">该虚拟机查询返回的网卡对象集合。</param>
     /// <returns>全部解析完成时成功；失败时返回原因，已更新的地址保留。</returns>
-    public static async Task<ApiResponse> FillDynamicIpsAsync(Guid vmId, IEnumerable<VmNetworkAdapter> adapters)
+    public static Task<ApiResponse> FillDynamicIpsAsync(Guid vmId, IEnumerable<VmNetworkAdapter> adapters) =>
+        FillDynamicIpsCoreAsync(vmId, adapters, validateOwnership: true);
+
+    private static async Task<ApiResponse> FillDynamicIpsCoreAsync(Guid vmId, IEnumerable<VmNetworkAdapter> adapters, bool validateOwnership)
     {
         ArgumentNullException.ThrowIfNull(adapters);
         if (vmId == Guid.Empty) return ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
-        ApiResponse? guestError = null;
-        foreach (var adapter in adapters)
+        var list = adapters as IReadOnlyList<VmNetworkAdapter> ?? adapters.ToList();
+        if (list.Count == 0) return ApiResponse.Ok();
+        var results = await Task.WhenAll(list.Select(async adapter =>
         {
-            try
-            {
-                var result = await ReadAdapterIpsAsync(vmId, adapter);
-                if (!result.Success) guestError ??= result;
-            }
-            catch (Exception ex)
-            {
-                guestError ??= ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed);
-            }
-        }
-        return guestError ?? ApiResponse.Ok();
+            try { return await ReadAdapterIpsAsync(vmId, adapter, validateOwnership); }
+            catch (Exception ex) { return ApiResponse.Fail(ex.Message, exception: ex, kind: ApiErrorKind.OperationFailed); }
+        }));
+        return results.FirstOrDefault(r => !r.Success) ?? ApiResponse.Ok();
     }
 
-    private static async Task<ApiResponse> ReadAdapterIpsAsync(Guid vmId, VmNetworkAdapter adapter)
+    private static async Task<ApiResponse> ReadAdapterIpsAsync(Guid vmId, VmNetworkAdapter adapter, bool validateOwnership)
     {
         ApiResponse? guestError = null;
-        var ownership = await ValidateAdapterOwnershipAsync(vmId, adapter.Id);
-        if (!ownership.Success) return ownership;
+        if (validateOwnership)
+        {
+            var ownership = await ValidateAdapterOwnershipAsync(vmId, adapter.Id);
+            if (!ownership.Success) return ownership;
+        }
         var reported = adapter.IpAddresses ?? [];
         if (reported.Count == 0)
         {

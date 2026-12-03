@@ -1268,39 +1268,6 @@
       ],
       "group": "vm"
     },
-    "ExHyperV.Models.VmGenerationUpgradeOptions": {
-      "title": "虚拟机代际升级选项",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "实例",
-        "升级"
-      ],
-      "group": "vm"
-    },
-    "ExHyperV.Models.VmGenerationUpgradeResult": {
-      "title": "虚拟机代际升级结果",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "实例",
-        "升级"
-      ],
-      "group": "vm"
-    },
-    "ExHyperV.Models.VmGenerationUpgradeStatus": {
-      "title": "虚拟机代际升级状态",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "实例",
-        "升级"
-      ],
-      "group": "vm"
-    },
     "ExHyperV.Models.VmGpuAssignment": {
       "title": "已分配 GPU",
       "role": "contract",
@@ -2259,72 +2226,6 @@
       ],
       "group": "devices"
     },
-    "ExHyperV.Services.HostPowerPlan": {
-      "title": "宿主电源计划",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "电源"
-      ],
-      "group": "host"
-    },
-    "ExHyperV.Services.HostPowerPlanService": {
-      "title": "宿主电源计划管理",
-      "role": "entry",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "电源"
-      ],
-      "group": "host"
-    },
-    "ExHyperV.Services.HostPowerSetting": {
-      "title": "宿主电源设置项",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "电源"
-      ],
-      "group": "host"
-    },
-    "ExHyperV.Services.HostPowerSettingOption": {
-      "title": "宿主电源设置选项",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "电源"
-      ],
-      "group": "host"
-    },
-    "ExHyperV.Services.HostPowerSettingValueKind": {
-      "title": "宿主电源设置值类型",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "电源"
-      ],
-      "group": "host"
-    },
-    "ExHyperV.Services.HostPowerSubgroup": {
-      "title": "宿主电源设置子组",
-      "role": "contract",
-      "path": [
-        "管理层面",
-        "宿主",
-        "查询",
-        "电源"
-      ],
-      "group": "host"
-    },
     "ExHyperV.Services.HostProcessorPlatform": {
       "title": "宿主处理器平台",
       "role": "contract",
@@ -3268,17 +3169,6 @@
         "虚拟机",
         "实例",
         "导出"
-      ],
-      "group": "vm"
-    },
-    "ExHyperV.Services.VmGenerationUpgradeService": {
-      "title": "虚拟机代际升级",
-      "role": "entry",
-      "path": [
-        "管理层面",
-        "虚拟机",
-        "实例",
-        "升级"
       ],
       "group": "vm"
     },
@@ -4663,7 +4553,14 @@
     },
     "M:ExHyperV.Services.WindowsInstallStatus.#ctor(System.Guid,ExHyperV.Services.WindowsInstallPhase,System.Boolean,System.Boolean,System.String,System.String,System.Boolean)": {
       "title": "构造安装状态快照",
-      "paths": [["管理层面", "虚拟机", "实例", "创建"]],
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "实例",
+          "创建"
+        ]
+      ],
       "group": "vm",
       "readOnly": true
     },
@@ -5419,19 +5316,6 @@
       "group": "vm",
       "readOnly": false
     },
-    "C:ExHyperV.Models.VmGenerationUpgradeResult": {
-      "title": "创建升级结果",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
     "C:ExHyperV.Models.VmGroup": {
       "title": "创建虚拟机分组对象",
       "paths": [
@@ -5730,58 +5614,6 @@
           "宿主",
           "查询",
           "存储"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "C:ExHyperV.Services.HostPowerPlan": {
-      "title": "创建宿主电源计划对象",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "C:ExHyperV.Services.HostPowerSetting": {
-      "title": "创建宿主电源设置项对象",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "C:ExHyperV.Services.HostPowerSettingOption": {
-      "title": "创建宿主电源设置选项对象",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "C:ExHyperV.Services.HostPowerSubgroup": {
-      "title": "创建宿主电源子组对象",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
         ]
       ],
       "group": "host",
@@ -8495,71 +8327,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "F:ExHyperV.Models.VmGenerationUpgradeStatus.CommittedCleanupPending": {
-      "title": "已提交待清理",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.VmGenerationUpgradeStatus.OutcomeUnknown": {
-      "title": "结果待核实",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.VmGenerationUpgradeStatus.Rejected": {
-      "title": "拒绝升级",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.VmGenerationUpgradeStatus.RolledBack": {
-      "title": "已回滚",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "F:ExHyperV.Models.VmGenerationUpgradeStatus.Succeeded": {
-      "title": "升级成功",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
     "F:ExHyperV.Models.VmGroupKind.Groups": {
       "title": "Groups",
       "paths": [
@@ -10376,58 +10143,6 @@
         ]
       ],
       "group": "vm",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.HostPowerPlanService.NoSubgroupId": {
-      "title": "无子组标识",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "F:ExHyperV.Services.HostPowerSettingValueKind.Choice": {
-      "title": "Choice",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.HostPowerSettingValueKind.Range": {
-      "title": "Range",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "F:ExHyperV.Services.HostPowerSettingValueKind.RawValue": {
-      "title": "RawValue",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
       "readOnly": false
     },
     "F:ExHyperV.Services.HostProcessorPlatform.Amd": {
@@ -12746,19 +12461,40 @@
     },
     "F:ExHyperV.Services.VmMetadataService.ExternalPlaybackKey": {
       "title": "极致会话声音输出偏好键",
-      "paths": [["管理层面", "虚拟机", "修改", "自定义数据"]],
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "自定义数据"
+        ]
+      ],
       "group": "vm",
       "readOnly": false
     },
     "F:ExHyperV.Services.VmMetadataService.ExternalMicrophoneKey": {
       "title": "极致会话麦克风输入偏好键",
-      "paths": [["管理层面", "虚拟机", "修改", "自定义数据"]],
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "自定义数据"
+        ]
+      ],
       "group": "vm",
       "readOnly": false
     },
     "F:ExHyperV.Services.VmMetadataService.ExternalKeyboardMouseKey": {
       "title": "极致会话键鼠输入偏好键",
-      "paths": [["管理层面", "虚拟机", "修改", "自定义数据"]],
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "自定义数据"
+        ]
+      ],
       "group": "vm",
       "readOnly": false
     },
@@ -17508,84 +17244,6 @@
       "group": "devices",
       "readOnly": true
     },
-    "M:ExHyperV.Services.HostPowerPlanService.GetActivePowerPlanId": {
-      "title": "读取当前电源计划",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostPowerPlanService.GetPowerPlanSubgroups(System.Guid,System.Boolean)": {
-      "title": "查询电源计划设置子组",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostPowerPlanService.GetPowerPlans": {
-      "title": "电源计划清单",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostPowerPlanService.HasBattery": {
-      "title": "检测系统电池",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "M:ExHyperV.Services.HostPowerPlanService.SetActivePowerPlan(System.Guid)": {
-      "title": "切换电源计划",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "修改",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
-    "M:ExHyperV.Services.HostPowerPlanService.SetPowerSettingValue(System.Guid,System.Guid,System.Guid,System.UInt32,System.Boolean)": {
-      "title": "修改电源计划设置项",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "修改",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": false
-    },
     "M:ExHyperV.Services.HostProcessorPlatformService.GetArchitecture": {
       "title": "架构",
       "paths": [
@@ -19232,32 +18890,6 @@
       ],
       "group": "vm",
       "readOnly": true
-    },
-    "M:ExHyperV.Services.VmGenerationUpgradeService.UpgradeToGeneration2Async(System.Guid,ExHyperV.Models.VmGenerationUpgradeOptions,System.Threading.CancellationToken)": {
-      "title": "按选项升级为二代",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "M:ExHyperV.Services.VmGenerationUpgradeService.UpgradeToGeneration2Async(System.Guid,System.Threading.CancellationToken)": {
-      "title": "直接升级为二代",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
     },
     "M:ExHyperV.Services.VmGpuRepairService.FindStaleGpuPartitionsAsync(System.Guid)": {
       "title": "查找失效的 GPU 分区绑定",
@@ -25659,188 +25291,6 @@
       "group": "vm",
       "readOnly": true
     },
-    "P:ExHyperV.Models.VmGenerationUpgradeOptions.ConvertVhdToVhdx": {
-      "title": "自动转换 VHD",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeOptions.EnableSecureBoot": {
-      "title": "启用安全启动",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeOptions.SecureBootTemplateId": {
-      "title": "安全启动模板 GUID",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.ConfigurationDirectory": {
-      "title": "正式配置目录",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.ConfigurationPath": {
-      "title": "正式配置文件",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.DiskPaths": {
-      "title": "正式虚拟硬盘路径",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.Error": {
-      "title": "错误说明",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.FailedStage": {
-      "title": "失败阶段",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.LogDirectory": {
-      "title": "可选来宾升级日志目录",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.NewVmId": {
-      "title": "二代虚拟机 GUID",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.OldVmId": {
-      "title": "原虚拟机 GUID",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.RetainedPaths": {
-      "title": "保留路径",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.Status": {
-      "title": "升级状态",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
-    "P:ExHyperV.Models.VmGenerationUpgradeResult.SystemDiskPath": {
-      "title": "正式系统盘路径",
-      "paths": [
-        [
-          "管理层面",
-          "虚拟机",
-          "实例",
-          "升级"
-        ]
-      ],
-      "group": "vm",
-      "readOnly": false
-    },
     "P:ExHyperV.Models.VmGpuAssignment.AdapterId": {
       "title": "分区适配器身份",
       "paths": [
@@ -31251,266 +30701,6 @@
           "宿主",
           "查询",
           "存储"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerPlan.Id": {
-      "title": "标识",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerPlan.Name": {
-      "title": "名称",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.AcValue": {
-      "title": "交流电源设置值",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.DcValue": {
-      "title": "直流电源设置值",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Description": {
-      "title": "说明",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Id": {
-      "title": "设置标识",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Increment": {
-      "title": "步进增量",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.IsHidden": {
-      "title": "是否隐藏项",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Maximum": {
-      "title": "最大值",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Minimum": {
-      "title": "最小值",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Name": {
-      "title": "名称",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Options": {
-      "title": "可选索引清单",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.SubgroupId": {
-      "title": "所属子组标识",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.Unit": {
-      "title": "单位",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSetting.ValueKind": {
-      "title": "值类型",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSettingOption.Name": {
-      "title": "选项名称",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSettingOption.Value": {
-      "title": "选项索引值",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSubgroup.Id": {
-      "title": "子组标识",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSubgroup.Name": {
-      "title": "子组名称",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
-        ]
-      ],
-      "group": "host",
-      "readOnly": true
-    },
-    "P:ExHyperV.Services.HostPowerSubgroup.Settings": {
-      "title": "设置清单",
-      "paths": [
-        [
-          "管理层面",
-          "宿主",
-          "查询",
-          "电源"
         ]
       ],
       "group": "host",
@@ -37989,52 +37179,6 @@
       "category": "调度器",
       "label": "启动调度器配置",
       "related": "HyperVSchedulerService.GetConfiguredSchedulerType"
-    },
-    {
-      "owner": "HostPowerPlanService",
-      "member": "GetPowerPlans",
-      "area": "查询",
-      "category": "电源",
-      "label": "电源计划清单"
-    },
-    {
-      "owner": "HostPowerPlanService",
-      "member": "GetActivePowerPlanId",
-      "area": "查询",
-      "category": "电源",
-      "label": "当前电源计划",
-      "related": "HostPowerPlanService.SetActivePowerPlan"
-    },
-    {
-      "owner": "HostPowerPlanService",
-      "member": "SetActivePowerPlan",
-      "area": "修改",
-      "category": "电源",
-      "label": "当前电源计划",
-      "related": "HostPowerPlanService.GetActivePowerPlanId"
-    },
-    {
-      "owner": "HostPowerPlanService",
-      "member": "HasBattery",
-      "area": "查询",
-      "category": "电源",
-      "label": "系统电池检测"
-    },
-    {
-      "owner": "HostPowerPlanService",
-      "member": "GetPowerPlanSubgroups",
-      "area": "查询",
-      "category": "电源",
-      "label": "电源计划子组设置",
-      "related": "HostPowerPlanService.SetPowerSettingValue"
-    },
-    {
-      "owner": "HostPowerPlanService",
-      "member": "SetPowerSettingValue",
-      "area": "修改",
-      "category": "电源",
-      "label": "电源计划子组设置",
-      "related": "HostPowerPlanService.GetPowerPlanSubgroups"
     },
     {
       "owner": "HyperVHostService",

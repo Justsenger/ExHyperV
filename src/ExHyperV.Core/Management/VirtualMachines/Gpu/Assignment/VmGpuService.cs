@@ -82,8 +82,13 @@ namespace ExHyperV.Services
             {
                 var adapters = await TryGetVmGpuAdaptersAsync(vmId);
                 if (!adapters.Success) return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Fail("读取虚拟 GPU 适配器失败。");
-                var hostGpus = await HostGpuService.ReadHostGpusAsync();
-                var metaResult = await VmMetadataService.ReadAsync(vmId);
+                if (adapters.Adapters.Count == 0)
+                    return ApiResponse<IReadOnlyList<VmGpuAssignment>>.Ok(Array.Empty<VmGpuAssignment>());
+                var hostGpusTask = HostGpuService.ReadHostGpusAsync();
+                var metaTask = VmMetadataService.ReadAsync(vmId);
+                await Task.WhenAll(hostGpusTask, metaTask);
+                var hostGpus = await hostGpusTask;
+                var metaResult = await metaTask;
                 var guestDriverVersions = metaResult.HasData
                     ? VmMetadataService.ParseGpuDriversMap(metaResult.Data)
                     : null;

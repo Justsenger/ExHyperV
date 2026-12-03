@@ -19,13 +19,15 @@ public sealed class ArchitectureTests
     {
         string[] forbidden = ["ExHyperV", "ExHyperV.App", "Wpf.Ui", "Wpf.Ui.Tray", "Wpf.Ui.Abstractions",
             "ExHyperV.WinUI3", "Microsoft.WinUI", "Microsoft.UI.Xaml", "Microsoft.InteractiveExperiences.Projection", "PresentationFramework", "PresentationCore", "WindowsBase", "System.Windows.Forms"];
+        // ExHyperV (desktop host) intentionally accesses internal ConsoleIpc types merged into Core (commit d3e1af56).
+        string[] forbiddenFriends = forbidden.Where(name => !string.Equals(name, "ExHyperV", StringComparison.OrdinalIgnoreCase)).ToArray();
         var references = typeof(VmIpService).Assembly.GetReferencedAssemblies().Select(a => a.Name);
         Assert.IsFalse(references.Any(name => name != null && (name.StartsWith("Microsoft.WindowsApp", StringComparison.OrdinalIgnoreCase)
             || name.StartsWith("Microsoft.UI.", StringComparison.OrdinalIgnoreCase))));
         var friends = typeof(VmIpService).Assembly.GetCustomAttributes<InternalsVisibleToAttribute>()
             .Select(friend => new AssemblyName(friend.AssemblyName).Name);
-        CollectionAssert.AreEqual(Array.Empty<string>(), friends.Intersect(forbidden, StringComparer.OrdinalIgnoreCase).ToArray(),
-            "Core must not grant desktop UI assemblies access to its internals.");
+        CollectionAssert.AreEqual(Array.Empty<string>(), friends.Intersect(forbiddenFriends, StringComparer.OrdinalIgnoreCase).ToArray(),
+            "Core must not grant unexpected desktop UI assemblies access to its internals.");
         CollectionAssert.AreEqual(Array.Empty<string>(), references.Intersect(forbidden, StringComparer.OrdinalIgnoreCase).ToArray(),
             "Core must remain consumable without a desktop UI.");
     }

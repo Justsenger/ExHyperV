@@ -27,18 +27,6 @@ internal static partial class ApiCaseRegistry
                 cases.Add(plans[i].Id, new(plans[i].Id, api, context => { handler(context); return Task.CompletedTask; }));
             }
         }
-        foreach (var plan in TestPlanner.Catalog.Where(p => p.Api == "VmGenerationUpgradeService.UpgradeToGeneration2Async()"))
-        {
-            var fixture = plan.Id switch
-            {
-                "T-26c65804ad30f5f3-1" => GenerationUpgradeApiCases.Fixture.Empty,
-                "T-26c65804ad30f5f3-2" => GenerationUpgradeApiCases.Fixture.MixedDisks,
-                "T-62c4adf495365c46-1" => GenerationUpgradeApiCases.Fixture.Optical,
-                _ => throw new InvalidDataException(plan.Id)
-            };
-            cases.Add(plan.Id, new(plan.Id, plan.Api, c => GenerationUpgradeApiCases.RunAsync(c, fixture),
-                Exclusive: true, UsesHostResources: true, TimeoutSeconds: 3600));
-        }
         AddCurrentContractCases(cases);
         AddValueCases(Add);
         AddRuleCases(Add);

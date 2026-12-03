@@ -24,6 +24,7 @@
     <PackageReference Include="coverlet.MTP" Version="10.1.0" />
     <!-- Keep the existing diagnostic executable usable; share its verified scenarios. -->
     <Compile Include="../ExHyperV.App/Diagnostics/RollingLog.cs;../ExHyperV.App/Diagnostics/DiagnosticBundle.cs;../ExHyperV.App/Diagnostics/LocalTraceListener.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/QueryCacheEntry.cs;../ExHyperV.App/UI/Pages/VirtualMachines/HostInventoryCache.cs;../ExHyperV.App/UI/Pages/VirtualMachines/VmSettingsCache.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/Host/HostNetworkDiagram.cs;../ExHyperV.App/UI/Pages/Host/HostTelemetryModels.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Settings/Network/VmNetworkPolicyDraft.cs" Link="Scenarios/VmNetworkPolicyDraft.cs" />
     <Compile Include="../ExHyperV.App/DesktopJson.cs" Link="Scenarios/%(Filename)%(Extension)" />
@@ -32,6 +33,7 @@
     <Compile Include="../ExHyperV.App/UI/Shared/Appearance/ConsoleSessionModeConverter.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Shared/ConsoleHost/ConsoleExtensionCatalog.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFrameDamage.cs" Link="Scenarios/%(Filename)%(Extension)" />
+    <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileDataObject.cs;../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileStream.cs;../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleFileDropHost.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleDisplayPolicy.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleTouchTracker.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSessionState.cs" Link="Scenarios/%(Filename)%(Extension)" />

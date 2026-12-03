@@ -110,18 +110,30 @@ public static partial class VmStorageService
     public static Task<ApiResponse<IReadOnlyList<VmPassthroughCandidate>>> GetPassthroughCandidatesAsync(Guid vmId)
         => InspectAsync<IReadOnlyList<VmPassthroughCandidate>>(async () =>
         {
-            var current = Require(await VmConfigurationState.ReadAsync(vmId));
-            var disks = Require(await HostDiskService.GetHostDisksAsync());
-            var optical = Require(await HostDiskService.GetHostOpticalDrivesAsync());
-            var owners = Require(await WmiApi.QueryAsync(
+            var currentTask = VmConfigurationState.ReadAsync(vmId);
+            var disksTask = HostDiskService.GetHostDisksAsync();
+            var opticalTask = HostDiskService.GetHostOpticalDrivesAsync();
+            var ownersTask = WmiApi.QueryAsync(
                 "SELECT VirtualSystemIdentifier FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'",
-                obj => obj["VirtualSystemIdentifier"] as string ?? ""));
-            var assignments = new List<(Guid VmId, VmStorageAttachment Drive)>();
-            foreach (var id in owners.Select(Guid.Parse).Distinct())
+                obj => obj["VirtualSystemIdentifier"] as string ?? "");
+            await Task.WhenAll(currentTask, disksTask, opticalTask, ownersTask);
+            var current = Require(await currentTask);
+            var disks = Require(await disksTask);
+            var optical = Require(await opticalTask);
+            var owners = Require(await ownersTask);
+            var vmIds = owners
+                .Select(raw => Guid.TryParse(raw, out var g) ? g : Guid.Empty)
+                .Where(g => g != Guid.Empty)
+                .Distinct()
+                .ToArray();
+            var inventories = await Task.WhenAll(vmIds.Select(async id =>
             {
-                var inventory = Require(await GetVmStorageItemsAsync(id, readMetadata: false));
-                assignments.AddRange(inventory.Where(d => d.DiskType == "Physical").Select(d => (id, d)));
-            }
+                var resp = await GetVmStorageItemsAsync(id, readMetadata: false);
+                return (Id: id, Data: resp.HasData ? resp.Data! : []);
+            }));
+            var assignments = new List<(Guid VmId, VmStorageAttachment Drive)>();
+            foreach (var entry in inventories)
+                assignments.AddRange(entry.Data.Where(d => d.DiskType == "Physical").Select(d => (entry.Id, d)));
             return RankCandidates(vmId, current.Generation, disks, optical, assignments);
         });
 

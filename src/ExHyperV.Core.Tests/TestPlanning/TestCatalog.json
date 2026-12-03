@@ -6838,63 +6838,6 @@
     "operation": "导出虚拟机"
   },
   {
-    "id": "T-26c65804ad30f5f3-1",
-    "api": "VmGenerationUpgradeService.UpgradeToGeneration2Async()",
-    "group": "管理层面 / 虚拟机 / 实例 / 升级",
-    "name": "将专属无硬盘一代虚拟机升级为二代",
-    "expected": "确认原 GUID 注销，新机保持关机、原名原目录、安全启动和 TPM 关闭，硬盘回执为空，原 GUID 重入成功",
-    "requirements": [
-      "hyperv",
-      "hostwrite",
-      "vm",
-      "gen1upgrade"
-    ],
-    "recovery": [
-      "只使用测试程序创建的虚拟机，按确认的 GUID 清理，未决时保留恢复材料。"
-    ],
-    "order": 1,
-    "operation": "直接升级为二代"
-  },
-  {
-    "id": "T-62c4adf495365c46-1",
-    "api": "VmGenerationUpgradeService.UpgradeToGeneration2Async()",
-    "group": "管理层面 / 虚拟机 / 实例 / 升级",
-    "name": "升级仅挂 ISO 的一代虚拟机并启用安全启动",
-    "expected": "逐项核对光驱介质、关机状态、同名同目录及选定的安全启动模板",
-    "requirements": [
-      "hyperv",
-      "hostwrite",
-      "vm",
-      "gen1upgrade",
-      "iso"
-    ],
-    "recovery": [
-      "只使用测试程序创建的虚拟机，按确认的 GUID 清理，未决时保留恢复材料。"
-    ],
-    "order": 1,
-    "operation": "按选项升级为二代"
-  },
-  {
-    "id": "T-26c65804ad30f5f3-2",
-    "api": "VmGenerationUpgradeService.UpgradeToGeneration2Async()",
-    "group": "管理层面 / 虚拟机 / 实例 / 升级",
-    "name": "迁移两块独立 VHD 和一块现有 VHDX",
-    "expected": "IDE 与 SCSI 上的空白 VHD 均转换到正式路径，原 VHDX 文件身份保持一致，提交后只保留正式磁盘",
-    "requirements": [
-      "hyperv",
-      "hostwrite",
-      "vm",
-      "gen1upgrade",
-      "media",
-      "capacity"
-    ],
-    "recovery": [
-      "只使用测试程序创建的虚拟机，按确认的 GUID 清理，未决时保留恢复材料。"
-    ],
-    "order": 2,
-    "operation": "直接升级为二代"
-  },
-  {
     "id": "T-c93daf231c3d1b8f-1",
     "api": "HostSystemInfoService.GetSystemInfoAsync()",
     "group": "管理层面 / 宿主 / 查询 / 基本信息",
@@ -7574,58 +7517,6 @@
     ],
     "recovery": [],
     "order": 10
-  },
-  {
-    "id": "T-f6306c9218567d90-1",
-    "api": "HostPowerPlanService.GetPowerPlanSubgroups()",
-    "group": "管理层面 / 宿主 / 查询 / 电源",
-    "name": "枚举可见设置与隐藏设置",
-    "expected": "空 GUID 返回空集，活动计划返回非空子组，包含隐藏项时覆盖全部可见设置",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 0,
-    "operation": "枚举可见设置与隐藏设置"
-  },
-  {
-    "id": "T-c319399afda80912-1",
-    "api": "HostPowerPlanService.HasBattery()",
-    "group": "管理层面 / 宿主 / 查询 / 电源",
-    "name": "核对系统电池状态",
-    "expected": "与 Windows 电池标志一致，无电池和未知状态返回 false",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 0,
-    "operation": "核对系统电池状态"
-  },
-  {
-    "id": "T-0d0751d7762c8633-1",
-    "api": "HostPowerPlanService.GetActivePowerPlanId()",
-    "group": "管理层面 / 宿主 / 查询 / 电源",
-    "name": "读取并核对：计划 唯一标识、名称或当前 唯一标识",
-    "expected": "逐字段与Windows 电源管理接口的同一对象记录相等，身份按稳定 ID 对齐",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 1,
-    "operation": "读取宿主当前活动电源计划的 唯一标识"
-  },
-  {
-    "id": "T-acc29645411c8b3d-1",
-    "api": "HostPowerPlanService.GetPowerPlans()",
-    "group": "管理层面 / 宿主 / 查询 / 电源",
-    "name": "读取并核对：计划 唯一标识、名称或当前 唯一标识",
-    "expected": "逐字段与Windows 电源管理接口的同一对象记录相等，身份按稳定 ID 对齐",
-    "requirements": [
-      "windows"
-    ],
-    "recovery": [],
-    "order": 1,
-    "operation": "枚举系统电源计划及可读取的名称"
   },
   {
     "id": "api.hyperv-diagnostics",
@@ -8537,38 +8428,6 @@
     ],
     "order": 66,
     "operation": "写入宿主引导配置中的 Hyper-V 调度器选择"
-  },
-  {
-    "id": "T-c70999b0ff27ae65-1",
-    "api": "HostPowerPlanService.SetPowerSettingValue()",
-    "group": "管理层面 / 宿主 / 修改 / 电源",
-    "name": "验证 AC/DC 独立写入与标识边界",
-    "expected": "无效标识报告对应参数，临时计划的 AC 和 DC 值分别更新，活动计划保持原值",
-    "requirements": [
-      "windows",
-      "hostwrite"
-    ],
-    "recovery": [
-      "仅写入测试创建的非活动电源计划副本，完成后删除该副本。"
-    ],
-    "order": 0,
-    "operation": "验证 AC/DC 独立写入与标识边界"
-  },
-  {
-    "id": "T-8a6806d53be998d9-1",
-    "api": "HostPowerPlanService.SetActivePowerPlan()",
-    "group": "管理层面 / 宿主 / 修改 / 电源",
-    "name": "在已有计划之间切换",
-    "expected": "Windows 电源接口返回目标 唯一标识，结束恢复原 唯一标识",
-    "requirements": [
-      "windows",
-      "hostwrite"
-    ],
-    "recovery": [
-      "宿主设置逐项串行：保存原值，写入核验，立即恢复，原先缺席的设置恢复为缺席。"
-    ],
-    "order": 7,
-    "operation": "激活指定宿主电源计划"
   },
   {
     "id": "T-90ff6ff5c6d89e12-1",
