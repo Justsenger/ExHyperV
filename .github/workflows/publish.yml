@@ -372,7 +372,7 @@ jobs:
         uses: vedantmgoyal2009/winget-releaser@v2
         with:
           identifier: Justsenger.ExHyperV
-          installers-regex: '^ExHyperV_V.+_(x64|arm64)\.exe$'
+          installers-regex: '^ExHyperV_V[^_]+_(x64|arm64)\.exe$'
           token: ${{ secrets.WINGET_TOKEN }}
           version: ${{ needs.prepare.outputs.version }}
           release-tag: ${{ needs.prepare.outputs.tag }}

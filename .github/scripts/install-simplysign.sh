@@ -26,6 +26,24 @@ else
   exit 1
 fi
 
+# Verify MSI Authenticode signature (and optional pinned SHA-256) before elevation/installation
+echo "Verifying SimplySign Desktop MSI integrity and Authenticode signature..."
+powershell -NoProfile -ExecutionPolicy Bypass -Command "
+  \$ErrorActionPreference = 'Stop'
+  \$msi = (Resolve-Path '$CERTUM_INSTALLER').Path
+  \$hash = (Get-FileHash -LiteralPath \$msi -Algorithm SHA256).Hash.ToLowerInvariant()
+  Write-Host \"SimplySign MSI SHA256: \$hash\"
+  if (\$env:CERTUM_INSTALLER_SHA256) {
+    \$expected = \$env:CERTUM_INSTALLER_SHA256.Trim().ToLowerInvariant()
+    if (\$hash -ne \$expected) { throw \"SimplySign MSI SHA256 mismatch: expected \$expected, got \$hash\" }
+  }
+  \$sig = Get-AuthenticodeSignature -LiteralPath \$msi
+  if (\$sig.Status -ne 'Valid') { throw \"Invalid Authenticode signature on SimplySign MSI: \$(\$sig.Status)\" }
+  \$subject = \$sig.SignerCertificate.Subject
+  if (\$subject -notmatch 'Asseco Data Systems|Certum') { throw \"Unexpected SimplySign MSI signer: \$subject\" }
+  Write-Host \"✅ Verified Authenticode signature: \$subject\"
+"
+
 # Install with proven method (matching successful test)
 echo "Installing SimplySign Desktop..."
 echo "Full command: msiexec /i \"$CERTUM_INSTALLER\" /quiet /norestart /l*v install.log ALLUSERS=1 REBOOT=ReallySuppress"
