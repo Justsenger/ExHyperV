@@ -26,14 +26,7 @@ public sealed partial class SettingsPage
                 Option(ConsoleSessionMode.External, "Settings_SuperSession")]
             : [Option(ConsoleSessionMode.RdpBasic, "Settings_Basic"), Option(ConsoleSessionMode.RdpEnhanced, "Settings_Enhanced")];
         session.SetOptions(modes);
-        double widest = 0;
-        foreach (var mode in modes)
-        {
-            var label = new TextBlock { Text = mode.Label, FontSize = 13 };
-            label.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
-            widest = Math.Max(widest, label.DesiredSize.Width);
-        }
-        session.MinWidth = Math.Ceiling(widest + 18) * modes.Length + 16;
+        session.Width = includeExternal ? 288 : 220;
     }
 
     private void RefreshExtensions()
@@ -48,25 +41,42 @@ public sealed partial class SettingsPage
         var verboseRow = Card("Settings_VerboseDiagnostics", "Settings_VerboseHelp", verbose);
         verbose.IsEnabledChanged += (_, _) => verboseRow.Opacity = verbose.IsEnabled ? 1 : .55;
         LogsSection.Children.Add(verboseRow);
-        var actions = new WrapPanel();
-        actions.Children.Add(ActionButton("Settings_ExportLogs", ExportLogsAsync));
-        actions.Children.Add(ActionButton("Settings_OpenLogs", () => OpenDirectoryAsync(AppDiagnostics.DirectoryPath)));
-        actions.Children.Add(ActionButton("Settings_ClearLogs", ClearLogsAsync));
+        var actions = new WrapPanel { Spacing = 8 };
+        actions.Children.Add(LogActionButton("Settings_ExportLogs", ExportLogsAsync));
+        actions.Children.Add(LogActionButton("Settings_OpenLogs", () => OpenDirectoryAsync(AppDiagnostics.DirectoryPath)));
+        actions.Children.Add(LogActionButton("Settings_ClearLogs", ClearLogsAsync));
         LogsSection.Children.Add(Card("Settings_LogManagement", "Settings_LogHelp", actions));
 
-        var location = new WrapPanel();
-        var path = new TextBlock { Text = @"%LocalAppData%\ExHyperV", FontFamily = new FontFamily("Consolas"),
-            FontSize = 13, Margin = new(0, 7, 0, 0), IsTextSelectionEnabled = true };
+        var location = new WrapPanel { Spacing = 8 };
+        var path = new TextBlock
+        {
+            Text = @"%LocalAppData%\ExHyperV",
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 13,
+            Margin = new(0, 7, 0, 0),
+            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+            IsTextSelectionEnabled = true
+        };
         ToolTipService.SetToolTip(path, AppDiagnostics.DataDirectory);
         location.Children.Add(path);
-        location.Children.Add(ActionButton("Settings_OpenLogs", () => OpenDirectoryAsync(AppDiagnostics.DataDirectory)));
+        location.Children.Add(LogActionButton("Settings_OpenLogs", () => OpenDirectoryAsync(AppDiagnostics.DataDirectory)));
         LogsSection.Children.Add(Card("Settings_DataFolder", "Settings_DataHelp", location));
+    }
+
+    private Button LogActionButton(string key, Func<Task> action)
+    {
+        var button = ActionButton(key, action);
+        button.Height = 32;
+        button.Padding = new(12, 0, 12, 0);
+        button.FontSize = 14;
+        button.CornerRadius = new(4);
+        return button;
     }
 
     private Button ActionButton(string key, Func<Task> action, string? glyph = null)
     {
         string title = L10n.Get(key);
-        var button = new Button { Content = glyph == null ? title : IconLabel(glyph, title) };
+        var button = new Button { Content = glyph == null ? title : AboutIconLabel(glyph, title) };
         AutomationProperties.SetName(button, title);
         button.Click += async (_, _) =>
         {
@@ -75,6 +85,14 @@ public sealed partial class SettingsPage
             finally { button.IsEnabled = true; }
         };
         return button;
+    }
+
+    private static StackPanel AboutIconLabel(string glyph, string text)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 13 });
+        panel.Children.Add(new TextBlock { Text = text, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center });
+        return panel;
     }
 
     private static Task OpenDirectoryAsync(string path)
@@ -93,8 +111,10 @@ public sealed partial class SettingsPage
     {
         var dialog = new ContentDialog { XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
             Title = L10n.Get("Settings_LogManagement"), Content = L10n.Get("Settings_ClearConfirm"),
-            PrimaryButtonText = L10n.Get("Settings_ClearLogs"), CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.Close };
+            PrimaryButtonText = L10n.Get("Settings_ClearLogs"),
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+            CloseButtonText = L10n.Get("Common_Cancel"),
+            DefaultButton = ContentDialogButton.None };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         await AppDiagnostics.ClearAsync();
         ShowSuccess(L10n.Get("Settings_Cleared"));
@@ -117,13 +137,17 @@ public sealed partial class SettingsPage
             ("Settings_Sponsor", "\uEB52", "https://afdian.com/a/saniye") })
         {
             var button = ActionButton(key, () => AppUpdates.OpenLinkAsync(url), glyph);
+            button.Background = ThemeHelper.ThemeBrush(this, "HostTopologyIconPlateBrush");
+            button.BorderBrush = ThemeHelper.ThemeBrush(this, "HostOverviewStrokeBrush");
+            button.BorderThickness = new(1);
             if (key == "Settings_Sponsor" && button.Content is StackPanel content && content.Children[0] is FontIcon heart)
-                heart.Foreground = new SolidColorBrush(Microsoft.UI.Colors.IndianRed);
+                heart.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x4A, 0x4A));
             AboutActions.Children.Add(button);
         }
         foreach (Button button in AboutActions.Children)
         {
             button.Height = 34;
+            button.CornerRadius = new(4);
             button.Padding = new(16, 0, 16, 0);
         }
     }

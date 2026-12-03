@@ -38,7 +38,6 @@ internal sealed class HostTelemetrySampler
         bool needNet = (slices & HostInventorySlices.Network) != 0;
         bool needHostSettings = (slices & HostInventorySlices.Settings) != 0;
         bool needNuma = (slices & (HostInventorySlices.Compute | HostInventorySlices.Settings)) != 0;
-        bool needPowerPlan = (slices & HostInventorySlices.Compute) != 0;
         bool needEnvFlags = (slices & HostInventorySlices.Environment) != 0;
         bool needPendingSwitch = (slices & (HostInventorySlices.Environment | HostInventorySlices.Settings)) != 0;
         bool needSched = (slices & (HostInventorySlices.Compute | HostInventorySlices.Settings)) != 0;
@@ -64,7 +63,6 @@ internal sealed class HostTelemetrySampler
         HostProductTypePendingSwitch? pendingSwitch = baseSnap.PendingProductSwitch;
         HyperVSchedulerType runSched = baseSnap.RunningScheduler;
         HyperVSchedulerType cfgSched = baseSnap.ConfiguredScheduler;
-        string powerPlanName = baseSnap.ActivePowerPlanName;
         bool? autoMount = baseSnap.VolumeAutoMountEnabled;
         bool? nvmeEnabled = baseSnap.NativeNvmeEnabled;
         bool nvmeSupported = baseSnap.NativeNvmeSupported;
@@ -86,20 +84,6 @@ internal sealed class HostTelemetrySampler
                 runSched = HyperVSchedulerService.GetSchedulerType();
                 if (needHostSettings)
                     cfgSched = HyperVSchedulerService.GetConfiguredSchedulerType();
-            }
-            if (needPowerPlan)
-            {
-                try
-                {
-                    var plans = HostPowerPlanService.GetPowerPlans();
-                    var active = HostPowerPlanService.GetActivePowerPlanId();
-                    if (active.HasValue)
-                        powerPlanName = plans.FirstOrDefault(p => p.Id == active.Value)?.Name ?? string.Empty;
-                }
-                catch (System.ComponentModel.Win32Exception)
-                {
-                    // The active power plan is optional when the host power API is unavailable.
-                }
             }
             if (needPendingSwitch)
             {
@@ -188,7 +172,6 @@ internal sealed class HostTelemetrySampler
             Diagnostics = diag,
             RunningScheduler = runSched,
             ConfiguredScheduler = cfgSched,
-            ActivePowerPlanName = powerPlanName,
             HostSettings = hostSettings,
             NumaSpanningEnabled = numa,
             VolumeAutoMountEnabled = autoMount,

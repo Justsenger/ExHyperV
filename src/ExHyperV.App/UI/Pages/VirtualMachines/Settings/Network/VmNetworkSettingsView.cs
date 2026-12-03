@@ -46,7 +46,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
     public VmNetworkSettingsView(Guid vmId) : base(vmId)
     {
         scroll.Content = page;
-        scroll.AttachScrollbarClearance(page);
+        scroll.Padding = new Thickness(0, 0, 16, 0);
         SetBody(scroll, handlesScrolling: true);
         ActualThemeChanged += (_, _) =>
         {
@@ -68,58 +68,81 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         RenderList();
     }
 
+    private sealed record NetworkPageData(DeviceSettings<List<VmNetworkAdapter>> Devices,
+        IReadOnlyDictionary<Guid, string> Switches, IReadOnlyDictionary<Guid, uint> Capacities);
+
+    protected override bool CanRevalidate => policy == null && !adding;
+
     protected override async Task LoadAsync()
     {
-        Guid? editing = policy?.Saved.DeviceId;
-        loadedSnapshot = false;
-        loading = true;
-        ipRead = IpReadState.Pending;
-        powerDuringLoad = null;
-        switchModes.Clear();
-        adapters = [];
-        RenderList();
-        try
+        if (PeekPage() == null)
         {
-            var catalog = VmNetworkService.GetAvailableSwitchesAsync();
-            var devices = VmNetworkService.GetNetworkAdaptersAsync(VmId);
-            var state = ReadContextAsync();
-            var capacities = VmNetworkService.GetSwitchIovCapacitiesAsync();
-            await Task.WhenAll(catalog, devices, state, capacities).WaitAsync(CancellationToken);
-            if (!devices.Result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(devices.Result));
-            if (!catalog.Result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(catalog.Result));
-            if (IsStopped) return;
-            switches = catalog.Result.Data;
-            adapters = devices.Result.Data;
-            iovCapacities = capacities.Result;
-            generation = state.Result.Generation;
-            power = powerDuringLoad ?? state.Result.State;
-            running = power == VmState.Running;
-            loadedSnapshot = true;
-            var current = adapters.FirstOrDefault(a => a.DeviceId == editing);
-            if (current != null && CanWrite) SetPolicySnapshot(current);
-            else policy = null;
+            loadedSnapshot = false;
+            loading = true;
+            RenderList();
         }
+
+        try { await PresentAsync(PeekPage, ReadPageAsync, ApplySnapshot, () => CanRevalidate, recheckOnActivation: true); }
         catch (Exception ex) when (!IsStopped && ex is not OperationCanceledException)
         {
+            loading = false;
+            RenderList();
             throw new ActionableException(CoreMessageResolver.ResolveException(ex), L10n.Get("Common_Reload"), () => RunAsync(LoadAsync));
         }
-        finally
+    }
+
+    private CacheSnapshot<NetworkPageData>? PeekPage()
+    {
+        var devices = SettingsCache.TryGet(VmId, VmSettingsCache.NetworkAdapters);
+        var catalog = HostInventory.TryGetSwitches();
+        var capacities = HostInventory.TryGetSwitchIovCapacities();
+        return devices == null ? null : new(
+            new(devices.Value, catalog?.Value ?? switches, capacities?.Value ?? iovCapacities),
+            devices.IsFresh && catalog is { IsFresh: true } && capacities is { IsFresh: true });
+    }
+
+    private async Task<NetworkPageData> ReadPageAsync()
+    {
+        var devices = SettingsCache.LoadAsync(VmId, VmSettingsCache.NetworkAdapters, CancellationToken);
+        var catalog = HostInventory.GetSwitchesAsync(false, CancellationToken);
+        var capacities = HostInventory.GetSwitchIovCapacitiesAsync(false, CancellationToken);
+        await Task.WhenAll(devices, catalog, capacities).WaitAsync(CancellationToken);
+        return new(devices.Result, catalog.Result, capacities.Result);
+    }
+
+    private void ApplySnapshot(NetworkPageData data)
+    {
+        var editing = policy?.Saved.DeviceId;
+        loading = false;
+        switchModes.Clear();
+        switches = data.Switches;
+        iovCapacities = data.Capacities;
+        // IP enrichment and policy editors mutate their adapters. Keep the cached configuration pristine.
+        adapters = data.Devices.Items.Select(adapter => adapter.Clone()).ToArray();
+        generation = data.Devices.Context.Generation;
+        power = powerDuringLoad ?? data.Devices.Context.State;
+        running = power == VmState.Running;
+        loadedSnapshot = true;
+        ipRead = IpReadState.Pending;
+        var current = adapters.FirstOrDefault(a => a.DeviceId == editing);
+        if (current != null && CanWrite)
         {
-            loading = false;
-            if (!IsStopped)
-            {
-                if (policy != null && CanWrite) RenderPolicy();
-                else RenderList();
-            }
+            SetPolicySnapshot(current);
+            RenderPolicy();
+        }
+        else
+        {
+            policy = null;
+            RenderList();
         }
         if (UncertainOperations.TryGetValue(VmId, out var blocked)) ShowError(blocked);
-        if (switches.Count > 0 && adapters.Count > 0) _ = CompleteSwitchModesAsync(adapters);
+        if (switches.Count > 0 && adapters.Count > 0) TrackBackground(CompleteSwitchModesAsync(adapters));
     }
 
     internal void UpdatePowerState(VmState nextState)
     {
         if (IsStopped || nextState == VmState.Unknown) return;
-        if (loading) powerDuringLoad = nextState;
+        powerDuringLoad = nextState;
         bool wasRunning = running;
         bool nextRunning = nextState == VmState.Running;
         if (power == nextState && wasRunning == nextRunning) return;
@@ -176,7 +199,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         if (running && ipRead == IpReadState.Pending && adapters.Any(a => a.IsConnected))
         {
             ipRead = IpReadState.Reading;
-            _ = CompleteIpsAsync(adapters);
+            TrackBackground(CompleteIpsAsync(adapters));
         }
         foreach (var update in updateIpTiles) update();
     }
@@ -234,9 +257,9 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             return;
         }
         var expandedIds = CardExpansion.GetExpanded(VmId, adapters);
-        foreach (var adapter in adapters) page.Children.Add(AdapterCard(adapter, expandedIds.Contains(adapter.DeviceId)));
         if (loadedSnapshot || adapters.Count > 0)
             page.Children.Add(BuildAddRowCard(adapters.Count == 0));
+        foreach (var adapter in adapters) page.Children.Add(AdapterCard(adapter, expandedIds.Contains(adapter.DeviceId)));
         RefreshListIps();
     }
 
@@ -303,14 +326,6 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             Text = adapter.Name, FontSize = 15, FontWeight = FontWeights.Normal,
             TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
         });
-        foreach (string tag in PolicyLabels(adapter, header: true))
-        {
-            var badge = Badge(this, tag);
-            badge.Height = 20;
-            badge.Padding = new Thickness(7, 0, 7, 0);
-            ((TextBlock)badge.Child).VerticalAlignment = VerticalAlignment.Center;
-            heading.Children.Add(badge);
-        }
         var subtitle = new TextBlock
         {
             FontSize = 12, Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
@@ -361,7 +376,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             BorderThickness = new(1),
             Child = new FontIcon
             {
-                Glyph = "\uE774",
+                Glyph = "\uE839",
                 FontFamily = AppFonts.SegoeFluent,
                 FontSize = 17
             }
@@ -408,8 +423,6 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             (IpTile(L10n.Get("Dev_Ipv4"), AddressFamily.InterNetwork), false),
             (IpTile(L10n.Get("Dev_Ipv6"), AddressFamily.InterNetworkV6), false)
         ];
-        string summary = string.Join("，", PolicyLabels(adapter, header: false));
-        if (summary.Length > 0) tiles.Add((KvTile(this, L10n.Get("Net_PortPolicy"), summary), true));
         var details = KvGrid([.. tiles]);
 
         var divider = new Border
@@ -512,6 +525,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         adding = false;
         if (kind == ApiErrorKind.OutcomeUnknown)
             UncertainOperations[VmId] = L10n.Format("Net_PausedUnknown", error);
+        SettingsCache.Invalidate(VmId, VmSettingsCache.NetworkAdapters);
         NotifyChanged();
         try { await LoadAsync(); }
         catch (Exception ex)

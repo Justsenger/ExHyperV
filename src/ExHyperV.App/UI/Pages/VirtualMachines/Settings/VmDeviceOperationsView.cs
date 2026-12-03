@@ -37,34 +37,7 @@ public sealed partial class VmDeviceOperationsView : VmSettingsView
             using var user = WindowsIdentity.GetCurrent();
             var list = await ConsoleDeviceClient.Call(VmId, user.User!.Value, 1, operation, id, CancellationToken, media);
             if (IsStopped) return;
-            cards.Children.Clear();
-            if (list.CanSelectFile && !list.Items.Any(item => item.Active))
-            {
-                var choose = new Button { Content = Text("ChooseVideo"), IsEnabled = list.CanChange };
-                AddRow(Text("MediaFile"), choose);
-                choose.Click += async (_, _) => await RunAsync(async () =>
-                {
-                    string? path = await StoragePickers.OpenAsync(".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v");
-                    if (IsStopped || path == null) return;
-                    using var file = File.OpenRead(path);
-                    await ReadDevices(IpcMessage.CameraStartFile, null, file);
-                });
-            }
-            if (list.Items.Length == 0 && !list.CanSelectFile)
-                AddStatus("Status", L10n.Get("DevicePage_NoCamera"));
-            foreach (var item in list.Items)
-            {
-                var action = item.Active ? IpcMessage.CameraStop : IpcMessage.CameraStart;
-                var button = new Button { Content = L10n.Get("DevicePage_" + action), IsEnabled = list.CanChange };
-                var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-                if (item.Active)
-                    controls.Children.Add(new TextBlock { Text = Text("Looping"),
-                        VerticalAlignment = VerticalAlignment.Center });
-                controls.Children.Add(button);
-                AddRow(item.Label, controls);
-                AutomationProperties.SetName(button, $"{button.Content} {item.Label}");
-                button.Click += async (_, _) => await RunAsync(() => ReadDevices(action, item.Id));
-            }
+            ShowCameraDevices(list);
         }
         catch (Exception) when (IsStopped) { }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -77,6 +50,38 @@ public sealed partial class VmDeviceOperationsView : VmSettingsView
             }
             cards.Children.Clear();
             AddStatus("Status", L10n.Get(ex is UnauthorizedAccessException ? "DevicePage_Denied" : "DevicePage_Unavailable"));
+        }
+    }
+
+    private void ShowCameraDevices(ConsoleDeviceList list)
+    {
+        cards.Children.Clear();
+        if (list.CanSelectFile && !list.Items.Any(item => item.Active))
+        {
+            var choose = new Button { Content = Text("ChooseVideo"), IsEnabled = list.CanChange };
+            AddRow(Text("MediaFile"), choose);
+            choose.Click += async (_, _) => await RunAsync(async () =>
+            {
+                string? path = await StoragePickers.OpenAsync(".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v");
+                if (IsStopped || path == null) return;
+                using var file = File.OpenRead(path);
+                await ReadDevices(IpcMessage.CameraStartFile, null, file);
+            });
+        }
+        if (list.Items.Length == 0 && !list.CanSelectFile)
+            AddStatus("Status", L10n.Get("DevicePage_NoCamera"));
+        foreach (var item in list.Items)
+        {
+            var action = item.Active ? IpcMessage.CameraStop : IpcMessage.CameraStart;
+            var button = new Button { Content = L10n.Get("DevicePage_" + action), IsEnabled = list.CanChange };
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            if (item.Active)
+                controls.Children.Add(new TextBlock { Text = Text("Looping"),
+                    VerticalAlignment = VerticalAlignment.Center });
+            controls.Children.Add(button);
+            AddRow(item.Label, controls);
+            AutomationProperties.SetName(button, $"{button.Content} {item.Label}");
+            button.Click += async (_, _) => await RunAsync(() => ReadDevices(action, item.Id));
         }
     }
 }

@@ -67,7 +67,7 @@
     <value>Copy</value>
   </data>
   <data name="Dialog_ErrorDetailsTitle" xml:space="preserve">
-    <value>Error details</value>
+    <value>Details</value>
   </data>
   <data name="Common_ListSeparator" xml:space="preserve">
     <value>, </value>
@@ -933,17 +933,8 @@ Reload failed: {1}</value>
   <data name="Overview_GpuDedicatedVram" xml:space="preserve">
     <value>Dedicated memory</value>
   </data>
-  <data name="Overview_GpuLocalMemoryUsed" xml:space="preserve">
-    <value>Local GPU memory</value>
-  </data>
-  <data name="Overview_GpuSharedMemoryUsed" xml:space="preserve">
-    <value>Shared GPU memory</value>
-  </data>
-  <data name="Overview_GpuDedicatedMemoryUsed" xml:space="preserve">
-    <value>Dedicated GPU memory</value>
-  </data>
-  <data name="Overview_GpuCommittedMemory" xml:space="preserve">
-    <value>Committed GPU memory</value>
+  <data name="Overview_GpuMemoryUsed" xml:space="preserve">
+    <value>Memory usage</value>
   </data>
   <data name="Overview_GpuDriverVersion" xml:space="preserve">
     <value>Driver version</value>
@@ -2326,7 +2317,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Native PCIe passthrough (DDA) requires Windows Server. The product type change to {0} takes effect when the host restarts.</value>
   </data>
   <data name="Host_Set_Sub_Scheduler" xml:space="preserve">
-    <value>CPU Scheduler</value>
+    <value>Processor Scheduler</value>
   </data>
   <data name="Host_Set_Sub_Power" xml:space="preserve">
     <value>Power Plan</value>
@@ -2437,7 +2428,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Loading power plan settings...</value>
   </data>
   <data name="Host_Set_PathVm_Title" xml:space="preserve">
-    <value>Default VM Configuration Location</value>
+    <value>Default VM Location</value>
   </data>
   <data name="Host_Set_PathVm_Desc" xml:space="preserve">
     <value>Default host folder for storing new virtual machine configuration files (.vmcx).</value>
@@ -3385,10 +3376,6 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <value>分配清单刷新失败：{0}</value>
     <comment>TODO: en</comment>
   </data>
-  <data name="Gpu_EffectiveAfterRestart" xml:space="preserve">
-    <value>虚拟机重启后生效。</value>
-    <comment>TODO: en</comment>
-  </data>
   <data name="Gpu_AssignmentRemoved" xml:space="preserve">
     <value>已移除显卡：{0}</value>
     <comment>TODO: en</comment>
@@ -3478,7 +3465,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_LinuxGuestRunHint" xml:space="preserve">
-    <value>在虚拟机中运行来完成驱动安装</value>
+    <value>启动虚拟机后，在终端运行以下命令完成驱动安装</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_CopyCommand" xml:space="preserve">
@@ -3758,7 +3745,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_Querying" xml:space="preserve">
-    <value>正在查询…</value>
+    <value>——</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Common_NotRetrieved" xml:space="preserve">
@@ -4439,8 +4426,14 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AutoSlotSummary" xml:space="preserve">
-    <value>自动分配：{0} 控制器 {1}（位置 {2}）</value>
+    <value>将挂载到 {0} 控制器 {1}（位置 {2}）</value>
     <comment>TODO: en</comment>
+  </data>
+  <data name="Storage_DiskOnline" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="Storage_DiskOffline" xml:space="preserve">
+    <value>Offline</value>
   </data>
   <data name="Storage_ManualSlotHelp" xml:space="preserve">
     <value>手动选择控制器、编号和位置</value>
@@ -4699,8 +4692,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_CorruptPartitionTable" xml:space="preserve">
-    <value>分区表损坏，已禁止收缩。</value>
+    <value>无法验证分区表完整性，已禁止收缩。</value>
     <comment>TODO: en</comment>
+  </data>
+  <data name="Storage_ShrinkTruncateWarning" xml:space="preserve">
+    <value>Shrinking below this capacity will truncate the file system.</value>
   </data>
   <data name="Storage_MinimumCapacity" xml:space="preserve">
     <value>安全下限为 {0} GiB。</value>
@@ -5037,7 +5033,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Console_SwitchingBasic" xml:space="preserve"><value>Switching to basic session...</value></data>
   <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>Guest did not respond to graceful restart, performed hard reset automatically</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>Could not shut down {0} cleanly</value></data>
-  <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;Force turn off instead? Unsaved guest data may be lost.</value></data>
+  <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;&#x0A;Force turn off instead? This cuts power immediately and any unsaved data in the virtual machine will be lost.</value></data>
   <data name="Host_Set_Power_SecondsUnit" xml:space="preserve"><value>Seconds</value></data>
   <data name="Host_Tab_Overview" xml:space="preserve"><value>Overview</value></data>
   <data name="Host_Overview_Sub_Storage" xml:space="preserve"><value>Storage</value></data>
@@ -5307,6 +5303,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Wizard_Media" xml:space="preserve"><value>准备安装媒介</value><comment>TODO: en</comment></data>
   <data name="Wizard_Config" xml:space="preserve"><value>配置虚拟机</value><comment>TODO: en</comment></data>
   <data name="Wizard_Install" xml:space="preserve"><value>安装系统</value><comment>TODO: en</comment></data>
+  <data name="Wizard_LivePreview" xml:space="preserve"><value>Live preview</value></data>
+  <data name="Wizard_SimpleIcon" xml:space="preserve"><value>Icon view</value></data>
+  <data name="Wizard_OpenFullConsole" xml:space="preserve"><value>Open full console</value></data>
+  <data name="Wizard_ShowLivePreviewTip" xml:space="preserve"><value>Show live preview</value></data>
+  <data name="Wizard_ShowSimpleIconTip" xml:space="preserve"><value>Switch to icon view</value></data>
   <data name="Wizard_PickMedia" xml:space="preserve"><value>点击选择或将安装媒介拖到这里</value><comment>TODO: en</comment></data>
   <data name="Wizard_MediaTypes" xml:space="preserve"><value>支持 .iso、.vhd、.vhdx</value><comment>TODO: en</comment></data>
   <data name="Wizard_InvalidMedia" xml:space="preserve"><value>请选择单个 .iso、.vhd 或 .vhdx 文件。</value><comment>TODO: en</comment></data>
@@ -5358,7 +5359,6 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Wizard_Start" xml:space="preserve"><value>开始安装</value><comment>TODO: en</comment></data>
   <data name="Wizard_InstallFailed" xml:space="preserve"><value>自动安装启动失败</value><comment>TODO: en</comment></data>
   <data name="Wizard_InstallStopped" xml:space="preserve"><value>自动安装未完成</value><comment>TODO: en</comment></data>
-  <data name="Wizard_InstallErrorHint" xml:space="preserve"><value>请根据上方原因排查，点击完成后可在虚拟机列表中自行处理</value><comment>TODO: en</comment></data>
   <data name="Wizard_InstallBackHint" xml:space="preserve"><value>请根据上方原因返回修改设置后重试</value><comment>TODO: en</comment></data>
   <data name="Wizard_PowerOnFailed" xml:space="preserve"><value>启动虚拟机失败</value><comment>TODO: en</comment></data>
   <data name="Wizard_PowerOnFailedHint" xml:space="preserve"><value>请根据上方原因调整主机可用内存或虚拟机设置后重试</value><comment>TODO: en</comment></data>
@@ -5398,7 +5398,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="VmList_DeleteFailed" xml:space="preserve"><value>删除虚拟机失败。</value><comment>TODO: en</comment></data>
   <data name="VmList_EmptyHint" xml:space="preserve"><value>看起来还没有虚拟机，在左上角点击 + 添加吧！</value><comment>TODO: en</comment></data>
   <data name="VmList_DefaultGroup" xml:space="preserve"><value>新建分组 {0}</value><comment>TODO: en</comment></data>
-  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机「{0}」</value><comment>TODO: en</comment></data>
+  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机「{0}」？</value><comment>TODO: en</comment></data>
   <data name="Wizard_Skipped" xml:space="preserve"><value>已跳过</value><comment>TODO: en</comment></data>
   <data name="Wizard_AutoLogonShell" xml:space="preserve"><value>首次自动登录</value><comment>TODO: en</comment></data>
   <data name="Wizard_AutoLogonShellInfo" xml:space="preserve"><value>首次配置完成后自动登录 Server Core 并进入命令行会话。</value><comment>TODO: en</comment></data>
@@ -5514,4 +5514,36 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Extreme_UsbReasonServiceDenied" xml:space="preserve"><value>Access denied by the USB service</value></data>
   <data name="Extreme_UsbReasonSystemDisk" xml:space="preserve"><value>Host system disk</value></data>
   <data name="Extreme_UsbReasonRunningVmDisk" xml:space="preserve"><value>In use by a running VM</value></data>
+  <data name="Host_Set_Sub_General" xml:space="preserve"><value>General</value></data>
+  <data name="Host_Set_Sub_Advanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="Host_Net_CreateSwitch" xml:space="preserve"><value>New Switch</value></data>
+  <data name="Host_Net_SwitchName" xml:space="preserve"><value>Name</value></data>
+  <data name="Host_Net_SwitchNamePlaceholder" xml:space="preserve"><value>e.g. Lab Bridge</value></data>
+  <data name="Host_Net_UpstreamNic" xml:space="preserve"><value>Upstream Physical NIC</value></data>
+  <data name="Host_Net_NoAvailNic" xml:space="preserve"><value>No available adapters</value></data>
+  <data name="Host_Net_AllowHostShare" xml:space="preserve"><value>Allow Host OS Sharing</value></data>
+  <data name="Host_Net_AllowHostAttach" xml:space="preserve"><value>Allow Host Access</value></data>
+  <data name="Host_Net_DeleteWarn" xml:space="preserve"><value>Connected VM adapters will be disconnected. This cannot be undone.</value></data>
+  <data name="Host_Net_CutLines" xml:space="preserve"><value>Cut {0} connection(s)</value></data>
+  <data name="Host_Net_WireConnected" xml:space="preserve"><value>Connected {0} / {1} to {2}</value></data>
+  <data name="Host_Net_WireDisconnected" xml:space="preserve"><value>Disconnected {0} / {1}</value></data>
+  <data name="Host_Net_SwitchBridged" xml:space="preserve"><value>Bridged {0} to {1}</value></data>
+  <data name="Host_Net_SwitchCreated" xml:space="preserve"><value>Created switch {0}</value></data>
+  <data name="Host_Net_SwitchSaved" xml:space="preserve"><value>Saved configuration for {0}</value></data>
+  <data name="Host_Net_SwitchDeleted" xml:space="preserve"><value>Deleted switch {0}</value></data>
+  <data name="Host_Net_ConfirmDelete" xml:space="preserve"><value>Confirm Delete</value></data>
+  <data name="Host_Net_Create" xml:space="preserve"><value>Create</value></data>
+  <data name="Host_Net_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Host_Net_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Host_Net_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Host_Net_ModeIsolatedShort" xml:space="preserve"><value>Internal</value></data>
+  <data name="Host_Net_NicOccupied" xml:space="preserve"><value>Adapter {0} is already used by {1}</value></data>
+  <data name="Host_Net_NicNoBridge" xml:space="preserve"><value>This adapter does not support bridging</value></data>
+  <data name="Host_Net_SocketVmTip" xml:space="preserve"><value>Drag to connect or switch, drop on canvas to disconnect</value></data>
+  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>Drag to connect to a VM adapter</value></data>
+  <data name="Host_Net_SocketSwInTip" xml:space="preserve"><value>Drag to rebind upstream physical NIC</value></data>
+  <data name="Host_Net_SocketNicTip" xml:space="preserve"><value>Drag to bridge to a WMI switch</value></data>
+  <data name="VmList_NoMatchingVm" xml:space="preserve"><value>No matching virtual machines</value></data>
+  <data name="Console_DropEnhancedOnly" xml:space="preserve"><value>File drops require an enhanced session</value></data>
+  <data name="Console_DropPasteSent" xml:space="preserve"><value>File paste requested</value></data>
 </root>

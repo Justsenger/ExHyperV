@@ -22,7 +22,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
 {
     private static readonly ConcurrentDictionary<Guid, string> unresolvedChanges = new();
     private readonly StackPanel page = new() { Spacing = 10 };
-    private readonly ContentControl pivot = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly ContentControl pivot = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 16, 12), Visibility = Visibility.Collapsed };
     private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly HashSet<string> expanded = [];
     private IReadOnlyList<VmStorageAttachment> attachments = [];
@@ -35,15 +35,28 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
     private StorageTask? taskView;
     private ContentDialog? activeDialog;
     private readonly DraftProbe draftProbe = new();
+    private readonly DispatcherTimer passthroughPollTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private EventHandler<object>? passthroughPollHandler;
+    private bool passthroughPollBusy;
+
+    private void StopPassthroughPoll()
+    {
+        passthroughPollTimer.Stop();
+        if (passthroughPollHandler != null)
+        {
+            passthroughPollTimer.Tick -= passthroughPollHandler;
+            passthroughPollHandler = null;
+        }
+    }
 
     public VmStorageSettingsView(Guid vmId) : base(vmId)
     {
-        var layout = new Grid { RowSpacing = 8 };
+        var layout = new Grid();
         layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new());
         layout.Children.Add(pivot);
         scroll.Content = page;
-        scroll.AttachScrollbarClearance(page, bottomSpacing: 24);
+        scroll.Padding = new Thickness(0, 0, 16, 24);
         Grid.SetRow(scroll, 1);
         layout.Children.Add(scroll);
         SetBody(layout, handlesScrolling: true);
@@ -55,6 +68,8 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
 
     private bool CanWrite => snapshotKnown && !IsStopped && !unresolvedChanges.ContainsKey(VmId);
 
+    protected override bool CanRevalidate => adding == null && editing == null && taskView == null;
+
     protected override async Task LoadAsync()
     {
         if (!snapshotKnown)
@@ -63,28 +78,40 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             page.Children.Clear();
             if (unresolvedChanges.TryGetValue(VmId, out var warning)) page.Children.Add(Banner(warning, InfoBarSeverity.Error));
         }
-        try { await ReadSnapshotAsync(); }
-        catch (Exception ex) when (!IsStopped)
+        try
+        {
+            await PresentSettingsAsync(VmSettingsCache.StorageItems, snapshot =>
+            {
+                ApplySnapshot(snapshot);
+                if (adding == null && editing == null && taskView == null) Render();
+                else ShowList();
+            });
+        }
+        catch (Exception ex) when (!IsStopped && ex is not OperationCanceledException)
         {
             pivot.Content = null;
+            pivot.Visibility = Visibility.Collapsed;
             page.Children.Clear();
             if (unresolvedChanges.TryGetValue(VmId, out var warning)) page.Children.Add(Banner(warning, InfoBarSeverity.Error));
             page.Children.Add(Banner(L10n.Get("Storage_LoadDevicesFailed") + CoreMessageResolver.ResolveException(ex), InfoBarSeverity.Error));
             SetHeaderTrailingAction(Command(L10n.Get("Storage_Rescan"), () => _ = RunAsync(LoadAsync)));
             return;
         }
-        ShowList();
     }
 
+    // Explicit reinspections and pre-write slot/identity checks always read the host.
     private async Task ReadSnapshotAsync()
     {
         snapshotKnown = false;
-        var contextTask = ReadContextAsync();
-        var itemsTask = Task.Run(() => VmStorageService.GetVmStorageItemsAsync(VmId));
-        await Task.WhenAll(contextTask, itemsTask).WaitAsync(CancellationToken);
-        var context = await contextTask;
-        attachments = Data(await itemsTask);
-        (generation, powerState, running) = context;
+        ApplySnapshot(await SettingsCache.LoadAsync(VmId, VmSettingsCache.StorageItems, CancellationToken, forceRefresh: true));
+    }
+
+    private void ApplySnapshot(DeviceSettings<List<VmStorageAttachment>> snapshot)
+    {
+        attachments = snapshot.Items;
+        generation = snapshot.Context.Generation;
+        powerState = snapshot.Context.State;
+        running = snapshot.Context.IsRunning;
         snapshotKnown = true;
     }
 
@@ -96,6 +123,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
 
     public override async Task StopAsync()
     {
+        StopPassthroughPoll();
         activeDialog?.Hide();
         try { await base.StopAsync(); }
         finally
@@ -133,8 +161,9 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             Title = title,
             Content = new ScrollViewer { MaxHeight = 320, Content = content },
             PrimaryButtonText = confirmText,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
             CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.Close
+            DefaultButton = ContentDialogButton.None
         };
         activeDialog = dialog;
         try { return await dialog.ShowAsync() == ContentDialogResult.Primary && !IsStopped; }
@@ -155,6 +184,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
     private void Render()
     {
         if (IsStopped) return;
+        if (adding == null) StopPassthroughPoll();
         SetHeaderTrailingAction(null);
         pivot.Content = null;
         page.Children.Clear();
@@ -164,10 +194,66 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         else if (adding != null) RenderAdd(adding);
         else if (editing != null) RenderDetails(editing);
         else RenderList();
+        pivot.Visibility = pivot.Content != null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RenderList()
     {
+        bool empty = attachments.Count == 0;
+        var addBadge = new Border
+        {
+            Width = 38, Height = 38, CornerRadius = new(7),
+            Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
+            BorderThickness = new(1),
+            Child = new FontIcon
+            {
+                Glyph = "\uE710",
+                FontFamily = AppFonts.SegoeFluent,
+                FontSize = 16,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
+            }
+        };
+        var addLabel = new TextBlock
+        {
+            Text = L10n.Get("Storage_AddDevice"),
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 13.5,
+            FontWeight = FontWeights.Medium,
+            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
+        };
+        var addRow = new Grid { ColumnSpacing = 12 };
+        addRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        addRow.ColumnDefinitions.Add(new());
+        addRow.Children.Add(addBadge);
+        Grid.SetColumn(addLabel, 1);
+        addRow.Children.Add(addLabel);
+
+        var add = new Button
+        {
+            Content = addRow,
+            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Background = ThemeHelper.ThemeBrush(this, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
+            BorderThickness = new(1),
+            CornerRadius = new(8),
+            Padding = new(16, empty ? 14 : 12, 16, empty ? 14 : 12),
+            MinHeight = empty ? 68 : 60,
+            IsEnabled = CanWrite
+        };
+        AutomationProperties.SetName(add, L10n.Get("Storage_AddDevice"));
+        add.Click += (_, _) =>
+        {
+            if (!CanWrite) return;
+            adding = new();
+            Render();
+            scroll.ChangeView(null, 0, null, true);
+        };
+        page.Children.Add(add);
+
         var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         var hoverBrush = ThemeHelper.ThemeBrush(this, "SubtleFillColorTertiaryBrush");
 
@@ -184,7 +270,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
                 BorderThickness = new(1),
                 Child = new FontIcon
                 {
-                    Glyph = IsDvd(item) ? "\uE958" : Physical(item) ? "\uEC59" : "\uEDA2",
+                    Glyph = IsDvd(item) ? "\uE958" : "\uEC59",
                     FontFamily = AppFonts.SegoeFluent,
                     FontSize = 17,
                     Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
@@ -274,61 +360,6 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             };
             page.Children.Add(CardShell(this, headerHost, open ? DeviceFacts(item) : null));
         }
-
-        bool empty = attachments.Count == 0;
-        var addBadge = new Border
-        {
-            Width = 38, Height = 38, CornerRadius = new(7),
-            Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
-            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
-            BorderThickness = new(1),
-            Child = new FontIcon
-            {
-                Glyph = "\uE710",
-                FontFamily = AppFonts.SegoeFluent,
-                FontSize = 16,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
-            }
-        };
-        var addLabel = new TextBlock
-        {
-            Text = L10n.Get("Storage_AddDevice"),
-            VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 13.5,
-            FontWeight = FontWeights.Medium,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
-        };
-        var addRow = new Grid { ColumnSpacing = 12 };
-        addRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        addRow.ColumnDefinitions.Add(new());
-        addRow.Children.Add(addBadge);
-        Grid.SetColumn(addLabel, 1);
-        addRow.Children.Add(addLabel);
-
-        var add = new Button
-        {
-            Content = addRow,
-            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Background = ThemeHelper.ThemeBrush(this, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
-            BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
-            BorderThickness = new(1),
-            CornerRadius = new(8),
-            Padding = new(16, empty ? 14 : 12, 16, empty ? 14 : 12),
-            MinHeight = empty ? 68 : 60,
-            IsEnabled = CanWrite
-        };
-        AutomationProperties.SetName(add, L10n.Get("Storage_AddDevice"));
-        add.Click += (_, _) =>
-        {
-            if (!CanWrite) return;
-            adding = new();
-            Render();
-            scroll.ChangeView(null, 0, null, true);
-        };
-        page.Children.Add(add);
     }
 
     private StackPanel DeviceFacts(VmStorageAttachment d, bool showStaleWarning = true)

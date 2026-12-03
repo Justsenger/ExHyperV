@@ -8,10 +8,10 @@
    <Setter Property="BorderBrush" Value="{ThemeResource VmStrokeBrush}"/>
    <Setter Property="BorderThickness" Value="1"/>
    <Setter Property="CornerRadius" Value="4"/>
-   <Setter Property="Padding" Value="10,5"/>
+   <Setter Property="Padding" Value="10,4"/>
   </Style>
   <Style x:Key="BadgeText" TargetType="TextBlock">
-   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="FontSize" Value="13"/>
    <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
   <Style x:Key="OverviewKvCardStyle" TargetType="Border">
@@ -60,15 +60,11 @@
        <Border Width="12" Height="16" Background="#777777" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
        <Border Width="44" Height="4" Background="#999999" CornerRadius="2" VerticalAlignment="Bottom"/>
        <Border x:Name="MonitorScreenFrame" Height="56" VerticalAlignment="Top" Background="#141414" BorderBrush="#262626" BorderThickness="1.5" CornerRadius="5">
-        <Grid>
-         <Image x:Name="MonitorFallbackIcon" Width="44" Height="44" Stretch="Uniform"
-                HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.92"/>
-         <Border x:Name="PreviewBorder" Visibility="Collapsed" CornerRadius="3.5">
-          <Border.Background>
-           <ImageBrush x:Name="PreviewBrush" Stretch="UniformToFill" AlignmentX="Center" AlignmentY="Center"/>
-          </Border.Background>
-         </Border>
-        </Grid>
+        <Border x:Name="PreviewBorder" Visibility="Collapsed" CornerRadius="3.5">
+         <Border.Background>
+          <ImageBrush x:Name="PreviewBrush" Stretch="UniformToFill" AlignmentX="Center" AlignmentY="Center"/>
+         </Border.Background>
+        </Border>
        </Border>
       </Grid>
      </Grid>
@@ -85,7 +81,7 @@
        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
 
-      <TextBlock x:Name="VmName" Grid.Row="0" Grid.Column="0" FontSize="24" Margin="0,0,0,4"
+      <TextBlock x:Name="VmName" Grid.Row="0" Grid.Column="0" FontSize="24" Margin="0,-2,0,2"
                  TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
 
       <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
@@ -118,7 +114,7 @@
       <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" Spacing="8">
        <Button x:Name="OsBadgeButton" Click="OnOpenOsPicker"
                Background="{ThemeResource VmBadgeBrush}" BorderBrush="{ThemeResource VmStrokeBrush}"
-               BorderThickness="1" CornerRadius="4" Padding="10,5">
+               BorderThickness="1" CornerRadius="4" Padding="10,4">
         <StackPanel Orientation="Horizontal" Spacing="8">
          <FontIcon Glyph="&#xE74C;" FontSize="14"/>
          <TextBlock x:Name="OsText" Style="{StaticResource BadgeText}"/>
@@ -127,24 +123,24 @@
        </Button>
        <Button x:Name="GuidBadgeButton" Click="OnCopyGuidClick"
                Background="{ThemeResource VmBadgeBrush}" BorderBrush="{ThemeResource VmStrokeBrush}"
-               BorderThickness="1" CornerRadius="4" Padding="10,5">
+               BorderThickness="1" CornerRadius="4" Padding="10,4">
         <StackPanel Orientation="Horizontal" Spacing="8">
          <TextBlock x:Name="GuidText" Style="{StaticResource BadgeText}" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis"/>
-         <FontIcon Glyph="&#xE8C8;" FontSize="12" Opacity="0.72" VerticalAlignment="Center"/>
+         <FontIcon Glyph="&#xE8C8;" FontSize="10" Opacity="0.72" VerticalAlignment="Center"/>
         </StackPanel>
        </Button>
       </StackPanel>
 
-      <StackPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Spacing="8" VerticalAlignment="Center" MinWidth="116">
+      <StackPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Spacing="8" VerticalAlignment="Center" MinWidth="110">
        <Grid>
         <Grid.ColumnDefinitions>
          <ColumnDefinition Width="*"/>
          <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <Button x:Name="PowerButton" Grid.Column="0" Height="34" CornerRadius="8" HorizontalAlignment="Stretch" Click="OnPowerClick">
-         <TextBlock x:Name="PowerText"/>
+        <Button x:Name="PowerButton" Grid.Column="0" Height="36" CornerRadius="8" HorizontalAlignment="Stretch" Click="OnPowerClick">
+         <TextBlock x:Name="PowerText" FontSize="14"/>
         </Button>
-        <DropDownButton x:Name="PowerMenu" Grid.Column="1" Height="34" CornerRadius="0,8,8,0" Padding="8,0" Visibility="Collapsed">
+        <DropDownButton x:Name="PowerMenu" Grid.Column="1" Height="36" CornerRadius="0,8,8,0" Padding="8,0" Visibility="Collapsed">
          <DropDownButton.Flyout>
           <MenuFlyout>
            <MenuFlyoutItem x:Name="PowerMenuRestart" Tag="Restart" Click="OnPowerMenuClick">
@@ -164,19 +160,20 @@
          </DropDownButton.Flyout>
         </DropDownButton>
        </Grid>
-       <Button x:Name="ConnectButton" Height="34" CornerRadius="8" HorizontalAlignment="Stretch" Click="OnConnectClick"/>
+       <Button x:Name="ConnectButton" Height="36" FontSize="14" CornerRadius="8" HorizontalAlignment="Stretch" Click="OnConnectClick"/>
       </StackPanel>
      </Grid>
     </Grid>
    </Border>
 
-   <Grid x:Name="PageTabsRow" Grid.Row="1" Margin="16,12,16,8" ColumnSpacing="8">
+   <Grid x:Name="PageTabsRow" Grid.Row="1" Margin="16,12,16,12" MinHeight="44" ColumnSpacing="12">
     <Grid.ColumnDefinitions>
      <ColumnDefinition Width="*"/>
      <ColumnDefinition Width="Auto"/>
     </Grid.ColumnDefinitions>
-    <local:VmTabs x:Name="PageTabs" Grid.Column="0"/>
-    <ContentControl x:Name="PageTabsTrailingHost" Grid.Column="1" IsTabStop="False" VerticalAlignment="Center" Visibility="Collapsed"/>
+    <local:VmTabs x:Name="PageTabs" Grid.Column="0" VerticalAlignment="Center"/>
+    <ContentControl x:Name="PageTabsTrailingHost" Grid.Column="1" IsTabStop="False"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
    </Grid>
 
    <!-- 状态概览：Win11 任务管理器双栏视图 -->
@@ -284,9 +281,9 @@
    </Grid>
 
    <!-- 设置面板 -->
-   <Grid x:Name="SettingsArea" Grid.Row="2" Margin="16,0,16,16" Visibility="Collapsed" ColumnSpacing="16">
+   <Grid x:Name="SettingsArea" Grid.Row="2" Margin="16,0,0,16" Visibility="Collapsed" ColumnSpacing="12">
     <Grid.ColumnDefinitions>
-     <ColumnDefinition x:Name="SettingsNavigationColumn" Width="156"/>
+     <ColumnDefinition x:Name="SettingsNavigationColumn" Width="144"/>
      <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
     <ListView x:Name="SettingsNavigation" SelectionMode="Single" HorizontalContentAlignment="Stretch"
@@ -304,8 +301,8 @@
 
    <feedback:FloatingSuccessToast x:Name="OverlaySuccessToast" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                                 MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed"/>
-   <feedback:FloatingNoticeBanner x:Name="DashboardNoticeBanner" Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
-                                MaxWidth="780" Margin="20,0,20,16" Visibility="Collapsed" Closed="OnErrorClosed"/>
+   <feedback:FloatingNoticeBanner x:Name="DashboardNoticeBanner" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed" Closed="OnErrorClosed"/>
 
    <!-- 悬停高清大图浮层：纯图无文字，跟随 MonitorPreview 右侧对齐 -->
    <Border x:Name="PreviewHoverCard" Grid.Row="0" Grid.RowSpan="3"

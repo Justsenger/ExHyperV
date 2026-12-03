@@ -1,4 +1,5 @@
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Services;
 using Microsoft.UI.Xaml;
@@ -17,7 +18,7 @@ internal sealed partial class ConsoleExtensionPanel : StackPanel
     {
         this.vmId = vmId;
         this.vmName = vmName;
-        Spacing = 10;
+        Spacing = 12;
         pollTimer.Tick += (_, _) => { if (IsLoaded) Refresh(); };
         Loaded += (_, _) =>
         {
@@ -30,6 +31,8 @@ internal sealed partial class ConsoleExtensionPanel : StackPanel
             pollTimer.Stop();
             ConsoleExtensionCatalog.Local.Changed -= Changed;
         };
+        ActualThemeChanged += (_, _) => Refresh();
+        Refresh();
     }
 
     private void Changed(Guid id)
@@ -59,15 +62,25 @@ internal sealed partial class ConsoleExtensionPanel : StackPanel
 
     private void Row(string key, string value, string? copy = null)
     {
-        var grid = new Grid { ColumnSpacing = 12 };
+        var grid = new Grid { ColumnSpacing = 12, MinHeight = 32 };
         grid.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        grid.Children.Add(new TextBlock { Text = L10n.Get(key), VerticalAlignment = VerticalAlignment.Center });
+        grid.Children.Add(new TextBlock { Text = L10n.Get(key), FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
         FrameworkElement readout;
-        if (copy == null) readout = new TextBlock { Text = value, IsTextSelectionEnabled = true };
+        if (copy == null)
+        {
+            readout = new TextBlock
+            {
+                Text = value,
+                FontSize = 13.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+                IsTextSelectionEnabled = true
+            };
+        }
         else
         {
-            var button = new Button { Content = value };
+            var button = new Button { Content = value, FontSize = 13, Height = 28, Padding = new(10, 0, 10, 0), CornerRadius = new(4) };
             ToolTipService.SetToolTip(button, L10n.Get("Common_CopyLabel"));
             button.Click += async (_, _) => await UiEvent.RunAsync(() =>
             {

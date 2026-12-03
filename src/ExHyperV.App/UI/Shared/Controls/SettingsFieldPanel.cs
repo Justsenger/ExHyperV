@@ -8,7 +8,7 @@ namespace ExHyperV.App.UI.Shared.Controls;
 /// <summary>设置项按行分成两列；支持 Span2 占满整行，空间不足时自动退回单列。</summary>
 internal sealed partial class SettingsFieldPanel : Panel
 {
-    public double Spacing { get; set; } = 12;
+    public double Spacing { get; set; } = 16;
     private const double MinimumColumnWidth = 210;
 
     public static readonly DependencyProperty Span2Property =

@@ -27,6 +27,12 @@ public abstract partial class VmSettingsView : UserControl
     private FloatingNoticeBanner? standaloneNotice;
     private FloatingSuccessToast? standaloneToast;
     private Task running = Task.CompletedTask;
+    private readonly List<Task> backgroundReads = [];
+    private int operationVersion;
+    private Action? revisitSettings;
+    internal VmSettingsCache SettingsCache { get; set; } = new();
+    private protected static HostInventoryCache HostInventory => ((App)Application.Current).HostInventory;
+    protected virtual bool CanRevalidate => false;
     private Task? stopping;
     private readonly List<string> stopFailures = [];
     private VmProcessorService.HostCapabilities? hostCapabilities;
@@ -54,6 +60,72 @@ public abstract partial class VmSettingsView : UserControl
         };
     }
 
+    internal void Preload(bool revisit = false)
+    {
+        if (stopped || IsBusy) return;
+        if (loaded)
+        {
+            if (revisit && CanRevalidate) revisitSettings?.Invoke();
+            return;
+        }
+        loaded = true;
+        _ = RunAsync(LoadAsync);
+    }
+
+    private protected Task PresentSettingsAsync<T>(SettingsDomain<T> domain, Action<T> apply) =>
+        PresentAsync(() => SettingsCache.TryGet(VmId, domain), () => SettingsCache.LoadAsync(VmId, domain, CancellationToken),
+            apply, () => CanRevalidate, recheckOnActivation: true);
+
+    // A cached subview keeps its editors and notices on a fresh hit. A recreated view draws immediately.
+    private protected async Task PresentAsync<T>(Func<CacheSnapshot<T>?> peek, Func<Task<T>> read,
+        Action<T> apply, Func<bool> canRefresh, bool recheckOnActivation = false)
+    {
+        if (recheckOnActivation) revisitSettings = () => _ = RunAsync(LoadAsync);
+        int version = operationVersion;
+        var cached = peek();
+        if (cached != null)
+        {
+            Draw(cached.Value);
+            if (!cached.IsFresh) TrackBackground(RefreshAsync(version));
+            return;
+        }
+
+        var value = await read().WaitAsync(CancellationToken);
+        if (!stopped && version == operationVersion && IsCurrent(value)) Draw(value);
+
+        bool IsCurrent(T snapshot) => peek() is { } current && Equals(current.Value, snapshot);
+
+        void Draw(T snapshot)
+        {
+            apply(snapshot);
+            if (recheckOnActivation) revisitSettings = () =>
+            {
+                var latest = peek();
+                if (latest == null) { _ = RunAsync(LoadAsync); return; }
+                if (!Equals(latest.Value, snapshot)) Draw(latest.Value);
+                if (!latest.IsFresh) TrackBackground(RefreshAsync(operationVersion));
+            };
+        }
+
+        async Task RefreshAsync(int expectedVersion)
+        {
+            var updated = await read().WaitAsync(CancellationToken);
+            if (!stopped && expectedVersion == operationVersion && canRefresh() && IsCurrent(updated)) Draw(updated);
+        }
+    }
+
+    protected void TrackBackground(Task read)
+    {
+        async Task ObserveAsync()
+        {
+            try { await read; }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { AppDiagnostics.Failure(GetType().Name, "BackgroundReadFailed", ex); }
+        }
+        backgroundReads.RemoveAll(task => task.IsCompleted);
+        backgroundReads.Add(ObserveAsync());
+    }
+
     internal void BindFeedbackHost(IDashboardFeedbackHost host) => feedbackHost = host;
     protected void BindChildFeedback(VmSettingsView child) => child.feedbackHost = feedbackHost;
     protected void SetHeaderTrailingAction(UIElement? content) => feedbackHost?.SetPageTabsTrailingAction(content);
@@ -79,8 +151,7 @@ public abstract partial class VmSettingsView : UserControl
         {
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
-        sectionScroll = new ScrollViewer { Content = sectionHost, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        sectionScroll.AttachScrollbarClearance(sectionHost, bottomSpacing: 0);
+        sectionScroll = new ScrollViewer { Content = sectionHost, Padding = new Thickness(0, 0, 16, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         ShowSection(0);
         SetBody(sectionScroll, handlesScrolling: true);
     }
@@ -121,6 +192,7 @@ public abstract partial class VmSettingsView : UserControl
         stopped = true;
         cancellation.Cancel();
         await running;
+        await Task.WhenAll(backgroundReads.ToArray());
         if (stopFailures.Count == 0)
         {
             SetHeaderTrailingAction(null);
@@ -141,6 +213,7 @@ public abstract partial class VmSettingsView : UserControl
     protected Task RunAsync(Func<Task> operation)
     {
         if (stopped || IsBusy) return Task.CompletedTask;
+        operationVersion++;
         running = RunOperationAsync(operation);
         return running;
     }
@@ -162,6 +235,7 @@ public abstract partial class VmSettingsView : UserControl
         feedbackHost?.HideSuccessToast();
         feedbackHost?.ClearSettingsNotice();
         try { await operation(); }
+        catch (CacheInvalidatedException) { }
         catch (OperationCanceledException) when (stopped)
         {
             // Leaving the page cancels its pending read.
@@ -276,7 +350,7 @@ public abstract partial class VmSettingsView : UserControl
             standaloneNotice = new FloatingNoticeBanner
             {
                 VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(8, 0, 8, 8)
             };
             layout.Children.Add(standaloneNotice);

@@ -39,6 +39,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private readonly StackPanel selectionHeaderActions;
     private readonly SemaphoreSlim stopGate = new(1, 1);
 
+    private CancellationTokenSource gpuReads = new();
     private bool closing;
     private bool working;
     private Task operation = Task.CompletedTask;
@@ -129,17 +130,24 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         await RefreshAssignmentsAsync();
     }
 
-    private async Task RefreshAssignmentsAsync()
-    {
-        var result = await Task.Run(() => service.GetVmGpuAssignmentsAsync(VmId));
-        if (closing || IsStopped) return;
-        if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
-        currentAssignments = result.Data!;
+    protected override bool CanRevalidate => !working && !closing && overview.Visibility == Visibility.Visible;
 
+    private Task RefreshAssignmentsAsync() => PresentSettingsAsync(VmSettingsCache.GpuAssignments, ApplyAssignments);
+
+    private void InvalidateAssignments()
+    {
+        SettingsCache.Invalidate(VmId, VmSettingsCache.GpuAssignments);
+        HostInventory.InvalidateGpus();
+    }
+
+    private void ApplyAssignments(IReadOnlyList<VmGpuAssignment> assignments)
+    {
+        if (closing || IsStopped) return;
+        currentAssignments = assignments;
         assignedList.Children.Clear();
+        assignedList.Children.Add(BuildAddGpuRowCard(isEmpty: currentAssignments.Count == 0));
         foreach (VmGpuAssignment gpu in currentAssignments)
             assignedList.Children.Add(BuildAssignedGpuCard(gpu));
-        assignedList.Children.Add(BuildAddGpuRowCard(isEmpty: currentAssignments.Count == 0));
     }
 
     private UIElement BuildAssignedGpuCard(VmGpuAssignment gpu)
@@ -500,19 +508,27 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             MinHeight = isEmpty ? 68 : 60,
             IsEnabled = !unconfirmedRemovals.ContainsKey(VmId)
         };
-        button.Click += async (_, _) => await RunGpuOperationAsync(ShowSelectionAsync);
+        button.Click += async (_, _) =>
+        {
+            if (working || closing) return;
+            await RunAsync(ShowSelectionAsync);
+            UpdateBeginSelectionState();
+        };
         return button;
     }
 
-    private async Task ShowSelectionAsync()
+    private Task ShowSelectionAsync()
     {
         EnsureNoUnfinishedDeployment();
-        var result = await Task.Run(HostGpuService.GetHostGpusAsync);
-        if (closing || IsStopped) return;
-        if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
-
-        hostGpuCatalog = result.Data!;
         selectedHostGpuIds.Clear();
+        return PresentAsync(HostInventory.TryGetGpus, () => HostInventory.GetGpusAsync(false, CancellationToken),
+            ApplyHostGpus, () => !working && !closing && selection.Visibility == Visibility.Visible);
+    }
+
+    private void ApplyHostGpus(IReadOnlyList<HostGpuInfo> catalog)
+    {
+        if (closing || IsStopped) return;
+        hostGpuCatalog = catalog;
         hostGpuList.Children.Clear();
 
         var existingKeys = currentAssignments
@@ -520,6 +536,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             .Where(k => !string.IsNullOrEmpty(k))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        selectedHostGpuIds.IntersectWith(catalog.Where(gpu => gpu.IsPartitionable && !existingKeys.Contains(gpu.InstanceId))
+            .Select(gpu => gpu.InstanceId));
         if (hostGpuCatalog.Count == 0)
             Notice(L10n.Get("Gpu_NoHostAdapters"), InfoBarSeverity.Informational);
 
@@ -659,6 +677,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             UpdateBeginSelectionState();
         }
 
+        checkBox.IsChecked = selectedHostGpuIds.Contains(gpu.InstanceId);
+        SyncVisual(checkBox.IsChecked == true);
         bool suppress = false;
         checkBox.Checked += (_, _) =>
         {
@@ -711,10 +731,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private async Task UpdateDriversAsync(VmGpuAssignment assignment)
     {
         EnsureNoUnfinishedDeployment();
-        var result = await Task.Run(HostGpuService.GetHostGpusAsync);
+        var catalog = await HostInventory.GetGpusAsync(true, gpuReads.Token);
         if (closing || IsStopped) return;
-        if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
-        var gpu = result.Data!.SingleOrDefault(item =>
+        var gpu = catalog.SingleOrDefault(item =>
             string.Equals(item.InstanceId, assignment.HostDeviceInstanceId, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException(L10n.Get("Gpu_HostGpuMissing"));
         await StartDeploymentAsync((HostGpuInfo[])[gpu], GpuDeploymentMode.UpdateDrivers);
@@ -733,6 +752,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             : resolvedError;
         if (removalOutcomeUnknown)
             unconfirmedRemovals[VmId] = detail;
+        InvalidateAssignments();
         NotifyChanged();
 
         string? refreshError = null;
@@ -743,10 +763,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Notice(string.Join(Environment.NewLine, new[] { detail, refreshError }.Where(text => !string.IsNullOrWhiteSpace(text))), InfoBarSeverity.Error);
             return;
         }
-        var state = await Task.Run(() => VmConfigurationState.ReadAsync(VmId));
         string gpuName = string.IsNullOrWhiteSpace(assignment.Name) ? "Unknown Device" : assignment.Name;
-        string restartRequired = state.HasData && !state.Data!.IsPoweredOff ? "，" + L10n.Get("Gpu_EffectiveAfterRestart") : string.Empty;
-        Notice(L10n.Format("Gpu_AssignmentRemoved", gpuName) + restartRequired + (refreshError == null ? string.Empty : "\n" + refreshError),
+        Notice(L10n.Format("Gpu_AssignmentRemoved", gpuName) + (refreshError == null ? string.Empty : "\n" + refreshError),
             refreshError == null ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
     }
 
@@ -939,6 +957,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     };
 
 #if DEBUG
+    internal void ShowDebugOverviewSnapshot() => ShowOverview();
+
     internal async Task ShowDebugSelectionSnapshotAsync()
     {
         await Task.Delay(200);

@@ -146,7 +146,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
     public HostGpuOverviewView()
     {
         stageScroll.Content = stageStack;
-        stageScroll.AttachScrollbarClearance(stageStack, bottomSpacing: 0);
+        stageScroll.AttachScrollbarClearance(stageStack, bottomSpacing: 12);
 
         hostPinBox.Child = hostPinStack;
         legendVmStack.Children.Add(legendGrid);
@@ -387,7 +387,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 i,
                 normKey,
                 cardDisplayTitle,
-                multiGpu,
+                true,
                 indexText,
                 isUma,
                 isUma ? L10n.Get("Host_Gpu_SharedVramTitle") : L10n.Get("Host_Gpu_DedicatedVramTitle"),
@@ -455,9 +455,9 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
         foreach (var card in cards)
         {
-            var body = new StackPanel { Spacing = 10 };
+            var body = new StackPanel { Spacing = 12 };
 
-            var head = new Grid { ColumnSpacing = 8 };
+            var head = new Grid { ColumnSpacing = 10 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(CreateIconBox(ActualTheme, "\uF211"));
             bool showIndex = card.ShowIndex && card.HeaderTitle != card.IndexText;
@@ -495,15 +495,15 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 vramHeader.Children.Add(new TextBlock
                 {
                     Text = card.VramTitle,
-                    FontSize = 12,
+                    FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = secondary,
                     VerticalAlignment = VerticalAlignment.Center
                 });
                 vramReadingText = new TextBlock
                 {
-                    FontSize = 12,
-                    FontWeight = FontWeights.Medium,
+                    FontSize = 15,
+                    FontWeight = FontWeights.SemiBold,
                     Foreground = primary,
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -512,7 +512,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 vramHeader.Children.Add(vramReadingText);
 
                 vramBar = new PooledSegmentedBar(24, new CornerRadius(5), new Thickness(2), 1, 2.5);
-                var vramStack = new StackPanel { Spacing = 8 };
+                var vramStack = new StackPanel { Spacing = 9 };
                 vramStack.Children.Add(vramHeader);
                 vramStack.Children.Add(vramBar.Root);
 
@@ -522,7 +522,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     BorderBrush = tileStroke,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(10, 8, 10, 8),
+                    Padding = new Thickness(14, 12, 14, 12),
                     Child = vramStack
                 };
                 body.Children.Add(vramBlock);
@@ -538,14 +538,15 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 tileHead.Children.Add(new TextBlock
                 {
                     Text = engineTitles[e],
-                    FontSize = 11.5,
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.SemiBold,
                     Foreground = secondary,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center
                 });
                 var valText = new TextBlock
                 {
-                    FontSize = 12,
+                    FontSize = 15,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = primary,
                     VerticalAlignment = VerticalAlignment.Center
@@ -555,7 +556,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 tileHead.Children.Add(valText);
 
                 var engBar = new PooledSegmentedBar(24, new CornerRadius(5), new Thickness(2), 1, 2.5);
-                var tileStack = new StackPanel { Spacing = 6 };
+                var tileStack = new StackPanel { Spacing = 9 };
                 tileStack.Children.Add(tileHead);
                 tileStack.Children.Add(engBar.Root);
 
@@ -565,7 +566,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     BorderBrush = tileStroke,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(10, 8, 10, 8),
+                    Padding = new Thickness(14, 12, 14, 12),
                     Child = tileStack
                 };
                 engineGrid.Children.Add(tileBorder);

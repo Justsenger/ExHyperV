@@ -120,7 +120,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond,
         VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond,
         VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.HasGpuEngineInstance,
-        VmGpuPerformanceFields.DedicatedMemoryUsedBytes, VmGpuPerformanceFields.SharedMemoryUsedBytes, VmGpuPerformanceFields.LocalMemoryUsedBytes, VmGpuPerformanceFields.CommittedMemoryBytes];
+        VmGpuPerformanceFields.DedicatedMemoryUsedBytes, VmGpuPerformanceFields.SharedMemoryUsedBytes, VmGpuPerformanceFields.LocalMemoryUsedBytes];
     private static readonly VmQueryField[] NetworkMetricFields = [.. MetricFields, VmNetworkFields.IpAddresses];
 
     public VmDashboardView()
@@ -254,11 +254,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         lastMemoryKvState = null;
         ClearPreviewSignal();
         if (vm.OsIconName is { } knownOs) ApplyOperatingSystem(knownOs);
-        else
-        {
-            OsImage.Source = null;
-            MonitorFallbackIcon.Source = OsIconSource.Get(null);
-        }
+        else OsImage.Source = null;
         ShowVmArtwork(vm.IsRunning);
         transientServiceBanner = false;
         HideSuccessToast();
@@ -505,10 +501,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             PowerButton.IsEnabled = false;
             PowerMenu.IsEnabled = false;
         }
-        if (live && SettingsHost.Content is VmPcieSettingsView pcie)
-            pcie.UpdatePowerState(stateVerified && state.HasValue ? state.Value : VmState.Unknown);
-        if (live && SettingsHost.Content is VmNetworkSettingsView network)
-            network.UpdatePowerState(stateVerified && state.HasValue ? state.Value : VmState.Unknown);
+        if (live)
+        {
+            var resolvedPower = stateVerified && state.HasValue ? state.Value : VmState.Unknown;
+            NotifySettingsPowerState(resolvedPower);
+        }
         UpdateUptimeClock(row, live, queryElapsed);
     }
 
@@ -560,7 +557,6 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         var image = OsIconSource.Get(name);
         OsText.Text = name;
         OsImage.Source = image;
-        MonitorFallbackIcon.Source = image;
         if (current != null) current.OsIconName = name;
     }
 
@@ -720,8 +716,9 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             Title = repair.Title,
             Content = panel,
             PrimaryButtonText = repair.ConfirmText,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
             CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.Close
+            DefaultButton = ContentDialogButton.None
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
             return (false, null);
@@ -846,9 +843,9 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         double bottom = DashboardNoticeBanner.Visibility == Visibility.Visible && DashboardNoticeBanner.ActualHeight > 0
             ? Math.Ceiling(DashboardNoticeBanner.ActualHeight) + 12
             : 0;
-        var margin = new Thickness(0, 0, 0, bottom);
-        if (SettingsHost.Margin != margin) SettingsHost.Margin = margin;
-        if (OverviewPane.Margin != margin) OverviewPane.Margin = margin;
+        var settingsMargin = new Thickness(0, 0, 0, bottom);
+        if (SettingsHost.Margin != settingsMargin) SettingsHost.Margin = settingsMargin;
+        if (OverviewPane.Margin != default) OverviewPane.Margin = default;
     }
 
     private void OnErrorClosed(object? sender, EventArgs args)

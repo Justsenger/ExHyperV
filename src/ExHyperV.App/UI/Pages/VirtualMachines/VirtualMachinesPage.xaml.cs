@@ -59,7 +59,19 @@ public sealed partial class VirtualMachinesPage : Page
     {
         InitializeComponent();
         EmptyVmHint.Text = L10n.Get("VmList_EmptyHint");
+        NoMatchVmHint.Text = L10n.Get("VmList_NoMatchingVm");
         SearchBox.PlaceholderText = L10n.Get("VmList_SearchPlaceholder");
+        SearchBox.Loaded += (_, _) =>
+        {
+            if (VisualTreeHelper.GetChildrenCount(SearchBox) == 0) return;
+            var templateRoot = VisualTreeHelper.GetChild(SearchBox, 0);
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(templateRoot); i++)
+            {
+                if (VisualTreeHelper.GetChild(templateRoot, i) is FrameworkElement child
+                    && child.Name is "ContentElement" or "PlaceholderTextContentPresenter")
+                    child.VerticalAlignment = VerticalAlignment.Center;
+            }
+        };
         AutomationProperties.SetName(SearchBox, L10n.Get("VmList_SearchAria"));
         AutomationProperties.SetName(AddVmButton, L10n.Get("VmList_AddVmButton"));
         ToolTipService.SetToolTip(AddVmButton, L10n.Get("VmList_AddVmButton"));
@@ -675,13 +687,6 @@ public sealed partial class VirtualMachinesPage : Page
 
     private async Task ShowDeleteVmDialogAsync(VmListItem vm)
     {
-        var descText = new TextBlock
-        {
-            Text = L10n.Get("VmList_UnregisterOnly"),
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 13,
-            Opacity = 0.85
-        };
         var deleteDisksCheck = new CheckBox
         {
             Content = L10n.Get("VmList_DeleteFiles")
@@ -703,24 +708,24 @@ public sealed partial class VirtualMachinesPage : Page
         previewPanel.Children.Add(previewBorder);
 
         var body = new StackPanel { Spacing = 12, MinWidth = 380 };
-        body.Children.Add(descText);
         body.Children.Add(deleteDisksCheck);
         body.Children.Add(previewPanel);
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = L10n.Format("VmList_DeleteVmTitle", vm.Name),
             Content = body,
             PrimaryButtonText = L10n.Get("VmList_ConfirmDelete"),
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
             CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.Close
+            DefaultButton = ContentDialogButton.None
         };
 
         bool previewLoaded = false;
         deleteDisksCheck.Checked += async (_, _) =>
         {
-            descText.Text = L10n.Get("VmList_PurgeDescription");
             dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmPurge");
             previewPanel.Visibility = Visibility.Visible;
             if (previewLoaded) return;
@@ -761,7 +766,6 @@ public sealed partial class VirtualMachinesPage : Page
 
         deleteDisksCheck.Unchecked += (_, _) =>
         {
-            descText.Text = L10n.Get("VmList_UnregisterOnly");
             dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmDelete");
             previewPanel.Visibility = Visibility.Collapsed;
         };
@@ -849,7 +853,7 @@ public sealed partial class VirtualMachinesPage : Page
     internal void SetImmersiveMode(bool immersive)
     {
         VmListPanel.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        VmListColumn.Width = immersive ? new GridLength(0) : new GridLength(220);
+        VmListColumn.Width = immersive ? new GridLength(0) : new GridLength(216);
         PageRoot.ColumnSpacing = immersive ? 0 : 12;
         PageRoot.Margin = immersive ? new Thickness(0) : new Thickness(12);
         ImmersiveRequested?.Invoke(immersive);
@@ -885,6 +889,7 @@ public sealed partial class VirtualMachinesPage : Page
         if (ViewModel.Selected != null)
         {
             await Dashboard.SelectAsync(ViewModel.Selected);
+            await Task.Delay(350);
         }
     }
 
@@ -916,6 +921,12 @@ public sealed partial class VirtualMachinesPage : Page
     {
         await ShowOverviewForSnapshotAsync();
         await Dashboard.ShowGpuDeploymentSnapshotAsync(stage);
+    }
+
+    internal async Task ShowVmTabSnapshotAsync(string topKey, string? subKey = null)
+    {
+        await ShowOverviewForSnapshotAsync();
+        await Dashboard.ShowTabForSnapshotAsync(topKey, subKey);
     }
 #endif
 }

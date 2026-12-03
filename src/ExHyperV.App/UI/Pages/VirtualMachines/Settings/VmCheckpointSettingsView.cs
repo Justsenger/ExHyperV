@@ -22,7 +22,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 public sealed partial class VmCheckpointSettingsView : UserControl
 {
     private const double CardWidth = 176;
-    private const double CardHeight = 110;
+    private const double CardHeight = 118;
     private const double PitchX = 212;
     private const double PitchY = 136;
     private const double MinZoom = 0.45;
@@ -350,15 +350,17 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = title,
             PrimaryButtonText = accept,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
             Content = new ScrollViewer
             {
                 MaxHeight = 320,
                 Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }
             },
             CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.Close
+            DefaultButton = ContentDialogButton.None
         };
         try { return await dialog.ShowAsync() == ContentDialogResult.Primary && !stopped; }
         finally { dialog = null; }
@@ -549,17 +551,22 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         bool isCurrent = node.NodeType == CheckpointNodeType.Current;
 
         var cardGrid = new Grid();
-        cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(68) });
+        cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });
         cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        var artLayer = new Grid { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 17, 20, 26)) };
-        artLayer.Children.Add(new Image
+        var artLayer = new Border
+        {
+            CornerRadius = new CornerRadius(7, 7, 0, 0),
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 17, 20, 26))
+        };
+        var artContent = new Grid();
+        artContent.Children.Add(new Image
         {
             Source = GetBrandMatteBitmap(),
             Stretch = Stretch.UniformToFill,
             IsHitTestVisible = false
         });
-        artLayer.Children.Add(new Image
+        artContent.Children.Add(new Image
         {
             Width = 32,
             Height = 32,
@@ -568,10 +575,9 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             IsHitTestVisible = false,
             Source = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.png")) { DecodePixelWidth = 64 }
         });
-
         if (isCurrent)
         {
-            var badge = new Border
+            artContent.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 22, 156, 84)),
                 CornerRadius = new CornerRadius(4),
@@ -586,13 +592,12 @@ public sealed partial class VmCheckpointSettingsView : UserControl
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Colors.White)
                 }
-            };
-            artLayer.Children.Add(badge);
+            });
         }
-
+        artLayer.Child = artContent;
         cardGrid.Children.Add(artLayer);
 
-        var infoPanel = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        var infoPanel = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         infoPanel.Children.Add(new TextBlock
         {
             Text = node.Name,
@@ -606,12 +611,13 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         {
             Text = node.CreatedDate.ToString("MM-dd HH:mm"),
             FontSize = 10.5,
-            Opacity = 0.6
+            Foreground = Brush("TextFillColorSecondaryBrush")
         });
 
         var infoBar = new Border
         {
-            Padding = new Thickness(10, 6, 10, 6),
+            CornerRadius = new CornerRadius(0, 0, 7, 7),
+            Padding = new Thickness(9, 4, 9, 4),
             Background = Brush("CardBackgroundFillColorDefaultBrush"),
             Child = infoPanel
         };
@@ -879,32 +885,42 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
         const int w = 352;
         const int h = 136;
+        const double cx = 186.0;
+        const double cy = 67.0;
         var bitmap = new WriteableBitmap(w, h);
         byte[] bgra = new byte[w * h * 4];
         for (int y = 0; y < h; y++)
         {
             for (int x = 0; x < w; x++)
             {
-                double dx = (x / (double)w - 0.5) / 0.58;
-                double dy = (y / (double)h - 0.5) / 0.72;
-                double dist = Math.Sqrt(dx * dx + dy * dy);
-                double halo = Math.Pow(Math.Max(0.0, 1.0 - Math.Min(1.0, dist)), 1.6);
+                double dx = (x - cx) / 94.0;
+                double dy = (y - cy) / 52.0;
+                double d2 = dx * dx + dy * dy;
+                double halo = Math.Exp(-d2 * 1.25);
 
-                byte r = (byte)Math.Round(17 + halo * 9);
-                byte g = (byte)Math.Round(20 + halo * 22);
-                byte b = (byte)Math.Round(26 + halo * 44);
+                double r = 17.0 + halo * 9.0;
+                double g = 20.0 + halo * 22.0;
+                double b = 26.0 + halo * 44.0;
 
-                if (x % 14 == 0 && y % 14 == 0)
+                double sdx = (x - cx) / 28.0;
+                double sdy = (y - (cy + 31.0)) / 9.0;
+                double drop = Math.Exp(-(sdx * sdx + sdy * sdy) * 1.4) * 0.42;
+                r *= 1.0 - drop;
+                g *= 1.0 - drop;
+                b *= 1.0 - drop;
+
+                if (x % 14 == 6 && y % 14 == 6)
                 {
-                    r = (byte)Math.Min(255, r + 14);
-                    g = (byte)Math.Min(255, g + 16);
-                    b = (byte)Math.Min(255, b + 20);
+                    double dotFade = Math.Exp(-d2 * 0.60) * 0.34;
+                    r += dotFade * 70.0;
+                    g += dotFade * 116.0;
+                    b += dotFade * 168.0;
                 }
 
                 int idx = (y * w + x) * 4;
-                bgra[idx] = b;
-                bgra[idx + 1] = g;
-                bgra[idx + 2] = r;
+                bgra[idx] = (byte)Math.Clamp((int)Math.Round(b), 0, 255);
+                bgra[idx + 1] = (byte)Math.Clamp((int)Math.Round(g), 0, 255);
+                bgra[idx + 2] = (byte)Math.Clamp((int)Math.Round(r), 0, 255);
                 bgra[idx + 3] = 255;
             }
         }
@@ -937,7 +953,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         standaloneNotice ??= new FloatingNoticeBanner
         {
             VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(8, 0, 8, 8)
         };
         if (!layout.Children.Contains(standaloneNotice)) layout.Children.Add(standaloneNotice);

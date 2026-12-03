@@ -95,43 +95,46 @@ internal sealed partial class FloatingSuccessToast : UserControl
 
     private void ApplyThemeBrushes()
     {
-        outerBorder.Background = ThemeHelper.ThemeBrush(ActualTheme, "SolidBackgroundFillColorQuarternaryBrush");
-        innerBorder.Background = ThemeHelper.ThemeBrush(ActualTheme, "InfoBarSuccessSeverityBackgroundBrush");
+        bool light = ActualTheme == ElementTheme.Light;
+        outerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C));
+        innerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xDF, 0xF6, 0xDD) : Color.FromArgb(0xFF, 0x39, 0x3D, 0x1B));
         innerBorder.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, elevated ? "ControlStrokeColorDefaultBrush" : "CardStrokeColorDefaultBrush");
-        badge.Background = ThemeHelper.ThemeBrush(ActualTheme, "SystemFillColorSuccessBrush");
-        checkIcon.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextOnAccentFillColorPrimaryBrush");
+        badge.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0x0F, 0x7B, 0x0F) : Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F));
+        checkIcon.Foreground = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x00, 0x00, 0x00));
         label.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
     }
 }
 
-/// <summary>B1 底部悬浮限高通知条：最多 2 行摘要，长文本自动显示“查看详情”弹窗看全文与复制。</summary>
+/// <summary>底部悬浮胶囊通知：与成功轻提示统一视觉语言，最多 2 行摘要，长文本自动显示“查看详情”弹窗看全文与复制。</summary>
 internal sealed partial class FloatingNoticeBanner : UserControl
 {
     private readonly Border outerBorder = new()
     {
-        CornerRadius = new CornerRadius(8),
+        CornerRadius = new CornerRadius(15),
         Shadow = new ThemeShadow(),
         Translation = new Vector3(0, 0, 24)
     };
     private readonly Border innerBorder = new()
     {
-        CornerRadius = new CornerRadius(8),
+        CornerRadius = new CornerRadius(15),
         BorderThickness = new Thickness(1),
-        Padding = new Thickness(14, 9, 10, 9)
+        Height = 30,
+        Padding = new Thickness(10, 0, 6, 0)
     };
     private readonly Border badge = new()
     {
-        Width = 18,
-        Height = 18,
-        CornerRadius = new CornerRadius(9),
+        Width = 16,
+        Height = 16,
+        CornerRadius = new CornerRadius(8),
         VerticalAlignment = VerticalAlignment.Center
     };
     private readonly FontIcon badgeIcon = new() { FontSize = 10 };
     private readonly TextBlock messageBlock = new()
     {
-        FontSize = 13,
-        TextWrapping = TextWrapping.Wrap,
-        MaxLines = 2,
+        FontSize = 12.5,
+        FontWeight = FontWeights.SemiBold,
+        TextWrapping = TextWrapping.NoWrap,
+        MaxLines = 1,
         TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center
     };
@@ -139,22 +142,25 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     private readonly Button detailsButton = new()
     {
         Content = L10n.Get("Action_ViewDetails"),
-        Padding = new Thickness(10, 4, 10, 4),
-        FontSize = 12.5,
+        Height = 22,
+        MinHeight = 22,
+        Padding = new Thickness(8, 0, 8, 0),
+        FontSize = 11.5,
+        CornerRadius = new CornerRadius(11),
         Visibility = Visibility.Collapsed,
         VerticalAlignment = VerticalAlignment.Center
     };
     private readonly Button closeButton = new()
     {
-        Width = 28,
-        Height = 28,
-        MinWidth = 28,
-        MinHeight = 28,
+        Width = 22,
+        Height = 22,
+        MinWidth = 22,
+        MinHeight = 22,
         Padding = new Thickness(0),
         BorderThickness = new Thickness(0),
-        CornerRadius = new CornerRadius(4),
+        CornerRadius = new CornerRadius(11),
         VerticalAlignment = VerticalAlignment.Center,
-        Content = new FontIcon { Glyph = "\uE711", FontSize = 11 }
+        Content = new FontIcon { Glyph = "\uE711", FontSize = 10 }
     };
 
     private string fullText = string.Empty;
@@ -164,7 +170,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     public FloatingNoticeBanner()
     {
         Visibility = Visibility.Collapsed;
-        HorizontalAlignment = HorizontalAlignment.Stretch;
+        HorizontalAlignment = HorizontalAlignment.Center;
         MaxWidth = 780;
 
         badge.Child = badgeIcon;
@@ -180,14 +186,14 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            Spacing = 4,
             VerticalAlignment = VerticalAlignment.Center
         };
         actions.Children.Add(actionHost);
         actions.Children.Add(detailsButton);
         actions.Children.Add(closeButton);
 
-        var row = new Grid { ColumnSpacing = 10 };
+        var row = new Grid { ColumnSpacing = 7 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -217,8 +223,8 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         fullText = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text.Trim();
 
         string[] lines = fullText.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        explicitOverflow = lines.Length > 2 || fullText.Length > 110;
-        messageBlock.Text = lines.Length > 2 ? string.Join(" ", lines) : fullText;
+        explicitOverflow = lines.Length > 1 || fullText.Length > 60;
+        messageBlock.Text = lines.Length > 0 ? string.Join(" ", lines) : fullText;
 
         actionHost.Content = actionButton;
         actionHost.Visibility = actionButton != null ? Visibility.Visible : Visibility.Collapsed;
@@ -245,14 +251,24 @@ internal sealed partial class FloatingNoticeBanner : UserControl
 
     private void ApplyThemeBrushes()
     {
-        var (bgKey, _, _, _) = ResolveBannerAppearance(Severity);
-        outerBorder.Background = ThemeHelper.ThemeBrush(ActualTheme, "SolidBackgroundFillColorQuarternaryBrush");
-        innerBorder.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, "CardStrokeColorDefaultBrush");
-        innerBorder.Background = ThemeHelper.ThemeBrush(ActualTheme, bgKey);
-        ApplyNoticeBadgeStyle(badge, badgeIcon, ActualTheme, Severity);
+        bool light = ActualTheme == ElementTheme.Light;
+        outerBorder.Background = new SolidColorBrush(light ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C));
+        innerBorder.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, "ControlStrokeColorDefaultBrush");
+        innerBorder.Background = new SolidColorBrush(ResolveSeverityBackgroundColor(Severity, light));
+        ApplyNoticeBadgeStyle(badge, badgeIcon, ActualTheme, Severity, size: 16);
         messageBlock.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorPrimaryBrush");
+        if (closeButton.Content is FontIcon closeIcon)
+            closeIcon.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "TextFillColorSecondaryBrush");
         closeButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
     }
+
+    private static Color ResolveSeverityBackgroundColor(InfoBarSeverity severity, bool light) => severity switch
+    {
+        InfoBarSeverity.Warning => light ? Color.FromArgb(0xFF, 0xFF, 0xF4, 0xCE) : Color.FromArgb(0xFF, 0x43, 0x35, 0x19),
+        InfoBarSeverity.Informational => light ? Color.FromArgb(0xFF, 0xF4, 0xF4, 0xF4) : Color.FromArgb(0xFF, 0x27, 0x27, 0x27),
+        InfoBarSeverity.Success => light ? Color.FromArgb(0xFF, 0xDF, 0xF6, 0xDD) : Color.FromArgb(0xFF, 0x39, 0x3D, 0x1B),
+        _ => light ? Color.FromArgb(0xFF, 0xFD, 0xE7, 0xE9) : Color.FromArgb(0xFF, 0x44, 0x27, 0x26)
+    };
 
     internal static (string BackgroundKey, string AccentKey, string Glyph, double GlyphFontSize) ResolveBannerAppearance(InfoBarSeverity severity) => severity switch
     {
@@ -264,12 +280,20 @@ internal sealed partial class FloatingNoticeBanner : UserControl
 
     internal static void ApplyNoticeBadgeStyle(Border targetBadge, FontIcon targetIcon, ElementTheme theme, InfoBarSeverity severity, double size = 18)
     {
-        var (_, accentKey, glyph, glyphFontSize) = ResolveBannerAppearance(severity);
+        bool light = theme == ElementTheme.Light;
+        var (_, _, glyph, glyphFontSize) = ResolveBannerAppearance(severity);
+        Color accentColor = severity switch
+        {
+            InfoBarSeverity.Warning => light ? Color.FromArgb(0xFF, 0x9D, 0x5D, 0x00) : Color.FromArgb(0xFF, 0xFC, 0xE1, 0x00),
+            InfoBarSeverity.Informational => light ? Color.FromArgb(0xFF, 0x00, 0x5F, 0xB8) : Color.FromArgb(0xFF, 0x60, 0xCD, 0xFF),
+            InfoBarSeverity.Success => light ? Color.FromArgb(0xFF, 0x0F, 0x7B, 0x0F) : Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F),
+            _ => light ? Color.FromArgb(0xFF, 0xC4, 0x2B, 0x1C) : Color.FromArgb(0xFF, 0xFF, 0x99, 0xA4)
+        };
         targetBadge.Width = size;
         targetBadge.Height = size;
         targetBadge.CornerRadius = new CornerRadius(size / 2);
         targetBadge.VerticalAlignment = VerticalAlignment.Center;
-        targetBadge.Background = ThemeHelper.ThemeBrush(theme, accentKey);
+        targetBadge.Background = new SolidColorBrush(accentColor);
 
         targetIcon.Glyph = glyph;
         targetIcon.FontFamily = AppFonts.SegoeFluent;
@@ -277,17 +301,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         targetIcon.VerticalAlignment = VerticalAlignment.Center;
         targetIcon.FontSize = severity == InfoBarSeverity.Warning ? size : glyphFontSize * (size / 18.0);
         targetIcon.Margin = severity == InfoBarSeverity.Warning ? new Thickness(0, 0, 0, size * 0.045) : new Thickness(0);
-
-        if (severity == InfoBarSeverity.Warning)
-        {
-            Color fallback = theme == ElementTheme.Light ? Color.FromArgb(255, 157, 93, 0) : Color.FromArgb(255, 252, 225, 0);
-            Color cautionColor = ThemeHelper.ThemeColor(theme, accentKey, fallback);
-            targetIcon.Foreground = new SolidColorBrush(ThemeHelper.ReadableForeground(cautionColor));
-        }
-        else
-        {
-            targetIcon.Foreground = ThemeHelper.ThemeBrush(theme, "TextOnAccentFillColorPrimaryBrush");
-        }
+        targetIcon.Foreground = new SolidColorBrush(ThemeHelper.ReadableForeground(accentColor));
     }
 
     internal static Border CreateNoticeBadge(ElementTheme theme, InfoBarSeverity severity, double size = 18)
@@ -329,6 +343,14 @@ internal sealed partial class FloatingNoticeBanner : UserControl
             }
         };
     }
+
+#if DEBUG
+    internal void ShowDebugDetailsDialog(string detailText)
+    {
+        Show(detailText, InfoBarSeverity.Error);
+        _ = OpenDetailsDialogAsync();
+    }
+#endif
 
     private async Task OpenDetailsDialogAsync()
     {

@@ -34,15 +34,23 @@ internal static class VmPowerFallback
         string failureReason,
         Action<ContentDialog?>? trackDialog = null)
     {
+        var body = new StackPanel { Spacing = 6 };
+        foreach (string paragraph in L10n.Format("Dash_Power_StopFallbackBody", failureReason)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            body.Children.Add(new TextBlock { Text = paragraph, TextWrapping = TextWrapping.Wrap });
+        }
+
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
             RequestedTheme = theme,
             Title = L10n.Format("Dash_Power_StopFallbackTitle", vmName),
-            Content = L10n.Format("Dash_Power_StopFallbackBody", failureReason),
+            Content = body,
             PrimaryButtonText = L10n.Get("Dash_Power_ForceTurnOff"),
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
             CloseButtonText = L10n.Get("Common_Cancel"),
-            DefaultButton = ContentDialogButton.Close
+            DefaultButton = ContentDialogButton.None
         };
         trackDialog?.Invoke(dialog);
         try

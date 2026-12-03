@@ -15,11 +15,11 @@ namespace ExHyperV.App.UI.Pages.Settings;
 public sealed partial class SettingsPage : Page
 {
     private readonly AppAppearance appearance = ((App)Application.Current).Appearance;
-    private readonly ComboBox language = new() { MinWidth = 152 };
-    private readonly ComboBox theme = new() { MinWidth = 152 };
+    private readonly ComboBox language = new() { Width = 220 };
+    private readonly ComboBox theme = new() { Width = 220 };
     private readonly ToggleSwitch accent = Switch(), autoConsole = Switch(), showExtensions = Switch(), logging = Switch(), verbose = Switch();
-    private readonly SettingsSegmentedPill startup = new() { Width = 264 }, close = new() { Width = 220 }, session = new();
-    private readonly List<(string Hex, Border Ring, Button Button, FontIcon Check)> colors = [];
+    private readonly SettingsSegmentedPill startup = new() { Width = 264 }, close = new() { Width = 220 }, session = new() { Width = 288 };
+    private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
     private readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2.6) };
     private bool updating = true;
@@ -91,8 +91,16 @@ public sealed partial class SettingsPage : Page
 
     private void AddCategory(string key, string glyph, StackPanel section)
     {
+        Categories.Resources["ListViewItemCornerRadius"] = new CornerRadius(4);
         var title = L10n.Get(key);
-        var item = new ListViewItem { Content = IconLabel(glyph, title), MinHeight = 40, Padding = new(12, 6, 8, 6) };
+        var item = new ListViewItem
+        {
+            Content = IconLabel(glyph, title),
+            MinHeight = 44,
+            Margin = new(0, 1, 0, 1),
+            CornerRadius = new(4),
+            Padding = new(14, 6, 8, 6)
+        };
         AutomationProperties.SetName(item, title);
         sections.Add(section);
         Categories.Items.Add(item);
@@ -109,17 +117,17 @@ public sealed partial class SettingsPage : Page
 
     private static StackPanel IconLabel(string glyph, string text)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 15 });
-        panel.Children.Add(new TextBlock { Text = text, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center });
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        panel.Children.Add(new FontIcon { Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 16, Width = 18 });
+        panel.Children.Add(new TextBlock { Text = text, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
         return panel;
     }
 
     private static Grid Row(string key, string help, FrameworkElement editor)
     {
         string title = L10n.Get(key);
-        var label = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        label.Children.Add(new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center });
+        var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        label.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center });
         label.Children.Add(new SettingInfoButton(title, L10n.Get(help)));
         AutomationProperties.SetName(editor, title);
 
@@ -217,14 +225,13 @@ public sealed partial class SettingsPage : Page
             var fill = new SolidColorBrush(color);
             var check = new FontIcon { Glyph = "\uE73E", FontSize = 14, Foreground = new SolidColorBrush(Microsoft.UI.Colors.Black) };
             var button = new Button { Content = check, Width = 30, Height = 30, MinWidth = 0, MinHeight = 0,
-                CornerRadius = new(15), Padding = new(0), Background = fill };
+                CornerRadius = new(15), Padding = new(0), BorderThickness = new(1), Background = fill };
             button.Resources["ButtonBackgroundPointerOver"] = fill;
             button.Resources["ButtonBackgroundPressed"] = fill;
             button.Click += (_, _) => Apply(appearance.Settings with { AccentColor = hex });
             NameButton(button, "Settings_Color_" + name);
-            var ring = new Border { CornerRadius = new(19), BorderThickness = new(2), Padding = new(2), Child = button };
-            Swatches.Children.Insert(colors.Count, ring);
-            colors.Add((hex, ring, button, check));
+            Swatches.Children.Insert(colors.Count, button);
+            colors.Add((hex, button, check));
         }
         AutomationProperties.SetName(Swatches, L10n.Get("Settings_ColorPaletteName"));
         NameButton(CustomColor, "Settings_CustomColor");
@@ -244,19 +251,24 @@ public sealed partial class SettingsPage : Page
     {
         var prefs = appearance.Settings;
         var outline = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
+        var subtleStroke = new SolidColorBrush(ActualTheme == ElementTheme.Light
+            ? Windows.UI.Color.FromArgb(0x24, 0, 0, 0)
+            : Windows.UI.Color.FromArgb(0x29, 0xFF, 0xFF, 0xFF));
         bool preset = false;
-        foreach (var (hex, ring, button, check) in colors)
+        foreach (var (hex, button, check) in colors)
         {
             bool selected = hex.Equals(prefs.AccentColor, StringComparison.OrdinalIgnoreCase);
             preset |= selected;
-            ring.BorderBrush = selected ? outline : null;
+            button.BorderBrush = selected ? outline : subtleStroke;
+            button.BorderThickness = new(selected ? 2 : 1);
             check.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
             AutomationProperties.SetItemStatus(button, L10n.Get(selected ? "Settings_Selected" : "Settings_Unselected"));
             button.IsEnabled = prefs.AccentEnabled;
         }
         AppearanceSettings.TryParseColor(prefs.AccentColor, out var color);
         var fill = new SolidColorBrush(color);
-        CustomRing.BorderBrush = preset ? null : outline;
+        CustomColor.BorderBrush = preset ? subtleStroke : outline;
+        CustomColor.BorderThickness = new(preset ? 1 : 2);
         CustomColor.Background = preset ? CustomGradient() : fill;
         CustomGlyph.Foreground = new SolidColorBrush(preset ? Microsoft.UI.Colors.White : ThemeHelper.ContrastingForeground(color));
         CustomColor.IsEnabled = CopyColor.IsEnabled = prefs.AccentEnabled;
@@ -301,4 +313,12 @@ public sealed partial class SettingsPage : Page
         }
         catch (Exception error) { Notice.Show(CoreMessageResolver.ResolveException(error)); }
     }
+
+#if DEBUG
+    internal void SelectCategoryForSnapshot(int index)
+    {
+        if (index >= 0 && index < Categories.Items.Count)
+            Categories.SelectedIndex = index;
+    }
+#endif
 }

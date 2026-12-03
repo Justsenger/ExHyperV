@@ -53,7 +53,6 @@ public sealed partial class VmStorageSettingsView
         bool gen2Optical = physical && d.Dvd && generation != 1;
         bool gen1RunningOptical = generation == 1 && running && d.Dvd;
         var confirm = Command(L10n.Get("Pcie_Add"), () => _ = RunAsync(() => SubmitAddAsync(d)), accent: true, enabled: false);
-        SetHeaderTrailingAction(Actions(Command(L10n.Get("Pcie_Back"), ShowList), confirm));
         void SelectDrive(bool dvd)
         {
             if (dvd == d.Dvd) return;
@@ -61,9 +60,10 @@ public sealed partial class VmStorageSettingsView
             d.Selected.Clear();
             Render();
         }
-        var tabs = Actions(4, AddTab(L10n.Get("Storage_HardDisk"), "\uEDA2", !d.Dvd, () => SelectDrive(false)),
-            AddTab(L10n.Get("Storage_OpticalDrive"), "\uE958", d.Dvd, () => SelectDrive(true)));
-        pivot.Content = new Border { Child = tabs, BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"), BorderThickness = new(0, 0, 0, 1) };
+        pivot.Content = PivotHeader(this, ((string, string, bool, Action)[])[
+            ("\uEDA2", L10n.Get("Storage_HardDisk"), !d.Dvd, () => SelectDrive(false)),
+            ("\uE958", L10n.Get("Storage_OpticalDrive"), d.Dvd, () => SelectDrive(true))
+        ], ShowList, confirm);
 
         var source = Pill(d.Source.ToString(), value =>
         {
@@ -77,9 +77,14 @@ public sealed partial class VmStorageSettingsView
         var feedback = new Border();
         var parentFeedback = new Border();
         var listFeedback = Stack();
+        var listSpinner = new ProgressRing { Width = 14, Height = 14, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
         var sizeFeedback = new Border();
         var batchFeedback = new Border();
         bool sourceValid = false;
+        StopPassthroughPoll();
+
+        static string CandidateKey(VmPassthroughCandidate c) =>
+            c.Disk is { } dk ? $"disk:{dk.Number}:{dk.UniqueId}" : $"dvd:{c.OpticalDrive?.PnpDeviceId}";
 
         bool CapacityValid()
         {
@@ -104,10 +109,80 @@ public sealed partial class VmStorageSettingsView
                 && d.Slot.Error == null && sizeValid && sourceValid && enoughSlots && (!physical || d.Selected.Count > 0);
         }
 
+        void RenderCandidateList(IReadOnlyList<VmPassthroughCandidate> all, bool dvd)
+        {
+            listSpinner.IsActive = false;
+            listSpinner.Visibility = Visibility.Collapsed;
+            var selectedKeys = d.Selected.Select(CandidateKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var candidates = all.Where(c => dvd ? c.OpticalDrive != null : c.Disk != null).ToList();
+            d.Selected.Clear();
+            foreach (var c in candidates)
+                if (c.Availability == VmPassthroughAvailability.Available && selectedKeys.Contains(CandidateKey(c)))
+                    d.Selected.Add(c);
+            listFeedback.Children.Clear();
+            if (candidates.Count == 0)
+            {
+                listFeedback.Children.Add(new TextBlock
+                {
+                    Text = dvd ? L10n.Get("Storage_NoHostOptical") : L10n.Get("Storage_NoHostDisks"),
+                    FontSize = 13,
+                    Opacity = 0.65,
+                    Margin = new Thickness(2, 4, 2, 4)
+                });
+            }
+            foreach (var c in candidates)
+            {
+                var card = CandidateCard(c, d.Selected.Contains(c), () =>
+                {
+                    if (!d.Selected.Remove(c)) d.Selected.Add(c);
+                    Render();
+                });
+                listFeedback.Children.Add(card);
+            }
+            sourceValid = true;
+            Validate();
+        }
+
+        void StartPassthroughAutoRefresh(bool dvd)
+        {
+            StopPassthroughPoll();
+            passthroughPollHandler = async (_, _) =>
+            {
+                if (IsStopped || adding != d || d.Source != Source.Physical || d.Dvd != dvd)
+                {
+                    StopPassthroughPoll();
+                    return;
+                }
+                if (passthroughPollBusy) return;
+                passthroughPollBusy = true;
+                try
+                {
+                    var latest = Data(await Task.Run(() => VmStorageService.GetPassthroughCandidatesAsync(VmId)).WaitAsync(CancellationToken));
+                    if (IsStopped || adding != d || d.Source != Source.Physical || d.Dvd != dvd) return;
+                    d.Candidates = latest;
+                    RenderCandidateList(latest, dvd);
+                }
+                catch { /* Silent background poll; keep last known list */ }
+                finally { passthroughPollBusy = false; }
+            };
+            passthroughPollTimer.Tick += passthroughPollHandler;
+            passthroughPollTimer.Start();
+        }
+
         void SetFeedback(FileCheck check)
         {
             sourceValid = check.Valid;
-            feedback.Child = check.Message.Length > 0 ? Banner(check.Message, check.Severity) : null;
+            if (physical)
+            {
+                listSpinner.IsActive = false;
+                listSpinner.Visibility = Visibility.Collapsed;
+                listFeedback.Children.Clear();
+                if (check.Message.Length > 0) listFeedback.Children.Add(Banner(check.Message, check.Severity));
+            }
+            else
+            {
+                feedback.Child = check.Message.Length > 0 ? Banner(check.Message, check.Severity) : null;
+            }
             Validate();
         }
 
@@ -131,14 +206,21 @@ public sealed partial class VmStorageSettingsView
             }
             if (physical)
             {
+                if (d.Candidates != null)
+                {
+                    RenderCandidateList(d.Candidates, d.Dvd);
+                    StartPassthroughAutoRefresh(d.Dvd);
+                    return;
+                }
                 listFeedback.Children.Clear();
-                listFeedback.Children.Add(Banner(L10n.Get("Storage_ProbingDevices")));
+                listSpinner.IsActive = true;
+                listSpinner.Visibility = Visibility.Visible;
             }
             else
             {
-                feedback.Child = d.Path.Length > 0 ? Banner(L10n.Get("Storage_CheckingPath")) : null;
+                feedback.Child = null;
                 if (diff) parentFeedback.Child = Path.IsPathFullyQualified(d.Parent)
-                    ? Banner(L10n.Get("Storage_CheckingParentChain")) : Banner(L10n.Get("Storage_NoParentSelected"));
+                    ? null : Banner(L10n.Get("Storage_NoParentSelected"));
             }
             string path = d.Path, parent = d.Parent, folder = d.Folder;
             bool dvd = d.Dvd;
@@ -146,30 +228,44 @@ public sealed partial class VmStorageSettingsView
             {
                 if (physical)
                 {
-                    d.Candidates ??= Data(await VmStorageService.GetPassthroughCandidatesAsync(VmId).WaitAsync(token));
+                    d.Candidates = Data(await Task.Run(() => VmStorageService.GetPassthroughCandidatesAsync(VmId), token).WaitAsync(token));
                     token.ThrowIfCancellationRequested();
-                    listFeedback.Children.Clear();
-                    var candidates = d.Candidates.Where(c => dvd ? c.OpticalDrive != null : c.Disk != null).ToList();
-                    if (candidates.Count == 0) listFeedback.Children.Add(Banner(dvd ? L10n.Get("Storage_NoHostOptical") : L10n.Get("Storage_NoHostDisks")));
-                    foreach (var c in candidates)
-                    {
-                        var card = CandidateCard(c, d.Selected.Contains(c), () =>
-                        {
-                            if (!d.Selected.Remove(c)) d.Selected.Add(c);
-                            Render();
-                        });
-                        listFeedback.Children.Add(card);
-                    }
-                    sourceValid = true;
-                    Validate();
+                    RenderCandidateList(d.Candidates, dvd);
+                    StartPassthroughAutoRefresh(dvd);
                     return;
                 }
-                var result = await Task.Run(() => CheckMedia(path, dvd, create), token).WaitAsync(token);
-                if (create && dvd && !await Task.Run(() => Path.IsPathFullyQualified(folder) && Directory.Exists(folder), token).WaitAsync(token))
-                    result = FileCheck.Error(L10n.Get("Storage_SelectIsoFolder"));
+                using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                bool showPathChecking = path.Length > 0;
+                bool showParentChecking = diff && Path.IsPathFullyQualified(parent);
+                if (showPathChecking || showParentChecking)
+                {
+                    _ = ShowCheckingAfterDelayAsync(delayCts.Token, showPathChecking, showParentChecking);
+                }
+                async Task ShowCheckingAfterDelayAsync(CancellationToken delayToken, bool showPath, bool showParent)
+                {
+                    try
+                    {
+                        await Task.Delay(250, delayToken);
+                        if (delayToken.IsCancellationRequested) return;
+                        if (showPath) feedback.Child = Banner(L10n.Get("Storage_CheckingPath"));
+                        if (showParent) parentFeedback.Child = Banner(L10n.Get("Storage_CheckingParentChain"));
+                    }
+                    catch (OperationCanceledException) { }
+                }
+                FileCheck result;
                 VmDiskChainInspection? chain = null;
-                if (diff && Path.IsPathFullyQualified(parent))
-                    chain = Data(await VmStorageService.InspectDifferencingChainAsync(parent).WaitAsync(token));
+                try
+                {
+                    result = await Task.Run(() => CheckMedia(path, dvd, create), token).WaitAsync(token);
+                    if (create && dvd && !await Task.Run(() => Path.IsPathFullyQualified(folder) && Directory.Exists(folder), token).WaitAsync(token))
+                        result = FileCheck.Error(L10n.Get("Storage_SelectIsoFolder"));
+                    if (diff && Path.IsPathFullyQualified(parent))
+                        chain = Data(await VmStorageService.InspectDifferencingChainAsync(parent).WaitAsync(token));
+                }
+                finally
+                {
+                    delayCts.Cancel();
+                }
                 token.ThrowIfCancellationRequested();
                 SetFeedback(result);
                 if (diff)
@@ -198,9 +294,7 @@ public sealed partial class VmStorageSettingsView
             }
             else
             {
-                var hdr = Split(new TextBlock { Text = d.Dvd ? L10n.Get("Storage_HostDvd") : L10n.Get("Storage_HostDisk"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center },
-                    InlineCommand(L10n.Get("Storage_Rescan"), () => { d.Candidates = null; d.Selected.Clear(); CheckSource(); }));
-                rows.Add(CardRow(Stack(hdr, listFeedback, batchFeedback)));
+                rows.Add(CardRow(Stack(listSpinner, listFeedback, batchFeedback)));
             }
         }
         else if (create && d.Dvd)
@@ -291,17 +385,6 @@ public sealed partial class VmStorageSettingsView
         CheckSource();
     }
 
-    private Grid AddTab(string label, string glyph, bool active, Action select)
-    {
-        var button = Command(label, select);
-        button.Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"];
-        button.Content = Actions(6, new FontIcon { Glyph = glyph, FontFamily = AppFonts.SegoeFluent, FontSize = 14 }, Text(label, 13));
-        var grid = new Grid { Children = { button } };
-        if (active) grid.Children.Add(new Border { Height = 3, CornerRadius = new(2), Margin = new(9, 0, 9, 0),
-            Background = ThemeHelper.ThemeBrush(this, "VmAccentBrush"), VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false });
-        return grid;
-    }
-
     private static readonly string[] Sectors = ["Default", "512n", "512e", "4kn"];
     private static readonly int[] Blocks = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256];
     private StackPanel StopSelector(string title, string description, string[] labels, int index, Action<int> change)
@@ -310,25 +393,25 @@ public sealed partial class VmStorageSettingsView
         var label = SettingLabel(title, description);
         var readout = new TextBlock
         {
-            Text = labels[safeIdx], FontSize = 13,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+            Text = labels[safeIdx], FontSize = 16,
             VerticalAlignment = VerticalAlignment.Center
         };
-        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: true) { CustomHintFormatter = i => labels[i] };
+        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false) { CustomHintFormatter = i => labels[i] };
         slider.SetRange(0, labels.Length - 1);
         slider.Value = safeIdx;
         slider.ValueChanged += i => { readout.Text = labels[i]; change(i); };
         AutomationProperties.SetName(slider, title);
-        return new StackPanel { Spacing = 6, Children = { Split(label, readout), slider } };
+        return new StackPanel { Spacing = 10, Children = { Split(label, readout), slider } };
     }
 
-    private Button CandidateCard(VmPassthroughCandidate c, bool selected, Action select)
+    private FrameworkElement CandidateCard(VmPassthroughCandidate c, bool selected, Action select)
     {
+        bool available = c.Availability == VmPassthroughAvailability.Available;
         string title = c.Disk is { } disk ? disk.FriendlyName : c.OpticalDrive!.Model;
-        string sizeText = c.Disk is { } d2 ? Size(d2.SizeGiB) : c.OpticalDrive!.Drive;
+        string sizeText = c.Disk is { } d2 ? $"{d2.SizeGiB:N1} GB" : c.OpticalDrive!.Drive;
         string[] subParts = c.Disk is { } d3
-            ? [L10n.Format("Overview_DiskIndexed", d3.Number), Clean(c.Message)]
-            : [c.OpticalDrive!.Drive, Clean(c.Message)];
+            ? [L10n.Format("Overview_DiskIndexed", d3.Number), d3.IsOffline == true ? L10n.Get("Storage_DiskOffline") : d3.IsOffline == false ? L10n.Get("Storage_DiskOnline") : ""]
+            : [c.OpticalDrive!.Drive];
         string status = c.Availability switch
         {
             VmPassthroughAvailability.Available => L10n.Get("Storage_AvailablePassthrough"),
@@ -342,6 +425,7 @@ public sealed partial class VmStorageSettingsView
             BorderBrush = ThemeHelper.ThemeBrush(this, selected ? "VmAccentBrush" : "TextFillColorTertiaryBrush"),
             Background = selected ? ThemeHelper.ThemeBrush(this, "VmAccentBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             VerticalAlignment = VerticalAlignment.Center,
+            Opacity = available ? 1.0 : 0.45,
             Child = selected ? new FontIcon
             {
                 Glyph = "\uE73E", FontFamily = AppFonts.SegoeFluent, FontSize = 11,
@@ -349,7 +433,7 @@ public sealed partial class VmStorageSettingsView
             } : null
         };
 
-        var subRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var subRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         foreach (var part in subParts.Where(p => !string.IsNullOrWhiteSpace(p)))
         {
             subRow.Children.Add(new TextBlock
@@ -363,6 +447,7 @@ public sealed partial class VmStorageSettingsView
         {
             Spacing = 2,
             VerticalAlignment = VerticalAlignment.Center,
+            Opacity = available ? 1.0 : 0.55,
             Children =
             {
                 new TextBlock { Text = title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 },
@@ -372,16 +457,59 @@ public sealed partial class VmStorageSettingsView
         var badge = Badge(this, status);
         badge.Height = 20;
         badge.Padding = new(7, 0, 7, 0);
+        badge.Opacity = available ? 1.0 : 0.72;
         ((TextBlock)badge.Child).VerticalAlignment = VerticalAlignment.Center;
-        var right = Actions(8, badge, new TextBlock
+
+        var rightItems = new List<FrameworkElement> { badge };
+        string reason = Clean(c.Message);
+        if (!available && c.Availability != VmPassthroughAvailability.Assigned && !string.IsNullOrWhiteSpace(reason))
         {
-            Text = sizeText, FontSize = 12,
+            var reasonInfo = new SettingInfoButton(status, reason)
+            {
+                Width = 20, Height = 20, MinWidth = 20, MinHeight = 20
+            };
+            rightItems.Add(reasonInfo);
+        }
+        rightItems.Add(new TextBlock
+        {
+            Text = sizeText, FontSize = 12, MinWidth = 74, TextAlignment = TextAlignment.Right,
             Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+            Opacity = available ? 1.0 : 0.72,
             VerticalAlignment = VerticalAlignment.Center
         });
+        var right = Actions(8, [.. rightItems]);
+        var rowContent = Split(WithLeading(checkbox, info), right);
+
+        if (!available)
+        {
+            return new Border
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                CornerRadius = new(6),
+                BorderThickness = new(1),
+                Padding = new(12, 10, 12, 10),
+                Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorTertiaryBrush"),
+                BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
+                Child = rowContent
+            };
+        }
+
+        var host = new Grid();
+        if (selected)
+        {
+            host.Children.Add(new Border
+            {
+                Width = 3, Height = 20, CornerRadius = new(1.5),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new(-12, 0, 0, 0),
+                Background = ThemeHelper.ThemeBrush(this, "VmAccentBrush")
+            });
+        }
+        host.Children.Add(rowContent);
+
         var b = new Button
         {
-            IsEnabled = c.Availability == VmPassthroughAvailability.Available,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new(6),
@@ -389,7 +517,7 @@ public sealed partial class VmStorageSettingsView
             Padding = new(12, 10, 12, 10),
             Background = ThemeHelper.ThemeBrush(this, selected ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(this, selected ? "VmAccentBrush" : "CardStrokeColorDefaultBrush"),
-            Content = Split(WithLeading(checkbox, info), right)
+            Content = host
         };
         AutomationProperties.SetName(b, $"{title} {status}");
         b.Click += (_, _) => select();

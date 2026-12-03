@@ -13,14 +13,14 @@ internal sealed partial class HostOverviewView : UserControl
     private static readonly OverviewNavItem[] Items =
     [
         new(HostOverviewSection.Env, "Host_Tab_Env", "HostOverviewNav_Env"),
-        new(HostOverviewSection.Cpu, "Overview_Cpu", "HostOverviewNav_Cpu"),
+        new(HostOverviewSection.Cpu, "Dash_Tab_Processor", "HostOverviewNav_Cpu"),
         new(HostOverviewSection.Memory, "Overview_Memory", "HostOverviewNav_Mem"),
         new(HostOverviewSection.Gpu, "Overview_Gpu", "HostOverviewNav_Gpu"),
         new(HostOverviewSection.Storage, "Host_Overview_Sub_Storage", "HostOverviewNav_Storage"),
         new(HostOverviewSection.Network, "Host_Overview_Sub_Network", "HostOverviewNav_Net")
     ];
 
-    private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 16), ColumnSpacing = 12 };
+    private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 0), ColumnSpacing = 12 };
     private readonly ColumnDefinition navColumn = new() { Width = new GridLength(144) };
     private readonly ListView subNav = new() { SelectionMode = ListViewSelectionMode.Single };
     private readonly Grid rightHost = new();
@@ -49,14 +49,14 @@ internal sealed partial class HostOverviewView : UserControl
         rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         AutomationProperties.SetAutomationId(subNav, "HostOverviewSubNav");
-        subNav.Resources["ListViewItemCornerRadius"] = new CornerRadius(6);
+        subNav.Resources["ListViewItemCornerRadius"] = new CornerRadius(4);
         subNav.ItemContainerTransitions.Clear();
         foreach (var item in Items)
         {
             var label = new TextBlock
             {
                 Text = L10n.Get(item.ResourceKey),
-                FontSize = 13.5,
+                FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center
             };
             var lvi = new ListViewItem
@@ -64,9 +64,9 @@ internal sealed partial class HostOverviewView : UserControl
                 Content = label,
                 Tag = item.Section,
                 MinHeight = 44,
-                Margin = new Thickness(0, 2, 0, 2),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(14, 6, 10, 6)
+                Margin = new Thickness(0, 1, 0, 1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(14, 6, 8, 6)
             };
             AutomationProperties.SetAutomationId(lvi, item.AutoId);
             subNav.Items.Add(lvi);
@@ -128,14 +128,15 @@ internal sealed partial class HostOverviewView : UserControl
     {
         feedbackHost = host;
         envView.BindFeedbackHost(host);
+        networkView?.BindFeedbackHost(host);
     }
 
 #if DEBUG
-    internal void ShowNetworkForSnapshot(bool focused)
+    internal void ShowNetworkForSnapshot(bool focused, bool openEditDrawer = false)
     {
         subNav.SelectedItem = subNav.Items.OfType<ListViewItem>().First(i => Equals(i.Tag, HostOverviewSection.Network));
         ShowActiveSection();
-        networkView!.SetSnapshotFocus(focused);
+        networkView!.SetSnapshotState(focused, openEditDrawer);
     }
 
     internal void ShowCpuSharedForSnapshot(HostCpuThreadReport report, IReadOnlyList<HostRunningVmEntry> runningVms)
@@ -146,6 +147,12 @@ internal sealed partial class HostOverviewView : UserControl
         ShowActiveSection();
         cpuView?.UpdateRunningVms(runningVms);
         cpuView?.UpdateReport(report, currentInventory?.LogicalProcessorCount ?? Math.Max(1, Environment.ProcessorCount), currentInventory?.CpuModel);
+    }
+
+    internal void SelectSectionForSnapshot(HostOverviewSection section)
+    {
+        subNav.SelectedItem = subNav.Items.OfType<ListViewItem>().First(i => Equals(i.Tag, section));
+        ShowActiveSection();
     }
 #endif
 
@@ -284,6 +291,12 @@ internal sealed partial class HostOverviewView : UserControl
 
             case HostOverviewSection.Network when networkView == null && hasNetwork:
                 networkView = new HostNetworkOverviewView();
+                if (feedbackHost != null) networkView.BindFeedbackHost(feedbackHost);
+                networkView.InventoryRefreshRequested += async () =>
+                {
+                    if (InventoryRefreshRequested != null)
+                        await InventoryRefreshRequested.Invoke();
+                };
                 networkView.FullscreenChanged += OnNetworkFullscreenChanged;
                 networkView.UpdateTelemetry(currentInventory, merged);
                 rightHost.Children.Add(networkView);
@@ -296,6 +309,7 @@ internal sealed partial class HostOverviewView : UserControl
         if (gpuView != null) gpuView.Visibility = activeSection == HostOverviewSection.Gpu && hasGpu ? Visibility.Visible : Visibility.Collapsed;
         if (storageView != null) storageView.Visibility = activeSection == HostOverviewSection.Storage && hasStorage ? Visibility.Visible : Visibility.Collapsed;
         if (networkView != null) networkView.Visibility = activeSection == HostOverviewSection.Network && hasNetwork ? Visibility.Visible : Visibility.Collapsed;
+        UpdateRootMargin();
 
         // Re-sync layout & latest telemetry for cached subviews immediately when switched into view.
         if (activeSection == HostOverviewSection.Gpu && hasGpu) gpuView?.UpdateTelemetry(currentInventory, merged);
@@ -317,7 +331,16 @@ internal sealed partial class HostOverviewView : UserControl
         subNav.Visibility = fullscreen ? Visibility.Collapsed : Visibility.Visible;
         navColumn.Width = fullscreen ? new GridLength(0) : new GridLength(144);
         rootGrid.ColumnSpacing = fullscreen ? 0 : 12;
-        rootGrid.Margin = fullscreen ? new Thickness(0) : new Thickness(16, 0, 16, 16);
+        UpdateRootMargin();
         FullscreenChanged?.Invoke(fullscreen);
+    }
+
+    private void UpdateRootMargin()
+    {
+        rootGrid.Margin = isFullscreen
+            ? new Thickness(0)
+            : activeSection == HostOverviewSection.Network
+                ? new Thickness(16, 0, 0, 0)
+                : new Thickness(16, 0, 16, 0);
     }
 }

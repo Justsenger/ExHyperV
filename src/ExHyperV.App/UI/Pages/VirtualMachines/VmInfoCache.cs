@@ -7,6 +7,8 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
 public sealed class VmInfoCache
 {
+    internal VmSettingsCache Settings { get; } = new();
+
     private sealed record Entry(VmQueryRow Row, DateTimeOffset ReadAt, int Revision);
     private readonly ConcurrentDictionary<Guid, Entry> details = new();
     private readonly ConcurrentDictionary<Guid, int> revisions = new();
@@ -24,6 +26,7 @@ public sealed class VmInfoCache
 
     public void Retain(IReadOnlySet<Guid> ids)
     {
+        Settings.Retain(ids);
         foreach (var id in details.Keys.Where(id => !ids.Contains(id))) Invalidate(id);
     }
 

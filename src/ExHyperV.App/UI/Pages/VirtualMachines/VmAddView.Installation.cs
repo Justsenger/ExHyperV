@@ -1,9 +1,14 @@
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Runtime.InteropServices.WindowsRuntime;
+using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Controls;
+using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
@@ -16,12 +21,16 @@ public sealed partial class VmAddView
     private readonly ToggleSwitch bypass = Toggle(), autoLogon = Toggle();
     private readonly TextBlock logonTitle = Label(T("Wizard_AutoLogon"));
     private readonly SettingInfoButton logonHelp = Info("Wizard_AutoLogon", "Wizard_AutoLogonInfo");
-    private readonly TextBlock validation = Label("");
     private UIElement? installForm;
     private Button? startInstall;
     private WindowsInstallStatus? installStatus;
     private string? installErrorDetail;
     private bool submitted, installError, serverCore;
+    private bool livePreviewEnabled = LoadLivePreviewPreference();
+    private bool livePreviewDebugOverride;
+    private CancellationTokenSource? livePreviewCts;
+    private Guid livePreviewVm;
+    private WriteableBitmap? livePreviewBitmap;
     private sealed record EditionChoice(int Index, IReadOnlyList<string> Languages, bool IsLanguageLocked, bool RequiresPassword, bool IsServerCore);
     private EditionChoice? Edition => (editions.SelectedItem as ComboBoxItem)?.Tag as EditionChoice;
     private string? SelectedLanguage => (languages.SelectedItem as ComboBoxItem)?.Tag as string;
@@ -53,16 +62,11 @@ public sealed partial class VmAddView
     private void EnsureInstallForm()
     {
         if (installForm != null) return;
-        var panel = new StackPanel { Spacing = 8 };
         var fields = Tiles(Field("Wizard_Edition", editions), Field("Wizard_Language", languages),
             Field("Wizard_User", account), Field("Wizard_Password", password),
             Field("Wizard_Bypass", bypass, Info("Wizard_Bypass", "Wizard_BypassInfo")),
             Field("Wizard_AutoLogon", autoLogon, logonHelp, logonTitle));
-        validation.Foreground = ErrorBrush();
-        validation.Visibility = Visibility.Collapsed;
-        panel.Children.Add(validation);
-        panel.Children.Add(Card(fields));
-        installForm = panel;
+        installForm = Card(fields);
         editions.SelectionChanged += (_, _) => EditionChanged();
         account.TextChanged += (_, _) => ValidateInstall();
         password.PasswordChanged += (_, _) => ValidateInstall();
@@ -100,8 +104,8 @@ public sealed partial class VmAddView
         string? key = Edition == null || languages.SelectedItem == null ? "Wizard_SelectEdition"
             : !WindowsUnattendedInstallService.IsValidAdministratorName(id, receipt.ActualName!, account.Text) ? "Wizard_InvalidUser"
             : Edition.RequiresPassword && password.Password.Length == 0 ? "Wizard_ServerPassword" : null;
-        validation.Text = key == null ? "" : T(key);
-        validation.Visibility = Show(key != null);
+        if (key != null) notice.Show(T(key), InfoBarSeverity.Warning);
+        else notice.Hide();
         if (startInstall != null) startInstall.IsEnabled = key == null;
         return key == null;
     }
@@ -188,11 +192,6 @@ public sealed partial class VmAddView
         var details = new List<string>();
         if (!string.IsNullOrWhiteSpace(installErrorDetail)) details.Add(installErrorDetail.Trim());
         if (extraConflict.Length > 0) details.Add(extraConflict);
-        string? errorTitle = state == StepState.Error ? statusTitle : null;
-        string? errorBanner = state != StepState.Error
-            ? null
-            : details.Count > 0 ? string.Join("\n", details) : null;
-        string caption = state == StepState.Error ? T("Wizard_InstallErrorHint") : "";
         int installPercent = done || installError ? 100 : phase switch
         {
             WindowsInstallPhase.WaitingForGuest when installStatus?.PowerOnConfirmed == true => 52,
@@ -202,7 +201,17 @@ public sealed partial class VmAddView
             WindowsInstallPhase.OutcomeUnknown => 50,
             _ => 18
         };
-        bodies[3].Content = Preview(step4Preview, heading, caption, state, installPercent, errorBanner, errorTitle);
+        bodies[3].Content = Preview(step4Preview, heading, "", state, installPercent);
+        if (state == StepState.Error)
+        {
+            string fullError = details.Count > 0 ? $"{statusTitle}：{string.Join(" ", details)}" : statusTitle;
+            notice.Show(fullError, InfoBarSeverity.Error);
+        }
+        else
+        {
+            notice.Hide();
+        }
+        SyncInstallLivePreview();
         if (state == StepState.Error)
         {
             ActionButton("Wizard_Done", () => Run(() => FinishFailedInstallAsync(vm)), true);
@@ -214,7 +223,167 @@ public sealed partial class VmAddView
 
     private async Task FinishFailedInstallAsync(Guid vm)
     {
+        StopInstallLivePreview(clearFrame: true);
         await WindowsInstallCoordinator.DismissFailedAsync(vm);
         Closed?.Invoke();
+    }
+
+    private static string LivePreviewPreferencePath => Path.Combine(AppDiagnostics.DataDirectory, "install-live-preview.txt");
+
+    private static bool LoadLivePreviewPreference()
+    {
+        try
+        {
+            if (File.Exists(LivePreviewPreferencePath))
+                return !string.Equals(File.ReadAllText(LivePreviewPreferencePath).Trim(), "0", StringComparison.Ordinal);
+        }
+        catch { }
+        return true;
+    }
+
+    private static void SaveLivePreviewPreference(bool enabled)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppDiagnostics.DataDirectory);
+            File.WriteAllText(LivePreviewPreferencePath, enabled ? "1" : "0");
+        }
+        catch { }
+    }
+
+    private void ToggleInstallLivePreview()
+    {
+        livePreviewEnabled = !livePreviewEnabled;
+        SaveLivePreviewPreference(livePreviewEnabled);
+        SyncInstallLivePreview();
+    }
+
+    private void HandleInstallMonitorClicked()
+    {
+        if (InstallationVm is not { } vm) return;
+        if (livePreviewEnabled && livePreviewBitmap != null)
+        {
+            Run(() => ConsoleRequested?.Invoke(vm) ?? Task.CompletedTask);
+            return;
+        }
+        livePreviewEnabled = true;
+        SaveLivePreviewPreference(true);
+        SyncInstallLivePreview();
+    }
+
+    private void SyncInstallLivePreview()
+    {
+        if (livePreviewDebugOverride) return;
+        bool canLivePreview = step == 4 && submitted && !installError && InstallationVm is { } vm
+            && installStatus?.PowerOnConfirmed == true
+            && installStatus?.Phase is WindowsInstallPhase.WaitingForGuest or WindowsInstallPhase.WaitingForFirstManualLogon;
+        if (!canLivePreview)
+        {
+            StopInstallLivePreview(clearFrame: true);
+            step4Preview.SetLivePreview(available: false, enabled: livePreviewEnabled, hasFrame: false);
+            return;
+        }
+        if (livePreviewVm != InstallationVm!.Value)
+        {
+            StopInstallLivePreview(clearFrame: true);
+        }
+        step4Preview.SetLivePreview(available: true, enabled: livePreviewEnabled, hasFrame: livePreviewBitmap != null);
+        if (!livePreviewEnabled || !IsLoaded)
+        {
+            StopInstallLivePreview(clearFrame: false);
+            return;
+        }
+        if (livePreviewCts != null && livePreviewVm == InstallationVm.Value) return;
+        StopInstallLivePreview(clearFrame: false);
+        livePreviewVm = InstallationVm.Value;
+        livePreviewCts = new CancellationTokenSource();
+        _ = RunInstallLivePreviewLoopAsync(livePreviewVm, livePreviewCts.Token);
+    }
+
+    private void StopInstallLivePreview(bool clearFrame)
+    {
+        livePreviewDebugOverride = false;
+        if (livePreviewCts != null)
+        {
+            try { livePreviewCts.Cancel(); } catch { }
+            livePreviewCts.Dispose();
+            livePreviewCts = null;
+        }
+        if (clearFrame)
+        {
+            livePreviewVm = Guid.Empty;
+            livePreviewBitmap = null;
+            step4Preview.ClearLiveFrame();
+        }
+    }
+
+    private async Task RunInstallLivePreviewLoopAsync(Guid vm, CancellationToken token)
+    {
+        byte[]? bgra = null;
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                var frame = await VmScreenshotSource.CaptureAsync(vm, 640, 480).ConfigureAwait(false);
+                if (token.IsCancellationRequested) return;
+                if (frame != null && !frame.IsEncoded && frame.Width > 0 && frame.Height > 0)
+                {
+                    int w = frame.Width, h = frame.Height;
+                    bgra = ConvertRgb565ToBgra(frame, bgra);
+                    byte[] pixels = bgra;
+                    var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    if (!DispatcherQueue.TryEnqueue(() =>
+                    {
+                        try
+                        {
+                            if (token.IsCancellationRequested || !livePreviewEnabled || InstallationVm != vm) return;
+                            if (livePreviewBitmap == null || livePreviewBitmap.PixelWidth != w || livePreviewBitmap.PixelHeight != h)
+                                livePreviewBitmap = new WriteableBitmap(w, h);
+                            using var stream = livePreviewBitmap.PixelBuffer.AsStream();
+                            stream.Seek(0, SeekOrigin.Begin);
+                            stream.Write(pixels, 0, w * h * 4);
+                            livePreviewBitmap.Invalidate();
+                            step4Preview.SetLiveFrame(livePreviewBitmap);
+                            step4Preview.SetLivePreview(available: true, enabled: true, hasFrame: true);
+                        }
+                        finally { applied.TrySetResult(); }
+                    }))
+                    {
+                        return;
+                    }
+                    await applied.Task.ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch { }
+
+            try { await Task.Delay(1200, token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private static byte[] ConvertRgb565ToBgra(VmScreenshotImage image, byte[]? reuse)
+    {
+        int w = image.Width, h = image.Height, stride = image.Stride;
+        int required = checked(w * h * 4);
+        byte[] dst = reuse != null && reuse.Length == required ? reuse : new byte[required];
+        byte[] src = image.CopyBytes();
+        int dstPos = 0;
+        for (int y = 0; y < h; y++)
+        {
+            int row = y * stride;
+            for (int x = 0; x < w; x++)
+            {
+                ushort px = BinaryPrimitives.ReadUInt16LittleEndian(src.AsSpan(row + x * 2, 2));
+                int r = (px >> 11) & 31;
+                int g = (px >> 5) & 63;
+                int b = px & 31;
+                dst[dstPos++] = (byte)((b << 3) | (b >> 2));
+                dst[dstPos++] = (byte)((g << 2) | (g >> 4));
+                dst[dstPos++] = (byte)((r << 3) | (r >> 2));
+                dst[dstPos++] = 255;
+            }
+        }
+        return dst;
     }
 }

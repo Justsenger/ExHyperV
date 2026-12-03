@@ -126,15 +126,12 @@ public sealed partial class VmDashboardView
         ulong? nextDedicated = row.Get(VmGpuPerformanceFields.DedicatedMemoryUsedBytes) is { HasValue: true } ded ? ded.Value : gpuDedicatedUsedBytes;
         ulong? nextShared = row.Get(VmGpuPerformanceFields.SharedMemoryUsedBytes) is { HasValue: true } shared ? shared.Value : gpuSharedUsedBytes;
         ulong? nextLocal = row.Get(VmGpuPerformanceFields.LocalMemoryUsedBytes) is { HasValue: true } local ? local.Value : gpuLocalUsedBytes;
-        ulong? nextCommitted = row.Get(VmGpuPerformanceFields.CommittedMemoryBytes) is { HasValue: true } committed ? committed.Value : gpuCommittedBytes;
         bool memoryChanged = nextDedicated != gpuDedicatedUsedBytes
             || nextShared != gpuSharedUsedBytes
-            || nextLocal != gpuLocalUsedBytes
-            || nextCommitted != gpuCommittedBytes;
+            || nextLocal != gpuLocalUsedBytes;
         gpuDedicatedUsedBytes = nextDedicated;
         gpuSharedUsedBytes = nextShared;
         gpuLocalUsedBytes = nextLocal;
-        gpuCommittedBytes = nextCommitted;
         if (memoryChanged) RefreshSelectedGpuKvCard();
 
         VmQueryField<double>[] fields =

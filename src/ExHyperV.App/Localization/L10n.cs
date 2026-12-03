@@ -51,7 +51,12 @@ internal static class L10n
     }
 
     internal static string Get(string key)
-        => Manager.GetString(key, uiCulture) ?? key;
+    {
+#if DEBUG
+        RecordDebugKey(key);
+#endif
+        return Manager.GetString(key, uiCulture) ?? key;
+    }
 
     // Windows can return a localized power-setting unit independently of the app language.
     internal static bool MatchesSystemLabel(string? value, string key) =>
@@ -59,4 +64,53 @@ internal static class L10n
 
     internal static string Format(string key, params object?[] args)
         => string.Format(CultureInfo.CurrentCulture, Get(key), args);
+
+#if DEBUG
+    private static readonly object DebugSync = new();
+    private static HashSet<string>? debugTargetKeys;
+
+    private static void RecordDebugKey(string key)
+    {
+        if (debugTargetKeys == null) return;
+        lock (DebugSync)
+        {
+            debugTargetKeys?.Add(key);
+        }
+    }
+
+    internal static void BeginDebugCapture()
+    {
+        lock (DebugSync)
+        {
+            debugTargetKeys = new HashSet<string>(StringComparer.Ordinal);
+        }
+    }
+
+    internal static IReadOnlyList<(string Key, string Value)> EndDebugCapture()
+    {
+        string[] keys;
+        lock (DebugSync)
+        {
+            keys = debugTargetKeys?.OrderBy(k => k, StringComparer.Ordinal).ToArray() ?? [];
+            debugTargetKeys = null;
+        }
+        return keys.Select(k => (k, Manager.GetString(k, uiCulture) ?? k)).ToArray();
+    }
+
+    internal static IReadOnlyDictionary<string, string> DumpAllForDebug()
+    {
+        var result = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var culture in new[] { CultureInfo.InvariantCulture, EnUsCulture, ZhCnCulture, uiCulture })
+        {
+            var set = Manager.GetResourceSet(culture, createIfNotExists: true, tryParents: true);
+            if (set == null) continue;
+            foreach (System.Collections.DictionaryEntry entry in set)
+            {
+                if (entry.Key is string k && entry.Value is string v)
+                    result[k] = Manager.GetString(k, uiCulture) ?? v;
+            }
+        }
+        return result;
+    }
+#endif
 }

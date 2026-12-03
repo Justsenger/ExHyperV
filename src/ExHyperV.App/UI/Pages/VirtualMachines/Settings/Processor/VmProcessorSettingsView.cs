@@ -53,7 +53,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
                 Options((LpiMode.Default, L10n.Get("Common_Default")), (LpiMode.Disabled, L10n.Get("Common_Disable")), (LpiMode.Enabled, L10n.Get("Common_Enable"))),
                 description: L10n.Get("Cpu_Lpi_Desc")),
             Toggle(L10n.Get("Cpu_HostProtect_Title"), nameof(VmProcessorSettings.EnableHostResourceProtection), VmProcessorCapability.HostResourceProtection,
-                L10n.Get("Cpu_HostProtect_Desc")));
+                L10n.Get("Cpu_HostProtect_Desc"), span2: true));
 
         AddGroup(L10n.Get("Cpu_Group_Perfmon"), useRectActions: true,
             Toggle(L10n.Get("Cpu_Acount_Title"), nameof(VmProcessorSettings.AllowAcountMcount), VmProcessorCapability.ActivityCounters,

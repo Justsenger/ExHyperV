@@ -22,8 +22,9 @@ internal static class PcieSettingsChange
                 Title = L10n.Get("Pcie_Emulation"),
                 Content = L10n.Get("Pcie_PermanentConfirmation"),
                 PrimaryButtonText = L10n.Get("Common_Confirm"),
+                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
                 CloseButtonText = L10n.Get("Common_Cancel"),
-                DefaultButton = ContentDialogButton.Close
+                DefaultButton = ContentDialogButton.None
             };
             using var registration = token.Register(() => owner.DispatcherQueue.TryEnqueue(dialog.Hide));
             confirmed = await dialog.ShowAsync() == ContentDialogResult.Primary;

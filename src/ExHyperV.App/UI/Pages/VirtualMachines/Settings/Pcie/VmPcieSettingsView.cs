@@ -26,23 +26,31 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     public VmPcieSettingsView(Guid vmId) : base(vmId)
     {
         scroll.Content = body;
-        scroll.AttachScrollbarClearance();
+        scroll.Padding = new Thickness(0, 0, 16, 0);
         SetBody(scroll, handlesScrolling: true);
     }
 
-    protected override async Task LoadAsync()
+    protected override bool CanRevalidate => page == Page.List;
+    private VmState? observedPower;
+
+    protected override Task LoadAsync() => PresentSettingsAsync(VmSettingsCache.PcieSettings, snapshot =>
     {
-        var read = Task.Run(() => VmPcieService.GetSettingsAsync(VmId));
-        var context = ReadContextAsync();
-        await Task.WhenAll(read, context);
-        if (IsStopped) return;
-        settings = Data(await read);
-        power = (await context).State;
+        settings = snapshot.Items;
+        power = observedPower ?? snapshot.Context.State;
         RenderList();
+    });
+
+    private void InvalidateAssignment(Guid? previousOwner = null)
+    {
+        HostInventory.InvalidatePcie();
+        SettingsCache.Invalidate(VmId, VmSettingsCache.PcieSettings);
+        if (previousOwner is Guid id && id != VmId)
+            SettingsCache.Invalidate(id, VmSettingsCache.PcieSettings);
     }
 
     internal void UpdatePowerState(VmState value)
     {
+        observedPower = value;
         if (power == value || IsStopped || settings == null) return;
         power = value;
         if (page == Page.List) RenderList();
@@ -50,16 +58,23 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
 
     private void BeginPage(Page next)
     {
-        if (page != next) scroll.ChangeView(null, 0, null, true);
+        bool changed = page != next;
+        if (changed) scroll.ChangeView(null, 0, null, true);
         page = next;
         body.Children.Clear();
-        SetHeaderTrailingAction(null);
+        if (changed || next != Page.Picker)
+            SetHeaderTrailingAction(null);
     }
 
     private void RenderList()
     {
         BeginPage(Page.List);
         if (settings == null) return;
+        bool empty = settings.Devices.Count == 0;
+        var add = AddDeviceCard(this, T("AddDevice"), empty);
+        add.Click += async (_, _) => await RunAsync(OpenPickerAsync);
+        body.Children.Add(WithLock(add, power == VmState.PoweredOff ? null : T("AddOff")));
+
         foreach (var device in settings.Devices)
         {
             string key = device.DeviceInstanceId + "|" + device.Path;
@@ -81,18 +96,13 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
             header.Padding = new(16, 12, 12, 12);
             body.Children.Add(CardShell(this, header, open ? Details(device.ClassType, device.Vendor, device.DeviceInstanceId, device.Path) : null));
         }
-
-        bool empty = settings.Devices.Count == 0;
-        var add = AddDeviceCard(this, T("AddDevice"), empty);
-        add.Click += async (_, _) => await RunAsync(OpenPickerAsync);
-        body.Children.Add(WithLock(add, power == VmState.PoweredOff ? null : T("AddOff")));
     }
 
     private async Task DisconnectAsync(VmPcieDeviceSetting device)
     {
         power = (await ReadContextAsync()).State;
         if (power != VmState.PoweredOff) { RenderList(); ShowError(T("DisconnectOff")); return; }
-        var inventory = Data(await HostPcieService.GetPCIeInfoAsync());
+        var inventory = Data(await HostPcieService.GetPCIeInfoAsync().WaitAsync(CancellationToken));
         var physical = inventory.Devices.SingleOrDefault(d => d.Assignment.VirtualMachineId == VmId
             && SameId(d.InstanceId, device.DeviceInstanceId) && SameId(d.Path, device.Path));
         if (physical == null) throw new InvalidOperationException(T("IdentityChanged"));
@@ -100,6 +110,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         // Return just this function. The session also restores eligible disks on a returned controller.
         var session = new PcieAssignmentSession(physical, (PcieDeviceInfo[])[physical], PcieAssignmentTarget.Host);
         var result = await Task.Run(() => session.AdvanceAsync());
+        InvalidateAssignment();
         NotifyChanged();
         try { await LoadAsync(); }
         catch (Exception ex) when (result.Step != PcieAssignmentStep.Completed)

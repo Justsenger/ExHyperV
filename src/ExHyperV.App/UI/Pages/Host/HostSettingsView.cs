@@ -20,20 +20,16 @@ internal sealed partial class HostSettingsView : UserControl
     private const string DefaultMacMin = "00-15-5D-01-00-00";
     private const string DefaultMacMax = "00-15-5D-01-FF-FF";
 
-    private sealed record SubSectionItem(string Key, string Title, string Glyph);
+    private sealed record SubSectionItem(string Key, string Title);
 
     private readonly SubSectionItem[] sections =
     [
-        new("scheduler", L10n.Get("Host_Set_Sub_Scheduler"), "\uF58E"),
-        new("power", L10n.Get("Host_Set_Sub_Power"), "\uE945"),
-        new("paths", L10n.Get("Host_Set_Sub_Paths"), "\uE8B7"),
-        new("storage", L10n.Get("Host_Set_Sub_Storage"), "\uEDA2"),
-        new("mac", L10n.Get("Host_Set_Sub_Mac"), "\uE774"),
-        new("compat", L10n.Get("Host_Set_Sub_Compat"), "\uF0B9"),
-        new("preferences", L10n.Get("Host_Set_Sub_Preferences"), "\uE756")
+        new("general", L10n.Get("Host_Set_Sub_General")),
+        new("scheduler", L10n.Get("Host_Set_Sub_Scheduler")),
+        new("compat", L10n.Get("Host_Set_Sub_Advanced"))
     ];
 
-    private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 16), ColumnSpacing = 16 };
+    private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 16), ColumnSpacing = 12 };
     private readonly ListView subNav = new() { SelectionMode = ListViewSelectionMode.Single };
     private readonly ScrollViewer rightScroll = new()
     {
@@ -50,7 +46,7 @@ internal sealed partial class HostSettingsView : UserControl
         IsHitTestVisible = false
     };
 
-    private string activeSub = "scheduler";
+    private string activeSub = "general";
     private HostInventorySnapshot? currentInventory;
     private HostPage? feedbackHost;
     private bool updating;
@@ -60,30 +56,21 @@ internal sealed partial class HostSettingsView : UserControl
 
     public HostSettingsView()
     {
-        rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(156) });
+        rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(144) });
         rootGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
+        subNav.Resources["ListViewItemCornerRadius"] = new CornerRadius(4);
         subNav.ItemContainerTransitions.Clear();
         foreach (var item in sections)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-            var icon = new FontIcon
-            {
-                Glyph = item.Glyph,
-                FontSize = 15,
-                VerticalAlignment = VerticalAlignment.Center,
-                RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5)
-            };
-            if (item.Key == "scheduler")
-                icon.RenderTransform = new RotateTransform { Angle = 90 };
-            row.Children.Add(icon);
-            row.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center });
             subNav.Items.Add(new ListViewItem
             {
-                Content = row,
+                Content = new TextBlock { Text = item.Title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center },
                 Tag = item.Key,
-                MinHeight = 40,
-                Padding = new Thickness(12, 6, 8, 6)
+                MinHeight = 44,
+                Margin = new Thickness(0, 1, 0, 1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(14, 6, 8, 6)
             });
         }
 
@@ -168,12 +155,8 @@ internal sealed partial class HostSettingsView : UserControl
             sectionHost.Content = activeSub switch
             {
                 "scheduler" => BuildSchedulerSection(currentInventory),
-                "power" => BuildPowerSection(),
-                "paths" => BuildPathsSection(currentInventory),
-                "storage" => BuildStorageSection(currentInventory),
-                "mac" => BuildMacSection(currentInventory),
                 "compat" => BuildCompatSection(currentInventory),
-                _ => BuildPreferencesSection(currentInventory)
+                _ => BuildGeneralSection(currentInventory)
             };
         }
         finally
@@ -184,9 +167,9 @@ internal sealed partial class HostSettingsView : UserControl
 
     private UIElement BuildSchedulerSection(HostInventorySnapshot inv)
     {
-        var panel = new SettingsFieldPanel { Spacing = 12 };
+        var panel = new SettingsFieldPanel { Spacing = 16 };
 
-        var pill = new SettingsSegmentedPill { Width = 300 };
+        var pill = new SettingsSegmentedPill { Width = 310 };
         pill.SetOptions((SettingOption[])[
             new SettingOption(HyperVSchedulerType.Classic, L10n.Get("Host_Sched_Classic")),
             new SettingOption(HyperVSchedulerType.Core, L10n.Get("Host_Sched_Core")),
@@ -280,7 +263,7 @@ internal sealed partial class HostSettingsView : UserControl
         };
 
         bool stacked = sectionHost.ActualWidth > 0 && sectionHost.ActualWidth < 740;
-        var grid = new Grid { Padding = new Thickness(18, 16, 18, 16), ColumnSpacing = 12, RowSpacing = 12 };
+        var grid = new Grid { Padding = new Thickness(17, 16, 17, 16), ColumnSpacing = 12, RowSpacing = 12 };
         if (stacked)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -306,7 +289,7 @@ internal sealed partial class HostSettingsView : UserControl
                 bool on = g.Selected.Contains(core);
                 var tile = new Border
                 {
-                    Height = 42,
+                    Height = 46,
                     CornerRadius = new CornerRadius(4),
                     BorderThickness = new Thickness(1),
                     Background = on
@@ -337,17 +320,17 @@ internal sealed partial class HostSettingsView : UserControl
                 {
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Padding = new Thickness(12, 3, 12, 3),
-                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(12, 4, 12, 4),
+                    CornerRadius = new CornerRadius(4),
                     BorderThickness = new Thickness(1),
-                    Background = new SolidColorBrush(light ? Color.FromArgb(0xEB, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xEB, 0x20, 0x20, 0x20)),
-                    BorderBrush = new SolidColorBrush(accent),
+                    Background = new SolidColorBrush(headerBg),
+                    BorderBrush = new SolidColorBrush(headerBg),
                     Child = new TextBlock
                     {
-                        Text = L10n.Get("Common_Auto"),
-                        FontSize = 12,
+                        Text = "Auto",
+                        FontSize = 13,
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = new SolidColorBrush(accent)
+                        Foreground = new SolidColorBrush(headerFg)
                     }
                 };
                 demoWrap.Children.Add(autoBadge);
@@ -366,12 +349,14 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 Text = g.Body,
                 FontSize = 12.5,
+                LineHeight = 20,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(secondary)
             });
 
             var itemCard = new Border
             {
+                MinHeight = 186,
                 CornerRadius = new CornerRadius(6),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(14, 12, 14, 12),
@@ -387,22 +372,58 @@ internal sealed partial class HostSettingsView : UserControl
         return grid;
     }
 
-    private UIElement BuildPathsSection(HostInventorySnapshot inv)
+    private UIElement BuildGeneralSection(HostInventorySnapshot inv)
     {
-        var panel = new SettingsFieldPanel { Spacing = 12 };
+        var panel = new SettingsFieldPanel { Spacing = 16 };
 
+        // 1. Default VM path (unified default location)
         panel.Children.Add(CreatePathCard(
             L10n.Get("Host_Set_PathVm_Title"),
             L10n.Get("Host_Set_PathVm_Desc"),
             inv.HostSettings?.DefaultVirtualMachinePath ?? string.Empty,
-            path => HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync(path)));
+            async path =>
+            {
+                var vmRes = await HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync(path);
+                if (!vmRes.Success) return vmRes;
+                return await HostDiskService.SetDefaultVirtualHardDiskPathAsync(path);
+            }));
 
-        panel.Children.Add(CreatePathCard(
-            L10n.Get("Host_Set_PathVhd_Title"),
-            L10n.Get("Host_Set_PathVhd_Desc"),
-            inv.HostSettings?.DefaultVirtualHardDiskPath ?? string.Empty,
-            path => HostDiskService.SetDefaultVirtualHardDiskPathAsync(path)));
+        // 2. Enhanced Session Mode (Host-side Hyper-V WMI setting)
+        var enhSwitch = CreateToggle(inv.HostSettings?.EnhancedSessionModeEnabled == true, inv.HostSettings != null && !busy);
+        enhSwitch.Toggled += async (_, _) =>
+        {
+            if (updating || busy) return;
+            bool next = enhSwitch.IsOn;
+            await RunBusyAsync(async () =>
+            {
+                var res = await HostConsoleService.SetEnhancedSessionModeEnabledAsync(next);
+                HandleApiResponse(res);
+                await RefreshInventoryAsync();
+            });
+        };
+        var enhCard = SettingCard(Row(L10n.Get("Host_Set_EnhancedSession_Title"), L10n.Get("Host_Set_EnhancedSession_Desc"), enhSwitch));
+        SettingsFieldPanel.SetSpan2(enhCard, true);
+        panel.Children.Add(enhCard);
 
+        // 3. Auto-Mount new disks
+        var autoMount = CreateToggle(inv.VolumeAutoMountEnabled == true, inv.VolumeAutoMountEnabled.HasValue && !busy);
+        autoMount.Toggled += async (_, _) =>
+        {
+            if (updating || busy) return;
+            bool next = autoMount.IsOn;
+            await RunBusyAsync(async () =>
+            {
+                var res = await HostVolumeAutoMountService.SetEnabledAsync(next);
+                HandleApiResponse(res);
+                await RefreshInventoryAsync();
+            });
+        };
+        var autoMountCard = SettingCard(Row(L10n.Get("Host_Set_AutoMount_Title"), L10n.Get("Host_Set_AutoMount_Desc"), autoMount));
+        SettingsFieldPanel.SetSpan2(autoMountCard, true);
+        panel.Children.Add(autoMountCard);
+
+        // 4. Global Dynamic MAC Address Pool
+        panel.Children.Add(BuildMacCard(inv));
         return panel;
     }
 
@@ -412,7 +433,10 @@ internal sealed partial class HostSettingsView : UserControl
         {
             Text = currentPath,
             IsReadOnly = true,
-            Width = 280,
+            Width = 298,
+            MinHeight = 36,
+            FontSize = 14,
+            VerticalContentAlignment = VerticalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
         var btn = SettingsActionButton.CreateRect(L10n.Get("Host_Set_Browse"));
@@ -438,52 +462,14 @@ internal sealed partial class HostSettingsView : UserControl
         return card;
     }
 
-    private UIElement BuildStorageSection(HostInventorySnapshot inv)
+    private Border BuildMacCard(HostInventorySnapshot inv)
     {
-        var panel = new SettingsFieldPanel { Spacing = 12 };
-
-        var autoMount = CreateToggle(inv.VolumeAutoMountEnabled == true, inv.VolumeAutoMountEnabled.HasValue && !busy);
-        autoMount.Toggled += async (_, _) =>
-        {
-            if (updating || busy) return;
-            bool next = autoMount.IsOn;
-            await RunBusyAsync(async () =>
-            {
-                var res = await HostVolumeAutoMountService.SetEnabledAsync(next);
-                HandleApiResponse(res);
-                await RefreshInventoryAsync();
-            });
-        };
-        panel.Children.Add(SettingCard(Row(L10n.Get("Host_Set_AutoMount_Title"), L10n.Get("Host_Set_AutoMount_Desc"), autoMount)));
-
-        bool nvmeSupported = inv.NativeNvmeSupported;
-        var nvmeSwitch = CreateToggle(inv.NativeNvmeEnabled == true, nvmeSupported && inv.NativeNvmeEnabled.HasValue && !busy);
-        string? nvmeDisabledReason = nvmeSupported ? null : L10n.Get("Host_Set_NativeNvme_Unsupported");
-        nvmeSwitch.Toggled += async (_, _) =>
-        {
-            if (updating || busy) return;
-            bool next = nvmeSwitch.IsOn;
-            await RunBusyAsync(async () =>
-            {
-                var res = await Task.Run(() => HostNvmeService.SetNativeNvmeEnabled(next));
-                HandleApiResponse(res, restartNoticeKey: "Host_Set_NativeNvme_Restart");
-                await RefreshInventoryAsync();
-            });
-        };
-        panel.Children.Add(SettingCard(Row(L10n.Get("Host_Set_NativeNvme_Title"), L10n.Get("Host_Set_NativeNvme_Desc"), nvmeSwitch, disabledReason: nvmeDisabledReason)));
-
-        return panel;
-    }
-
-    private UIElement BuildMacSection(HostInventorySnapshot inv)
-    {
-        var panel = new SettingsFieldPanel { Spacing = 12 };
         string savedMin = HostUiHelpers.FormatMacWithDashes(inv.HostSettings?.MinimumMacAddress);
         string savedMax = HostUiHelpers.FormatMacWithDashes(inv.HostSettings?.MaximumMacAddress);
 
-        var minBox = new TextBox { Text = savedMin, Width = 148, MaxLength = 17, PlaceholderText = DefaultMacMin };
-        var arrow = new TextBlock { Text = "→", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.6 };
-        var maxBox = new TextBox { Text = savedMax, Width = 148, MaxLength = 17, PlaceholderText = DefaultMacMax };
+        var minBox = new TextBox { Text = savedMin, Width = 176, MinHeight = 36, FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 17, PlaceholderText = DefaultMacMin };
+        var arrow = new TextBlock { Text = "→", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.6 };
+        var maxBox = new TextBox { Text = savedMax, Width = 176, MinHeight = 36, FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 17, PlaceholderText = DefaultMacMax };
         var resetBtn = SettingsActionButton.CreateRect(L10n.Get("Host_Set_Mac_Reset"));
         var saveBtn = SettingsActionButton.CreateRect(L10n.Get("Host_Set_Mac_Save"), primary: true);
 
@@ -536,13 +522,12 @@ internal sealed partial class HostSettingsView : UserControl
 
         var card = SettingCard(Row(L10n.Get("Host_Set_Mac_Title"), L10n.Get("Host_Set_Mac_Desc"), editor));
         SettingsFieldPanel.SetSpan2(card, true);
-        panel.Children.Add(card);
-        return panel;
+        return card;
     }
 
     private UIElement BuildCompatSection(HostInventorySnapshot inv)
     {
-        var panel = new SettingsFieldPanel { Spacing = 12 };
+        var panel = new SettingsFieldPanel { Spacing = 16 };
 
         var gpuSwitch = CreateToggle(inv.GpuRestrictionsRelaxed == true, inv.GpuRestrictionsRelaxed.HasValue && !busy);
         gpuSwitch.Toggled += async (_, _) =>
@@ -556,7 +541,27 @@ internal sealed partial class HostSettingsView : UserControl
                 await RefreshInventoryAsync();
             });
         };
-        panel.Children.Add(SettingCard(Row(L10n.Get("Host_Set_GpuUnlock_Title"), L10n.Get("Host_Set_GpuUnlock_Desc"), gpuSwitch)));
+        var gpuCard = SettingCard(Row(L10n.Get("Host_Set_GpuUnlock_Title"), L10n.Get("Host_Set_GpuUnlock_Desc"), gpuSwitch));
+        SettingsFieldPanel.SetSpan2(gpuCard, true);
+        panel.Children.Add(gpuCard);
+
+        bool nvmeSupported = inv.NativeNvmeSupported;
+        var nvmeSwitch = CreateToggle(inv.NativeNvmeEnabled == true, nvmeSupported && inv.NativeNvmeEnabled.HasValue && !busy);
+        string? nvmeDisabledReason = nvmeSupported ? null : L10n.Get("Host_Set_NativeNvme_Unsupported");
+        nvmeSwitch.Toggled += async (_, _) =>
+        {
+            if (updating || busy) return;
+            bool next = nvmeSwitch.IsOn;
+            await RunBusyAsync(async () =>
+            {
+                var res = await Task.Run(() => HostNvmeService.SetNativeNvmeEnabled(next));
+                HandleApiResponse(res, restartNoticeKey: "Host_Set_NativeNvme_Restart");
+                await RefreshInventoryAsync();
+            });
+        };
+        var nvmeCard = SettingCard(Row(L10n.Get("Host_Set_NativeNvme_Title"), L10n.Get("Host_Set_NativeNvme_Desc"), nvmeSwitch, disabledReason: nvmeDisabledReason));
+        SettingsFieldPanel.SetSpan2(nvmeCard, true);
+        panel.Children.Add(nvmeCard);
 
         var openHclSwitch = CreateToggle(inv.OpenHclFromFileEnabled == true, inv.OpenHclFromFileEnabled.HasValue && !busy);
         openHclSwitch.Toggled += async (_, _) =>
@@ -571,7 +576,9 @@ internal sealed partial class HostSettingsView : UserControl
                 await RefreshInventoryAsync();
             });
         };
-        panel.Children.Add(SettingCard(Row(L10n.Get("Host_Set_OpenHcl_Title"), L10n.Get("Host_Set_OpenHcl_Desc"), openHclSwitch)));
+        var openHclCard = SettingCard(Row(L10n.Get("Host_Set_OpenHcl_Title"), L10n.Get("Host_Set_OpenHcl_Desc"), openHclSwitch));
+        SettingsFieldPanel.SetSpan2(openHclCard, true);
+        panel.Children.Add(openHclCard);
 
         // ProductType Server/WinNT toggle
         var pending = inv.PendingProductSwitch;
@@ -604,8 +611,9 @@ internal sealed partial class HostSettingsView : UserControl
                     TextWrapping = TextWrapping.Wrap
                 },
                 PrimaryButtonText = L10n.Get("Common_Confirm"),
+                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
                 CloseButtonText = L10n.Get("Common_Cancel"),
-                DefaultButton = ContentDialogButton.Close
+                DefaultButton = ContentDialogButton.None
             };
             if (await confirm.ShowAsync() != ContentDialogResult.Primary)
             {
@@ -652,61 +660,6 @@ internal sealed partial class HostSettingsView : UserControl
         return panel;
     }
 
-    private UIElement BuildPreferencesSection(HostInventorySnapshot inv)
-    {
-        var panel = new SettingsFieldPanel { Spacing = 12 };
-        var appearance = ((App)Application.Current).Appearance;
-        var prefs = appearance.Settings;
-
-        // 1. Enhanced Session Mode (Host-side Hyper-V WMI setting)
-        var enhSwitch = CreateToggle(inv.HostSettings?.EnhancedSessionModeEnabled == true, inv.HostSettings != null && !busy);
-        enhSwitch.Toggled += async (_, _) =>
-        {
-            if (updating || busy) return;
-            bool next = enhSwitch.IsOn;
-            await RunBusyAsync(async () =>
-            {
-                var res = await HostConsoleService.SetEnhancedSessionModeEnabledAsync(next);
-                HandleApiResponse(res);
-                await RefreshInventoryAsync();
-            });
-        };
-        panel.Children.Add(SettingCard(Row(L10n.Get("Host_Set_EnhancedSession_Title"), L10n.Get("Host_Set_EnhancedSession_Desc"), enhSwitch)));
-
-        // 2. Auto-Open Console on Start (App preference)
-        var autoConsole = CreateToggle(prefs.AutoOpenConsole, !busy);
-        autoConsole.Toggled += (_, _) =>
-        {
-            if (updating || busy) return;
-            string? err = appearance.Set(appearance.Settings with { AutoOpenConsole = autoConsole.IsOn });
-            if (err != null) feedbackHost?.ShowSettingsNotice(err, InfoBarSeverity.Error);
-            else feedbackHost?.ShowSuccessToast();
-        };
-        panel.Children.Add(SettingCard(Row(L10n.Get("Host_Set_AutoConsole_Title"), L10n.Get("Host_Set_AutoConsole_Desc"), autoConsole)));
-
-        // 3. Default Power Button Action (App preference)
-        var powerPill = new SettingsSegmentedPill { Width = 220 };
-        powerPill.SetOptions((SettingOption[])[
-            new SettingOption("Shutdown", L10n.Get("Host_Set_DefaultPower_Shutdown")),
-            new SettingOption("Save", L10n.Get("Host_Set_DefaultPower_Save"))
-        ]);
-        powerPill.SelectedValue = prefs.DefaultPowerAction;
-        powerPill.SetControlEnabled(!busy);
-        powerPill.SelectionChanged += val =>
-        {
-            if (updating || busy || val is not string next) return;
-            string? err = appearance.Set(appearance.Settings with { DefaultPowerAction = AppearanceSettings.NormalizePowerAction(next) });
-            if (err != null) feedbackHost?.ShowSettingsNotice(err, InfoBarSeverity.Error);
-            else feedbackHost?.ShowSuccessToast();
-        };
-
-        var powerCard = SettingCard(Row(L10n.Get("Host_Set_DefaultPower_Title"), L10n.Get("Host_Set_DefaultPower_Desc"), powerPill));
-        SettingsFieldPanel.SetSpan2(powerCard, true);
-        panel.Children.Add(powerCard);
-
-        return panel;
-    }
-
     private static ToggleSwitch CreateToggle(bool isOn, bool isEnabled) => new()
     {
         OnContent = string.Empty,
@@ -734,7 +687,7 @@ internal sealed partial class HostSettingsView : UserControl
 
     private Grid Row(string title, string desc, FrameworkElement editor, string subNote = "", string? disabledReason = null, bool isHardUnsupported = true)
     {
-        var row = new Grid { Margin = new Thickness(24, 16, 24, 16), ColumnSpacing = 24 };
+        var row = new Grid { Margin = new Thickness(17, 14, 17, 14), MinHeight = 36, ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 

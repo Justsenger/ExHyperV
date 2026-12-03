@@ -8,7 +8,51 @@ internal static class ApiFieldHelp
     private static readonly IReadOnlyDictionary<string, string> Descriptions = Load();
 
     internal static string? For(PropertyInfo property)
-        => Descriptions.GetValueOrDefault($"P:{property.DeclaringType!.FullName}.{property.Name}");
+    {
+        string id = $"P:{property.DeclaringType!.FullName}.{property.Name}";
+#if DEBUG
+        RecordDebugField(id);
+#endif
+        return Descriptions.GetValueOrDefault(id);
+    }
+
+#if DEBUG
+    private static readonly object DebugSync = new();
+    private static HashSet<string>? debugTargetFields;
+
+    private static void RecordDebugField(string id)
+    {
+        if (debugTargetFields == null) return;
+        lock (DebugSync)
+        {
+            debugTargetFields?.Add(id);
+        }
+    }
+
+    internal static void BeginDebugCapture()
+    {
+        lock (DebugSync)
+        {
+            debugTargetFields = new HashSet<string>(StringComparer.Ordinal);
+        }
+    }
+
+    internal static IReadOnlyList<(string Key, string Value)> EndDebugCapture()
+    {
+        string[] keys;
+        lock (DebugSync)
+        {
+            keys = debugTargetFields?.OrderBy(k => k, StringComparer.Ordinal).ToArray() ?? [];
+            debugTargetFields = null;
+        }
+        return keys
+            .Select(k => (k, Descriptions.GetValueOrDefault(k) ?? string.Empty))
+            .Where(x => !string.IsNullOrWhiteSpace(x.Item2))
+            .ToArray();
+    }
+
+    internal static IReadOnlyDictionary<string, string> DumpAllForDebug() => Descriptions;
+#endif
 
     private static IReadOnlyDictionary<string, string> Load()
     {

@@ -20,16 +20,20 @@ public sealed partial class VmAddView : UserControl
         HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch
     };
     private readonly Grid pages = new() { Padding = new Thickness(16), RowSpacing = 12 };
-    private readonly FloatingNoticeBanner notice = new() { VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 720 };
-    private readonly Border stepperCard = new() { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10, 14, 10) };
+    private readonly FloatingNoticeBanner notice = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        MaxWidth = 780,
+        Margin = new Thickness(20, 0, 20, 18)
+    };
+    private readonly Border stepperCard = new() { MinHeight = 44, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 6, 8, 6) };
     private readonly Button[] stepCrumbs = new Button[4];
     private readonly Border[] stepBadges = new Border[4];
     private readonly TextBlock[] stepLabels = new TextBlock[4];
     private readonly FontIcon[] stepSeps = new FontIcon[3];
     private readonly ContentControl[] bodies = new ContentControl[4];
-    private readonly Grid footerBar = new();
-    private readonly StackPanel footerLeft = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-    private readonly StackPanel footerRight = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel headerActions = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<Action> refreshTheme = [];
     private readonly PreviewPanel step3Preview, step4Preview;
     private int step = 1, progressPercent;
@@ -50,12 +54,13 @@ public sealed partial class VmAddView : UserControl
     {
         step3Preview = new(BrushFor);
         step4Preview = new(BrushFor);
+        step4Preview.LiveToggleRequested += ToggleInstallLivePreview;
+        step4Preview.MonitorClicked += HandleInstallMonitorClicked;
         string[] titles = ["Wizard_Media", "Wizard_Config", "VmAdd_CreateButton", "Wizard_Install"];
         pages.RowDefinitions.Add(new() { Height = GridLength.Auto });
         pages.RowDefinitions.Add(new() { Height = new GridLength(1, GridUnitType.Star) });
-        pages.RowDefinitions.Add(new() { Height = GridLength.Auto });
 
-        var stepperRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var stepperRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         var bodyHost = new Grid();
         for (int i = 0; i < titles.Length; i++)
         {
@@ -71,7 +76,7 @@ public sealed partial class VmAddView : UserControl
             itemContent.Children.Add(stepLabels[i]);
             stepCrumbs[i] = new Button
             {
-                Content = itemContent, Padding = new Thickness(6, 3, 6, 3), CornerRadius = new CornerRadius(4),
+                Content = itemContent, Padding = new Thickness(4, 2, 4, 2), MinWidth = 0, MinHeight = 0, CornerRadius = new CornerRadius(4),
                 BorderThickness = new Thickness(0), IsHitTestVisible = false, IsTabStop = false
             };
             stepperRow.Children.Add(stepCrumbs[i]);
@@ -83,20 +88,19 @@ public sealed partial class VmAddView : UserControl
             };
             bodyHost.Children.Add(bodies[i]);
         }
-        stepCrumbs[0].Click += (_, _) => { if (step == 2) { CancelProbe(); step = 1; Render(); } };
-        stepCrumbs[1].Click += (_, _) => { if (step == 3 && !creating && !ready && !partialCreation) { step = 2; ScheduleProbe(); Render(); } };
-        stepperCard.Child = stepperRow;
+        stepCrumbs[0].Click += (_, _) => { if (step == 2) { CancelProbe(); notice.Hide(); step = 1; Render(); } };
+        stepCrumbs[1].Click += (_, _) => { if (step == 3 && !creating && !ready && !partialCreation) { notice.Hide(); step = 2; ScheduleProbe(); Render(); } };
+
+        var stepperHeader = new Grid { ColumnSpacing = 12 };
+        stepperHeader.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        stepperHeader.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        stepperHeader.Children.Add(stepperRow);
+        Grid.SetColumn(headerActions, 1);
+        stepperHeader.Children.Add(headerActions);
+        stepperCard.Child = stepperHeader;
         pages.Children.Add(stepperCard);
         Grid.SetRow(bodyHost, 1);
         pages.Children.Add(bodyHost);
-
-        footerBar.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
-        footerBar.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        footerBar.Children.Add(footerLeft);
-        Grid.SetColumn(footerRight, 1);
-        footerBar.Children.Add(footerRight);
-        Grid.SetRow(footerBar, 2);
-        pages.Children.Add(footerBar);
 
         refreshTheme.Add(() =>
         {
@@ -109,7 +113,11 @@ public sealed partial class VmAddView : UserControl
         bodies[0].Content = MediaPicker();
         bodies[1].Content = BuildConfiguration();
         scroll.Content = pages;
-        scroll.SizeChanged += (_, e) => pages.MinHeight = e.NewSize.Height;
+        scroll.SizeChanged += (_, e) =>
+        {
+            bool fillHeight = step == 1 || step == 3 || (step == 4 && submitted);
+            pages.MinHeight = fillHeight ? e.NewSize.Height : 0;
+        };
         var root = new Grid();
         root.Children.Add(scroll);
         root.Children.Add(notice);
@@ -126,7 +134,8 @@ public sealed partial class VmAddView : UserControl
             if (!creating) { Closed?.Invoke(); e.Handled = true; }
         };
         KeyboardAccelerators.Add(cancel);
-        Loaded += (_, _) => ApplyTheme();
+        Loaded += (_, _) => { ApplyTheme(); SyncInstallLivePreview(); };
+        Unloaded += (_, _) => StopInstallLivePreview(clearFrame: false);
         ActualThemeChanged += (_, _) => ApplyTheme();
         initialized = true;
         ApplyTheme();
@@ -136,6 +145,7 @@ public sealed partial class VmAddView : UserControl
     {
         if (creating) return;
         CancelProbe();
+        StopInstallLivePreview(clearFrame: true);
         receipt = null;
         InstallationVm = null;
         installStatus = null;
@@ -157,6 +167,7 @@ public sealed partial class VmAddView : UserControl
     internal void Deactivate()
     {
         CancelProbe();
+        StopInstallLivePreview(clearFrame: true);
         password.Password = "";
         InstallationVm = null;
     }
@@ -287,11 +298,13 @@ public sealed partial class VmAddView : UserControl
         bool fourth = step == 4 || (step == 3 && (creating ? CanOfferInstall : ready && receipt != null && allowInstall))
             || (step == 2 && CanOfferInstall);
         SetStep4Visible(fourth);
-        footerLeft.Children.Clear();
-        footerRight.Children.Clear();
-        pages.RowDefinitions[1].Height = (step == 1 || step == 3 || (step == 4 && submitted))
+        headerActions.Children.Clear();
+        bool fillStepHeight = step == 1 || step == 3 || (step == 4 && submitted);
+        pages.RowDefinitions[1].Height = fillStepHeight
             ? new GridLength(1, GridUnitType.Star)
             : GridLength.Auto;
+        pages.VerticalAlignment = fillStepHeight ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        pages.MinHeight = fillStepHeight ? scroll.ActualHeight : 0;
         for (int i = 0; i < 4; i++)
         {
             PaintStep(i, StateOf(i + 1));
@@ -308,7 +321,7 @@ public sealed partial class VmAddView : UserControl
         if (step == 2)
         {
             RefreshControls();
-            ActionButton("Wizard_Back", () => { CancelProbe(); step = 1; Render(); });
+            ActionButton("Wizard_Back", () => { CancelProbe(); notice.Hide(); step = 1; Render(); });
             ActionButton("Wizard_Next", () => Run(CreateAsync), true).IsEnabled = !loadingOptions;
         }
         if (step == 3)
@@ -319,12 +332,23 @@ public sealed partial class VmAddView : UserControl
                 : creating
                     ? (creationMessage.Length > 0 ? creationMessage : T("Wizard_StagePreparing"))
                     : T("Wizard_CreateFailedTitle");
-            string? error = state != StepState.Error ? null : partialCreation
-                ? createError + "\n" + T("Wizard_CheckPartial") : createError;
             string detail = state == StepState.Error
                 ? T(partialCreation ? "Wizard_CreatePartialHint" : "Wizard_CreateRetryHint")
                 : "";
-            bodies[2].Content = Preview(step3Preview, title, detail, state, state == StepState.Busy ? progressPercent : 100, error);
+            bodies[2].Content = Preview(step3Preview, title, detail, state, state == StepState.Busy ? progressPercent : 100);
+            if (state == StepState.Error)
+            {
+                string errorText = partialCreation && !string.IsNullOrWhiteSpace(createError)
+                    ? $"{createError} {T("Wizard_CheckPartial")}"
+                    : !string.IsNullOrWhiteSpace(createError)
+                        ? createError
+                        : T("Wizard_CreateFailedTitle");
+                notice.Show(errorText, InfoBarSeverity.Error);
+            }
+            else
+            {
+                notice.Hide();
+            }
             if (ready)
             {
                 ActionButton("Wizard_Done", () => Closed?.Invoke(), !fourth);
@@ -332,7 +356,7 @@ public sealed partial class VmAddView : UserControl
             }
             else if (!creating)
             {
-                void ReturnToConfig() { step = 2; ScheduleProbe(); Render(); }
+                void ReturnToConfig() { notice.Hide(); step = 2; ScheduleProbe(); Render(); }
                 var back = ActionButton("Wizard_EditConfig", ReturnToConfig);
                 var retry = ActionButton("Wizard_Retry", () => { ReturnToConfig(); Run(CreateAsync); }, true);
                 if (partialCreation)
@@ -349,11 +373,11 @@ public sealed partial class VmAddView : UserControl
     {
         var button = ButtonFor(key, click);
         if (accent) button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-        button.MinHeight = button.Height = 32;
+        button.MinHeight = button.Height = 30;
         button.FontSize = 13;
-        button.Padding = new Thickness(14, 0, 14, 0);
+        button.Padding = new Thickness(12, 0, 12, 0);
         button.CornerRadius = new CornerRadius(5);
-        (target ?? footerRight).Children.Add(button);
+        (target ?? headerActions).Children.Add(button);
         return button;
     }
 

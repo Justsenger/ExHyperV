@@ -136,7 +136,7 @@ internal sealed partial class SettingFieldEditor : UserControl
                 valueStack.Children.Add(new TextBlock
                 {
                     Text = "%",
-                    FontSize = 13,
+                    FontSize = 14,
                     Opacity = 0.72,
                     VerticalAlignment = VerticalAlignment.Center
                 });
@@ -202,7 +202,7 @@ internal sealed partial class SettingFieldEditor : UserControl
             customUnitText = new TextBlock
             {
                 Text = customSlider.UnitText,
-                FontSize = 13,
+                FontSize = 14,
                 Opacity = 0.72,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -357,7 +357,7 @@ internal sealed partial class SettingFieldEditor : UserControl
 
     public void Revert() => RestoreDraft(customSlider != null ? loadedValue : text != null ? loadedText : loadedValue);
 
-    private static void MakeBorderlessTransparent(TextBox box, bool clearInteractive = false)
+    internal static void MakeBorderlessTransparent(TextBox box, bool clearInteractive = false)
     {
         var transparent = new SolidColorBrush(Colors.Transparent);
         box.BorderThickness = new Thickness(0);

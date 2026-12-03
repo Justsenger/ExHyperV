@@ -33,21 +33,22 @@ public sealed partial class VmDeviceOperationsView
 
     private void ShowAttachedUsb(ConsoleDeviceList list)
     {
-        foreach (var device in list.Items.Where(item => item.Active))
+        var active = list.Items.Where(item => item.Active).ToList();
+        var add = AddDeviceCard(this, Text("AddUsb"), active.Count == 0);
+        add.IsEnabled = list.CanChange;
+        add.Click += async (_, _) => await RunAsync(() => LoadUsb(true));
+        cards.Children.Add(add);
+
+        foreach (var device in active)
         {
             var release = L10n.Get("DevicePage_UsbReturn");
             var button = IconButton(this, "\uF60A", $"{release} {device.Label}",
                 () => _ = RunAsync(() => ChangeUsb(IpcMessage.UsbReturn, [device])), useFluentFont: true);
             button.IsEnabled = list.CanChange;
             var header = Split(UsbIdentity(device), button);
-            header.Padding = new Thickness(16, 10, 12, 10);
+            header.Padding = new Thickness(16, 12, 12, 12);
             cards.Children.Add(CardShell(this, header));
         }
-
-        var add = AddDeviceCard(this, Text("AddUsb"), cards.Children.Count == 0);
-        add.IsEnabled = list.CanChange;
-        add.Click += async (_, _) => await RunAsync(() => LoadUsb(true));
-        cards.Children.Add(add);
     }
 
     private void ShowUsbPicker(ConsoleDeviceList list)

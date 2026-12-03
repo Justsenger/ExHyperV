@@ -29,9 +29,9 @@ internal static class SettingsActionButton
         {
             Content = label,
             Height = 32,
-            Padding = new Thickness(16, 0, 16, 0),
+            Padding = new Thickness(12, 0, 12, 0),
             CornerRadius = new CornerRadius(4),
-            FontSize = 13,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.Normal
         };
         if (primary) button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];

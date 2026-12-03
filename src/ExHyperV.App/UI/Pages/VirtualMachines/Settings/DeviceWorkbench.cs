@@ -55,8 +55,11 @@ internal static class DeviceWorkbench
         return grid;
     }
 
-    internal static FrameworkElement BuildStepIcon(bool isSkipped, bool isDone, bool isFailed, bool isActive)
+    internal static FrameworkElement BuildStepIcon(bool isSkipped, bool isDone, bool isFailed, bool isActive, ElementTheme? explicitTheme = null)
     {
+        var theme = explicitTheme is ElementTheme.Light or ElementTheme.Dark
+            ? explicitTheme.Value
+            : (Application.Current.RequestedTheme == ApplicationTheme.Light ? ElementTheme.Light : ElementTheme.Dark);
         if (isSkipped)
         {
             return new FontIcon
@@ -64,28 +67,16 @@ internal static class DeviceWorkbench
                 Glyph = "\uE738",
                 FontFamily = AppFonts.SegoeFluent,
                 FontSize = 15,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"]
+                Foreground = ThemeHelper.ThemeBrush(theme, "TextFillColorTertiaryBrush")
             };
         }
         if (isDone)
         {
-            return new FontIcon
-            {
-                Glyph = "\uEC61",
-                FontFamily = AppFonts.SegoeFluent,
-                FontSize = 18,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 60, 203, 95))
-            };
+            return FloatingNoticeBanner.CreateNoticeBadge(theme, InfoBarSeverity.Success, size: 18);
         }
         if (isFailed)
         {
-            return new FontIcon
-            {
-                Glyph = "\uEA39",
-                FontFamily = AppFonts.SegoeFluent,
-                FontSize = 17,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 241, 112, 122))
-            };
+            return FloatingNoticeBanner.CreateNoticeBadge(theme, InfoBarSeverity.Error, size: 18);
         }
         if (isActive)
         {
@@ -546,7 +537,8 @@ internal static class DeviceWorkbench
         FrameworkElement control,
         UIElement? below = null,
         bool enabled = true,
-        string? disabledTooltip = null)
+        string? disabledTooltip = null,
+        bool isHardUnsupported = false)
     {
         var labelGrid = new Grid
         {
@@ -566,6 +558,8 @@ internal static class DeviceWorkbench
             VerticalAlignment = VerticalAlignment.Center
         });
         var infoBtn = new SettingInfoButton(title, description);
+        if (!enabled && !string.IsNullOrWhiteSpace(disabledTooltip))
+            infoBtn.SetDescription(description, disabledTooltip, isHardUnsupported);
         Grid.SetColumn(infoBtn, 1);
         labelGrid.Children.Add(infoBtn);
 
@@ -603,7 +597,7 @@ internal static class DeviceWorkbench
         FrameworkElement scope,
         IReadOnlyList<(string Glyph, string Label, bool Active, Action OnSelect)> tabs,
         Action? onBack = null,
-        Button? trailingButton = null) => PivotHeader(scope, tabs, onBack, trailingButton, actionBottomMargin: 4);
+        Button? trailingButton = null) => PivotHeader(scope, tabs, onBack, trailingButton, actionBottomMargin: 0);
 
     internal static Border PivotHeader(
         FrameworkElement scope,
@@ -625,20 +619,20 @@ internal static class DeviceWorkbench
             var button = new Button
             {
                 Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
-                Height = 34,
-                Padding = new Thickness(11, 0, 11, 0),
+                Height = 40,
+                Padding = new Thickness(12, 0, 12, 2),
                 CornerRadius = new CornerRadius(6, 6, 0, 0),
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
-                    Spacing = 6,
+                    Spacing = 7,
                     Children =
                     {
-                        new FontIcon { Glyph = glyph, FontFamily = AppFonts.SegoeFluent, FontSize = 14, Foreground = fg },
+                        new FontIcon { Glyph = glyph, FontFamily = AppFonts.SegoeFluent, FontSize = 15, Foreground = fg },
                         new TextBlock
                         {
                             Text = label,
-                            FontSize = 13,
+                            FontSize = 13.5,
                             FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium,
                             Foreground = fg,
                             VerticalAlignment = VerticalAlignment.Center
@@ -654,7 +648,7 @@ internal static class DeviceWorkbench
             {
                 slot.Children.Add(new Border
                 {
-                    Height = 2.5,
+                    Height = 3,
                     Margin = new Thickness(10, 0, 10, 0),
                     CornerRadius = new CornerRadius(2),
                     Background = ThemeHelper.ThemeBrush(scope, "VmAccentBrush"),
@@ -667,9 +661,9 @@ internal static class DeviceWorkbench
 
         static void StyleCompactHeaderButton(Button btn)
         {
-            btn.Height = 28;
-            btn.MinHeight = 28;
-            btn.Padding = new Thickness(12, 0, 12, 0);
+            btn.Height = 32;
+            btn.MinHeight = 32;
+            btn.Padding = new Thickness(14, 0, 14, 0);
             btn.FontSize = 13;
         }
 
@@ -744,9 +738,6 @@ internal static class DeviceWorkbench
         AutomationProperties.SetLiveSetting(banner, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         return banner;
     }
-
-    internal static InfoBar Notice(string title, string message, InfoBarSeverity severity = InfoBarSeverity.Warning) =>
-        new() { Title = title, Message = message, Severity = severity, IsOpen = true, IsClosable = false };
 
     internal static Button InlineMiniButton(FontIcon icon, string label)
     {

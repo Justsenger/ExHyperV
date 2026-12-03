@@ -60,6 +60,7 @@ public sealed partial class VmStorageSettingsView
         try { result = await Task.Run(() => write(progress)); }
         catch (Exception ex) { result = ApiResponse.Fail(CoreMessageResolver.ResolveException(ex), exception: ex, kind: ApiErrorKind.OutcomeUnknown); }
 
+        SettingsCache.Invalidate(VmId, VmSettingsCache.StorageItems);
         NotifyChanged();
         state.Success = result.Success;
         state.Finished = true;
@@ -118,6 +119,7 @@ public sealed partial class VmStorageSettingsView
                 page.Children.Clear();
                 page.Children.Add(Banner(state.ReadbackError, InfoBarSeverity.Error));
                 pivot.Content = null;
+                pivot.Visibility = Visibility.Collapsed;
                 SetHeaderTrailingAction(Command(L10n.Get("Storage_Rescan"), () => _ = RunAsync(LoadAsync)));
             }
             return;
@@ -194,9 +196,8 @@ public sealed partial class VmStorageSettingsView
             if (device != null) await OpenDetailsAsync(device);
             else if (snapshotKnown) ShowList();
             else await LoadAsync();
-        }), accent: state.Success && state.ReadbackError == null);
-        done.HorizontalAlignment = HorizontalAlignment.Right;
-        page.Children.Add(done);
+        }));
+        SetHeaderTrailingAction(done);
     }
 
     private void UpdateTaskRows(StorageTask state)

@@ -32,12 +32,12 @@ public sealed partial class VmProcessorSettingsView
             UpdateGroupActions();
         };
         groupActions.Add((grouped, apply, revert));
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10, Margin = new Thickness(0, 2, 0, 0) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 14, 0, 0) };
         actions.Children.Add(revert);
         actions.Children.Add(apply);
         var grid = new SettingsFieldPanel();
         foreach (var row in rows) grid.Children.Add(row);
-        var content = new StackPanel { Spacing = 16 };
+        var content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 0, 12) };
         content.Children.Add(grid);
         content.Children.Add(actions);
         sections.Add((title, new Border { Child = content }));
@@ -100,7 +100,7 @@ public sealed partial class VmProcessorSettingsView
 
         string? help = !string.IsNullOrWhiteSpace(description) ? description : ApiFieldHelp.For(field.Property);
         var row = EnergyFieldRow(title, help, field);
-        StyleCardBorder(row, minHeight: 114, rowSpacing: 12);
+        StyleCardBorder(row, minHeight: 116, rowSpacing: 12, padding: new Thickness(18, 16, 18, 16));
         row.Tag = field;
         return row;
     }
@@ -137,7 +137,7 @@ public sealed partial class VmProcessorSettingsView
         if (kind == SettingEditorKind.Energy)
         {
             row = EnergyFieldRow(title, help, field);
-            StyleCardBorder(row, minHeight: 114, rowSpacing: 12);
+            StyleCardBorder(row, minHeight: 116, rowSpacing: 12, padding: new Thickness(18, 16, 18, 16));
         }
         else if (kind == SettingEditorKind.Choice)
         {

@@ -49,17 +49,27 @@ public sealed partial class VmStorageSettingsView
         Render();
         scroll.ChangeView(null, 0, null, true);
         bool checkResize = item.VhdType is "Dynamic" or "Fixed" && powerState is VmState.PoweredOff or VmState.Running;
-        var access = Task.Run(() => VmStorageService.InspectDiskAsync(VmId, item));
-        var chain = item.VhdType == "Differencing"
-            ? Task.Run(() => VmStorageService.InspectDifferencingChainAsync(item.PathOrDiskNumber)) : null;
-        var safety = checkResize ? Task.Run(() => VmStorageService.InspectResizeSafetyAsync(VmId, item)) : null;
         try
         {
-            await Task.WhenAll(access, (Task?)chain ?? Task.CompletedTask, (Task?)safety ?? Task.CompletedTask).WaitAsync(CancellationToken);
-            d.Access = Data(await access);
-            d.AccessKnown = true;
-            if (chain != null) d.ParentChain = d.SavedChain = Data(await chain.WaitAsync(CancellationToken));
-            if (safety != null) d.Safety = Data(await safety.WaitAsync(CancellationToken));
+            if (checkResize)
+            {
+                // InspectResizeSafetyAsync already acquires the image lock and returns VmDiskInspection;
+                // never run InspectDiskAsync concurrently against the same VHDX or it can self-lock during mount probe.
+                var safety = Data(await Task.Run(() => VmStorageService.InspectResizeSafetyAsync(VmId, item)).WaitAsync(CancellationToken));
+                d.Safety = safety;
+                d.Access = safety.Access;
+                d.AccessKnown = true;
+            }
+            else
+            {
+                d.Access = Data(await Task.Run(() => VmStorageService.InspectDiskAsync(VmId, item)).WaitAsync(CancellationToken));
+                d.AccessKnown = true;
+                if (item.VhdType == "Differencing" &&
+                    d.Access.Kind is not (VmDiskAccessKind.VmRunning or VmDiskAccessKind.VmSavedOrPaused))
+                {
+                    d.ParentChain = d.SavedChain = Data(await Task.Run(() => VmStorageService.InspectDifferencingChainAsync(item.PathOrDiskNumber)).WaitAsync(CancellationToken));
+                }
+            }
         }
         catch (OperationCanceledException) when (IsStopped) { return; }
         catch (Exception ex) { d.InspectionError = Clean(CoreMessageResolver.ResolveException(ex)); }
@@ -93,7 +103,7 @@ public sealed partial class VmStorageSettingsView
         var retry = Command(L10n.Get("Storage_Rescan"), () => _ = RunAsync(() => ReinspectAsync(d)));
         if (d.InspectionError != null) page.Children.Add(Banner(d.InspectionError, InfoBarSeverity.Warning, retry));
         var access = d.Access;
-        if (d.AccessKnown && access.Kind != VmDiskAccessKind.Normal)
+        if (d.AccessKnown && access.Kind is not (VmDiskAccessKind.Normal or VmDiskAccessKind.VmRunning or VmDiskAccessKind.VmSavedOrPaused))
         {
             Button? action = access.Kind switch
             {
@@ -279,37 +289,23 @@ public sealed partial class VmStorageSettingsView
 
     private static FileCheck ResizeCheck(DetailDraft d)
     {
-        if (!d.AccessKnown) return FileCheck.Ok();
+        if (!d.AccessKnown || !d.ResizeDirty) return FileCheck.Ok();
         var s = d.Safety;
-        if (s == null) return new(!d.ResizeDirty, L10n.Get("Storage_ResizeUnavailableSentence"), InfoBarSeverity.Warning);
-        string layout = s.Layout switch
-        {
-            VmPartitionLayoutMode.NoTailSpace => L10n.Get("Storage_NoShrinkSpace"),
-            VmPartitionLayoutMode.Conservative => L10n.Get("Storage_ConservativeShrink"),
-            VmPartitionLayoutMode.Empty => L10n.Get("Storage_NoPartitions"),
-            VmPartitionLayoutMode.Corrupt => L10n.Get("Storage_CorruptPartitionTable"),
-            VmPartitionLayoutMode.Unavailable => s.Message,
-            _ => ""
-        };
-        string floor = s.SafeMinimumGiB is long min ? L10n.Format("Storage_MinimumCapacity", min) : "";
-        if (!d.ResizeDirty) return new(true, layout + floor, InfoBarSeverity.Informational);
+        if (s == null || s.CurrentCapacityBytes == null)
+            return new(false, "", InfoBarSeverity.Error);
         if (!long.TryParse(d.Capacity, out var n) || n <= 0 || n > s.MaximumGiB)
-            return FileCheck.Error(L10n.Format("Storage_EnterCapacity", s.MaximumGiB));
-        if (s.CurrentCapacityBytes == null) return FileCheck.Error(L10n.Get("Storage_VerifyCapacityFailed"));
+            return new(false, "", InfoBarSeverity.Error);
         if (n * 1073741824L > s.CurrentCapacityBytes)
-            return s.CanExpand ? new(true, L10n.Get("Storage_ExtendGuestPartition"), InfoBarSeverity.Informational) : FileCheck.Error(s.Message);
-        if (!s.CanShrink || s.Layout is VmPartitionLayoutMode.NoTailSpace or VmPartitionLayoutMode.Corrupt or VmPartitionLayoutMode.Unavailable)
-            return FileCheck.Error(layout + L10n.Get("Storage_UnsafeShrinkSuffix") + floor);
-        if (s.SafeMinimumGiB is long minCap && n < minCap)
+            return s.CanExpand ? FileCheck.Ok() : new(false, "", InfoBarSeverity.Error);
+        if (!s.Access.CanShrink)
+            return new(false, "", InfoBarSeverity.Error);
+        if (!s.CanShrink ||
+            s.Layout is VmPartitionLayoutMode.NoTailSpace or VmPartitionLayoutMode.Corrupt or VmPartitionLayoutMode.Unavailable ||
+            (s.SafeMinimumGiB is long minCap && n < minCap))
         {
-            long partEndGiB = s.LastPartitionEndBytes is long end && end > 0 ? 1 + (end - 1) / 1073741824L : 0;
-            return FileCheck.Error(partEndGiB >= minCap
-                ? L10n.Format("Storage_BelowPartitionEnd", partEndGiB)
-                : floor);
+            return FileCheck.Error(L10n.Get("Storage_ShrinkTruncateWarning"));
         }
-        return s.Layout == VmPartitionLayoutMode.Conservative
-            ? new(true, layout + floor + L10n.Format("Storage_ShrinkTargetSuffix", n), InfoBarSeverity.Warning)
-            : FileCheck.Ok();
+        return FileCheck.Ok();
     }
 
     private void AddDeleteRows(DetailDraft d, List<UIElement> rows, string? disabledReason)

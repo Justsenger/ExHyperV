@@ -82,7 +82,7 @@ public sealed partial class VmDashboardView
         {
             string netKey = selectedOverviewKey["net:".Length..];
             var entry = networkEntries.FirstOrDefault(n => string.Equals(n.Key, netKey, StringComparison.OrdinalIgnoreCase));
-            OverviewDetailIcon.Glyph = "\uE774";
+            OverviewDetailIcon.Glyph = "\uE839";
             OverviewDetailTitle.FontSize = 18;
             OverviewDetailTitle.Text = entry?.SwitchDisplay ?? L10n.Get("Overview_Disconnected");
             OverviewDetailSubtitle.Text = "";
@@ -486,15 +486,13 @@ public sealed partial class VmDashboardView
     private ulong? gpuDedicatedUsedBytes;
     private ulong? gpuSharedUsedBytes;
     private ulong? gpuLocalUsedBytes;
-    private ulong? gpuCommittedBytes;
 
     private void ClearGpuMemoryMetrics()
     {
         bool changed = gpuDedicatedUsedBytes.HasValue
             || gpuSharedUsedBytes.HasValue
-            || gpuLocalUsedBytes.HasValue
-            || gpuCommittedBytes.HasValue;
-        gpuDedicatedUsedBytes = gpuSharedUsedBytes = gpuLocalUsedBytes = gpuCommittedBytes = null;
+            || gpuLocalUsedBytes.HasValue;
+        gpuDedicatedUsedBytes = gpuSharedUsedBytes = gpuLocalUsedBytes = null;
         if (changed) RefreshSelectedGpuKvCard();
     }
 
@@ -517,29 +515,23 @@ public sealed partial class VmDashboardView
         string manu = string.IsNullOrWhiteSpace(gpu.Manu) ? "---" : gpu.Manu;
         string vendor = string.IsNullOrWhiteSpace(gpu.Vendor) ? "---" : gpu.Vendor;
         string vram = IsMissingText(gpu.MemoryText) ? "---" : gpu.MemoryText;
-        string drv = IsMissingText(gpu.DriverVersion) ? "---" : gpu.DriverVersion;
         string inst = IsMissingText(gpu.InstanceId) ? "---" : gpu.InstanceId;
-        string FormatGpuMem(ulong? bytes) => bytes.HasValue ? FormatRate(bytes.Value, false) : "---";
+        bool isUma = gpu.MemoryBytes is <= 512UL * 1024 * 1024;
+        ulong? usedBytes = gpuEntries.Count == 1
+            ? (isUma
+                ? (gpuSharedUsedBytes ?? gpuDedicatedUsedBytes ?? gpuLocalUsedBytes)
+                : (gpuDedicatedUsedBytes ?? gpuLocalUsedBytes ?? gpuSharedUsedBytes))
+            : null;
+        string memUsed = usedBytes.HasValue ? FormatRate(usedBytes.Value, false) : "---";
 
         var tiles = new List<KvTileSpec>
         {
             new KvTileSpec(L10n.Get("Overview_GpuChipVendor"), manu, CopyValue: manu != "---" ? manu : null),
             new KvTileSpec(L10n.Get("Overview_GpuBoardVendor"), vendor, CopyValue: vendor != "---" ? vendor : null),
             new KvTileSpec(L10n.Get("Overview_GpuDedicatedVram"), vram, CopyValue: vram != "---" ? vram : null),
-            new KvTileSpec(L10n.Get("Overview_GpuDriverVersion"), drv, CopyValue: drv != "---" ? drv : null)
+            new KvTileSpec(L10n.Get("Overview_GpuMemoryUsed"), memUsed, CopyValue: memUsed != "---" ? memUsed : null),
+            new KvTileSpec(L10n.Get("Overview_GpuDevicePath"), inst, Wide: true, CopyValue: inst != "---" ? inst : null)
         };
-        if (gpuEntries.Count == 1)
-        {
-            string local = FormatGpuMem(gpuLocalUsedBytes);
-            string shared = FormatGpuMem(gpuSharedUsedBytes);
-            string dedUsed = FormatGpuMem(gpuDedicatedUsedBytes);
-            string committed = FormatGpuMem(gpuCommittedBytes);
-            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuLocalMemoryUsed"), local, CopyValue: local != "---" ? local : null));
-            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuSharedMemoryUsed"), shared, CopyValue: shared != "---" ? shared : null));
-            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuDedicatedMemoryUsed"), dedUsed, CopyValue: dedUsed != "---" ? dedUsed : null));
-            tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuCommittedMemory"), committed, CopyValue: committed != "---" ? committed : null));
-        }
-        tiles.Add(new KvTileSpec(L10n.Get("Overview_GpuDevicePath"), inst, Wide: true, CopyValue: inst != "---" ? inst : null));
 
         GpuKvCard.Child = BuildTitleFirstKvGrid(tiles.ToArray());
     }

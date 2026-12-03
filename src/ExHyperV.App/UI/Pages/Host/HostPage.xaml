@@ -24,8 +24,8 @@
 
                     <feedback:FloatingSuccessToast x:Name="OverlaySuccessToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                                                  MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed"/>
-                    <feedback:FloatingNoticeBanner x:Name="HostNoticeBanner" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
-                                                 MaxWidth="780" Margin="20,0,20,16" Visibility="Collapsed"/>
+                    <feedback:FloatingNoticeBanner x:Name="HostNoticeBanner" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                                 MaxWidth="780" Margin="20,0,20,18" Visibility="Collapsed"/>
                 </Grid>
             </Grid>
         </Border>

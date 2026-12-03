@@ -215,11 +215,24 @@ public sealed partial class VmStorageSettingsView
     private Border CapacitySection(string title, string? description, string value, Action<string> change,
         UIElement? footer = null, bool enabled = true, string? disabledReason = null)
     {
-        var box = new TextBox { Text = value, Width = 86, TextAlignment = TextAlignment.Right, IsEnabled = enabled };
+        var box = new TextBox
+        {
+            Text = value,
+            FontSize = 20,
+            Padding = new Thickness(4, 0, 4, 0),
+            MinWidth = 42,
+            MinHeight = 30,
+            TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            IsEnabled = enabled
+        };
+        SettingFieldEditor.MakeBorderlessTransparent(box);
         AutomationProperties.SetName(box, $"{title}（GiB）");
-        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: true)
+        var slider = new SettingsEnergySlider(EnergySliderKind.Custom, compact: false)
         {
             CustomHintFormatter = i => $"{CapacityStops[i]} GiB",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center
         };
         slider.SetRange(0, CapacityStops.Length - 1);
@@ -239,15 +252,16 @@ public sealed partial class VmStorageSettingsView
         label.Opacity = enabled ? 1.0 : 0.45;
         var unit = new TextBlock
         {
-            Text = "GiB", FontSize = 12,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+            Text = "GiB", FontSize = 13,
             VerticalAlignment = VerticalAlignment.Center,
-            Opacity = enabled ? 1.0 : 0.45
+            Opacity = enabled ? 0.72 : 0.36
         };
-        var head = Split(label, Actions(6, box, unit));
-        var stack = new StackPanel { Spacing = 8, Children = { head, slider } };
+        var valueStack = Actions(4, box, unit);
+        valueStack.Opacity = enabled ? 1.0 : 0.45;
+        var head = Split(label, valueStack);
+        var stack = new StackPanel { Spacing = 12, Children = { head, slider } };
         if (footer != null) stack.Children.Add(footer);
-        return CardRow(stack);
+        return CardRow(stack, padding: new Thickness(17, 17, 17, 17));
     }
 
     private sealed record FileCheck(bool Valid, string Message, InfoBarSeverity Severity)

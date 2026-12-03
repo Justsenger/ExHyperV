@@ -67,7 +67,7 @@
     <value>复制全文</value>
   </data>
   <data name="Dialog_ErrorDetailsTitle" xml:space="preserve">
-    <value>详细错误信息</value>
+    <value>详细信息</value>
   </data>
   <data name="Common_ListSeparator" xml:space="preserve">
     <value>、</value>
@@ -933,17 +933,8 @@
   <data name="Overview_GpuDedicatedVram" xml:space="preserve">
     <value>专用显存</value>
   </data>
-  <data name="Overview_GpuLocalMemoryUsed" xml:space="preserve">
-    <value>本地显存占用</value>
-  </data>
-  <data name="Overview_GpuSharedMemoryUsed" xml:space="preserve">
-    <value>共享显存占用</value>
-  </data>
-  <data name="Overview_GpuDedicatedMemoryUsed" xml:space="preserve">
-    <value>专用显存占用</value>
-  </data>
-  <data name="Overview_GpuCommittedMemory" xml:space="preserve">
-    <value>总提交显存</value>
+  <data name="Overview_GpuMemoryUsed" xml:space="preserve">
+    <value>显存占用</value>
   </data>
   <data name="Overview_GpuDriverVersion" xml:space="preserve">
     <value>驱动版本</value>
@@ -2327,7 +2318,7 @@
     <value>原生 PCIe 设备直通 (DDA) 需要 Windows Server。宿主已配置切换为 {0}，重启后生效。</value>
   </data>
   <data name="Host_Set_Sub_Scheduler" xml:space="preserve">
-    <value>CPU 调度</value>
+    <value>处理器调度</value>
   </data>
   <data name="Host_Set_Sub_Power" xml:space="preserve">
     <value>电源方案</value>
@@ -2438,7 +2429,7 @@
     <value>正在读取电源计划设置...</value>
   </data>
   <data name="Host_Set_PathVm_Title" xml:space="preserve">
-    <value>虚拟机配置默认位置</value>
+    <value>虚拟机默认位置</value>
   </data>
   <data name="Host_Set_PathVm_Desc" xml:space="preserve">
     <value>新建虚拟机配置文件 (.vmcx) 的默认存放目录。</value>
@@ -3218,9 +3209,6 @@
   <data name="Gpu_RefreshAssignmentsFailed" xml:space="preserve">
     <value>分配清单刷新失败：{0}</value>
   </data>
-  <data name="Gpu_EffectiveAfterRestart" xml:space="preserve">
-    <value>虚拟机重启后生效。</value>
-  </data>
   <data name="Gpu_AssignmentRemoved" xml:space="preserve">
     <value>已移除显卡：{0}</value>
   </data>
@@ -3288,7 +3276,7 @@
     <value>部署包校验通过（{0}，{1}，含 {2} 个内核模块）</value>
   </data>
   <data name="Gpu_LinuxGuestRunHint" xml:space="preserve">
-    <value>在虚拟机中运行来完成驱动安装</value>
+    <value>启动虚拟机后，在终端运行以下命令完成驱动安装</value>
   </data>
   <data name="Gpu_CopyCommand" xml:space="preserve">
     <value>复制命令</value>
@@ -3498,7 +3486,7 @@
     <value>展开网卡详情</value>
   </data>
   <data name="Net_Querying" xml:space="preserve">
-    <value>正在查询…</value>
+    <value>——</value>
   </data>
   <data name="Common_NotRetrieved" xml:space="preserve">
     <value>未获取</value>
@@ -4013,7 +4001,13 @@
     <value>控制器插槽</value>
   </data>
   <data name="Storage_AutoSlotSummary" xml:space="preserve">
-    <value>自动分配：{0} 控制器 {1}（位置 {2}）</value>
+    <value>将挂载到 {0} 控制器 {1}（位置 {2}）</value>
+  </data>
+  <data name="Storage_DiskOnline" xml:space="preserve">
+    <value>联机</value>
+  </data>
+  <data name="Storage_DiskOffline" xml:space="preserve">
+    <value>脱机</value>
   </data>
   <data name="Storage_ManualSlotHelp" xml:space="preserve">
     <value>手动选择控制器、编号和位置</value>
@@ -4208,7 +4202,10 @@
     <value>未检测到已分配的分区。</value>
   </data>
   <data name="Storage_CorruptPartitionTable" xml:space="preserve">
-    <value>分区表损坏，已禁止收缩。</value>
+    <value>无法验证分区表完整性，已禁止收缩。</value>
+  </data>
+  <data name="Storage_ShrinkTruncateWarning" xml:space="preserve">
+    <value>收缩到此容量之下，会导致文件系统被截断。</value>
   </data>
   <data name="Storage_MinimumCapacity" xml:space="preserve">
     <value>安全下限为 {0} GiB。</value>
@@ -4486,7 +4483,7 @@
   <data name="Console_SwitchingBasic" xml:space="preserve"><value>正在切换到基本会话...</value></data>
   <data name="Dash_Power_RestartEscalated" xml:space="preserve"><value>来宾未响应优雅重启，已自动执行硬重启</value></data>
   <data name="Dash_Power_StopFallbackTitle" xml:space="preserve"><value>无法正常关闭 {0}</value></data>
-  <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;是否改为强制关闭？强制断电可能会丢失来宾系统中未保存的数据。</value></data>
+  <data name="Dash_Power_StopFallbackBody" xml:space="preserve"><value>{0}&#x0A;&#x0A;是否强制关闭？这等于断电，虚拟机内未保存的数据将会丢失。</value></data>
   <data name="Host_Set_Power_SecondsUnit" xml:space="preserve"><value>秒</value></data>
   <data name="Host_Tab_Overview" xml:space="preserve"><value>总览</value></data>
   <data name="Host_Overview_Sub_Storage" xml:space="preserve"><value>存储</value></data>
@@ -4595,7 +4592,7 @@
   <data name="Extension_Incompatible" xml:space="preserve"><value>不兼容</value></data>
   <data name="Extension_Ready" xml:space="preserve"><value>就绪</value></data>
   <data name="Extension_Unknown" xml:space="preserve"><value>未知（{0}）</value></data>
-  <data name="Settings_ShowExtensionEntries" xml:space="preserve"><value>显示扩展功能入口</value></data>
+  <data name="Settings_ShowExtensionEntries" xml:space="preserve"><value>显示功能</value></data>
   <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>在控制台与设置等界面中显示极致会话等扩展功能入口，关闭后将隐藏对应入口，可随时再次开启</value></data>
   <data name="Console_ViewOnly" xml:space="preserve"><value>仅观看</value></data>
   <data name="Console_DisplayMode" xml:space="preserve"><value>{0} × {1} / {2:0.##} Hz</value></data>
@@ -4756,6 +4753,11 @@
   <data name="Wizard_Media" xml:space="preserve"><value>准备安装媒介</value></data>
   <data name="Wizard_Config" xml:space="preserve"><value>配置虚拟机</value></data>
   <data name="Wizard_Install" xml:space="preserve"><value>安装系统</value></data>
+  <data name="Wizard_LivePreview" xml:space="preserve"><value>实时画面</value></data>
+  <data name="Wizard_SimpleIcon" xml:space="preserve"><value>简约图标</value></data>
+  <data name="Wizard_OpenFullConsole" xml:space="preserve"><value>打开完整控制台</value></data>
+  <data name="Wizard_ShowLivePreviewTip" xml:space="preserve"><value>展开实时画面</value></data>
+  <data name="Wizard_ShowSimpleIconTip" xml:space="preserve"><value>切换为简约图标</value></data>
   <data name="Wizard_PickMedia" xml:space="preserve"><value>点击选择或将安装媒介拖到这里</value></data>
   <data name="Wizard_MediaTypes" xml:space="preserve"><value>支持 .iso、.vhd、.vhdx</value></data>
   <data name="Wizard_InvalidMedia" xml:space="preserve"><value>请选择单个 .iso、.vhd 或 .vhdx 文件。</value></data>
@@ -4807,7 +4809,6 @@
   <data name="Wizard_Start" xml:space="preserve"><value>开始安装</value></data>
   <data name="Wizard_InstallFailed" xml:space="preserve"><value>自动安装启动失败</value></data>
   <data name="Wizard_InstallStopped" xml:space="preserve"><value>自动安装未完成</value></data>
-  <data name="Wizard_InstallErrorHint" xml:space="preserve"><value>请根据上方原因排查，点击完成后可在虚拟机列表中自行处理</value></data>
   <data name="Wizard_InstallBackHint" xml:space="preserve"><value>请根据上方原因返回修改设置后重试</value></data>
   <data name="Wizard_PowerOnFailed" xml:space="preserve"><value>启动虚拟机失败</value></data>
   <data name="Wizard_PowerOnFailedHint" xml:space="preserve"><value>请根据上方原因调整主机可用内存或虚拟机设置后重试</value></data>
@@ -4847,7 +4848,7 @@
   <data name="VmList_DeleteFailed" xml:space="preserve"><value>删除虚拟机失败。</value></data>
   <data name="VmList_EmptyHint" xml:space="preserve"><value>看起来还没有虚拟机，在左上角点击 + 添加吧！</value></data>
   <data name="VmList_DefaultGroup" xml:space="preserve"><value>新建分组 {0}</value></data>
-  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机「{0}」</value></data>
+  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机「{0}」？</value></data>
   <data name="Wizard_Skipped" xml:space="preserve"><value>已跳过</value></data>
   <data name="Wizard_AutoLogonShell" xml:space="preserve"><value>首次自动登录</value></data>
   <data name="Wizard_AutoLogonShellInfo" xml:space="preserve"><value>首次配置完成后自动登录 Server Core 并进入命令行会话。</value></data>
@@ -4963,4 +4964,36 @@
   <data name="Extreme_UsbReasonServiceDenied" xml:space="preserve"><value>USB 服务拒绝访问</value></data>
   <data name="Extreme_UsbReasonSystemDisk" xml:space="preserve"><value>宿主系统盘</value></data>
   <data name="Extreme_UsbReasonRunningVmDisk" xml:space="preserve"><value>运行中的虚拟机正在使用此盘</value></data>
+  <data name="Host_Set_Sub_General" xml:space="preserve"><value>常规</value></data>
+  <data name="Host_Set_Sub_Advanced" xml:space="preserve"><value>高级</value></data>
+  <data name="Host_Net_CreateSwitch" xml:space="preserve"><value>新建交换机</value></data>
+  <data name="Host_Net_SwitchName" xml:space="preserve"><value>名称</value></data>
+  <data name="Host_Net_SwitchNamePlaceholder" xml:space="preserve"><value>例如：Lab Bridge</value></data>
+  <data name="Host_Net_UpstreamNic" xml:space="preserve"><value>上游物理网卡</value></data>
+  <data name="Host_Net_NoAvailNic" xml:space="preserve"><value>暂无空闲可用网卡</value></data>
+  <data name="Host_Net_AllowHostShare" xml:space="preserve"><value>允许宿主共享网卡</value></data>
+  <data name="Host_Net_AllowHostAttach" xml:space="preserve"><value>允许宿主机接入</value></data>
+  <data name="Host_Net_DeleteWarn" xml:space="preserve"><value>删除后已接入的虚拟机网卡将变为未连接状态，且无法撤销。</value></data>
+  <data name="Host_Net_CutLines" xml:space="preserve"><value>已剪断 {0} 条连线</value></data>
+  <data name="Host_Net_WireConnected" xml:space="preserve"><value>已将「{0} / {1}」接入「{2}」</value></data>
+  <data name="Host_Net_WireDisconnected" xml:space="preserve"><value>已断开「{0} / {1}」的连线</value></data>
+  <data name="Host_Net_SwitchBridged" xml:space="preserve"><value>已将「{0}」桥接到物理网卡「{1}」</value></data>
+  <data name="Host_Net_SwitchCreated" xml:space="preserve"><value>已创建虚拟交换机「{0}」</value></data>
+  <data name="Host_Net_SwitchSaved" xml:space="preserve"><value>已保存「{0}」的连接配置</value></data>
+  <data name="Host_Net_SwitchDeleted" xml:space="preserve"><value>已删除虚拟交换机「{0}」</value></data>
+  <data name="Host_Net_ConfirmDelete" xml:space="preserve"><value>确认删除</value></data>
+  <data name="Host_Net_Create" xml:space="preserve"><value>创建</value></data>
+  <data name="Host_Net_Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="Host_Net_Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Host_Net_Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="Host_Net_ModeIsolatedShort" xml:space="preserve"><value>仅内网</value></data>
+  <data name="Host_Net_NicOccupied" xml:space="preserve"><value>物理网卡「{0}」已被「{1}」占用</value></data>
+  <data name="Host_Net_NicNoBridge" xml:space="preserve"><value>该网卡不支持桥接</value></data>
+  <data name="Host_Net_SocketVmTip" xml:space="preserve"><value>拖拽端点接入或更换交换机，拉空拆线</value></data>
+  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>拖拽端点连接到虚拟机网卡</value></data>
+  <data name="Host_Net_SocketSwInTip" xml:space="preserve"><value>拖拽端点更换桥接物理网卡</value></data>
+  <data name="Host_Net_SocketNicTip" xml:space="preserve"><value>拖拽端点桥接到 WMI 交换机</value></data>
+  <data name="VmList_NoMatchingVm" xml:space="preserve"><value>未找到匹配的虚拟机</value></data>
+  <data name="Console_DropEnhancedOnly" xml:space="preserve"><value>仅增强会话支持拖放文件</value></data>
+  <data name="Console_DropPasteSent" xml:space="preserve"><value>已请求粘贴文件</value></data>
 </root>

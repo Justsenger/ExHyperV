@@ -39,18 +39,15 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         };
     }
 
-    protected override async Task LoadAsync()
+    protected override bool CanRevalidate => editing == null;
+
+    protected override Task LoadAsync() => PresentSettingsAsync(VmSettingsCache.SerialPorts, ApplySnapshot);
+
+    private void ApplySnapshot(SerialSettings snapshot)
     {
-        var devices = VmSerialPortService.GetSerialPortsAsync(VmId);
-        var state = ReadContextAsync();
-        var identity = QueryAsync(VmIdentityFields.Name);
-        await Task.WhenAll(devices, state, identity).WaitAsync(CancellationToken);
-        var result = await devices;
-        if (!result.HasData) throw new InvalidOperationException(result.Error);
-        if (IsStopped) return;
-        ports = result.Data;
-        vmName = (await identity).Get(VmIdentityFields.Name).Value;
-        powerState = (await state).State;
+        ports = snapshot.Ports;
+        vmName = snapshot.Name;
+        powerState = snapshot.Context.State;
         var condition = VmSerialPortService.GetModificationCondition(powerState);
         lockReason = condition.CanModify ? null : condition.Reason;
         hasLoadedData = true;
@@ -76,14 +73,6 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
                 Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush")
             });
         panel.Children.Add(cards);
-        AddLockNotice();
-    }
-
-    private void AddLockNotice()
-    {
-        if (lockReason == null) return;
-        string message = powerState == VmState.Running ? L10n.Get("Serial_OfflineHelp") : lockReason;
-        panel.Children.Add(InlineBanner(this, message, InfoBarSeverity.Warning));
     }
 
     private void OpenEditor(VmSerialPort port)
@@ -187,7 +176,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             L10n.Get("Serial_PipeHelp"),
             input,
             enabled: canModify,
-            disabledTooltip: L10n.Get("Common_ModifyWhenOff")));
+            disabledTooltip: L10n.Get("Cond_PoweredOff")));
 
         panel.Children.Add(SettingCard(
             this,
@@ -197,9 +186,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
                 : L10n.Get("Serial_DebuggerUnavailable"),
             debug,
             enabled: canModify,
-            disabledTooltip: L10n.Get("Common_ModifyWhenOff")));
-
-        AddLockNotice();
+            disabledTooltip: L10n.Get("Cond_PoweredOff")));
 
         var back = new Button { Content = L10n.Get("Pcie_Back") };
         back.Click += (_, _) => { editing = null; Render(); };
@@ -238,6 +225,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
     private Task ApplyAsync(Func<Task<ApiResponse>> write, bool closeEditor = false) => RunAsync(async () =>
     {
         var result = await write();
+        SettingsCache.Invalidate(VmId, VmSettingsCache.SerialPorts);
         if (result.Success)
         {
             if (closeEditor) editing = null;

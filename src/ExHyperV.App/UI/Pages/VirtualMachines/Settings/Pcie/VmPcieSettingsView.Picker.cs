@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
@@ -20,44 +19,28 @@ public sealed partial class VmPcieSettingsView
     private readonly HashSet<string> poolExpanded = new(StringComparer.OrdinalIgnoreCase);
     private string targetName = "";
 
-    private async Task OpenPickerAsync()
+    private Task OpenPickerAsync()
     {
-        var inventory = Data(await HostPcieService.GetPCIeInfoAsync());
-        targetName = inventory.VirtualMachines.FirstOrDefault(vm => vm.VirtualMachineId == VmId)?.VirtualMachineName ?? VmId.ToString("D");
-        var owners = new Dictionary<Guid, VmState>();
-        foreach (var id in inventory.Devices.Select(d => d.Assignment.VirtualMachineId).OfType<Guid>().Distinct())
-        {
-            if (id == VmId) continue;
-            CancellationToken.ThrowIfCancellationRequested();
-            var state = await VmConfigurationState.ReadAsync(id);
-            owners[id] = state.HasData ? state.Data.State : VmState.Unknown;
-        }
+        selected.Clear();
+        poolExpanded.Clear();
+        return PresentAsync(HostInventory.TryGetPcie, () => HostInventory.GetPcieAsync(false, CancellationToken),
+            ApplyInventory, () => page == Page.Picker);
+    }
 
-        // Some multifunction controllers use a vendor or System class. Check the actual disks,
-        // including for those devices, before making any host-owned function selectable.
-        var reasons = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        await Parallel.ForEachAsync(inventory.Devices.Where(d => d.Assignment.Kind == PcieAssignmentKind.Host),
-            new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = CancellationToken }, async (d, _) =>
-            {
-                try
-                {
-                    var disks = await HostPcieService.GetControllerDisksAsync(d.InstanceId);
-                    if (!disks.HasData) reasons[d.InstanceId] = F("DiskQueryFailed", CoreMessageResolver.ResolveError(disks));
-                    else if (disks.Data.Any(disk => disk.IsBoot || disk.IsSystem)) reasons[d.InstanceId] = T("SystemDisk");
-                }
-                catch (Exception ex) { reasons[d.InstanceId] = F("DiskQueryFailed", CoreMessageResolver.ResolveException(ex)); }
-            });
-        if (IsStopped) return;
+    private void ApplyInventory(PcieInventory snapshot)
+    {
+        var inventory = snapshot.Host;
+        targetName = inventory.VirtualMachines.FirstOrDefault(vm => vm.VirtualMachineId == VmId)?.VirtualMachineName ?? VmId.ToString("D");
         Candidate Describe(PcieDeviceInfo device)
         {
             var owner = device.Assignment;
             if (owner.VirtualMachineId == VmId || settings!.Devices.Any(d => d.Path.Length > 0 && SameId(d.Path, device.Path)))
                 return new(device, T("InUse"), false);
-            if (reasons.TryGetValue(device.InstanceId, out var reason))
-                return new(device, T("Unavailable"), false, reason);
+            if (snapshot.BlockedControllers.TryGetValue(device.InstanceId, out var error))
+                return new(device, T("Unavailable"), false, error == null ? T("SystemDisk") : F("DiskQueryFailed", error));
             if (owner.VirtualMachineId is Guid id)
             {
-                var state = owners.GetValueOrDefault(id, VmState.Unknown);
+                var state = snapshot.Owners.GetValueOrDefault(id, VmState.Unknown);
                 if (state == VmState.Unknown) return new(device, T("Unavailable"), false, T("OwnerUnknown"));
                 bool off = state == VmState.PoweredOff;
                 string name = owner.VirtualMachineName ?? id.ToString("D");
@@ -70,17 +53,29 @@ public sealed partial class VmPcieSettingsView
         var sort = StringComparer.Create(CultureInfo.GetCultureInfo("en-US"), CompareOptions.IgnoreCase | CompareOptions.NumericOrdering);
         pool = inventory.Devices.Select(Describe).OrderByDescending(c => c.Selectable)
             .ThenBy(c => c.Device.FriendlyName, sort).ThenBy(c => c.Device.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+        var previous = selected.Select(d => (d.InstanceId, d.Path, d.Assignment)).ToHashSet();
         selected.Clear();
-        poolExpanded.Clear();
+        foreach (var item in pool.Where(c => c.Selectable && previous.Contains((c.Device.InstanceId, c.Device.Path, c.Device.Assignment))))
+            selected.Add(item.Device);
         RenderPicker();
     }
 
+    private Button? pickerAddButton;
+    private StackPanel? pickerHeaderActions;
+
     private void RenderPicker()
     {
+        bool enteringPicker = page != Page.Picker;
         BeginPage(Page.Picker);
-        var add = Command(T("Add"), () => _ = RunFlowSegmentAsync(StartFlowAsync), accent: true);
-        add.IsEnabled = selected.Count != 0;
-        SetHeaderTrailingAction(Actions(Command(T("Back"), () => _ = RunAsync(LoadAsync)), add));
+        if (pickerAddButton == null || pickerHeaderActions == null)
+        {
+            pickerAddButton = Command(T("Add"), () => _ = RunFlowSegmentAsync(StartFlowAsync), accent: true);
+            pickerHeaderActions = Actions(Command(T("Back"), RenderList), pickerAddButton);
+        }
+        pickerAddButton.IsEnabled = selected.Count != 0;
+        if (enteringPicker)
+            SetHeaderTrailingAction(pickerHeaderActions);
+        var add = pickerAddButton;
         if (pool.Count == 0) body.Children.Add(new TextBlock { Text = T("EmptyPool") });
         foreach (var item in pool)
         {

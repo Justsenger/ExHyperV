@@ -92,7 +92,7 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
     public HostCpuThreadMatrixView()
     {
         stageScroll.Content = stageStack;
-        stageScroll.AttachScrollbarClearance(stageStack, bottomSpacing: 0);
+        stageScroll.AttachScrollbarClearance(stageStack, bottomSpacing: 12);
         stageStack.PointerPressed += (_, e) =>
         {
             if (selectedConsumerKey == null && selectedLp == null) return;
@@ -527,7 +527,8 @@ internal sealed partial class HostCpuThreadMatrixView : UserControl
         leftWrap.Children.Add(new TextBlock
         {
             Text = L10n.Format("Host_Cpu_Thread", lp.Lp),
-            FontSize = dense ? 11.5 : 12,
+            FontSize = dense ? 11.5 : 12.5,
+            FontWeight = FontWeights.SemiBold,
             Foreground = primary,
             VerticalAlignment = VerticalAlignment.Center
         });

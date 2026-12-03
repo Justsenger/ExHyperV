@@ -60,7 +60,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
         actions.Children.Add(revert);
         actions.Children.Add(save);
 
-        var content = new Grid { Margin = new Thickness(17), RowSpacing = 14 };
+        var content = new Grid { RowSpacing = 14 };
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -70,7 +70,10 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var statusGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        statusText.Foreground = Brush("TextFillColorSecondaryBrush");
+        void ApplyStatusTheme() => statusText.Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
+        ApplyStatusTheme();
+        Loaded += (_, _) => ApplyStatusTheme();
+        ActualThemeChanged += (_, _) => ApplyStatusTheme();
         statusGroup.Children.Add(statusText);
         statusGroup.Children.Add(source);
 

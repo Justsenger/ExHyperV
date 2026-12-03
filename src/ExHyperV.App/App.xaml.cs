@@ -5,6 +5,7 @@ using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Shell;
+using ExHyperV.App.UI.Pages.VirtualMachines;
 using ExHyperV.Services;
 using Microsoft.UI.Xaml;
 
@@ -28,6 +29,7 @@ public partial class App : Microsoft.UI.Xaml.Application
     internal Microsoft.UI.WindowId MainWindowId => window?.AppWindow.Id
         ?? throw new InvalidOperationException(L10n.Get("Main_WindowNotCreated"));
 
+    internal HostInventoryCache HostInventory { get; } = new();
     internal AppAppearance Appearance { get; private set; } = null!;
 
     public App()

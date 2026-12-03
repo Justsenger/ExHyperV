@@ -15,7 +15,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private readonly HostTelemetrySampler sampler = new();
     private readonly HostOverviewView overviewView = new();
     private HostSettingsView? settingsView;
-    private HostSwitchesView? switchesView;
 
     private readonly DispatcherTimer networkInventoryTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer successToastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
@@ -63,9 +62,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
         PageTabs.SetItems(
             L10n.Get("Host_Tab_Overview"),
-            L10n.Get("Host_Tab_Settings"),
-            L10n.Get("Host_Tab_Switches"));
-        PageTabs.SetGlyphs("\uE80F", "\uE713", "\uE774");
+            L10n.Get("Host_Tab_Settings"));
+        PageTabs.SetGlyphs("\uE80F", "\uE713");
         PageTabs.Select(0);
         PageTabs.SelectionRequested += OnTabSelectionRequested;
 
@@ -143,7 +141,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private async void OnTabSelectionRequested(int index) => await UiEvent.RunAsync(async () =>
     {
-        if (index < 0 || index > 2 || activeTabIndex == index) return;
+        if (index < 0 || index > 1 || activeTabIndex == index) return;
         if (activeTabIndex == 0 && index != 0)
             overviewView.ExitFullscreen();
         activeTabIndex = index;
@@ -182,7 +180,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         0 => overviewView.RequiredSlices,
         1 => HostInventorySlices.Environment | HostInventorySlices.Settings,
-        2 => HostInventorySlices.Network,
         _ => HostInventorySlices.None
     };
 
@@ -204,22 +201,10 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         }
         if (settingsView != null) settingsView.Visibility = activeTabIndex == 1 && hasSettings ? Visibility.Visible : Visibility.Collapsed;
 
-        bool hasNetwork = inventory.Network != null;
-        if (activeTabIndex == 2 && hasNetwork && switchesView == null)
-        {
-            switchesView = new HostSwitchesView();
-            switchesView.BindFeedbackHost(this);
-            switchesView.InventoryRefreshRequested += RefreshActiveSlicesAsync;
-            switchesView.ApplyInventory(inventory);
-            TabBodyHost.Children.Add(switchesView);
-        }
-        if (switchesView != null) switchesView.Visibility = activeTabIndex == 2 && hasNetwork ? Visibility.Visible : Visibility.Collapsed;
-
         bool bodyReady = activeTabIndex switch
         {
             0 => true,
             1 => hasSettings,
-            2 => hasNetwork,
             _ => false
         };
         TabBodyHost.Visibility = bodyReady ? Visibility.Visible : Visibility.Collapsed;
@@ -306,7 +291,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 if (changed)
                 {
                     if (!onlyNetwork && updated.HasSlices(HostInventorySlices.Settings)) settingsView?.ApplyInventory(updated);
-                    if (updated.Network != null) switchesView?.ApplyInventory(updated);
                 }
                 if (activeTabIndex == 0 && (remaining & (HostInventorySlices.Gpu | HostInventorySlices.Storage | HostInventorySlices.Network)) != 0)
                     Interlocked.Exchange(ref forceNextVmRefresh, 1);
@@ -326,7 +310,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                     inventory = inventory with { LoadedSlices = inventory.LoadedSlices & ~HostInventorySlices.Network,
                         Network = new([], [], new Dictionary<Guid, VmNetworkUsageEntry>(), message, message) };
                     overviewView.ApplyNetworkInventory(inventory);
-                    switchesView?.ApplyInventory(inventory);
                 }
                 LoadingBar.Visibility = Visibility.Collapsed;
                 UpdateVisibleTab();

@@ -43,7 +43,8 @@ public sealed partial class VmPcieSettingsView
         if (IsStopped) return;
         if (power != VmState.PoweredOff)
         {
-            RenderSteps(right: Actions(Command(T("Back"), RenderPicker),
+            RenderSteps(hasHeaderAction: true);
+            SetHeaderTrailingAction(Actions(Command(T("Back"), RenderPicker),
                 Command(T("PowerContinue"), () => _ = RunFlowSegmentAsync(PowerOffAndPrepareAsync), true)));
             return;
         }
@@ -81,7 +82,9 @@ public sealed partial class VmPcieSettingsView
         var related = FindRelated();
         if (related.Count > 0)
         {
-            RenderSteps(below: RelatedDecision(related));
+            var (decisionCard, decisionActions) = RelatedDecision(related);
+            RenderSteps(below: decisionCard, hasHeaderAction: true);
+            SetHeaderTrailingAction(decisionActions);
             return;
         }
         await DrainQueueAsync();
@@ -110,7 +113,7 @@ public sealed partial class VmPcieSettingsView
         return result;
     }
 
-    private Border RelatedDecision(IReadOnlyList<(PcieDeviceInfo Device, PcieDeviceInfo Source)> related)
+    private (Border Body, FrameworkElement HeaderActions) RelatedDecision(IReadOnlyList<(PcieDeviceInfo Device, PcieDeviceInfo Source)> related)
     {
         var panel = new StackPanel { Spacing = 8, Padding = new(16, 12, 16, 12) };
         panel.Children.Add(new TextBlock { Text = F("RelatedPrompt", targetName), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
@@ -130,9 +133,7 @@ public sealed partial class VmPcieSettingsView
                 confirmedRelated = related.ToLookup(item => item.Source, item => item.Device);
                 await DrainQueueAsync();
             }), true));
-        actions.HorizontalAlignment = HorizontalAlignment.Right;
-        panel.Children.Add(actions);
-        return CardShell(this, panel);
+        return (CardShell(this, panel), actions);
     }
 
     private async Task EnsureOffAsync(Guid id)
@@ -153,7 +154,7 @@ public sealed partial class VmPcieSettingsView
                 var session = resumed;
                 if (session == null)
                 {
-                    var inventory = Data(await HostPcieService.GetPCIeInfoAsync());
+                    var inventory = Data(await HostPcieService.GetPCIeInfoAsync().WaitAsync(CancellationToken));
                     var current = inventory.Devices.SingleOrDefault(c => SameId(c.InstanceId, d.InstanceId)
                         && SameId(c.Path, d.Path) && c.Assignment == d.Assignment);
                     if (current == null) throw new InvalidOperationException(T("IdentityChanged"));
@@ -167,7 +168,11 @@ public sealed partial class VmPcieSettingsView
                     CancellationToken.ThrowIfCancellationRequested();
                     var state = await Task.Run(() => session.AdvanceAsync(answer));
                     answer = null;
-                    if (state.RefreshRequired) NotifyChanged();
+                    if (state.RefreshRequired || state.Step == PcieAssignmentStep.Completed)
+                    {
+                        InvalidateAssignment(d.Assignment.VirtualMachineId);
+                        NotifyChanged();
+                    }
                     if (!state.RequiresDecision) continue;
                     Guid request = state.RequestId!.Value;
                     switch (state.Step)
@@ -241,9 +246,10 @@ public sealed partial class VmPcieSettingsView
         if (failed) ShowError(string.Join(Environment.NewLine, failures));
     }
 
-    private void RenderSteps(bool finished = false, bool failed = false, FrameworkElement? right = null, UIElement? below = null)
+    private void RenderSteps(bool finished = false, bool failed = false, FrameworkElement? right = null, UIElement? below = null, bool hasHeaderAction = false)
     {
         BeginPage(Page.Workflow);
+        SetHeaderTrailingAction(null);
         var defaultBg = ExHyperV.App.UI.Shared.Appearance.ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush");
         var activeBg = ExHyperV.App.UI.Shared.Appearance.ThemeHelper.SubtleHighlightBrush(ActualTheme, 12, 10);
         var defaultStroke = ExHyperV.App.UI.Shared.Appearance.ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush");
@@ -282,11 +288,11 @@ public sealed partial class VmPcieSettingsView
             body.Children.Add(card);
             if (current && below != null) body.Children.Add(below);
         }
-        if (finished || below == null)
+        if (!hasHeaderAction && (finished || below == null))
         {
-            var back = Command(T("BackList"), () => _ = RunAsync(LoadAsync), finished);
-            back.HorizontalAlignment = HorizontalAlignment.Right;
-            body.Children.Add(back);
+            var back = Command(T("BackList"), () => _ = RunAsync(LoadAsync));
+            back.IsEnabled = finished;
+            SetHeaderTrailingAction(back);
         }
     }
 }

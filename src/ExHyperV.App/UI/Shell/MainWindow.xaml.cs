@@ -555,17 +555,44 @@ public sealed partial class MainWindow : Window
             : Windows.UI.Color.FromArgb(255, 32, 32, 32));
     }
 
+    internal void ResetDebugShellChromeForSnapshot()
+    {
+        SetImmersiveMode(false);
+        Navigation.IsPaneOpen = false;
+        ShellNotice.Hide();
+    }
+
     internal async Task<string?> NavigateDebugSnapshotPageAsync(string target)
     {
-        debugNetworkRoute = Diagnostics.DebugUiSnapshot.IsNetworkTarget(target);
+        if (target.StartsWith("shell-", StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.SelectedItem = NavVirtualMachines;
+            ShowPage("virtual-machines");
+            if (PageContent.Content is VirtualMachinesPage shellVms)
+                await shellVms.ApplyDebugTopologyTargetAsync("virtual-machines");
+
+            if (string.Equals(target, "shell-nav-expanded", StringComparison.OrdinalIgnoreCase))
+                Navigation.IsPaneOpen = true;
+            else if (string.Equals(target, "shell-notice-error", StringComparison.OrdinalIgnoreCase))
+                ShellNotice.Show(L10n.Get("Err_GenericDefault"), InfoBarSeverity.Error);
+
+            await Task.Delay(160);
+            return "sample";
+        }
+
+        debugNetworkRoute = Diagnostics.DebugUiSnapshot.IsNetworkTarget(target) || string.Equals(target, "host", StringComparison.OrdinalIgnoreCase);
+        bool isSettingsSub = string.Equals(target, "settings", StringComparison.OrdinalIgnoreCase) ||
+                             target.StartsWith("settings-", StringComparison.OrdinalIgnoreCase);
+        bool isVmSub = string.Equals(target, "virtual-machines", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(target, "dashboard-preview", StringComparison.OrdinalIgnoreCase) ||
+                       target.StartsWith("vm-", StringComparison.OrdinalIgnoreCase);
         string route = debugNetworkRoute
             ? "host"
-            : string.Equals(target, "dashboard-preview", StringComparison.OrdinalIgnoreCase) ||
-              string.Equals(target, "vm-standby", StringComparison.OrdinalIgnoreCase) ||
-              string.Equals(target, "vm-memory", StringComparison.OrdinalIgnoreCase) ||
-              target.StartsWith("vm-gpu-", StringComparison.OrdinalIgnoreCase)
-                ? "virtual-machines"
-                : target;
+            : isSettingsSub
+                ? "settings"
+                : isVmSub
+                    ? "virtual-machines"
+                    : target;
         Navigation.SelectedItem = route switch
         {
             "host" => NavHost,
@@ -574,26 +601,22 @@ public sealed partial class MainWindow : Window
         };
         ShowPage(route);
         if (debugNetworkRoute && PageContent.Content is HostPage host)
-            return await host.ShowNetworkSnapshotAsync(target);
+        {
+            string hostTarget = string.Equals(target, "host", StringComparison.OrdinalIgnoreCase) ? "host-env" : target;
+            return await host.ShowNetworkSnapshotAsync(hostTarget);
+        }
+        if (PageContent.Content is SettingsPage settingsPage)
+        {
+            await settingsPage.ApplyDebugSnapshotTargetAsync(target);
+            return "sample";
+        }
         if (PageContent.Content is VirtualMachinesPage vms)
         {
-            if (string.Equals(target, "dashboard-preview", StringComparison.OrdinalIgnoreCase))
-                await vms.ShowDashboardPreviewSnapshotAsync();
-            else if (string.Equals(target, "vm-standby", StringComparison.OrdinalIgnoreCase))
-                await vms.ShowPreviewStandbySnapshotAsync();
-            else if (string.Equals(target, "vm-memory", StringComparison.OrdinalIgnoreCase))
-                await vms.ShowMemorySnapshotAsync();
-            else if (string.Equals(target, "vm-gpu-select", StringComparison.OrdinalIgnoreCase))
-                await vms.ShowGpuSelectSnapshotAsync();
-            else if (target.StartsWith("vm-gpu-", StringComparison.OrdinalIgnoreCase))
-                await vms.ShowGpuDeploymentSnapshotAsync(target);
-            else
-                await vms.ShowOverviewForSnapshotAsync();
+            await vms.ApplyDebugTopologyTargetAsync(target);
+            return "sample";
         }
-        else
-        {
-            await Task.Delay(350);
-        }
+
+        await Task.Delay(350);
         return null;
     }
 

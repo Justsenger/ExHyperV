@@ -1,5 +1,7 @@
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
+using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
+using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Services;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -55,7 +57,7 @@ public sealed partial class VmAddView
                 break;
             case StepState.Done:
                 badge.Background = transparent;
-                badge.Child = new FontIcon { Glyph = "\uEC61", FontSize = 16, Foreground = Rgb(0x3C, 0xCB, 0x5F) };
+                badge.Child = FloatingNoticeBanner.CreateNoticeBadge(ActualTheme, InfoBarSeverity.Success, size: 16);
                 label.FontWeight = FontWeights.SemiBold;
                 label.Foreground = BrushFor("TextFillColorSecondaryBrush");
                 label.Opacity = 1;
@@ -69,9 +71,9 @@ public sealed partial class VmAddView
                 break;
             case StepState.Error:
                 badge.Background = transparent;
-                badge.Child = new FontIcon { Glyph = "\uEA39", FontSize = 16, Foreground = ErrorBrush() };
+                badge.Child = FloatingNoticeBanner.CreateNoticeBadge(ActualTheme, InfoBarSeverity.Error, size: 16);
                 label.FontWeight = FontWeights.SemiBold;
-                label.Foreground = ErrorBrush();
+                label.Foreground = ActualTheme == ElementTheme.Light ? Rgb(0xC4, 0x2B, 0x1C) : Rgb(0xFF, 0x99, 0xA4);
                 label.Opacity = 1;
                 break;
             case StepState.Busy:
@@ -82,9 +84,9 @@ public sealed partial class VmAddView
                 label.Opacity = 1;
                 break;
             default:
-                badge.Background = BrushFor("ControlFillColorSecondaryBrush");
+                badge.Background = transparent;
                 badge.Child = BadgeNumber(index + 1, muted);
-                label.FontWeight = FontWeights.Normal;
+                label.FontWeight = FontWeights.Medium;
                 label.Foreground = muted;
                 label.Opacity = 1;
                 break;
@@ -134,52 +136,244 @@ public sealed partial class VmAddView
 
     private sealed class PreviewPanel
     {
-        private readonly StackPanel body = new() { Spacing = 8 };
-        private readonly InfoBar errorBar = new() { Severity = InfoBarSeverity.Error, IsClosable = false };
+        private readonly Func<string, Brush> brushFor;
         private readonly Border panel;
+        private readonly Grid monitor = new() { Width = 144, Height = 132, HorizontalAlignment = HorizontalAlignment.Center };
+        private readonly Border neck = new()
+        {
+            Width = 22, Height = 21, Margin = new Thickness(0, 0, 0, 6),
+            VerticalAlignment = VerticalAlignment.Bottom, Background = Rgb(0x77, 0x77, 0x77)
+        };
+        private readonly Border baseStand = new()
+        {
+            Width = 78, Height = 6, CornerRadius = new CornerRadius(3),
+            VerticalAlignment = VerticalAlignment.Bottom, Background = Rgb(0x99, 0x99, 0x99)
+        };
+        private readonly Border screenOuter;
+        private readonly Border screenInner;
         private readonly Image icon = new() { Width = 54, Height = 54 };
+        private readonly Image liveImage = new()
+        {
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Visibility = Visibility.Collapsed
+        };
+        private readonly Border hoverCta;
+        private readonly Button liveToggleButton;
+        private readonly FontIcon liveToggleIcon = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock liveToggleLabel = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock heading = Label("", 16);
         private readonly TextBlock description = Label("");
         private readonly EnergyProgressBar bar = new() { Width = 260, Height = 12, HorizontalAlignment = HorizontalAlignment.Center };
 
+        private bool liveAvailable, liveEnabled, hasLiveFrame, monitorHovered, forceHoverCta;
+        private bool IsLiveExpanded => liveAvailable && liveEnabled && hasLiveFrame;
+
+        public event Action? LiveToggleRequested;
+        public event Action? MonitorClicked;
+
         public PreviewPanel(Func<string, Brush> brushFor)
         {
-            var monitor = new Grid { Width = 144, Height = 132 };
-            monitor.Children.Add(new Border { Width = 22, Height = 21, Margin = new Thickness(0, 0, 0, 6),
-                VerticalAlignment = VerticalAlignment.Bottom, Background = Rgb(0x77, 0x77, 0x77) });
-            monitor.Children.Add(new Border { Width = 78, Height = 6, CornerRadius = new CornerRadius(3),
-                VerticalAlignment = VerticalAlignment.Bottom, Background = Rgb(0x99, 0x99, 0x99) });
-            monitor.Children.Add(new Border
+            this.brushFor = brushFor;
+
+            var ctaRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+            ctaRow.Children.Add(new FontIcon
             {
-                Height = 106, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(7),
-                BorderThickness = new Thickness(6), BorderBrush = Rgb(0x14, 0x14, 0x14), Background = Rgb(0x14, 0x14, 0x14),
-                Child = new Border { CornerRadius = new CornerRadius(3), Background = Rgb(0x0B, 0x0B, 0x0B),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(13, 255, 255, 255)), BorderThickness = new Thickness(1),
-                    Child = icon }
+                Glyph = "\uE8A7", FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+                VerticalAlignment = VerticalAlignment.Center
             });
+            ctaRow.Children.Add(new TextBlock
+            {
+                Text = T("Wizard_OpenFullConsole"), FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            hoverCta = new Border
+            {
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(10),
+                Padding = new Thickness(10, 4, 10, 4),
+                CornerRadius = new CornerRadius(6),
+                Background = new SolidColorBrush(Color.FromArgb(214, 14, 18, 28)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(48, 255, 255, 255)),
+                BorderThickness = new Thickness(1),
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed,
+                Child = ctaRow
+            };
+
+            var screenContent = new Grid();
+            screenContent.Children.Add(icon);
+            screenContent.Children.Add(liveImage);
+            screenContent.Children.Add(hoverCta);
+
+            screenInner = new Border
+            {
+                CornerRadius = new CornerRadius(3),
+                Background = Rgb(0x0B, 0x0B, 0x0B),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(13, 255, 255, 255)),
+                BorderThickness = new Thickness(1),
+                Child = screenContent
+            };
+            screenOuter = new Border
+            {
+                Height = 106,
+                VerticalAlignment = VerticalAlignment.Top,
+                CornerRadius = new CornerRadius(7),
+                BorderThickness = new Thickness(6),
+                BorderBrush = Rgb(0x14, 0x14, 0x14),
+                Background = Rgb(0x14, 0x14, 0x14),
+                Child = screenInner
+            };
+
+            monitor.Children.Add(neck);
+            monitor.Children.Add(baseStand);
+            monitor.Children.Add(screenOuter);
+            monitor.PointerEntered += (_, _) => { monitorHovered = true; ApplyMonitorGeometry(); };
+            monitor.PointerExited += (_, _) => { monitorHovered = false; ApplyMonitorGeometry(); };
+            monitor.Tapped += (_, _) => { if (liveAvailable) MonitorClicked?.Invoke(); };
+
+            var toggleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            toggleRow.Children.Add(liveToggleIcon);
+            toggleRow.Children.Add(liveToggleLabel);
+            liveToggleButton = new Button
+            {
+                Content = toggleRow,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(4),
+                Height = 28,
+                MinHeight = 28,
+                Padding = new Thickness(10, 0, 10, 0),
+                CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1),
+                Visibility = Visibility.Collapsed
+            };
+            liveToggleButton.Click += (_, _) => LiveToggleRequested?.Invoke();
 
             heading.TextAlignment = TextAlignment.Center;
             heading.FontWeight = FontWeights.SemiBold;
             description.TextAlignment = TextAlignment.Center;
 
-            var stack = new StackPanel { Spacing = 10, Padding = new Thickness(16), MaxWidth = 520,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var stack = new StackPanel
+            {
+                Spacing = 10, Padding = new Thickness(16), MaxWidth = 560,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
             stack.Children.Add(monitor);
             stack.Children.Add(heading);
             stack.Children.Add(description);
             stack.Children.Add(bar);
 
+            var stageHost = new Grid();
+            stageHost.Children.Add(stack);
+            stageHost.Children.Add(liveToggleButton);
+
             panel = new Border
             {
-                Child = stack, Padding = new Thickness(12), CornerRadius = new CornerRadius(8),
+                Child = stageHost, Padding = new Thickness(12), CornerRadius = new CornerRadius(8),
                 MinHeight = 240, BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
                 Background = brushFor("VmCardBrush"), BorderBrush = brushFor("VmStrokeBrush")
             };
-            body.Children.Add(errorBar);
-            body.Children.Add(panel);
+            panel.SizeChanged += (_, _) => { if (IsLiveExpanded) ApplyMonitorGeometry(); };
         }
 
-        public void Reset() => bar.SetState(0, active: false, error: false, snap: true);
+        public void Reset()
+        {
+            ClearLiveFrame();
+            SetLivePreview(available: false, enabled: false, hasFrame: false);
+            bar.SetState(0, active: false, error: false, snap: true);
+        }
+
+        public void SetLiveFrame(ImageSource? source)
+        {
+            liveImage.Source = source;
+            hasLiveFrame = source != null;
+            ApplyMonitorGeometry();
+        }
+
+        public void ClearLiveFrame()
+        {
+            liveImage.Source = null;
+            hasLiveFrame = false;
+            forceHoverCta = false;
+            ApplyMonitorGeometry();
+        }
+
+        public void SetLivePreview(bool available, bool enabled, bool hasFrame, bool forceShowHoverCta = false)
+        {
+            liveAvailable = available;
+            liveEnabled = enabled;
+            hasLiveFrame = hasFrame && liveImage.Source != null;
+            forceHoverCta = forceShowHoverCta;
+            liveToggleButton.Visibility = Show(available);
+            if (available)
+            {
+                liveToggleIcon.Glyph = enabled ? "\uED1A" : "\uE7B3";
+                liveToggleLabel.Text = T(enabled ? "Wizard_SimpleIcon" : "Wizard_LivePreview");
+                string tip = T(enabled ? "Wizard_ShowSimpleIconTip" : "Wizard_ShowLivePreviewTip");
+                ToolTipService.SetToolTip(liveToggleButton, tip);
+                AutomationProperties.SetName(liveToggleButton, liveToggleLabel.Text);
+            }
+            ApplyMonitorGeometry();
+        }
+
+        private void ApplyMonitorGeometry()
+        {
+            bool expanded = IsLiveExpanded;
+            var accent = brushFor("VmAccentBrush");
+            if (expanded)
+            {
+                double availW = panel.ActualWidth > 0 ? panel.ActualWidth - 48 : 480;
+                double availH = panel.ActualHeight > 0 ? panel.ActualHeight - 130 : 360;
+                double width = Math.Clamp(Math.Min(480, Math.Min(availW, availH * 4.0 / 3.0)), 260, 480);
+                double height = Math.Round(width * 3.0 / 4.0);
+                monitor.Width = Math.Round(width);
+                monitor.Height = height;
+                screenOuter.Height = height;
+                screenOuter.CornerRadius = new CornerRadius(10);
+                screenOuter.BorderThickness = new Thickness(2);
+                screenOuter.Background = Rgb(0x08, 0x0B, 0x12);
+                screenOuter.BorderBrush = monitorHovered || forceHoverCta
+                    ? accent
+                    : new SolidColorBrush(Color.FromArgb(38, 255, 255, 255));
+                screenInner.CornerRadius = new CornerRadius(8);
+                screenInner.Background = Rgb(0x05, 0x07, 0x0C);
+                screenInner.BorderBrush = new SolidColorBrush(Color.FromArgb(16, 255, 255, 255));
+                neck.Visibility = Visibility.Collapsed;
+                baseStand.Visibility = Visibility.Collapsed;
+                icon.Visibility = Visibility.Collapsed;
+                liveImage.Visibility = Visibility.Visible;
+                hoverCta.Visibility = Show(monitorHovered || forceHoverCta);
+                heading.FontSize = 14;
+                ToolTipService.SetToolTip(monitor, T("Wizard_OpenFullConsole"));
+            }
+            else
+            {
+                monitor.Width = 144;
+                monitor.Height = 132;
+                screenOuter.Height = 106;
+                screenOuter.CornerRadius = new CornerRadius(7);
+                screenOuter.BorderThickness = new Thickness(6);
+                screenOuter.Background = Rgb(0x14, 0x14, 0x14);
+                screenOuter.BorderBrush = monitorHovered && liveAvailable ? accent : Rgb(0x14, 0x14, 0x14);
+                screenInner.CornerRadius = new CornerRadius(3);
+                screenInner.Background = Rgb(0x0B, 0x0B, 0x0B);
+                screenInner.BorderBrush = new SolidColorBrush(Color.FromArgb(13, 255, 255, 255));
+                neck.Visibility = Visibility.Visible;
+                baseStand.Visibility = Visibility.Visible;
+                icon.Visibility = Visibility.Visible;
+                liveImage.Visibility = Visibility.Collapsed;
+                hoverCta.Visibility = Visibility.Collapsed;
+                heading.FontSize = 16;
+                ToolTipService.SetToolTip(monitor, liveAvailable ? T("Wizard_ShowLivePreviewTip") : null);
+            }
+        }
 
         public void UpdateProgress(double percentage, string title, bool active)
         {
@@ -191,10 +385,15 @@ public sealed partial class VmAddView
         }
 
         public UIElement Update(string title, string detail, StepState state, double percentage, ImageSource iconSource,
-            Brush cardBrush, Brush strokeBrush, Brush primaryBrush, Brush secondaryBrush, string? error, bool snap, string? errorTitle = null)
+            Brush cardBrush, Brush strokeBrush, Brush primaryBrush, Brush secondaryBrush, bool snap)
         {
             panel.Background = cardBrush;
             panel.BorderBrush = strokeBrush;
+            liveToggleButton.Background = cardBrush;
+            liveToggleButton.BorderBrush = strokeBrush;
+            liveToggleButton.Foreground = secondaryBrush;
+            liveToggleIcon.Foreground = secondaryBrush;
+            liveToggleLabel.Foreground = secondaryBrush;
             icon.Source = iconSource;
             heading.Text = title;
             heading.Foreground = primaryBrush;
@@ -203,27 +402,14 @@ public sealed partial class VmAddView
             description.Visibility = Show(detail.Length > 0);
             AutomationProperties.SetName(bar, title);
             bar.SetState(percentage, state == StepState.Busy, state == StepState.Error, snap);
-
-            bool hasError = !string.IsNullOrEmpty(error) || !string.IsNullOrEmpty(errorTitle);
-            if (!string.IsNullOrEmpty(errorTitle) && !string.IsNullOrEmpty(error))
-            {
-                errorBar.Title = errorTitle;
-                errorBar.Message = error;
-            }
-            else
-            {
-                errorBar.Title = "";
-                errorBar.Message = error ?? errorTitle ?? "";
-            }
-            errorBar.IsOpen = hasError;
-            errorBar.Visibility = Show(hasError);
-            return body;
+            ApplyMonitorGeometry();
+            return panel;
         }
     }
 
-    private UIElement Preview(PreviewPanel host, string title, string detail, StepState state, double percentage, string? error = null, string? errorTitle = null) =>
+    private UIElement Preview(PreviewPanel host, string title, string detail, StepState state, double percentage) =>
         host.Update(title, detail, state, percentage, OsIconSource.Get(osType), BrushFor("VmCardBrush"),
-            BrushFor("VmStrokeBrush"), BrushFor("TextFillColorPrimaryBrush"), BrushFor("TextFillColorSecondaryBrush"), error, snapProgress, errorTitle);
+            BrushFor("VmStrokeBrush"), BrushFor("TextFillColorPrimaryBrush"), BrushFor("TextFillColorSecondaryBrush"), snapProgress);
 
     private static SettingInfoButton Info(string title, string description) => new(T(title), T(description))
     {

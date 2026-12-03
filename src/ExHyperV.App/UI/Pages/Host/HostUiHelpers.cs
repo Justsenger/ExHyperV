@@ -44,9 +44,27 @@ internal static class HostUiHelpers
 
     internal static string FormatEngine(SwitchInfo sw) => sw.NatEngine switch
     {
-        SwitchNatEngine.HcnManaged => "HCN", SwitchNatEngine.WinNat => "WinNat",
+        SwitchNatEngine.HcnManaged => "HCN", SwitchNatEngine.WinNat => "WinNAT",
         SwitchNatEngine.IcsShared => "ICS", _ => ""
     };
+
+    internal static bool IsHcnSwitch(SwitchInfo sw) =>
+        sw.NatEngine == SwitchNatEngine.HcnManaged || SwitchConfigurationRules.IsDefaultSwitch(sw.Id);
+
+    internal static IReadOnlyList<string> GetSwitchFootTags(SwitchInfo sw)
+    {
+        if (IsHcnSwitch(sw))
+        {
+            string hcnType = string.Equals(sw.SwitchName, "nat", StringComparison.OrdinalIgnoreCase) ? "NAT" : "ICS";
+            return new[] { "HCN", hcnType };
+        }
+        return sw.NatEngine switch
+        {
+            SwitchNatEngine.WinNat => new[] { "WMI", "WinNAT" },
+            SwitchNatEngine.IcsShared => new[] { "WMI", "ICS" },
+            _ => new[] { "WMI" }
+        };
+    }
 
     internal static string DisplayRate(NetworkThroughputReading? reading) =>
         reading is { Sample.IsValid: true, Throughput: { } rate } ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec) : "---";

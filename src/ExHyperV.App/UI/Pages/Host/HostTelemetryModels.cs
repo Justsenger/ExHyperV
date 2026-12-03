@@ -210,7 +210,6 @@ internal sealed record HostInventorySnapshot
     public HyperVEnvironmentStatus? Diagnostics { get; init; }
     public HyperVSchedulerType RunningScheduler { get; init; } = HyperVSchedulerType.Unknown;
     public HyperVSchedulerType ConfiguredScheduler { get; init; } = HyperVSchedulerType.Unknown;
-    public string ActivePowerPlanName { get; init; } = string.Empty;
     public HyperVHostSettings? HostSettings { get; init; }
     public bool? NumaSpanningEnabled { get; init; }
     public bool? VolumeAutoMountEnabled { get; init; }

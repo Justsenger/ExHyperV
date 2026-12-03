@@ -21,7 +21,7 @@ public sealed partial class VmAddView
             Energy("Wizard_CpuCount", cpu, "Wizard_CoreUnit"),
             Energy("Wizard_MemorySize", memory, "Wizard_GbUnit"),
             Energy("Wizard_DiskSize", disk, "Wizard_GbUnit"));
-        basic.ColumnSpacing = basic.RowSpacing = 10;
+        basic.ColumnSpacing = basic.RowSpacing = 12;
         nameBox.MinHeight = nameBox.Height = 36;
         nameBox.FontSize = 13.5;
         return basic;
@@ -60,7 +60,7 @@ public sealed partial class VmAddView
     private Border BasicCard(string key, FrameworkElement value, FrameworkElement editor)
     {
         var title = Label(T(key), 14);
-        title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        title.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
         var panel = new Grid { RowSpacing = 10 };
         panel.RowDefinitions.Add(new() { Height = GridLength.Auto });
         panel.RowDefinitions.Add(new() { Height = new GridLength(1, GridUnitType.Star) });
@@ -70,7 +70,7 @@ public sealed partial class VmAddView
         panel.Children.Add(editor);
         var card = Card(panel, 0);
         card.Padding = new Thickness(16, 13, 16, 14);
-        card.MinHeight = 108;
+        card.MinHeight = 104;
         return card;
     }
 
@@ -81,8 +81,8 @@ public sealed partial class VmAddView
         AutomationProperties.SetName(slider, T(key));
         var number = new TextBox
         {
-            FontSize = 20, MinWidth = 32, MinHeight = 28, Height = 28, MaxLength = 9, TextAlignment = TextAlignment.Right,
-            Padding = new Thickness(3, 0, 3, 0), BorderThickness = new Thickness(0),
+            FontSize = 22, MinWidth = 28, MinHeight = 28, Height = 28, MaxLength = 9, TextAlignment = TextAlignment.Right,
+            Padding = new Thickness(2, 0, 2, 0), BorderThickness = new Thickness(0),
             Background = BrushFor("SubtleFillColorTransparentBrush")
         };
         AutomationProperties.SetName(number, L10n.Format("Wizard_Amount", T(key), unit));
@@ -94,7 +94,7 @@ public sealed partial class VmAddView
         void ReadSlider()
         {
             number.Text = slider.Value.ToString();
-            number.Width = Math.Max(32, number.Text.Length * 13 + 12);
+            number.Width = Math.Max(26, number.Text.Length * 13 + 10);
         }
         number.GotFocus += (_, _) => number.SelectAll();
         number.LostFocus += (_, _) => ReadSlider();
@@ -103,9 +103,13 @@ public sealed partial class VmAddView
             if (e.Key == VirtualKey.Enter) { ReadSlider(); slider.Focus(FocusState.Keyboard); e.Handled = true; }
         };
         slider.ValueChanged += _ => ReadSlider();
+        var unitLabel = Label(unit, 14);
+        unitLabel.Margin = new Thickness(0, 3, 0, 0);
+        refreshTheme.Add(() => unitLabel.Foreground = BrushFor("TextFillColorSecondaryBrush"));
+        unitLabel.Foreground = BrushFor("TextFillColorSecondaryBrush");
         var amount = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         amount.Children.Add(number);
-        amount.Children.Add(Label(unit, 12));
+        amount.Children.Add(unitLabel);
         var header = new Grid();
         header.Children.Add(amount);
         var tag = Label("", 12);

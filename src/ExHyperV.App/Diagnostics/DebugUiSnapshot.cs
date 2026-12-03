@@ -2,10 +2,15 @@
 using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
+using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shell;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Foundation;
 using Windows.Graphics.Imaging;
 #endif
 
@@ -30,13 +35,27 @@ internal static class DebugUiSnapshot
         "wizard-step3-ready",
         "wizard-step4-config",
         "wizard-step4-installing",
-        "wizard-step4-complete"
+        "wizard-step4-installing-icon",
+        "wizard-step4-complete",
+        "wizard-step4-error"
     ];
 
     private static readonly string[] NetworkTargets =
-        ["host-network", "host-network-focused", "host-switches"];
+    [
+        "host-env",
+        "host-cpu-shared",
+        "host-mem",
+        "host-gpu",
+        "host-storage",
+        "host-network",
+        "host-network-edit",
+        "host-network-focused",
+        "host-settings",
+        "host-settings-scheduler",
+        "host-settings-compat"
+    ];
 
-    internal static bool IsNetworkTarget(string target) => NetworkTargets.Contains(target) || target == "host-cpu-shared";
+    internal static bool IsNetworkTarget(string target) => NetworkTargets.Contains(target, StringComparer.OrdinalIgnoreCase);
 
     private static readonly string[] PageTargets =
     [
@@ -44,6 +63,149 @@ internal static class DebugUiSnapshot
         "dashboard-preview",
         "host",
         "settings"
+    ];
+
+    internal static readonly string[] TopologyTargets =
+    [
+        // 0. Shell Chrome
+        "shell-nav-expanded",
+        "shell-notice-error",
+
+        // 1. Virtual Machines: List & Overview States
+        "vm-empty",
+        "vm-search-empty",
+        "virtual-machines",
+        "vm-memory",
+        "vm-overview-disk",
+        "vm-overview-net",
+        "vm-overview-gpu",
+        "vm-standby",
+        "dashboard-preview",
+        "vm-os-picker",
+        "vm-power-menu",
+        "vm-power-force-confirm",
+        "vm-banner-error",
+        "vm-notice-details",
+        "vm-toast-success",
+
+        // 2. Add & Unattended Install Wizard (10 stages)
+        "wizard-step1",
+        "wizard-step2",
+        "wizard-step2-more",
+        "wizard-step3-creating",
+        "wizard-step3-ready",
+        "wizard-step4-config",
+        "wizard-step4-installing",
+        "wizard-step4-installing-icon",
+        "wizard-step4-complete",
+        "wizard-step4-error",
+
+        // 3. VM Processor Settings (9 sections + Info Flyout)
+        "vm-proc-compute",
+        "vm-proc-affinity",
+        "vm-proc-isa",
+        "vm-proc-topology",
+        "vm-proc-interrupt",
+        "vm-proc-perfmon",
+        "vm-proc-freq",
+        "vm-proc-addressing",
+        "vm-proc-security",
+        "vm-info-flyout",
+
+        // 4. VM Memory Settings (6 sections)
+        "vm-mem-compute",
+        "vm-mem-mmio",
+        "vm-mem-pages",
+        "vm-mem-mapping",
+        "vm-mem-security",
+        "vm-mem-ext",
+
+        // 5. VM Devices: GPU (8 stages)
+        "vm-dev-gpu",
+        "vm-gpu-select",
+        "vm-gpu-poweroff",
+        "vm-gpu-partition-bitlocker",
+        "vm-gpu-bundle-online",
+        "vm-gpu-bundle-local",
+        "vm-gpu-linux-done",
+        "vm-gpu-failed",
+
+        // 6. VM Devices: Storage (11 stages)
+        "vm-dev-storage",
+        "vm-storage-expanded",
+        "vm-storage-add-disk",
+        "vm-storage-add-new",
+        "vm-storage-add-diff",
+        "vm-storage-add-dvd",
+        "vm-storage-physical",
+        "vm-storage-detail-vhdx",
+        "vm-storage-detail-diff",
+        "vm-storage-task",
+        "vm-storage-remove-confirm",
+
+        // 7. VM Devices: Network (6 stages)
+        "vm-dev-network",
+        "vm-net-expanded",
+        "vm-net-add",
+        "vm-net-policy-conn",
+        "vm-net-policy-vlan",
+        "vm-net-policy-sec",
+
+        // 8. VM Devices: Serial, vTPM, PCIe, Camera & USB (10 stages)
+        "vm-dev-serial",
+        "vm-serial-edit",
+        "vm-dev-vtpm",
+        "vm-vtpm-keys",
+        "vm-vtpm-policy",
+        "vm-dev-pcie",
+        "vm-pcie-picker",
+        "vm-pcie-workflow",
+        "vm-dev-camera",
+        "vm-dev-usb",
+
+        // 9. VM Checkpoints DAG (4 stages)
+        "vm-tab-checkpoints",
+        "vm-checkpoints-menu",
+        "vm-checkpoints-disabled",
+        "vm-checkpoints-fullscreen",
+
+        // 10. VM Advanced Settings (6 stages)
+        "vm-adv-power",
+        "vm-adv-security",
+        "vm-adv-boot",
+        "vm-adv-console",
+        "vm-adv-console-enhanced",
+        "vm-adv-compat",
+
+        // 11. Host Inventory, Topology & Settings (11 stages)
+        "host-env",
+        "host-cpu-shared",
+        "host-mem",
+        "host-gpu",
+        "host-storage",
+        "host-network",
+        "host-network-focused",
+        "host-network-edit",
+        "host-settings",
+        "host-settings-scheduler",
+        "host-settings-compat",
+
+        // 12. Application Settings (8 stages)
+        "settings",
+        "settings-color-picker",
+        "settings-system",
+        "settings-prefs",
+        "settings-ext",
+        "settings-logs",
+        "settings-logs-confirm",
+        "settings-about",
+
+        // 13. Standalone Console Window (5 stages)
+        "console-connected",
+        "console-connecting",
+        "console-stopped",
+        "console-session-menu",
+        "console-fps-notice"
     ];
 
     internal static bool TryParse(string[] args, out DebugUiSnapshotOptions options)
@@ -111,7 +273,8 @@ internal static class DebugUiSnapshot
     internal static async Task RunAsync(MainWindow window, DebugUiSnapshotOptions options)
     {
         Directory.CreateDirectory(options.OutputDirectory);
-        var entries = new List<(string Target, string Path, int PixelWidth, int PixelHeight, string? NetworkData)>();
+        var entries = new List<(string Target, string Path, string LayoutPath, int PixelWidth, int PixelHeight, string? NetworkData, DebugSnapshotFrameMetrics Metrics)>();
+        ConsoleWindow? debugConsoleWindow = null;
         try
         {
             await window.WaitUntilDebugLoadedAsync().WaitAsync(TimeSpan.FromSeconds(20));
@@ -120,8 +283,24 @@ internal static class DebugUiSnapshot
 
             foreach (string target in options.Targets)
             {
+                CloseOpenPopups(window.DebugSnapshotRoot);
+                if (debugConsoleWindow != null)
+                    CloseOpenPopups(debugConsoleWindow.DebugSnapshotRoot);
+                window.ResetDebugShellChromeForSnapshot();
+
+                L10n.BeginDebugCapture();
+                ApiFieldHelp.BeginDebugCapture();
+
                 string? networkData = null;
-                if (target.StartsWith("wizard-", StringComparison.OrdinalIgnoreCase))
+                FrameworkElement captureRoot = window.DebugSnapshotRoot;
+
+                if (target.StartsWith("console-", StringComparison.OrdinalIgnoreCase))
+                {
+                    debugConsoleWindow ??= await ConsoleWindow.CreateDebugSnapshotWindowAsync(options.Theme);
+                    await debugConsoleWindow.ApplyDebugSnapshotStageAsync(target, options.Theme);
+                    captureRoot = debugConsoleWindow.DebugSnapshotRoot;
+                }
+                else if (target.StartsWith("wizard-", StringComparison.OrdinalIgnoreCase))
                 {
                     await window.OpenWizardForSnapshotAsync(target);
                 }
@@ -130,13 +309,28 @@ internal static class DebugUiSnapshot
                     networkData = await window.NavigateDebugSnapshotPageAsync(target);
                 }
 
-                await WaitForRenderAsync(window.DebugSnapshotRoot, expanding: target == "host-switches");
+                bool hasOpenPopup = captureRoot.XamlRoot != null &&
+                                    VisualTreeHelper.GetOpenPopupsForXamlRoot(captureRoot.XamlRoot).Count > 0;
+                await WaitForRenderAsync(captureRoot, expanding: hasOpenPopup);
+
+                var l10nEntries = L10n.EndDebugCapture();
+                var fieldHelpEntries = ApiFieldHelp.EndDebugCapture();
+
                 string filePath = Path.Combine(options.OutputDirectory, $"{target}.png");
-                var size = await CaptureElementAsync(window.DebugSnapshotRoot, filePath);
-                entries.Add((target, filePath, size.PixelWidth, size.PixelHeight, networkData));
+                string layoutPath = Path.Combine(options.OutputDirectory, $"{target}.layout.json");
+                CleanupStaleScrollFrames(options.OutputDirectory, target);
+                var size = await CaptureElementAsync(captureRoot, filePath);
+                var metrics = DebugUiLayoutDump.Export(captureRoot, target, layoutPath, l10nEntries, fieldHelpEntries);
+                entries.Add((target, filePath, layoutPath, size.PixelWidth, size.PixelHeight, networkData, metrics));
+
+                if (!hasOpenPopup)
+                    await CaptureScrollFramesAsync(captureRoot, options.OutputDirectory, target);
+
+                CloseOpenPopups(captureRoot);
             }
 
             WriteManifest(options, window.DebugSnapshotRoot.ActualTheme, entries);
+            WriteL10nCatalog(options.OutputDirectory);
             AppDiagnostics.Write("Diagnostics", "UiSnapshotCompleted", $"count={entries.Count} dir={options.OutputDirectory}");
         }
         catch (Exception ex)
@@ -147,7 +341,106 @@ internal static class DebugUiSnapshot
         }
         finally
         {
+            if (debugConsoleWindow != null)
+            {
+                try { await debugConsoleWindow.ShutdownDebugSnapshotWindowAsync(); } catch { }
+            }
             await window.ShutdownFromDebugSnapshotAsync();
+        }
+    }
+
+    private static void CleanupStaleScrollFrames(string outputDir, string target)
+    {
+        try
+        {
+            foreach (string stale in Directory.GetFiles(outputDir, $"{target}__scroll-*.png"))
+                File.Delete(stale);
+        }
+        catch { }
+    }
+
+    private static async Task CaptureScrollFramesAsync(FrameworkElement root, string outputDir, string target)
+    {
+        ScrollViewer? primary = FindPrimaryVerticalScrollViewer(root);
+        if (primary == null) return;
+
+        double scrollable = primary.ScrollableHeight;
+        double viewport = primary.ViewportHeight;
+        if (scrollable <= 28 || viewport <= 120) return;
+
+        double step = Math.Max(140, viewport * 0.85);
+        var offsets = new List<double>();
+        for (double y = step; y < scrollable - 24 && offsets.Count < 4; y += step)
+            offsets.Add(Math.Round(y));
+        offsets.Add(Math.Ceiling(scrollable));
+
+        try
+        {
+            int frameIndex = 2;
+            foreach (double offset in offsets)
+            {
+                primary.ChangeView(null, offset, null, disableAnimation: true);
+                root.UpdateLayout();
+                await AwaitNextFrameAsync();
+                await AwaitNextFrameAsync();
+                string scrollPath = Path.Combine(outputDir, $"{target}__scroll-{frameIndex}.png");
+                await CaptureElementAsync(root, scrollPath);
+                frameIndex++;
+            }
+        }
+        finally
+        {
+            primary.ChangeView(null, 0, null, disableAnimation: true);
+            root.UpdateLayout();
+        }
+    }
+
+    private static ScrollViewer? FindPrimaryVerticalScrollViewer(DependencyObject root)
+    {
+        ScrollViewer? best = null;
+        double bestScore = 0;
+
+        void Visit(DependencyObject node)
+        {
+            if (node is UIElement ui && ui.Visibility != Visibility.Visible)
+                return;
+
+            if (node is ScrollViewer sv &&
+                sv.ActualWidth >= 420 &&
+                sv.ViewportHeight > 120 &&
+                sv.ScrollableHeight > 28 &&
+                sv.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled)
+            {
+                double score = sv.ActualWidth * sv.ViewportHeight;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = sv;
+                }
+            }
+
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+                Visit(VisualTreeHelper.GetChild(node, i));
+        }
+
+        Visit(root);
+        return best;
+    }
+
+    private static void CloseOpenPopups(FrameworkElement root)
+    {
+        if (root.XamlRoot == null) return;
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).ToArray())
+        {
+            try
+            {
+                if (popup.Child is ContentDialog cd) cd.Hide();
+                popup.IsOpen = false;
+            }
+            catch
+            {
+            }
         }
     }
 
@@ -164,6 +457,10 @@ internal static class DebugUiSnapshot
             else if (token == "network")
             {
                 result.AddRange(NetworkTargets);
+            }
+            else if (token == "topology")
+            {
+                result.AddRange(TopologyTargets);
             }
             else if (token == "all")
             {
@@ -204,8 +501,15 @@ internal static class DebugUiSnapshot
         await AwaitNextFrameAsync();
         element.UpdateLayout();
         await AwaitNextFrameAsync();
-        // The native Expander translates its contents on the compositor after layout.
-        await Task.Delay(expanding ? 450 : 80);
+        if (element.XamlRoot != null)
+        {
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(element.XamlRoot))
+            {
+                if (popup.Child is FrameworkElement child)
+                    child.UpdateLayout();
+            }
+        }
+        await Task.Delay(expanding ? 260 : 80);
     }
 
     private static async Task AwaitNextFrameAsync()
@@ -222,8 +526,66 @@ internal static class DebugUiSnapshot
         double scale = element.XamlRoot?.RasterizationScale ?? 1.0;
         var bitmap = new RenderTargetBitmap();
         await bitmap.RenderAsync(element);
-        var pixels = await bitmap.GetPixelsAsync();
-        byte[] raw = pixels.ToArray();
+        int mainW = bitmap.PixelWidth;
+        int mainH = bitmap.PixelHeight;
+        byte[] raw = (await bitmap.GetPixelsAsync()).ToArray();
+
+        if (element.XamlRoot != null)
+        {
+            var popups = VisualTreeHelper.GetOpenPopupsForXamlRoot(element.XamlRoot)
+                .Where(p => p.Visibility == Visibility.Visible && p.Child is FrameworkElement { ActualWidth: > 1, ActualHeight: > 1 })
+                .Reverse()
+                .ToArray();
+
+            if (popups.Any(ContainsContentDialog))
+            {
+                // Apply standard modal smoke dim behind ContentDialog (premultiplied BGRA8).
+                for (int i = 0; i + 3 < raw.Length; i += 4)
+                {
+                    raw[i] = (byte)((raw[i] * 133) >> 8);
+                    raw[i + 1] = (byte)((raw[i + 1] * 133) >> 8);
+                    raw[i + 2] = (byte)((raw[i + 2] * 133) >> 8);
+                }
+            }
+
+            foreach (var popup in popups)
+            {
+                if (popup.Child is not FrameworkElement child) continue;
+                var restoredBrushes = ReplaceAcrylicWithOpaqueFallback(child, element.ActualTheme);
+                try
+                {
+                    child.UpdateLayout();
+                    var popBitmap = new RenderTargetBitmap();
+                    await popBitmap.RenderAsync(child);
+                    int popW = popBitmap.PixelWidth;
+                    int popH = popBitmap.PixelHeight;
+                    if (popW <= 0 || popH <= 0) continue;
+                    byte[] popPixels = (await popBitmap.GetPixelsAsync()).ToArray();
+
+                    Rect dipBounds;
+                    try
+                    {
+                        dipBounds = child.TransformToVisual(element).TransformBounds(new Rect(0, 0, child.ActualWidth, child.ActualHeight));
+                    }
+                    catch
+                    {
+                        dipBounds = new Rect(popup.HorizontalOffset, popup.VerticalOffset, child.ActualWidth, child.ActualHeight);
+                    }
+
+                    int ox = (int)Math.Round(dipBounds.X * scale);
+                    int oy = (int)Math.Round(dipBounds.Y * scale);
+                    BlendPremultipliedBgra(raw, mainW, mainH, popPixels, popW, popH, ox, oy);
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    foreach (var restore in restoredBrushes)
+                        restore();
+                }
+            }
+        }
 
         using var stream = File.Create(filePath);
         using var randomStream = stream.AsRandomAccessStream();
@@ -231,19 +593,115 @@ internal static class DebugUiSnapshot
         encoder.SetPixelData(
             BitmapPixelFormat.Bgra8,
             BitmapAlphaMode.Premultiplied,
-            (uint)bitmap.PixelWidth,
-            (uint)bitmap.PixelHeight,
+            (uint)mainW,
+            (uint)mainH,
             96.0 * scale,
             96.0 * scale,
             raw);
         await encoder.FlushAsync();
-        return (bitmap.PixelWidth, bitmap.PixelHeight);
+        return (mainW, mainH);
+    }
+
+    private static List<Action> ReplaceAcrylicWithOpaqueFallback(DependencyObject root, ElementTheme theme)
+    {
+        var restorations = new List<Action>();
+        var defaultColor = theme == ElementTheme.Light
+            ? Windows.UI.Color.FromArgb(0xFF, 0xF9, 0xF9, 0xF9)
+            : Windows.UI.Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C);
+
+        void Visit(DependencyObject node)
+        {
+            if (node is MenuFlyoutPresenter or FlyoutPresenter)
+            {
+                var ctrl = (Control)node;
+                var orig = ctrl.Background;
+                var c = orig is AcrylicBrush ab && ab.FallbackColor.A > 0 ? ab.FallbackColor : defaultColor;
+                ctrl.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, c.R, c.G, c.B));
+                restorations.Add(() => ctrl.Background = orig);
+            }
+            else if (node is Control ctrl && ctrl.Background is AcrylicBrush ctrlAcrylic)
+            {
+                var orig = ctrl.Background;
+                var c = ctrlAcrylic.FallbackColor.A > 0 ? ctrlAcrylic.FallbackColor : defaultColor;
+                ctrl.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, c.R, c.G, c.B));
+                restorations.Add(() => ctrl.Background = orig);
+            }
+            else if (node is Border border && border.Background is AcrylicBrush borderAcrylic)
+            {
+                var orig = border.Background;
+                var c = borderAcrylic.FallbackColor.A > 0 ? borderAcrylic.FallbackColor : defaultColor;
+                border.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, c.R, c.G, c.B));
+                restorations.Add(() => border.Background = orig);
+            }
+            else if (node is Panel panel && panel.Background is AcrylicBrush panelAcrylic)
+            {
+                var orig = panel.Background;
+                var c = panelAcrylic.FallbackColor.A > 0 ? panelAcrylic.FallbackColor : defaultColor;
+                panel.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, c.R, c.G, c.B));
+                restorations.Add(() => panel.Background = orig);
+            }
+
+            int count = VisualTreeHelper.GetChildrenCount(node);
+            for (int i = 0; i < count; i++)
+                Visit(VisualTreeHelper.GetChild(node, i));
+        }
+
+        Visit(root);
+        return restorations;
+    }
+
+    private static bool ContainsContentDialog(DependencyObject root)
+    {
+        if (root is ContentDialog) return true;
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            if (ContainsContentDialog(VisualTreeHelper.GetChild(root, i)))
+                return true;
+        }
+        return false;
+    }
+
+    private static void BlendPremultipliedBgra(
+        byte[] dst, int dstW, int dstH,
+        byte[] src, int srcW, int srcH,
+        int offsetX, int offsetY)
+    {
+        for (int sy = 0; sy < srcH; sy++)
+        {
+            int dy = offsetY + sy;
+            if ((uint)dy >= (uint)dstH) continue;
+            for (int sx = 0; sx < srcW; sx++)
+            {
+                int dx = offsetX + sx;
+                if ((uint)dx >= (uint)dstW) continue;
+                int sIdx = (sy * srcW + sx) * 4;
+                byte sa = src[sIdx + 3];
+                if (sa == 0) continue;
+                int dIdx = (dy * dstW + dx) * 4;
+                if (sa == 255)
+                {
+                    dst[dIdx] = src[sIdx];
+                    dst[dIdx + 1] = src[sIdx + 1];
+                    dst[dIdx + 2] = src[sIdx + 2];
+                    dst[dIdx + 3] = 255;
+                }
+                else
+                {
+                    int inv = 255 - sa;
+                    dst[dIdx] = (byte)Math.Min(255, src[sIdx] + ((dst[dIdx] * inv + 127) / 255));
+                    dst[dIdx + 1] = (byte)Math.Min(255, src[sIdx + 1] + ((dst[dIdx + 1] * inv + 127) / 255));
+                    dst[dIdx + 2] = (byte)Math.Min(255, src[sIdx + 2] + ((dst[dIdx + 2] * inv + 127) / 255));
+                    dst[dIdx + 3] = (byte)Math.Min(255, sa + ((dst[dIdx + 3] * inv + 127) / 255));
+                }
+            }
+        }
     }
 
     private static void WriteManifest(
         DebugUiSnapshotOptions options,
         ElementTheme actualTheme,
-        IReadOnlyList<(string Target, string Path, int PixelWidth, int PixelHeight, string? NetworkData)> entries)
+        IReadOnlyList<(string Target, string Path, string LayoutPath, int PixelWidth, int PixelHeight, string? NetworkData, DebugSnapshotFrameMetrics Metrics)> entries)
     {
         string manifestPath = Path.Combine(options.OutputDirectory, "manifest.json");
         using var stream = File.Create(manifestPath);
@@ -253,6 +711,18 @@ internal static class DebugUiSnapshot
         writer.WriteString("theme", actualTheme.ToString());
         writer.WriteNumber("dipWidth", options.Width);
         writer.WriteNumber("dipHeight", options.Height);
+        if (entries.Count > 0)
+        {
+            var primary = entries.FirstOrDefault(e => !e.Target.StartsWith("console-", StringComparison.OrdinalIgnoreCase));
+            var m = primary.Target != null ? primary.Metrics : entries[0].Metrics;
+            writer.WriteNumber("scale", m.Scale);
+            writer.WriteNumber("clientDipWidth", m.DipWidth);
+            writer.WriteNumber("clientDipHeight", m.DipHeight);
+            writer.WriteNumber("contentDipX", m.ContentX);
+            writer.WriteNumber("contentDipY", m.ContentY);
+            writer.WriteNumber("contentDipWidth", m.ContentWidth);
+            writer.WriteNumber("contentDipHeight", m.ContentHeight);
+        }
         writer.WriteStartArray("snapshots");
         foreach (var entry in entries)
         {
@@ -261,11 +731,37 @@ internal static class DebugUiSnapshot
             if (entry.NetworkData != null) writer.WriteString("networkData", entry.NetworkData);
             writer.WriteString("file", Path.GetFileName(entry.Path));
             writer.WriteString("path", entry.Path);
+            writer.WriteString("layoutFile", Path.GetFileName(entry.LayoutPath));
+            writer.WriteString("layoutPath", entry.LayoutPath);
             writer.WriteNumber("pixelWidth", entry.PixelWidth);
             writer.WriteNumber("pixelHeight", entry.PixelHeight);
+            writer.WriteNumber("clientDipWidth", entry.Metrics.DipWidth);
+            writer.WriteNumber("clientDipHeight", entry.Metrics.DipHeight);
+            writer.WriteNumber("contentDipX", entry.Metrics.ContentX);
+            writer.WriteNumber("contentDipY", entry.Metrics.ContentY);
             writer.WriteEndObject();
         }
         writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteL10nCatalog(string outputDir)
+    {
+        string catalogPath = Path.Combine(outputDir, "l10n-catalog.json");
+        using var stream = File.Create(catalogPath);
+        using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        writer.WriteStartObject();
+        writer.WriteString("culture", CultureInfo.CurrentUICulture.Name);
+        writer.WritePropertyName("strings");
+        writer.WriteStartObject();
+        foreach (var (k, v) in L10n.DumpAllForDebug())
+            writer.WriteString(k, v);
+        writer.WriteEndObject();
+        writer.WritePropertyName("fieldHelp");
+        writer.WriteStartObject();
+        foreach (var (k, v) in ApiFieldHelp.DumpAllForDebug().OrderBy(p => p.Key, StringComparer.Ordinal))
+            writer.WriteString(k, v);
+        writer.WriteEndObject();
         writer.WriteEndObject();
     }
 }

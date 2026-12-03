@@ -94,9 +94,10 @@ public sealed partial class VmStorageSettingsView
                 UpdateApply(d);
             }, message => { d.ParentError = message; ShowParent(); UpdateApply(d); });
         }
+        bool vmPowerLocked = d.Access.Kind is VmDiskAccessKind.VmRunning or VmDiskAccessKind.VmSavedOrPaused;
         void ShowParent()
         {
-            if (!d.AccessKnown) { feedback.Content = null; return; }
+            if (!d.AccessKnown || (!d.ParentDirty && vmPowerLocked)) { feedback.Content = null; return; }
             if (d.ParentError != null) feedback.Content = Banner(d.ParentError, InfoBarSeverity.Error);
             else if (d.ParentChain == null)
                 feedback.Content = Banner(d.InspectionError == null ? L10n.Get("Storage_CheckingParentChain") : L10n.Get("Storage_NoChainRetry"), InfoBarSeverity.Informational);
@@ -132,7 +133,7 @@ public sealed partial class VmStorageSettingsView
 
         bool complete = d.SavedChain is { IsComplete: true, Nodes.Count: > 1 };
         bool canExport = CanWrite && complete && d.Access.CanExport;
-        string exportDesc = !d.AccessKnown || complete
+        string exportDesc = !d.AccessKnown || complete || vmPowerLocked
             ? L10n.Get("Storage_ExportChainHelp")
             : L10n.Get("Storage_UnverifiedExport");
         rows.Add(SettingRow(
@@ -140,11 +141,11 @@ public sealed partial class VmStorageSettingsView
             exportDesc,
             Command(L10n.Get("Storage_Export"), () => { d.ExportOpen = !d.ExportOpen; d.MergeOpen = false; Render(); }, enabled: canExport),
             canExport,
-            canExport ? null : !complete ? exportDesc : disabledReason));
+            canExport ? null : vmPowerLocked ? disabledReason : (!complete ? exportDesc : disabledReason)));
         if (d.ExportOpen && canExport) rows.Add(ExportRow(d));
 
         bool canMerge = CanWrite && complete && d.Access.CanMerge;
-        string mergeDesc = !d.AccessKnown || complete
+        string mergeDesc = !d.AccessKnown || complete || vmPowerLocked
             ? L10n.Get("Storage_MergeParentHelp")
             : L10n.Get("Storage_UnverifiedMerge");
         rows.Add(SettingRow(
@@ -152,7 +153,7 @@ public sealed partial class VmStorageSettingsView
             mergeDesc,
             Command(L10n.Get("Cp_MenuMerge"), () => { d.MergeOpen = !d.MergeOpen; d.ExportOpen = false; Render(); }, enabled: canMerge),
             canMerge,
-            canMerge ? null : !complete ? mergeDesc : disabledReason));
+            canMerge ? null : vmPowerLocked ? disabledReason : (!complete ? mergeDesc : disabledReason)));
         if (d.MergeOpen && canMerge) rows.Add(MergeRow(d, d.SavedChain!));
     }
 

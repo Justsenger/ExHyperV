@@ -38,15 +38,15 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         };
     }
 
-    protected override async Task LoadAsync()
+    protected override bool CanRevalidate => activeDialog == null && !confirmDisable;
+
+    protected override Task LoadAsync() => PresentSettingsAsync(VmSettingsCache.VtpmState, ApplySnapshot);
+
+    private void ApplySnapshot(DeviceSettings<VmVtpmInfo?> snapshot)
     {
-        var context = await ReadContextAsync();
-        var result = context.Generation == 2 ? await VmSecurityService.GetVtpmStateAsync(VmId).WaitAsync(CancellationToken) : null;
-        if (result is { HasData: false }) throw new InvalidOperationException(result.Error);
-        if (IsStopped) return;
-        generation = context.Generation;
-        power = context.State;
-        info = result?.Data;
+        generation = snapshot.Context.Generation;
+        power = snapshot.Context.State;
+        info = snapshot.Items;
         if (!CanEdit || info?.TpmEnabled != true) confirmDisable = false;
         hasLoadedData = true;
         Render();
@@ -78,6 +78,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
 
     private async Task FinishWriteAsync(ApiResponse result)
     {
+        SettingsCache.Invalidate(VmId, VmSettingsCache.VtpmState);
         if (result.Success || result.Steps.Any(s => s.State == OperationStepState.Succeeded)) NotifyChanged();
         await ReloadAfterWriteAsync(result);
     }
@@ -200,11 +201,7 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         panel.Children.Add(CardShell(this, header, body, dangerStrip));
 
         if (generation != 2) return;
-        if (!Offline)
-        {
-            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_OfflineToggle"), InfoBarSeverity.Warning));
-        }
-        else if (MissingKey)
+        if (MissingKey)
         {
             var bar = InlineBanner(this, L10n.Get("Vtpm_RebindHint"), InfoBarSeverity.Warning);
             if (bar.Child is Grid g)
@@ -306,11 +303,9 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             L10n.Get("Vtpm_AuthorizationHelp"),
             grantActions,
             below: hostList.Children.Count > 0 ? hostList : null,
-            enabled: generation == 2,
-            disabledTooltip: L10n.Get("Vtpm_OnlyGen2")));
-
-        if (generation == 2 && !Offline)
-            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_OfflinePolicy"), InfoBarSeverity.Warning));
+            enabled: generation == 2 && Offline,
+            disabledTooltip: generation != 2 ? L10n.Get("Vtpm_OnlyGen2") : L10n.Get("Cond_PoweredOff"),
+            isHardUnsupported: generation != 2));
     }
 
     private Border BuildAuthorizedHostStrip(string hostName, string badgeText, string rightDetail, Button? actionButton)
@@ -433,10 +428,6 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
         if (generation != 2)
         {
             panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_PolicyRequiresGen2"), InfoBarSeverity.Informational));
-        }
-        else if (!Offline)
-        {
-            panel.Children.Add(InlineBanner(this, L10n.Get("Vtpm_OfflinePolicy"), InfoBarSeverity.Warning));
         }
         else if (info?.Shielded == true)
         {

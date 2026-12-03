@@ -134,16 +134,12 @@ public sealed partial class VmDashboardView
         lastHoverWidth = 0;
         lastHoverHeight = 0;
         PreviewBorder.Visibility = Visibility.Collapsed;
-        if (MonitorFallbackIcon != null)
-            MonitorFallbackIcon.Visibility = Visibility.Visible;
     }
 
     private void ShowPreviewSignal(ImageSource source)
     {
         PreviewBrush.ImageSource = source;
         PreviewBorder.Visibility = Visibility.Visible;
-        if (MonitorFallbackIcon != null)
-            MonitorFallbackIcon.Visibility = Visibility.Collapsed;
     }
 
     private void InitializePreviewHover()
@@ -457,8 +453,6 @@ public sealed partial class VmDashboardView
                                 {
                                     if (PreviewBorder.Visibility != Visibility.Visible)
                                         PreviewBorder.Visibility = Visibility.Visible;
-                                    if (MonitorFallbackIcon != null)
-                                        MonitorFallbackIcon.Visibility = Visibility.Collapsed;
                                 }
                                 else
                                 {
@@ -526,7 +520,7 @@ public sealed partial class VmDashboardView
 
     internal async Task ShowGpuSelectSnapshotAsync()
     {
-        OpenTopTab("devices", "gpu");
+        await JumpToSettingsAsync("devices", "gpu");
         var gpuView = SettingsHost.Content as Settings.Gpu.VmGpuSettingsView
             ?? (SettingsHost.Content as Microsoft.UI.Xaml.Controls.ScrollViewer)?.Content as Settings.Gpu.VmGpuSettingsView;
         if (gpuView != null)
@@ -540,6 +534,24 @@ public sealed partial class VmDashboardView
             ?? (SettingsHost.Content as Microsoft.UI.Xaml.Controls.ScrollViewer)?.Content as Settings.Gpu.VmGpuSettingsView;
         if (gpuView != null)
             await gpuView.ShowDebugDeploymentSnapshotAsync(stage);
+    }
+
+    internal async Task ShowTabForSnapshotAsync(string topKey, string? subKey = null)
+    {
+        await JumpToSettingsAsync(topKey, subKey);
+        if (string.Equals(topKey, "devices", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(subKey, "gpu", StringComparison.OrdinalIgnoreCase))
+        {
+            var gpuView = SettingsHost.Content as Settings.Gpu.VmGpuSettingsView
+                ?? (SettingsHost.Content as Microsoft.UI.Xaml.Controls.ScrollViewer)?.Content as Settings.Gpu.VmGpuSettingsView;
+            gpuView?.ShowDebugOverviewSnapshot();
+        }
+        await Task.Delay(450);
+        if (settingsWork.Count > 0)
+        {
+            try { await Task.WhenAll(settingsWork.ToArray()).WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch { }
+        }
     }
 
     internal Task ShowPreviewHoverSnapshotAsync()
@@ -565,7 +577,6 @@ public sealed partial class VmDashboardView
         SystemIconPanel.Visibility = Visibility.Collapsed;
         MonitorPreview.Visibility = Visibility.Visible;
         ClearPreviewSignal();
-        MonitorFallbackIcon.Source = OsIconSource.Get(current?.OsIconName);
         return Task.CompletedTask;
     }
 

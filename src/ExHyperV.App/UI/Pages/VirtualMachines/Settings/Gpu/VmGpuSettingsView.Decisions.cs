@@ -76,14 +76,14 @@ public sealed partial class VmGpuSettingsView
         return null;
     }
 
-    private UIElement BuildDecisionPanel(GpuDecisionRequest request, GpuDeploymentSnapshot value) => request.Kind switch
+    private (UIElement Body, FrameworkElement? HeaderActions) BuildDecisionPanel(GpuDecisionRequest request, GpuDeploymentSnapshot value) => request.Kind switch
     {
         GpuDecisionKind.SelectPartition => BuildPartitionsDecisionPanel(request),
         GpuDecisionKind.SelectLinuxBundle => BuildLinuxBundleDecisionPanel(request, value),
-        _ => new Border()
+        _ => (new Border(), null)
     };
 
-    private UIElement BuildPartitionsDecisionPanel(GpuDecisionRequest request)
+    private (UIElement Body, FrameworkElement HeaderActions) BuildPartitionsDecisionPanel(GpuDecisionRequest request)
     {
         var list = new StackPanel { Spacing = 8 };
         GpuDeploymentPartition? selectedPartition = request.Partitions.FirstOrDefault(p =>
@@ -365,9 +365,8 @@ public sealed partial class VmGpuSettingsView
         var decisionBody = new StackPanel { Spacing = 10 };
         decisionBody.Children.Add(list);
         decisionBody.Children.Add(hintText);
-        decisionBody.Children.Add(actionRow);
 
-        return new Border
+        var body = new Border
         {
             Background = ThemeHelper.SubtleHighlightBrush(ActualTheme, 6, 5),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
@@ -377,21 +376,16 @@ public sealed partial class VmGpuSettingsView
             Margin = new Thickness(0, 2, 0, 4),
             Child = decisionBody
         };
+        return (body, actionRow);
     }
 
-    private UIElement BuildLinuxBundleDecisionPanel(GpuDecisionRequest request, GpuDeploymentSnapshot value)
+    private (UIElement Body, FrameworkElement HeaderActions) BuildLinuxBundleDecisionPanel(GpuDecisionRequest request, GpuDeploymentSnapshot value)
     {
         var decisionBody = new StackPanel { Spacing = 10 };
 
         if (!string.IsNullOrWhiteSpace(value.BundleError))
         {
-            decisionBody.Children.Add(new InfoBar
-            {
-                Severity = InfoBarSeverity.Error,
-                IsOpen = true,
-                IsClosable = false,
-                Message = value.BundleError
-            });
+            Notice(value.BundleError, InfoBarSeverity.Error);
         }
 
         var list = new StackPanel { Spacing = 8 };
@@ -413,13 +407,12 @@ public sealed partial class VmGpuSettingsView
         pickerGrid.Children.Add(browseBtn);
         localPickerSub.Children.Add(pickerGrid);
 
-        var inspectBar = new InfoBar
+        var inspectHost = new ContentControl
         {
-            IsClosable = false,
-            IsOpen = false,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Visibility = Visibility.Collapsed
         };
-        localPickerSub.Children.Add(inspectBar);
+        localPickerSub.Children.Add(inspectHost);
 
         var actionRow = new StackPanel
         {
@@ -450,45 +443,42 @@ public sealed partial class VmGpuSettingsView
 
             if (!isLocal || !hasPath)
             {
-                inspectBar.IsOpen = false;
-                inspectBar.Visibility = Visibility.Collapsed;
+                inspectHost.Content = null;
+                inspectHost.Visibility = Visibility.Collapsed;
             }
             else if (!isZip)
             {
-                inspectBar.Severity = InfoBarSeverity.Error;
-                inspectBar.Message = L10n.Get("Gpu_BundleMustBeZip");
-                inspectBar.IsOpen = true;
-                inspectBar.Visibility = Visibility.Visible;
+                inspectHost.Content = null;
+                inspectHost.Visibility = Visibility.Collapsed;
+                Notice(L10n.Get("Gpu_BundleMustBeZip"), InfoBarSeverity.Error);
             }
             else if (inspectingBundle)
             {
-                inspectBar.Severity = InfoBarSeverity.Informational;
-                inspectBar.Message = L10n.Get("Gpu_BundleChecking");
-                inspectBar.IsOpen = true;
-                inspectBar.Visibility = Visibility.Visible;
+                inspectHost.Content = DeviceWorkbench.InlineBanner(this, L10n.Get("Gpu_BundleChecking"), InfoBarSeverity.Informational);
+                inspectHost.Visibility = Visibility.Visible;
             }
             else if (!string.IsNullOrWhiteSpace(inspectedBundleError))
             {
-                inspectBar.Severity = InfoBarSeverity.Error;
-                inspectBar.Message = inspectedBundleError;
-                inspectBar.IsOpen = true;
-                inspectBar.Visibility = Visibility.Visible;
+                inspectHost.Content = null;
+                inspectHost.Visibility = Visibility.Collapsed;
+                Notice(inspectedBundleError, InfoBarSeverity.Error);
             }
             else if (hasMatchedValid)
             {
-                inspectBar.Severity = InfoBarSeverity.Success;
-                inspectBar.Message = L10n.Format(
-                    "Gpu_BundleValidFormat",
-                    inspectedBundleInfo!.Architecture,
-                    inspectedBundleInfo.Version,
-                    inspectedBundleInfo.KernelCount);
-                inspectBar.IsOpen = true;
-                inspectBar.Visibility = Visibility.Visible;
+                inspectHost.Content = DeviceWorkbench.InlineBanner(
+                    this,
+                    L10n.Format(
+                        "Gpu_BundleValidFormat",
+                        inspectedBundleInfo!.Architecture,
+                        inspectedBundleInfo.Version,
+                        inspectedBundleInfo.KernelCount),
+                    InfoBarSeverity.Success);
+                inspectHost.Visibility = Visibility.Visible;
             }
             else
             {
-                inspectBar.IsOpen = false;
-                inspectBar.Visibility = Visibility.Collapsed;
+                inspectHost.Content = null;
+                inspectHost.Visibility = Visibility.Collapsed;
             }
 
             continueBtn.IsEnabled = !isLocal || (isZip && !inspectingBundle && hasMatchedValid);
@@ -722,9 +712,8 @@ public sealed partial class VmGpuSettingsView
 
         decisionBody.Children.Add(list);
         decisionBody.Children.Add(localPickerSub);
-        decisionBody.Children.Add(actionRow);
 
-        return new Border
+        var body = new Border
         {
             Background = ThemeHelper.SubtleHighlightBrush(ActualTheme, 6, 5),
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
@@ -734,6 +723,7 @@ public sealed partial class VmGpuSettingsView
             Margin = new Thickness(0, 2, 0, 4),
             Child = decisionBody
         };
+        return (body, actionRow);
     }
 
 

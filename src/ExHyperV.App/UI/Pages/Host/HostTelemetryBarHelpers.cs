@@ -510,7 +510,7 @@ internal static class HostTelemetryBarHelpers
 
         var borderBtn = new Border
         {
-            CornerRadius = new CornerRadius(hasGroupTags ? 7 : 5),
+            CornerRadius = new CornerRadius(hasGroupTags ? 6 : 4),
             BorderThickness = new Thickness(1),
             MinHeight = 32,
             Padding = hasGroupTags ? new Thickness(0) : new Thickness(10, 5, 10, 5),
@@ -639,7 +639,7 @@ internal static class HostTelemetryBarHelpers
             BorderBrush = ThemeHelper.ThemeBrush(theme, "HostOverviewStrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 13, 16, 13),
+            Padding = new Thickness(18, 14, 18, 14),
             Child = content
         };
     }

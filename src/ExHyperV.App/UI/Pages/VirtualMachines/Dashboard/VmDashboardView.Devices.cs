@@ -53,6 +53,7 @@ public sealed partial class VmDashboardView
         public string Manu { get; init; } = "";
         public string Vendor { get; init; } = "";
         public string MemoryText { get; init; } = MissingText;
+        public ulong? MemoryBytes { get; init; }
         public string DriverVersion { get; init; } = MissingText;
         public string InstanceId { get; init; } = MissingText;
         public string ReadingText { get; set; } = "---";
@@ -356,6 +357,7 @@ public sealed partial class VmDashboardView
             Manu = row.Get(VmGpuFields.Manu) is { HasValue: true } manu ? manu.Value ?? "" : "",
             Vendor = row.Get(VmGpuFields.Vendor) is { HasValue: true } vendor ? vendor.Value ?? "" : "",
             MemoryText = memText,
+            MemoryBytes = bytes,
             DriverVersion = Text(row, VmGpuFields.DriverVersion),
             InstanceId = Text(row, VmGpuFields.HostDeviceInstanceId),
             ReadingText = gpuReadingText

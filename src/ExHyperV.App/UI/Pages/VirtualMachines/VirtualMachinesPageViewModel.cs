@@ -76,7 +76,11 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
     private VmListItem? selected;
     private string filter = "";
 
-    public VirtualMachinesPageViewModel() => RefreshCommand = new AsyncRelayCommand(RefreshAsync);
+    public VirtualMachinesPageViewModel()
+    {
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync);
+        SidebarEntries.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsSearchEmpty));
+    }
 
     public IAsyncRelayCommand RefreshCommand { get; }
     public VmInfoCache Cache { get; } = new();
@@ -89,6 +93,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
     internal event Action<string>? ErrorOccurred;
     public VmListItem? Selected { get => selected; set => SetProperty(ref selected, value); }
     public bool IsFilterEmpty => Filter.Length == 0;
+    public bool IsSearchEmpty => !string.IsNullOrWhiteSpace(Filter) && SidebarEntries.Count == 0;
     public string Filter
     {
         get => filter;
@@ -97,6 +102,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
             if (!SetProperty(ref filter, value)) return;
             OnPropertyChanged(nameof(IsFilterEmpty));
             ApplyFilter();
+            OnPropertyChanged(nameof(IsSearchEmpty));
         }
     }
 
