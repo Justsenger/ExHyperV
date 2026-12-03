@@ -1,0 +1,429 @@
+/* ExHyperV unified layout & palette for Starlight (/docs/*) — aligned 1:1 with /os/ and /api/ */
+
+:root,
+:root[data-theme='dark'],
+:root[data-theme='light'],
+::backdrop {
+  --topbar-height: 68px;
+  --background: #020610;
+  --text: #eef5ff;
+  --muted: #93b0d2;
+  --accent: #58ccff;
+  --searchColor: rgba(12, 26, 50, 0.58);
+  --container: rgba(56, 178, 255, 0.20);
+  --textHighlight: #f8fcff;
+  --buttonHighlight: rgba(56, 178, 255, 0.28);
+  --highlightSelection: rgba(120, 192, 255, 0.09);
+  --surface-raised: rgba(11, 23, 46, 0.54);
+  --surface-hover: rgba(18, 36, 68, 0.68);
+  --ui-border: rgba(138, 198, 255, 0.17);
+  --ui-border-strong: rgba(88, 204, 255, 0.44);
+  --focus: #58ccff;
+
+  --sl-font: 'ExHyperV Brand', 'ExHyperV Resource Rounded CN', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --sl-nav-height: 68px;
+  --sl-sidebar-width: 348px;
+  --sl-content-width: 56rem;
+
+  --sl-color-white: #f8fcff;
+  --sl-color-gray-1: #eef5ff;
+  --sl-color-gray-2: #d3e4fb;
+  --sl-color-gray-3: #93b0d2;
+  --sl-color-gray-4: #5f7fa6;
+  --sl-color-gray-5: rgba(138, 198, 255, 0.17);
+  --sl-color-gray-6: #0d1c36;
+  --sl-color-gray-7: #081224;
+  --sl-color-black: #020610;
+
+  --sl-color-accent-low: rgba(56, 178, 255, 0.18);
+  --sl-color-accent: #58ccff;
+  --sl-color-accent-high: #96e0ff;
+
+  --sl-color-text: #e2eeff;
+  --sl-color-text-accent: #7fdbff;
+  --sl-color-text-invert: #041022;
+  --sl-color-bg: #020610;
+  --sl-color-bg-nav: transparent;
+  --sl-color-bg-sidebar: transparent;
+  --sl-color-bg-inline-code: rgba(56, 152, 255, 0.18);
+  --sl-color-hairline-light: rgba(138, 198, 255, 0.16);
+  --sl-color-hairline: rgba(138, 198, 255, 0.13);
+  --sl-color-hairline-shade: rgba(138, 198, 255, 0.13);
+  --sl-color-backdrop-overlay: rgba(2, 6, 16, 0.70);
+
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #020610;
+  background-image:
+    conic-gradient(from 215deg at 78% -12%, transparent 0deg, rgba(64, 156, 255, 0.13) 26deg, rgba(130, 212, 255, 0.08) 44deg, transparent 74deg),
+    radial-gradient(ellipse 56% 44% at 69% 48%, rgba(32, 138, 255, 0.21) 0%, rgba(16, 72, 220, 0.10) 48%, transparent 78%),
+    radial-gradient(ellipse 720px 560px at 69% 48%, rgba(7, 38, 175, 0.24) 0%, rgba(4, 18, 82, 0.12) 45%, rgba(2, 8, 36, 0.04) 70%, transparent 90%),
+    radial-gradient(ellipse 92% 82% at 8% 6%, rgba(18, 46, 86, 0.76) 0%, rgba(10, 26, 54, 0.40) 38%, rgba(5, 13, 28, 0.14) 64%, transparent 86%),
+    linear-gradient(135deg, #0b1b32 0%, #050d1d 38%, #020610 72%, #010206 100%);
+  background-attachment: fixed;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(136, 168, 208, 0.26); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(82, 200, 255, 0.48); }
+
+/* Floating glass Topbar — identical coordinates to /, /os/, /desktop/, /api/ */
+.page > header.header {
+  background: transparent;
+  border-bottom: 0;
+  padding: 0;
+  pointer-events: none;
+  z-index: 1100;
+}
+
+.ex-top {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--topbar-height);
+  width: 100%;
+  z-index: 1100;
+}
+
+.ex-top a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ex-top svg {
+  display: block;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.ex-top .nav-wrapper {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px;
+  gap: 6px;
+}
+
+.ex-top .topbar-links {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+}
+
+.ex-top .topbar-links a {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.ex-top .topbar-actions {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Mobile menu button harmonized with floating pill */
+button.sl-menu-button {
+  top: 18px;
+  inset-inline-end: 14px;
+  z-index: 1110;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 196, 255, 0.2);
+  background: rgba(13, 20, 34, 0.86);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: #edf4ff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+}
+
+button.sl-menu-button:has(~ :popover-open) {
+  background: rgba(82, 200, 255, 0.18);
+  border-color: rgba(82, 200, 255, 0.42);
+  color: #ffffff;
+}
+
+/* Left sidebar: full-height seamless column on desktop, frosted drawer on mobile */
+.sidebar-pane {
+  background: rgba(6, 11, 20, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+@media (min-width: 50rem) {
+  .sidebar-pane {
+    inset-block: 0;
+    padding-top: var(--topbar-height);
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-inline-end: 1px solid rgba(140, 184, 240, 0.10);
+  }
+}
+
+.sidebar-content {
+  padding: 14px 14px 48px;
+  gap: 14px;
+}
+
+@media (min-width: 70rem) {
+  .sidebar-pane {
+    padding-top: 0;
+  }
+}
+
+@media (min-width: 72rem) {
+  .right-sidebar-container {
+    width: 256px !important;
+  }
+  .right-sidebar {
+    width: 256px !important;
+    padding-top: 14px !important;
+  }
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: calc(100% - 256px) !important;
+  }
+}
+
+/* Search bar aligned 1:1 with /os/ .searchbar and topbar pill (top=14px, height=44px) */
+.ex-docs-sidebar-search {
+  padding: 0;
+}
+
+.ex-docs-sidebar-search button[data-open-modal] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 11px;
+  background: var(--searchColor);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  color: rgba(136, 162, 194, 0.85);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.ex-docs-sidebar-search button[data-open-modal]:hover {
+  border-color: rgba(148, 196, 255, 0.22);
+  background: rgba(20, 34, 58, 0.84);
+  color: #edf4ff;
+}
+
+.ex-docs-sidebar-search button[data-open-modal] > span {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.ex-docs-sidebar-search button[data-open-modal] > kbd {
+  display: inline-flex !important;
+  margin-inline-start: auto;
+  border: 1px solid rgba(148, 196, 255, 0.14);
+  background: rgba(132, 184, 255, 0.07);
+  color: #88a2c2;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+}
+
+/* Calm, uniform sidebar tree typography matching /os/ */
+.sidebar-content ul.top-level {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-content ul.top-level > li + li {
+  margin-top: 0;
+}
+
+.sidebar-content .large {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(235, 244, 255, 0.90);
+}
+
+.sidebar-content summary,
+.sidebar-content a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(226, 238, 255, 0.86);
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.sidebar-content ul ul {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-content ul ul li {
+  margin-inline-start: 14px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid rgba(140, 184, 240, 0.12);
+}
+
+.sidebar-content ul ul a {
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(206, 224, 248, 0.82);
+}
+
+.sidebar-content ul.top-level > li > a[href='/docs/gpu/']::before,
+.sidebar-content ul.top-level > li > details > summary > .group-label::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 9px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  opacity: 0.88;
+  vertical-align: -3px;
+}
+
+.sidebar-content ul.top-level > li > a[href='/docs/gpu/']::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2048 2048'%3E%3Cpath fill='black' d='M2048 576L2048 1344Q2048 1383 2033 1418Q2018 1453 1991.5 1479.5Q1965 1506 1930 1521Q1895 1536 1856 1536L1792 1536L1792 1728Q1792 1754 1773 1773Q1754 1792 1728 1792L1216 1792Q1195 1792 1182 1784.5Q1169 1777 1162 1763.5Q1155 1750 1153 1733Q1151 1716 1151 1696Q1151 1684 1152 1672L1152 1656Q1153 1644 1153 1632Q1153 1613 1150.5 1595.5Q1148 1578 1141.5 1564.5Q1135 1551 1122 1543.5Q1109 1536 1088 1536Q1067 1536 1054 1543.5Q1041 1551 1034 1564.5Q1027 1578 1025 1595.5Q1023 1613 1023 1632Q1023 1644 1024 1656L1024 1672Q1025 1684 1025 1696Q1025 1716 1022.5 1733Q1020 1750 1013.5 1763.5Q1007 1777 994 1784.5Q981 1792 960 1792L448 1792Q422 1792 403 1773Q384 1754 384 1728L384 1536L256 1536L256 1856Q256 1882 237 1901Q218 1920 192 1920Q166 1920 147 1901Q128 1882 128 1856L128 256Q120 256 111.5 256.5Q103 257 94 257Q77 257 60.5 255Q44 253 30.5 246.5Q17 240 8.5 227Q0 214 0 192Q0 166 19 147Q38 128 64 128L192 128Q218 128 237 147Q256 166 256 192L256 384L1856 384Q1895 384 1930 399Q1965 414 1991.5 440.5Q2018 467 2033 502Q2048 537 2048 576ZM1920 576Q1920 550 1901 531Q1882 512 1856 512L256 512L256 1408L1856 1408Q1882 1408 1901 1389Q1920 1370 1920 1344ZM960 640Q986 640 1005 659Q1024 678 1024 704L1024 1088Q1024 1114 1005 1133Q986 1152 960 1152L448 1152Q422 1152 403 1133Q384 1114 384 1088L384 704Q384 678 403 659Q422 640 448 640ZM1152 704Q1152 678 1171 659Q1190 640 1216 640Q1242 640 1261 659Q1280 678 1280 704Q1280 730 1261 749Q1242 768 1216 768Q1190 768 1171 749Q1152 730 1152 704ZM1408 704Q1408 678 1427 659Q1446 640 1472 640Q1498 640 1517 659Q1536 678 1536 704Q1536 730 1517 749Q1498 768 1472 768Q1446 768 1427 749Q1408 730 1408 704ZM1792 704Q1792 730 1773 749Q1754 768 1728 768Q1702 768 1683 749Q1664 730 1664 704Q1664 678 1683 659Q1702 640 1728 640Q1754 640 1773 659Q1792 678 1792 704ZM512 1024L896 1024L896 768L512 768ZM1216 1024Q1190 1024 1171 1005Q1152 986 1152 960Q1152 934 1171 915Q1190 896 1216 896L1472 896Q1498 896 1517 915Q1536 934 1536 960Q1536 986 1517 1005Q1498 1024 1472 1024ZM1792 960Q1792 986 1773 1005Q1754 1024 1728 1024Q1702 1024 1683 1005Q1664 986 1664 960Q1664 934 1683 915Q1702 896 1728 896Q1754 896 1773 915Q1792 934 1792 960ZM1280 1216Q1280 1242 1261 1261Q1242 1280 1216 1280Q1190 1280 1171 1261Q1152 1242 1152 1216Q1152 1190 1171 1171Q1190 1152 1216 1152Q1242 1152 1261 1171Q1280 1190 1280 1216ZM1728 1152Q1754 1152 1773 1171Q1792 1190 1792 1216Q1792 1242 1773 1261Q1754 1280 1728 1280L1472 1280Q1446 1280 1427 1261Q1408 1242 1408 1216Q1408 1190 1427 1171Q1446 1152 1472 1152ZM907 1536L512 1536L512 1664L896 1664Q896 1652 895.5 1640.5Q895 1629 895 1618Q895 1597 897 1577.5Q899 1558 907 1536ZM1664 1664L1664 1536L1269 1536Q1277 1558 1278.5 1577.5Q1280 1597 1280 1618L1280 1664Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2048 2048'%3E%3Cpath fill='black' d='M2048 576L2048 1344Q2048 1383 2033 1418Q2018 1453 1991.5 1479.5Q1965 1506 1930 1521Q1895 1536 1856 1536L1792 1536L1792 1728Q1792 1754 1773 1773Q1754 1792 1728 1792L1216 1792Q1195 1792 1182 1784.5Q1169 1777 1162 1763.5Q1155 1750 1153 1733Q1151 1716 1151 1696Q1151 1684 1152 1672L1152 1656Q1153 1644 1153 1632Q1153 1613 1150.5 1595.5Q1148 1578 1141.5 1564.5Q1135 1551 1122 1543.5Q1109 1536 1088 1536Q1067 1536 1054 1543.5Q1041 1551 1034 1564.5Q1027 1578 1025 1595.5Q1023 1613 1023 1632Q1023 1644 1024 1656L1024 1672Q1025 1684 1025 1696Q1025 1716 1022.5 1733Q1020 1750 1013.5 1763.5Q1007 1777 994 1784.5Q981 1792 960 1792L448 1792Q422 1792 403 1773Q384 1754 384 1728L384 1536L256 1536L256 1856Q256 1882 237 1901Q218 1920 192 1920Q166 1920 147 1901Q128 1882 128 1856L128 256Q120 256 111.5 256.5Q103 257 94 257Q77 257 60.5 255Q44 253 30.5 246.5Q17 240 8.5 227Q0 214 0 192Q0 166 19 147Q38 128 64 128L192 128Q218 128 237 147Q256 166 256 192L256 384L1856 384Q1895 384 1930 399Q1965 414 1991.5 440.5Q2018 467 2033 502Q2048 537 2048 576ZM1920 576Q1920 550 1901 531Q1882 512 1856 512L256 512L256 1408L1856 1408Q1882 1408 1901 1389Q1920 1370 1920 1344ZM960 640Q986 640 1005 659Q1024 678 1024 704L1024 1088Q1024 1114 1005 1133Q986 1152 960 1152L448 1152Q422 1152 403 1133Q384 1114 384 1088L384 704Q384 678 403 659Q422 640 448 640ZM1152 704Q1152 678 1171 659Q1190 640 1216 640Q1242 640 1261 659Q1280 678 1280 704Q1280 730 1261 749Q1242 768 1216 768Q1190 768 1171 749Q1152 730 1152 704ZM1408 704Q1408 678 1427 659Q1446 640 1472 640Q1498 640 1517 659Q1536 678 1536 704Q1536 730 1517 749Q1498 768 1472 768Q1446 768 1427 749Q1408 730 1408 704ZM1792 704Q1792 730 1773 749Q1754 768 1728 768Q1702 768 1683 749Q1664 730 1664 704Q1664 678 1683 659Q1702 640 1728 640Q1754 640 1773 659Q1792 678 1792 704ZM512 1024L896 1024L896 768L512 768ZM1216 1024Q1190 1024 1171 1005Q1152 986 1152 960Q1152 934 1171 915Q1190 896 1216 896L1472 896Q1498 896 1517 915Q1536 934 1536 960Q1536 986 1517 1005Q1498 1024 1472 1024ZM1792 960Q1792 986 1773 1005Q1754 1024 1728 1024Q1702 1024 1683 1005Q1664 986 1664 960Q1664 934 1683 915Q1702 896 1728 896Q1754 896 1773 915Q1792 934 1792 960ZM1280 1216Q1280 1242 1261 1261Q1242 1280 1216 1280Q1190 1280 1171 1261Q1152 1242 1152 1216Q1152 1190 1171 1171Q1190 1152 1216 1152Q1242 1152 1261 1171Q1280 1190 1280 1216ZM1728 1152Q1754 1152 1773 1171Q1792 1190 1792 1216Q1792 1242 1773 1261Q1754 1280 1728 1280L1472 1280Q1446 1280 1427 1261Q1408 1242 1408 1216Q1408 1190 1427 1171Q1446 1152 1472 1152ZM907 1536L512 1536L512 1664L896 1664Q896 1652 895.5 1640.5Q895 1629 895 1618Q895 1597 897 1577.5Q899 1558 907 1536ZM1664 1664L1664 1536L1269 1536Q1277 1558 1278.5 1577.5Q1280 1597 1280 1618L1280 1664Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.sidebar-content ul.top-level > li > details > summary > .group-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sidebar-content ul.top-level > li > details > summary > .group-label::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 9-4 3 4 3m8-6 4 3-4 3M13.5 6l-3 12'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 9-4 3 4 3m8-6 4 3-4 3M13.5 6l-3 12'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.sidebar-content summary:hover,
+.sidebar-content a:hover {
+  background: var(--highlightSelection);
+  color: #ffffff;
+}
+
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+  background: var(--container);
+  border-color: rgba(82, 200, 255, 0.32);
+  color: var(--textHighlight);
+  font-weight: 600;
+}
+
+/* Remove Starlight's full-bleed horizontal panel dividers, tighten top clearance below floating pill, and left-align content */
+.main-frame {
+  padding-top: calc(58px + var(--sl-mobile-toc-height, 0rem)) !important;
+}
+
+.content-panel {
+  border-top: 0 !important;
+  padding: 12px 32px 14px !important;
+}
+
+.content-panel + .content-panel {
+  border-top: 0 !important;
+  padding-top: 4px !important;
+  padding-bottom: 24px !important;
+}
+
+.content-panel .sl-container {
+  margin-inline: 0 !important;
+}
+
+.content-panel:has(.sl-container:empty),
+.content-panel .sl-markdown-content:empty,
+main footer.sl-flex {
+  display: none !important;
+}
+
+.content-panel h1#_top {
+  margin-bottom: 0;
+  font-size: clamp(24px, 2.8vw, 28px);
+  font-weight: 600;
+  color: #f4f8ff;
+  letter-spacing: -0.01em;
+}
+
+/* Right TOC panel */
+.right-sidebar {
+  border-inline-start: 1px solid rgba(140, 184, 240, 0.09);
+}
+
+/* Pagefind search modal glass styling */
+site-search dialog {
+  border-radius: 16px;
+  border: 1px solid rgba(148, 196, 255, 0.22);
+  background: rgba(8, 15, 28, 0.95);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+}
+
+/* Reset Starlight markdown prose list/table overrides inside custom data tables */
+.sl-markdown-content > h2,
+.sl-markdown-content > .sl-heading-wrapper.level-h2 {
+  margin-top: 28px;
+  margin-bottom: 10px;
+  scroll-margin-top: 84px;
+}
+
+.sl-markdown-content > h2:first-child,
+.sl-markdown-content > .sl-heading-wrapper.level-h2:first-child {
+  margin-top: 6px;
+}
+
+.sl-markdown-content > h2,
+.sl-markdown-content > .sl-heading-wrapper.level-h2 > h2 {
+  font-size: 20px;
+  font-weight: 600;
+  color: #f8fcff;
+  line-height: 1.4;
+}
+
+.sl-markdown-content .ex-doc-embed :where(table, tr, th, td, ul, li, dl, dt, dd, p, details, summary) {
+  margin-top: revert;
+}
+
+.sl-markdown-content .ex-doc-embed table {
+  display: table;
+  width: 100%;
+}

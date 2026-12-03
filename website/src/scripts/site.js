@@ -1,4 +1,5 @@
 import { initializeLocalization } from './localization.js';
+import { translate } from '../data/interface-text.js';
 
 const motions = new WeakMap();
 let fullNameTarget;
@@ -49,7 +50,8 @@ function ensureNameInfoButton(source) {
   info.type = 'button';
   info.dataset.nameFor = source.id;
   info.dataset.fullNameLabel = source.dataset.fullName || '';
-  info.setAttribute('aria-label', `查看完整名称：${info.dataset.fullNameLabel}`);
+  const lang = document.documentElement.dataset.preferredLanguage || 'zh-CN';
+  info.setAttribute('aria-label', translate('fullName', lang, { name: info.dataset.fullNameLabel }));
   info.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg>';
   source.insertAdjacentElement('afterend', info);
   return info;
@@ -171,7 +173,7 @@ function initialize() {
   if (location.hash.startsWith('#/')) {
     const old = location.hash.slice(1);
     if (old === '/home' || old === '/') location.replace('/');
-    else if (/^\/(os(?:\/[a-z0-9-]+)?|docs|api|changelog)$/.test(old)) location.replace(old + '/');
+    else if (/^\/(os(?:\/[a-z0-9-]+)?|docs|api)$/.test(old)) location.replace(old + '/');
   }
   const sidebar = document.querySelector('#slide-out');
   const menu = document.querySelector('#sidebar-toggle');
@@ -239,11 +241,17 @@ function initialize() {
     else link.removeAttribute('aria-current');
   }
   closeSidebar();
+  if (!selected && matchMedia('(max-width: 999px)').matches) {
+    sidebar.classList.add('is-open');
+    if (menu) menu.setAttribute('aria-expanded', 'true');
+    if (backdrop) backdrop.hidden = false;
+  }
   if (sidebar.dataset.scrollPosition !== undefined) sidebar.scrollTop = Number(sidebar.dataset.scrollPosition);
   measureNames();
   document.fonts.ready.then(measureNames);
 }
 
+initializeLocalization();
 document.addEventListener('astro:after-swap', () => initializeLocalization());
 document.addEventListener('astro:page-load', initialize);
 document.addEventListener('astro:before-preparation', hideFullName);

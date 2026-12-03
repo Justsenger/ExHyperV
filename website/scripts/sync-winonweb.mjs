@@ -87,7 +87,7 @@ linkOrCopyDir(path.join(winOnWebDir, 'src', 'shells', 'win11'), path.join(WEBSIT
 linkOrCopyDir(path.join(winOnWebDir, 'src', 'wow'), path.join(WEBSITE_ROOT, 'src', 'wow'), preferCopy);
 linkOrCopyDir(path.join(winOnWebDir, 'public', 'win11'), path.join(WEBSITE_ROOT, 'public', 'win11'), preferCopy);
 linkOrCopyDir(path.join(winOnWebDir, 'public', 'wow'), path.join(WEBSITE_ROOT, 'public', 'wow'), preferCopy);
-linkOrCopyDir(path.join(winOnWebDir, 'public', 'wow-bundles'), path.join(WEBSITE_ROOT, 'public', 'wow-bundles'), preferCopy);
+rmSync(path.join(WEBSITE_ROOT, 'public', 'wow-bundles'), { recursive: true, force: true });
 linkOrCopyDir(path.join(winOnWebDir, 'public', 'packages'), path.join(WEBSITE_ROOT, 'public', 'packages'), preferCopy);
 
 console.log(`[sync-winonweb] Ready (${mode}): ${winOnWebDir}`);

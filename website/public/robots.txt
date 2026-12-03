@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /apps/
+Disallow: /wow/
+Disallow: /packages/
+
+Sitemap: https://exhyperv.com/sitemap.xml

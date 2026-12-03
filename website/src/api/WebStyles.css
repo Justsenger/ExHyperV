@@ -204,6 +204,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
 /* Keep the reference navigation narrow so content has room at desktop widths. */
 .layout { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); gap: 0 20px; padding-right: 24px; }
 .sidebar { position: sticky; top: var(--header); height: calc(100dvh - var(--header)); overflow: auto; padding: 16px 10px 36px; border-right: 1px solid var(--line); scrollbar-width: thin; }
+@media (min-width: 1120px) {
+  :root[data-site-context='website'] .site-header { position: fixed; inset: 0 0 auto; }
+  :root[data-site-context='website'] .sidebar { top: 0; height: 100dvh; padding-top: 14px; }
+  :root[data-site-context='website'] .search-box { min-height: 44px; }
+  :root[data-site-context='website'] .article { padding-top: calc(var(--header) + 24px); }
+}
 .search-box { display: flex; align-items: center; gap: 7px; min-height: 38px; margin-bottom: 14px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--search); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
 .search-box:focus-within { outline: 1px solid var(--accent); outline-offset: 2px; }
 .search-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }

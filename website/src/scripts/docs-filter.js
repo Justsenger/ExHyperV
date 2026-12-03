@@ -1,3 +1,6 @@
+import { translate } from '../data/interface-text.js';
+import { preferredLanguage } from './localization.js';
+
 export function initializeDocsPages() {
   for (const root of document.querySelectorAll('[data-docs-filter-root]')) {
     if (root.dataset.filterBound === 'true') continue;
@@ -39,7 +42,11 @@ export function initializeDocsPages() {
         if (matched) visibleCount += 1;
       }
 
-      if (countLabel) countLabel.textContent = `显示 ${visibleCount} / ${items.length} 条`;
+      if (countLabel) {
+        const vars = { visible: visibleCount, total: items.length };
+        countLabel.dataset.i18nVars = JSON.stringify(vars);
+        countLabel.textContent = translate('researchCountStatus', preferredLanguage(), vars);
+      }
       if (emptyBanner) emptyBanner.hidden = visibleCount > 0 || items.length === 0;
     }
 
@@ -65,20 +72,24 @@ export function initializeDocsPages() {
   for (const button of document.querySelectorAll('[data-copy-text]')) {
     if (button.dataset.copyBound === 'true') continue;
     button.dataset.copyBound = 'true';
+    let resetTimer = 0;
     button.addEventListener('click', async () => {
       const value = button.dataset.copyText || '';
       if (!value) return;
-      const original = button.textContent;
+      if (resetTimer) clearTimeout(resetTimer);
       try {
         await navigator.clipboard?.writeText(value);
-        button.textContent = '已复制';
-        setTimeout(() => { button.textContent = original; }, 1600);
+        button.textContent = translate('copiedBtn', preferredLanguage());
       } catch {
-        button.textContent = '复制失败';
-        setTimeout(() => { button.textContent = original; }, 1600);
+        button.textContent = translate('copyFailedBtn', preferredLanguage());
       }
+      resetTimer = window.setTimeout(() => {
+        resetTimer = 0;
+        button.textContent = translate('copyBtn', preferredLanguage());
+      }, 1600);
     });
   }
 }
 
+initializeDocsPages();
 document.addEventListener('astro:page-load', initializeDocsPages);

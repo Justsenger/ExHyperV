@@ -104,36 +104,55 @@ await assert.rejects(access(path.join(root, 'dist/wiki')), 'Removed /wiki/ route
 await assert.rejects(access(path.join(root, 'dist/os/windows-10-team-surface-hub/index.html')), 'Team page must be deleted');
 const generatedRoutes = await readdir(path.join(root, 'dist/os'));
 assert(!generatedRoutes.some(name => name.includes('arm32')), 'ARM32 routes must be removed');
-for (const route of ['changelog']) {
-  const html = await readFile(path.join(root, 'dist', route, 'index.html'), 'utf8');
-  const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/);
-  assert(main && main[1].trim() === '', `Unexpected placeholder content in ${route}`);
-}
+await assert.rejects(access(path.join(root, 'dist/changelog')), 'Removed /changelog/ route must not be generated');
 const home = await readFile(path.join(root, 'dist/index.html'), 'utf8');
 assert(home.includes('id="home-title"') && home.includes('src="/images/home-model-poster.webp"'), 'Homepage must show the product and 3D model poster');
 assert(home.includes('<home-model'), 'Homepage must include the interactive model');
 await access(path.join(root, 'dist/images/home-model-poster.webp'));
 await access(path.join(root, 'dist/models/exhyperv-icon.glb'));
 const osHome = await readFile(path.join(root, 'dist/os/index.html'), 'utf8');
-assert(osHome.includes('data-os-home') && osHome.includes('data-open-catalog'), 'OS home must render recommended entries and catalog trigger');
+const osMain = osHome.match(/<main\b[^>]*>([\s\S]*?)<\/main>/);
+assert(osMain && osMain[1].trim() === '', 'OS home must stay empty until a system is selected');
 const sidebarFamilies = [...osHome.matchAll(/data-family="([^"]+)"/g)];
 assert.deepEqual(sidebarFamilies.map(entry => entry[1]), catalog.categories.map(category => category.name), 'OS home sidebar must expose each available system family');
-const homeEntries = [...osHome.matchAll(/class="os-entry" href="\/os\/([^/"]+)\/"/g)].map(entry => entry[1]);
-assert(homeEntries.length > 0, 'OS home must render recommended system entries');
-for (const codename of homeEntries) assert(ids.includes(codename), `OS home links to unknown system: ${codename}`);
 const docs = await readFile(path.join(root, 'dist/docs/index.html'), 'utf8');
-assert(docs.includes('href="/api/"') && docs.includes('data-astro-reload'), 'API entry must load the standalone Core document');
-assert(docs.includes('href="/docs/gpu/"') && docs.includes('href="/docs/gpu-driver-research/"'), 'Docs index must link to GPU driver docs and research report');
+assert(docs.includes('href="/docs/api/"'), 'Docs sidebar must include native Core API entry');
+assert(docs.includes('href="/docs/gpu/"') && !docs.includes('href="/docs/gpu-driver-research/"'), 'Docs sidebar must link to GPU driver docs and omit hidden research archive entry');
 assert(!docs.includes('href="/sdk/"'), 'Old SDK entry remains');
+const docsApiOverview = await readFile(path.join(root, 'dist/docs/api/index.html'), 'utf8');
+const docsApiVmBasic = await readFile(path.join(root, 'dist/docs/api/vm/basic/index.html'), 'utf8');
+const docsApiConn = await readFile(path.join(root, 'dist/docs/api/business/connection/index.html'), 'utf8');
+assert(docsApiOverview.includes('data-core-api-page="overview"') && docsApiOverview.includes('VmQueryService'), 'Core API overview must render inside Starlight');
+assert(docsApiVmBasic.includes('data-core-api-page="vm/basic"') && docsApiConn.includes('data-core-api-page="business/connection"'), 'Core API capability pages must render inside Starlight');
 const gpuDocs = await readFile(path.join(root, 'dist/docs/gpu/index.html'), 'utf8');
-assert(gpuDocs.includes('data-docs-gpu') && gpuDocs.includes('NVIDIA GeForce'), 'GPU docs page must render driver requirements');
+assert(gpuDocs.includes('data-docs-gpu-compat') && gpuDocs.includes('check.ps1'), 'GPU docs page must render GPU-PV support table');
 const gpuResearch = await readFile(path.join(root, 'dist/docs/gpu-driver-research/index.html'), 'utf8');
 const gpuNvidia = await readFile(path.join(root, 'dist/docs/gpu-driver-research/nvidia/index.html'), 'utf8');
 assert(gpuResearch.includes('data-docs-gpu-research') && gpuNvidia.includes('id="nvidia-geforce"'), 'GPU research pages must render overview and vendor anchors');
 await assert.rejects(access(path.join(root, 'dist/sdk')), 'Removed /sdk/ route must not be generated');
-for (const name of ['Comfortaa-OFL.txt', 'Resource-Han-Rounded-OFL.txt', 'Astro-LICENSE.txt', 'THIRD_PARTY_NOTICES.txt']) {
+await assert.rejects(access(path.join(root, 'dist/wow-bundles')), 'Removed wow-bundles directory must not be published');
+const packagedFiles = await readdir(path.join(root, 'dist/packages'));
+assert(!packagedFiles.some(name => name.endsWith('.wow')), 'Non-Survivalcraft .wow archives must not be bundled in static dist');
+const notFoundHtml = await readFile(path.join(root, 'dist/404.html'), 'utf8');
+assert(notFoundHtml.includes('data-i18n="notFoundTitle"') && notFoundHtml.includes('content="noindex"'), '404 page must render localized message with noindex');
+await access(path.join(root, 'dist/robots.txt'));
+const sitemapXml = await readFile(path.join(root, 'dist/sitemap.xml'), 'utf8');
+assert(sitemapXml.includes('<loc>https://exhyperv.com/</loc>') && sitemapXml.includes('<loc>https://exhyperv.com/desktop/</loc>'), 'Sitemap must include canonical public routes');
+assert(home.includes('property="og:title"') && home.includes('rel="canonical" href="https://exhyperv.com/"'), 'Homepage must include OpenGraph and canonical metadata');
+for (const name of [
+  'Comfortaa-OFL.txt',
+  'Resource-Han-Rounded-OFL.txt',
+  'Astro-LICENSE.txt',
+  'Three-LICENSE.txt',
+  'WinOnWeb-LICENSE.txt',
+  'FluentSystemIcons-LICENSE.txt',
+  'DotNet-Runtime-LICENSE.txt',
+  'THIRD_PARTY_NOTICES.txt',
+]) {
   await access(path.join(root, 'dist/licenses', name));
 }
+const noticesText = await readFile(path.join(root, 'dist/licenses/THIRD_PARTY_NOTICES.txt'), 'utf8');
+assert(noticesText.includes('WinOnWeb') && noticesText.includes('Survivalcraft'), 'Third-party notices must cover WinOnWeb and Survivalcraft');
 const assets = await readdir(path.join(root, 'dist/_astro'));
 assert(assets.some(name => name.endsWith('.woff2')), 'Missing bundled fonts');
 const font = JSON.parse(await readFile(path.join(root, 'dist/licenses/resource-rounded-site-font.json'), 'utf8'));

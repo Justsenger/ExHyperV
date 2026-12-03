@@ -1,8 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
-  <rect width="1024" height="768" fill="#172334"/>
-  <g fill="none" stroke="#5c84ab" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="474" y="314" width="76" height="76" rx="8"/>
-    <circle cx="497" cy="337" r="6"/>
-    <path d="M474 373l25-22 17 15 15-15 19 18"/>
+  <defs>
+    <radialGradient id="studioBg" cx="56%" cy="44%" r="72%">
+      <stop offset="0%" stop-color="#143266" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#0b1d3d" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#061024" stop-opacity="0.86"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="768" fill="url(#studioBg)"/>
+  <g fill="none" stroke="#6eb6f2" stroke-opacity="0.76" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="474" y="310" width="76" height="76" rx="10"/>
+    <circle cx="497" cy="334" r="5.5"/>
+    <path d="M476 371l24-21 17 14 15-14 18 17"/>
   </g>
 </svg>

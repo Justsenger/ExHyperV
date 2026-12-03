@@ -22,6 +22,7 @@
     "verify": "node scripts/verify-build.mjs && node scripts/verify-core-api.mjs --dist && node --test scripts/verify-source-localization.mjs scripts/verify-display-models.mjs scripts/verify-reviewed-sources.mjs scripts/verify-gpu-docs.mjs scripts/test-core-api.mjs scripts/test-api-navigation.mjs scripts/test-watch-core.mjs scripts/test-review-panel.mjs scripts/test-home-model.mjs scripts/test-win11-apps.mjs scripts/test-wow-security.mjs"
   },
   "dependencies": {
+    "@astrojs/starlight": "0.43.2",
     "@fontsource-variable/comfortaa": "5.3.0",
     "astro": "7.4.2",
     "three": "0.187.0"

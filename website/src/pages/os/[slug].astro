@@ -7,7 +7,8 @@ export function getStaticPaths() {
 }
 const { version } = Astro.props;
 const base: any = version.base_version_id ? versions.find(v => v.codename === version.base_version_id) : version;
+const canonicalPath = version.base_version_id ? `/os/${base.codename}/` : `/os/${version.codename}/`;
 ---
-<SiteLayout module="wiki" title={base.name} selectedId={version.codename} navigationId={base.codename} family={base.family} branch={base.branch}>
+<SiteLayout module="wiki" title={base.name} selectedId={version.codename} navigationId={base.codename} family={base.family} branch={base.branch} canonicalPath={canonicalPath}>
   <SystemPreview version={base} selectedArchitecture={version.base_version_id ? version.architecture : ''} />
 </SiteLayout>

@@ -121,17 +121,15 @@ test('built docs pages expose GPU requirements, sidebar research sub-routes, and
   }
 
   const docsIndex = await readFile(docsIndexPath, 'utf8');
-  assert(docsIndex.includes('href="/api/"') && docsIndex.includes('data-astro-reload'));
+  assert(docsIndex.includes('href="/docs/api/"'));
   assert(docsIndex.includes('href="/docs/gpu/"'));
-  assert(docsIndex.includes('href="/docs/gpu-driver-research/"'));
+  assert(!docsIndex.includes('href="/docs/gpu-driver-research/"'), 'Research archive entry must be hidden from /docs/ sidebar');
 
   const gpuHtml = await readFile(path.join(websiteRoot, 'dist/docs/gpu/index.html'), 'utf8');
-  assert(gpuHtml.includes('data-docs-gpu'));
-  assert(gpuHtml.includes('href="/docs/gpu-driver-research/"'), 'Missing link to driver research archive in /docs/gpu/');
-  for (const row of requirements.rows) {
-    assert(gpuHtml.includes(row.driver_line), `Missing driver line in /docs/gpu/: ${row.driver_line}`);
-    assert(gpuHtml.includes(`/docs/gpu-driver-research/${row.vendor}/#${row.research_anchor}`), `Missing anchor link for ${row.id}`);
-  }
+  assert(gpuHtml.includes('data-docs-gpu-compat'));
+  assert(gpuHtml.includes('check.ps1'));
+  assert(!gpuHtml.includes('href="/docs/gpu-driver-research/"'), 'Research archive link must be omitted from /docs/gpu/');
+  assert(!gpuHtml.includes('data-filter-group="vendor"'), 'Vendor filter tabs must be omitted from /docs/gpu/');
 
   const subRoutes = ['', 'nvidia', 'intel', 'amd', 'qualcomm', 'packages', 'appendix'];
   const allBuiltHtml = [];

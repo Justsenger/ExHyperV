@@ -1,0 +1,6 @@
+---
+import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const isDocsRoot = Astro.locals.starlightRoute.id === 'docs';
+---
+{!isDocsRoot && <DefaultPageTitle />}

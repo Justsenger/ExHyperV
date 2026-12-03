@@ -5,13 +5,32 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+/desktop/*
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+
 /apps/*
   ! X-Frame-Options
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(self), geolocation=()
   Content-Security-Policy: frame-ancestors 'self'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+
+/wow/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
 
 /wow/apps/*
   ! X-Frame-Options
   Content-Security-Policy: frame-ancestors 'self'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+
+/wow/sw.js
+  Cache-Control: no-cache
 
 /api/*
   Cache-Control: public, max-age=0, must-revalidate

@@ -8,7 +8,7 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
   </a>
   <div class="topbar-links">{links.map(([key, label, href]) => <a href={href} data-module={key} data-i18n={key} aria-current={module === key ? 'page' : undefined}>{label}</a>)}</div>
   <div class="topbar-actions">
-    <div class="topbar-lang" data-site-language>
+    <div class="topbar-lang" data-site-language hidden>
       <button type="button" class="topbar-lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="语言" title="语言" data-i18n-aria="language" data-i18n-title="language">
         <svg class="topbar-lang-icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9" />
@@ -48,11 +48,68 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
     {module === 'wiki' && <button id="sidebar-toggle" class="sidenav-trigger" aria-label="展开分类" data-i18n-aria="expandCategories" aria-controls="slide-out" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>}
   </div>
 </div></nav></header>
+<script is:inline>
+  (() => {
+    try {
+      const header = document.currentScript?.previousElementSibling;
+      if (!header) return;
+      const langRoot = header.querySelector('[data-site-language]');
+      if (langRoot?.hidden) {
+        try { localStorage.removeItem('exhyperv.language'); } catch {}
+        document.documentElement.lang = 'zh-CN';
+        document.documentElement.dataset.uiLang = 'zh-CN';
+        return;
+      }
+      const normalize = (value) => {
+        const raw = String(value || 'und').trim().replaceAll('_', '-');
+        const alias = { cn: 'zh-CN', sc: 'zh-CN', chs: 'zh-CN', cht: 'zh-TW', 'zh-hans': 'zh-CN', 'zh-hant': 'zh-TW', zh: 'zh-CN' };
+        if (alias[raw.toLowerCase()]) return alias[raw.toLowerCase()];
+        try { return Intl.getCanonicalLocales(raw)[0] || 'und'; } catch { return 'und'; }
+      };
+      const toUi = (loc) => (loc.startsWith('zh') ? (/TW|HK|Hant/.test(loc) ? 'zh-TW' : 'zh-CN') : 'en');
+      const saved = localStorage.getItem('exhyperv.language');
+      const pref = saved === 'zh-CN' || saved === 'zh-TW' || saved === 'en' ? saved : 'auto';
+      const browserRaw = (navigator.languages || [navigator.language]).map(normalize).find((item) => item !== 'und') || 'zh-CN';
+      const browserUi = toUi(browserRaw);
+      const ui = pref !== 'auto' ? toUi(normalize(pref)) : browserUi;
+      document.documentElement.lang = ui;
+      document.documentElement.dataset.uiLang = ui;
+      const dict = {
+        'zh-CN': { home: '首页', wiki: '系统图鉴', docs: '文档', uiDesign: '在线体验', navigation: '主站导航', language: '语言', automatic: '自动', expandCategories: '展开分类' },
+        'zh-TW': { home: '首頁', wiki: '系統圖鑑', docs: '文件', uiDesign: '線上體驗', navigation: '主站導覽', language: '語言', automatic: '自動', expandCategories: '展開分類' },
+        en: { home: 'Home', wiki: 'System Gallery', docs: 'Docs', uiDesign: 'Live Demo', navigation: 'Main navigation', language: 'Language', automatic: 'Auto', expandCategories: 'Open categories' },
+      };
+      const optionNames = { 'zh-CN': '简体中文', 'zh-TW': '繁體中文', en: 'English' };
+      const copy = dict[ui] || dict['zh-CN'];
+      for (const el of header.querySelectorAll('[data-i18n]')) {
+        const k = el.getAttribute('data-i18n');
+        if (k && copy[k]) el.textContent = copy[k];
+      }
+      for (const el of header.querySelectorAll('[data-i18n-aria]')) {
+        const k = el.getAttribute('data-i18n-aria');
+        if (k && copy[k]) el.setAttribute('aria-label', copy[k]);
+      }
+      for (const el of header.querySelectorAll('[data-i18n-title]')) {
+        const k = el.getAttribute('data-i18n-title');
+        if (k && copy[k]) el.setAttribute('title', copy[k]);
+      }
+      const label = header.querySelector('[data-site-language-label]');
+      if (label) label.textContent = pref === 'auto' ? copy.automatic : (optionNames[pref] || copy.automatic);
+      const detected = header.querySelector('[data-site-language-detected]');
+      if (detected) detected.textContent = optionNames[browserUi] || '简体中文';
+      for (const opt of header.querySelectorAll('[data-lang-option]')) {
+        opt.setAttribute('aria-selected', String(opt.getAttribute('data-lang-option') === pref));
+      }
+    } catch {}
+  })();
+</script>
 
 <style is:global>
   header.ex-top {
     padding: 14px 20px 0;
     pointer-events: none;
+    font-family: 'ExHyperV Brand', 'ExHyperV Resource Rounded CN', system-ui, sans-serif;
+    line-height: normal;
   }
   header.ex-top nav {
     pointer-events: auto;
@@ -61,11 +118,11 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
     height: 44px;
     margin: 0 auto;
     border-radius: 999px;
-    background: rgba(13, 18, 28, 0.72);
+    background: rgba(15, 23, 37, 0.78);
     backdrop-filter: blur(24px) saturate(150%);
     -webkit-backdrop-filter: blur(24px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(172, 208, 255, 0.14);
+    box-shadow: 0 8px 24px rgba(3, 8, 18, 0.34);
   }
   header.ex-top .nav-wrapper {
     grid-template-columns: auto auto auto;
@@ -114,6 +171,9 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
     position: relative;
     display: inline-flex;
     align-items: center;
+  }
+  header.ex-top .topbar-lang[hidden] {
+    display: none;
   }
   header.ex-top .topbar-lang-trigger {
     display: inline-flex;

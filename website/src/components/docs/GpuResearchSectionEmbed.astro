@@ -1,49 +1,61 @@
 ---
-import ResearchNavLayout from '../../../components/ResearchNavLayout.astro';
-import ResearchSections from '../../../components/ResearchSections.astro';
-import research from '../../../data/gpu-pv-driver-research.json';
-import { researchSectionsMap, pickDriverLines, pickNarrativeSections } from '../../../data/gpu-research-pages.js';
+import ResearchSections from '../ResearchSections.astro';
+import research from '../../data/gpu-pv-driver-research.json';
+import {
+  researchSectionsMap,
+  pickDriverLines,
+  pickNarrativeSections,
+  roleLabelKeys,
+  driverLineTitleKeys,
+} from '../../data/gpu-research-pages.js';
 
-export function getStaticPaths() {
-  return Object.keys(researchSectionsMap).map((section) => ({
-    params: { section },
-  }));
+interface Props {
+  section: string;
 }
 
-const { section } = Astro.params;
-const meta = researchSectionsMap[section];
+const { section } = Astro.props;
+const meta = (researchSectionsMap as Record<string, any>)[section];
 const isPackages = section === 'packages';
 const lines = meta.vendor ? pickDriverLines(meta.vendor) : [];
 const sections = pickNarrativeSections(meta.sectionIds);
 
 const roleLabels = [...new Set((research.packages || []).map((pkg) => pkg.role_in_study).filter(Boolean))];
 const roleSlugMap = new Map(roleLabels.map((label, index) => [label, `role-${index + 1}`]));
+const seriesKeyMap: Record<string, string> = {
+  'Intel 酷睿核显': driverLineTitleKeys['intel-core-igpu'],
+  'Intel Arc 独显': driverLineTitleKeys['intel-arc'],
+  '高通骁龙 Adreno': driverLineTitleKeys['qualcomm-adreno'],
+};
+const totalPackages = research.packages.length;
 ---
-<ResearchNavLayout activeSlug={section} title={`${meta.heading} | GPU-PV 驱动研究档案`} wide={isPackages}>
-  <header class="doc-header">
-    <h1>{meta.heading}</h1>
-    <p class="doc-lead">{meta.lead}</p>
-  </header>
+<div class:list={['ex-doc-embed', 'doc-article', { 'doc-article--wide': isPackages }]} data-docs-gpu-research>
+  <p
+    class="doc-lead"
+    data-i18n={meta.leadKey}
+    data-i18n-vars={meta.leadVars ? JSON.stringify(meta.leadVars) : undefined}
+  >{meta.lead}</p>
 
   {isPackages && (
-    <section class="doc-section" id="corpus-index" data-docs-filter-root>
+    <section class="doc-section" data-docs-filter-root>
+      <h2 id="corpus-index">安装包检索表</h2>
       <div class="doc-toolbar">
-        <div class="doc-tabs doc-tabs--inline">
-          <button type="button" class="doc-tab" data-filter-group="vendor" data-filter-value="all" aria-pressed="true">全部</button>
+        <div class="doc-tabs doc-tabs--inline" role="group" aria-label="按厂商筛选" data-i18n-aria="filterByVendor">
+          <button type="button" class="doc-tab" data-filter-group="vendor" data-filter-value="all" aria-pressed="true" data-i18n="filterAll">全部</button>
           <button type="button" class="doc-tab" data-filter-group="vendor" data-filter-value="nvidia" aria-pressed="false">NVIDIA</button>
           <button type="button" class="doc-tab" data-filter-group="vendor" data-filter-value="intel" aria-pressed="false">Intel</button>
           <button type="button" class="doc-tab" data-filter-group="vendor" data-filter-value="amd" aria-pressed="false">AMD</button>
           <button type="button" class="doc-tab" data-filter-group="vendor" data-filter-value="qualcomm" aria-pressed="false">Qualcomm</button>
         </div>
 
-        <div class="doc-tabs doc-tabs--inline">
-          <button type="button" class="doc-tab" data-filter-group="role" data-filter-value="all" aria-pressed="true">全部</button>
+        <div class="doc-tabs doc-tabs--inline" role="group" aria-label="按样本类型筛选" data-i18n-aria="filterByRole">
+          <button type="button" class="doc-tab" data-filter-group="role" data-filter-value="all" aria-pressed="true" data-i18n="filterAll">全部</button>
           {roleLabels.map((roleLabel) => (
             <button
               type="button"
               class="doc-tab"
               data-filter-group="role"
               data-filter-value={roleSlugMap.get(roleLabel)}
+              data-i18n={(roleLabelKeys as Record<string, string>)[roleLabel]}
               aria-pressed="false"
             >
               {roleLabel}
@@ -57,23 +69,30 @@ const roleSlugMap = new Map(roleLabels.map((label, index) => [label, `role-${ind
             class="doc-search"
             data-filter-search
             aria-label="搜索驱动安装包"
+            data-i18n-aria="researchSearchAria"
             placeholder="搜索文件名、版本、SHA-256 或路径..."
+            data-i18n-placeholder="researchSearchPlaceholder"
           />
-          <span class="doc-count" data-filter-count>显示 {research.packages.length} / {research.packages.length} 条</span>
+          <span
+            class="doc-count"
+            data-filter-count
+            data-i18n="researchCountStatus"
+            data-i18n-vars={JSON.stringify({ visible: totalPackages, total: totalPackages })}
+          >显示 {totalPackages} / {totalPackages} 条</span>
         </div>
       </div>
 
       <div class="doc-table-wrap doc-table-wrap--corpus">
-        <table class="doc-table doc-table--sticky">
+        <table class="doc-table doc-table--sticky doc-table--corpus">
           <thead>
             <tr>
-              <th>系列与文件名</th>
-              <th>版本</th>
-              <th>架构</th>
-              <th>Windows 情况</th>
-              <th>Linux 情况</th>
+              <th data-i18n="researchColSeriesFile">系列与文件名</th>
+              <th data-i18n="researchColVersion">版本</th>
+              <th data-i18n="researchColArch">架构</th>
+              <th data-i18n="researchColWinSignal">Windows 情况</th>
+              <th data-i18n="researchColLinuxSignal">Linux 情况</th>
               <th>SHA-256</th>
-              <th>详细信息</th>
+              <th data-i18n="researchColDetails">详细信息</th>
             </tr>
           </thead>
           <tbody>
@@ -101,18 +120,26 @@ const roleSlugMap = new Map(roleLabels.map((label, index) => [label, `role-${ind
                   data-search-text={searchText}
                 >
                   <td>
-                    <strong>{pkg.series}</strong>
+                    <strong data-i18n={seriesKeyMap[pkg.series]}>{pkg.series}</strong>
                     <span class="doc-filename">{pkg.filename}</span>
                   </td>
                   <td class="doc-ver-col"><code>{pkg.version}</code></td>
                   <td class="doc-arch-col">{pkg.architecture}</td>
-                  <td class="doc-signal-col">{pkg.windows_gpupv_signal || '—'}</td>
-                  <td class="doc-signal-col">{pkg.linux_gpupv_signal || '—'}</td>
+                  <td class="doc-signal-col" data-i18n-signal-win={pkg.windows_gpupv_signal || undefined}>{pkg.windows_gpupv_signal || '—'}</td>
+                  <td class="doc-signal-col" data-i18n-signal-linux={pkg.linux_gpupv_signal || undefined}>{pkg.linux_gpupv_signal || '—'}</td>
                   <td>
                     {pkg.sha256 ? (
                       <span class="doc-sha">
                         <code title={pkg.sha256}>{pkg.sha256.slice(0, 10)}...</code>
-                        <button type="button" class="doc-copy" data-copy-text={pkg.sha256} aria-label={`复制 ${pkg.filename} 的 SHA-256`}>复制</button>
+                        <button
+                          type="button"
+                          class="doc-copy"
+                          data-copy-text={pkg.sha256}
+                          data-i18n="copyBtn"
+                          aria-label={`复制 ${pkg.filename} 的 SHA-256`}
+                          data-i18n-aria="copyShaAria"
+                          data-i18n-vars={JSON.stringify({ name: pkg.filename })}
+                        >复制</button>
                       </span>
                     ) : '—'}
                   </td>
@@ -120,7 +147,10 @@ const roleSlugMap = new Map(roleLabels.map((label, index) => [label, `role-${ind
                     {pkg.notes && <div>{pkg.notes}</div>}
                     {evidenceFiles.length > 0 && (
                       <details class="doc-details">
-                        <summary>涉及路径（{evidenceFiles.length} 条）</summary>
+                        <summary
+                          data-i18n="researchEvidencePaths"
+                          data-i18n-vars={JSON.stringify({ count: evidenceFiles.length })}
+                        >涉及路径（{evidenceFiles.length} 条）</summary>
                         <ul class="doc-details-list">
                           {evidenceFiles.map((file) => <li><code>{file}</code></li>)}
                         </ul>
@@ -133,11 +163,9 @@ const roleSlugMap = new Map(roleLabels.map((label, index) => [label, `role-${ind
           </tbody>
         </table>
       </div>
-      <div class="doc-empty" data-filter-empty hidden>没有匹配的驱动包记录。</div>
+      <div class="doc-empty" data-filter-empty data-i18n="researchEmptyPackages" hidden>没有匹配的驱动包记录。</div>
     </section>
   )}
 
   <ResearchSections driverLines={lines} sections={sections} />
-
-  {isPackages && <script>import '../../../scripts/docs-filter.js';</script>}
-</ResearchNavLayout>
+</div>

@@ -1,10 +1,13 @@
 ExHyperV third-party notices
-Reviewed: 2026-10-22
+Reviewed: 2026-12-02
 
-1. Astro
-   Astro 7.4.2 is used to build static HTML and the client navigation bundle.
-   Astro's complete license notices accompany this deployment in Astro-LICENSE.txt.
+1. Astro and Starlight
+   Astro 7.4.2 and @astrojs/starlight 0.43.2 (including Pagefind static search
+   and Expressive Code) are used to build static HTML, documentation pages, and
+   the client navigation bundle. Astro's complete MIT license notices accompany
+   this deployment in Astro-LICENSE.txt.
    https://github.com/withastro/astro
+   https://github.com/withastro/starlight
 
 2. Ubuntu symbol
    The SVG path retained from the previous preview was sourced from Simple Icons.
@@ -15,16 +18,15 @@ Reviewed: 2026-10-22
    endorsement, subject to its brand guidelines. This site makes no claim of
    Canonical affiliation, authorization, or endorsement.
 
-3. Windows symbol
-   The retained four-pane SVG is used as a Windows category identifier.
+3. Windows symbol and desktop simulation visuals
+   The retained four-pane SVG is used as a Windows category identifier, and the
+   WinOnWeb (/desktop/) interactive preview includes Windows 11 Bloom wallpaper
+   and system icon visuals for non-commercial UI compatibility demonstration.
    Windows and associated brand assets are Microsoft's property. This repository
-   does not grant a trademark license. Microsoft's published guidelines generally
-   require express licensing for logos and product icons. The Windows-specific
-   guidelines also describe permitted symbol layouts for small-space and platform
-   identification uses; those layout provisions should not be mistaken for a
-   blanket trademark license. Permission for this site's use has NOT been established.
-   A text-only category is the conservative
-   alternative if no applicable permission is established before publication.
+   does not grant a trademark or copyright license, and makes no claim of
+   Microsoft affiliation, authorization, or endorsement. Permission for this
+   site's use has NOT been established. A text-only or neutral icon fallback is
+   the conservative alternative if any rights holder objects.
    https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks
    https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/mscle/documents/presentations/Windows_Trademark_Guidelines_2026.pdf
 
@@ -49,5 +51,32 @@ Reviewed: 2026-10-22
    Its MIT license accompanies this deployment in Three-LICENSE.txt.
    https://github.com/mrdoob/three.js
 
+7. WinOnWeb (WOW) browser desktop framework
+   The interactive desktop environment at /desktop/ is powered by WinOnWeb
+   (https://github.com/Justsenger/WinOnWeb), licensed under the MIT License in
+   WinOnWeb-LICENSE.txt.
+
+8. Fluent UI System Icons
+   FluentSystemIcons-Regular.ttf provides fallback UI glyphs for the web
+   workbench and desktop shell. Its MIT license accompanies this deployment in
+   FluentSystemIcons-LICENSE.txt.
+   https://github.com/microsoft/fluentui-system-icons
+
+9. Survivalcraft API web package (survivalcraft-api.wow)
+   The optional sandbox package available in the /desktop/ App Store combines:
+   - .NET WebAssembly Runtime (.NET Foundation and Contributors), licensed under
+     the MIT License in DotNet-Runtime-LICENSE.txt
+     (https://github.com/dotnet/runtime).
+   - WinOnWeb WOW guest runtime adapter, licensed under the MIT License in
+     WinOnWeb-LICENSE.txt.
+   - SC-SPM SurvivalcraftApi browser adaptation (https://gitee.com/SC-SPM/SurvivalcraftApi),
+     maintained by the SC-SPM community without a standalone open-source license.
+   - Survivalcraft game title, core logic, artwork, and audio assets, which are
+     the copyrighted property of Candy Rufus Games (Kaalus).
+   This site claims no ownership of Survivalcraft or affiliation with Candy
+   Rufus Games, and provides the package solely for non-commercial browser
+   sandbox compatibility demonstration. Upon notice from any rights holder, the
+   package and related visual assets will be promptly removed.
+
 These notices record sources and unresolved permissions; they are not a grant
-of rights by Microsoft, Canonical, or any other third party.
+of rights by Microsoft, Canonical, Candy Rufus Games, or any other third party.

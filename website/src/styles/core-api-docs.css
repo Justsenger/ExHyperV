@@ -1,0 +1,846 @@
+/* Scoped Core API reference styling inside Starlight (/docs/api/*) */
+
+.ex-core-api {
+  --api-line: rgba(138, 198, 255, 0.16);
+  --api-subtle: rgba(10, 22, 44, 0.52);
+  --api-row-alt: rgba(20, 42, 80, 0.28);
+  --api-accent: #58ccff;
+  --api-accent-soft: rgba(56, 178, 255, 0.16);
+  --api-status-text: #9ae2ff;
+  --api-status-bg: rgba(56, 178, 255, 0.15);
+  --api-status-line: rgba(88, 204, 255, 0.32);
+  --api-code-bg: rgba(56, 152, 255, 0.18);
+  --api-keyword: #d2b3ff;
+  --api-literal: #eec49c;
+  --api-muted: #93b0d2;
+  --api-secondary: #d4e5fb;
+  --api-ink: #eaf3ff;
+  --api-heading: #f8fcff;
+  --api-mono: 'Cascadia Code', Consolas, 'SFMono-Regular', ui-monospace, monospace;
+  --api-version-supported: #439be0;
+  font-size: 14px;
+  line-height: 1.78;
+  color: var(--api-ink);
+}
+
+.sl-markdown-content .ex-core-api :where(div, section, dl, dt, dd, p, ul, ol, li, table, thead, tbody, tr, th, td, pre, h2, h3, h4, h5) {
+  margin-top: 0;
+}
+
+.ex-core-api [id] {
+  scroll-margin-top: 84px;
+}
+
+.ex-core-api a {
+  color: var(--api-accent);
+  text-decoration: none;
+}
+
+.ex-core-api a:hover {
+  text-decoration: underline;
+}
+
+.ex-core-api code,
+.ex-core-api pre {
+  font-family: var(--api-mono);
+  font-weight: 400;
+}
+
+/* Override Starlight's sharp-cornered .sl-markdown-content :not(pre) > code with consistent rounded chips */
+.sl-markdown-content .ex-core-api :not(pre) > code {
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid rgba(120, 192, 255, 0.16);
+  border-radius: 6px;
+  background: var(--api-code-bg);
+  color: var(--api-ink);
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.sl-markdown-content .ex-core-api a > code {
+  color: var(--api-accent);
+  border-color: rgba(88, 204, 255, 0.28);
+  background: rgba(56, 168, 255, 0.14);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sl-markdown-content .ex-core-api a:hover > code {
+  border-color: rgba(88, 204, 255, 0.55);
+  background: rgba(56, 168, 255, 0.22);
+}
+
+.sl-markdown-content .ex-core-api a:has(> code):hover {
+  text-decoration: none;
+}
+
+.ex-core-api pre {
+  margin: 14px 0;
+  padding: 15px 18px;
+  overflow: auto;
+  border: 1px solid var(--api-line);
+  border-radius: 12px;
+  background: rgba(13, 21, 35, 0.72);
+  font-size: 12.5px;
+  line-height: 1.72;
+  tab-size: 4;
+}
+
+.sl-markdown-content .ex-core-api pre code {
+  background: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.ex-core-api .keyword {
+  color: var(--api-keyword);
+}
+
+.ex-core-api .literal {
+  color: var(--api-literal);
+}
+
+/* Overview page */
+.ex-core-api .overview-shell {
+  max-width: 920px;
+}
+
+.ex-core-api .overview-version-line {
+  margin: -6px 0 22px;
+}
+
+.ex-core-api .overview-version {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--api-status-line);
+  border-radius: 999px;
+  background: var(--api-status-bg);
+  color: var(--api-status-text);
+  font: 500 12px/1.6 var(--api-mono);
+}
+
+.ex-core-api .overview-quick {
+  margin-bottom: 28px;
+}
+
+.sl-markdown-content .ex-core-api .overview-quick h2,
+.sl-markdown-content .ex-core-api .overview-tasks h2 {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  font-size: 17.5px;
+  font-weight: 600;
+  color: var(--api-heading);
+}
+
+.ex-core-api .overview-quick-note {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--api-muted);
+  line-height: 1.78;
+}
+
+.ex-core-api .overview-rows {
+  border: 1px solid var(--api-line);
+  border-radius: 14px;
+  background: var(--api-subtle);
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 20px rgba(0, 8, 22, 0.16);
+}
+
+.ex-core-api .overview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--api-line);
+}
+
+.ex-core-api .overview-row:last-child {
+  border-bottom: 0;
+}
+
+.ex-core-api .overview-row-desc {
+  flex-shrink: 0;
+  font-size: 13.5px;
+  color: var(--api-secondary);
+}
+
+.ex-core-api .overview-row-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.ex-core-api .overview-row-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border: 1px solid var(--api-status-line);
+  border-radius: 999px;
+  background: var(--api-accent-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sl-markdown-content .ex-core-api .overview-row-links a > code {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--api-accent);
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.ex-core-api .overview-row-links a:hover {
+  border-color: var(--api-accent);
+  background: rgba(56, 178, 255, 0.24);
+  text-decoration: none;
+}
+
+@media (max-width: 700px) {
+  .ex-core-api .overview-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ex-core-api .overview-row-desc {
+    flex-shrink: 1;
+  }
+  .ex-core-api .overview-row-links {
+    justify-content: flex-start;
+  }
+}
+
+/* Tables inside API pages */
+.sl-markdown-content .ex-core-api table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 14px 0 24px;
+  border: 1px solid var(--api-line);
+  border-radius: 13px;
+  overflow: hidden;
+  font-size: 13.5px;
+}
+
+.sl-markdown-content .ex-core-api th,
+.sl-markdown-content .ex-core-api td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-inline: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--api-line);
+}
+
+.sl-markdown-content .ex-core-api th {
+  color: var(--api-muted);
+  background: var(--api-subtle);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sl-markdown-content .ex-core-api tbody tr:nth-child(even) {
+  background: var(--api-row-alt);
+}
+
+.sl-markdown-content .ex-core-api tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* VM instances overview table (/docs/api/vm/instances/) */
+.sl-markdown-content .ex-core-api .instances-table th:first-child,
+.sl-markdown-content .ex-core-api .instances-table td:first-child {
+  width: 1%;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+@media (min-width: 860px) {
+  .sl-markdown-content .ex-core-api .instances-table td:nth-child(2) {
+    width: 1%;
+    white-space: nowrap;
+  }
+}
+
+.sl-markdown-content .ex-core-api .instances-table td > div + div {
+  margin-top: 6px;
+}
+
+/* Metadata keys table (/docs/api/vm/custom-data/) */
+.sl-markdown-content .ex-core-api .metadata-keys {
+  margin-top: 28px;
+}
+
+@media (min-width: 860px) {
+  .sl-markdown-content .ex-core-api .metadata-keys-table th:first-child,
+  .sl-markdown-content .ex-core-api .metadata-keys-table td:first-child {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .sl-markdown-content .ex-core-api .metadata-keys-table th:nth-child(2),
+  .sl-markdown-content .ex-core-api .metadata-keys-table td:nth-child(2) {
+    width: 1%;
+    white-space: nowrap;
+    color: var(--api-secondary);
+  }
+}
+
+/* Capability sections, field sheets, and method cards */
+.ex-core-api .capability-usage {
+  margin: 18px 0 26px;
+}
+
+.ex-core-api .usage-content {
+  padding: 16px 20px;
+  border: 1px solid var(--api-line);
+  border-radius: 14px;
+  background: var(--api-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.ex-core-api .usage-content p + p,
+.ex-core-api .host-usage + .host-usage {
+  margin-top: 12px;
+}
+
+.sl-markdown-content .ex-core-api .host-usage h3 {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--api-heading);
+}
+
+.ex-core-api .capability-usage .example {
+  margin: 12px 0;
+}
+
+.ex-core-api .capability-usage .example > summary {
+  cursor: pointer;
+  color: var(--api-accent);
+}
+
+.ex-core-api .instance-steps {
+  padding-left: 24px;
+  margin: 12px 0 24px;
+}
+
+.ex-core-api .instance-steps li {
+  margin: 9px 0;
+}
+
+.sl-markdown-content .ex-core-api .member-group-heading {
+  margin: 22px 0 12px;
+  padding: 0;
+  border: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--api-heading);
+}
+
+.ex-core-api .capability-fields + .capability-methods {
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--api-line);
+}
+
+.ex-core-api .field-sheet,
+.ex-core-api .shared-type-block {
+  padding: 0 18px;
+  margin: 0 0 14px;
+  border: 1px solid rgba(138, 198, 255, 0.17);
+  border-radius: 14px;
+  background: var(--api-subtle);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(180, 224, 255, 0.09), 0 12px 32px rgba(1, 5, 16, 0.30);
+}
+
+.ex-core-api .shared-type-block {
+  padding-bottom: 14px;
+  margin-bottom: 22px;
+}
+
+.sl-markdown-content .ex-core-api .field-sheet > :is(h2, h3, h4, h5),
+.sl-markdown-content .ex-core-api .shared-type-block > h2 {
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--api-line);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--api-heading);
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content .ex-core-api .shared-type-block > h2 > code {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+  color: var(--api-muted);
+  background: none;
+}
+
+.ex-core-api .field-reference {
+  margin: 0;
+  line-height: 1.75;
+}
+
+.ex-core-api .field-reference > div {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  padding: 9px 0;
+}
+
+.ex-core-api .field-reference > div + div {
+  border-top: 1px solid var(--api-line);
+}
+
+.ex-core-api .field-reference > div:last-child {
+  padding-bottom: 14px;
+}
+
+.ex-core-api .field-reference dt {
+  color: var(--api-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ex-core-api .field-reference dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ex-core-api .field-reference dd > p + p,
+.ex-core-api .field-reference dd > .doc-paragraph + .doc-paragraph {
+  margin-top: 6px;
+}
+
+.sl-markdown-content .ex-core-api .field-reference :not(pre) > code {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.94em;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content .ex-core-api .field-reference :is(p, li, .doc-paragraph) > code {
+  padding: 1px 5px;
+  border: 1px solid rgba(120, 192, 255, 0.14);
+  border-radius: 5px;
+  background: var(--api-code-bg);
+  font-size: 0.9em;
+}
+
+.sl-markdown-content .ex-core-api .field-reference > .field-member > dd > code,
+.sl-markdown-content .ex-core-api .field-reference > .field-member > dd > a > code {
+  color: var(--api-accent);
+}
+
+.ex-core-api .field-member-reference {
+  margin-top: 4px;
+}
+
+.ex-core-api .field-member-reference > span {
+  display: inline-block;
+  min-width: 4.5em;
+  color: var(--api-muted);
+  font-size: 12px;
+}
+
+.ex-core-api .field-reference .member-declaration {
+  margin: 2px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(13, 21, 35, 0.72);
+}
+
+.ex-core-api .field-reference .member-declaration code,
+.ex-core-api .field-reference pre code {
+  white-space: pre-wrap;
+}
+
+.sl-markdown-content .ex-core-api .field-reference table {
+  margin: 4px 0 0;
+  border-radius: 8px;
+}
+
+.sl-markdown-content .ex-core-api .field-reference table th,
+.sl-markdown-content .ex-core-api .field-reference table td {
+  padding: 6px 10px;
+}
+
+.sl-markdown-content .ex-core-api .field-reference .parameter-table thead {
+  display: none;
+}
+
+.sl-markdown-content .ex-core-api .field-reference .parameter-table td:first-child {
+  width: 1%;
+  white-space: nowrap;
+  padding-right: 16px;
+}
+
+.sl-markdown-content .ex-core-api .field-reference .parameter-table td:first-child > code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+@media (max-width: 640px) {
+  .sl-markdown-content .ex-core-api .field-reference .parameter-table td:first-child,
+  .sl-markdown-content .ex-core-api .field-reference .parameter-table td:first-child > code {
+    width: auto;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
+.ex-core-api .field-reference .exceptions {
+  margin: 0;
+}
+
+.ex-core-api .field-reference .exceptions dt {
+  color: var(--api-ink);
+  font-weight: 500;
+}
+
+.ex-core-api .field-reference .exceptions dd {
+  margin: 2px 0 10px;
+  color: var(--api-secondary);
+}
+
+.ex-core-api .field-reference .exceptions dd:last-child {
+  margin-bottom: 0;
+}
+
+/* Member examples inside method cards and capability example sections */
+.sl-markdown-content .ex-core-api .member-example > :is(h1, h2, h3, h4) {
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--api-heading);
+}
+
+.ex-core-api .member-example + .member-example {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--api-line);
+}
+
+.ex-core-api .member-example > p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--api-secondary);
+  line-height: 1.72;
+}
+
+.ex-core-api .member-example > pre {
+  margin: 8px 0 0;
+}
+
+/* Inline contracts & enum lists */
+.ex-core-api .inline-contract {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--api-line);
+}
+
+.sl-markdown-content .ex-core-api .inline-contract h4 {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--api-heading);
+}
+
+.sl-markdown-content .ex-core-api .inline-contract h4 > code {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--api-muted);
+  font-size: 12px;
+}
+
+.ex-core-api .inline-contract > .contract-fields {
+  margin-top: 10px;
+}
+
+.sl-markdown-content .ex-core-api .contract-fields td:first-child {
+  width: 28%;
+}
+
+.sl-markdown-content .ex-core-api .contract-fields td:nth-child(2) {
+  width: 24%;
+}
+
+.ex-core-api .inline-contract > .method-card {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.sl-markdown-content .ex-core-api .inline-contract .method-card h5 {
+  margin: 12px 0 6px;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--api-heading);
+}
+
+.ex-core-api .enum-values {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  border: 1px solid var(--api-line);
+  border-radius: 8px;
+  background: rgba(4, 10, 20, 0.48);
+  overflow: hidden;
+}
+
+.ex-core-api .enum-values li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+  margin: 0;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--api-line);
+  font-size: 13px;
+}
+
+.ex-core-api .enum-values li:last-child {
+  border-bottom: 0;
+}
+
+.ex-core-api .capability-examples {
+  margin-top: 32px;
+}
+
+.ex-core-api .type-example {
+  padding: 16px 18px;
+  margin-top: 14px;
+  border: 1px solid var(--api-line);
+  border-radius: 14px;
+  background: var(--api-subtle);
+}
+
+.sl-markdown-content .ex-core-api .type-example > h3 {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--api-heading);
+}
+
+/* Configuration version matrix (/docs/api/vm/basic/) */
+.ex-core-api .configuration-versions {
+  margin: 16px 0 14px;
+  container-type: inline-size;
+}
+
+.ex-core-api .field-sheet > .configuration-versions {
+  margin: 0;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--api-line);
+}
+
+.ex-core-api .version-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 10px;
+}
+
+.sl-markdown-content .ex-core-api .version-heading h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--api-heading);
+}
+
+.ex-core-api .version-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--api-muted);
+  font-size: 12px;
+}
+
+.ex-core-api .version-legend > span {
+  width: 14px;
+  height: 14px;
+  background: var(--api-version-supported);
+  border-radius: 4px;
+}
+
+.ex-core-api .version-table-full {
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+
+.sl-markdown-content .ex-core-api .version-matrix {
+  display: table;
+  width: 100%;
+  min-width: 980px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px;
+  background: none;
+}
+
+.sl-markdown-content .ex-core-api .version-matrix .version-label-column {
+  width: 66px;
+}
+
+.sl-markdown-content .ex-core-api .version-matrix th,
+.sl-markdown-content .ex-core-api .version-matrix td {
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: center;
+  background: none;
+}
+
+.sl-markdown-content .ex-core-api .version-matrix thead th {
+  vertical-align: top;
+  background: none;
+}
+
+.sl-markdown-content .ex-core-api .version-matrix .version-corner {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  padding: 6px 8px 7px 4px;
+  vertical-align: bottom;
+  text-align: left;
+  color: var(--api-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  background: #091426;
+  box-shadow: 4px 0 10px rgba(2, 6, 16, 0.45);
+}
+
+.sl-markdown-content .ex-core-api .version-matrix .version-host {
+  padding: 6px 3px 8px;
+  font-size: 11px;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.ex-core-api .version-host-name {
+  display: block;
+  color: var(--api-muted);
+  line-height: 1.45;
+}
+
+.ex-core-api .version-host-name + .version-host-name {
+  margin-top: 4px;
+}
+
+.ex-core-api .version-build {
+  display: block;
+  margin-top: 6px;
+  font: 500 12px/1.5 var(--api-mono);
+  color: var(--api-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ex-core-api .version-channel {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--api-muted);
+}
+
+.sl-markdown-content .ex-core-api .version-matrix tbody tr {
+  background: none;
+}
+
+.sl-markdown-content .ex-core-api .version-matrix tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  height: 34px;
+  padding: 0 8px 0 6px;
+  text-align: left;
+  vertical-align: middle;
+  font: 500 13px/1.4 var(--api-mono);
+  color: var(--api-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: #091426;
+  box-shadow: 4px 0 10px rgba(2, 6, 16, 0.45);
+}
+
+.sl-markdown-content .ex-core-api .version-matrix tbody td {
+  height: 34px;
+  border-radius: 7px;
+}
+
+.sl-markdown-content .ex-core-api .version-matrix .version-supported {
+  background: var(--api-version-supported);
+}
+
+.sl-markdown-content .ex-core-api .version-matrix .version-empty {
+  background: rgba(18, 34, 62, 0.56);
+}
+
+.sl-markdown-content .ex-core-api .version-matrix .version-major-start th,
+.sl-markdown-content .ex-core-api .version-matrix .version-major-start td {
+  height: 38px;
+  border-top: 4px solid transparent;
+}
+
+.ex-core-api .version-table-narrow {
+  display: none;
+}

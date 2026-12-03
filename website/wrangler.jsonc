@@ -1,6 +1,28 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "exhyperv-site",
-  "compatibility_date": "2026-10-22",
-  "assets": { "directory": "./dist" }
+  "main": "./src/worker.js",
+  "compatibility_date": "2026-12-02",
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/packages/survivalcraft-api.wow",
+      "/packages/survivalcraft-api.sha256",
+      "/api/gpu-compat.json",
+      "/api/gpu-report"
+    ]
+  },
+  "r2_buckets": [
+    {
+      "binding": "WOW_PACKAGES",
+      "bucket_name": "winonweb-packages"
+    }
+  ]
 }

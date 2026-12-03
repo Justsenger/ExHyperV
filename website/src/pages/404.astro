@@ -1,0 +1,68 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+<SiteLayout module="notFound" title="404" noindex={true}>
+  <section class="not-found">
+    <p class="not-found-code" aria-hidden="true">404</p>
+    <h1 data-i18n="notFoundTitle">页面不存在</h1>
+    <p class="not-found-lead" data-i18n="notFoundLead">你访问的地址不存在或已被移除。</p>
+    <a class="not-found-btn" href="/" data-i18n="backHome">返回首页</a>
+  </section>
+</SiteLayout>
+
+<style>
+  .not-found {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100dvh - var(--topbar-height) - 48px);
+    padding: 40px 24px 80px;
+    text-align: center;
+  }
+  .not-found-code {
+    margin: 0;
+    font-family: 'ExHyperV Brand', system-ui, sans-serif;
+    font-size: clamp(64px, 10vw, 108px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -2px;
+    color: var(--accent);
+    opacity: 0.9;
+  }
+  h1 {
+    margin: 16px 0 0;
+    font-size: clamp(22px, 3vw, 28px);
+    font-weight: 600;
+  }
+  .not-found-lead {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .not-found-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    margin-top: 28px;
+    padding: 0 22px;
+    border: 1px solid var(--ui-border);
+    border-radius: 999px;
+    background: var(--surface-raised);
+    color: var(--textHighlight);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+  }
+  .not-found-btn:hover {
+    border-color: var(--accent);
+    background: var(--surface-hover);
+  }
+  .not-found-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+</style>

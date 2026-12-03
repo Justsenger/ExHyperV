@@ -1,0 +1,37 @@
+---
+import ResearchSections from '../ResearchSections.astro';
+import research from '../../data/gpu-pv-driver-research.json';
+import { pickNarrativeSections } from '../../data/gpu-research-pages.js';
+
+const overviewSections = pickNarrativeSections(['cross-vendor', 'limitations', 'reproduce']);
+const totalCount = research.packages.length;
+---
+<div class="ex-doc-embed doc-article" data-docs-gpu-research>
+  <p class="doc-lead" data-i18n="researchOverviewLead" data-i18n-vars={JSON.stringify({ count: totalCount })}>汇总了 {totalCount} 个官方驱动包的解包提取记录与公开实机反馈，用于说明各厂商 GPU-PV 最低版本门槛是怎么确定的。按左侧目录可查看具体厂商依据或搜索全部安装包。</p>
+
+  <section class="doc-section" aria-labelledby="research-scope">
+    <h2 id="research-scope" data-i18n="researchScopeHeading">说明与判定方式</h2>
+    <p>{research.scope_note}</p>
+    {research.corpus_summary.collection_window && (
+      <p class="doc-muted">{research.corpus_summary.collection_window}</p>
+    )}
+    {research.methodology?.length > 0 && (
+      <details class="doc-details">
+        <summary data-i18n="researchMethodologySummary">查看判定规则（Windows / Linux / 去重统计）</summary>
+        {research.methodology.map((method) => (
+          <div>
+            <h3>{method.title}</h3>
+            <p>{method.summary}</p>
+            {method.criteria?.length > 0 && (
+              <ul class="doc-list">
+                {method.criteria.map((criterion) => <li>{criterion}</li>)}
+              </ul>
+            )}
+          </div>
+        ))}
+      </details>
+    )}
+  </section>
+
+  <ResearchSections sections={overviewSections} />
+</div>

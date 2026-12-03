@@ -1,0 +1,11 @@
+<script is:inline>
+  (() => {
+    try {
+      localStorage.removeItem('exhyperv.language');
+      localStorage.setItem('starlight-theme', 'dark');
+    } catch {}
+    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.lang = 'zh-CN';
+    document.documentElement.dataset.uiLang = 'zh-CN';
+  })();
+</script>

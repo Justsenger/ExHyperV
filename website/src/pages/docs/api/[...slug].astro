@@ -1,0 +1,24 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { loadCoreApiDocs } from '../../../data/core-api-docs.mjs';
+
+export function getStaticPaths() {
+  const { pages } = loadCoreApiDocs();
+  return pages.map((page) => ({
+    params: { slug: page.slug || undefined },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+---
+<StarlightPage
+  frontmatter={{
+    title: page.title,
+    description: `ExHyperV.Core ${page.title} 编程接口与字段参考。`,
+    tableOfContents: page.headings.length > 0 ? { minHeadingLevel: 2, maxHeadingLevel: 3 } : false,
+  }}
+  headings={page.headings}
+>
+  <div class="ex-core-api" data-core-api-page={page.slug || 'overview'} set:html={page.html} />
+</StarlightPage>

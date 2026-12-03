@@ -1,10 +1,10 @@
 import { interfaceLanguage, languageStorageKey, normalizeLanguage, normalizeLanguagePreference } from '../data/languages.js';
-import { translate } from '../data/interface-text.js';
+import { translate, translateGpuSignal } from '../data/interface-text.js';
 import { selectImageSources, sourceHref } from '../data/image-source-selection.js';
 
 const cachedSourceOptions = new WeakMap();
 
-function savedPreference() {
+export function savedPreference() {
   try { return normalizeLanguagePreference(localStorage.getItem(languageStorageKey)); } catch { return 'auto'; }
 }
 
@@ -12,7 +12,7 @@ function activePreference() {
   return savedPreference();
 }
 
-function preferredLanguage(preference) {
+export function preferredLanguage(preference = activePreference()) {
   if (preference !== 'auto') {
     const language = normalizeLanguage(preference);
     return language === 'und' ? 'zh-CN' : language;
@@ -20,8 +20,14 @@ function preferredLanguage(preference) {
   return (navigator.languages || [navigator.language]).map(normalizeLanguage).find(language => language !== 'und') || 'zh-CN';
 }
 
-function updateSources(language) {
-  for (const row of document.querySelectorAll('[data-image-sources]')) {
+function readVars(element) {
+  const raw = element.dataset?.i18nVars;
+  if (!raw) return undefined;
+  try { return JSON.parse(raw); } catch { return undefined; }
+}
+
+function updateSources(language, rootDoc = document) {
+  for (const row of rootDoc.querySelectorAll('[data-image-sources]')) {
     if (!cachedSourceOptions.has(row)) {
       const options = row.querySelector('[data-image-source-options]');
       try { cachedSourceOptions.set(row, JSON.parse(options?.textContent || '[]')); } catch { cachedSourceOptions.set(row, []); }
@@ -30,7 +36,7 @@ function updateSources(language) {
     const list = row.querySelector('.sources-list');
     const template = row.querySelector('[data-image-source-template]');
     if (!list || !template) continue;
-    const fragment = document.createDocumentFragment();
+    const fragment = rootDoc.createDocumentFragment();
     for (const source of sources) {
       const item = template.content.cloneNode(true);
       const link = item.querySelector('a');
@@ -54,8 +60,8 @@ const optionNames = {
   en: 'English',
 };
 
-function closeLanguageMenus() {
-  for (const root of document.querySelectorAll('[data-site-language]')) {
+function closeLanguageMenus(rootDoc = document) {
+  for (const root of rootDoc.querySelectorAll('[data-site-language]')) {
     const trigger = root.querySelector('[data-lang-trigger]');
     const menu = root.querySelector('[data-lang-menu]');
     if (trigger) trigger.setAttribute('aria-expanded', 'false');
@@ -70,32 +76,55 @@ function selectLanguagePreference(value, returnFocus = false) {
     else localStorage.setItem(languageStorageKey, preference);
   } catch { /* A private session can still change this page's language. */ }
   closeLanguageMenus();
-  initializeLocalization(preference);
+  initializeLocalization(preference, document);
   if (returnFocus) {
     document.querySelector('[data-site-language] [data-lang-trigger]')?.focus({ preventScroll: true });
   }
 }
 
-export function initializeLocalization(preference = activePreference()) {
-  const normalizedPreference = normalizeLanguagePreference(preference);
+export function initializeLocalization(preference, rootDoc = document) {
+  const switcherElements = [...rootDoc.querySelectorAll('[data-site-language]')];
+  const switcherHidden = switcherElements.length > 0 && switcherElements.every(el => el.hidden);
+  if (switcherHidden && preference === undefined) {
+    try { localStorage.removeItem(languageStorageKey); } catch {}
+  }
+  const effectivePreference = preference !== undefined ? preference : (switcherHidden ? 'zh-CN' : activePreference());
+  const normalizedPreference = normalizeLanguagePreference(effectivePreference);
   const browserUiLang = interfaceLanguage(preferredLanguage('auto'));
-  const language = preferredLanguage(normalizedPreference);
+  const mirrorLanguage = switcherHidden && preference === undefined ? preferredLanguage('auto') : preferredLanguage(normalizedPreference);
+  const language = switcherHidden && preference === undefined ? 'zh-CN' : preferredLanguage(normalizedPreference);
   const uiLang = interfaceLanguage(language);
-  document.documentElement.lang = uiLang;
-  document.documentElement.dataset.uiLang = uiLang;
-  document.documentElement.dataset.preferredLanguage = language;
-  for (const element of document.querySelectorAll('[data-i18n]')) element.textContent = translate(element.dataset.i18n, language);
+  if (rootDoc.documentElement) {
+    rootDoc.documentElement.lang = uiLang;
+    rootDoc.documentElement.dataset.uiLang = uiLang;
+    rootDoc.documentElement.dataset.preferredLanguage = language;
+  }
+  for (const element of rootDoc.querySelectorAll('[data-i18n]')) {
+    element.textContent = translate(element.dataset.i18n, language, readVars(element));
+  }
   for (const [attribute, dataset] of [['aria-label', 'i18nAria'], ['placeholder', 'i18nPlaceholder'], ['title', 'i18nTitle']]) {
-    for (const element of document.querySelectorAll(`[data-${dataset.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}]`)) {
-      element.setAttribute(attribute, translate(element.dataset[dataset], language));
+    const attrSelector = `[data-${dataset.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}]`;
+    for (const element of rootDoc.querySelectorAll(attrSelector)) {
+      element.setAttribute(attribute, translate(element.dataset[dataset], language, readVars(element)));
     }
   }
-  for (const element of document.querySelectorAll('[data-full-name-label]')) {
+  for (const element of rootDoc.querySelectorAll('[data-i18n-signal-win]')) {
+    element.textContent = translateGpuSignal(element.dataset.i18nSignalWin, 'win', language);
+  }
+  for (const element of rootDoc.querySelectorAll('[data-i18n-signal-linux]')) {
+    element.textContent = translateGpuSignal(element.dataset.i18nSignalLinux, 'linux', language);
+  }
+  for (const element of rootDoc.querySelectorAll('[data-only-ui-lang]')) {
+    element.hidden = element.dataset.onlyUiLang !== uiLang;
+  }
+  for (const element of rootDoc.querySelectorAll('[data-full-name-label]')) {
     element.setAttribute('aria-label', translate('fullName', language, { name: element.dataset.fullNameLabel }));
   }
-  for (const image of document.querySelectorAll('[data-os-image-name]')) image.alt = `${image.dataset.osImageName} ${translate('imageScreenshot', language)}`;
-  for (const root of document.querySelectorAll('[data-site-language]')) {
-    if (root instanceof HTMLSelectElement) {
+  for (const image of rootDoc.querySelectorAll('[data-os-image-name]')) {
+    image.alt = `${image.dataset.osImageName} ${translate('imageScreenshot', language)}`;
+  }
+  for (const root of rootDoc.querySelectorAll('[data-site-language]')) {
+    if (typeof HTMLSelectElement !== 'undefined' && root instanceof HTMLSelectElement) {
       root.value = normalizedPreference;
       continue;
     }
@@ -111,7 +140,8 @@ export function initializeLocalization(preference = activePreference()) {
       option.setAttribute('aria-selected', String(option.dataset.langOption === normalizedPreference));
     }
   }
-  const rawTitle = document.body.dataset.pageTitle;
+  const body = rootDoc.body;
+  const rawTitle = body?.dataset.pageTitle;
   const titleKeys = {
     '首页': 'home',
     '系统图鉴': 'wiki',
@@ -119,18 +149,41 @@ export function initializeLocalization(preference = activePreference()) {
     'GPU-PV 显卡驱动要求': 'gpuDocs',
     'GPU-PV 驱动研究档案': 'gpuResearchDocs',
     '在线体验': 'uiDesign',
+    '桌面体验': 'desktopPageTitle',
     '界面设计': 'uiDesign',
     'UI设计': 'uiDesign',
-    '更新日志': 'changelog',
+    '404': 'notFoundTitle',
   };
-  const title = titleKeys[rawTitle] ? translate(titleKeys[rawTitle], language) : rawTitle;
-  const main = document.querySelector('#wiki-content');
+  const researchSectionPrefix = rawTitle?.endsWith(' | GPU-PV 驱动研究档案')
+    ? rawTitle.slice(0, -' | GPU-PV 驱动研究档案'.length)
+    : null;
+  const researchHeadingKeys = {
+    '驱动包索引': 'researchHeadingPackages',
+    '附录与出处': 'researchHeadingAppendix',
+  };
+  let title = '';
+  if (researchSectionPrefix) {
+    const subTitle = researchHeadingKeys[researchSectionPrefix]
+      ? translate(researchHeadingKeys[researchSectionPrefix], language)
+      : researchSectionPrefix;
+    title = `${subTitle} | ${translate('gpuResearchDocs', language)}`;
+  } else if (rawTitle) {
+    title = titleKeys[rawTitle] ? translate(titleKeys[rawTitle], language) : rawTitle;
+  }
+  const main = rootDoc.querySelector('#wiki-content');
   if (title) {
-    document.title = document.body.dataset.module === 'home' ? 'ExHyperV' : `${title} | ExHyperV${main?.dataset.version ? ` ${translate('wiki', language)}` : ''}`;
+    rootDoc.title = body?.dataset.module === 'home'
+      ? 'ExHyperV'
+      : `${title} | ExHyperV${main?.dataset.version ? ` ${translate('wiki', language)}` : ''}`;
     main?.setAttribute('aria-label', `${title} ${translate('content', language)}`);
   }
-  updateSources(language);
-  document.documentElement.classList.remove('i18n-pending');
+  updateSources(mirrorLanguage, rootDoc);
+  rootDoc.documentElement?.classList.remove('i18n-pending');
+  if (rootDoc === document && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('exhyperv:language-change', {
+      detail: { preference: normalizedPreference, language, uiLang },
+    }));
+  }
 }
 
 document.addEventListener('change', event => {
@@ -199,6 +252,9 @@ document.addEventListener('keydown', event => {
   options[nextIndex]?.focus({ preventScroll: true });
 });
 
-document.addEventListener('astro:before-preparation', closeLanguageMenus);
+document.addEventListener('astro:before-preparation', () => closeLanguageMenus());
+document.addEventListener('astro:before-swap', event => {
+  if (event.newDocument) initializeLocalization(undefined, event.newDocument);
+});
 window.addEventListener('languagechange', () => initializeLocalization());
 window.addEventListener('storage', event => { if (event.key === languageStorageKey) initializeLocalization(); });

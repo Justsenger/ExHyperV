@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { selectImageSources } from '../src/data/image-source-selection.js';
 import { isBlockedSource } from '../src/data/image-source-policy.js';
 import { interfaceLanguage, normalizeLanguagePreference } from '../src/data/languages.js';
-import { translate } from '../src/data/interface-text.js';
+import { translate, translateGpuSignal } from '../src/data/interface-text.js';
 
 const source = {
   url: 'https://zerofs.link/f/chinese/', origin_provider: 'massgrave', match: 'exact_version_arch', kind: 'mirror',
@@ -87,7 +87,24 @@ test('site interface localization supports zh-CN, zh-TW and en consistently with
   assert.equal(normalizeLanguagePreference('fr-FR'), 'auto');
 
   const source = await readFile(new URL('../src/data/interface-text.js', import.meta.url), 'utf8');
-  const keys = ['gpuDocs', 'gpuResearchDocs', 'gpuLeadUpdate', 'gpuLeadThreshold', 'gpuColSeries', 'osRecommended', 'systemParameters'];
+  const keys = [
+    'gpuDocs',
+    'gpuResearchDocs',
+    'gpuLeadUpdate',
+    'gpuLeadThreshold',
+    'gpuColSeries',
+    'researchNavOverview',
+    'researchNavAppendix',
+    'researchRolePreThreshold',
+    'researchRoleMinThreshold',
+    'researchRoleComparison',
+    'researchSpecWinThreshold',
+    'researchSpecLinuxThreshold',
+    'notFoundTitle',
+    'notFoundLead',
+    'backHome',
+    'systemParameters',
+  ];
   for (const key of keys) {
     for (const lang of ['zh-CN', 'zh-TW', 'en']) {
       const value = translate(key, lang);
@@ -99,18 +116,68 @@ test('site interface localization supports zh-CN, zh-TW and en consistently with
   assert.match(source, /'zh-TW':/);
   assert.match(source, /\ben:/);
 
-  for (const rel of ['../dist/index.html', '../dist/docs/index.html', '../dist/docs/gpu/index.html', '../dist/os/index.html']) {
+  const research = JSON.parse(await readFile(new URL('../src/data/gpu-pv-driver-research.json', import.meta.url), 'utf8'));
+  for (const pkg of research.packages || []) {
+    if (pkg.windows_gpupv_signal) {
+      const enWin = translateGpuSignal(pkg.windows_gpupv_signal, 'win', 'en');
+      const twWin = translateGpuSignal(pkg.windows_gpupv_signal, 'win', 'zh-TW');
+      assert.notEqual(enWin, pkg.windows_gpupv_signal, `Untranslated English Windows GPU-PV signal: ${pkg.windows_gpupv_signal}`);
+      assert.equal(/[；;·]/.test(enWin) || /[；;·]/.test(twWin), false);
+    }
+    if (pkg.linux_gpupv_signal) {
+      const enLin = translateGpuSignal(pkg.linux_gpupv_signal, 'linux', 'en');
+      const twLin = translateGpuSignal(pkg.linux_gpupv_signal, 'linux', 'zh-TW');
+      assert.notEqual(enLin, pkg.linux_gpupv_signal, `Untranslated English Linux GPU-PV signal: ${pkg.linux_gpupv_signal}`);
+      assert.equal(/[；;·]/.test(enLin) || /[；;·]/.test(twLin), false);
+    }
+  }
+
+  const builtPages = [
+    '../dist/index.html',
+    '../dist/404.html',
+    '../dist/desktop/index.html',
+    '../dist/docs/index.html',
+    '../dist/docs/gpu/index.html',
+    '../dist/docs/gpu-driver-research/index.html',
+    '../dist/docs/gpu-driver-research/nvidia/index.html',
+    '../dist/docs/gpu-driver-research/packages/index.html',
+    '../dist/docs/gpu-driver-research/appendix/index.html',
+    '../dist/os/index.html',
+    '../dist/os/windows-11-26h2/index.html',
+  ];
+  for (const rel of builtPages) {
     const fileUrl = new URL(rel, import.meta.url);
     if (!existsSync(fileUrl)) continue;
     const html = await readFile(fileUrl, 'utf8');
-    assert(html.includes('data-site-language'), `Missing language switcher in ${rel}`);
-    assert(html.includes('data-lang-trigger') && html.includes('data-lang-option="en"'), `Missing custom language menu options in ${rel}`);
-    assert(!/<div[^>]*data-site-language[^>]*\bhidden\b/.test(html), `Language switcher must be visible in ${rel}`);
-    for (const match of html.matchAll(/data-i18n(?:-aria|-placeholder|-title)?="([^"]+)"/g)) {
-      const key = match[1];
-      for (const lang of ['zh-CN', 'zh-TW', 'en']) {
-        assert.notEqual(translate(key, lang), key, `Untranslated ${lang} key ${key} referenced in ${rel}`);
+    assert(html.includes('data-site-language'), `Missing language switcher markup in ${rel}`);
+    assert(/<div[^>]*data-site-language[^>]*\bhidden\b/.test(html), `Language switcher must remain hidden for V1 Chinese launch in ${rel}`);
+    assert(
+      /<\/header>\s*<script>[\s\S]*?previousElementSibling/.test(html),
+      `Topbar in ${rel} must be followed by synchronous inline localization to prevent Chinese flash`,
+    );
+    for (const tagMatch of html.matchAll(/<[a-z0-9-]+\b[^>]*\bdata-i18n(?:-(?:aria|placeholder|title))?="[^"]+"[^>]*>/gi)) {
+      const tag = tagMatch[0];
+      const varsMatch = tag.match(/\bdata-i18n-vars="([^"]*)"/) || tag.match(/\bdata-i18n-vars='([^']*)'/);
+      const vars = varsMatch
+        ? JSON.parse(varsMatch[1].replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&'))
+        : {};
+      for (const attrMatch of tag.matchAll(/\bdata-i18n(?:-(?:aria|placeholder|title))?="([^"]+)"/g)) {
+        const key = attrMatch[1];
+        for (const lang of ['zh-CN', 'zh-TW', 'en']) {
+          const translated = translate(key, lang, vars);
+          assert.notEqual(translated, key, `Untranslated ${lang} key ${key} referenced in ${rel}`);
+          assert.equal(/\{[a-zA-Z0-9_]+\}/.test(translated), false, `Unresolved placeholder in ${lang}.${key}: ${translated}`);
+          assert.equal(/[；;·]/.test(translated), false, `Forbidden punctuation in ${lang}.${key}: ${translated}`);
+        }
       }
     }
+  }
+
+  const apiUrl = new URL('../dist/api/index.html', import.meta.url);
+  if (existsSync(apiUrl)) {
+    const apiHtml = await readFile(apiUrl, 'utf8');
+    const headerInitIdx = apiHtml.indexOf('id="api-header-init"');
+    const apiDataIdx = apiHtml.indexOf('id="api-data"');
+    assert(headerInitIdx > 0 && apiDataIdx > headerInitIdx, 'API header localization must execute before parsing the large api-data payload');
   }
 });

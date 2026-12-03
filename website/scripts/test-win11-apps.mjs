@@ -515,8 +515,66 @@ test('builtin settings and placeholder apps implement WinAppModule cleanly', () 
 test('public/_headers permits same-origin framing under /apps/* and /wow/apps/* while denying global framing', async () => {
   const headersText = await readFile(path.join(websiteRoot, 'public/_headers'), 'utf8');
   assert.match(headersText, /\/\*\s+[\s\S]*X-Frame-Options:\s*DENY/);
-  assert.match(headersText, /\/apps\/\*\s+[\s\S]*!\s*X-Frame-Options[\s\S]*Content-Security-Policy:\s*frame-ancestors 'self'/);
-  assert.match(headersText, /\/wow\/apps\/\*\s+[\s\S]*!\s*X-Frame-Options[\s\S]*Content-Security-Policy:\s*frame-ancestors 'self'/);
+  assert.match(headersText, /\/desktop\/\*\s+[\s\S]*Cross-Origin-Opener-Policy:\s*same-origin[\s\S]*Cross-Origin-Embedder-Policy:\s*credentialless/);
+  assert.match(headersText, /\/apps\/\*\s+[\s\S]*!\s*X-Frame-Options[\s\S]*Content-Security-Policy:\s*frame-ancestors 'self'[\s\S]*Cross-Origin-Embedder-Policy:\s*credentialless/);
+  assert.match(headersText, /\/wow\/apps\/\*\s+[\s\S]*!\s*X-Frame-Options[\s\S]*Content-Security-Policy:\s*frame-ancestors 'self'[\s\S]*Cross-Origin-Embedder-Policy:\s*credentialless/);
+  assert.match(headersText, /\/wow\/sw\.js\s+[\s\S]*Cache-Control:\s*no-cache/);
+});
+
+test('ExHyperV desktop host config skips OOBE/lock by default and Worker streams R2 Survivalcraft package', async () => {
+  const { EXHYPERV_HOST_CONFIG } = await import('../../src/ExHyperV.WoW/data/exhyperv-desktop-config.ts');
+  assert.equal(EXHYPERV_HOST_CONFIG.defaultUnlocked, true);
+  assert.equal(EXHYPERV_HOST_CONFIG.bootAppId, 'exhyperv');
+
+  const workerMod = await import('../src/worker.js');
+  const payload = new TextEncoder().encode('mock-survivalcraft-archive');
+  const expectedSha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', payload)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+  const mockBucket = {
+    async head(key) {
+      if (key !== 'survivalcraft-api.wow') return null;
+      return { size: payload.byteLength, etag: 'v1', httpEtag: '"v1"' };
+    },
+    async get(key) {
+      if (key !== 'survivalcraft-api.wow') return null;
+      return {
+        size: payload.byteLength,
+        etag: 'v1',
+        httpEtag: '"v1"',
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(payload);
+            controller.close();
+          },
+        }),
+      };
+    },
+  };
+  const env = {
+    WOW_PACKAGES: mockBucket,
+    ASSETS: {
+      async fetch(req) {
+        return new Response(`asset:${new URL(req.url).pathname}`, { status: 200 });
+      },
+    },
+  };
+
+  const shaRes = await workerMod.default.fetch(new Request('https://exhyperv.com/packages/survivalcraft-api.sha256'), env);
+  assert.equal(shaRes.status, 200);
+  assert.equal((await shaRes.text()).trim(), expectedSha);
+
+  const headRes = await workerMod.default.fetch(new Request('https://exhyperv.com/packages/survivalcraft-api.wow', { method: 'HEAD' }), env);
+  assert.equal(headRes.status, 200);
+  assert.equal(headRes.headers.get('Content-Length'), String(payload.byteLength));
+
+  const pkgRes = await workerMod.default.fetch(new Request('https://exhyperv.com/packages/survivalcraft-api.wow'), env);
+  assert.equal(pkgRes.status, 200);
+  assert.equal(new Uint8Array(await pkgRes.arrayBuffer()).byteLength, payload.byteLength);
+
+  const assetRes = await workerMod.default.fetch(new Request('https://exhyperv.com/docs/'), env);
+  assert.equal(await assetRes.text(), 'asset:/docs/');
 });
 
 test('virtualHardwareService shares identical live snapshots across taskManagerApp and iframe apps', () => {
@@ -1050,9 +1108,9 @@ test('host storage overview renders 100% physical disk usage without overcommit 
       !fakePageHost.innerHTML.includes('桥接上联，宿主共享') &&
       !fakePageHost.innerHTML.includes('宿主 HCN 自动 NAT 转发') &&
       fakePageHost.innerHTML.includes('>HCN<') &&
-      fakePageHost.innerHTML.includes('>WinNat<') &&
+      fakePageHost.innerHTML.includes('>WinNAT<') &&
       fakePageHost.innerHTML.includes('>ICS<'),
-      'renders switches as compact 64px 2-row nodes displaying concise NAT engine tags (HCN/WinNat/ICS) on Row 2 left only'
+      'renders switches as compact 64px 2-row nodes displaying concise NAT engine tags (HCN/WinNAT/ICS) on Row 2 left only'
     );
     assert.ok(
       fakePageHost.innerHTML.includes('host-topo-container') &&

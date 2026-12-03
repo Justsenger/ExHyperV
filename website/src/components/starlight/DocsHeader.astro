@@ -1,0 +1,14 @@
+---
+import Topbar from '../Topbar.astro';
+---
+<Topbar module="docs" />
+<script>
+  import '../../scripts/docs-filter.js';
+
+  if (window.location.pathname === '/docs/' && window.matchMedia('(max-width: 49.999rem)').matches) {
+    const pane = document.getElementById('starlight__sidebar');
+    if (pane && typeof pane.showPopover === 'function') {
+      try { pane.showPopover(); } catch {}
+    }
+  }
+</script>

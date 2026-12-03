@@ -27,7 +27,7 @@ const sources = imageSources.records[version.codename] || {};
       {content[architecture].image ? <img class="system-image" src={content[architecture].image} data-os-image-name={`${fullName}${labels[architecture] ? ` ${labels[architecture]}` : ''}`} alt={`${fullName}${labels[architecture] ? ` ${labels[architecture]}` : ''} 系统截图`} width={content[architecture].image_width || 1024} height={content[architecture].image_height || 768} loading={architecture === current ? 'eager' : 'lazy'} decoding="async" /> :
         <figure class="system-placeholder" data-placeholder-architecture={architecture}>
           <img class="system-image" src="/images/system-placeholder.svg" alt="" aria-hidden="true" width="1024" height="768" loading={architecture === current ? 'eager' : 'lazy'} decoding="async" />
-          <figcaption><span data-placeholder-name>{fullName}{labels[architecture] ? ` ${labels[architecture]}` : ''}</span><span class="visually-hidden" data-i18n="imagePlaceholder"> 图片占位</span></figcaption>
+          <figcaption><span data-placeholder-name>{fullName}{labels[architecture] ? ` ${labels[architecture]}` : ''}</span> <span class="visually-hidden" data-i18n="imagePlaceholder">图片占位</span></figcaption>
         </figure>}
       <ImageSources sources={sources[architecture] || []} />
     </div>

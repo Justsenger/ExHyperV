@@ -1,0 +1,431 @@
+---
+import data from '../../data/gpu-pv-compatibility.json';
+
+type Status = 'ok' | 'warn' | 'no' | 'unknown';
+
+interface ProbeCheck {
+  state: Status;
+  text: string;
+  codecs?: string[];
+}
+
+interface ProbeReport {
+  time: string;
+  count?: number;
+  device_status?: number;
+  is_gpupv?: boolean;
+  present_adapter?: string;
+  os_build?: string;
+  host_build?: string;
+  arch?: string;
+  driver: string;
+  wddm?: string;
+  directx?: ProbeCheck;
+  opengl?: ProbeCheck;
+  vulkan?: ProbeCheck;
+  decode?: ProbeCheck;
+  encode?: ProbeCheck;
+  compute?: ProbeCheck;
+}
+
+interface CompatRow {
+  id: string;
+  vendor: string;
+  hardware_id: string;
+  model: string;
+  status: Status;
+  gpupv_samples?: number;
+  native_samples?: number;
+  samples: number;
+  last_reported_at: string;
+  note?: string;
+  recent_reports?: ProbeReport[];
+}
+
+const rows = data.rows as CompatRow[];
+const checkCommand = 'irm https://exhyperv.com/check.ps1 | iex';
+
+const modelCounts = new Map<string, number>();
+for (const row of rows) {
+  const key = `${row.vendor.toLowerCase()}::${row.model.trim().toLowerCase()}`;
+  modelCounts.set(key, (modelCounts.get(key) || 0) + 1);
+}
+
+function dupDeviceSuffix(row: CompatRow) {
+  const key = `${row.vendor.toLowerCase()}::${row.model.trim().toLowerCase()}`;
+  if ((modelCounts.get(key) || 0) <= 1) return '';
+  const parts = (row.hardware_id || '').split(':');
+  return parts[1] || row.hardware_id || '';
+}
+
+const checkTagText: Record<Status, string> = {
+  ok: 'OK',
+  warn: 'WARN',
+  no: 'NO',
+  unknown: 'N/A',
+};
+
+function vendorKey(vendor: string) {
+  const v = (vendor || '').toLowerCase();
+  if (v.includes('amd') || v.includes('ati')) return 'amd';
+  if (v.includes('intel')) return 'intel';
+  if (v.includes('nvidia')) return 'nvidia';
+  if (v.includes('qualcomm')) return 'qualcomm';
+  return 'other';
+}
+
+function envTagClass(mode?: string) {
+  if (mode === 'GPU-PV') return 'is-gpupv';
+  if (mode === 'DDA') return 'is-dda';
+  if (mode === '物理机') return 'is-physical';
+  return 'is-other';
+}
+
+function formatDateFull(iso: string) {
+  if (!iso) return '—';
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : iso.slice(0, 16);
+}
+---
+<div class="ex-doc-embed" data-docs-gpu-compat>
+  <div class="doc-telemetry-bar">
+    <div class="doc-telemetry-stats">
+      <div class="doc-stat-item">
+        <span class="doc-stat-label">已收录型号</span>
+        <strong class="doc-stat-value" data-stat-models>{rows.length}</strong>
+      </div>
+      <div class="doc-stat-divider" aria-hidden="true"></div>
+      <div class="doc-stat-item">
+        <span class="doc-stat-label">已收录样本</span>
+        <strong class="doc-stat-value" data-stat-samples>{data.total_reports}</strong>
+      </div>
+      <div class="doc-stat-divider" aria-hidden="true"></div>
+      <div class="doc-stat-item">
+        <span class="doc-stat-label">最近更新时间</span>
+        <strong class="doc-stat-value doc-stat-time" data-stat-updated>{formatDateFull(data.updated_at)}</strong>
+      </div>
+    </div>
+    <div class="doc-telemetry-actions">
+      <span class="doc-stat-label">检测命令</span>
+      <button
+        type="button"
+        class="doc-check-cmd"
+        data-check-cmd
+        data-copy-cmd={checkCommand}
+        title="点击复制命令"
+      >
+        <code>{checkCommand}</code>
+        <span class="doc-check-copied" data-copied-badge aria-live="polite">已复制</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="doc-compat-controls">
+    <input
+      type="search"
+      class="doc-compat-search"
+      placeholder="搜索显卡型号或品牌..."
+      aria-label="搜索显卡型号或品牌"
+      data-compat-search
+    />
+    <div class="doc-compat-sort" role="group" aria-label="排序方式">
+      <button type="button" class="doc-sort-btn is-active" data-sort-by="recent">最近更新</button>
+      <button type="button" class="doc-sort-btn" data-sort-by="samples">样本最多</button>
+      <button type="button" class="doc-sort-btn" data-sort-by="vendor">按品牌</button>
+    </div>
+  </div>
+
+  <div class="doc-table-wrap">
+    <table class="doc-table doc-table--compat">
+      <thead>
+        <tr>
+          <th>显卡型号</th>
+          <th class="doc-compat-col">样本</th>
+          <th class="doc-compat-time-col">最近更新</th>
+        </tr>
+      </thead>
+      <tbody data-compat-tbody>
+        {rows.map((row) => {
+          const vKey = vendorKey(row.vendor);
+          const reports = row.recent_reports || [];
+          const gpupvCount = typeof row.gpupv_samples === 'number' ? row.gpupv_samples : row.samples;
+          return (
+            <>
+              <tr
+                class={`doc-compat-row doc-vendor-row--${vKey}`}
+                data-gpu-id={row.id}
+                data-vendor={row.vendor}
+                data-samples={gpupvCount}
+                data-ts={row.last_reported_at}
+                data-search={`${row.vendor} ${row.model} ${row.hardware_id} ${row.note || ''}`.toLowerCase()}
+              >
+                <td class="doc-compat-identity">
+                  <span class={`doc-vendor-bar doc-vendor-bar--${vKey}`} aria-hidden="true"></span>
+                  <div class="doc-gpu-title-line">
+                    <span class={`doc-gpu-vendor doc-gpu-vendor--${vKey}`}>{row.vendor}</span>
+                    <span class="doc-gpu-model">{row.model}</span>
+                    {dupDeviceSuffix(row) && <span class="doc-gpu-dup-id">{dupDeviceSuffix(row)}</span>}
+                  </div>
+                </td>
+                <td class="doc-compat-samples">{gpupvCount}</td>
+                <td class="doc-compat-time" title={row.last_reported_at}>
+                  <span>{formatDateFull(row.last_reported_at)}</span>
+                  <span class="doc-row-chevron" aria-hidden="true">▸</span>
+                </td>
+              </tr>
+              <tr class="doc-compat-detail-row" data-detail-for={row.id} hidden>
+                <td colspan="3">
+                  <div class="doc-report-drawer">
+                    {reports.length > 0 ? (
+                      <div class="doc-inner-table-wrap">
+                        <table class="doc-inner-table">
+                          <thead>
+                            <tr>
+                              <th>设备状态</th>
+                              <th>GPU-PV</th>
+                              <th>呈现适配器</th>
+                              <th>驱动版本</th>
+                              <th>WDDM</th>
+                              <th>系统版本（架构）</th>
+                              <th>DirectX</th>
+                              <th>OpenGL</th>
+                              <th>Vulkan</th>
+                              <th>硬件解码</th>
+                              <th>硬件编码</th>
+                              <th>通用计算</th>
+                              <th>样本</th>
+                              <th>最近更新</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {reports.map((rep) => {
+                              const code = typeof rep.device_status === 'number' ? rep.device_status : 0;
+                              const isOkCode = code === 0;
+                              return (
+                                <tr>
+                                  <td
+                                    class={isOkCode ? 'doc-s-val--ok' : 'mono doc-s-val--no'}
+                                    title={isOkCode ? 'Code 0' : `Code ${code}`}
+                                  >
+                                    {isOkCode ? '正常' : `Code ${code}`}
+                                  </td>
+                                  <td>{rep.is_gpupv ? '是' : '否'}</td>
+                                  <td>{rep.present_adapter || '—'}</td>
+                                  <td class="mono">{rep.driver || '—'}</td>
+                                  <td class="mono">{rep.wddm || '—'}</td>
+                                  <td class="mono">
+                                    {rep.is_gpupv ? (
+                                      <div class="doc-os-stack">
+                                        <span>
+                                          <em class="doc-os-role">客户</em> {rep.os_build || '—'}{rep.arch ? ` (${rep.arch})` : ''}
+                                        </span>
+                                        <span class="doc-os-host">
+                                          <em class="doc-os-role">宿主</em> {rep.host_build || '—'}{rep.host_build && rep.arch ? ` (${rep.arch})` : ''}
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <span>{rep.os_build || '—'}{rep.arch ? ` (${rep.arch})` : ''}</span>
+                                    )}
+                                  </td>
+                                  <td class={`mono doc-s-val--${rep.directx?.state || 'unknown'}`}>
+                                    {rep.directx?.text || '—'}
+                                  </td>
+                                  <td
+                                    class={`mono doc-s-val--${rep.opengl?.state || 'unknown'}`}
+                                    title={rep.opengl?.state === 'unknown' ? '未测（多卡环境仅测主渲染卡）' : undefined}
+                                  >
+                                    {rep.opengl?.text || '—'}
+                                  </td>
+                                  <td class={`mono doc-s-val--${rep.vulkan?.state || 'unknown'}`}>
+                                    {rep.vulkan?.text || '—'}
+                                  </td>
+                                  <td class={`mono doc-s-val--${rep.decode?.state || 'unknown'}`}>
+                                    {rep.decode?.text || '—'}
+                                  </td>
+                                  <td class={`mono doc-s-val--${rep.encode?.state || 'unknown'}`}>
+                                    {rep.encode?.text || '—'}
+                                  </td>
+                                  <td class={`mono doc-s-val--${rep.compute?.state || 'unknown'}`}>
+                                    {rep.compute?.text || '—'}
+                                  </td>
+                                  <td class="mono">{rep.count || 1}</td>
+                                  <td class="mono doc-inner-time" title={rep.time}>{rep.time.slice(0, 16)}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div class="doc-report-empty">
+                        <span>暂无实测样本</span>
+                      </div>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            </>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector('[data-docs-gpu-compat]');
+  if (root) {
+    const cmdBtn = root.querySelector('[data-check-cmd]');
+    if (cmdBtn instanceof HTMLButtonElement) {
+      let timer = 0;
+      cmdBtn.addEventListener('click', async () => {
+        const cmd = cmdBtn.dataset.copyCmd || '';
+        try {
+          await navigator.clipboard.writeText(cmd);
+          cmdBtn.classList.add('is-copied');
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            cmdBtn.classList.remove('is-copied');
+          }, 1500);
+        } catch {}
+      });
+    }
+
+    const tbody = root.querySelector('[data-compat-tbody]');
+    const searchInput = root.querySelector('[data-compat-search]');
+    const sortButtons = Array.from(root.querySelectorAll('[data-sort-by]'));
+    let currentSort = 'recent';
+
+    const getRowPairs = () => {
+      if (!tbody) return [];
+      return Array.from(tbody.querySelectorAll('tr.doc-compat-row')).map((row) => {
+        const id = row.getAttribute('data-gpu-id') || '';
+        const detail = tbody.querySelector(`tr.doc-compat-detail-row[data-detail-for="${CSS.escape(id)}"]`);
+        return { row: row as HTMLTableRowElement, detail: detail as HTMLTableRowElement | null };
+      });
+    };
+
+    if (tbody) {
+      tbody.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const row = target.closest('tr.doc-compat-row');
+        if (!row) return;
+        const id = row.getAttribute('data-gpu-id') || '';
+        const detail = tbody.querySelector(`tr.doc-compat-detail-row[data-detail-for="${CSS.escape(id)}"]`);
+        if (detail instanceof HTMLTableRowElement) {
+          const open = detail.hidden;
+          detail.hidden = !open;
+          row.classList.toggle('is-expanded', open);
+        }
+      });
+    }
+
+    const applyFilterAndSort = () => {
+      if (!tbody) return;
+      const query = searchInput instanceof HTMLInputElement ? searchInput.value.trim().toLowerCase() : '';
+      const pairs = getRowPairs();
+      pairs.sort((a, b) => {
+        if (currentSort === 'samples') {
+          const diff = Number(b.row.dataset.samples || 0) - Number(a.row.dataset.samples || 0);
+          if (diff !== 0) return diff;
+        } else if (currentSort === 'vendor') {
+          const cmp = (a.row.dataset.vendor || '').localeCompare(b.row.dataset.vendor || '');
+          if (cmp !== 0) return cmp;
+        }
+        return (b.row.dataset.ts || '').localeCompare(a.row.dataset.ts || '');
+      });
+      for (const { row, detail } of pairs) {
+        const matched = !query || (row.dataset.search || '').includes(query);
+        row.hidden = !matched;
+        if (!matched && detail) {
+          detail.hidden = true;
+          row.classList.remove('is-expanded');
+        }
+        tbody.appendChild(row);
+        if (detail) tbody.appendChild(detail);
+      }
+    };
+
+    if (searchInput instanceof HTMLInputElement) {
+      searchInput.addEventListener('input', applyFilterAndSort);
+    }
+
+    sortButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentSort = btn.getAttribute('data-sort-by') || 'recent';
+        sortButtons.forEach((other) => other.classList.toggle('is-active', other === btn));
+        applyFilterAndSort();
+      });
+    });
+
+    // Live D1 hydration when deployed behind Cloudflare Worker + D1
+    const esc = (s: unknown) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const getVendorKey = (vendor: string) => {
+      const v = (vendor || '').toLowerCase();
+      if (v.includes('amd') || v.includes('ati')) return 'amd';
+      if (v.includes('intel')) return 'intel';
+      if (v.includes('nvidia')) return 'nvidia';
+      if (v.includes('qualcomm')) return 'qualcomm';
+      return 'other';
+    };
+    const fmtTs = (iso: string) => {
+      if (!iso) return '—';
+      const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+      return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : iso.slice(0, 16);
+    };
+
+    fetch('/api/gpu-compat.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((live) => {
+        if (!tbody || !live || live.source !== 'live-d1' || !Array.isArray(live.rows) || live.rows.length === 0) return;
+
+        const statModels = root.querySelector('[data-stat-models]');
+        const statSamples = root.querySelector('[data-stat-samples]');
+        const statUpdated = root.querySelector('[data-stat-updated]');
+        if (statModels) statModels.textContent = String(live.rows.length);
+        if (statSamples && typeof live.total_reports === 'number') statSamples.textContent = String(live.total_reports);
+        if (statUpdated && live.updated_at) statUpdated.textContent = fmtTs(live.updated_at);
+
+        const counts = new Map<string, number>();
+        for (const r of live.rows) {
+          const k = `${String(r.vendor || '').toLowerCase()}::${String(r.model || '').trim().toLowerCase()}`;
+          counts.set(k, (counts.get(k) || 0) + 1);
+        }
+
+        const html: string[] = [];
+        for (const row of live.rows) {
+          const vKey = getVendorKey(row.vendor || '');
+          const gpupvCount = typeof row.gpupv_samples === 'number' ? row.gpupv_samples : Number(row.samples || 0);
+          const dupKey = `${String(row.vendor || '').toLowerCase()}::${String(row.model || '').trim().toLowerCase()}`;
+          const dupId = (counts.get(dupKey) || 0) > 1 ? String(row.hardware_id || '').split(':')[1] || '' : '';
+          const reports = Array.isArray(row.recent_reports) ? row.recent_reports : [];
+          const innerHtml = reports.length > 0
+            ? `<div class="doc-inner-table-wrap"><table class="doc-inner-table"><thead><tr><th>设备状态</th><th>GPU-PV</th><th>呈现适配器</th><th>驱动版本</th><th>WDDM</th><th>系统版本（架构）</th><th>DirectX</th><th>OpenGL</th><th>Vulkan</th><th>硬件解码</th><th>硬件编码</th><th>通用计算</th><th>样本</th><th>最近更新</th></tr></thead><tbody>${reports.map((rep: any) => {
+                const code = typeof rep.device_status === 'number' ? rep.device_status : 0;
+                const okCode = code === 0;
+                const osCell = rep.is_gpupv
+                  ? `<div class="doc-os-stack"><span><em class="doc-os-role">客户</em> ${esc(rep.os_build || '—')}${rep.arch ? ` (${esc(rep.arch)})` : ''}</span><span class="doc-os-host"><em class="doc-os-role">宿主</em> ${esc(rep.host_build || '—')}${rep.host_build && rep.arch ? ` (${esc(rep.arch)})` : ''}</span></div>`
+                  : `<span>${esc(rep.os_build || '—')}${rep.arch ? ` (${esc(rep.arch)})` : ''}</span>`;
+                const glSt = rep.opengl?.state || 'unknown';
+                const glTitle = glSt === 'unknown' ? ' title="未测（多卡环境仅测主渲染卡）"' : '';
+                return `<tr><td class="${okCode ? 'doc-s-val--ok' : 'mono doc-s-val--no'}" title="Code ${code}">${okCode ? '正常' : `Code ${code}`}</td><td>${rep.is_gpupv ? '是' : '否'}</td><td>${esc(rep.present_adapter || '—')}</td><td class="mono">${esc(rep.driver || '—')}</td><td class="mono">${esc(rep.wddm || '—')}</td><td class="mono">${osCell}</td><td class="mono doc-s-val--${esc(rep.directx?.state || 'unknown')}">${esc(rep.directx?.text || '—')}</td><td class="mono doc-s-val--${esc(glSt)}"${glTitle}>${esc(rep.opengl?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.vulkan?.state || 'unknown')}">${esc(rep.vulkan?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.decode?.state || 'unknown')}">${esc(rep.decode?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.encode?.state || 'unknown')}">${esc(rep.encode?.text || '—')}</td><td class="mono doc-s-val--${esc(rep.compute?.state || 'unknown')}">${esc(rep.compute?.text || '—')}</td><td class="mono">${Number(rep.count || 1)}</td><td class="mono doc-inner-time" title="${esc(rep.time || '')}">${esc(fmtTs(rep.time || ''))}</td></tr>`;
+              }).join('')}</tbody></table></div>`
+            : '<div class="doc-report-empty"><span>暂无实测样本</span></div>';
+
+          html.push(
+            `<tr class="doc-compat-row doc-vendor-row--${vKey}" data-gpu-id="${esc(row.id)}" data-vendor="${esc(row.vendor)}" data-samples="${gpupvCount}" data-ts="${esc(row.last_reported_at)}" data-search="${esc(`${row.vendor || ''} ${row.model || ''} ${row.hardware_id || ''}`).toLowerCase()}"><td class="doc-compat-identity"><span class="doc-vendor-bar doc-vendor-bar--${vKey}" aria-hidden="true"></span><div class="doc-gpu-title-line"><span class="doc-gpu-vendor doc-gpu-vendor--${vKey}">${esc(row.vendor)}</span><span class="doc-gpu-model">${esc(row.model)}</span>${dupId ? `<span class="doc-gpu-dup-id">${esc(dupId)}</span>` : ''}</div></td><td class="doc-compat-samples">${gpupvCount}</td><td class="doc-compat-time" title="${esc(row.last_reported_at)}"><span>${esc(fmtTs(row.last_reported_at || ''))}</span><span class="doc-row-chevron" aria-hidden="true">▸</span></td></tr>`,
+            `<tr class="doc-compat-detail-row" data-detail-for="${esc(row.id)}" hidden><td colspan="3"><div class="doc-report-drawer">${innerHtml}</div></td></tr>`,
+          );
+        }
+        tbody.innerHTML = html.join('');
+        applyFilterAndSort();
+      })
+      .catch(() => {});
+  }
+</script>

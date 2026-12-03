@@ -1,0 +1,13 @@
+---
+import DefaultSidebar from '@astrojs/starlight/components/Sidebar.astro';
+import Search from '@astrojs/starlight/components/Search.astro';
+import config from 'virtual:starlight/user-config';
+
+const shouldRenderSearch = config.pagefind !== false;
+---
+{shouldRenderSearch && (
+  <div class="ex-docs-sidebar-search print:hidden">
+    <Search />
+  </div>
+)}
+<DefaultSidebar />
