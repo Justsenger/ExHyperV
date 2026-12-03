@@ -263,6 +263,10 @@ export function initUiDesignWorkbench() {
       showPassword: false,
       bypassChecks: true,
       autoLogon: true,
+      livePreview: (() => {
+        try { return localStorage.getItem('exhyperv.wow.installLivePreview') !== '0'; }
+        catch { return true; }
+      })(),
       loopPreview: false,
       progress: 0,
       stageText: '',
@@ -1613,12 +1617,7 @@ export function initUiDesignWorkbench() {
       backdrop.innerHTML = `
         <div class="vm-delete-dialog" role="dialog" aria-modal="true">
           <div class="vm-delete-body">
-            <div class="vm-delete-title">删除虚拟机「${escapeHtmlText(vm.name)}」</div>
-            <div class="vm-delete-desc">
-              ${deleteDisks
-                ? '将从 Hyper-V 移除该虚拟机，并永久删除以下关联的磁盘与配置文件（不可恢复）。'
-                : '将从 Hyper-V 中移除该虚拟机，虚拟磁盘和配置文件仍会保留在硬盘上。'}
-            </div>
+            <div class="vm-delete-title">删除虚拟机「${escapeHtmlText(vm.name)}」？</div>
             <label class="vm-add-radio">
               <input type="checkbox" id="vmDeleteDiskCheck" ${deleteDisks ? 'checked' : ''} />
               同时删除关联的虚拟磁盘与配置文件（不可恢复）
@@ -1931,6 +1930,9 @@ export function initUiDesignWorkbench() {
 
     const ungrouped = filtered.filter((vm) => !groupedVmIds.has(vm.id));
     html += ungrouped.map((vm) => renderVmRowHtml(vm, false)).join('');
+    if (!html && q && activeVms.length > 0) {
+      html = '<div class="vm-list-empty">未找到匹配的虚拟机</div>';
+    }
     container.innerHTML = html;
 
     if (container.dataset.blankBound !== 'true') {
@@ -2360,15 +2362,10 @@ export function initUiDesignWorkbench() {
     const vm = getVm();
     const previewBorder = document.getElementById('vmPreviewBorder');
     const monitorInner = document.getElementById('vmMonitorInner') || previewBorder?.querySelector('.vm-monitor-inner');
-    const fallbackOs = document.getElementById('vmMonitorFallbackOs');
     const zoomBadge = document.getElementById('vmMonitorZoomBadge');
     const mode = state.vmScreenPreviewMode || 'hover';
     const hasSignal = Boolean(vm?.running) && vm?.screenSignal !== false;
 
-    if (fallbackOs) {
-      if (vm?.osImage) fallbackOs.src = vm.osImage;
-      fallbackOs.hidden = !(Boolean(vm?.running) && !hasSignal);
-    }
     if (monitorInner) {
       monitorInner.hidden = !hasSignal;
       monitorInner.innerHTML = hasSignal ? buildVmScreenSvg(vm, 'thumb') : '';
@@ -2840,6 +2837,7 @@ export function initUiDesignWorkbench() {
     const bar = document.getElementById('vmPageTabsBar');
     if (!bar) return;
     const prevScroll = bar.scrollLeft;
+    const existingTrailing = document.getElementById('vmPageTabsTrailing');
 
     const tabs = [...PAGE_TABS];
     if (state.tailOrder === 'advanced-first') {
@@ -2861,6 +2859,7 @@ export function initUiDesignWorkbench() {
         </button>
       `;
     }).join('');
+    if (existingTrailing) bar.appendChild(existingTrailing);
     bar.scrollLeft = prevScroll;
     requestAnimationFrame(() => ensureSelectedTabVisible(bar));
 
@@ -3247,9 +3246,9 @@ export function initUiDesignWorkbench() {
         copyVal: vramText && vramText !== '---' ? vramText : ''
       }),
       renderTitleFirstKvItemHtml({
-        title: '驱动版本',
-        stateText: drvText,
-        copyVal: drvText !== '---' ? drvText : ''
+        title: '显存占用',
+        stateText: gpu.memoryUsedText || '---',
+        copyVal: gpu.memoryUsedText && gpu.memoryUsedText !== '---' ? gpu.memoryUsedText : ''
       }),
       renderTitleFirstKvItemHtml({
         title: '设备实例路径',
@@ -4244,7 +4243,7 @@ export function initUiDesignWorkbench() {
     } else if (sel.kind === 'net') {
       const n = vm.adapters[sel.idx] || vm.adapters[0];
       const netInfo = resolveNetViewModel(n, vm);
-      icon = '&#xE774;';
+      icon = '&#xE839;';
       rotate = 0;
       title = netInfo.headerTitle;
       pill = '';
@@ -4565,7 +4564,7 @@ export function initUiDesignWorkbench() {
       const devTabs = [
         { glyph: '&#xF211;', label: `显卡 ${gpuAssigns.length}` },
         { glyph: '&#xEDA2;', label: `存储 ${vm.disks.length}` },
-        { glyph: '&#xE774;', label: `网卡 ${vm.adapters.length}` }
+        { glyph: '&#xE839;', label: `网卡 ${vm.adapters.length}` }
       ];
       devTabsBar.innerHTML = devTabs
         .map(
@@ -4912,10 +4911,13 @@ export function initUiDesignWorkbench() {
   }
 
   // Helper: SettingLabel (VmSettingsView.cs lines 262-275: title on left, \uE946 32x32 info button on right)
-  function renderSettingLabelHtml(title, desc) {
+  function renderSettingLabelHtml(title, desc, disabledReason = '', reasonTone = 'action') {
     const safeDesc = desc ? escapeHtmlText(desc) : '';
-    const infoBtn = safeDesc
-      ? `<button class="setting-info-btn" type="button" data-info-desc="${safeDesc}" title="${safeDesc}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
+    const safeReason = disabledReason ? escapeHtmlText(disabledReason) : '';
+    const reasonAttrs = safeReason ? ` data-info-reason="${safeReason}" data-info-tone="${escapeHtmlText(reasonTone || 'action')}"` : '';
+    const titleAttr = [safeDesc, safeReason].filter(Boolean).join('\n\n');
+    const infoBtn = (safeDesc || safeReason)
+      ? `<button class="setting-info-btn" type="button" data-info-desc="${safeDesc}"${reasonAttrs} title="${titleAttr}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
       : '';
     return `
       <div class="setting-label-grid">
@@ -4930,7 +4932,26 @@ export function initUiDesignWorkbench() {
     if (!flyout || !btn) return;
     const winRect = winEl.getBoundingClientRect();
     const btnRect = btn.getBoundingClientRect();
-    flyout.textContent = desc || '';
+    const reason = (btn.getAttribute('data-info-reason') || '').trim();
+    const tone = btn.getAttribute('data-info-tone') || 'action';
+    flyout.innerHTML = '';
+    if (desc) {
+      const descEl = document.createElement('div');
+      descEl.className = 'setting-info-flyout-desc';
+      descEl.textContent = desc;
+      flyout.appendChild(descEl);
+    }
+    if (reason && reason !== desc) {
+      if (desc) {
+        const divEl = document.createElement('div');
+        divEl.className = 'setting-info-flyout-divider';
+        flyout.appendChild(divEl);
+      }
+      const reasonEl = document.createElement('div');
+      reasonEl.className = `setting-info-flyout-reason is-${tone}`;
+      reasonEl.textContent = reason;
+      flyout.appendChild(reasonEl);
+    }
     flyout.hidden = false;
     const flyW = Math.min(340, Math.max(200, flyout.offsetWidth || 300));
     const flyH = flyout.offsetHeight || 72;
@@ -5147,60 +5168,127 @@ export function initUiDesignWorkbench() {
     }
     let pickingUsb = false;
     function renderUsb(list) {
-      const button = (text, click) => {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'isa-btn';
-        el.textContent = text;
-        el.onclick = click;
-        return el;
-      };
       const switchPage = picking => { pickingUsb = picking; load(); };
       if (!pickingUsb) {
-        for (const item of list.items.filter(item => item.active)) {
-          const release = button(tr('归还', 'Return'), () => load('return', item));
-          release.disabled = !list.canChange;
-          addRow(item.label, release);
-        }
-        const add = button('', () => switchPage(true));
+        setPageTabsTrailingAction('', null);
+        const activeItems = list.items.filter(item => item.active);
+        const add = document.createElement('button');
+        add.type = 'button';
         add.className = 'dev-add-card-row span-2';
-        add.classList.toggle('is-empty', !list.items.some(item => item.active));
-        add.innerHTML = '<span class="dev-add-card-left"><span class="dev-add-card-badge fi">&#xE710;</span><span class="dev-add-card-title"></span></span>';
+        add.classList.toggle('is-empty', activeItems.length === 0);
+        add.innerHTML = '<div class="dev-add-card-left"><div class="dev-add-card-badge"><span class="fi">&#xE710;</span></div><div><div class="dev-add-card-title"></div></div></div>';
         add.querySelector('.dev-add-card-title').textContent = tr('添加 USB 设备', 'Add USB device');
         add.disabled = !list.canChange;
+        add.onclick = () => switchPage(true);
         grid.append(add);
+        for (const item of activeItems) {
+          const card = document.createElement('div');
+          card.className = 'dev-b-card span-2';
+          const head = document.createElement('div');
+          head.className = 'dev-b-head';
+          head.style.cursor = 'default';
+          const iconBox = document.createElement('div');
+          iconBox.className = 'tc-head-icon-box';
+          iconBox.style.cssText = 'width:38px;height:38px;font-size:17px;';
+          iconBox.innerHTML = '<span class="fi">&#xECF0;</span>';
+          const ident = document.createElement('div');
+          ident.className = 'dev-b-identity';
+          const title = document.createElement('div');
+          title.className = 'dev-b-title';
+          title.style.fontWeight = '400';
+          title.textContent = item.label;
+          ident.append(title);
+          const actions = document.createElement('div');
+          actions.className = 'dev-b-actions';
+          const release = document.createElement('button');
+          release.type = 'button';
+          release.className = 'round-icon-btn';
+          release.title = list.canChange ? tr('断开并归还宿主机', 'Return to host') : tr('当前不可操作', 'Unavailable');
+          release.setAttribute('aria-label', `${tr('归还', 'Return')} ${item.label}`);
+          release.disabled = !list.canChange;
+          release.innerHTML = '<span class="fi fi-fluent" style="font-size:16px;">&#xF60A;</span>';
+          release.onclick = () => load('return', item);
+          actions.append(release);
+          head.append(iconBox, ident, actions);
+          card.append(head);
+          grid.append(card);
+        }
         return;
       }
+
       const selected = new Set();
-      const back = button(tr('返回', 'Back'), () => switchPage(false));
-      const add = button(tr('添加', 'Add'), () => { pickingUsb = false; load('assign', [...selected]); });
-      add.disabled = true;
-      const actions = document.createElement('div');
-      actions.className = 'span-2';
-      actions.append(back, add);
-      grid.append(actions);
+      setPageTabsTrailingAction(
+        `<button class="winui-btn" id="usbAddBackBtn" type="button">${tr('返回', 'Back')}</button><button class="winui-btn accent" id="usbAddConfirmBtn" type="button" disabled>${tr('添加', 'Add')}</button>`,
+        null
+      );
+      const backBtn = document.getElementById('usbAddBackBtn');
+      const confirmBtn = document.getElementById('usbAddConfirmBtn');
+      if (backBtn) backBtn.onclick = () => switchPage(false);
+      if (confirmBtn) confirmBtn.onclick = () => {
+        if (!selected.size) return;
+        pickingUsb = false;
+        load('assign', [...selected]);
+      };
+
       const available = list.items.filter(item => !item.active);
-      if (!available.length) status(tr('没有可添加的 USB 设备', 'No USB devices available to add'));
+      if (!available.length) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'span-2';
+        emptyEl.style.cssText = 'font-size:13px;color:var(--TextFillColorSecondaryBrush);padding:6px 2px;';
+        emptyEl.textContent = tr('没有可添加的 USB 设备', 'No USB devices available to add');
+        grid.append(emptyEl);
+        return;
+      }
+
       for (const item of available) {
-        const check = document.createElement('input');
-        check.type = 'checkbox';
-        check.setAttribute('aria-label', item.label);
-        check.disabled = !list.canChange;
+        const selectable = !!list.canChange;
         const card = document.createElement('div');
-        card.className = 'dev-b-card usb-picker-card span-2';
-        card.classList.toggle('is-disabled', check.disabled);
-        const row = document.createElement('label');
-        row.className = 'dev-b-head';
-        row.innerHTML = '<span class="usb-picker-choice"><span class="tc-head-icon-box fi">&#xECF0;</span></span><span class="dev-b-identity"><span class="dev-b-title"></span></span><span class="dev-b-actions"><span class="dev-picker-tag"></span></span>';
-        row.querySelector('.usb-picker-choice').prepend(check);
-        row.querySelector('.dev-b-title').textContent = item.label;
-        row.querySelector('.dev-picker-tag').textContent = tr('可分配', 'Available');
-        check.onchange = () => {
-          if (check.checked) selected.add(item); else selected.delete(item);
-          card.classList.toggle('is-selected', check.checked);
-          add.disabled = !selected.size;
-        };
-        card.append(row);
+        card.className = `dev-b-card span-2 ${selectable ? '' : 'is-disabled'}`;
+        const head = document.createElement('div');
+        head.className = 'dev-b-head';
+        if (selectable) head.style.cursor = 'pointer';
+
+        const leftWrap = document.createElement('div');
+        leftWrap.style.cssText = 'display:flex;align-items:center;gap:12px;flex-shrink:0;';
+        const checkbox = document.createElement('span');
+        checkbox.className = 'dev-checkbox';
+        if (!selectable) checkbox.style.opacity = '0.35';
+        const iconBox = document.createElement('div');
+        iconBox.className = 'tc-head-icon-box';
+        iconBox.style.cssText = 'width:38px;height:38px;font-size:17px;';
+        iconBox.innerHTML = '<span class="fi">&#xECF0;</span>';
+        leftWrap.append(checkbox, iconBox);
+
+        const ident = document.createElement('div');
+        ident.className = 'dev-b-identity';
+        const title = document.createElement('div');
+        title.className = 'dev-b-title';
+        title.style.fontWeight = '400';
+        title.textContent = item.label;
+        ident.append(title);
+
+        const actions = document.createElement('div');
+        actions.className = 'dev-b-actions';
+        const tag = document.createElement('span');
+        tag.className = 'dev-picker-tag';
+        tag.textContent = tr('可分配', 'Available');
+        actions.append(tag);
+
+        head.append(leftWrap, ident, actions);
+        card.append(head);
+
+        if (selectable) {
+          head.onclick = () => {
+            const isSel = !selected.has(item);
+            if (isSel) selected.add(item); else selected.delete(item);
+            card.classList.toggle('is-selected', isSel);
+            leftWrap.classList.toggle('is-selected', isSel);
+            card.style.borderColor = isSel ? 'rgba(var(--VmAccentRgb),0.45)' : '';
+            card.style.background = isSel ? 'rgba(255,255,255,0.045)' : '';
+            checkbox.innerHTML = isSel ? '<span class="fi">&#xE73E;</span>' : '';
+            if (confirmBtn) confirmBtn.disabled = selected.size === 0;
+          };
+        }
         grid.append(card);
       }
     }
@@ -7192,7 +7280,7 @@ export function initUiDesignWorkbench() {
           `;
         }
         halfIndex += 1;
-        const spanClass = '';
+        const spanClass = f.span2 || nonFullCount === 1 ? 'span-2' : '';
         if (f.kind === 'toggle') {
           return `
             <div class="isa-card uniform-1row ${spanClass} ${disClass}" ${disTitle}>
@@ -7998,16 +8086,16 @@ export function initUiDesignWorkbench() {
 
   // Tab 4: 显卡 (GPU-PV Layout Candidates)
   function setPageTabsTrailingAction(html, onClick) {
-    const bar = document.getElementById('vmPageTabsBar');
-    if (!bar) return;
-    bar.querySelector('#vmPageTabsTrailing')?.remove();
+    document.getElementById('vmPageTabsTrailing')?.remove();
     if (!html) return;
+    const container = document.getElementById('vmPageTabsBar');
+    if (!container) return;
     const slot = document.createElement('div');
     slot.id = 'vmPageTabsTrailing';
     slot.className = 'vm-pagetabs-trailing';
     slot.style.gap = '8px';
     slot.innerHTML = html;
-    bar.appendChild(slot);
+    container.appendChild(slot);
 
     if (onClick) {
       const btn = slot.querySelector('button');
@@ -9195,8 +9283,45 @@ export function initUiDesignWorkbench() {
     state.vmAddInstall.errorMessage = '';
   }
 
+  function getVmAddInstallLiveScene(progress, editionLabel) {
+    const pct = Number(progress) || 0;
+    if (pct < 28) {
+      return {
+        key: 'uefi',
+        className: 'scene-uefi',
+        html: '<div class="vm-install-live-uefi-line">Press any key to boot from CD or DVD.....</div>'
+      };
+    }
+    if (pct < 44) {
+      return {
+        key: 'boot',
+        className: 'scene-boot',
+        html: '<div class="vm-install-live-boot-logo"><span></span><span></span><span></span><span></span></div><div class="vm-install-live-spinner"></div>'
+      };
+    }
+    if (pct < 84) {
+      const setupPct = Math.max(1, Math.min(99, Math.round(((pct - 44) / 40) * 100)));
+      const label = editionLabel || 'Windows 11';
+      return {
+        key: 'setup',
+        className: 'scene-setup',
+        setupPct,
+        html: `<div class="vm-install-live-spinner"></div><div class="vm-install-live-title">正在安装 ${escapeHtmlText(label)}</div><div class="vm-install-live-pct" data-install-setup-pct>${setupPct}% 已完成</div><div class="vm-install-live-sub">你的电脑将重启几次，请稍候</div>`
+      };
+    }
+    return {
+      key: 'oobe',
+      className: 'scene-oobe',
+      html: '<div class="vm-install-live-spinner"></div><div class="vm-install-live-title">正在为你做好准备</div><div class="vm-install-live-sub">请不要关闭你的电脑</div>'
+    };
+  }
+
+  function isVmAddInstallLiveExpanded(ins) {
+    return Boolean(ins && ins.phase === 'installing' && ins.livePreview && (Number(ins.progress) || 0) >= 14);
+  }
+
   function syncVmAddStep4LiveDom() {
-    const root = document.getElementById('vmAddRoot');
+    const root = document.getElementById('vmAddView');
     if (!root || !state.vmAddOpen || state.vmAddStep !== 4) return;
     const ins = state.vmAddInstall;
     const ratio = ins.phase === 'done'
@@ -9207,7 +9332,7 @@ export function initUiDesignWorkbench() {
     if (subEl) subEl.textContent = ins.phase === 'done'
       ? `已完成 ${targetName} 系统安装`
       : ins.phase === 'error'
-        ? '请点击连接检查屏幕画面或返回修改设置'
+        ? '自动安装未完成'
         : (ins.stageText || '正在准备安装…');
     const alpha = ins.phase === 'done' ? '1' : (0.52 + ratio * 0.48).toFixed(3);
     root.querySelectorAll('[data-install-alpha]').forEach((el) => {
@@ -9217,6 +9342,26 @@ export function initUiDesignWorkbench() {
       el.style.setProperty('--energy-ratio', ratio.toFixed(4));
       el.classList.toggle('is-dragging', ins.phase === 'installing');
     });
+    const expanded = isVmAddInstallLiveExpanded(ins);
+    const stageEl = root.querySelector('[data-install-stage]');
+    if (stageEl) stageEl.classList.toggle('is-live-expanded-stage', expanded);
+    const monitorEl = document.getElementById('vmAddInstallMonitorPreview');
+    if (monitorEl) {
+      monitorEl.classList.toggle('is-live-expanded', expanded);
+      monitorEl.title = expanded ? '点击打开完整控制台' : (ins.phase === 'installing' ? '点击展开实时画面' : '');
+    }
+    const feedEl = root.querySelector('[data-install-live-feed]');
+    if (feedEl && ins.phase === 'installing') {
+      const scene = getVmAddInstallLiveScene(ins.progress, ins.edition || targetName);
+      if (feedEl.getAttribute('data-scene-key') !== scene.key) {
+        feedEl.setAttribute('data-scene-key', scene.key);
+        feedEl.className = `vm-install-live-feed ${scene.className}`;
+        feedEl.innerHTML = scene.html;
+      } else if (scene.key === 'setup') {
+        const pctEl = feedEl.querySelector('[data-install-setup-pct]');
+        if (pctEl) pctEl.textContent = `${scene.setupPct}% 已完成`;
+      }
+    }
   }
 
   function startVmAddInstallRun(opts = {}) {
@@ -9276,12 +9421,21 @@ export function initUiDesignWorkbench() {
       return;
     }
 
+    if (simError) {
+      ins.phase = 'error';
+      ins.progress = 45;
+      ins.stageText = '自动安装未完成';
+      ins.errorMessage = '虚拟机未能从安装光盘引导（Hyper-V 固件事件 18603），请检查安装镜像架构、完整性或安全启动设置';
+      renderVmAddView();
+      return;
+    }
+
     const stages = [
-      { target: 16, duration: 550, text: '正在生成无人值守应答映像…' },
-      { target: 32, duration: 600, text: '正在挂载辅助光驱并启动虚拟机…' },
-      { target: 46, duration: 550, text: '正在触发光驱首启按键…' },
-      { target: 84, duration: 1150, text: `正在安装 ${editionLabel}…` },
-      { target: 100, duration: 650, text: '正在应用系统配置并完成首次登录…' }
+      { target: 15, duration: 1000, text: '正在生成无人值守应答映像…' },
+      { target: 30, duration: 1300, text: '正在挂载辅助光驱并启动虚拟机…' },
+      { target: 45, duration: 1400, text: '正在引导 Windows 安装程序…' },
+      { target: 84, duration: 3400, text: `正在安装 ${editionLabel}…` },
+      { target: 100, duration: 1800, text: '正在应用系统配置并完成首次登录…' }
     ];
 
     ins.phase = 'installing';
@@ -9305,7 +9459,7 @@ export function initUiDesignWorkbench() {
         if (simError && stageIdx === 2) {
           clearVmAddInstallTimers();
           ins.phase = 'error';
-          ins.errorMessage = '未检测到安装程序自动应答，请打开控制台检查虚拟机屏幕';
+          ins.errorMessage = '虚拟机未能从安装光盘引导（Hyper-V 固件事件 18603），请检查安装镜像架构、完整性或安全启动设置';
           renderVmAddView();
           return;
         }
@@ -10109,12 +10263,6 @@ export function initUiDesignWorkbench() {
 
     const step1BodyHtml = step === 1 ? `
       <div class="vm-add-step-body is-fill">
-        ${state.vmAddError ? `
-          <div class="vm-add-error-banner">
-            <span class="fi">&#xEA39;</span>
-            <span>${escapeHtmlText(state.vmAddError)}</span>
-          </div>
-        ` : ''}
         <div class="vm-add-dropzone ${dropVariant === 'frameless' ? 'is-frameless' : ''}" data-vm-dropzone title="点击选择或拖入 .iso、.vhd、.vhdx 文件">
           <input type="file" id="vmAddFileInput" accept=".iso,.vhdx,.vhd" hidden />
           ${dropVisualHtml}
@@ -10127,12 +10275,6 @@ export function initUiDesignWorkbench() {
           <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\Hyper-V\\Base\\Win11_Base.vhdx">已有 .vhdx</button>
           <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\Hyper-V\\Legacy\\Win7_x64.vhd">已有 .vhd</button>
           <button type="button" class="vm-add-demo-chip" id="vmAddQuickStep3Preview" style="border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);">创建动画预览</button>
-        </div>
-      </div>
-      <div class="vm-add-wizard-footer">
-        <div></div>
-        <div class="vm-add-wizard-footer-right">
-          <button type="button" class="winui-btn accent" data-vm-skip>跳过</button>
         </div>
       </div>
     ` : '';
@@ -10479,13 +10621,6 @@ export function initUiDesignWorkbench() {
             <span class="fi vm-add-adv-expander-chevron">&#xE70D;</span>
           </button>
           ${step2AdvPanelHtml}
-        </div>
-      </div>
-      <div class="vm-add-wizard-footer">
-        <div></div>
-        <div class="vm-add-wizard-footer-right">
-          <button type="button" class="vm-add-btn-sm" id="vmAddBackStep1Btn">返回</button>
-          <button type="button" class="winui-btn accent" id="vmAddSubmit">下一步</button>
         </div>
       </div>
     ` : '';
@@ -10841,16 +10976,9 @@ export function initUiDesignWorkbench() {
 
     const step3BodyHtml = step === 3 ? `
       <div class="vm-add-step-body ${state.vmAddCompareAll ? '' : 'is-fill'}">
-        ${c.status === 'error' ? `
-          <div class="vm-add-error-banner">
-            <span class="fi">&#xEA39;</span>
-            <span>${escapeHtmlText(c.errorMessage)}</span>
-          </div>
-        ` : ''}
         ${step3MainHtml}
         ${step3DemoSimHtml}
       </div>
-      ${step3HeaderActionsHtml ? `<div class="vm-add-wizard-footer"><div></div><div class="vm-add-wizard-footer-right">${step3HeaderActionsHtml}</div></div>` : ''}
     ` : '';
 
     const ins = state.vmAddInstall;
@@ -10891,9 +11019,7 @@ export function initUiDesignWorkbench() {
             `
             : `
               <div class="vm-add-step-actions">
-                <button type="button" class="vm-add-btn-sm" id="vmAddInstallBackCfgBtn">返回设置</button>
-                <button type="button" class="vm-add-btn-sm" id="vmAddInstallConsoleBtn">连接</button>
-                <button type="button" class="winui-btn accent" id="vmAddInstallRetryBtn">重新尝试</button>
+                <button type="button" class="winui-btn accent" id="vmAddInstallDoneBtn">完成</button>
               </div>
             `;
 
@@ -10906,17 +11032,12 @@ export function initUiDesignWorkbench() {
       : ins.phase === 'error'
         ? '自动安装未完成'
         : (ins.stageText || '正在准备安装…');
-    const installSubText = ins.phase === 'error'
-      ? '请点击连接检查屏幕画面或返回修改设置'
-      : '';
+    const installLiveExpanded = isVmAddInstallLiveExpanded(ins);
+    const installLiveScene = getVmAddInstallLiveScene(ins.progress, ins.edition || unattendCompName);
 
     const step4BodyHtml = hasStep4 && step === 4 ? `
       <div class="vm-add-step-body ${ins.phase === 'config' ? '' : 'is-fill'}">
         ${ins.phase === 'config' ? `
-          <div class="vm-add-error-banner" id="vmAddUnattendErrorBanner" ${unattendErr ? '' : 'hidden'}>
-            <span class="fi">&#xEA39;</span>
-            <span id="vmAddUnattendErrorText">${escapeHtmlText(unattendErr)}</span>
-          </div>
           <div class="vm-add-adv-panel">
             <div class="isa-grid-2x2">
               <div class="isa-card uniform-1row">
@@ -10975,24 +11096,31 @@ export function initUiDesignWorkbench() {
             <button type="button" class="vm-add-demo-chip" id="vmAddUnattendLoopDemoBtn">循环安装预览</button>
           </div>
         ` : `
-          ${ins.phase === 'error' ? `
-            <div class="vm-add-error-banner">
-              <span class="fi">&#xEA39;</span>
-              <span>${escapeHtmlText(ins.errorMessage)}</span>
-            </div>
-          ` : ''}
-          <div class="vm-add-create-panel">
-            <div class="vm-monitor-preview is-vm-add" data-install-alpha style="--create-alpha:${installAlpha};">
+          <div class="vm-add-create-panel is-install-stage ${installLiveExpanded ? 'is-live-expanded-stage' : ''}" data-install-stage>
+            ${ins.phase === 'installing' ? `
+              <button type="button" class="vm-install-mode-toggle" id="vmAddInstallLiveToggleBtn"
+                      title="${ins.livePreview ? '切换为简约图标' : '展开实时画面'}">
+                <span class="fi">${ins.livePreview ? '&#xED1A;' : '&#xE7B3;'}</span>
+                <span>${ins.livePreview ? '简约图标' : '实时画面'}</span>
+              </button>
+            ` : ''}
+            <div class="vm-monitor-preview is-vm-add ${ins.phase === 'installing' ? 'is-live-toggleable' : ''} ${installLiveExpanded ? 'is-live-expanded' : ''}"
+                 id="vmAddInstallMonitorPreview"
+                 title="${installLiveExpanded ? '点击打开完整控制台' : (ins.phase === 'installing' ? '点击展开实时画面' : '')}"
+                 data-install-alpha style="--create-alpha:${installAlpha};">
               <div class="vm-monitor-screen">
                 <div class="vm-monitor-inner">
                   <img src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
+                  <div class="vm-install-live-feed ${installLiveScene.className}" data-install-live-feed data-scene-key="${installLiveScene.key}">
+                    ${installLiveScene.html}
+                  </div>
+                  <div class="vm-install-live-hover-cta"><span class="fi" style="font-size:12px;">&#xE8A7;</span><span>打开完整控制台</span></div>
                 </div>
               </div>
               <div class="vm-monitor-neck"></div>
               <div class="vm-monitor-base"></div>
             </div>
             <div class="vm-add-dropzone-title" data-install-sub>${installTitleText}</div>
-            ${installSubText ? `<div class="vm-add-dropzone-sub">${escapeHtmlText(installSubText)}</div>` : ''}
             <div class="winui-energy-slider mode-fader is-create-progress ${ins.phase === 'installing' ? 'is-dragging' : ''}"
                  data-install-energy style="--energy-ratio:${installRatio.toFixed(4)};">
               <div class="winui-energy-track">
@@ -11016,62 +11144,86 @@ export function initUiDesignWorkbench() {
           </div>
         `}
       </div>
-      ${step4HeaderActionsHtml ? `<div class="vm-add-wizard-footer"><div></div><div class="vm-add-wizard-footer-right">${step4HeaderActionsHtml}</div></div>` : ''}
     ` : '';
 
     const stepperBadgeHtml = (num, status) => {
       if (status === 'skipped') return '<span class="fi" style="font-size:14px;color:var(--TextFillColorTertiaryBrush);">&#xE738;</span>';
-      if (status === 'done') return '<span class="fi" style="font-size:16px;color:#3ccb5f;">&#xEC61;</span>';
+      if (status === 'done') return '<span class="winui-floating-toast-badge" style="width:16px;height:16px;"><span class="fi" style="font-size:9px;">&#xE73E;</span></span>';
       if (status === 'creating') return '<span class="vm-add-step-ring" aria-hidden="true"></span>';
-      if (status === 'error') return '<span class="fi" style="font-size:16px;color:#f87171;">&#xEA39;</span>';
+      if (status === 'error') return '<span class="winui-floating-banner-badge" style="width:16px;height:16px;"><span class="fi" style="font-size:9px;">&#xE711;</span></span>';
       return `<span class="vm-add-step-num-badge ${status === 'active' ? 'is-active' : ''}">${num}</span>`;
     };
-    const crumbClassFor = (status) => (status === 'active' || status === 'creating'
-      ? 'is-active'
-      : status === 'done' || status === 'skipped'
-        ? 'is-done'
-        : 'is-pending');
+    const crumbClassFor = (status) => (status === 'error'
+      ? 'is-error'
+      : status === 'active' || status === 'creating'
+        ? 'is-active'
+        : status === 'done' || status === 'skipped'
+          ? 'is-done'
+          : 'is-pending');
     const step1CanClick = step === 2;
     const step2CanClick = step === 3 && c.status === 'error';
+    const activeHeaderActionsHtml = step === 1
+      ? '<button type="button" class="winui-btn accent" data-vm-skip>跳过</button>'
+      : step === 2
+        ? `
+          <button type="button" class="vm-add-btn-sm" id="vmAddBackStep1Btn">返回</button>
+          <button type="button" class="winui-btn accent" id="vmAddSubmit">下一步</button>
+        `
+        : step === 3
+          ? step3HeaderActionsHtml
+          : step4HeaderActionsHtml;
     const topStepperBarHtml = `
       <div class="vm-add-stepper-bar">
-        ${step1CanClick ? `
-          <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}" data-vmadd-back-step1 title="返回重选媒介">
-            ${stepperBadgeHtml(1, step1Status)}
-            <span>准备安装媒介</span>
-          </button>
-        ` : `
-          <span class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}">
-            ${stepperBadgeHtml(1, step1Status)}
-            <span>准备安装媒介</span>
-          </span>
-        `}
-        <span class="fi vm-add-stepper-sep">&#xE76C;</span>
-        ${step2CanClick ? `
-          <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step2Status)}" data-vmadd-back-step2 title="返回修改配置">
-            ${stepperBadgeHtml(2, step2Status)}
-            <span>配置虚拟机</span>
-          </button>
-        ` : `
-          <span class="vm-add-stepper-crumb ${crumbClassFor(step2Status)}">
-            ${stepperBadgeHtml(2, step2Status)}
-            <span>配置虚拟机</span>
-          </span>
-        `}
-        <span class="fi vm-add-stepper-sep">&#xE76C;</span>
-        <span class="vm-add-stepper-crumb ${crumbClassFor(step3Status)}">
-          ${stepperBadgeHtml(3, step3Status)}
-          <span>创建虚拟机</span>
-        </span>
-        ${hasStep4 ? `
+        <div class="vm-add-stepper-crumbs">
+          ${step1CanClick ? `
+            <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}" data-vmadd-back-step1 title="返回重选媒介">
+              ${stepperBadgeHtml(1, step1Status)}
+              <span>准备安装媒介</span>
+            </button>
+          ` : `
+            <span class="vm-add-stepper-crumb ${crumbClassFor(step1Status)}">
+              ${stepperBadgeHtml(1, step1Status)}
+              <span>准备安装媒介</span>
+            </span>
+          `}
           <span class="fi vm-add-stepper-sep">&#xE76C;</span>
-          <span class="vm-add-stepper-crumb ${crumbClassFor(step4Status)}">
-            ${stepperBadgeHtml(4, step4Status)}
-            <span>安装系统</span>
+          ${step2CanClick ? `
+            <button type="button" class="vm-add-stepper-crumb ${crumbClassFor(step2Status)}" data-vmadd-back-step2 title="返回修改配置">
+              ${stepperBadgeHtml(2, step2Status)}
+              <span>配置虚拟机</span>
+            </button>
+          ` : `
+            <span class="vm-add-stepper-crumb ${crumbClassFor(step2Status)}">
+              ${stepperBadgeHtml(2, step2Status)}
+              <span>配置虚拟机</span>
+            </span>
+          `}
+          <span class="fi vm-add-stepper-sep">&#xE76C;</span>
+          <span class="vm-add-stepper-crumb ${crumbClassFor(step3Status)}">
+            ${stepperBadgeHtml(3, step3Status)}
+            <span>创建虚拟机</span>
           </span>
-        ` : ''}
+          ${hasStep4 ? `
+            <span class="fi vm-add-stepper-sep">&#xE76C;</span>
+            <span class="vm-add-stepper-crumb ${crumbClassFor(step4Status)}">
+              ${stepperBadgeHtml(4, step4Status)}
+              <span>安装系统</span>
+            </span>
+          ` : ''}
+        </div>
+        ${activeHeaderActionsHtml ? `<div class="vm-add-stepper-actions">${activeHeaderActionsHtml}</div>` : ''}
       </div>
     `;
+
+    const wizardBottomNotice = step === 1 && state.vmAddError
+      ? { severity: 'warning', text: state.vmAddError }
+      : step === 3 && c.status === 'error'
+        ? { severity: 'error', text: c.errorMessage || '创建虚拟机失败' }
+        : step === 4 && hasStep4 && ins.phase === 'config' && unattendErr
+          ? { severity: 'warning', text: unattendErr }
+          : step === 4 && hasStep4 && ins.phase === 'error'
+            ? { severity: 'error', text: ins.errorMessage || '自动安装未完成' }
+            : null;
 
     const basicBody = `
       <div class="vm-add-scroll">
@@ -11081,6 +11233,15 @@ export function initUiDesignWorkbench() {
           ${step2BodyHtml}
           ${step3BodyHtml}
           ${step4BodyHtml}
+        </div>
+      </div>
+      <div class="winui-floating-banner ${wizardBottomNotice?.severity === 'warning' ? 'is-warning' : 'is-error'}" id="vmAddUnattendErrorBanner" ${wizardBottomNotice ? '' : 'hidden'}>
+        <span class="winui-floating-banner-badge"><span class="fi">${wizardBottomNotice?.severity === 'warning' ? '&#xE7BA;' : '&#xE711;'}</span></span>
+        <span class="winui-floating-banner-text" id="vmAddUnattendErrorText">${wizardBottomNotice ? escapeHtmlText(wizardBottomNotice.text) : ''}</span>
+        <div class="winui-floating-banner-actions">
+          <button type="button" class="winui-floating-banner-close" onclick="this.closest('.winui-floating-banner').hidden=true" title="关闭">
+            <span class="fi" style="font-size:11px;">&#xE711;</span>
+          </button>
         </div>
       </div>
     `;
@@ -11798,6 +11959,32 @@ export function initUiDesignWorkbench() {
     document.getElementById('vmAddInstallRetryBtn')?.addEventListener('click', () => {
       startVmAddInstallRun({ loop: false });
     });
+    document.getElementById('vmAddInstallLiveToggleBtn')?.addEventListener('click', () => {
+      state.vmAddInstall.livePreview = !state.vmAddInstall.livePreview;
+      try { localStorage.setItem('exhyperv.wow.installLivePreview', state.vmAddInstall.livePreview ? '1' : '0'); } catch {}
+      const btn = document.getElementById('vmAddInstallLiveToggleBtn');
+      if (btn) {
+        btn.title = state.vmAddInstall.livePreview ? '切换为简约图标' : '展开实时画面';
+        btn.innerHTML = `<span class="fi">${state.vmAddInstall.livePreview ? '&#xED1A;' : '&#xE7B3;'}</span><span>${state.vmAddInstall.livePreview ? '简约图标' : '实时画面'}</span>`;
+      }
+      syncVmAddStep4LiveDom();
+    });
+    document.getElementById('vmAddInstallMonitorPreview')?.addEventListener('click', () => {
+      const insNow = state.vmAddInstall;
+      if (insNow.phase !== 'installing') return;
+      if (isVmAddInstallLiveExpanded(insNow)) {
+        document.getElementById('vmAddInstallConsoleBtn')?.click();
+      } else {
+        insNow.livePreview = true;
+        try { localStorage.setItem('exhyperv.wow.installLivePreview', '1'); } catch {}
+        const btn = document.getElementById('vmAddInstallLiveToggleBtn');
+        if (btn) {
+          btn.title = '切换为简约图标';
+          btn.innerHTML = '<span class="fi">&#xED1A;</span><span>简约图标</span>';
+        }
+        syncVmAddStep4LiveDom();
+      }
+    });
     document.getElementById('vmAddInstallConsoleBtn')?.addEventListener('click', () => {
       const targetId = state.vmAddCreate.createdVmId || state.selectedVmId;
       const vm = activeVms.find((item) => item.id === targetId) || activeVms[0];
@@ -12226,11 +12413,12 @@ export function initUiDesignWorkbench() {
         <button type="button" class="isa-pill-btn ${state.closeBehavior === 'tray' ? 'active' : ''}" data-close-val="tray">最小化到托盘</button>
       </div>`;
 
+    const showExternalConsole = Boolean(state.showExtensionEntries || state.defaultConsoleMode === 'External');
     const defaultConsoleCtrl = `
-      <div class="isa-pill-track" id="settingsDefaultConsoleSeg" style="min-width:196px;flex-shrink:0;" role="radiogroup" aria-label="默认控制台会话">
+      <div class="isa-pill-track ${showExternalConsole ? 'cols-3' : ''}" id="settingsDefaultConsoleSeg" style="width:${showExternalConsole ? 288 : 196}px;flex-shrink:0;" role="radiogroup" aria-label="默认控制台会话">
         <button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'RdpBasic' ? 'active' : ''}" data-console-val="RdpBasic">基本会话</button>
         <button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'RdpEnhanced' ? 'active' : ''}" data-console-val="RdpEnhanced">增强会话</button>
-        ${(state.showExtensionEntries || state.defaultConsoleMode === 'External') ? `<button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'External' ? 'active' : ''}" data-console-val="External">极致会话</button>` : ''}
+        ${showExternalConsole ? `<button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'External' ? 'active' : ''}" data-console-val="External">极致会话</button>` : ''}
       </div>`;
 
     const defaultPowerCtrl = `
@@ -12338,8 +12526,11 @@ export function initUiDesignWorkbench() {
       const demo = serverAdapter.state.mode === 'demo';
       const hostStatus = demo ? '已就绪' : serverAdapter.isLive
         ? hostStates[extension?.host?.rawCode] ?? '无法查询'
-        : '未连接宿主机';
+        : '未接入';
       const licenseStates = ['无法查询', '尚未确认', '无法连接', '未获授权', '缺少授权', '版本不兼容', '已激活'];
+      const guestStatus = demo ? 'test / 已就绪' : (extension?.guest ? (hostStates[extension.guest.rawCode] ?? '未证实') : '未证实');
+      const sessionStatus = demo ? 'GPU 共享纹理' : (extension?.transport ? (hostStates[extension.transport.rawCode] ?? '未证实') : '未证实');
+      const diagCode = demo ? 'EXT-000' : (extension?.diagnosticId || '—');
       const statusRow = (label, value) => `<div class="isa-card-row">
         <span class="setting-label-title">${label}</span><span class="app-settings-about-kv-val">${value}</span>
       </div>`;
@@ -12347,7 +12538,10 @@ export function initUiDesignWorkbench() {
         ${rowCard('显示功能', '统一显示或隐藏扩展的视频输出、视频输入、双向音频、交互控制和 USB 直通入口', c.switchHtml('settingsShowExtensionsSwitch', state.showExtensionEntries, false, '显示功能'))}
         <section class="isa-card" aria-label="扩展宿主状态">
           ${statusRow('宿主组件', hostStatus)}
-          ${statusRow('授权状态', demo ? '已激活' : licenseStates[extension?.authorization?.rawCode] ?? '无法查询')}
+          ${statusRow('授权状态', demo ? '已激活' : licenseStates[extension?.authorization?.rawCode] ?? '未证实')}
+          ${statusRow('虚拟机组件', guestStatus)}
+          ${statusRow('传输组件', sessionStatus)}
+          ${statusRow('诊断编号', diagCode)}
         </section>`;
     } else if (state.appSettingsSub === 'diagnostics') {
       bodyHtml = `

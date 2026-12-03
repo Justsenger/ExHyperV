@@ -842,21 +842,19 @@ export function renderGpuWorkbench(host, ctx) {
     let completionBoxHtml = '';
 
     if (decision === 'PowerOff') {
-      inlineActionsStep = '关闭虚拟机';
-      inlineActionsHtml = `
-        <div class="dev-action-row" style="margin-top:0;">
-          <button class="winui-btn" id="gpuDecisionCancelBtn" type="button">返回</button>
-          <button class="winui-btn accent" id="gpuDecisionPowerOffBtn" type="button">关机并继续</button>
-        </div>
-      `;
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="gpuDecisionCancelBtn" type="button">返回</button><button class="winui-btn accent" id="gpuDecisionPowerOffBtn" type="button">关机并继续</button>`,
+        null
+      );
     } else if (decision === 'FallbackOptions') {
-      inlineActionsStep = '选择分区';
-      inlineActionsHtml = `
-        <div class="dev-action-row" style="margin-top:0;">
-          <button class="winui-btn" id="gpuDecisionCancelBtn" type="button">返回</button>
-        </div>
-      `;
-    } else if (decision === 'SelectPartition') {
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="gpuDecisionCancelBtn" type="button">返回</button>`,
+        null
+      );
+    } else {
+      ctx.setPageTabsTrailingAction?.('', null);
+    }
+    if (decision === 'SelectPartition') {
       inlineDecisionTargetStep = '选择分区';
       const selectedPart = INITIAL_GPU_PARTITIONS.find((p) => p.id === state.gpuSelectedPartitionId) || INITIAL_GPU_PARTITIONS[0];
       const partRows = INITIAL_GPU_PARTITIONS.map((p) => {
@@ -890,19 +888,19 @@ export function renderGpuWorkbench(host, ctx) {
           ? '解除 BitLocker 后才能继续安装驱动。'
           : '所选分区不支持部署驱动，请选择未加密的 Windows 或 Linux 系统分区。';
       const noticeHtml = noticeText
-        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;">${escapeDeviceHtml(noticeText)}</div>`
-        : '';
+        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);flex:1;min-width:0;">${escapeDeviceHtml(noticeText)}</div>`
+        : '<div style="flex:1;"></div>';
 
       decisionBoxHtml = `
         <div class="dev-inline-decision">
           <div class="dev-picker-list">${partRows}</div>
           ${noticeHtml}
-          <div class="dev-action-row" style="justify-content:flex-end;">
-            <button class="winui-btn" id="gpuBackListFromDeployBtn" type="button">返回</button>
-            <button class="winui-btn accent" id="gpuDecisionPartNextBtn" type="button" ${isUnsupported ? 'disabled' : ''}>继续</button>
-          </div>
         </div>
       `;
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="gpuBackListFromDeployBtn" type="button">返回</button><button class="winui-btn accent" id="gpuDecisionPartNextBtn" type="button" ${isUnsupported ? 'disabled' : ''}>继续</button>`,
+        null
+      );
     } else if (decision === 'SelectBundle') {
       inlineDecisionTargetStep = '选择部署包';
       const bundleSource = state.gpuLinuxBundleSource || 'online';
@@ -966,36 +964,39 @@ export function renderGpuWorkbench(host, ctx) {
         <div class="dev-inline-decision">
           <div class="dev-picker-list">${sourceRowsHtml}</div>
           ${detailHtml}
-          <div class="dev-action-row" style="justify-content:flex-end;">
-            <button class="winui-btn" id="gpuBackPartitionFromBundleBtn" type="button">返回</button>
-            <button class="winui-btn accent" id="gpuBundleNextBtn" type="button" ${bundleNextDisabled ? 'disabled' : ''}>继续</button>
-          </div>
         </div>
       `;
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="gpuBackPartitionFromBundleBtn" type="button">返回</button><button class="winui-btn accent" id="gpuBundleNextBtn" type="button" ${bundleNextDisabled ? 'disabled' : ''}>继续</button>`,
+        null
+      );
     } else if (decision === 'BundleVerifyFailed') {
       inlineDecisionTargetStep = '合成驱动';
       decisionBoxHtml = `
         <div class="dev-inline-decision">
           ${renderStorageInlineBannerHtml({ severity: 'error', text: state.gpuDeployBundleError || '部署包校验失败，请重新选择有效的 linuxpv 部署包' })}
-          <div class="dev-action-row" style="justify-content:flex-end;">
-            <button class="winui-btn" id="gpuBackListFromDeployBtn" type="button">返回列表</button>
-            <button class="winui-btn accent" id="gpuBundleRetryFromErrorBtn" type="button">返回重选</button>
-          </div>
         </div>
       `;
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="gpuBackListFromDeployBtn" type="button">返回列表</button><button class="winui-btn accent" id="gpuBundleRetryFromErrorBtn" type="button">返回重选</button>`,
+        null
+      );
     } else if (decision === 'CompletedLinuxMount') {
       completionBoxHtml = `
-        <div class="dev-inline-decision">
-          <div style="font-size:12.5px;color:var(--TextFillColorSecondaryBrush);">在虚拟机中运行来完成驱动安装</div>
+        <div class="dev-inline-decision" style="border-color:color-mix(in srgb, var(--VmAccentBrush) 35%, transparent);margin:0 0 2px 0;">
+          <div style="font-size:12.5px;color:var(--TextFillColorSecondaryBrush);">启动虚拟机后，在终端运行以下命令完成驱动安装</div>
           <div class="dev-cmd-row">
             <div class="dev-cmd-box">
               <code class="dev-cmd-code">${escapeDeviceHtml(LINUX_GPUPV_SETUP_CMD)}</code>
               <button class="dt-kv-head-copy" data-copy="${escapeDeviceHtml(LINUX_GPUPV_SETUP_CMD)}" title="复制命令" aria-label="复制命令" type="button"><span class="fi" style="font-size:13px;">&#xE8C8;</span></button>
             </div>
-            <button class="winui-btn accent" id="gpuLinuxFinishBtn" type="button" style="margin-left:auto;flex-shrink:0;">返回</button>
           </div>
         </div>
       `;
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="gpuLinuxFinishBtn" type="button">返回</button>`,
+        null
+      );
     }
 
     const taskListHtml = steps
@@ -1048,35 +1049,32 @@ export function renderGpuWorkbench(host, ctx) {
       })
       .join('');
 
-    const hasInlineBackBtn = Boolean(
-      inlineActionsStep ||
+    const hasHeaderAction = Boolean(
+      decision === 'PowerOff' ||
+        decision === 'FallbackOptions' ||
         decision === 'SelectPartition' ||
         decision === 'SelectBundle' ||
         decision === 'BundleVerifyFailed' ||
         decision === 'CompletedLinuxMount'
     );
-    const footerHtml =
-      decision === 'CompletedLinuxMount'
-        ? ''
-        : isDone
-          ? `
-        <div class="dev-action-row" style="justify-content:flex-end;">
-          <button class="winui-btn accent" id="gpuDecisionDoneBtn" type="button">返回</button>
-        </div>
-      `
-          : !hasInlineBackBtn
-            ? `
-          <div class="dev-action-row" style="justify-content:flex-end;">
-            <button class="winui-btn" id="gpuBackListFromDeployBtn" type="button">返回</button>
-          </div>
-        `
-            : '';
+    if (!hasHeaderAction) {
+      if (isDone) {
+        ctx.setPageTabsTrailingAction?.(
+          `<button class="winui-btn" id="gpuDecisionDoneBtn" type="button">返回</button>`,
+          null
+        );
+      } else {
+        ctx.setPageTabsTrailingAction?.(
+          `<button class="winui-btn" id="gpuBackListFromDeployBtn" type="button">返回</button>`,
+          null
+        );
+      }
+    }
 
     host.innerHTML = `
       <div class="dev-stack">
-        <div class="dev-task-list">${taskListHtml}</div>
         ${completionBoxHtml}
-        ${footerHtml}
+        <div class="dev-task-list">${taskListHtml}</div>
       </div>
     `;
 
@@ -1091,14 +1089,14 @@ export function renderGpuWorkbench(host, ctx) {
       renderDashboardSummary();
       rerender();
     };
-    host.querySelector('#gpuBackListFromDeployBtn')?.addEventListener('click', backToList);
-    host.querySelector('#gpuDecisionCancelBtn')?.addEventListener('click', backToList);
-    host.querySelector('#gpuDecisionDoneBtn')?.addEventListener('click', backToList);
-    host.querySelector('#gpuLinuxFinishBtn')?.addEventListener('click', () => {
+    (document.getElementById('gpuBackListFromDeployBtn') || host.querySelector('#gpuBackListFromDeployBtn'))?.addEventListener('click', backToList);
+    (document.getElementById('gpuDecisionCancelBtn') || host.querySelector('#gpuDecisionCancelBtn'))?.addEventListener('click', backToList);
+    (document.getElementById('gpuDecisionDoneBtn') || host.querySelector('#gpuDecisionDoneBtn'))?.addEventListener('click', backToList);
+    (document.getElementById('gpuLinuxFinishBtn') || host.querySelector('#gpuLinuxFinishBtn'))?.addEventListener('click', () => {
       backToList();
       showNotice?.('已为 Linux 虚拟机挂载 GPUPV 光盘');
     });
-    host.querySelector('#gpuDecisionPowerOffBtn')?.addEventListener('click', () => {
+    (document.getElementById('gpuDecisionPowerOffBtn') || host.querySelector('#gpuDecisionPowerOffBtn'))?.addEventListener('click', () => {
       vm.running = false;
       ctx.renderVmList?.();
       renderDashboardSummary();
@@ -1113,7 +1111,7 @@ export function renderGpuWorkbench(host, ctx) {
         rerender();
       });
     });
-    host.querySelector('#gpuDecisionPartNextBtn')?.addEventListener('click', () => {
+    (document.getElementById('gpuDecisionPartNextBtn') || host.querySelector('#gpuDecisionPartNextBtn'))?.addEventListener('click', () => {
       const selectedPart = INITIAL_GPU_PARTITIONS.find((p) => p.id === state.gpuSelectedPartitionId) || INITIAL_GPU_PARTITIONS[0];
       state.gpuDeployPartitionResolved = true;
       if (selectedPart?.osType === 'Linux') {
@@ -1148,7 +1146,7 @@ export function renderGpuWorkbench(host, ctx) {
       state.gpuDeployBundleError = '';
       const trimmed = val.trim();
       const valid = trimmed.length > 0 && /\.zip$/i.test(trimmed);
-      const nextBtn = host.querySelector('#gpuBundleNextBtn');
+      const nextBtn = document.getElementById('gpuBundleNextBtn') || host.querySelector('#gpuBundleNextBtn');
       const inspectHost = host.querySelector('#gpuBundleInspectHost');
       if (nextBtn) nextBtn.disabled = !valid;
       if (inspectHost) {
@@ -1184,7 +1182,7 @@ export function renderGpuWorkbench(host, ctx) {
         rerender();
       });
     });
-    host.querySelector('#gpuBackPartitionFromBundleBtn')?.addEventListener('click', () => {
+    (document.getElementById('gpuBackPartitionFromBundleBtn') || host.querySelector('#gpuBackPartitionFromBundleBtn'))?.addEventListener('click', () => {
       clearDeployTimer();
       state.gpuDeployTargetOs = null;
       state.gpuDeployPartitionResolved = false;
@@ -1196,7 +1194,7 @@ export function renderGpuWorkbench(host, ctx) {
       state.gpuDeployDecision = 'SelectPartition';
       rerender();
     });
-    host.querySelector('#gpuBundleRetryFromErrorBtn')?.addEventListener('click', () => {
+    (document.getElementById('gpuBundleRetryFromErrorBtn') || host.querySelector('#gpuBundleRetryFromErrorBtn'))?.addEventListener('click', () => {
       clearDeployTimer();
       state.gpuDeployProgressPct = null;
       state.gpuDeployProgressPhase = null;
@@ -1206,7 +1204,7 @@ export function renderGpuWorkbench(host, ctx) {
       state.gpuDeployDecision = 'SelectBundle';
       rerender();
     });
-    host.querySelector('#gpuBundleNextBtn')?.addEventListener('click', () => {
+    (document.getElementById('gpuBundleNextBtn') || host.querySelector('#gpuBundleNextBtn'))?.addEventListener('click', () => {
       const source = state.gpuLinuxBundleSource || 'online';
       const linuxSteps = getDeployStepsForMode(deployMode, 'linux', source);
       const nextStep = source === 'online' ? '下载驱动' : '合成驱动';
@@ -1459,9 +1457,10 @@ export function renderGpuWorkbench(host, ctx) {
       .join('');
   }
 
+  let leadingPlacementHtml = '';
   let trailingPlacementHtml = '';
   if (addPlacement === 'list-bottom-row' && assigns.length > 0) {
-    trailingPlacementHtml = renderAddGpuRowCardHtml(addBtnStyle, false);
+    leadingPlacementHtml = renderAddGpuRowCardHtml(addBtnStyle, false);
   } else if (addPlacement === 'below-right' && assigns.length > 0) {
     trailingPlacementHtml = `<div class="dev-bottom-actions">${renderAddGpuButtonHtml(addBtnStyle)}</div>`;
   }
@@ -1474,6 +1473,7 @@ export function renderGpuWorkbench(host, ctx) {
   host.innerHTML = `
     <div class="dev-stack ${addPlacement === 'floating-fab' ? 'has-floating-fab' : ''}">
       <div style="display:flex;flex-direction:column;gap:${cardGap}px;">
+        ${leadingPlacementHtml}
         ${cardsHtml}
         ${trailingPlacementHtml}
       </div>
@@ -1662,7 +1662,7 @@ function resolveStorageTypeMeta(item, items = []) {
   const resolvedPath = isPhysical && !isDvd ? normalizePhysicalDrivePath(item) : String(item.path || '').trim();
   const hasPath = Boolean(resolvedPath);
   const isEmptyOptical = isDvd && !isPhysical && !hasPath;
-  const glyph = isDvd ? '&#xE958;' : isPhysical ? '&#xEC59;' : '&#xEDA2;';
+  const glyph = isDvd ? '&#xE958;' : '&#xEC59;';
   const slotDisplay = `${item.controllerType} ${item.controllerNumber}:${item.controllerLocation}`;
   const slotDetailDisplay = `${item.controllerType} 控制器 ${item.controllerNumber}（位置 ${item.controllerLocation}）`;
 
@@ -3078,8 +3078,8 @@ function inspectVirtualDiskAccessState(item, { running = false, vm = null, items
       canDeleteFile: false,
       canEditSlot: false,
       canEditMedia: false,
-      bannerSeverity: 'warning',
-      bannerText: '请彻底关机后再编辑虚拟磁盘',
+      bannerSeverity: null,
+      bannerText: '',
       bannerAction: null
     };
   }
@@ -3101,8 +3101,8 @@ function inspectVirtualDiskAccessState(item, { running = false, vm = null, items
       canDeleteFile: false,
       canEditSlot: false,
       canEditMedia: false,
-      bannerSeverity: 'warning',
-      bannerText: canOnlineExpand ? '运行中仅支持联机扩展 SCSI VHDX 容量，其余变更需先关机' : '关闭虚拟机后可编辑虚拟磁盘配置',
+      bannerSeverity: null,
+      bannerText: '',
       bannerAction: null
     };
   }
@@ -3242,25 +3242,9 @@ function inspectStorageResizeState({ item, targetGbText, running, vm = null, ite
   const canOnlineExpand = item.controllerType === 'SCSI' && !isVhd;
 
   if (!effAccess.canExpand && !effAccess.canShrink) {
-    let lockedText = '关机后可调整容量';
-    let lockedSeverity = 'warning';
-    if (effAccess.kind === 'missing') {
-      lockedText = '未找到磁盘文件，无法调整容量';
-      lockedSeverity = 'error';
-    } else if (effAccess.kind === 'host-mounted') {
-      lockedText = '卸载宿主机挂载后可调整容量';
-    } else if (effAccess.kind === 'locked-vm' || effAccess.kind === 'locked-process') {
-      lockedText = '文件正被占用，无法读取分区或调整容量';
-    } else if (effAccess.kind === 'parent-in-use') {
-      lockedText = '存在子差异盘依赖，禁止修改容量';
-    } else if (effAccess.kind === 'vm-saved') {
-      lockedText = '彻底关机后可调整容量';
-    } else if (running && !canOnlineExpand) {
-      lockedText = isVhd ? '.vhd 磁盘需关闭虚拟机后调整容量' : 'IDE 控制器需关闭虚拟机后调整容量';
-    }
     return {
-      severity: lockedSeverity,
-      text: lockedText,
+      severity: null,
+      text: '',
       canApply: false,
       sliderDisabled: true,
       curGb,
@@ -3269,8 +3253,8 @@ function inspectStorageResizeState({ item, targetGbText, running, vm = null, ite
   }
   if (!raw || !isInt || !Number.isFinite(parsed) || parsed < 1) {
     return {
-      severity: 'error',
-      text: '请输入大于 0 的整数容量（GB）',
+      severity: null,
+      text: '',
       canApply: false,
       sliderDisabled: false,
       curGb,
@@ -3288,49 +3272,20 @@ function inspectStorageResizeState({ item, targetGbText, running, vm = null, ite
     };
   }
   if (parsed > curGb) {
-    if (isVhd && parsed > 2040) {
-      return {
-        severity: 'warning',
-        text: '.vhd 格式上限为 2040 GB',
-        canApply: false,
-        sliderDisabled: false,
-        curGb,
-        parsed
-      };
-    }
+    const withinLimit = !isVhd || parsed <= 2040;
     return {
-      severity: 'info',
-      text: `${running ? '联机扩展' : '扩展容量'} ${curGb} GB → ${parsed} GB（扩展后需在系统内扩容）`,
-      canApply: true,
+      severity: null,
+      text: '',
+      canApply: withinLimit,
       sliderDisabled: false,
       curGb,
       parsed
     };
   }
-  if (isVhd) {
+  if (isVhd || running || parsed < 4) {
     return {
-      severity: 'error',
-      text: '.vhd 格式不支持收缩容量',
-      canApply: false,
-      sliderDisabled: false,
-      curGb,
-      parsed
-    };
-  }
-  if (running) {
-    return {
-      severity: 'warning',
-      text: '收缩容量需先关闭虚拟机',
-      canApply: false,
-      sliderDisabled: false,
-      curGb,
-      parsed
-    };
-  }
-  if (parsed < 4) {
-    return {
-      severity: 'error',
-      text: '虚拟磁盘容量不能小于 4 GB',
+      severity: null,
+      text: '',
       canApply: false,
       sliderDisabled: false,
       curGb,
@@ -3339,42 +3294,11 @@ function inspectStorageResizeState({ item, targetGbText, running, vm = null, ite
   }
 
   const layout = inspectDiskPartitionLayout(item, effAccess, curGb);
-  if (!layout.readable || layout.mode === 'corrupt') {
+  if (!layout.readable || layout.mode === 'corrupt' || layout.floorGb >= curGb || parsed < layout.floorGb) {
     return {
       severity: 'error',
-      text: '未识别分区表，已禁止收缩',
+      text: '收缩到此容量之下，会导致文件系统被截断。',
       canApply: false,
-      sliderDisabled: false,
-      curGb,
-      parsed
-    };
-  }
-  if (layout.floorGb >= curGb) {
-    return {
-      severity: 'warning',
-      text: `末尾无未分配空间（分区至 ${curGb} GB），需先在系统内缩容`,
-      canApply: false,
-      sliderDisabled: false,
-      curGb,
-      parsed
-    };
-  }
-  if (parsed < layout.floorGb) {
-    return {
-      severity: 'error',
-      text: `低于分区末尾（${layout.floorGb} GB），需先在系统内缩容`,
-      canApply: false,
-      sliderDisabled: false,
-      curGb,
-      parsed
-    };
-  }
-  if (layout.mode === 'linux' || layout.mode === 'bitlocker') {
-    const fsLabel = layout.mode === 'bitlocker' ? 'BitLocker 卷' : 'Linux 卷';
-    return {
-      severity: 'warning',
-      text: `收缩容量 ${curGb} GB → ${parsed} GB（${layout.floorGb} GB 后无分区，未校验${fsLabel}）`,
-      canApply: true,
       sliderDisabled: false,
       curGb,
       parsed
@@ -3583,9 +3507,7 @@ function renderStorageSettingsSubpageHtml({
           text: '物理直通引用已失效',
           actionHtml: '<button class="winui-btn st-pinspect-fix-btn" id="stSetRecheckPhysBtn" type="button">重新检测</button>'
         })
-      : running
-        ? renderStorageInlineBannerHtml({ severity: 'warning', text: '关闭虚拟机后可调整控制器插槽' })
-        : '';
+      : '';
 
     return `
       <div class="dev-stack">
@@ -3602,9 +3524,7 @@ function renderStorageSettingsSubpageHtml({
 
   if (meta.isDvd) {
     const deleteFileDisabled = running;
-    const topNoticeHtml = running
-      ? renderStorageInlineBannerHtml({ severity: 'warning', text: '运行中仅支持更换或弹出 ISO 映像' })
-      : '';
+    const topNoticeHtml = '';
 
     return `
       <div class="dev-stack">
@@ -3768,7 +3688,7 @@ function renderStorageSettingsSubpageHtml({
             <input type="text" class="winui-textbox is-mono" id="stSetParentInput" value="${escapeDeviceHtml(draft.parentPath)}" placeholder="输入父盘路径 (.vhd / .vhdx)" ${parentEditDisabled ? 'disabled' : ''} />
             <button class="winui-btn" id="stSetParentBrowseBtn" type="button" ${parentEditDisabled ? 'disabled' : ''}>浏览</button>
           </div>
-          <div id="stSetParentInspectHost">${renderParentInspectHtml({ parentPath: draft.parentPath, newDiskPath: item.path, ignoreParentId: draft.ignoreParentId }, { mode: 'edit', targetPath: item.path, linkedParentPath: item.linkedParentPath })}</div>
+          <div id="stSetParentInspectHost">${access.kind === 'running' || access.kind === 'vm-saved' ? '' : renderParentInspectHtml({ parentPath: draft.parentPath, newDiskPath: item.path, ignoreParentId: draft.ignoreParentId }, { mode: 'edit', targetPath: item.path, linkedParentPath: item.linkedParentPath })}</div>
         </div>
         <div class="winui-card-row">
           ${renderSettingLabelHtml('导出完整磁盘', exportDescText)}
@@ -4670,22 +4590,22 @@ export function renderStorageWorkbench(host, ctx) {
       })
       .join('');
 
-    const footerHtml = p.done
-      ? `
-        <div class="dev-action-row" style="justify-content:flex-end;">
-          <button class="winui-btn accent" id="stProgressDoneBtn" type="button">返回</button>
-        </div>
-      `
-      : '';
+    if (p.done) {
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="stProgressDoneBtn" type="button">返回</button>`,
+        null
+      );
+    } else {
+      ctx.setPageTabsTrailingAction?.('', null);
+    }
 
     host.innerHTML = `
       <div class="dev-stack">
         <div class="dev-task-list">${rowsHtml}</div>
-        ${footerHtml}
       </div>
     `;
 
-    host.querySelector('#stProgressDoneBtn')?.addEventListener('click', () => {
+    (document.getElementById('stProgressDoneBtn') || host.querySelector('#stProgressDoneBtn'))?.addEventListener('click', () => {
       const nextMode = p.returnMode === 'settings' && state.storageSettingsTargetId ? 'settings' : 'list';
       state.storageMode = nextMode;
       state.storageProgress = null;
@@ -5366,8 +5286,8 @@ export function renderStorageWorkbench(host, ctx) {
   host.innerHTML = `
     <div class="dev-stack">
       <div style="display:flex;flex-direction:column;gap:10px;">
-        ${cardsHtml}
         ${items.length > 0 ? renderStorageAddRowCardHtml(false) : ''}
+        ${cardsHtml}
       </div>
     </div>
   `;
@@ -5733,7 +5653,6 @@ function renderNicReadOnlyKvBodyHtml(nic, running, renderTitleFirstKvItemHtml) {
         stateText: escapeDeviceHtml(ipv6Text),
         copyVal: ipv6List[0] ? escapeDeviceHtml(ipv6List[0]) : ''
       })}
-      ${policyTileHtml}
     </div>
   `;
 }
@@ -6413,21 +6332,15 @@ function renderNicCardHeaderHtml(nic, idx, opts = {}) {
   const { showPolicyBtn = false, readOnly = false } = opts;
   const expanded = nic.expanded === true;
   const subParts = getNicSummarySubtitleParts(nic);
-  const badges = getNicFeatureBadges(nic);
-
-  const badgesHtml = badges
-    .map((b) => `<span class="nic-head-badge">${escapeDeviceHtml(b)}</span>`)
-    .join('');
 
   return `
     <div class="dev-b-head" data-nic-head-click="${idx}">
       <div class="tc-head-icon-box ${nic.isConnected ? '' : 'is-dimmed'}" style="width:38px;height:38px;font-size:17px;">
-        <span class="fi">&#xE774;</span>
+        <span class="fi">&#xE839;</span>
       </div>
       <div class="dev-b-identity">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">
           <span class="dev-b-title">${escapeDeviceHtml(nic.name)}</span>
-          ${badgesHtml}
         </div>
         <div class="dev-b-sub">${subParts.map((p) => `<span class="dev-b-sub-part">${escapeDeviceHtml(p)}</span>`).join('')}</div>
       </div>
@@ -6938,8 +6851,8 @@ export function renderNetworkWorkbench(host, ctx) {
   host.innerHTML = `
     <div class="dev-stack">
       <div style="display:flex;flex-direction:column;gap:10px;">
-        ${cardsHtml}
         ${adapters.length > 0 ? renderNicAddRowCardHtml(false) : ''}
+        ${cardsHtml}
       </div>
     </div>
   `;
@@ -7524,13 +7437,7 @@ export function renderSerialWorkbench(host, ctx) {
     state.serialDraft = null;
   }
 
-  const lockBannerHtml = !canModify
-    ? buildDeviceInlineBannerHtml({
-        severity: 'warning',
-        title: '虚拟机运行中，串口配置已锁定',
-        desc: '关闭虚拟机后才可开关连接或修改管道与内核调试设置'
-      })
-    : '';
+  const lockBannerHtml = '';
 
   // =========================================================================
   // View 2: 单独的串口设置子页（精简两项：命名管道路径 + 内核调试模式）
@@ -7566,7 +7473,8 @@ export function renderSerialWorkbench(host, ctx) {
             <div class="isa-card-row">
               ${renderSettingLabelHtml(
                 '命名管道路径',
-                '输入短名称会自动补全为 \\\\.\\pipe\\名称，供 PuTTY / WinDbg 连接，留空后应用可断开连接。'
+                '输入短名称会自动补全为 \\\\.\\pipe\\名称，供 PuTTY / WinDbg 连接，留空后应用可断开连接。',
+                canModify ? '' : '需要先关闭虚拟机'
               )}
               <input
                 type="text"
@@ -7584,7 +7492,8 @@ export function renderSerialWorkbench(host, ctx) {
             <div class="isa-card-row">
               ${renderSettingLabelHtml(
                 '内核调试模式',
-                '为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启，需配置命名管道后启用。'
+                '为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启，需配置命名管道后启用。',
+                !canModify ? '需要先关闭虚拟机' : (debugEditable ? '' : '需要先配置命名管道路径')
               )}
               <div
                 class="winui-switch ${draft.debuggerMode ? 'on' : ''} ${debugEditable ? '' : 'disabled'}"
@@ -8071,13 +7980,6 @@ function buildVtpmInfobarHtml({
   settingsTab = 'keys'
 }) {
   if (isGen1) return '';
-  if (isRunning) {
-    return buildDeviceInlineBannerHtml({
-      severity: 'warning',
-      title: isSettingsView ? '虚拟机运行中，密钥操作与安全策略已锁定' : '虚拟机运行中，vTPM 开关已锁定',
-      desc: isSettingsView ? '关闭虚拟机后才可修改密钥授权与安全隔离策略' : '关闭虚拟机后才可开启或关闭 vTPM'
-    });
-  }
   if (kpMissing && !isSettingsView) {
     return buildDeviceInlineBannerHtml({
       severity: 'warning',
@@ -8851,14 +8753,14 @@ export function renderPcieWorkbench(host, ctx) {
     let decisionBoxHtml = '';
 
     if (p.decision === 'PowerOff') {
-      inlineActionsStepIdx = 0;
-      inlineActionsHtml = `
-        <div class="dev-action-row" style="margin-top:0;">
-          <button class="winui-btn" id="pcieFlowCancelBtn" type="button">返回</button>
-          <button class="winui-btn accent" id="pcieFlowPowerOffBtn" type="button">关机并继续</button>
-        </div>
-      `;
-    } else if (p.decision === 'ConfirmCompanions') {
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="pcieFlowCancelBtn" type="button">返回</button><button class="winui-btn accent" id="pcieFlowPowerOffBtn" type="button">关机并继续</button>`,
+        null
+      );
+    } else {
+      ctx.setPageTabsTrailingAction?.('', null);
+    }
+    if (p.decision === 'ConfirmCompanions') {
       const companionRowsHtml = (p.companions || [])
         .map(
           (comp) => `
@@ -8877,12 +8779,12 @@ export function renderPcieWorkbench(host, ctx) {
         <div class="dev-inline-decision">
           <div style="font-size:13px;font-weight:600;color:var(--TextFillColorPrimaryBrush);">检测到关联设备，是否一并分配给 ${escapeDeviceHtml(vm.name)}？</div>
           <div class="dev-picker-list">${companionRowsHtml}</div>
-          <div class="dev-action-row" style="justify-content:flex-end;">
-            <button class="winui-btn" id="pcieFlowGpuOnlyBtn" type="button">跳过</button>
-            <button class="winui-btn accent" id="pcieFlowContinueBtn" type="button">确认</button>
-          </div>
         </div>
       `;
+      ctx.setPageTabsTrailingAction?.(
+        `<button class="winui-btn" id="pcieFlowGpuOnlyBtn" type="button">跳过</button><button class="winui-btn accent" id="pcieFlowContinueBtn" type="button">确认</button>`,
+        null
+      );
     }
 
     const rowsHtml = p.steps
@@ -8920,25 +8822,22 @@ export function renderPcieWorkbench(host, ctx) {
       })
       .join('');
 
-    const hasInlineFooter = Boolean(p.decision);
+    if (!p.decision) {
+      if (p.done) {
+        ctx.setPageTabsTrailingAction?.(
+          `<button class="winui-btn" id="pcieFlowDoneBtn" type="button">返回</button>`,
+          null
+        );
+      } else {
+        ctx.setPageTabsTrailingAction?.(
+          `<button class="winui-btn" id="pcieFlowCancelBtn" type="button">返回</button>`,
+          null
+        );
+      }
+    }
     host.innerHTML = `
       <div class="dev-stack">
         <div class="dev-task-list">${rowsHtml}</div>
-        ${
-          p.done
-            ? `
-              <div class="dev-action-row" style="justify-content:flex-end;">
-                <button class="winui-btn accent" id="pcieFlowDoneBtn" type="button">返回</button>
-              </div>
-            `
-            : !hasInlineFooter
-              ? `
-                <div class="dev-action-row" style="justify-content:flex-end;">
-                  <button class="winui-btn" id="pcieFlowCancelBtn" type="button">返回</button>
-                </div>
-              `
-              : ''
-        }
       </div>
     `;
 
@@ -8970,16 +8869,16 @@ export function renderPcieWorkbench(host, ctx) {
       schedulePcieQueueExecution();
     };
 
-    host.querySelector('#pcieFlowPowerOffBtn')?.addEventListener('click', () => {
+    (document.getElementById('pcieFlowPowerOffBtn') || host.querySelector('#pcieFlowPowerOffBtn'))?.addEventListener('click', () => {
       advanceAfterDecision();
     });
 
-    host.querySelector('#pcieFlowGpuOnlyBtn')?.addEventListener('click', () => {
+    (document.getElementById('pcieFlowGpuOnlyBtn') || host.querySelector('#pcieFlowGpuOnlyBtn'))?.addEventListener('click', () => {
       p.approveCompanions = false;
       advanceAfterDecision();
     });
 
-    host.querySelector('#pcieFlowContinueBtn')?.addEventListener('click', () => {
+    (document.getElementById('pcieFlowContinueBtn') || host.querySelector('#pcieFlowContinueBtn'))?.addEventListener('click', () => {
       if (p.decision === 'ConfirmCompanions') {
         p.approveCompanions = true;
       }
@@ -8994,8 +8893,8 @@ export function renderPcieWorkbench(host, ctx) {
       rerender();
     };
 
-    host.querySelector('#pcieFlowCancelBtn')?.addEventListener('click', () => exitProgress('add'));
-    host.querySelector('#pcieFlowDoneBtn')?.addEventListener('click', () => exitProgress('list'));
+    (document.getElementById('pcieFlowCancelBtn') || host.querySelector('#pcieFlowCancelBtn'))?.addEventListener('click', () => exitProgress('add'));
+    (document.getElementById('pcieFlowDoneBtn') || host.querySelector('#pcieFlowDoneBtn'))?.addEventListener('click', () => exitProgress('list'));
 
     requestAnimationFrame(() => onLayoutNeeded?.());
     return;
@@ -9229,8 +9128,8 @@ export function renderPcieWorkbench(host, ctx) {
   host.innerHTML = `
     <div class="dev-stack">
       <div style="display:flex;flex-direction:column;gap:10px;">
-        ${cardsHtml}
         ${devices.length > 0 ? addRowHtml(false) : ''}
+        ${cardsHtml}
       </div>
     </div>
   `;

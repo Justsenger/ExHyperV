@@ -17,7 +17,7 @@ export const MERGED_SUBNAV_GROUPS = {
   devices: [
     { key: 'gpu', title: '显卡', titleEn: 'Graphics', titleEnShort: 'GPU', glyph: '\uF211', file: 'Settings/VmGpuSettingsView.cs + Workflow.cs + Decisions.cs' },
     { key: 'storage', title: '存储', titleEn: 'Storage', titleEnShort: 'Storage', glyph: '\uEDA2', file: 'Settings/VmStorageSettingsView.cs + Add.cs' },
-    { key: 'network', title: '网卡', titleEn: 'Adapter', titleEnShort: 'NIC', glyph: '\uE774', file: 'Settings/VmNetworkSettingsView.cs' },
+    { key: 'network', title: '网卡', titleEn: 'Adapter', titleEnShort: 'NIC', glyph: '\uE839', file: 'Settings/VmNetworkSettingsView.cs' },
     { key: 'serial', title: '串口', titleEn: 'Serial', titleEnShort: 'COM', glyph: '\uF6A3', fluent: true, file: 'Settings/VmSerialPortSettingsView.cs' },
     { key: 'vtpm', title: 'vTPM', titleEn: 'vTPM', titleEnShort: 'TPM', glyph: '\uEAD1', fluent: true, file: 'Settings/VmSecuritySettingsView.cs' },
     { key: 'pcie', title: 'PCIe', titleEn: 'PCIe', titleEnShort: 'PCIe', glyph: '\uF0F5', fluent: true, file: 'Settings/VmPcieSettingsView.cs' },
@@ -113,7 +113,7 @@ export function storageItemsToVmDisks(items = [], prevDisks = []) {
       controllerLocation: item.controllerLocation ?? idx,
       controllerLoc: slotLoc,
       vhdFormat: isDvd || isPhysical ? prev.vhdFormat || '' : `${vhdMeta.vhdType === 'Fixed' ? '固定' : vhdMeta.vhdType === 'Differencing' ? '差异' : '动态'} ${extLabel}`,
-      glyph: isDvd ? '\uE958' : isPhysical ? '\uEC59' : '\uEDA2',
+      glyph: isDvd ? '\uE958' : '\uEC59',
       fileSizeText: item.sizeText || prev.fileSizeText || '',
       capacityText: item.capacityText || item.sizeText || prev.capacityText || '',
       ratio,
@@ -533,7 +533,7 @@ export const PROCESSOR_SECTIONS = [
     fields: [
       { id: 'ApicMode', title: '中断控制器模式', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Legacy', '传统'], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], desc: '切换虚拟机的 APIC 中断控制器模式（仅 x64 支持）。', disabled: true, disabledTip: '当前宿主架构不支持' },
       { id: 'LpiMode', title: '局部外设中断', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Disabled', '禁用'], ['Enabled', '启用']], desc: '设置虚拟机接收局部外设中断的方式（仅 ARM64 支持）。' },
-      { id: 'EnableHostResourceProtection', title: '主机资源保护', kind: 'toggle', value: false, desc: '当虚拟机持续占用过多宿主时间时自动节流，保护宿主与其他虚拟机。' }
+      { id: 'EnableHostResourceProtection', title: '主机资源保护', kind: 'toggle', value: false, span2: true, desc: '当虚拟机持续占用过多宿主时间时自动节流，保护宿主与其他虚拟机。' }
     ]
   },
   {

@@ -518,6 +518,15 @@ astro-dev-toolbar {
   overflow-y: auto;
 }
 
+.vm-list-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--TextFillColorSecondaryBrush);
+  user-select: none;
+}
+
 .vm-listitem {
   min-height: 40px;
   padding: 6px 10px;
@@ -662,19 +671,6 @@ astro-dev-toolbar {
   width: 100%;
   height: 100%;
   background: #141414;
-}
-.vm-monitor-fallback-os {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  opacity: 0.92;
-  pointer-events: none;
-}
-.vm-monitor-fallback-os[hidden] {
-  display: none !important;
 }
 
 .vm-summary-right {
@@ -1075,8 +1071,8 @@ button.vm-badge:hover {
    ============================================================================ */
 .vm-pagetabs {
   position: relative;
-  margin: 10px 16px 8px 16px;
-  height: 36px;
+  margin: 12px 16px 12px 16px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1235,29 +1231,32 @@ button.vm-badge:hover {
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
-  width: calc(100% - 48px);
-  max-width: 780px;
+  width: fit-content;
+  max-width: min(calc(100% - 48px), 780px);
   z-index: 160;
-  padding: 9px 10px 9px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-radius: 15px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
   background: rgba(68, 39, 38, 0.95);
   color: var(--TextFillColorPrimaryBrush);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(14px);
-  display: grid;
+  backdrop-filter: blur(12px);
+  display: inline-grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 10px;
-  font-size: 13px;
+  column-gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-sizing: border-box;
 }
 .winui-floating-banner[hidden] {
   display: none !important;
 }
 .winui-floating-banner-badge {
-  width: 18px;
-  height: 18px;
-  border-radius: 9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
   background: #FF99A4;
   color: #000000;
   display: inline-flex;
@@ -1973,9 +1972,10 @@ button.vm-badge:hover {
 
 /* VmCpuAffinitySettingsView.cs (lines 16-295) */
 .cpu-affinity-view {
-  margin: 17px;
-  height: calc(100% - 34px);
+  margin: 0;
+  height: 100%;
   min-height: 360px;
+  padding-bottom: 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2693,6 +2693,34 @@ button.vm-badge:hover {
   white-space: pre-wrap;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
   z-index: 200;
+}
+.setting-info-flyout-divider {
+  height: 1px;
+  margin: 8px 0;
+  background: var(--DividerStrokeColorDefaultBrush);
+}
+.setting-info-flyout-reason {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #60CDFF;
+}
+.setting-info-flyout-reason.is-hard {
+  color: #FF99A4;
+}
+.setting-info-flyout-reason.is-idle {
+  color: var(--TextFillColorSecondaryBrush);
+}
+:root[data-theme="light"] .setting-info-flyout-reason,
+.winui-window[data-theme="light"] .setting-info-flyout-reason {
+  color: #0067C0;
+}
+:root[data-theme="light"] .setting-info-flyout-reason.is-hard,
+.winui-window[data-theme="light"] .setting-info-flyout-reason.is-hard {
+  color: #C42B1C;
+}
+:root[data-theme="light"] .setting-info-flyout-reason.is-idle,
+.winui-window[data-theme="light"] .setting-info-flyout-reason.is-idle {
+  color: var(--TextFillColorSecondaryBrush);
 }
 
 .winui-window.maximized {
@@ -5944,9 +5972,11 @@ button.vm-badge:hover {
 }
 
 .dev-cmd-box {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   padding: 6px 8px 6px 12px;
@@ -9090,11 +9120,13 @@ button.vm-badge:hover {
 }
 
 .vm-pagetabs-trailing {
-  margin-left: auto;
-  padding-left: 10px;
-  flex-shrink: 0;
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 0 0 12px;
 }
 
 .dev-bottom-actions {
@@ -9968,13 +10000,13 @@ button.st-mchain-card:hover {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  margin-bottom: 2px;
+  margin-bottom: 0;
 }
 
 .st-pivot-actions .winui-btn {
-  height: 28px;
-  min-height: 28px;
-  padding: 0 12px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
   font-size: 13px;
 }
 
@@ -9982,14 +10014,14 @@ button.st-mchain-card:hover {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 11px;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px 2px;
   border: none;
   border-radius: 6px 6px 0 0;
   background: transparent;
   color: var(--TextFillColorSecondaryBrush);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -14375,6 +14407,7 @@ button.st-mchain-card:hover {
 .host-topo-svg {
   position: absolute;
   inset: 0;
+  z-index: 4;
   pointer-events: none;
   overflow: visible;
 }
@@ -14775,6 +14808,29 @@ button.st-mchain-card:hover {
 .host-topo-meta.is-error {
   color: var(--SystemFillColorCriticalBrush, #ff6b6b);
   font-weight: 500;
+}
+
+.host-topo-meta-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.host-topo-mini-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--TextFillColorSecondaryBrush);
+  background: var(--SubtleFillColorSecondaryBrush);
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  flex-shrink: 0;
 }
 
 .host-topo-rate {
@@ -15328,7 +15384,7 @@ button.st-mchain-card:hover {
   display: flex;
   flex-direction: column;
   gap: 11px;
-  overflow-y: auto;
+  overflow: visible;
   min-height: 0;
 }
 
@@ -15354,9 +15410,14 @@ button.st-mchain-card:hover {
 }
 
 .host-topo-field {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+.host-topo-field.has-open-combo {
+  z-index: 60;
 }
 
 .host-topo-field-label {
@@ -15400,8 +15461,11 @@ button.st-mchain-card:hover {
 .host-topo-drawer .host-sw-combo-flyout {
   left: 0;
   right: 0;
-  min-width: 0;
+  width: 100%;
+  min-width: 100%;
   max-width: 100%;
+  z-index: 80;
+  box-sizing: border-box;
 }
 
 .host-topo-val-bar {
@@ -19440,6 +19504,7 @@ button.st-mchain-card:hover {
 .vm-monitor-preview.is-vm-add {
   width: 144px;
   height: 132px;
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1), height 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .vm-monitor-preview.is-vm-add .vm-monitor-screen {
@@ -19448,6 +19513,9 @@ button.st-mchain-card:hover {
   border-radius: 7px;
   background: #141414;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
+  position: relative;
+  overflow: hidden;
+  transition: height 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-width 0.32s ease, border-radius 0.32s ease, border-color 0.2s ease, box-shadow 0.24s ease;
 }
 
 .vm-monitor-preview.is-vm-add .vm-monitor-inner {
@@ -19457,26 +19525,280 @@ button.st-mchain-card:hover {
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transition: border-radius 0.32s ease, border-color 0.24s ease;
 }
 
-.vm-monitor-preview.is-vm-add .vm-monitor-inner img {
+.vm-monitor-preview.is-vm-add .vm-monitor-inner > img {
   width: 54px;
   height: 54px;
   object-fit: contain;
   opacity: var(--create-alpha, 1);
-  transition: opacity 0.2s linear;
+  transition: opacity 0.24s ease, transform 0.32s ease;
 }
 
 .vm-monitor-preview.is-vm-add .vm-monitor-neck {
   width: 22px;
   height: 21px;
   bottom: 6px;
+  transition: height 0.28s ease, opacity 0.22s ease, bottom 0.28s ease;
 }
 
 .vm-monitor-preview.is-vm-add .vm-monitor-base {
   width: 78px;
   height: 6px;
   border-radius: 999px;
+  transition: height 0.28s ease, opacity 0.22s ease, transform 0.28s ease;
+}
+
+/* Step 4 Living Monitor: expanded 4:3 live viewport + predictable top-right mode toggle */
+.vm-add-create-panel.is-install-stage {
+  position: relative;
+  padding: 20px 24px;
+}
+
+.vm-install-mode-toggle {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: color-mix(in srgb, var(--VmCardBrush) 86%, transparent);
+  color: var(--TextFillColorSecondaryBrush);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.vm-install-mode-toggle:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+  border-color: var(--VmAccentBrush);
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.vm-install-mode-toggle .fi {
+  font-size: 13px;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-toggleable {
+  cursor: pointer;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-toggleable:not(.is-live-expanded):hover .vm-monitor-screen {
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 65%, #141414);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded {
+  width: min(100%, 480px, calc((100vh - 360px) * 4 / 3));
+  min-width: 280px;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-screen {
+  width: 100%;
+  height: 100%;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: #080b12;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded:hover .vm-monitor-screen {
+  border-color: color-mix(in srgb, var(--VmAccentBrush) 78%, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px color-mix(in srgb, var(--VmAccentBrush) 25%, transparent);
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-inner {
+  border-radius: 8px;
+  border-color: rgba(255, 255, 255, 0.06);
+  background: #05070c;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-inner > img {
+  opacity: 0;
+  transform: scale(0.86);
+  pointer-events: none;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-neck,
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-monitor-base {
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vm-install-live-feed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  user-select: none;
+  font-family: 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded .vm-install-live-feed {
+  opacity: 1;
+}
+
+.vm-install-live-feed.scene-uefi {
+  background: #000000;
+  color: #e5e7eb;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 18px 20px;
+}
+
+.vm-install-live-uefi-line {
+  font-family: 'Cascadia Mono', 'Consolas', monospace;
+  font-size: 12px;
+  color: #d4d4d8;
+  letter-spacing: 0.2px;
+}
+
+.vm-install-live-feed.scene-boot {
+  background: #000000;
+  color: #ffffff;
+  gap: 24px;
+}
+
+.vm-install-live-boot-logo {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+
+.vm-install-live-boot-logo span {
+  background: #00a4ef;
+  border-radius: 1px;
+}
+
+.vm-install-live-feed.scene-setup {
+  background: radial-gradient(circle at 50% 35%, #163b72 0%, #0d2244 62%, #08152b 100%);
+  color: #ffffff;
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
+}
+
+.vm-install-live-feed.scene-oobe {
+  background: radial-gradient(circle at 52% 48%, #2563eb 0%, #173a82 46%, #0c1f4a 100%);
+  color: #ffffff;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+}
+
+.vm-install-live-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.22);
+  border-top-color: #ffffff;
+  animation: vmAddSpin 0.9s linear infinite;
+}
+
+.vm-install-live-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+}
+
+.vm-install-live-sub {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.vm-install-live-pct {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  font-variant-numeric: tabular-nums;
+}
+
+.vm-install-live-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.vm-install-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3ccb5f;
+  box-shadow: 0 0 8px rgba(60, 203, 95, 0.85);
+}
+
+.vm-install-live-hover-cta {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(14, 18, 28, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 11px;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.vm-monitor-preview.is-vm-add.is-live-expanded:hover .vm-install-live-hover-cta {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.vm-monitor-preview.is-vm-add:not(.is-live-expanded) .vm-install-live-badge,
+.vm-monitor-preview.is-vm-add:not(.is-live-expanded) .vm-install-live-hover-cta {
+  display: none;
+}
+
+.vm-add-create-panel.is-install-stage.is-live-expanded-stage {
+  gap: 10px;
+}
+
+.vm-add-create-panel.is-install-stage.is-live-expanded-stage .vm-add-dropzone-title {
+  margin-top: 2px;
+  font-size: 14px;
 }
 
 .vm-add-create-stack {
@@ -20582,12 +20904,36 @@ button.st-mchain-card:hover {
 .vm-add-stepper-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 8px 6px 14px;
   border-radius: 6px;
   background: var(--VmCardBrush);
   border: 1px solid var(--VmStrokeBrush);
   flex-wrap: wrap;
+}
+
+.vm-add-stepper-crumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vm-add-stepper-actions,
+.vm-add-stepper-actions .vm-add-step-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vm-add-stepper-actions > button,
+.vm-add-stepper-actions .vm-add-step-actions > button {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 5px;
 }
 
 .vm-add-stepper-crumb {
@@ -20616,6 +20962,19 @@ button.st-mchain-card:hover {
 .vm-add-stepper-crumb.is-pending {
   color: var(--TextFillColorTertiaryBrush);
   font-weight: 500;
+}
+
+.vm-add-stepper-crumb.is-error {
+  color: #FF99A4;
+  font-weight: 600;
+}
+
+.winui-window[data-theme="light"] .vm-add-stepper-crumb.is-error {
+  color: #C42B1C;
+}
+
+.vm-add-view {
+  position: relative;
 }
 
 .vm-add-stepper-sub {

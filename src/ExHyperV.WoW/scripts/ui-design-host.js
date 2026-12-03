@@ -276,7 +276,7 @@ const INITIAL_SWITCHES = [
     natEngine: 'IcsShared',
     subnetPrefix: '192.168.137.0/24',
     allowManagementOs: true,
-    upstream: '宿主 ICS 共享出口转发',
+    upstream: 'Qualcomm Snapdragon Cellular Modem',
     hostIpv4: '192.168.137.1',
     sendRate: '420 Kbps',
     recvRate: '2.1 Mbps',
@@ -464,7 +464,6 @@ const INITIAL_VM_GROUPS = [
 
 const HOST_TABS_BASE = [
   { key: 'overview', label: '总览', icon: '&#xE80F;' },
-  { key: 'switches', label: '交换机', icon: '&#xE774;' },
   { key: 'policy', label: '设置', icon: '&#xE713;' }
 ];
 
@@ -1216,9 +1215,9 @@ function getNicRailCopy(nic, layout = hostState.railNicLayout) {
     tunnel: '虚拟隧道'
   };
   const mediaCap = {
-    wired: nic.linkUp ? `以太网 ${nic.speed}` : '以太网',
-    wifi: nic.linkUp ? `Wi-Fi ${nic.speed}` : 'Wi-Fi',
-    cellular: '蜂窝网络 计费连接',
+    wired: '以太网',
+    wifi: 'Wi-Fi',
+    cellular: '蜂窝网络',
     tunnel: '虚拟隧道'
   };
   if (layout === 'media-name-rate') {
@@ -4303,13 +4302,23 @@ export function buildHostNetworkTopology() {
     if (sw.mode === 'NAT') return 'NAT';
     return resolveSwitchKind(sw) === 'Internal' ? '内网' : '隔离';
   };
+  const getSwitchFootTags = (sw) => {
+    if (sw.stateError) return [];
+    const provider = getSwitchProvider(sw);
+    const tags = [provider];
+    if (provider === 'HCN') {
+      const hcnType = getSwitchHcnTypeLabel(sw);
+      if (hcnType) tags.push(hcnType);
+    } else if (sw.mode === 'NAT') {
+      const engine = resolveSwitchNatEngine(sw);
+      if (engine === 'WinNat') tags.push('WinNAT');
+      else if (engine === 'IcsShared') tags.push('ICS');
+    }
+    return tags;
+  };
   const getSwitchFootLeft = (sw) => {
     if (sw.stateError) return sw.stateError;
-    if (sw.mode === 'NAT') {
-      const engine = resolveSwitchNatEngine(sw);
-      return engine === 'WinNat' ? 'WinNat' : engine === 'IcsShared' ? 'ICS' : 'HCN';
-    }
-    return '';
+    return getSwitchFootTags(sw).join(' ');
   };
 
   const nicById = new Map(nics.map((n) => [n.id, n]));
@@ -4633,6 +4642,7 @@ export function buildHostNetworkTopology() {
       sw,
       subText: '',
       footLeft: getSwitchFootLeft(sw),
+      footTags: getSwitchFootTags(sw),
       modeLabel: getSwitchShortBadge(sw),
       modeColor: switchModeAccent(sw),
       portCount: 0,
@@ -4679,6 +4689,7 @@ export function buildHostNetworkTopology() {
       sw,
       subText: '',
       footLeft: getSwitchFootLeft(sw),
+      footTags: getSwitchFootTags(sw),
       modeLabel: getSwitchShortBadge(sw),
       modeColor,
       portCount: 0,
@@ -4709,7 +4720,7 @@ export function buildHostNetworkTopology() {
     h: hostHeight,
     ports: hostPortsCenter.map((p, idx) => ({
       ...p,
-      anchorX: col1X + hostColW,
+      anchorX: col1X + hostColW - 11,
       anchorY: finalHostTopY + vmHeadH + idx * (portH + portGap) + Math.round(portH / 2)
     }))
   };
@@ -4798,7 +4809,7 @@ export function buildHostNetworkTopology() {
     const entryTopY = curY;
     const builtPorts = entry.ports.map((p, idx) => ({
       ...p,
-      anchorX: vmColX,
+      anchorX: vmColX + 11,
       anchorY: entryTopY + vmHeadH + idx * (portH + portGap) + Math.round(portH / 2)
     }));
     curY += entry.height + vmGap;
@@ -5733,7 +5744,7 @@ function renderHostNetworkOverview() {
         .join('')
     : '';
 
-  const renderTopoAdapterBodyHtml = ({ icon, isSwitchIcon, title, badge, subText = '', subRightHtml = '', footLeft = '', footRight = '', footLeftError = false, compactTwoRow = false }) => `
+  const renderTopoAdapterBodyHtml = ({ icon, isSwitchIcon, title, badge, subText = '', subRightHtml = '', footLeft = '', footLeftHtml = '', footRight = '', footLeftError = false, compactTwoRow = false }) => `
     <div class="host-topo-node-head">
       <span class="host-topo-node-icon${isSwitchIcon ? ' is-switch' : ''}"><span class="fi">${icon}</span></span>
       <span class="host-topo-node-title" title="${esc(title)}">${esc(title)}</span>
@@ -5745,7 +5756,11 @@ function renderHostNetworkOverview() {
       ${subRightHtml}
     </div>`}
     <div class="host-topo-node-foot">
-      <span class="host-topo-meta${footLeftError ? ' is-error' : ''}" title="${esc(footLeft)}">${esc(footLeft)}</span>
+      ${
+        footLeftHtml
+          ? `<span class="host-topo-meta host-topo-meta-tags" title="${esc(footLeft)}">${footLeftHtml}</span>`
+          : `<span class="host-topo-meta${footLeftError ? ' is-error' : ''}" title="${esc(footLeft)}">${esc(footLeft)}</span>`
+      }
       <span class="host-topo-rate">${esc(footRight)}</span>
     </div>
   `;
@@ -5788,6 +5803,9 @@ function renderHostNetworkOverview() {
         .filter(Boolean)
         .join(' ');
       const footLeft = s.footLeft || '';
+      const footLeftHtml = !sw.stateError && Array.isArray(s.footTags) && s.footTags.length
+        ? s.footTags.map((tag) => `<span class="host-topo-mini-tag">${esc(tag)}</span>`).join('')
+        : '';
       const rateStr = formatCompactRate(sw.sendRate, sw.recvRate, 'arrow-compact');
       return `
         <div class="${cls}" tabindex="0" role="button" aria-pressed="${isSelected}" data-topo-node="${esc(s.nodeId)}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;--topo-accent:${s.modeColor};">
@@ -5797,6 +5815,7 @@ function renderHostNetworkOverview() {
             title: sw.name,
             badge: s.modeLabel,
             footLeft,
+            footLeftHtml,
             footLeftError: Boolean(sw.stateError),
             footRight: rateStr,
             compactTwoRow: true
@@ -5973,7 +5992,7 @@ function renderHostNetworkOverview() {
             ${
               needUpstream
                 ? `
-            <div class="host-topo-field">
+            <div class="host-topo-field ${hostState.switchComboOpen === 'create' ? 'has-open-combo' : ''}">
               <span class="host-topo-field-label">上游物理网卡</span>
               ${renderUpstreamComboHtml({
                 comboKey: 'create',
@@ -6012,45 +6031,21 @@ function renderHostNetworkOverview() {
 
     if (insp.kind === 'switch') {
       const sw = (hostState.switches || []).find((x) => x.id === insp.switchId);
-      if (!sw) return '';
-      const isHcn = isHcnSwitch(sw);
-      const engineBadge = getSwitchEngineBadge(sw);
-
-      if (isHcn) {
-        return `
-          <div class="host-topo-drawer" data-topo-keep-open="1">
-            <div class="host-topo-drawer-head">
-              <div class="host-topo-drawer-title-wrap">
-                <span class="host-topo-drawer-title" title="${esc(sw.name)}">${esc(sw.name)}</span>
-                <span class="host-sw-pill is-sm is-engine">HCN</span>
-                ${engineBadge ? `<span class="host-sw-pill is-sm is-system">${esc(engineBadge)}</span>` : ''}
-              </div>
-              ${closeBtnHtml}
-            </div>
-            <div class="host-topo-drawer-body">
-              <div class="host-topo-kv-list">
-                <div class="host-topo-kv-row"><span>类型</span><strong>${esc(getSwitchHcnTypeLabel(sw))}</strong></div>
-                <div class="host-topo-kv-row"><span>子网前缀</span><strong class="is-mono">${esc(sw.subnetPrefix || '---')}</strong></div>
-                <div class="host-topo-kv-row"><span>宿主 IPv4</span><strong class="is-mono">${esc(sw.hostIpv4 || '---')}</strong></div>
-                <div class="host-topo-kv-row"><span>网络能力</span><strong>${esc(sw.hcnFeatures || '---')}</strong></div>
-              </div>
-            </div>
-          </div>
-        `;
-      }
+      if (!sw || isHcnSwitch(sw)) return '';
 
       const readOnly = Boolean(hostState.isLive);
       const draft = getSwitchDraftFor(sw);
       const activeMode = readOnly ? sw.mode : draft.mode;
+      const keepWinNat = sw.natEngine === 'WinNat' && activeMode === 'NAT';
       const activeUpstream = readOnly ? sw.upstream : draft.upstream;
       const activeMgmt = readOnly ? Boolean(sw.allowManagementOs) : Boolean(draft.allowManagementOs);
-      const availNics = readOnly ? [] : getAvailableUpstreamNics(activeMode, sw.id);
-      if (!readOnly && (activeMode === 'Bridge' || activeMode === 'NAT') && !availNics.some((n) => n.description === activeUpstream)) {
+      const needUpstream = !keepWinNat && (activeMode === 'Bridge' || activeMode === 'NAT');
+      const availNics = readOnly || !needUpstream ? [] : getAvailableUpstreamNics(activeMode, sw.id);
+      if (!readOnly && needUpstream && !availNics.some((n) => n.description === activeUpstream)) {
         draft.upstream = availNics[0]?.description || '';
       }
       const dirty = !readOnly && isSwitchDraftDirty(sw);
-      const validation = readOnly ? { valid: true, error: '' } : validateSwitchConfig(draft, { isCreate: false, targetId: sw.id });
-      const needUpstream = activeMode === 'Bridge' || activeMode === 'NAT';
+      const validation = readOnly ? { valid: true, error: '' } : validateSwitchConfig(draft, { isCreate: false, targetId: sw.id, targetSwitch: sw });
       const confirmingDelete = hostState.switchDeleteConfirmId === sw.id;
       const editComboKey = `topo-edit:${sw.id}`;
       return `
@@ -6059,6 +6054,7 @@ function renderHostNetworkOverview() {
             <div class="host-topo-drawer-title-wrap">
               <span class="host-topo-drawer-title" title="${esc(sw.name)}">${esc(sw.name)}</span>
               <span class="host-sw-pill is-sm is-engine">WMI</span>
+              ${getSwitchEngineBadge(sw) ? `<span class="host-sw-pill is-sm is-system">${esc(getSwitchEngineBadge(sw))}</span>` : ''}
             </div>
             ${closeBtnHtml}
           </div>
@@ -6074,7 +6070,7 @@ function renderHostNetworkOverview() {
             ${
               needUpstream
                 ? `
-            <div class="host-topo-field" data-sw-edit-target="${esc(sw.id)}">
+            <div class="host-topo-field ${hostState.switchComboOpen === editComboKey ? 'has-open-combo' : ''}" data-sw-edit-target="${esc(sw.id)}">
               <span class="host-topo-field-label">上游物理网卡</span>
               ${
                 readOnly
@@ -6112,16 +6108,6 @@ function renderHostNetworkOverview() {
                 ? `<div class="host-topo-note is-warn"><span class="fi">&#xE7BA;</span><span>删除后已接入的虚拟机网卡将变为未连接状态，且无法撤销。</span></div>`
                 : ''
             }
-            ${
-              sw.subnetPrefix || sw.hostIpv4
-                ? `
-            <div class="host-topo-kv-list">
-              ${sw.subnetPrefix ? `<div class="host-topo-kv-row"><span>子网前缀</span><strong class="is-mono">${esc(sw.subnetPrefix)}</strong></div>` : ''}
-              ${sw.hostIpv4 ? `<div class="host-topo-kv-row"><span>宿主 IPv4</span><strong class="is-mono">${esc(sw.hostIpv4)}</strong></div>` : ''}
-            </div>
-            `
-                : ''
-            }
           </div>
           ${
             !readOnly
@@ -6138,7 +6124,6 @@ function renderHostNetworkOverview() {
               }
             </div>
             <div class="host-topo-foot-right">
-              ${dirty ? `<button type="button" class="winui-btn" data-sw-edit-discard="${esc(sw.id)}">还原</button>` : ''}
               <button type="button" class="winui-btn primary" data-sw-edit-save="${esc(sw.id)}" ${dirty && validation.valid ? '' : 'disabled'}>保存</button>
             </div>
           </div>
@@ -6188,7 +6173,7 @@ function renderHostNetworkOverview() {
     });
     (topo.switchNodes || []).forEach((s) => {
       const isHcn = isHcnSwitch(s.sw);
-      if (!isHcn) {
+      if (!isHcn && s.sw.mode === 'Bridge') {
         topoSockets.push({
           id: `sock:sw-in:${s.sw.id}`,
           role: 'sw-in',
@@ -6197,8 +6182,8 @@ function renderHostNetworkOverview() {
           x: s.portInX,
           y: s.portInY,
           color: s.modeColor || '#3898EC',
-          connected: s.sw.mode === 'Bridge' || Boolean(s.sw.allowManagementOs),
-          title: `${s.sw.name} 上联端点：拖拽连接物理网卡`
+          connected: true,
+          title: `${s.sw.name} 上联端点：拖拽更换桥接物理网卡`
         });
       }
       topoSockets.push({
@@ -6900,12 +6885,14 @@ function isSwitchDraftDirty(sw) {
   if (!draft) return false;
   if (draft.mode !== (sw.mode || 'Isolated')) return true;
   if (Boolean(draft.allowManagementOs) !== Boolean(sw.allowManagementOs)) return true;
-  if ((draft.mode === 'Bridge' || draft.mode === 'NAT') && String(draft.upstream || '') !== String(sw.upstream || '')) return true;
+  const keepWinNat = sw.natEngine === 'WinNat' && draft.mode === 'NAT';
+  if (!keepWinNat && (draft.mode === 'Bridge' || draft.mode === 'NAT') && String(draft.upstream || '') !== String(sw.upstream || '')) return true;
   return false;
 }
 
-function validateSwitchConfig(draft, { isCreate = false, targetId = null } = {}) {
+function validateSwitchConfig(draft, { isCreate = false, targetId = null, targetSwitch = null } = {}) {
   const mode = draft.mode || 'Isolated';
+  const keepWinNat = Boolean(targetSwitch && targetSwitch.natEngine === 'WinNat' && mode === 'NAT');
   if (isCreate) {
     const trimmed = String(draft.name || '').trim();
     if (!trimmed) return { valid: false, error: '请输入交换机名称。' };
@@ -6913,7 +6900,7 @@ function validateSwitchConfig(draft, { isCreate = false, targetId = null } = {})
       return { valid: false, error: `已存在同名交换机「${trimmed}」。` };
     }
   }
-  if (mode === 'NAT') {
+  if (mode === 'NAT' && !keepWinNat) {
     const existingIcs = (hostState.switches || []).find(
       (s) => s.id !== targetId && !isHcnSwitch(s) && s.mode === 'NAT' && s.natEngine !== 'WinNat'
     );
@@ -6921,7 +6908,7 @@ function validateSwitchConfig(draft, { isCreate = false, targetId = null } = {})
       return { valid: false, error: `同一时间仅允许存在一个自定义 ICS NAT 交换机（当前已被「${existingIcs.name}」占用）。` };
     }
   }
-  if (mode === 'Bridge' || mode === 'NAT') {
+  if (!keepWinNat && (mode === 'Bridge' || mode === 'NAT')) {
     const avail = getAvailableUpstreamNics(mode, targetId);
     if (avail.length === 0) {
       return {
@@ -7165,16 +7152,12 @@ function renderUpstreamComboHtml({ comboKey, selectedDesc, availNics, actionAttr
   const itemsHtml = list
     .map((n) => {
       const isSel = selected && n.description === selected.description;
-      const metaTags = [];
-      if (n.speed) metaTags.push(`<span class="host-sw-combo-tag">${esc(n.speed)}</span>`);
-      if (n.media === 'cellular') metaTags.push('<span class="host-sw-combo-tag is-warn">按流量计费</span>');
       return `
         <button type="button" class="winui-combo-item host-sw-combo-item ${isSel ? 'is-selected' : ''}" ${actionAttr}="${esc(n.description)}" role="option" aria-selected="${isSel}">
           <span class="fi host-sw-combo-item-icon">${getNicMediaGlyph(n.media)}</span>
           <span class="host-sw-combo-item-body">
             <span class="host-sw-combo-item-top">
               <span class="host-sw-combo-item-name">${esc(n.name)}</span>
-              <span class="host-sw-combo-item-tags">${metaTags.join('')}</span>
             </span>
             <span class="host-sw-combo-item-desc">${esc(n.description)}</span>
           </span>
@@ -7195,585 +7178,6 @@ function renderUpstreamComboHtml({ comboKey, selectedDesc, availNics, actionAttr
       </button>
       <div class="winui-combo-flyout host-sw-combo-flyout" role="listbox" ${isOpen ? '' : 'hidden'}>
         ${itemsHtml}
-      </div>
-    </div>
-  `;
-}
-
-function renderSwitchCreateFormHtml(compact = false) {
-  const draft = hostState.switchCreateDraft;
-  const availNics = getAvailableUpstreamNics(draft.mode, null);
-  if ((draft.mode === 'Bridge' || draft.mode === 'NAT') && !availNics.some((n) => n.description === draft.upstream)) {
-    draft.upstream = availNics[0]?.description || '';
-  }
-  const validation = validateSwitchConfig(draft, { isCreate: true });
-  const needUpstream = draft.mode === 'Bridge' || draft.mode === 'NAT';
-  const createComboOpen = hostState.switchComboOpen === 'create';
-  const modeNote =
-    draft.mode === 'Bridge'
-      ? '直接桥接到宿主机物理网卡，虚拟机与物理局域网处于同一二层广播域。'
-      : draft.mode === 'NAT'
-        ? '通过宿主机共享网络出口访问外网，同一时间最多配置一个自定义 ICS NAT 交换机。'
-        : draft.allowManagementOs
-          ? '内部网络模式，宿主机与接入的虚拟机可相互通信，但默认不直接连外网。'
-          : '专用隔离模式，仅允许接入同一交换机的虚拟机之间二层通信，完全隔离宿主机。';
-
-  return `
-    <div class="host-sw-form-shell ${compact ? 'is-inline-card' : ''}">
-      <div class="host-sw-detail-head">
-        <div class="host-sw-head-left">
-          <div class="host-sw-head-icon is-create"><span class="fi">&#xE710;</span></div>
-          <div class="host-sw-head-meta">
-            <div class="host-sw-head-title-row">
-              <span class="host-sw-head-title">新建虚拟交换机</span>
-              <span class="host-sw-pill is-engine">WMI</span>
-            </div>
-            <div class="host-sw-head-sub">${esc(modeNote)}</div>
-          </div>
-        </div>
-        <div class="host-sw-head-actions">
-          <button type="button" class="winui-btn" data-sw-create-cancel="1">取消</button>
-          <button type="button" class="winui-btn primary" id="hostSwCreateSubmitBtn" data-sw-create-submit="1" ${validation.valid ? '' : 'disabled'}>创建</button>
-        </div>
-      </div>
-
-      <div class="proc-group-stack">
-        <div class="isa-card uniform-1row">
-          <div class="isa-card-row">
-            ${labelHtml('交换机名称', '在宿主机上唯一标识该虚拟交换机的显示名称。')}
-            <input type="text" class="winui-textbox host-sw-name-input" id="hostSwCreateNameInput" placeholder="例如：Lab Bridge 或 Dev Internal" value="${esc(draft.name)}" />
-          </div>
-        </div>
-
-        <div class="isa-card uniform-1row">
-          <div class="isa-card-row">
-            ${labelHtml('连接模式', '桥接直连物理网络，NAT 共享宿主上网，仅内网用于内部互通或完全隔离。')}
-            <div class="isa-pill-track cols-3" style="width:288px;flex-shrink:0;">
-              <button type="button" class="isa-pill-btn ${draft.mode === 'Bridge' ? 'active' : ''}" data-sw-create-mode="Bridge">桥接</button>
-              <button type="button" class="isa-pill-btn ${draft.mode === 'NAT' ? 'active' : ''}" data-sw-create-mode="NAT">NAT</button>
-              <button type="button" class="isa-pill-btn ${draft.mode === 'Isolated' ? 'active' : ''}" data-sw-create-mode="Isolated">仅内网</button>
-            </div>
-          </div>
-        </div>
-
-        ${
-          needUpstream
-            ? `
-          <div class="isa-card uniform-1row host-sw-combo-card ${createComboOpen ? 'has-open-combo' : ''}">
-            <div class="isa-card-row">
-              ${labelHtml('上游物理网卡', draft.mode === 'Bridge' ? '仅列出支持二层桥接且未被其他交换机占用的物理网卡。' : '选择用于 ICS 共享上网的上游物理网卡。')}
-              ${renderUpstreamComboHtml({
-                comboKey: 'create',
-                selectedDesc: draft.upstream,
-                availNics,
-                actionAttr: 'data-sw-create-upstream-opt'
-              })}
-            </div>
-          </div>
-        `
-            : ''
-        }
-
-        ${
-          draft.mode !== 'NAT'
-            ? `
-          <div class="isa-card uniform-1row">
-            <div class="isa-card-row">
-              ${labelHtml(
-                draft.mode === 'Bridge' ? '允许宿主 OS 共享此网卡' : '允许宿主机接入此内网',
-                draft.mode === 'Bridge'
-                  ? '开启后宿主机通过虚拟网卡继续使用该物理口上网，关闭则将该物理口独占分配给虚拟机。'
-                  : '开启为内部网络（宿主机与虚拟机互通），关闭为专用网络（仅虚拟机之间互通）。'
-              )}
-              <div class="winui-switch ${draft.allowManagementOs ? 'on' : ''}" data-sw-create-mgmt="1" role="switch" aria-checked="${Boolean(draft.allowManagementOs)}" tabindex="0">
-                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-              </div>
-            </div>
-          </div>
-        `
-            : ''
-        }
-
-        <div class="host-sw-validation-bar" id="hostSwCreateError" ${validation.error ? '' : 'hidden'}>
-          <span class="fi">&#xE7BA;</span>
-          <span id="hostSwCreateErrorText">${esc(validation.error)}</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderSwitchInfoGridHtml(sw) {
-  const isHcn = isHcnSwitch(sw);
-  const providerText = isHcn ? 'HCN' : 'WMI';
-  const hostPortText = sw.allowManagementOs ? `vEthernet (${sw.name})` : '未接入宿主机';
-  const hostIpText = sw.hostIpv4 ? sw.hostIpv4 : '---';
-  const subnetText = sw.subnetPrefix || '---';
-  const engineText = isHcn
-    ? getSwitchHcnTypeLabel(sw)
-    : getSwitchEngineBadge(sw) || (sw.mode === 'Bridge' ? '外部桥接' : sw.allowManagementOs ? '内部网络' : '专用隔离');
-  const hcnExtraText = sw.hcnFeatures || sw.upstream || '---';
-  const endpoints = getSwitchEndpointDetails(sw);
-  const endpointsHtml = endpoints.length
-    ? `<div class="host-sw-ep-list">${endpoints
-        .map(
-          (ep) => `
-          <div class="host-sw-ep-item ${ep.running ? '' : 'is-stopped'}">
-            <div class="host-sw-ep-left">
-              <span class="host-sw-ep-dot ${ep.running ? 'is-running' : ''}" title="${ep.running ? '运行中' : '已关机'}"></span>
-              <span class="host-sw-ep-vm">${esc(ep.vm)}</span>
-              <span class="host-sw-ep-nic">${esc(ep.nic)}</span>
-              ${ep.vlan ? `<span class="host-sw-pill is-sm is-engine">${esc(ep.vlan)}</span>` : ''}
-            </div>
-            <div class="host-sw-ep-right">
-              <span class="host-sw-ep-ip">${esc(ep.ip || '---')}</span>
-              <span class="host-sw-ep-mac">${esc(ep.mac || '---')}</span>
-            </div>
-          </div>
-        `
-        )
-        .join('')}</div>`
-    : '<span class="host-exp-muted">当前没有已接入的虚拟机网卡</span>';
-
-  return `
-    <div class="isa-card host-sw-info-card">
-      <div class="host-sw-kv-grid">
-        <div class="host-sw-kv-item">
-          <span class="host-sw-kv-k">管理平面</span>
-          <span class="host-sw-kv-v">${esc(providerText)}</span>
-        </div>
-        <div class="host-sw-kv-item">
-          <span class="host-sw-kv-k">${isHcn ? 'HCN 网络类型' : '网络类型'}</span>
-          <span class="host-sw-kv-v">${esc(engineText)}</span>
-        </div>
-        <div class="host-sw-kv-item">
-          <span class="host-sw-kv-k">子网前缀</span>
-          <span class="host-sw-kv-v is-mono">${esc(subnetText)}</span>
-        </div>
-        <div class="host-sw-kv-item">
-          <span class="host-sw-kv-k">宿主虚拟端口</span>
-          <span class="host-sw-kv-v">${esc(hostPortText)}</span>
-        </div>
-        <div class="host-sw-kv-item">
-          <span class="host-sw-kv-k">宿主端口 IPv4</span>
-          <span class="host-sw-kv-v is-mono">${esc(hostIpText)}</span>
-        </div>
-        ${
-          isHcn
-            ? `
-        <div class="host-sw-kv-item">
-          <span class="host-sw-kv-k">网络能力</span>
-          <span class="host-sw-kv-v">${esc(hcnExtraText)}</span>
-        </div>
-        `
-            : ''
-        }
-      </div>
-      <div class="host-sw-ep-row">
-        <span class="host-sw-kv-k">已接入虚拟机（${endpoints.length}）</span>
-        ${endpointsHtml}
-      </div>
-    </div>
-  `;
-}
-
-function renderSwitchDetailFormHtml(sw) {
-  if (!sw) {
-    return `
-      <div class="host-sw-empty-panel">
-        <span class="fi host-sw-empty-icon">&#xE774;</span>
-        <div class="host-sw-empty-title">暂无虚拟交换机</div>
-        <div class="host-sw-empty-desc">创建 WMI 虚拟交换机后，即可在虚拟机网络适配器中选择并接入。</div>
-        <button type="button" class="winui-btn primary" data-sw-open-create="1" ${hostState.isLive ? 'disabled' : ''}>新建交换机</button>
-      </div>
-    `;
-  }
-
-  const isHcn = isHcnSwitch(sw);
-  const roReason = getSwitchReadOnlyReason(sw);
-  const engineBadge = getSwitchEngineBadge(sw);
-
-  if (isHcn) {
-    return `
-      <div class="host-sw-form-shell">
-        <div class="host-sw-detail-head">
-          <div class="host-sw-head-left">
-            <div class="host-sw-head-icon ${getSwitchModeToneClass(sw)}"><span class="fi">&#xE774;</span></div>
-            <div class="host-sw-head-meta">
-              <div class="host-sw-head-title-row">
-                <span class="host-sw-head-title">${esc(sw.name)}</span>
-                <span class="host-sw-pill ${getSwitchModeToneClass(sw)}">${esc(getSwitchModeLabel(sw))}</span>
-                <span class="host-sw-pill is-engine">HCN</span>
-                ${engineBadge ? `<span class="host-sw-pill is-system">${esc(engineBadge)}</span>` : ''}
-              </div>
-              <div class="host-sw-head-sub">${esc(getSwitchSubtitleLine(sw))}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="host-sw-info-banner">
-          <span class="fi">&#xE946;</span>
-          <span>${esc(roReason)}</span>
-        </div>
-
-        <div class="proc-group-stack">
-          ${renderSwitchInfoGridHtml(sw)}
-        </div>
-      </div>
-    `;
-  }
-
-  const readOnly = Boolean(roReason);
-  const draft = getSwitchDraftFor(sw);
-  const activeMode = readOnly ? sw.mode : draft.mode;
-  const activeUpstream = readOnly ? sw.upstream : draft.upstream;
-  const activeMgmt = readOnly ? Boolean(sw.allowManagementOs) : Boolean(draft.allowManagementOs);
-  const availNics = readOnly ? [] : getAvailableUpstreamNics(activeMode, sw.id);
-  if (!readOnly && (activeMode === 'Bridge' || activeMode === 'NAT') && !availNics.some((n) => n.description === activeUpstream)) {
-    draft.upstream = availNics[0]?.description || '';
-  }
-  const dirty = !readOnly && isSwitchDraftDirty(sw);
-  const validation = readOnly ? { valid: true, error: '' } : validateSwitchConfig(draft, { isCreate: false, targetId: sw.id });
-  const canDelete = !hostState.isLive && !isHcn;
-  const confirmingDelete = hostState.switchDeleteConfirmId === sw.id;
-  const needUpstream = activeMode === 'Bridge' || activeMode === 'NAT';
-  const editComboKey = `edit:${sw.id}`;
-  const editComboOpen = !readOnly && hostState.switchComboOpen === editComboKey;
-  const epNames = Array.from(new Set(getSwitchEndpointDetails(sw).map((e) => e.vm)));
-  const deleteWarnText = epNames.length
-    ? `删除「${sw.name}」后，${epNames.join('、')} 的已接入网卡将自动断开连接，且无法撤销。`
-    : `确定删除虚拟交换机「${sw.name}」吗？该操作无法撤销。`;
-
-  const deleteControlsHtml = canDelete
-    ? confirmingDelete
-      ? `
-        <button type="button" class="winui-btn" data-sw-delete-cancel="1">取消</button>
-        <button type="button" class="winui-btn host-sw-danger-btn" data-sw-delete-confirm="${esc(sw.id)}">确认删除</button>
-      `
-      : `<button type="button" class="winui-btn host-sw-subtle-danger-btn" data-sw-delete-ask="${esc(sw.id)}"><span class="fi" style="font-size:13px;">&#xE74D;</span><span>删除交换机</span></button>`
-    : '';
-
-  const upstreamControlHtml = readOnly
-    ? `<span class="host-sw-readonly-val">${esc(sw.upstream || '---')}</span>`
-    : renderUpstreamComboHtml({
-        comboKey: editComboKey,
-        selectedDesc: draft.upstream,
-        availNics,
-        actionAttr: `data-sw-edit-upstream-opt`
-      });
-
-  return `
-    <div class="host-sw-form-shell">
-      <div class="host-sw-detail-head">
-        <div class="host-sw-head-left">
-          <div class="host-sw-head-icon ${getSwitchModeToneClass(sw)}"><span class="fi">&#xE774;</span></div>
-          <div class="host-sw-head-meta">
-            <div class="host-sw-head-title-row">
-              <span class="host-sw-head-title">${esc(sw.name)}</span>
-              <span class="host-sw-pill ${getSwitchModeToneClass(sw)}">${esc(getSwitchModeLabel(sw))}</span>
-              <span class="host-sw-pill is-engine">WMI</span>
-              ${engineBadge ? `<span class="host-sw-pill is-system">${esc(engineBadge)}</span>` : ''}
-            </div>
-            <div class="host-sw-head-sub">${esc(getSwitchSubtitleLine(sw))}</div>
-          </div>
-        </div>
-        <div class="host-sw-head-actions">${deleteControlsHtml}</div>
-      </div>
-
-      ${
-        confirmingDelete
-          ? `
-        <div class="host-sw-info-banner is-warn">
-          <span class="fi">&#xE7BA;</span>
-          <span>${esc(deleteWarnText)}</span>
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        roReason
-          ? `
-        <div class="host-sw-info-banner">
-          <span class="fi">&#xE946;</span>
-          <span>${esc(roReason)}</span>
-        </div>
-      `
-          : ''
-      }
-
-      <div class="proc-group-stack">
-        <div class="isa-card uniform-1row ${readOnly ? 'is-disabled' : ''}">
-          <div class="isa-card-row">
-            ${labelHtml('连接模式', '桥接直连物理网卡，NAT 共享宿主上网，仅内网用于内部或隔离通信。')}
-            <div class="isa-pill-track cols-3" style="width:288px;flex-shrink:0;">
-              <button type="button" class="isa-pill-btn ${activeMode === 'Bridge' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:Bridge" ${readOnly ? 'disabled' : ''}>桥接</button>
-              <button type="button" class="isa-pill-btn ${activeMode === 'NAT' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:NAT" ${readOnly ? 'disabled' : ''}>NAT</button>
-              <button type="button" class="isa-pill-btn ${activeMode === 'Isolated' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:Isolated" ${readOnly ? 'disabled' : ''}>仅内网</button>
-            </div>
-          </div>
-        </div>
-
-        ${
-          needUpstream
-            ? `
-          <div class="isa-card uniform-1row host-sw-combo-card ${readOnly ? 'is-disabled' : ''} ${editComboOpen ? 'has-open-combo' : ''}" data-sw-edit-target="${esc(sw.id)}">
-            <div class="isa-card-row">
-              ${labelHtml('上游物理网卡 / 共享接口', '该交换机对外连接所使用的宿主机物理网卡或转发出口。')}
-              ${upstreamControlHtml}
-            </div>
-          </div>
-        `
-            : ''
-        }
-
-        ${
-          activeMode !== 'NAT'
-            ? `
-          <div class="isa-card uniform-1row ${readOnly ? 'is-disabled' : ''}">
-            <div class="isa-card-row">
-              ${labelHtml(
-                activeMode === 'Bridge' ? '允许宿主 OS 共享此网卡' : '允许宿主机接入此内网',
-                activeMode === 'Bridge'
-                  ? '开启后宿主机通过虚拟端口继续使用该物理网卡，关闭则由虚拟机独占。'
-                  : '开启为内部网络（宿主机与虚拟机互通），关闭为专用隔离网络。'
-              )}
-              <div class="winui-switch ${activeMgmt ? 'on' : ''} ${readOnly ? 'disabled' : ''}" ${readOnly ? 'aria-disabled="true"' : `data-sw-edit-mgmt="${esc(sw.id)}"`} role="switch" aria-checked="${activeMgmt}" tabindex="${readOnly ? -1 : 0}">
-                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-              </div>
-            </div>
-          </div>
-        `
-            : ''
-        }
-
-        ${
-          !readOnly && validation.error
-            ? `
-          <div class="host-sw-validation-bar">
-            <span class="fi">&#xE7BA;</span>
-            <span>${esc(validation.error)}</span>
-          </div>
-        `
-            : ''
-        }
-
-        ${
-          dirty
-            ? `
-          <div class="host-sw-dirty-bar">
-            <span class="host-sw-dirty-text">存在未保存的连接配置更改</span>
-            <div class="host-sw-dirty-actions">
-              <button type="button" class="winui-btn" data-sw-edit-discard="${esc(sw.id)}">放弃</button>
-              <button type="button" class="winui-btn primary" data-sw-edit-save="${esc(sw.id)}" ${validation.valid ? '' : 'disabled'}>保存更改</button>
-            </div>
-          </div>
-        `
-            : ''
-        }
-
-        ${renderSwitchInfoGridHtml(sw)}
-      </div>
-    </div>
-  `;
-}
-
-function renderNetworkPolicyDetailHtml() {
-  const macDirty = isGroupDirty(['macMin', 'macMax']);
-  const isDefaultMac =
-    hostState.draft.macMin === '00-15-5D-01-00-00' &&
-    hostState.draft.macMax === '00-15-5D-01-FF-FF' &&
-    hostState.saved.macMin === '00-15-5D-01-00-00' &&
-    hostState.saved.macMax === '00-15-5D-01-FF-FF';
-
-  const occupiedMap = new Map();
-  (hostState.switches || []).forEach((s) => {
-    if (s.mode === 'Bridge' || (s.mode === 'NAT' && s.natEngine === 'IcsShared')) {
-      occupiedMap.set(String(s.upstream || '').trim(), s.name);
-    }
-  });
-
-  const allNics = hostState.nics || [];
-  const primaryExitNic = allNics
-    .filter((n) => n.hasDefaultRoute && Number.isFinite(Number(n.metric)))
-    .sort((a, b) => Number(a.metric) - Number(b.metric))[0];
-
-  const nicRows = allNics
-    .map((n) => {
-      const isTunnel = n.media === 'tunnel';
-      const isPrimary = primaryExitNic && primaryExitNic.id === n.id;
-      const bound = occupiedMap.get(String(n.description || '').trim()) || occupiedMap.get(String(n.name || '').trim()) || '';
-      const statusHtml = isTunnel
-        ? '<span class="host-sw-pill is-sm is-engine">虚拟隧道</span>'
-        : bound
-          ? `<span class="host-sw-pill is-sm is-bridge">已绑定：${esc(bound)}</span>`
-          : '<span class="host-sw-pill is-sm is-free">空闲可用</span>';
-      const capText = isTunnel ? '不可桥接' : n.canBridge ? '支持桥接 / NAT' : '仅支持 NAT';
-      const metricTag = Number.isFinite(Number(n.metric))
-        ? `<span class="host-sw-nic-cap">${isPrimary ? `默认出口 跃点 ${n.metric}` : `跃点 ${n.metric}`}</span>`
-        : '';
-      const meteredTag = n.media === 'cellular' ? '<span class="host-sw-pill is-sm is-warn">按流量计费</span>' : '';
-      return `
-        <div class="host-sw-nic-row">
-          <div class="host-sw-nic-left">
-            <span class="host-sw-nic-icon"><span class="fi">${getNicMediaGlyph(n.media)}</span></span>
-            <div class="host-sw-nic-info">
-              <div class="host-sw-nic-name-row">
-                <span class="host-sw-nic-name">${esc(n.name)}</span>
-                ${isPrimary ? '<span class="host-sw-pill is-sm is-bridge">默认出口</span>' : ''}
-                ${meteredTag}
-              </div>
-              <span class="host-sw-nic-desc">${esc(n.description)}</span>
-            </div>
-          </div>
-          <div class="host-sw-nic-meta">
-            ${metricTag}
-            <span class="host-sw-nic-cap">${esc(capText)}</span>
-            ${statusHtml}
-          </div>
-        </div>
-      `;
-    })
-    .join('');
-
-  return `
-    <div class="host-sw-form-shell">
-      <div class="host-sw-detail-head">
-        <div class="host-sw-head-left">
-          <div class="host-sw-head-icon is-policy"><span class="fi">&#xE713;</span></div>
-          <div class="host-sw-head-meta">
-            <div class="host-sw-head-title-row">
-              <span class="host-sw-head-title">网络策略</span>
-            </div>
-            <div class="host-sw-head-sub">管理宿主全局动态 MAC 地址分配池与物理上联适配器占用状态。</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="proc-group-stack">
-        <div class="isa-card uniform-1row">
-          <div class="isa-card-row">
-            ${labelHtml('全局动态 MAC 地址池', '设置虚拟机使用动态 MAC 地址时的分配范围。局域网内有多台 Hyper-V 宿主机时，建议错开号段避免地址冲突。')}
-            <div class="host-mac-row" style="flex-shrink:0;">
-              <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMinInput" maxlength="17" value="${esc(hostState.draft.macMin)}" />
-              <span class="host-mac-arrow">→</span>
-              <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMaxInput" maxlength="17" value="${esc(hostState.draft.macMax)}" />
-              <button type="button" class="winui-btn" id="hostResetMacBtn" ${isDefaultMac ? 'disabled' : ''}>恢复默认</button>
-              <button type="button" class="winui-btn primary" id="hostSaveMacBtn" ${macDirty ? '' : 'disabled'}>保存</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="isa-card host-sw-info-card">
-          <div class="host-sw-kv-k" style="margin-bottom:4px;">宿主机适配器与出口状态</div>
-          <div class="host-sw-nic-list">${nicRows}</div>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderSwitchesTab() {
-  const all = hostState.switches || [];
-  const q = String(hostState.switchSearch || '').trim().toLowerCase();
-  const filtered = q
-    ? all.filter(
-        (s) =>
-          String(s.name || '').toLowerCase().includes(q) ||
-          String(s.upstream || '').toLowerCase().includes(q) ||
-          String(getSwitchProvider(s)).toLowerCase().includes(q) ||
-          String(getSwitchEngineBadge(s)).toLowerCase().includes(q) ||
-          String(getSwitchModeLabel(s)).toLowerCase().includes(q)
-      )
-    : all;
-
-  const viewMode = ['detail', 'create', 'policy'].includes(hostState.switchViewMode) ? hostState.switchViewMode : 'detail';
-  if (viewMode === 'detail' && !all.some((s) => s.id === hostState.selectedSwitchId)) {
-    hostState.selectedSwitchId = all[0]?.id || null;
-  }
-  const activeSw = all.find((s) => s.id === hostState.selectedSwitchId) || null;
-
-  const renderSwitchListItem = (sw) => {
-    const isSel = viewMode === 'detail' && activeSw?.id === sw.id;
-    const eng = getSwitchEngineBadge(sw);
-    const dirtyDot = !isHcnSwitch(sw) && isSwitchDraftDirty(sw) ? '<span class="host-sw-item-dot" title="有未保存更改"></span>' : '';
-    return `
-      <button type="button" class="host-sw-list-item ${isSel ? 'selected' : ''}" data-sw-select="${esc(sw.id)}">
-        <div class="host-sw-item-top">
-          <span class="host-sw-item-icon ${getSwitchModeToneClass(sw)}"><span class="fi">&#xE774;</span></span>
-          <span class="host-sw-item-name" title="${esc(sw.name)}">${esc(sw.name)}</span>
-          ${dirtyDot}
-        </div>
-        <div class="host-sw-item-bottom">
-          <div class="host-sw-item-badges">
-            <span class="host-sw-pill is-sm ${getSwitchModeToneClass(sw)}">${esc(getSwitchModeLabel(sw))}</span>
-            ${eng ? `<span class="host-sw-pill is-sm is-engine">${esc(eng)}</span>` : ''}
-          </div>
-          <span class="host-sw-item-count">${sw.endpoints.length} 台 VM</span>
-        </div>
-      </button>
-    `;
-  };
-
-  const wmiList = filtered.filter((s) => !isHcnSwitch(s));
-  const hcnList = filtered.filter((s) => isHcnSwitch(s));
-  const listGroups = [];
-  if (wmiList.length) {
-    listGroups.push(`
-      <div class="host-sw-list-group-head">
-        <span>WMI 交换机（${wmiList.length}）</span>
-      </div>
-      ${wmiList.map(renderSwitchListItem).join('')}
-    `);
-  }
-  if (hcnList.length) {
-    listGroups.push(`
-      <div class="host-sw-list-group-head ${wmiList.length ? 'has-top-gap' : ''}">
-        <span>HCN 交换机（${hcnList.length}）</span>
-        <span class="host-sw-list-group-tag">仅查看</span>
-      </div>
-      ${hcnList.map(renderSwitchListItem).join('')}
-    `);
-  }
-
-  const listItemsHtml = listGroups.length
-    ? listGroups.join('')
-    : `<div class="host-sw-list-empty">${q ? '没有匹配的虚拟交换机' : '暂无交换机'}</div>`;
-
-  const rightContentHtml =
-    viewMode === 'create'
-      ? renderSwitchCreateFormHtml(false)
-      : viewMode === 'policy'
-        ? renderNetworkPolicyDetailHtml()
-        : renderSwitchDetailFormHtml(activeSw);
-
-  return `
-    <div class="host-sw-master-shell">
-      <div class="host-sw-list-pane">
-        <div class="host-sw-list-head">
-          <div class="vm-search-grid" style="flex:1;min-width:0;">
-            <input type="text" class="vm-search-input" id="hostSwSearchInput" placeholder="搜索交换机..." value="${esc(hostState.switchSearch)}" />
-            <span class="fi vm-search-icon">&#xE721;</span>
-          </div>
-          <button type="button" class="vm-add-btn ${viewMode === 'create' ? 'active' : ''}" data-sw-open-create="1" title="新建虚拟交换机" aria-label="新建虚拟交换机" ${hostState.isLive ? 'disabled' : ''}>
-            <span class="fi">&#xE710;</span>
-          </button>
-        </div>
-        <div class="host-sw-list-scroll">${listItemsHtml}</div>
-        <div class="host-sw-list-footer">
-          <button type="button" class="host-sw-policy-btn ${viewMode === 'policy' ? 'selected' : ''}" data-sw-open-policy="1">
-            <span class="host-sw-policy-icon"><span class="fi">&#xE713;</span></span>
-            <span class="host-sw-policy-text">
-              <span class="host-sw-policy-title">网络策略</span>
-              <span class="host-sw-policy-sub">MAC 池与物理网卡</span>
-            </span>
-          </button>
-        </div>
-      </div>
-      <div class="host-sw-detail-pane">
-        <div class="host-sw-detail-scroll">
-          ${rightContentHtml}
-        </div>
       </div>
     </div>
   `;
@@ -8012,6 +7416,12 @@ function renderPolicyTab() {
 
   let contentHtml = '';
   if (activeSub === 'general') {
+    const macDirty = isGroupDirty(['macMin', 'macMax']);
+    const isDefaultMac =
+      hostState.draft.macMin === '00-15-5D-01-00-00' &&
+      hostState.draft.macMax === '00-15-5D-01-FF-FF' &&
+      hostState.saved.macMin === '00-15-5D-01-00-00' &&
+      hostState.saved.macMax === '00-15-5D-01-FF-FF';
     contentHtml = `
       <div class="proc-group-stack">
         <div class="isa-card uniform-1row">
@@ -8025,6 +7435,18 @@ function renderPolicyTab() {
         </div>
         ${policySwitchCardHtml('enhancedSession', '增强会话模式', '主机侧许可：允许虚拟机控制台通过增强会话连接。')}
         ${policySwitchCardHtml('volumeAutoMount', '插入磁盘自动挂载盘符', '控制 Windows 检测到新磁盘或新分区时是否自动分配盘符并挂载。关闭后，新接入的卷不会自动显示盘符，需要手动分配。')}
+        <div class="isa-card uniform-1row">
+          <div class="isa-card-row">
+            ${labelHtml('全局动态 MAC 地址池', '设置虚拟机使用动态 MAC 地址时的分配范围。局域网内有多台 Hyper-V 宿主机时，建议错开号段避免地址冲突。')}
+            <div class="host-mac-row" style="flex-shrink:0;">
+              <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMinInput" maxlength="17" value="${esc(hostState.draft.macMin)}" />
+              <span class="host-mac-arrow">→</span>
+              <input type="text" class="winui-textbox host-mac-input" style="height:36px;" id="hostMacMaxInput" maxlength="17" value="${esc(hostState.draft.macMax)}" />
+              <button type="button" class="winui-btn" id="hostResetMacBtn" ${isDefaultMac ? 'disabled' : ''}>恢复默认</button>
+              <button type="button" class="winui-btn primary" id="hostSaveMacBtn" ${macDirty ? '' : 'disabled'}>保存</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
   } else if (activeSub === 'scheduler') {
@@ -8116,13 +7538,11 @@ function getHostTabs() {
 
 function renderBodyByActiveTab() {
   switch (hostState.activeTab) {
-    case 'overview':
-      return renderResourceTab();
-    case 'switches':
-      return renderSwitchesTab();
     case 'policy':
-    default:
       return renderPolicyTab();
+    case 'overview':
+    default:
+      return renderResourceTab();
   }
 }
 
@@ -8915,6 +8335,9 @@ export function initHostPage(options = {}) {
 
   page.addEventListener('keydown', e => {
     if (e.key === 'Escape' && hostState.topoInspector) {
+      if (hostState.topoInspector.kind === 'switch' && hostState.topoInspector.switchId) {
+        delete hostState.switchEditDrafts[hostState.topoInspector.switchId];
+      }
       hostState.topoInspector = null;
       hostState.selectedTopoNode = null;
       hostState.switchDeleteConfirmId = null;
@@ -8959,8 +8382,13 @@ export function initHostPage(options = {}) {
     if (!sourceSock) return [];
     if (sourceSock.role === 'vm-in') return allSocks.filter((s) => s.role === 'sw-out');
     if (sourceSock.role === 'sw-out') return allSocks.filter((s) => s.role === 'vm-in');
-    if (sourceSock.role === 'nic-out') return allSocks.filter((s) => s.role === 'sw-in');
-    if (sourceSock.role === 'sw-in') return allSocks.filter((s) => s.role === 'nic-out');
+    if (sourceSock.role === 'nic-out') {
+      if (sourceSock.connected) return [];
+      return allSocks.filter((s) => s.role === 'sw-in');
+    }
+    if (sourceSock.role === 'sw-in') {
+      return allSocks.filter((s) => s.role === 'nic-out' && !s.connected);
+    }
     return [];
   };
 
@@ -8985,7 +8413,7 @@ export function initHostPage(options = {}) {
       if (swNode) return validTargets.find((t) => t.switchId === swNode.sw.id) || null;
     } else if (sourceSock.role === 'nic-out') {
       const swNode = (latestHostTopo?.switchNodes || []).find(
-        (s) => !isHcnSwitch(s.sw) && cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h
+        (s) => !isHcnSwitch(s.sw) && s.sw.mode === 'Bridge' && cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h
       );
       if (swNode) return validTargets.find((t) => t.switchId === swNode.sw.id) || null;
     } else if (sourceSock.role === 'sw-out') {
@@ -9653,9 +9081,16 @@ export function initHostPage(options = {}) {
       return;
     }
 
+    const discardTopoSwitchDraft = () => {
+      if (hostState.topoInspector?.kind === 'switch' && hostState.topoInspector.switchId) {
+        delete hostState.switchEditDrafts[hostState.topoInspector.switchId];
+      }
+    };
+
     if (e.target.closest('#hostTopoCreateSwitchBtn')) {
       e.stopPropagation();
       if (hostState.isLive) return;
+      discardTopoSwitchDraft();
       if (hostState.topoInspector?.kind === 'create-switch') {
         hostState.topoInspector = null;
         hostState.topoRightInset = 0;
@@ -9677,6 +9112,7 @@ export function initHostPage(options = {}) {
 
     if (e.target.closest('[data-topo-drawer-close]')) {
       e.stopPropagation();
+      discardTopoSwitchDraft();
       hostState.topoInspector = null;
       hostState.selectedTopoNode = null;
       hostState.switchDeleteConfirmId = null;
@@ -9704,6 +9140,7 @@ export function initHostPage(options = {}) {
         hostState.selectedTopoNode = null;
         hostState.suppressedHoverTopoNode = nodeId;
         if (hostState.topoInspector) {
+          discardTopoSwitchDraft();
           hostState.topoInspector = null;
           hostState.switchDeleteConfirmId = null;
           hostState.switchComboOpen = null;
@@ -9712,15 +9149,19 @@ export function initHostPage(options = {}) {
           return;
         }
       } else {
+        discardTopoSwitchDraft();
         hostState.selectedTopoNode = nodeId;
         hostState.suppressedHoverTopoNode = null;
         hostState.switchDeleteConfirmId = null;
         hostState.switchComboOpen = null;
         if (isSwNode) {
-          hostState.topoInspector = { kind: 'switch', switchId: nodeId.slice(3) };
-          hostState.topoRightInset = 316;
-          renderHostPage();
-          return;
+          const clickedSw = (hostState.switches || []).find((s) => s.id === nodeId.slice(3));
+          if (clickedSw && !isHcnSwitch(clickedSw)) {
+            hostState.topoInspector = { kind: 'switch', switchId: clickedSw.id };
+            hostState.topoRightInset = 316;
+            renderHostPage();
+            return;
+          }
         }
         if (hostState.topoInspector) {
           hostState.topoInspector = null;
@@ -9743,6 +9184,7 @@ export function initHostPage(options = {}) {
         return;
       }
       if (hostState.topoInspector) {
+        discardTopoSwitchDraft();
         hostState.topoInspector = null;
         hostState.selectedTopoNode = null;
         hostState.suppressedHoverTopoNode = null;
@@ -10336,7 +9778,7 @@ export function initHostPage(options = {}) {
         const sw = hostState.switches.find((x) => x.id === id);
         if (!sw || getSwitchReadOnlyReason(sw)) return;
         const draft = getSwitchDraftFor(sw);
-        const v = validateSwitchConfig(draft, { isCreate: false, targetId: sw.id });
+        const v = validateSwitchConfig(draft, { isCreate: false, targetId: sw.id, targetSwitch: sw });
         if (!v.valid) {
           hostState.notice = { severity: 'error', text: v.error };
           renderHostAndNetworkPages();

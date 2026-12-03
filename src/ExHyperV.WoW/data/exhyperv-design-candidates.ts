@@ -33,21 +33,7 @@ export interface CandidatePanelConfig {
 }
 
 export const HOST_CANDIDATE_PANEL: CandidatePanelConfig = {
-  title: '宿主网络调试',
-  sections: [
-    {
-      id: 'dcpSwitchScenario',
-      subhead: '模拟交换机数量',
-      columns: 2,
-      items: [
-        { attr: 'data-host-switch-scenario', value: 'standard', label: '标准 (7 台)', active: true },
-        { attr: 'data-host-switch-scenario', value: 'minimal', label: '仅默认 (1 台)' },
-        { attr: 'data-host-switch-scenario', value: 'dense', label: '高密度 (12 台)' },
-        { attr: 'data-host-switch-scenario', value: 'empty', label: '空状态' }
-      ]
-    }
-  ],
-  mappings: [
-    ['data-host-switch-scenario', 'switchScenario']
-  ]
+  title: '宿主调试',
+  sections: [],
+  mappings: []
 };

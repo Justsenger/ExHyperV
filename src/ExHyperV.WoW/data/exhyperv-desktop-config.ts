@@ -1,6 +1,7 @@
 export const EXHYPERV_HOST_CONFIG = {
   machineName: 'EXHYPERV-VM',
   bootAppId: 'exhyperv',
+  defaultUnlocked: true,
   icons: {
     exhyperv: '/ui-design/app-icon.webp',
   },
@@ -71,6 +72,7 @@ export const EXHYPERV_HOST_CONFIG = {
       },
       iframe: {
         entryUrl: '/apps/exhyperv-console/',
+        allow: 'autoplay; fullscreen; clipboard-read; clipboard-write; microphone',
         passShellQuery: true,
       },
       capabilities: ['theme', 'focus', 'visibility', 'app-messaging', 'window-control'],
