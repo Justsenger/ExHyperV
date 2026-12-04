@@ -4,7 +4,7 @@ namespace ExHyperV.Services;
 /// <param name="Formats">同一份剪贴板内容提供的格式列表。
 /// <fielddoc>
 /// <meaning>同一份剪贴板内容提供的格式列表。</meaning>
-/// <values kind="format">0～3 种受支持且不重复的格式。每种数据最多 16 MiB，连同编号、名称、长度信息的传输总量最多 32 MiB。</values>
+/// <values kind="format">0～4 种受支持且不重复的格式。每种数据最多 16 MiB，连同编号、名称、长度信息的传输总量最多 32 MiB。</values>
 /// </fielddoc>
 /// </param>
 /// <remarks>

@@ -824,7 +824,7 @@ The existing NAT switch is: '{0}'</value>
     <value>Syncing driver files...</value>
   </data>
   <data name="Msg_Gpu_InjectingReg" xml:space="preserve">
-    <value>Injecting NVIDIA registry keys...</value>
+    <value>Injecting GPU registry keys...</value>
   </data>
   <data name="Error_Gpu_InjectFailed" xml:space="preserve">
     <value>Injection failed: {0}</value>

@@ -17,7 +17,8 @@ internal sealed record GpuFilePromotionRule(
     string TargetSubDir,
     GpuFilePromotionMode Mode = GpuFilePromotionMode.PreserveExisting,
     IReadOnlyList<string>? PreferredPackageNames = null,
-    bool RequirePreferredPackage = false);
+    bool RequirePreferredPackage = false,
+    bool AllowAbsentInPackage = false);
 
 internal sealed record GpuRegistryValueSpec(
     string Name,
@@ -66,6 +67,7 @@ internal static class GpuDriverPromotionBuilder
         "OpenCLDriverName",
         "OpenCLDriverNameWow",
         "LevelZeroDriverPath",
+        "IntelGfxDrvInstallPath",
         "DriverStorePathForComputeRuntime",
         "DriverStorePathForMediaSDK",
         "DriverStorePathForVPL",
@@ -164,59 +166,78 @@ internal static class GpuDriverPromotionBuilder
         const string lxss = @"System32\lxss\lib";
         return
         [
-            new("MCU.exe", "MCU.exe", s32),
-            new("nvapi64.dll", "nvapi64.dll", s32),
-            new("nvcpl.dll", "nvcpl.dll", s32),
-            new("nvcuda_loader64.dll", "nvcuda.dll", s32),
-            new("nvcudadebugger.dll", "nvcudadebugger.dll", s32),
-            new("nvcuvid64.dll", "nvcuvid.dll", s32),
-            new("nvdebugdump.exe", "nvdebugdump.exe", s32),
-            new("nvEncodeAPI64.dll", "nvEncodeAPI64.dll", s32),
-            new("NvFBC64.dll", "NvFBC64.dll", s32),
-            new("nvidia-pcc.exe", "nvidia-pcc.exe", s32),
-            new("nvidia-smi.exe", "nvidia-smi.exe", s32),
-            new("NvIFR64.dll", "NvIFR64.dll", s32),
-            new("nvinfo.pb", "nvinfo.pb", s32),
-            new("nvml_loader.dll", "nvml.dll", s32),
-            new("nvofapi64.dll", "nvofapi64.dll", s32),
-            new("OpenCL64.dll", "OpenCL.dll", s32),
-            new("vulkan-1-x64.dll", "vulkan-1.dll", s32),
-            new("vulkan-1-x64.dll", "vulkan-1-999-0-0-0.dll", s32),
-            new("vulkaninfo-x64.exe", "vulkaninfo.exe", s32),
+            new("MCU.exe", "MCU.exe", s32, GpuFilePromotionMode.WhenNewer),
+            new("nvapi64.dll", "nvapi64.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("nvcpl.dll", "nvcpl.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("nvcuda_loader64.dll", "nvcuda.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("nvcudadebugger.dll", "nvcudadebugger.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvcuvid64.dll", "nvcuvid.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("nvdebugdump.exe", "nvdebugdump.exe", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvEncodeAPI64.dll", "nvEncodeAPI64.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("NvFBC64.dll", "NvFBC64.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvidia-pcc.exe", "nvidia-pcc.exe", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvidia-smi.exe", "nvidia-smi.exe", s32, GpuFilePromotionMode.WhenNewer),
+            new("NvIFR64.dll", "NvIFR64.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvinfo.pb", "nvinfo.pb", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvml_loader.dll", "nvml.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("nvofapi64.dll", "nvofapi64.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("OpenCL64.dll", "OpenCL.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("vulkan-1-x64.dll", "vulkan-1.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("vulkan-1-x64.dll", "vulkan-1-999-0-0-0.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-x64.exe", "vulkaninfo.exe", s32, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-x64.exe", "vulkaninfo-1-999-0-0-0.exe", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
 
-            new("license.txt", "license.txt", @"System32\drivers\NVIDIA Corporation"),
-            new("dbInstaller.exe", "dbInstaller.exe", @"System32\drivers\NVIDIA Corporation\Drs"),
-            new("nvdrsdb.bin", "nvdrsdb.bin", @"System32\drivers\NVIDIA Corporation\Drs"),
+            new("nvEncMFTH264x.dll", "nvEncMFTH264x.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvEncMFThevcx.dll", "nvEncMFThevcx.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvEncMFTav1x.dll", "nvEncMFTav1x.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvDecMFTMjpegx.dll", "nvDecMFTMjpegx.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
 
-            new("libcuda_loader.so", "libcuda.so", lxss),
-            new("libcuda_loader.so", "libcuda.so.1", lxss),
-            new("libcuda_loader.so", "libcuda.so.1.1", lxss),
-            new("libcudadebugger.so.1", "libcudadebugger.so.1", lxss),
-            new("libnvcuvid.so.1", "libnvcuvid.so", lxss),
-            new("libnvcuvid.so.1", "libnvcuvid.so.1", lxss),
-            new("libnvdxdlkernels.so", "libnvdxdlkernels.so", lxss),
-            new("libnvidia-encode.so.1", "libnvidia-encode.so", lxss),
-            new("libnvidia-encode.so.1", "libnvidia-encode.so.1", lxss),
-            new("libnvidia-ml_loader.so", "libnvidia-ml.so.1", lxss),
-            new("libnvidia-ngx.so.1", "libnvidia-ngx.so.1", lxss),
-            new("libnvidia-opticalflow.so.1", "libnvidia-opticalflow.so", lxss),
-            new("libnvidia-opticalflow.so.1", "libnvidia-opticalflow.so.1", lxss),
-            new("libnvoptix_loader.so.1", "libnvoptix.so.1", lxss),
-            new("libnvwgf2umx.so", "libnvwgf2umx.so", lxss),
-            new("nvidia-ngx-updater", "nvidia-ngx-updater", lxss),
-            new("nvidia-smi", "nvidia-smi", lxss),
+            new("license.txt", "license.txt", @"System32\drivers\NVIDIA Corporation", GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("dbInstaller.exe", "dbInstaller.exe", @"System32\drivers\NVIDIA Corporation\Drs", GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvdrsdb.bin", "nvdrsdb.bin", @"System32\drivers\NVIDIA Corporation\Drs", GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
 
-            new("nvapi.dll", "nvapi.dll", sw64),
-            new("nvcuda_loader32.dll", "nvcuda.dll", sw64),
-            new("nvcuvid32.dll", "nvcuvid.dll", sw64),
-            new("nvEncodeAPI.dll", "nvEncodeAPI.dll", sw64),
-            new("NvFBC.dll", "NvFBC.dll", sw64),
-            new("NvIFR.dll", "NvIFR.dll", sw64),
-            new("nvofapi.dll", "nvofapi.dll", sw64),
-            new("OpenCL32.dll", "OpenCL.dll", sw64),
-            new("vulkan-1-x86.dll", "vulkan-1.dll", sw64),
-            new("vulkan-1-x86.dll", "vulkan-1-999-0-0-0.dll", sw64),
-            new("vulkaninfo-x86.exe", "vulkaninfo.exe", sw64)
+            new("libcuda_loader.so", "libcuda.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libcuda_loader.so", "libcuda.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libcuda_loader.so", "libcuda.so.1.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libcudadebugger.so.1", "libcudadebugger.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvcuvid.so.1", "libnvcuvid.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvcuvid.so.1", "libnvcuvid.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvdxdlkernels.so", "libnvdxdlkernels.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-encode.so.1", "libnvidia-encode.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-encode.so.1", "libnvidia-encode.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-ml_loader.so", "libnvidia-ml.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-ngx.so.1", "libnvidia-ngx.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-opticalflow.so.1", "libnvidia-opticalflow.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-opticalflow.so.1", "libnvidia-opticalflow.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvoptix_loader.so.1", "libnvoptix.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvwgf2umx.so", "libnvwgf2umx.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-gpucomp.so", "libnvidia-gpucomp.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-ptxjitcompiler.so.1", "libnvidia-ptxjitcompiler.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-nvvm.so.4", "libnvidia-nvvm.so.4", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-nvvm70.so.4", "libnvidia-nvvm70.so.4", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-tileiras.so", "libnvidia-tileiras.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvdxgdmal.so.1", "libnvdxgdmal.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvvamanager.so.1", "libnvvamanager.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvdiagclt.so.1", "libnvdiagclt.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvidia-ngx-updater", "nvidia-ngx-updater", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvidia-smi", "nvidia-smi", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+
+            new("nvapi.dll", "nvapi.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("nvcuda_loader32.dll", "nvcuda.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("nvcuvid32.dll", "nvcuvid.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("nvEncodeAPI.dll", "nvEncodeAPI.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("NvFBC.dll", "NvFBC.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("NvIFR.dll", "NvIFR.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvofapi.dll", "nvofapi.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("OpenCL32.dll", "OpenCL.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("vulkan-1-x86.dll", "vulkan-1.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("vulkan-1-x86.dll", "vulkan-1-999-0-0-0.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-x86.exe", "vulkaninfo.exe", sw64, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-x86.exe", "vulkaninfo-1-999-0-0-0.exe", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvEncMFTH264.dll", "nvEncMFTH264.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvEncMFThevc.dll", "nvEncMFThevc.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvEncMFTav1.dll", "nvEncMFTav1.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("nvDecMFTMjpeg.dll", "nvDecMFTMjpeg.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true)
         ];
     }
 
@@ -226,30 +247,40 @@ internal static class GpuDriverPromotionBuilder
         const string sw64 = "SysWOW64";
         return
         [
-            new("ControlLib.dll", "ControlLib.dll", s32),
-            new("intel_gfx_api-x64.dll", "intel_gfx_api-x64.dll", s32),
-            new("mfx_loader_dll_hw64.dll", "libmfxhw64.dll", s32),
-            new("vpl_dispatcher_64.dll", "libvpl.dll", s32),
-            new("mfxplugin64_hw.dll", "mfxplugin64_hw.dll", s32),
-            new("vulkan-1-64.dll", "vulkan-1.dll", s32),
-            new("vulkan-1-64.dll", "vulkan-1-999-0-0-0.dll", s32),
-            new("vulkaninfo-64.exe", "vulkaninfo.exe", s32),
-            new("vulkaninfo-64.exe", "vulkaninfo-1-999-0-0-0.exe", s32),
-            new("ze_intel_gpu_raytracing.dll", "ze_intel_gpu_raytracing.dll", s32),
-            new("ze_loader.dll", "ze_loader.dll", s32),
-            new("ze_tracing_layer.dll", "ze_tracing_layer.dll", s32),
-            new("ze_validation_layer.dll", "ze_validation_layer.dll", s32),
+            new("ControlLib.dll", "ControlLib.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("IntelControlLib.dll", "IntelControlLib.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("intel_gfx_api-x64.dll", "intel_gfx_api-x64.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("vpl_dispatcher_64.dll", "libvpl.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libmfx64-gen.dll", "libmfx64-gen.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("enctools64.dll", "enctools64.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("mfxplugin64_hw.dll", "mfxplugin64_hw.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("mfxplugin64_av1e_gacc.dll", "mfxplugin64_av1e_gacc.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("msvcp140.dll", "msvcp140.dll", s32, GpuFilePromotionMode.PreserveExisting, AllowAbsentInPackage: true),
+            new("vcruntime140.dll", "vcruntime140.dll", s32, GpuFilePromotionMode.PreserveExisting, AllowAbsentInPackage: true),
+            new("vcruntime140_1.dll", "vcruntime140_1.dll", s32, GpuFilePromotionMode.PreserveExisting, AllowAbsentInPackage: true),
+            new("Intel_OpenCL_ICD64.dll", "OpenCL.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("vulkan-1-64.dll", "vulkan-1.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("vulkan-1-64.dll", "vulkan-1-999-0-0-0.dll", s32, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-64.exe", "vulkaninfo.exe", s32, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-64.exe", "vulkaninfo-1-999-0-0-0.exe", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("ze_intel_gpu_raytracing.dll", "ze_intel_gpu_raytracing.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("ze_loader.dll", "ze_loader.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("ze_tracing_layer.dll", "ze_tracing_layer.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("ze_validation_layer.dll", "ze_validation_layer.dll", s32, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
 
-            new("ControlLib32.dll", "ControlLib32.dll", sw64),
-            new("IntelControlLib32.dll", "IntelControlLib32.dll", sw64),
-            new("intel_gfx_api-x86.dll", "intel_gfx_api-x86.dll", sw64),
-            new("mfx_loader_dll_hw32.dll", "libmfxhw32.dll", sw64),
-            new("vpl_dispatcher_32.dll", "libvpl.dll", sw64),
-            new("mfxplugin32_hw.dll", "mfxplugin32_hw.dll", sw64),
-            new("vulkan-1-32.dll", "vulkan-1.dll", sw64),
-            new("vulkan-1-32.dll", "vulkan-1-999-0-0-0.dll", sw64),
-            new("vulkaninfo-32.exe", "vulkaninfo.exe", sw64),
-            new("vulkaninfo-32.exe", "vulkaninfo-1-999-0-0-0.exe", sw64)
+            new("ControlLib32.dll", "ControlLib32.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("IntelControlLib32.dll", "IntelControlLib32.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("intel_gfx_api-x86.dll", "intel_gfx_api-x86.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("vpl_dispatcher_32.dll", "libvpl.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libmfx32-gen.dll", "libmfx32-gen.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("enctools32.dll", "enctools32.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("mfxplugin32_hw.dll", "mfxplugin32_hw.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("mfxplugin32_av1e_gacc.dll", "mfxplugin32_av1e_gacc.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("Intel_OpenCL_ICD32.dll", "OpenCL.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("vulkan-1-32.dll", "vulkan-1.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("vulkan-1-32.dll", "vulkan-1-999-0-0-0.dll", sw64, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-32.exe", "vulkaninfo.exe", sw64, GpuFilePromotionMode.WhenNewer),
+            new("vulkaninfo-32.exe", "vulkaninfo-1-999-0-0-0.exe", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true)
         ];
     }
 
@@ -421,7 +452,11 @@ internal static class GpuDriverPromotionBuilder
             try { valueKind = hostAdapterKey.GetValueKind(valueName); }
             catch { continue; }
 
-            runtimeValues.Add(ToSpec(valueName, RewriteDriverStoreRegistryValue(value), valueKind));
+            if (TryVerifyIntelRuntimeValue(valueName, value, valueKind, packagePlan, out GpuRegistryValueSpec? verifiedSpec) &&
+                verifiedSpec != null)
+            {
+                runtimeValues.Add(verifiedSpec);
+            }
         }
 
         if (runtimeValues.Count == 0)
@@ -433,13 +468,103 @@ internal static class GpuDriverPromotionBuilder
         return new GpuIntelRuntimeSpec(packagePlan.DisplayClassSubKeyName, runtimeValues, levelZero);
     }
 
+    private static bool TryVerifyIntelRuntimeValue(
+        string valueName,
+        object rawValue,
+        RegistryValueKind valueKind,
+        GpuDriverPackagePlan packagePlan,
+        out GpuRegistryValueSpec? verifiedSpec)
+    {
+        verifiedSpec = null;
+
+        // 1. Scalar DWORD capability flags.
+        if (valueName is "OpenGLFlags" or "OpenGLFlagsWow" or "OpenGLInstalled" or "OpenGLVersion" or "OpenGLVersionWow")
+        {
+            if (valueKind == RegistryValueKind.DWord && rawValue is int dwordVal)
+            {
+                verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.DWord), DwordValue: dwordVal);
+                return true;
+            }
+            return false;
+        }
+
+        // 2. Package directory paths (must resolve to a non-reparse directory inside the selected Intel package set).
+        if (valueName is "IntelGfxDrvInstallPath" or "DriverStorePathForComputeRuntime" or
+            "DriverStorePathForMediaSDK" or "DriverStorePathForVPL" or "DriverStorePathForMDF")
+        {
+            if (rawValue is string dirText &&
+                GpuWindowsHostCollector.TryResolveVerifiedPackageDirectory(dirText, packagePlan, out string guestDir))
+            {
+                verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.String), StringValue: guestDir);
+                return true;
+            }
+            return false;
+        }
+
+        // 3. Package file paths (DLLs or Vulkan JSON manifests; verify PE architecture on DLLs and manifest validity on JSONs).
+        bool isWow = valueName.EndsWith("Wow", StringComparison.OrdinalIgnoreCase) ||
+                     valueName.EndsWith("32", StringComparison.OrdinalIgnoreCase);
+        bool isVulkanJson = valueName.StartsWith("VulkanDriverName", StringComparison.OrdinalIgnoreCase);
+
+        bool TryVerifySingleFileEntry(string entry, out string guestFilePath)
+        {
+            guestFilePath = string.Empty;
+            if (isVulkanJson)
+            {
+                if (!GpuWindowsHostCollector.TryResolveVerifiedPackageFile(entry, packagePlan, requirePeBinary: false, out VerifiedPackageFile jsonFile) ||
+                    !GpuWindowsHostCollector.TryInspectVulkanJsonManifest(jsonFile, packagePlan, out bool isIcd, out _, out PeBinaryArchitecture vkArch) ||
+                    !isIcd)
+                {
+                    return false;
+                }
+                if (isWow && vkArch != PeBinaryArchitecture.X86) return false;
+                if (!isWow && vkArch == PeBinaryArchitecture.X86) return false;
+                guestFilePath = jsonFile.GuestRuntimePath;
+                return true;
+            }
+
+            if (!GpuWindowsHostCollector.TryResolveVerifiedPackageFile(entry, packagePlan, requirePeBinary: true, out VerifiedPackageFile peFile))
+                return false;
+            if (isWow && peFile.Architecture != PeBinaryArchitecture.X86) return false;
+            if (!isWow && peFile.Architecture == PeBinaryArchitecture.X86) return false;
+            guestFilePath = peFile.GuestRuntimePath;
+            return true;
+        }
+
+        if (rawValue is string singlePath)
+        {
+            if (!TryVerifySingleFileEntry(singlePath, out string verifiedPath))
+                return false;
+            verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.String), StringValue: verifiedPath);
+            return true;
+        }
+
+        if (rawValue is string[] multiPaths && multiPaths.Length > 0)
+        {
+            var verifiedList = new List<string>(multiPaths.Length);
+            foreach (string item in multiPaths)
+            {
+                if (string.IsNullOrWhiteSpace(item)) continue;
+                if (!TryVerifySingleFileEntry(item, out string verifiedPath))
+                    return false;
+                verifiedList.Add(verifiedPath);
+            }
+            if (verifiedList.Count == 0)
+                return false;
+            verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.MultiString), MultiStringValue: verifiedList.ToArray());
+            return true;
+        }
+
+        return false;
+    }
+
     internal static IReadOnlyList<GpuProgramFolderSpec> CollectVendorProgramFolders(IEnumerable<GpuDriverVendor> vendors)
     {
-        string[] roots =
+        (string HostRoot, string GuestRootName)[] roots =
         {
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
+            (Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Program Files"),
+            (Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Program Files (x86)"),
+            (Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ProgramData")
         };
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -456,17 +581,18 @@ internal static class GpuDriverPromotionBuilder
                 _ => Array.Empty<string>()
             };
 
-            foreach (string root in roots)
+            foreach (var (hostRoot, guestRootName) in roots)
             {
-                if (string.IsNullOrWhiteSpace(root)) continue;
+                if (string.IsNullOrWhiteSpace(hostRoot)) continue;
                 foreach (string name in names)
                 {
-                    string candidate = Path.Combine(root, name);
-                    if (!Directory.Exists(candidate) || !seen.Add(candidate)) continue;
-                    string rootPrefix = Path.GetPathRoot(candidate)
-                        ?? throw new IOException($"Unable to determine the root of vendor directory: {candidate}");
-                    string relToRoot = Path.GetRelativePath(rootPrefix, candidate);
-                    specs.Add(new GpuProgramFolderSpec(candidate, relToRoot));
+                    string candidate = Path.Combine(hostRoot, name);
+                    if (!Directory.Exists(candidate)) continue;
+                    var dirInfo = new DirectoryInfo(candidate);
+                    if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    if (!seen.Add(candidate)) continue;
+                    string guestRelativePath = Path.Combine(guestRootName, name);
+                    specs.Add(new GpuProgramFolderSpec(candidate, guestRelativePath));
                 }
             }
         }

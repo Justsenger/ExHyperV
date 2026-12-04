@@ -128,6 +128,23 @@ internal sealed class ConsoleController
         if (!resetFailed) holder = next;
         foreach (var viewer in viewers) viewer.ControlState(holder == viewer, generation);
     }
+    internal void UpstreamRelinquished()
+    {
+        lock (gate)
+        {
+            if (holder == null && !resetFailed)
+            {
+                foreach (var viewer in viewers) viewer.ControlState(false, generation);
+                return;
+            }
+            holder?.ClearTrackedInputs();
+            holder = null;
+            resetFailed = false;
+            generation = Interlocked.Increment(ref nextGeneration);
+            lastInput = 0;
+            foreach (var viewer in viewers) viewer.ControlState(false, generation);
+        }
+    }
     internal void Take(ConsoleSocket viewer, long expected)
     {
         lock (gate)

@@ -824,7 +824,7 @@
     <value>正在同步驱动文件...</value>
   </data>
   <data name="Msg_Gpu_InjectingReg" xml:space="preserve">
-    <value>正在注入 NVIDIA 注册表项...</value>
+    <value>正在注入显卡注册表项...</value>
   </data>
   <data name="Error_Gpu_InjectFailed" xml:space="preserve">
     <value>注入失败: {0}</value>

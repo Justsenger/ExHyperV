@@ -32,6 +32,8 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
     internal bool Gpu;
     internal bool DirectCpu { get; init; }
     internal ulong DirectFeatures { get; init; }
+    internal Func<(bool Accepted, ulong Generation)>? TakeControlHandler { get; set; }
+    internal int TakeControlRequests;
     internal int RelayedUploads;
     internal int FrameAcks;
     private long transfer;
@@ -162,6 +164,21 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
                         CpuRequested.TrySetResult();
                         continue;
                     case IpcMessage.SetMode: reply = w => { w.Write(true); w.Write(true); Mode(w); }; break;
+                    case IpcMessage.TakeControl:
+                        Interlocked.Increment(ref TakeControlRequests);
+                        var decision = TakeControlHandler?.Invoke() ?? (true, Control.Generation + 1);
+                        if (decision.Accepted)
+                        {
+                            Control = new(true, true, decision.Generation);
+                            await Push(IpcMessage.ControlChanged, w =>
+                            {
+                                w.Write(true);
+                                w.Write(true);
+                                w.Write(decision.Generation);
+                            });
+                        }
+                        reply = w => { w.Write(decision.Accepted); w.Write(decision.Generation); };
+                        break;
                     case IpcMessage.CloseSession: await Reply(stream, p, null); return;
                     default:
                         if (p.Type == IpcMessage.AudioInput || p.Type is >= IpcMessage.InputKey and <= IpcMessage.ReleaseAllInputs)

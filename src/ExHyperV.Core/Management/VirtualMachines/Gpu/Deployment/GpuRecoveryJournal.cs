@@ -17,9 +17,9 @@ internal sealed class GpuRecoveryJournal
     internal void SetScope(Func<Func<Task<ApiResponse>>, Task<ApiResponse>> scope) => recoveryScope = scope;
     internal Guid Id { get; } = Guid.NewGuid();
     internal DateTimeOffset StartedAtUtc { get; } = DateTimeOffset.UtcNow;
-    internal bool HasRecords { get { lock (operations) return operations.Count != 0 || cleanup.Count != 0 || untrackedUnknown; } }
+    internal bool HasRecords { get { lock (operations) lock (cleanup) return operations.Count != 0 || cleanup.Count != 0 || untrackedUnknown; } }
     internal bool HasUnknown { get { lock (operations) return untrackedUnknown || operations.Any(x => !x.Receipt.IsSettled); } }
-    internal bool NeedsCleanup => cleanup.Any(x => !x.Finalized);
+    internal bool NeedsCleanup { get { lock (cleanup) return cleanup.Any(x => !x.Finalized); } }
 
     internal async Task<T> RunAsync<T>(string stage, Func<Task<T>> action, Func<Task<ApiResponse>>? observe = null, bool restoring = false)
     {
@@ -59,7 +59,7 @@ internal sealed class GpuRecoveryJournal
         IReadOnlyDictionary<string, string> original, Func<Task<ApiResponse<bool>>> inspect, Func<Task<ApiResponse>> restore)
     {
         var item = new GpuRecoveryWork(kind, resource, original, inspect, restore);
-        cleanup.Add(item);
+        lock (cleanup) cleanup.Add(item);
         return item;
     }
 
@@ -80,7 +80,8 @@ internal sealed class GpuRecoveryJournal
 
     private async Task InspectResourcesAsync()
     {
-        var remaining = cleanup.Where(x => !x.Finalized).ToArray();
+        GpuRecoveryWork[] remaining;
+        lock (cleanup) remaining = cleanup.Where(x => !x.Finalized).ToArray();
         foreach (var item in remaining) await item.InspectAsync().ConfigureAwait(false);
         // Keep a partial batch together: reattaching its disk may change an already
         // restored offline flag. Fully restored earlier batches must never reopen.
@@ -103,8 +104,10 @@ internal sealed class GpuRecoveryJournal
     {
         var checkedResult = await ReconcileAsync().ConfigureAwait(false);
         if (!checkedResult.Success) return checkedResult;
-        // Inner resources (drive letters, physical attachment) before outer image unmount.
-        foreach (var item in cleanup.AsEnumerable().Reverse().Where(item => !item.Finalized).ToArray())
+        // Inner resources (offline hives, drive letters, physical attachment) before outer image unmount.
+        GpuRecoveryWork[] reverseItems;
+        lock (cleanup) reverseItems = cleanup.AsEnumerable().Reverse().Where(item => !item.Finalized).ToArray();
+        foreach (var item in reverseItems)
         {
             var before = await item.InspectAsync().ConfigureAwait(false);
             if (!before.HasData) return ApiResponse.Fail(before.Error, before.Code, before.ErrorSource, before.Exception, before.ErrorKind);
@@ -134,7 +137,10 @@ internal sealed class GpuRecoveryJournal
                 x.Receipt.Result is { } result ? ApiFailure.From(result) : null)).ToArray());
         }
     }
-    internal IReadOnlyList<GpuRecoveryResource> Resources => Array.AsReadOnly(cleanup.Select(x => x.Snapshot()).ToArray());
+    internal IReadOnlyList<GpuRecoveryResource> Resources
+    {
+        get { lock (cleanup) return Array.AsReadOnly(cleanup.Select(x => x.Snapshot()).ToArray()); }
+    }
     internal Dictionary<string, string> ObservedValues { get; } = [];
 }
 

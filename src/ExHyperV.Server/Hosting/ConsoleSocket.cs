@@ -52,6 +52,8 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
 
     internal bool Has(ConsoleRights right) => !peer.Token.IsCancellationRequested && grant.Rights.HasFlag(right);
     internal bool BackendAcceptsInput => connection is not ExHyperV.ConsoleIpc.ConsoleIpcSession external || external.CanAcceptInput;
+    internal bool BackendCanTakeInput => connection is not ExHyperV.ConsoleIpc.ConsoleIpcSession external || external.CanAcceptInput || external.CanTakeControl;
+    internal void ClearTrackedInputs() { keysDown.Clear(); buttonsDown.Clear(); }
     internal bool NeedsKey { get { lock (gate) return needsKey; } }
     private static string Choose(string encoding) => encoding == "h264" && !ConsoleH264Encoder.IsAvailable ? "deflate" : encoding;
     private sealed record State(string StateName, uint ErrorCode = 0, string? Error = null);
@@ -124,7 +126,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     internal void ControlState(bool holder, long generation)
     {
         bool ready = BackendAcceptsInput;
-        if (V2) Control(new { type = "control", hasControl = holder && ready, canTake = Has(ConsoleRights.Control) && ready, generation });
+        if (V2) Control(new { type = "control", hasControl = holder && ready, canTake = Has(ConsoleRights.Control) && BackendCanTakeInput, generation });
     }
     internal void SetGroup(ConsoleMediaGroup next) { lock (gate) group = next; }
     internal bool CanApply(ConsoleMediaGroup sender, long sequence, bool idle)
@@ -281,7 +283,13 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         Capabilities(false);
         group?.AwaitFirstFrame();
     }
-    private void RecheckControl() => source.Controller.Report(this);
+    private void RecheckControl()
+    {
+        if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession { State: ConsoleConnectionState.Connected, HasControl: false })
+            source.Controller.UpstreamRelinquished();
+        else
+            source.Controller.Report(this);
+    }
     private void Login() => Control(new State("LoginCompleted"));
     private void Disconnected(ConsoleDisconnectInfo info) => Control(new State("Disconnected", info.ErrorCode,
         info.Error == null ? null : ConsoleDirectory.Builtin(request.Backend) ? Api.DisplayText.Clean(info.Error) : "扩展连接已断开（EXT-002）"));
@@ -401,7 +409,17 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
             return;
         }
         long generation = V2 ? msg.GetProperty("generation").GetInt64() : 0;
-        if (V2 && type == "takeControl") { source.Controller.Take(this, generation); return; }
+        if (V2 && type == "takeControl")
+        {
+            if (!Has(ConsoleRights.Control)) throw new UnauthorizedAccessException("无法接管控制权。");
+            if (connection is ExHyperV.ConsoleIpc.ConsoleIpcSession external && !external.CanAcceptInput)
+            {
+                if (!await external.TakeControlAsync(peer.Token))
+                    throw new UnauthorizedAccessException("无法接管控制权。");
+            }
+            source.Controller.Take(this, generation);
+            return;
+        }
         long order = V2 ? msg.GetProperty("inputSequence").GetInt64() : 0;
         source.Controller.Input(this, type switch { "resize" or "setMode" => ConsoleRights.DisplayMode,
             "clipboard" => ConsoleRights.Clipboard, _ => ConsoleRights.Control }, generation, order, () => Submit(msg));

@@ -87,16 +87,32 @@ public class VmMmioServiceTests
     {
         var p39 = VmMmioService.ComputeMmioPlan(524288UL);
         Assert.AreEqual(262144UL, p39.BaseMiB);
-        Assert.AreEqual(261120UL, p39.HighSizeMiB);
+        Assert.AreEqual(258560UL, p39.HighSizeMiB);
         Assert.AreEqual(3584UL, p39.LowSizeMiB);
+        Assert.AreEqual(262144UL, p39.LowSizeMiB + p39.HighSizeMiB);
 
         var p48 = VmMmioService.ComputeMmioPlan(268435456UL);
         Assert.AreEqual(134217728UL, p48.BaseMiB);
-        Assert.AreEqual(262144UL, p48.HighSizeMiB);
+        Assert.AreEqual(258560UL, p48.HighSizeMiB);
+        Assert.AreEqual(262144UL, p48.LowSizeMiB + p48.HighSizeMiB);
 
         var pTiny = VmMmioService.ComputeMmioPlan(1024UL);
         Assert.AreEqual(512UL, pTiny.BaseMiB);
         Assert.AreEqual(0UL, pTiny.HighSizeMiB);
+
+        var pSmall4G = VmMmioService.ComputeMmioPlan(4096UL);
+        Assert.AreEqual(2048UL, pSmall4G.BaseMiB);
+        Assert.AreEqual(0UL, pSmall4G.HighSizeMiB);
+        Assert.AreEqual(3584UL, pSmall4G.LowSizeMiB);
+
+        // New (3584, 258560) and default-low (512, 259072 / 262144) pass readiness; legacy broken (3584, 261120 / 262144) trigger re-optimization.
+        Assert.IsTrue(VmMmioService.IsGpuMmioReady(true, 3584UL, 258560UL, 258560UL));
+        Assert.IsTrue(VmMmioService.IsGpuMmioReady(true, 512UL, 259072UL, 258560UL));
+        Assert.IsTrue(VmMmioService.IsGpuMmioReady(true, 512UL, 262144UL, 258560UL));
+        Assert.IsFalse(VmMmioService.IsGpuMmioReady(true, 3584UL, 261120UL, 258560UL));
+        Assert.IsFalse(VmMmioService.IsGpuMmioReady(true, 3584UL, 262144UL, 258560UL));
+        Assert.IsFalse(VmMmioService.IsGpuMmioReady(false, 3584UL, 258560UL, 258560UL));
+        Assert.IsFalse(VmMmioService.IsGpuMmioReady(true, 3584UL, 258048UL, 258560UL));
     }
 
     [TestMethod]

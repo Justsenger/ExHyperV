@@ -44,6 +44,7 @@ public sealed partial class ConsoleWindow
     private readonly ConsoleSessionLifetime sessions = new();
     private CancellationTokenSource? opening;
     private Action? detachSessionEvents;
+    private Action? rebindSessionChannels;
     private int retryBudget;
     private static readonly TimeSpan EnhancedHandshakeLimit = TimeSpan.FromSeconds(3);
     private readonly DispatcherTimer manualHandshake = new() { Interval = EnhancedHandshakeLimit };
@@ -422,9 +423,10 @@ public sealed partial class ConsoleWindow
             {
                 if (closing || reconnect || view == View.Disconnected) return;
                 var updated = Catalog.Inspect(id);
+                bool wasCanInput = sessionState.CanInput;
                 bool changedOwner = sessionState.Control.Generation != updated.Control.Generation;
                 sessionState.UpdateGrant(updated);
-                if (changedOwner || !sessionState.CanInput)
+                if (!sessionState.CanInput || wasCanInput && changedOwner)
                 {
                     ForgetInput();
                     capture?.Stop();
@@ -528,15 +530,33 @@ public sealed partial class ConsoleWindow
         void CursorShape(ConsoleCursor? shape) => Post(() => { cursorShape = shape; receivedShape = true; UpdateCursorShape(); });
         void CursorPosition(ConsoleCursorState state) => Post(() => { cursorState = state; UpdateCursor(); });
         void Rejected(uint _) => Post(ResizeRejected);
+        void InputReadiness() => Post(() =>
+        {
+            if (closing || reconnect || view == View.Disconnected) return;
+            if (snapshot != null) sessionState.UpdateGrant(Catalog.Inspect(id));
+            BindChannels();
+            if (Surface.FocusState != FocusState.Unfocused && Input != null && !keyboardCaptured && confirmation == null)
+            {
+                keyboardCaptured = true;
+                SyncLocks();
+            }
+            SyncKeyboardHook();
+            UpdateCursor();
+            Render();
+        });
         session.Connected += Connected;
         session.LoginCompleted += Login;
         session.Disconnected += Disconnected;
+        if (session is ConsoleIpcSession ipcInput) ipcInput.InputReadinessChanged += InputReadiness;
         if (snapshot != null) Catalog.Changed += GrantChanged;
+        rebindSessionChannels = BindChannels;
         detachSessionEvents = () =>
         {
+            rebindSessionChannels = null;
             session.Connected -= Connected;
             session.LoginCompleted -= Login;
             session.Disconnected -= Disconnected;
+            if (session is ConsoleIpcSession ipcDetach) ipcDetach.InputReadinessChanged -= InputReadiness;
             Catalog.Changed -= GrantChanged;
             if (cursorSource != null) cursorSource.CursorStateChanged -= CursorPosition;
             if (video != null)

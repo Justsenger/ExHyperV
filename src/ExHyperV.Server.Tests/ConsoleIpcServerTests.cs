@@ -89,4 +89,44 @@ public sealed partial class ConsoleFanoutTests
         Assert.AreEqual(2, peer.Verified);
         await survivor.Close();
     }
+
+    [TestMethod]
+    public async Task WebViewerReclaimsExternalUpstreamControlViaTakeControlProtocol()
+    {
+        using var peer = new ConsoleIpcTestPeer(false) { DirectFeatures = ConsoleIpcWire.DynamicControl };
+        await using var host = await IpcHost(peer);
+        var login = await Login(host);
+        using var ws = await Connect(host, login, "External", "bgra", "Watch", "Control");
+
+        await peer.Started.Task.WaitAsync(ws.Timeout);
+        var holder = await ws.Json("control");
+        if (!holder.GetProperty("hasControl").GetBoolean())
+            holder = await ws.Json("control");
+        Assert.IsTrue(holder.GetProperty("hasControl").GetBoolean());
+        long gen1 = holder.GetProperty("generation").GetInt64();
+
+        // Simulate Desktop taking control upstream on the external service.
+        peer.Control = new(true, false, 6);
+        await peer.Push(IpcMessage.ControlChanged, w => { w.Write(true); w.Write(false); w.Write(6UL); });
+        var relinquished = await ws.Json("control");
+        Assert.IsFalse(relinquished.GetProperty("hasControl").GetBoolean());
+        Assert.IsTrue(relinquished.GetProperty("canTake").GetBoolean());
+        long gen2 = relinquished.GetProperty("generation").GetInt64();
+        Assert.IsGreaterThan(gen1, gen2);
+
+        // Web viewer requests takeControl -> Server forwards TakeControl RPC upstream and restores control.
+        await ws.Send(new { type = "takeControl", generation = gen2 });
+        var reclaimed = await ws.Json("control");
+        if (!reclaimed.GetProperty("hasControl").GetBoolean())
+            reclaimed = await ws.Json("control");
+        Assert.IsTrue(reclaimed.GetProperty("hasControl").GetBoolean());
+        Assert.AreEqual(1, Volatile.Read(ref peer.TakeControlRequests));
+        long gen3 = reclaimed.GetProperty("generation").GetInt64();
+        Assert.IsGreaterThan(gen2, gen3);
+
+        await ws.Send(new { type = "key", generation = gen3, inputSequence = 1, scanCode = 30, down = true });
+        using var relayed = await peer.Receive(IpcMessage.InputKey).WaitAsync(ws.Timeout);
+        Assert.AreEqual(7UL, relayed.ReadUInt64());
+        await ws.Close();
+    }
 }

@@ -102,10 +102,12 @@ public sealed partial class ConsoleWindow
         Mic.Background = micLive ? SelectedFill : null;
         Tip(Mic, L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
             : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute"));
-        Sas.IsEnabled = CapsuleSas.IsEnabled = connected && sessionState.CanInput;
+        Sas.IsEnabled = CapsuleSas.IsEnabled = connected && CanOperateInput;
         Screenshot.IsEnabled = connected && sessionState.Allows(ConsoleCapabilities.Video);
-        AccessText.Text = connected && !sessionState.CanInput ? L10n.Get("Console_ViewOnly") : "";
-        AccessBadge.Visibility = ShowWhen(connected && !sessionState.CanInput);
+        bool viewOnly = connected && (!sessionState.Allows(ConsoleCapabilities.Input) ||
+            (!sessionState.CanInput && connection is not ConsoleIpcSession { CanTakeControl: true }));
+        AccessText.Text = viewOnly ? L10n.Get("Console_ViewOnly") : "";
+        AccessBadge.Visibility = ShowWhen(viewOnly);
         Surface.IsTabStop = Sas.IsEnabled;
         FullscreenIcon.Glyph = fullscreen ? "\uE688" : "\uE685";
         Tip(Fullscreen, L10n.Get(fullscreen ? "Console_ExitFullscreen" : "Console_Fullscreen"));
@@ -262,9 +264,12 @@ public sealed partial class ConsoleWindow
     }
 
     private IConsoleDisplayModes? DisplayModes => connection as IConsoleDisplayModes ?? connection?.Video as IConsoleDisplayModes;
-    private bool CanChangeDisplay => sessionState.CanInput && (connection is ConsoleIpcSession ipc
-        ? ipc.CanSetResolution && sessionState.Allows(ConsoleCapabilities.DisplayResize)
-        : Granted(ConsoleCapabilities.Input) && Granted(ConsoleCapabilities.DisplayResize));
+    private bool CanOperateInput => sessionState.CanInput ||
+        (sessionState.Allows(ConsoleCapabilities.Input) && connection is ConsoleIpcSession { CanTakeControl: true });
+    private bool CanChangeDisplay => sessionState.Allows(ConsoleCapabilities.DisplayResize) &&
+        (connection is ConsoleIpcSession ipc
+            ? (sessionState.CanInput && ipc.CanSetResolution) || ipc.CanTakeControl
+            : sessionState.CanInput && Granted(ConsoleCapabilities.Input) && Granted(ConsoleCapabilities.DisplayResize));
 
     private void OnResolutionMenu(object sender, RoutedEventArgs args)
     {
@@ -281,6 +286,11 @@ public sealed partial class ConsoleWindow
                 (mode.Width, mode.Height) == current, true, async () =>
                 {
                     if (!CanChangeDisplay || source != connection) return;
+                    if (modes is ConsoleIpcSession ipcSession && !ipcSession.HasControl && !await TryAcquireInputControlAsync())
+                    {
+                        ResizeRejected();
+                        return;
+                    }
                     ConsoleDisplayModeResult result;
                     try { result = await Task.Run(() => modes is ConsoleIpcSession ipc ? ipc.SetResolution(mode.Id) : modes.SetMode(mode.Id)); }
                     catch (Exception) { ResizeRejected(); return; }

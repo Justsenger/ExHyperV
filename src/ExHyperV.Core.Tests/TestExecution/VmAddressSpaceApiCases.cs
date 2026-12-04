@@ -19,10 +19,12 @@ internal static class VmAddressSpaceApiCases
         if (p.Api.Contains("Compute"))
         {
             c.Equal<VmMmioService.MmioPlan?>(null, c.Call(VmMmioService.ComputeMmioPlan), "尚无进程缓存");
-            foreach (ulong ceiling in new[] { 34816UL, 524288UL, 1048576UL })
+            foreach (ulong ceiling in new[] { 4096UL, 34816UL, 524288UL, 1048576UL })
             {
                 cache.SetValue(null, ceiling); var result = c.Call(VmMmioService.ComputeMmioPlan); c.Require(result.HasValue, "已知上限产生方案");
-                c.Equal(ceiling / 2, result!.Value.BaseMiB, "高位基址"); c.Equal(Math.Min(ceiling - ceiling / 2 - 1024, 262144UL), result.Value.HighSizeMiB, "高位间隙受上限约束"); c.Equal(3584UL, result.Value.LowSizeMiB, "低位间隙 MiB");
+                ulong half = ceiling / 2;
+                ulong expectedGap = ceiling > half + VmMmioService.DefaultLowSizeMiB ? Math.Min(ceiling - half - VmMmioService.DefaultLowSizeMiB, VmMmioService.DefaultHighSizeMiB) : 0UL;
+                c.Equal(half, result!.Value.BaseMiB, "高位基址"); c.Equal(expectedGap, result.Value.HighSizeMiB, "高位间隙受上限约束"); c.Equal(VmMmioService.DefaultLowSizeMiB, result.Value.LowSizeMiB, "低位间隙 MiB");
             }
             c.Evidence.Add("仅向独立工作进程的私有缓存注入固定值，公开计算接口负责产出结果。"); return;
         }
@@ -31,7 +33,7 @@ internal static class VmAddressSpaceApiCases
         {
             foreach (ulong? ceiling in new ulong?[] { null, 34816, 1048576 })
             {
-                cache.SetValue(null, ceiling); ulong needed = ceiling is ulong top ? Math.Min(top / 2 - 1024, 262144UL) : 262144;
+                cache.SetValue(null, ceiling); ulong needed = ceiling is ulong top ? Math.Min(top / 2 - VmMmioService.DefaultLowSizeMiB, VmMmioService.DefaultHighSizeMiB) : VmMmioService.DefaultHighSizeMiB;
                 // Set-VM aligns the address window. 512 MiB samples keep the
                 // below/equal/above cases distinct after the provider applies them.
                 foreach (ulong size in new[] { needed - 512, needed, needed + 512 })
@@ -57,8 +59,14 @@ internal static class VmAddressSpaceApiCases
         var response = await c.CallAsync(() => p.Api.Contains("Update") ? VmMmioService.UpdateMmioSpaceAsync(vm.Id) : VmMmioService.ConfigureMmioAsync(vm.Id));
         c.RequireSettled(response.ErrorKind == ApiErrorKind.OutcomeUnknown, response.Error); c.Require(response.Success, response.Error);
         ulong? savedCeiling = MmioSettingsStore.GetMmioCeilingMb(); c.Require(savedCeiling > 0, "宿主检测上限已持久化");
-        ulong expectedHigh = Math.Min(savedCeiling!.Value / 2 - 1024, 262144UL); var actual = SystemBaseline.Settings(vm.Id);
-        c.Equal(savedCeiling.Value / 2, Convert.ToUInt64(actual["HighMmioGapBase"]), "实际高位基址"); c.Equal(expectedHigh, Convert.ToUInt64(actual["HighMmioGapSize"]), "实际高位间隙"); c.Equal(3584UL, Convert.ToUInt64(actual["LowMmioGapSize"]), "实际低位间隙"); c.Equal(true, Convert.ToBoolean(actual["GuestControlledCacheTypes"]), "缓存类型开关"); c.Equal((ushort)3, Convert.ToUInt16(SystemBaseline.Vm(vm.Id)["EnabledState"]), "结束后虚拟机关闭");
+        var actual = SystemBaseline.Settings(vm.Id);
+        int gen = Convert.ToString(actual["VirtualSystemSubType"]) == "Microsoft:Hyper-V:SubType:1" ? 1 : 2;
+        Version? cfgVer = Version.TryParse(Convert.ToString(actual["Version"]), out var parsedVer) ? parsedVer : null;
+        bool isolated = (actual.TryGetValue("GuestStateIsolationEnabled", out var gse) && Convert.ToBoolean(gse))
+            || (actual.TryGetValue("GuestStateIsolationType", out var gst) && Convert.ToUInt16(gst) > 0);
+        ulong effectiveCeiling = VmMmioService.ClampCeilingForVm(savedCeiling!.Value, gen, cfgVer, null, isolated);
+        var expectedPlan = VmMmioService.ComputeMmioPlan(effectiveCeiling);
+        c.Equal(expectedPlan.BaseMiB, Convert.ToUInt64(actual["HighMmioGapBase"]), "实际高位基址"); c.Equal(expectedPlan.HighSizeMiB, Convert.ToUInt64(actual["HighMmioGapSize"]), "实际高位间隙"); c.Equal(expectedPlan.LowSizeMiB, Convert.ToUInt64(actual["LowMmioGapSize"]), "实际低位间隙"); c.Equal(true, Convert.ToBoolean(actual["GuestControlledCacheTypes"]), "缓存类型开关"); c.Equal((ushort)3, Convert.ToUInt16(SystemBaseline.Vm(vm.Id)["EnabledState"]), "结束后虚拟机关闭");
     }
     private static async Task PcieAsync(CatalogTest p, ApiCaseContext c)
     {

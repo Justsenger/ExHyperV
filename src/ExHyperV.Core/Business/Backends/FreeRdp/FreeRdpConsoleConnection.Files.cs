@@ -3,7 +3,7 @@ using System.Text;
 
 namespace ExHyperV.Services;
 
-internal sealed partial class FreeRdpConsoleConnection
+internal sealed partial class FreeRdpConsoleConnection : IConsoleRemoteFileSource
 {
     private ConsoleLocalFiles? localFiles;
     private ConsoleRemoteFiles? remoteFiles;
@@ -33,7 +33,9 @@ internal sealed partial class FreeRdpConsoleConnection
     }
 
     private bool FileChannelReady => !stopping && native != null && clipboardAvailable && state == ConsoleConnectionState.Connected;
-    internal bool IsCurrent(ConsoleRemoteFiles files) { lock (gate) return FileChannelReady && files == remoteFiles; }
+    public bool IsFileClipboardReady { get { lock (gate) return FileChannelReady; } }
+    public bool IsCurrent(ConsoleRemoteFiles files) { lock (gate) return FileChannelReady && files == remoteFiles; }
+    public void ReportPublishResult(ConsoleRemoteFiles files, bool accepted) { }
     bool IConsoleFileClipboard.IsCurrent(ConsoleLocalFiles files) { lock (gate) return FileChannelReady && files == localFiles; }
 
     public bool PasteIfCurrent(ConsoleLocalFiles selection)
@@ -159,7 +161,7 @@ internal sealed partial class FreeRdpConsoleConnection
         }
     }
 
-    internal async Task<byte[]> RequestFileAsync(ConsoleRemoteFiles files, int index, uint flags, long offset, int length, CancellationToken token)
+    public async Task<byte[]> RequestFileAsync(ConsoleRemoteFiles files, int index, uint flags, long offset, int length, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if ((uint)index >= files.Entries.Count || files.Entries[index].Directory || offset < 0 ||
@@ -174,7 +176,7 @@ internal sealed partial class FreeRdpConsoleConnection
                 throw new IOException("The file clipboard is unavailable.");
             streamId = ++nextStreamId; // Never reuse an ID in a connection, including after timeout.
             Span<byte> packet = stackalloc byte[28];
-            BinaryPrimitives.WriteUInt32LittleEndian(packet, files.Epoch);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet, checked((uint)files.Epoch));
             BinaryPrimitives.WriteUInt32LittleEndian(packet[4..], streamId);
             BinaryPrimitives.WriteInt32LittleEndian(packet[8..], index);
             BinaryPrimitives.WriteUInt32LittleEndian(packet[12..], flags);

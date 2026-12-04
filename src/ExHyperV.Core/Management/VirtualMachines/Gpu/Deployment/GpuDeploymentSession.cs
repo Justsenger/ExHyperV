@@ -76,11 +76,57 @@ public sealed partial class GpuDeploymentSession
     }
 
     private static IReadOnlyList<HostGpuInfo> ValidateGpuList(IReadOnlyList<HostGpuInfo> gpus)
+        => OrderGpusForDeployment(gpus);
+
+    internal static IReadOnlyList<HostGpuInfo> OrderGpusForDeployment(IReadOnlyList<HostGpuInfo> gpus)
     {
         ArgumentNullException.ThrowIfNull(gpus);
         if (gpus.Count == 0 || gpus.Any(g => g == null))
             throw new ArgumentException("请至少选择一张有效的宿主显卡。", nameof(gpus));
-        return gpus.ToArray();
+        if (gpus.Count == 1)
+            return [gpus[0]];
+
+        // 在多卡 Hyper-V GPU-PV 批量部署中，首个创建的 Msvm_GpuPartitionSettingData 会成为来宾默认无头渲染适配器（DXGI Adapter 0）。
+        // NVIDIA 用户态编码 MFT（nvEncMFThevcx/nvEncMFTH264x）及 Win10 OpenGL/Vulkan ICD 在初始化时固定检查 Adapter 0 为 VEN_10DE，
+        // 而 Intel/AMD/Qualcomm 运行时原生支持跨适配器枚举。稳定将 NVIDIA 排在前面可令 [Intel, NVIDIA] 与 [NVIDIA, Intel] 产出一致拓扑。
+        return gpus
+            .OrderBy(g => IsNvidiaHostGpu(g) ? 0 : 1)
+            .ToArray();
+    }
+
+    internal static bool IsNvidiaHostGpu(HostGpuInfo gpu)
+    {
+        if (TryExtractPciVendorId(gpu.PartitionableGpuPath, out string partPciVen))
+            return partPciVen.Equals("10DE", StringComparison.OrdinalIgnoreCase);
+
+        if (TryExtractPciVendorId(gpu.InstanceId, out string instPciVen))
+            return instPciVen.Equals("10DE", StringComparison.OrdinalIgnoreCase);
+
+        return (gpu.Manu?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ?? false) ||
+               (gpu.Name?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
+    private static bool TryExtractPciVendorId(string? devicePath, out string vendorId)
+    {
+        vendorId = string.Empty;
+        if (string.IsNullOrWhiteSpace(devicePath))
+            return false;
+
+        foreach (string prefix in new[] { @"PCI\VEN_", "PCI#VEN_" })
+        {
+            int idx = devicePath.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0 && idx + prefix.Length + 4 <= devicePath.Length)
+            {
+                string candidate = devicePath.Substring(idx + prefix.Length, 4);
+                if (candidate.All(Uri.IsHexDigit))
+                {
+                    vendorId = candidate;
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // Polling never waits for a native operation. Returned values cannot mutate this session.
