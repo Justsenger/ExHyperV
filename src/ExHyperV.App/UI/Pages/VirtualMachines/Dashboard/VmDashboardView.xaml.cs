@@ -525,22 +525,26 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         ShowOperatingSystem(row);
     }
 
+    private void EnsureCoreCharts(int coreCount)
+    {
+        if (coreCount <= 0 || charts.Count == coreCount) return;
+        charts.Clear();
+        CoreCharts.Children.Clear();
+        for (int i = 0; i < coreCount; i++)
+        {
+            var chart = new VmUsageChart(i.ToString(), VmUsageChartKind.Processor, VmUsageChart.ProcessorHeight);
+            charts.Add(i, chart);
+            CoreCharts.Children.Add(chart);
+        }
+        LayoutCoreCharts();
+    }
+
     private void ShowProcessorAndMemory(VmQueryRow row)
     {
         var count = row.Get(VmProcessorFields.Count);
         if (count.HasValue)
         {
-            if (charts.Count != count.Value)
-            {
-                charts.Clear();
-                CoreCharts.Children.Clear();
-                for (int i = 0; i < count.Value; i++)
-                {
-                    var chart = new VmUsageChart(i.ToString(), VmUsageChartKind.Processor, VmUsageChart.ProcessorHeight);
-                    charts.Add(i, chart);
-                    CoreCharts.Children.Add(chart);
-                }
-            }
+            EnsureCoreCharts(count.Value);
             LayoutCoreCharts();
         }
         UpdateOverviewConfiguration(row);
@@ -757,7 +761,6 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     {
         ToolTipService.SetToolTip(SystemIconPanel, L10n.Get("Dash_IconPickerTooltip"));
         ToolTipService.SetToolTip(OsBadgeButton, L10n.Get("Dash_IconPickerTooltip"));
-        ToolTipService.SetToolTip(GuidBadgeButton, L10n.Get("Dash_CopyGuidTooltip"));
         AutomationProperties.SetName(PowerMenu, L10n.Get("Dash_MorePowerActions"));
         PowerMenuRestart.Text = L10n.Get("Dash_Power_Restart");
         PowerMenuSuspend.Text = L10n.Get("Dash_Power_Pause");

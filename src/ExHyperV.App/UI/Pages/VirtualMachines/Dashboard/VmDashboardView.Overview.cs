@@ -49,9 +49,9 @@ public sealed partial class VmDashboardView
     private long? memSmartPagingMiB;
 
     // Primary readings formatted for header & rail
-    private string cpuReadingText = "---";
-    private string memReadingText = "---";
-    private string gpuReadingText = "---";
+    private string cpuReadingText = "—";
+    private string memReadingText = "—";
+    private string gpuReadingText = "—";
 
     private static Color CategoryColor(OverviewCategory category) => category switch
     {
@@ -144,11 +144,11 @@ public sealed partial class VmDashboardView
         memDynamicEnabled = null;
         memUsedPercent = null;
         memPressurePercent = null;
-        cpuReadingText = memReadingText = gpuReadingText = "---";
+        cpuReadingText = memReadingText = gpuReadingText = "—";
         foreach (var item in overviewRailItems)
         {
             item.Sparkline.Clear();
-            item.StatText.Text = "---";
+            item.StatText.Text = "—";
         }
         ClearGpuMemoryMetrics();
         RenderCpuKvCard();
@@ -162,9 +162,9 @@ public sealed partial class VmDashboardView
         memAssignedMiB = memDemandMiB = memSmartPagingMiB = null;
         memUsedPercent = null;
         memPressurePercent = null;
-        cpuReadingText = "---";
+        cpuReadingText = "—";
         memReadingText = FormatMemoryHeaderReading();
-        gpuReadingText = "---";
+        gpuReadingText = "—";
         foreach (var chart in charts.Values) chart.Clear();
         memoryChart.Clear();
         foreach (var chart in gpuCharts) chart.Clear();
@@ -248,13 +248,13 @@ public sealed partial class VmDashboardView
         memMaxMiB = row.Get(VmMemoryFields.Maximum) is { HasValue: true } max ? max.Value : null;
 
         bool inactive = state is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated;
-        if (inactive || cpuReadingText == "---")
+        if (inactive || cpuReadingText == "—")
         {
             cpuReadingText = inactive ? "0%" : cpuReadingText;
             if (overviewRailByKey.TryGetValue("cpu", out var cpuRail))
                 cpuRail.StatText.Text = FormatCpuRailStat();
         }
-        if (inactive || memReadingText == "---")
+        if (inactive || memReadingText == "—")
         {
             memReadingText = FormatMemoryHeaderReading();
             if (overviewRailByKey.TryGetValue("mem", out var memRail))
@@ -279,7 +279,15 @@ public sealed partial class VmDashboardView
                 cpuRail.StatText.Text = FormatCpuRailStat();
             }
         }
-        foreach (var core in sample.GetCollection(VmQueryCollection.Processors).Rows)
+        var coreRows = sample.GetCollection(VmQueryCollection.Processors).Rows;
+        if (coreRows.Count > 0 && (charts.Count != coreRows.Count || cpuCoreCount != coreRows.Count))
+        {
+            cpuCoreCount = coreRows.Count;
+            EnsureCoreCharts(coreRows.Count);
+            if (overviewRailByKey.TryGetValue("cpu", out var cpuRail))
+                cpuRail.StatText.Text = FormatCpuRailStat();
+        }
+        foreach (var core in coreRows)
         {
             var index = core.Get(VmProcessorMetricFields.Index);
             var usage = core.Get(VmProcessorMetricFields.UsagePercent);

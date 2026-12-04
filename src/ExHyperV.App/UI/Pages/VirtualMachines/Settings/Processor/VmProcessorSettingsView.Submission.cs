@@ -41,9 +41,12 @@ public sealed partial class VmProcessorSettingsView
         var hostTask = ReadHostCapabilitiesAsync();
         var contextTask = ReadContextWithVersionAsync();
         var maxCpuTask = VmProcessorService.GetHostMaxVirtualCpuCountAsync(VmId);
-        await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask).WaitAsync(CancellationToken);
+        var memTask = VmMemoryService.GetVmMemorySettingsAsync(VmId);
+        await Task.WhenAll(settingsTask, hostTask, contextTask, maxCpuTask, memTask).WaitAsync(CancellationToken);
         var observation = (await settingsTask).RequireData();
         var settings = observation.Values;
+        var memObs = await memTask;
+        dynamicMemoryEnabled = memObs.HasData && memObs.Data.Values.DynamicMemoryEnabled;
         host = await hostTask;
         var ctx = await contextTask;
         powerState = ctx.State;
