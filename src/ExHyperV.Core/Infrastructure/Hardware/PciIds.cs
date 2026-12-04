@@ -35,7 +35,7 @@ namespace ExHyperV.Tools
             using (var stream = resourceInfo)
             using (var reader = new StreamReader(stream))
             {
-                string line;
+                string? line;
                 while ((line = await reader.ReadLineAsync()) != null)
                 {
                     if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#") || line.StartsWith("\t")) continue;
@@ -87,6 +87,34 @@ namespace ExHyperV.Tools
                 return vendorName;
 
             return string.IsNullOrWhiteSpace(windowsManufacturer) ? "Unknown" : windowsManufacturer.Trim();
+        }
+
+        /// <summary>对 PCI 设备直接匹配主芯片 VEN 厂商，不采用子系统板卡厂商。</summary>
+        internal string GetChipVendorFromInstanceId(string instanceId, string? windowsManufacturer = null)
+        {
+            if (!string.IsNullOrWhiteSpace(instanceId) &&
+                instanceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase))
+            {
+                var venMatch = Regex.Match(instanceId, @"VEN_([0-9A-F]{4})", RegexOptions.IgnoreCase);
+                if (venMatch.Success)
+                {
+                    string vid = venMatch.Groups[1].Value.ToLowerInvariant();
+                    if (_vendorDatabase.TryGetValue(vid, out var chipVendor))
+                        return chipVendor;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(windowsManufacturer))
+                return windowsManufacturer.Trim();
+
+            if (!string.IsNullOrWhiteSpace(instanceId) &&
+                (instanceId.Contains("QCOM", StringComparison.OrdinalIgnoreCase) ||
+                 instanceId.Contains("4D4F4351", StringComparison.OrdinalIgnoreCase)))
+            {
+                return "Qualcomm";
+            }
+
+            return "Unknown";
         }
     }
 }

@@ -112,11 +112,25 @@ namespace ExHyperV.Services
         // 所有候选值均无法启动时的回退上限（MB），保证 VM 不残留探测值。
         private const ulong FallbackCeilingMb = 34816UL;
 
-        // 默认高位 MMIO 间隙大小（MB）= 256G。GPU-PV 与 DDA 共用这个目标（都经 ComputeMmioPlan 检测+配置）；
-        // 间隙越大越能降低两者在同一 MMIO gap 里撞车的概率。Hyper-V 对该值有硬上限（实测 262656MB=256.5G），
-        // 256G 稳在其下且实测能正常启动。改这一个常量即全项目一致。
-        /// <summary>高位 MMIO 间隙目标大小，262144 MiB，即 256 GiB。</summary>
-        internal const ulong DefaultHighSizeMiB = 262144UL;
+        /// <summary>低位 MMIO 间隙目标大小，3584 MiB，即 3.5 GiB。</summary>
+        internal const ulong DefaultLowSizeMiB = 3584UL;
+
+        // 默认高低位 MMIO 总预算控制在 256 GiB（262144 MiB）以内：
+        // Hyper-V 默认低位 512 MiB 时实测高位硬上限为 262656 MiB（总计 263168 MiB = 257 GiB）；
+        // 当低位设为 3584 MiB 时，Windows 10 19041 VPCI 0x10003 在总 MMIO 超过 263168 MiB 时会导致多卡虚拟 PCI 无法上电（Code 43）。
+        // 取 262144 - 3584 = 258560 MiB（252.5 GiB，512 MiB 对齐），兼顾 3.5 GiB 低位与 256 GiB 总预算。
+        /// <summary>高位 MMIO 间隙目标大小，258560 MiB，即 252.5 GiB。</summary>
+        internal const ulong DefaultHighSizeMiB = 258560UL;
+
+        /// <summary>高低位 MMIO 总和安全上限，263168 MiB（257 GiB，对应默认 512 MiB 低位 + 262656 MiB 高位硬上限）。</summary>
+        internal const ulong MaxSafeTotalMmioMiB = 263168UL;
+
+        internal static bool IsGpuMmioReady(bool cacheEnabled, ulong lowMmioMiB, ulong highMmioMiB, ulong targetHighMiB)
+        {
+            if (!cacheEnabled || highMmioMiB < targetHighMiB || highMmioMiB > MaxSafeTotalMmioMiB)
+                return false;
+            return lowMmioMiB <= MaxSafeTotalMmioMiB - highMmioMiB;
+        }
 
         // RequestStateChange 的目标状态
         private const ushort StateEnabled = 2;   // 开机
@@ -202,9 +216,11 @@ namespace ExHyperV.Services
         internal static MmioPlan ComputeMmioPlan(ulong ceilingMb)
         {
             ulong finalBase = ceilingMb / 2;
-            ulong remaining = ceilingMb > finalBase + 1024 ? ceilingMb - finalBase - 1024 : 0;
+            ulong remaining = ceilingMb > finalBase + DefaultLowSizeMiB
+                ? ceilingMb - finalBase - DefaultLowSizeMiB
+                : 0;
             ulong finalHighSize = Math.Min(remaining, DefaultHighSizeMiB);
-            return new MmioPlan(finalBase, finalHighSize, 3584UL);
+            return new MmioPlan(finalBase, finalHighSize, DefaultLowSizeMiB);
         }
 
         /// <summary>

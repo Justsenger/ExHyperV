@@ -1,0 +1,864 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+
+namespace ExHyperV.Services;
+
+internal readonly record struct VerifiedPackageFile(
+    string PackageName,
+    string PackageRelativePath,
+    string HostFullPath,
+    string GuestRuntimePath,
+    PeBinaryArchitecture Architecture);
+
+/// <summary>
+/// 从宿主机注册表与选中驱动包中只读提取并严格校验包内文件归属与二进制架构。
+/// </summary>
+internal static class GpuWindowsHostCollector
+{
+    internal const string VideoEncoderCategoryGuid = "{f79eac7d-e545-4387-bdee-d647d7bde42a}";
+    internal const string VideoDecoderCategoryGuid = "{d6c02d4b-6833-45b4-971a-05a4b04bab91}";
+
+    internal static GpuWindowsHostSnapshot CaptureHostSnapshot(GpuDriverPackagePlan packagePlan)
+    {
+        IReadOnlyList<GpuFilePromotionRule> regRules;
+        try
+        {
+            regRules = GpuDriverPromotionBuilder.CollectRegistryPromotions(packagePlan, includeWow64: true);
+        }
+        catch (Exception ex)
+        {
+            Tools.CoreDiagnostics.Report("RegistryPromotionReadFailed", error: ex);
+            regRules = Array.Empty<GpuFilePromotionRule>();
+        }
+
+        GpuNvidiaServiceSpec? nvidiaService = null;
+        if (packagePlan.Vendor == GpuDriverVendor.Nvidia)
+        {
+            try
+            {
+                nvidiaService = GpuDriverPromotionBuilder.ReadNvidiaServiceSpec(packagePlan);
+            }
+            catch (Exception ex)
+            {
+                Tools.CoreDiagnostics.Report("NvidiaServiceSpecReadFailed", error: ex);
+            }
+        }
+
+        GpuIntelRuntimeSpec? intelRuntime = null;
+        if (packagePlan.Vendor == GpuDriverVendor.Intel)
+        {
+            try
+            {
+                intelRuntime = GpuDriverPromotionBuilder.ReadIntelRuntimeSpec(packagePlan);
+            }
+            catch (Exception ex)
+            {
+                Tools.CoreDiagnostics.Report("IntelRuntimeSpecReadFailed", error: ex);
+            }
+        }
+
+        IReadOnlyList<GpuMftRegistrationSpec> mfts;
+        try
+        {
+            mfts = CollectHostMfts(packagePlan);
+        }
+        catch (Exception ex)
+        {
+            Tools.CoreDiagnostics.Report("HostMftCollectionFailed", error: ex);
+            mfts = Array.Empty<GpuMftRegistrationSpec>();
+        }
+
+        IReadOnlyList<GpuVulkanManifestSpec> vulkan;
+        IReadOnlyList<GpuOpenClIcdSpec> openCl;
+        IReadOnlySet<string> disabledKhronos;
+        try
+        {
+            (vulkan, openCl, disabledKhronos) = CollectHostKhronosSpecsWithDisabled(packagePlan);
+        }
+        catch (Exception ex)
+        {
+            Tools.CoreDiagnostics.Report("HostKhronosCollectionFailed", error: ex);
+            vulkan = Array.Empty<GpuVulkanManifestSpec>();
+            openCl = Array.Empty<GpuOpenClIcdSpec>();
+            disabledKhronos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        return new GpuWindowsHostSnapshot(regRules, nvidiaService, intelRuntime, mfts, vulkan, openCl, disabledKhronos);
+    }
+
+    private static readonly string[] ControlledDriverStorePrefixes =
+    {
+        @"C:\Windows\System32\DriverStore\FileRepository\",
+        @"%SystemRoot%\System32\DriverStore\FileRepository\",
+        @"%windir%\System32\DriverStore\FileRepository\",
+        @"\SystemRoot\System32\DriverStore\FileRepository\"
+    };
+
+    internal static bool TryResolveVerifiedPackageFile(
+        string? rawPath,
+        GpuDriverPackagePlan packagePlan,
+        bool requirePeBinary,
+        out VerifiedPackageFile resolved)
+    {
+        resolved = default;
+        if (string.IsNullOrWhiteSpace(rawPath))
+            return false;
+
+        string candidate = rawPath.Trim().Trim('"');
+        if (candidate.Length == 0 || candidate.IndexOf('\0') >= 0)
+            return false;
+
+        // Reject UNC, device paths, and alternate data streams.
+        if (candidate.StartsWith(@"\\", StringComparison.Ordinal))
+            return false;
+
+        string normalized = candidate.Replace('/', '\\');
+        string? tailAfterRepo = null;
+        foreach (string prefix in ControlledDriverStorePrefixes)
+        {
+            if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                tailAfterRepo = normalized[prefix.Length..];
+                break;
+            }
+        }
+
+        if (tailAfterRepo == null)
+        {
+            string hostRepoPrefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packagePlan.HostFileRepository)) + @"\";
+            if (normalized.StartsWith(hostRepoPrefix, StringComparison.OrdinalIgnoreCase))
+                tailAfterRepo = normalized[hostRepoPrefix.Length..];
+        }
+
+        if (string.IsNullOrWhiteSpace(tailAfterRepo))
+            return false;
+
+        return TryVerifyTailInsidePackages(tailAfterRepo, packagePlan, requirePeBinary, out resolved);
+    }
+
+    internal static bool TryResolveVerifiedPackageDirectory(
+        string? rawPath,
+        GpuDriverPackagePlan packagePlan,
+        out string guestDirectoryPath)
+    {
+        guestDirectoryPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(rawPath))
+            return false;
+
+        string candidate = rawPath.Trim().Trim('"');
+        if (candidate.Length == 0 || candidate.IndexOf('\0') >= 0 || candidate.StartsWith(@"\\", StringComparison.Ordinal))
+            return false;
+
+        string normalized = Path.TrimEndingDirectorySeparator(candidate.Replace('/', '\\'));
+        string? tailAfterRepo = null;
+        foreach (string prefix in ControlledDriverStorePrefixes)
+        {
+            if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                tailAfterRepo = normalized[prefix.Length..];
+                break;
+            }
+        }
+
+        if (tailAfterRepo == null)
+        {
+            string hostRepoPrefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packagePlan.HostFileRepository)) + @"\";
+            if (normalized.StartsWith(hostRepoPrefix, StringComparison.OrdinalIgnoreCase))
+                tailAfterRepo = normalized[hostRepoPrefix.Length..];
+        }
+
+        if (string.IsNullOrWhiteSpace(tailAfterRepo) || tailAfterRepo.IndexOf(':') >= 0)
+            return false;
+
+        string[] parts = tailAfterRepo.Split('\\');
+        if (parts.Length == 0)
+            return false;
+
+        foreach (string part in parts)
+        {
+            if (string.IsNullOrWhiteSpace(part) || part is "." or ".." ||
+                part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                return false;
+            }
+        }
+
+        string? canonicalPackageName = packagePlan.PackageNames
+            .FirstOrDefault(pkg => pkg.Equals(parts[0], StringComparison.OrdinalIgnoreCase));
+        if (canonicalPackageName == null)
+            return false;
+
+        string repoFull = Path.GetFullPath(packagePlan.HostFileRepository);
+        if (HasReparsePoint(repoFull))
+            return false;
+
+        parts[0] = canonicalPackageName;
+        string currentPath = repoFull;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            currentPath = Path.Combine(currentPath, parts[i]);
+            if (!Directory.Exists(currentPath) || HasReparsePoint(currentPath))
+                return false;
+        }
+
+        guestDirectoryPath = $@"C:\Windows\System32\HostDriverStore\FileRepository\{string.Join(@"\", parts)}";
+        return true;
+    }
+
+    internal static bool TryResolvePackageRelativeFile(
+        string packageName,
+        string relativeOrCurrentDirPath,
+        GpuDriverPackagePlan packagePlan,
+        bool requirePeBinary,
+        out VerifiedPackageFile resolved)
+    {
+        resolved = default;
+        if (string.IsNullOrWhiteSpace(packageName) || string.IsNullOrWhiteSpace(relativeOrCurrentDirPath))
+            return false;
+
+        string cleaned = relativeOrCurrentDirPath.Trim().Trim('"').Replace('/', '\\');
+        while (cleaned.StartsWith(@".\", StringComparison.Ordinal))
+            cleaned = cleaned[2..];
+
+        if (cleaned.Length == 0 || Path.IsPathRooted(cleaned))
+            return false;
+
+        return TryVerifyTailInsidePackages($@"{packageName}\{cleaned}", packagePlan, requirePeBinary, out resolved);
+    }
+
+    private static bool TryVerifyTailInsidePackages(
+        string tailAfterRepo,
+        GpuDriverPackagePlan packagePlan,
+        bool requirePeBinary,
+        out VerifiedPackageFile resolved)
+    {
+        resolved = default;
+        if (tailAfterRepo.IndexOf(':') >= 0)
+            return false;
+
+        string[] parts = tailAfterRepo.Split('\\');
+        if (parts.Length < 2)
+            return false;
+
+        foreach (string part in parts)
+        {
+            if (string.IsNullOrWhiteSpace(part) || part is "." or ".." ||
+                part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
+                return false;
+            }
+        }
+
+        string? canonicalPackageName = packagePlan.PackageNames
+            .FirstOrDefault(pkg => pkg.Equals(parts[0], StringComparison.OrdinalIgnoreCase));
+        if (canonicalPackageName == null)
+            return false;
+
+        string repoFull = Path.GetFullPath(packagePlan.HostFileRepository);
+        string currentPath = repoFull;
+        if (HasReparsePoint(currentPath))
+            return false;
+
+        // Walk each segment below HostFileRepository to reject reparse points anywhere in the package path.
+        parts[0] = canonicalPackageName;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            currentPath = Path.Combine(currentPath, parts[i]);
+            bool isLeaf = i == parts.Length - 1;
+            if (isLeaf)
+            {
+                if (!File.Exists(currentPath))
+                    return false;
+            }
+            else
+            {
+                if (!Directory.Exists(currentPath))
+                    return false;
+            }
+
+            if (HasReparsePoint(currentPath))
+                return false;
+        }
+
+        PeBinaryArchitecture arch = PeBinaryArchitecture.Unknown;
+        if (requirePeBinary)
+        {
+            try { arch = PeArchitectureInspector.ReadMachine(currentPath); }
+            catch { return false; }
+            if (arch == PeBinaryArchitecture.Unknown)
+                return false;
+        }
+
+        string packageRelativePath = string.Join(@"\", parts.Skip(1));
+        string guestPath = $@"C:\Windows\System32\HostDriverStore\FileRepository\{canonicalPackageName}\{packageRelativePath}";
+        resolved = new VerifiedPackageFile(
+            canonicalPackageName,
+            packageRelativePath,
+            currentPath,
+            guestPath,
+            arch);
+        return true;
+    }
+
+    private static bool HasReparsePoint(string path)
+    {
+        try
+        {
+            FileAttributes attrs = File.GetAttributes(path);
+            return (attrs & FileAttributes.ReparsePoint) != 0;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    internal static IReadOnlyList<GpuMftRegistrationSpec> CollectHostMfts(GpuDriverPackagePlan packagePlan)
+    {
+        var specsByKey = new Dictionary<string, GpuMftRegistrationSpec>(StringComparer.OrdinalIgnoreCase);
+
+        void AddOrMergeMft(GpuMftRegistrationSpec spec)
+        {
+            string key = $"{spec.View}|{spec.Clsid}";
+            if (!specsByKey.TryGetValue(key, out var existing))
+            {
+                specsByKey[key] = spec;
+                return;
+            }
+
+            if (!string.Equals(existing.GuestDllPath, spec.GuestDllPath, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            string[] mergedCategories = existing.CategoryGuids
+                .Concat(spec.CategoryGuids)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            specsByKey[key] = new GpuMftRegistrationSpec(
+                existing.View,
+                existing.Clsid,
+                string.IsNullOrWhiteSpace(existing.FriendlyName) ? spec.FriendlyName : existing.FriendlyName,
+                existing.PackageName,
+                existing.PackageRelativeDllPath,
+                existing.GuestDllPath,
+                existing.BinaryArchitecture,
+                existing.ThreadingModel ?? spec.ThreadingModel,
+                existing.MftFlags ?? spec.MftFlags,
+                existing.Attributes is { Length: > 0 } ? existing.Attributes : spec.Attributes,
+                existing.InputTypes is { Length: > 0 } ? existing.InputTypes : spec.InputTypes,
+                existing.OutputTypes is { Length: > 0 } ? existing.OutputTypes : spec.OutputTypes,
+                mergedCategories,
+                existing.IsEncoder || spec.IsEncoder,
+                existing.IsDecoder || spec.IsDecoder);
+        }
+
+        using (var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+        {
+            var software64 = new List<GpuMftRegistrationSpec>();
+            CollectMftsFromSoftwareRoot(machine64, @"SOFTWARE\Classes", GpuRegistryView.Native64, packagePlan, software64);
+            foreach (var item in software64) AddOrMergeMft(item);
+        }
+
+        using (var machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
+        {
+            var software32 = new List<GpuMftRegistrationSpec>();
+            CollectMftsFromSoftwareRoot(machine32, @"SOFTWARE\Classes", GpuRegistryView.Wow64X86, packagePlan, software32);
+            foreach (var item in software32) AddOrMergeMft(item);
+        }
+
+        // Fallback: DCH display INFs (notably Intel iigd_dch.inf) declare MFTs under DisplayClass\<subKey>\Classes
+        // and DisplayClass\<subKey>\[WOW6432Node\]MediaFoundation\Transforms.
+        if (!string.IsNullOrWhiteSpace(packagePlan.DisplayClassSubKeyName))
+        {
+            using var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var adapterKey = machine64.OpenSubKey(
+                $@"SYSTEM\CurrentControlSet\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\{packagePlan.DisplayClassSubKeyName}",
+                writable: false);
+            if (adapterKey != null)
+            {
+                var hkr64 = new List<GpuMftRegistrationSpec>();
+                CollectMftsFromAdapterClassKey(adapterKey, @"Classes\CLSID", @"MediaFoundation\Transforms", GpuRegistryView.Native64, packagePlan, hkr64);
+                foreach (var item in hkr64) AddOrMergeMft(item);
+
+                var hkr32 = new List<GpuMftRegistrationSpec>();
+                CollectMftsFromAdapterClassKey(adapterKey, @"Classes\WOW6432Node\CLSID", @"WOW6432Node\MediaFoundation\Transforms", GpuRegistryView.Wow64X86, packagePlan, hkr32);
+                foreach (var item in hkr32) AddOrMergeMft(item);
+            }
+        }
+
+        return specsByKey.Values.ToArray();
+    }
+
+    internal static void CollectMftsFromSoftwareRoot(
+        RegistryKey baseRoot,
+        string classesRootSubPath,
+        GpuRegistryView view,
+        GpuDriverPackagePlan packagePlan,
+        List<GpuMftRegistrationSpec> destination)
+    {
+        using var classesRoot = baseRoot.OpenSubKey(classesRootSubPath, writable: false);
+        if (classesRoot == null) return;
+
+        using var transformsKey = classesRoot.OpenSubKey(@"MediaFoundation\Transforms", writable: false);
+        using var clsidRoot = classesRoot.OpenSubKey("CLSID", writable: false);
+        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination);
+    }
+
+    internal static void CollectMftsFromAdapterClassKey(
+        RegistryKey adapterKey,
+        string clsidSubPath,
+        string transformsSubPath,
+        GpuRegistryView view,
+        GpuDriverPackagePlan packagePlan,
+        List<GpuMftRegistrationSpec> destination)
+    {
+        using var transformsKey = adapterKey.OpenSubKey(transformsSubPath, writable: false);
+        using var clsidRoot = adapterKey.OpenSubKey(clsidSubPath, writable: false);
+        CollectMftsFromTransformAndClsidKeys(transformsKey, clsidRoot, view, packagePlan, destination);
+    }
+
+    private static void CollectMftsFromTransformAndClsidKeys(
+        RegistryKey? transformsKey,
+        RegistryKey? clsidRoot,
+        GpuRegistryView view,
+        GpuDriverPackagePlan packagePlan,
+        List<GpuMftRegistrationSpec> destination)
+    {
+        if (transformsKey == null || clsidRoot == null) return;
+
+        using var categoriesRoot = transformsKey.OpenSubKey("Categories", writable: false);
+        string[] categorySubKeys = categoriesRoot?.GetSubKeyNames()
+            .Where(IsCanonicalGuidString)
+            .ToArray() ?? Array.Empty<string>();
+
+        foreach (string rawTransformName in transformsKey.GetSubKeyNames())
+        {
+            try
+            {
+                string? canonicalBraceClsid = NormalizeBraceClsid(rawTransformName);
+                if (canonicalBraceClsid == null) continue;
+                string bareClsid = canonicalBraceClsid.Trim('{', '}');
+
+                using var clsidKey = clsidRoot.OpenSubKey(canonicalBraceClsid, writable: false)
+                    ?? clsidRoot.OpenSubKey(bareClsid, writable: false);
+                using var inprocKey = clsidKey?.OpenSubKey("InprocServer32", writable: false);
+                if (inprocKey == null) continue;
+
+                string? rawDllPath = inprocKey.GetValue(string.Empty, null, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString();
+                if (!TryResolveVerifiedPackageFile(rawDllPath, packagePlan, requirePeBinary: true, out VerifiedPackageFile dllFile))
+                    continue;
+
+                if (view == GpuRegistryView.Wow64X86 && dllFile.Architecture != PeBinaryArchitecture.X86)
+                    continue;
+                if (view == GpuRegistryView.Native64 && dllFile.Architecture == PeBinaryArchitecture.X86)
+                    continue;
+
+                using var txEntry = transformsKey.OpenSubKey(rawTransformName, writable: false);
+                if (txEntry == null) continue;
+
+                string friendlyName = txEntry.GetValue(string.Empty)?.ToString()
+                    ?? clsidKey!.GetValue(string.Empty)?.ToString()
+                    ?? canonicalBraceClsid;
+                string? threadingModel = inprocKey.GetValue("ThreadingModel")?.ToString();
+                int? mftFlags = txEntry.GetValue("MFTFlags") is int flags ? flags : null;
+                byte[]? attributes = txEntry.GetValue("Attributes") as byte[];
+                byte[]? inputTypes = txEntry.GetValue("InputTypes") as byte[];
+                byte[]? outputTypes = txEntry.GetValue("OutputTypes") as byte[];
+
+                var matchedCategories = new List<string>();
+                if (categoriesRoot != null)
+                {
+                    foreach (string catName in categorySubKeys)
+                    {
+                        try
+                        {
+                            string canonicalCat = NormalizeBraceClsid(catName)!;
+                            using var catKey = categoriesRoot.OpenSubKey(catName, writable: false);
+                            if (catKey == null) continue;
+                            using var member = catKey.OpenSubKey(canonicalBraceClsid, writable: false)
+                                ?? catKey.OpenSubKey(bareClsid, writable: false);
+                            if (member != null)
+                                matchedCategories.Add(canonicalCat);
+                        }
+                        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+                        {
+                            // Skip inaccessible unrelated category subkey.
+                        }
+                    }
+                }
+
+                bool isEncoder = matchedCategories.Contains(VideoEncoderCategoryGuid, StringComparer.OrdinalIgnoreCase);
+                bool isDecoder = matchedCategories.Contains(VideoDecoderCategoryGuid, StringComparer.OrdinalIgnoreCase);
+
+                destination.Add(new GpuMftRegistrationSpec(
+                    view,
+                    canonicalBraceClsid,
+                    friendlyName,
+                    dllFile.PackageName,
+                    dllFile.PackageRelativePath,
+                    dllFile.GuestRuntimePath,
+                    dllFile.Architecture,
+                    threadingModel,
+                    mftFlags,
+                    attributes,
+                    inputTypes,
+                    outputTypes,
+                    matchedCategories,
+                    isEncoder,
+                    isDecoder));
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                // Skip inaccessible unrelated COM/MFT registration.
+            }
+        }
+    }
+
+    internal static (IReadOnlyList<GpuVulkanManifestSpec> Vulkan, IReadOnlyList<GpuOpenClIcdSpec> OpenCl) CollectHostKhronosSpecs(
+        GpuDriverPackagePlan packagePlan)
+    {
+        var (vulkan, openCl, _) = CollectHostKhronosSpecsWithDisabled(packagePlan);
+        return (vulkan, openCl);
+    }
+
+    internal static (IReadOnlyList<GpuVulkanManifestSpec> Vulkan, IReadOnlyList<GpuOpenClIcdSpec> OpenCl, IReadOnlySet<string> DisabledKeys) CollectHostKhronosSpecsWithDisabled(
+        GpuDriverPackagePlan packagePlan)
+    {
+        var vulkanMap = new Dictionary<string, GpuVulkanManifestSpec>(StringComparer.OrdinalIgnoreCase);
+        var openClMap = new Dictionary<string, GpuOpenClIcdSpec>(StringComparer.OrdinalIgnoreCase);
+        var disabledKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        using (var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+        {
+            CollectKhronosFromSoftwareKey(machine64, @"SOFTWARE\Khronos", GpuRegistryView.Native64, packagePlan, vulkanMap, openClMap, disabledKeys);
+
+            // Also inspect the selected adapter's DisplayClass registry key where modern DCH drivers
+            // register per-adapter VulkanDriverName[Wow], VulkanImplicitLayers[Wow], and OpenCLDriverName[Wow].
+            if (!string.IsNullOrWhiteSpace(packagePlan.DisplayClassSubKeyName))
+            {
+                using var adapterKey = machine64.OpenSubKey(
+                    $@"SYSTEM\CurrentControlSet\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\{packagePlan.DisplayClassSubKeyName}",
+                    writable: false);
+                if (adapterKey != null)
+                {
+                    CollectKhronosFromDisplayClassKey(adapterKey, packagePlan, vulkanMap, openClMap, disabledKeys);
+                }
+            }
+        }
+
+        using (var machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
+        {
+            CollectKhronosFromSoftwareKey(machine32, @"SOFTWARE\Khronos", GpuRegistryView.Wow64X86, packagePlan, vulkanMap, openClMap, disabledKeys);
+        }
+
+        return (vulkanMap.Values.ToArray(), openClMap.Values.ToArray(), disabledKeys);
+    }
+
+    internal static void CollectKhronosFromDisplayClassKey(
+        RegistryKey adapterKey,
+        GpuDriverPackagePlan packagePlan,
+        Dictionary<string, GpuVulkanManifestSpec> vulkanMap,
+        Dictionary<string, GpuOpenClIcdSpec> openClMap,
+        ISet<string>? disabledKeys = null)
+    {
+        foreach (var (valueName, view) in new[]
+        {
+            ("VulkanDriverName", GpuRegistryView.Native64),
+            ("VulkanImplicitLayers", GpuRegistryView.Native64),
+            ("VulkanDriverNameWow", GpuRegistryView.Wow64X86),
+            ("VulkanImplicitLayersWow", GpuRegistryView.Wow64X86)
+        })
+        {
+            foreach (string candidate in ReadStringOrMultiStringValues(adapterKey, valueName))
+            {
+                TryAddVerifiedVulkanManifest(candidate, view, packagePlan, vulkanMap, disabledKeys);
+            }
+        }
+
+        foreach (var (valueName, view) in new[]
+        {
+            ("OpenCLDriverName", GpuRegistryView.Native64),
+            ("OpenCLDriverNameWow", GpuRegistryView.Wow64X86)
+        })
+        {
+            foreach (string candidate in ReadStringOrMultiStringValues(adapterKey, valueName))
+            {
+                TryAddVerifiedOpenClIcd(candidate, view, packagePlan, openClMap, disabledKeys);
+            }
+        }
+    }
+
+    internal static void CollectKhronosFromSoftwareKey(
+        RegistryKey baseRoot,
+        string khronosSubPath,
+        GpuRegistryView view,
+        GpuDriverPackagePlan packagePlan,
+        Dictionary<string, GpuVulkanManifestSpec> vulkanMap,
+        Dictionary<string, GpuOpenClIcdSpec> openClMap,
+        ISet<string>? disabledKeys = null)
+    {
+        using var khronos = baseRoot.OpenSubKey(khronosSubPath, writable: false);
+        if (khronos == null) return;
+
+        foreach (string subKey in new[] { @"Vulkan\Drivers", @"Vulkan\ImplicitLayers" })
+        {
+            using var vkKey = khronos.OpenSubKey(subKey, writable: false);
+            if (vkKey == null) continue;
+            foreach (string valueName in vkKey.GetValueNames())
+            {
+                if (vkKey.GetValue(valueName) is int enabledFlag && enabledFlag != 0)
+                {
+                    if (disabledKeys != null &&
+                        TryResolveVerifiedPackageFile(valueName, packagePlan, requirePeBinary: false, out VerifiedPackageFile disabledJson))
+                    {
+                        disabledKeys.Add($"{view}|{disabledJson.GuestRuntimePath}");
+                    }
+                    continue;
+                }
+                TryAddVerifiedVulkanManifest(valueName, view, packagePlan, vulkanMap, disabledKeys);
+            }
+        }
+
+        using var oclKey = khronos.OpenSubKey(@"OpenCL\Vendors", writable: false);
+        if (oclKey != null)
+        {
+            foreach (string valueName in oclKey.GetValueNames())
+            {
+                if (oclKey.GetValue(valueName) is int enabledFlag && enabledFlag != 0)
+                {
+                    if (disabledKeys != null &&
+                        TryResolveVerifiedPackageFile(valueName, packagePlan, requirePeBinary: true, out VerifiedPackageFile disabledOcl))
+                    {
+                        disabledKeys.Add($"{view}|{disabledOcl.GuestRuntimePath}");
+                    }
+                    continue;
+                }
+                TryAddVerifiedOpenClIcd(valueName, view, packagePlan, openClMap, disabledKeys);
+            }
+        }
+    }
+
+    internal static bool TryInspectVulkanJsonManifest(
+        VerifiedPackageFile jsonFile,
+        GpuDriverPackagePlan packagePlan,
+        out bool hasValidDriverIcd,
+        out bool hasValidImplicitLayer,
+        out PeBinaryArchitecture detectedArchitecture)
+    {
+        hasValidDriverIcd = false;
+        hasValidImplicitLayer = false;
+        detectedArchitecture = PeBinaryArchitecture.Unknown;
+
+        try
+        {
+            using var stream = new FileStream(jsonFile.HostFullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length <= 0 || stream.Length > 1024 * 1024)
+                return false;
+
+            using var doc = JsonDocument.Parse(stream);
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return false;
+
+            string jsonSubDir = Path.GetDirectoryName(jsonFile.PackageRelativePath) ?? string.Empty;
+
+            bool TryVerifyManifestLibrary(JsonElement container, out PeBinaryArchitecture libArch)
+            {
+                libArch = PeBinaryArchitecture.Unknown;
+                if (!container.TryGetProperty("library_path", out JsonElement libProp) ||
+                    libProp.ValueKind != JsonValueKind.String)
+                {
+                    return false;
+                }
+
+                string rawLib = libProp.GetString() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(rawLib))
+                    return false;
+
+                // Manifests copied unmodified into HostDriverStore must reference package-relative DLLs (never raw host DriverStore paths).
+                string cleanedRel = rawLib.Trim().Replace('/', '\\');
+                if (Path.IsPathRooted(cleanedRel) || cleanedRel.Contains(':'))
+                    return false;
+                while (cleanedRel.StartsWith(@".\", StringComparison.Ordinal))
+                    cleanedRel = cleanedRel[2..];
+                if (cleanedRel.Length == 0)
+                    return false;
+
+                string combinedInPkg = string.IsNullOrEmpty(jsonSubDir)
+                    ? cleanedRel
+                    : $@"{jsonSubDir}\{cleanedRel}";
+
+                if (TryResolvePackageRelativeFile(jsonFile.PackageName, combinedInPkg, packagePlan, requirePeBinary: true, out VerifiedPackageFile verifiedDll))
+                {
+                    libArch = verifiedDll.Architecture;
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (root.TryGetProperty("ICD", out JsonElement icdObj))
+            {
+                if (icdObj.ValueKind != JsonValueKind.Object ||
+                    !TryVerifyManifestLibrary(icdObj, out PeBinaryArchitecture icdArch))
+                {
+                    return false;
+                }
+
+                hasValidDriverIcd = true;
+                detectedArchitecture = icdArch;
+            }
+
+            bool ValidateLayerElement(JsonElement layerObj, ref PeBinaryArchitecture archAcc)
+            {
+                if (layerObj.ValueKind != JsonValueKind.Object)
+                    return false;
+                if (!TryVerifyManifestLibrary(layerObj, out PeBinaryArchitecture layerArch))
+                    return false;
+                if (archAcc != PeBinaryArchitecture.Unknown && archAcc != layerArch)
+                    return false;
+                archAcc = layerArch;
+                return true;
+            }
+
+            if (root.TryGetProperty("layer", out JsonElement singleLayer))
+            {
+                if (!ValidateLayerElement(singleLayer, ref detectedArchitecture))
+                    return false;
+                hasValidImplicitLayer = true;
+            }
+
+            if (root.TryGetProperty("layers", out JsonElement multiLayers))
+            {
+                if (multiLayers.ValueKind != JsonValueKind.Array)
+                    return false;
+                int layerCount = 0;
+                foreach (JsonElement item in multiLayers.EnumerateArray())
+                {
+                    if (!ValidateLayerElement(item, ref detectedArchitecture))
+                        return false;
+                    layerCount++;
+                }
+                if (layerCount == 0)
+                    return false;
+                hasValidImplicitLayer = true;
+            }
+
+            return (hasValidDriverIcd || hasValidImplicitLayer) && detectedArchitecture != PeBinaryArchitecture.Unknown;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void TryAddVerifiedVulkanManifest(
+        string rawJsonPath,
+        GpuRegistryView view,
+        GpuDriverPackagePlan packagePlan,
+        Dictionary<string, GpuVulkanManifestSpec> vulkanMap,
+        ISet<string>? disabledKeys = null)
+    {
+        if (!rawJsonPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (!TryResolveVerifiedPackageFile(rawJsonPath, packagePlan, requirePeBinary: false, out VerifiedPackageFile jsonFile))
+            return;
+
+        string mapKey = $"{view}|{jsonFile.GuestRuntimePath}";
+        if (disabledKeys?.Contains(mapKey) == true)
+            return;
+
+        if (!TryInspectVulkanJsonManifest(
+                jsonFile,
+                packagePlan,
+                out bool isDriver,
+                out bool isImplicitLayer,
+                out PeBinaryArchitecture binaryArch))
+        {
+            return;
+        }
+
+        if (view == GpuRegistryView.Wow64X86 && binaryArch != PeBinaryArchitecture.X86)
+            return;
+        if (view == GpuRegistryView.Native64 && binaryArch == PeBinaryArchitecture.X86)
+            return;
+
+        if (vulkanMap.TryGetValue(mapKey, out var existing))
+        {
+            vulkanMap[mapKey] = existing with
+            {
+                IsDriverIcd = existing.IsDriverIcd || isDriver,
+                IsImplicitLayer = existing.IsImplicitLayer || isImplicitLayer
+            };
+        }
+        else
+        {
+            vulkanMap[mapKey] = new GpuVulkanManifestSpec(
+                view,
+                jsonFile.PackageName,
+                jsonFile.PackageRelativePath,
+                jsonFile.GuestRuntimePath,
+                binaryArch,
+                isDriver,
+                isImplicitLayer);
+        }
+    }
+
+    private static void TryAddVerifiedOpenClIcd(
+        string rawDllPath,
+        GpuRegistryView view,
+        GpuDriverPackagePlan packagePlan,
+        Dictionary<string, GpuOpenClIcdSpec> openClMap,
+        ISet<string>? disabledKeys = null)
+    {
+        if (!rawDllPath.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (!TryResolveVerifiedPackageFile(rawDllPath, packagePlan, requirePeBinary: true, out VerifiedPackageFile dllFile))
+            return;
+
+        string mapKey = $"{view}|{dllFile.GuestRuntimePath}";
+        if (disabledKeys?.Contains(mapKey) == true)
+            return;
+
+        if (view == GpuRegistryView.Wow64X86 && dllFile.Architecture != PeBinaryArchitecture.X86)
+            return;
+        if (view == GpuRegistryView.Native64 && dllFile.Architecture == PeBinaryArchitecture.X86)
+            return;
+
+        openClMap[mapKey] = new GpuOpenClIcdSpec(
+            view,
+            dllFile.PackageName,
+            dllFile.PackageRelativePath,
+            dllFile.GuestRuntimePath,
+            dllFile.Architecture);
+    }
+
+    private static IEnumerable<string> ReadStringOrMultiStringValues(RegistryKey key, string valueName)
+    {
+        object? raw = key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        return raw switch
+        {
+            string s when !string.IsNullOrWhiteSpace(s) => new[] { s },
+            string[] arr => arr.Where(s => !string.IsNullOrWhiteSpace(s)),
+            _ => Array.Empty<string>()
+        };
+    }
+
+    internal static string? NormalizeBraceClsid(string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate))
+            return null;
+
+        string trimmed = candidate.Trim();
+        if (Guid.TryParseExact(trimmed, "B", out Guid g) || Guid.TryParseExact(trimmed, "D", out g))
+            return g.ToString("B").ToUpperInvariant();
+
+        return null;
+    }
+
+    private static bool IsCanonicalGuidString(string candidate) => NormalizeBraceClsid(candidate) != null;
+}

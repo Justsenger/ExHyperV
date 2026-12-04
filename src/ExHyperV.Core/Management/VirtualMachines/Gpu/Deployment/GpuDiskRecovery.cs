@@ -152,6 +152,47 @@ internal static class GpuDiskRecovery
         return result => { mounted = result; attach = journal.LastOperation("AttachVirtualHardDisk"); };
     }
 
+    internal static GpuRecoveryWork? OfflineHive(
+        string mountKey,
+        string hivePath,
+        GpuRecoveryJournal? explicitJournal = null)
+    {
+        var journal = explicitJournal ?? GpuRecoveryJournal.Current;
+        if (journal is null) return null;
+
+        Task<ApiResponse<bool>> Inspect()
+        {
+            using var existing = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(mountKey, writable: false);
+            return Task.FromResult(ApiResponse<bool>.Ok(existing is null));
+        }
+
+        return journal.Register(
+            "OfflineRegistryHive",
+            mountKey,
+            new Dictionary<string, string>
+            {
+                ["MountKey"] = $"HKLM\\{mountKey}",
+                ["HivePath"] = hivePath
+            },
+            Inspect,
+            async () =>
+            {
+                var check = await Inspect();
+                if (!check.HasData) return Failure(check);
+                if (check.Data) return ApiResponse.Ok();
+
+                ApiResponse unload = default!;
+                TemporaryPrivileges.Run(["SeBackupPrivilege", "SeRestorePrivilege"], () =>
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    unload = Win32Api.UnloadHive(mountKey);
+                    return 0;
+                });
+                return unload.Success ? ApiResponse.Ok() : unload;
+            });
+    }
+
     private static async Task<ApiResponse> EnsureOffAsync(Guid vmId)
     {
         var state = await VmConfigurationState.ReadAsync(vmId);

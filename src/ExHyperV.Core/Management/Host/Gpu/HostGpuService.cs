@@ -62,11 +62,14 @@ public static partial class HostGpuService
             {
                 if (string.IsNullOrEmpty(name)) continue;
                 string vendor = pciInfoProvider.GetVendorFromInstanceId(instanceId, manu);
+                string chipVendor = string.IsNullOrWhiteSpace(manu)
+                    ? pciInfoProvider.GetChipVendorFromInstanceId(instanceId)
+                    : manu;
                 memoryInfo.TryGetValue(instanceId, out var memCaps);
                 gpuList.Add(new HostGpuInfo
                 {
                     Name = name,
-                    Manu = string.IsNullOrEmpty(manu) ? vendor : manu,
+                    Manu = chipVendor,
                     InstanceId = instanceId,
                     DriverVersion = driverVersion,
                     Vendor = vendor,

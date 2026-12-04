@@ -1,33 +1,64 @@
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using ExHyperV.Tools;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Services;
 
-// 来宾注册表仅用于 GPU 环境增强；所有失败通过警告报告，不中断驱动主流程。
+internal enum GpuRegistryApplyStatus
+{
+    Applied,
+    SkippedOrPartialWarning,
+    HiveStillMounted
+}
+
+internal sealed record GpuRegistryApplyOutcome(
+    GpuRegistryApplyStatus Status,
+    string MountKey,
+    string HivePath,
+    string? UnloadError = null);
+
+internal sealed class OfflineHiveStillMountedException(string message, Exception? innerException = null)
+    : IOException(message, innerException);
+
+// 来宾注册表仅用于 GPU 环境增强，边界异常直接上抛，卸载失败必须进入清理保护。
 internal static class GpuRegistryEnhancement
 {
-    internal static void Apply(string hivePath, string mountKey,
-        Action<RegistryKey> edit, Action<string> reportWarning)
+    internal static GpuRegistryApplyOutcome Apply(
+        string hivePath,
+        string mountKey,
+        Action<RegistryKey> edit,
+        Action<string> reportWarning,
+        Action<GpuRegistryApplyOutcome>? onHiveStillMounted = null)
     {
+        bool hadWarning = false;
         void Warn(string stage, string details)
         {
+            hadWarning = true;
             try
             {
-                reportWarning($"[GPU 注册表增强警告] {stage}；临时键：HKLM\\{mountKey}；文件：{hivePath}；{details}");
+                reportWarning($"[GPU 注册表增强警告] {stage}，临时键：HKLM\\{mountKey}，文件：{hivePath}，原因：{details}");
             }
-            catch (Exception diagnosticError) { CoreDiagnostics.Report("WarningObserverFailed", error: diagnosticError); }
+            catch (Exception diagnosticError)
+            {
+                CoreDiagnostics.Report("WarningObserverFailed", error: diagnosticError);
+            }
         }
 
+        string hiveName = Path.GetFileName(hivePath);
+        if (!File.Exists(hivePath))
+        {
+            Warn("未加载", $"离线 {hiveName} 注册表文件不存在。");
+            return new GpuRegistryApplyOutcome(GpuRegistryApplyStatus.SkippedOrPartialWarning, mountKey, hivePath);
+        }
+
+        string? unloadFailure = null;
         try
         {
-            if (!File.Exists(hivePath))
-            {
-                Warn("未加载", "离线 SYSTEM 注册表文件不存在。");
-                return;
-            }
-
-            // TemporaryPrivileges 不传递 AsyncLocal；写入材料和警告接收者由调用方显式捕获。
+            // TemporaryPrivileges 不传递 AsyncLocal，写入材料和警告接收者由调用方显式捕获。
             TemporaryPrivileges.Run(["SeBackupPrivilege", "SeRestorePrivilege"], () =>
             {
                 bool loaded = false;
@@ -40,18 +71,28 @@ internal static class GpuRegistryEnhancement
                         Warn(stage, $"{load.Error}（{load.ErrorSource}：{load.Code}）");
                         return 0;
                     }
+
                     loaded = true;
                     stage = "打开失败";
                     using (var root = Registry.LocalMachine.OpenSubKey(mountKey, writable: true)
                         ?? throw new IOException("无法打开已加载的离线注册表。"))
                     {
+                        SafeOfflineRegistry.EnsureKeyInsideMountedHive(root.Handle, mountKey, mountKey);
                         stage = "写入失败";
-                        try { edit(root); }
-                        catch (Exception error) { Warn(stage, error.Message); }
+                        try
+                        {
+                            edit(root);
+                            root.Flush();
+                        }
+                        catch (Exception error) when (!GuestVolumeBoundaryException.IsBoundaryFailure(error))
+                        {
+                            Warn(stage, error.Message);
+                        }
+
                         stage = "键句柄关闭失败";
                     }
                 }
-                catch (Exception error)
+                catch (Exception error) when (!GuestVolumeBoundaryException.IsBoundaryFailure(error))
                 {
                     Warn(stage, error.Message);
                 }
@@ -63,20 +104,333 @@ internal static class GpuRegistryEnhancement
                         {
                             var unload = Win32Api.UnloadHive(mountKey);
                             if (!unload.Success)
-                                Warn("卸载失败，可能仍有残留占用", $"{unload.Error}（{unload.ErrorSource}：{unload.Code}）");
+                            {
+                                GC.Collect();
+                                GC.WaitForPendingFinalizers();
+                                unload = Win32Api.UnloadHive(mountKey);
+                            }
+
+                            if (!unload.Success)
+                            {
+                                unloadFailure = $"{unload.Error}（{unload.ErrorSource}：{unload.Code}）";
+                                Warn("卸载失败且仍有残留挂载", unloadFailure);
+                            }
                         }
                         catch (Exception error)
                         {
-                            Warn("卸载失败，可能仍有残留占用", error.Message);
+                            unloadFailure = error.Message;
+                            Warn("卸载失败且仍有残留挂载", unloadFailure);
+                        }
+
+                        if (unloadFailure != null)
+                        {
+                            var stuck = new GpuRegistryApplyOutcome(
+                                GpuRegistryApplyStatus.HiveStillMounted,
+                                mountKey,
+                                hivePath,
+                                unloadFailure);
+                            onHiveStillMounted?.Invoke(stuck);
                         }
                     }
                 }
+
                 return 0;
             });
         }
-        catch (Exception error)
+        catch (Exception error) when (!GuestVolumeBoundaryException.IsBoundaryFailure(error))
         {
             Warn("临时操作执行或收尾失败", error.Message);
         }
+
+        if (unloadFailure != null)
+            return new GpuRegistryApplyOutcome(GpuRegistryApplyStatus.HiveStillMounted, mountKey, hivePath, unloadFailure);
+
+        return new GpuRegistryApplyOutcome(
+            hadWarning ? GpuRegistryApplyStatus.SkippedOrPartialWarning : GpuRegistryApplyStatus.Applied,
+            mountKey,
+            hivePath);
     }
+}
+
+/// <summary>
+/// 逐级校验离线注册表子键，拦截一切 REG_LINK 符号链接或越出挂载根的内核对象重定向。
+/// </summary>
+internal static class SafeOfflineRegistry
+{
+    private const int RegOptionNonVolatile = 0x0000;
+    private const int RegOptionOpenLink = 0x0008;
+    private const int KeyQueryValue = 0x0001;
+    private const int KeyRead = 0x20019;
+    private const int KeyReadWrite = 0x2001F;
+    private const uint RegLinkType = 6;
+    private const int KeyNameInformationClass = 3;
+    private const int StatusBufferOverflow = unchecked((int)0x80000005);
+    private const int StatusBufferTooSmall = unchecked((int)0xC0000023);
+
+    internal static RegistryKey? OpenVerifiedSubKey(
+        RegistryKey mountedRoot,
+        string mountKeyName,
+        string relativePath,
+        bool writable)
+    {
+        EnsureKeyInsideMountedHive(mountedRoot.Handle, mountKeyName, mountKeyName);
+        string[] segments = SplitSegments(relativePath);
+        if (segments.Length == 0)
+            return RegistryKey.FromHandle(DuplicateKeyHandle(mountedRoot.Handle, writable), RegistryView.Default);
+
+        SafeRegistryHandle? current = null;
+        try
+        {
+            SafeRegistryHandle parent = mountedRoot.Handle;
+            string traversed = mountKeyName;
+            for (int i = 0; i < segments.Length; i++)
+            {
+                string segment = segments[i];
+                traversed = $"{traversed}\\{segment}";
+                RejectIfSymbolicLink(parent, segment, traversed);
+
+                int access = (i == segments.Length - 1 && writable) ? KeyReadWrite : KeyRead;
+                int err = RegOpenKeyExW(parent, segment, 0, access, out SafeRegistryHandle next);
+                if (err == 2 /* ERROR_FILE_NOT_FOUND */)
+                {
+                    next.Dispose();
+                    current?.Dispose();
+                    return null;
+                }
+
+                if (err != 0)
+                {
+                    next.Dispose();
+                    throw new Win32Exception(err, $"无法打开离线注册表子键：{traversed}");
+                }
+
+                try
+                {
+                    EnsureKeyInsideMountedHive(next, mountKeyName, traversed);
+                }
+                catch
+                {
+                    next.Dispose();
+                    throw;
+                }
+
+                current?.Dispose();
+                current = next;
+                parent = current;
+            }
+
+            var result = RegistryKey.FromHandle(current!, RegistryView.Default);
+            current = null;
+            return result;
+        }
+        finally
+        {
+            current?.Dispose();
+        }
+    }
+
+    internal static RegistryKey CreateVerifiedSubKey(
+        RegistryKey mountedRoot,
+        string mountKeyName,
+        string relativePath)
+    {
+        EnsureKeyInsideMountedHive(mountedRoot.Handle, mountKeyName, mountKeyName);
+        string[] segments = SplitSegments(relativePath);
+        if (segments.Length == 0)
+            return RegistryKey.FromHandle(DuplicateKeyHandle(mountedRoot.Handle, writable: true), RegistryView.Default);
+
+        SafeRegistryHandle? current = null;
+        try
+        {
+            SafeRegistryHandle parent = mountedRoot.Handle;
+            string traversed = mountKeyName;
+            for (int i = 0; i < segments.Length; i++)
+            {
+                string segment = segments[i];
+                traversed = $"{traversed}\\{segment}";
+                RejectIfSymbolicLink(parent, segment, traversed);
+
+                int err = RegCreateKeyExW(
+                    parent,
+                    segment,
+                    0,
+                    null,
+                    RegOptionNonVolatile,
+                    KeyReadWrite,
+                    0,
+                    out SafeRegistryHandle next,
+                    out _);
+                if (err != 0)
+                {
+                    next.Dispose();
+                    throw new Win32Exception(err, $"无法创建离线注册表子键：{traversed}");
+                }
+
+                try
+                {
+                    EnsureKeyInsideMountedHive(next, mountKeyName, traversed);
+                }
+                catch
+                {
+                    next.Dispose();
+                    throw;
+                }
+
+                current?.Dispose();
+                current = next;
+                parent = current;
+            }
+
+            var result = RegistryKey.FromHandle(current!, RegistryView.Default);
+            current = null;
+            return result;
+        }
+        finally
+        {
+            current?.Dispose();
+        }
+    }
+
+    private static SafeRegistryHandle DuplicateKeyHandle(SafeRegistryHandle source, bool writable)
+    {
+        int err = RegOpenKeyExW(source, string.Empty, 0, writable ? KeyReadWrite : KeyRead, out SafeRegistryHandle dup);
+        if (err != 0)
+        {
+            dup.Dispose();
+            throw new Win32Exception(err, "无法复制离线注册表根句柄。");
+        }
+
+        return dup;
+    }
+
+    private static string[] SplitSegments(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath))
+            return Array.Empty<string>();
+
+        if (relativePath.IndexOf('/') >= 0)
+            throw new GuestVolumeBoundaryException($"离线注册表路径包含非法分隔符：{relativePath}");
+
+        string trimmed = relativePath.Trim('\\');
+        if (trimmed.Length == 0)
+            return Array.Empty<string>();
+
+        string[] parts = trimmed.Split('\\');
+        foreach (string part in parts)
+        {
+            if (string.IsNullOrWhiteSpace(part) || part is "." or "..")
+                throw new GuestVolumeBoundaryException($"离线注册表路径包含非法段落：{relativePath}");
+        }
+
+        return parts;
+    }
+
+    private static void RejectIfSymbolicLink(SafeRegistryHandle parent, string segment, string displayPath)
+    {
+        int err = RegOpenKeyExW(parent, segment, RegOptionOpenLink, KeyQueryValue, out SafeRegistryHandle probe);
+        using (probe)
+        {
+            if (err == 2 /* ERROR_FILE_NOT_FOUND */)
+                return;
+
+            if (err != 0)
+            {
+                CoreDiagnostics.Report("OfflineRegistryLinkProbeFailed", details: $"{displayPath} (Win32={err})");
+                throw new GuestVolumeBoundaryException($"无法核验离线注册表子键是否为符号链接：{displayPath}（Win32={err}）。");
+            }
+
+            uint dataSize = 0;
+            int qErr = RegQueryValueExW(probe, "SymbolicLinkValue", 0, out uint valueType, 0, ref dataSize);
+            if (qErr == 2 /* ERROR_FILE_NOT_FOUND */)
+                return;
+
+            if ((qErr == 0 || qErr == 234 /* ERROR_MORE_DATA */) && valueType != RegLinkType)
+                return;
+
+            CoreDiagnostics.Report("OfflineRegistrySymlinkRejected", details: $"{displayPath} (qErr={qErr}, type={valueType})");
+            throw new GuestVolumeBoundaryException($"拒绝穿越来宾离线注册表符号链接或异常链接键：{displayPath}");
+        }
+    }
+
+    internal static void EnsureKeyInsideMountedHive(SafeRegistryHandle handle, string mountKeyName, string displayPath)
+    {
+        string kernelPath = QueryKernelKeyName(handle, displayPath);
+        string expectedRoot = mountKeyName.StartsWith(@"\REGISTRY\", StringComparison.OrdinalIgnoreCase)
+            ? mountKeyName.TrimEnd('\\')
+            : $@"\REGISTRY\MACHINE\{mountKeyName}";
+        if (kernelPath.Equals(expectedRoot, StringComparison.OrdinalIgnoreCase) ||
+            kernelPath.StartsWith(expectedRoot + @"\", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        CoreDiagnostics.Report("OfflineRegistryEscapeRejected", details: $"{displayPath} -> {kernelPath}");
+        throw new GuestVolumeBoundaryException($"离线注册表句柄越出挂载边界：{displayPath}（解析为 {kernelPath}）。");
+    }
+
+    internal static unsafe string QueryKernelKeyName(SafeRegistryHandle handle, string displayPath)
+    {
+        uint needed = 512;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            byte[] buffer = new byte[needed];
+            fixed (byte* ptr = buffer)
+            {
+                int status = NtQueryKey(handle, KeyNameInformationClass, (nint)ptr, (uint)buffer.Length, out needed);
+                if (status == StatusBufferOverflow || status == StatusBufferTooSmall)
+                {
+                    needed = checked(needed + 64);
+                    continue;
+                }
+
+                if (status < 0)
+                    throw new GuestVolumeBoundaryException($"无法核验离线注册表内核路径：{displayPath}（NTSTATUS=0x{status:X8}）。");
+
+                int byteLen = Marshal.ReadInt32((nint)ptr);
+                if (byteLen < 0 || byteLen > buffer.Length - 4)
+                    throw new GuestVolumeBoundaryException($"离线注册表内核路径长度异常：{displayPath}");
+
+                return Encoding.Unicode.GetString(buffer, 4, byteLen);
+            }
+        }
+
+        throw new GuestVolumeBoundaryException($"离线注册表内核路径超出预期长度：{displayPath}");
+    }
+
+    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int RegOpenKeyExW(
+        SafeRegistryHandle hKey,
+        string lpSubKey,
+        int ulOptions,
+        int samDesired,
+        out SafeRegistryHandle phkResult);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int RegCreateKeyExW(
+        SafeRegistryHandle hKey,
+        string lpSubKey,
+        int reserved,
+        string? lpClass,
+        int dwOptions,
+        int samDesired,
+        nint lpSecurityAttributes,
+        out SafeRegistryHandle phkResult,
+        out uint lpdwDisposition);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int RegQueryValueExW(
+        SafeRegistryHandle hKey,
+        string lpValueName,
+        int lpReserved,
+        out uint lpType,
+        nint lpData,
+        ref uint lpcbData);
+
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    private static extern int NtQueryKey(
+        SafeRegistryHandle keyHandle,
+        int keyInformationClass,
+        nint keyInformation,
+        uint length,
+        out uint resultLength);
 }

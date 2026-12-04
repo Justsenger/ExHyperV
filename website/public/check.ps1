@@ -40,6 +40,11 @@ public static class ExHyperVGpuCheckV2
         public string DeviceId;
         public uint SubSysId;
         public uint Revision;
+        public long AdapterLuid;
+        public string LuidKey = "";
+        public bool KmtQuerySucceeded;
+        public bool RenderSupported = true;
+        public string PnpInstanceId = "";
         public long DedicatedVramMB;
         public long SharedMemMB;
         public bool IsSoftware;
@@ -225,6 +230,15 @@ public static class ExHyperVGpuCheckV2
         public uint hAdapter;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct D3DKMT_QUERY_PHYSICAL_ADAPTER_PNP_KEY
+    {
+        public uint PhysicalAdapterIndex;
+        public uint PnPKeyType;
+        public IntPtr pDest;
+        public IntPtr pCchDest;
+    }
+
     [DllImport("gdi32.dll")]
     private static extern int D3DKMTOpenAdapterFromLuid(ref D3DKMT_OPENADAPTERFROMLUID pData);
 
@@ -234,40 +248,147 @@ public static class ExHyperVGpuCheckV2
     [DllImport("gdi32.dll")]
     private static extern int D3DKMTCloseAdapter(ref D3DKMT_CLOSEADAPTER pData);
 
-    private static string QueryWddmVersion(long adapterLuid)
+    public static string ParseInstanceIdFromHardwareKey(string key)
     {
+        if (string.IsNullOrEmpty(key)) return "";
+        const string prefix = "\\REGISTRY\\MACHINE\\SYSTEM\\";
+        const string suffix = "\\Device Parameters";
+        if (!key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+            !key.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            return "";
+
+        int bodyLen = key.Length - prefix.Length - suffix.Length;
+        if (bodyLen <= 0) return "";
+        string relative = key.Substring(prefix.Length, bodyLen);
+        int sep = relative.IndexOf('\\');
+        if (sep <= 0) return "";
+        string controlSet = relative.Substring(0, sep);
+        bool validCs = string.Equals(controlSet, "CurrentControlSet", StringComparison.OrdinalIgnoreCase);
+        if (!validCs && controlSet.Length == 13 && controlSet.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase))
+        {
+            validCs = char.IsDigit(controlSet[10]) && char.IsDigit(controlSet[11]) && char.IsDigit(controlSet[12]);
+        }
+        if (!validCs) return "";
+
+        relative = relative.Substring(sep + 1);
+        if (!relative.StartsWith("Enum\\", StringComparison.OrdinalIgnoreCase)) return "";
+        string id = relative.Substring(5).Trim();
+        string[] parts = id.Split('\\');
+        if (parts.Length < 2) return "";
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(parts[i])) return "";
+        }
+        return id;
+    }
+
+    private static void PopulateKmtAdapterIdentity(long adapterLuid, AdapterInfo info)
+    {
+        uint low = (uint)(adapterLuid & 0xFFFFFFFFL);
+        int high = (int)(adapterLuid >> 32);
+        info.AdapterLuid = adapterLuid;
+        info.LuidKey = string.Format("{0:X8}:{1:X8}", (uint)high, low);
+        info.WddmVersion = "";
+        info.PnpInstanceId = "";
+
         try
         {
             var open = new D3DKMT_OPENADAPTERFROMLUID
             {
-                AdapterLuid = new LUID
-                {
-                    LowPart = (uint)(adapterLuid & 0xFFFFFFFFL),
-                    HighPart = (int)(adapterLuid >> 32)
-                }
+                AdapterLuid = new LUID { LowPart = low, HighPart = high }
             };
-            if (D3DKMTOpenAdapterFromLuid(ref open) != 0 || open.hAdapter == 0) return "";
+            if (D3DKMTOpenAdapterFromLuid(ref open) != 0 || open.hAdapter == 0) return;
             try
             {
-                IntPtr pVer = Marshal.AllocHGlobal(4);
+                IntPtr pDword = Marshal.AllocHGlobal(4);
                 try
                 {
-                    Marshal.WriteInt32(pVer, 0);
-                    var q = new D3DKMT_QUERYADAPTERINFO
+                    // Type 13: KMTQAITYPE_DRIVERVERSION (WDDM version)
+                    Marshal.WriteInt32(pDword, 0);
+                    var qVer = new D3DKMT_QUERYADAPTERINFO
                     {
                         hAdapter = open.hAdapter,
                         Type = 13,
-                        pPrivateDriverData = pVer,
+                        pPrivateDriverData = pDword,
                         PrivateDriverDataSize = 4
                     };
-                    if (D3DKMTQueryAdapterInfo(ref q) == 0)
+                    if (D3DKMTQueryAdapterInfo(ref qVer) == 0)
                     {
-                        uint ver = (uint)Marshal.ReadInt32(pVer);
+                        uint ver = (uint)Marshal.ReadInt32(pDword);
                         if (ver >= 1000 && ver < 10000)
-                            return string.Format("{0}.{1}", ver / 1000, (ver % 1000) / 100);
+                            info.WddmVersion = string.Format("{0}.{1}", ver / 1000, (ver % 1000) / 100);
+                    }
+
+                    // Type 15: KMTQAITYPE_ADAPTERTYPE (bit 0 = RenderSupported)
+                    Marshal.WriteInt32(pDword, 0);
+                    var qType = new D3DKMT_QUERYADAPTERINFO
+                    {
+                        hAdapter = open.hAdapter,
+                        Type = 15,
+                        pPrivateDriverData = pDword,
+                        PrivateDriverDataSize = 4
+                    };
+                    if (D3DKMTQueryAdapterInfo(ref qType) == 0)
+                    {
+                        uint flags = (uint)Marshal.ReadInt32(pDword);
+                        info.KmtQuerySucceeded = true;
+                        info.RenderSupported = (flags & 1u) != 0;
+                    }
+
+                    // Type 30: KMTQAITYPE_PHYSICALADAPTERCOUNT + Type 41: KMTQAITYPE_PHYSICALADAPTERPNPKEY
+                    Marshal.WriteInt32(pDword, 0);
+                    var qCount = new D3DKMT_QUERYADAPTERINFO
+                    {
+                        hAdapter = open.hAdapter,
+                        Type = 30,
+                        pPrivateDriverData = pDword,
+                        PrivateDriverDataSize = 4
+                    };
+                    if (D3DKMTQueryAdapterInfo(ref qCount) == 0 && (uint)Marshal.ReadInt32(pDword) == 1u)
+                    {
+                        const int capacityChars = 1024;
+                        IntPtr pDest = Marshal.AllocHGlobal(capacityChars * 2);
+                        IntPtr pCch = Marshal.AllocHGlobal(4);
+                        int pnpStructSize = Marshal.SizeOf(typeof(D3DKMT_QUERY_PHYSICAL_ADAPTER_PNP_KEY));
+                        IntPtr pPnp = Marshal.AllocHGlobal(pnpStructSize);
+                        try
+                        {
+                            Marshal.WriteInt32(pCch, capacityChars);
+                            var pnpReq = new D3DKMT_QUERY_PHYSICAL_ADAPTER_PNP_KEY
+                            {
+                                PhysicalAdapterIndex = 0,
+                                PnPKeyType = 1, // D3DKMT_PNP_KEY_HARDWARE
+                                pDest = pDest,
+                                pCchDest = pCch
+                            };
+                            Marshal.StructureToPtr(pnpReq, pPnp, false);
+                            var qPnp = new D3DKMT_QUERYADAPTERINFO
+                            {
+                                hAdapter = open.hAdapter,
+                                Type = 41,
+                                pPrivateDriverData = pPnp,
+                                PrivateDriverDataSize = (uint)pnpStructSize
+                            };
+                            if (D3DKMTQueryAdapterInfo(ref qPnp) == 0)
+                            {
+                                uint cch = (uint)Marshal.ReadInt32(pCch);
+                                if (cch >= 2 && cch <= capacityChars)
+                                {
+                                    string hwKey = Marshal.PtrToStringUni(pDest, (int)cch - 1);
+                                    if (!string.IsNullOrEmpty(hwKey) && hwKey.IndexOf('\0') < 0)
+                                        info.PnpInstanceId = ParseInstanceIdFromHardwareKey(hwKey);
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            Marshal.FreeHGlobal(pPnp);
+                            Marshal.FreeHGlobal(pCch);
+                            Marshal.FreeHGlobal(pDest);
+                        }
                     }
                 }
-                finally { Marshal.FreeHGlobal(pVer); }
+                finally { Marshal.FreeHGlobal(pDword); }
             }
             finally
             {
@@ -276,7 +397,6 @@ public static class ExHyperVGpuCheckV2
             }
         }
         catch { }
-        return "";
     }
 
     // ---- DXGI + D3D12 + DirectML + D3D11 + D3D11VideoDevice ----
@@ -474,10 +594,10 @@ public static class ExHyperVGpuCheckV2
                         Revision = desc.Revision,
                         DedicatedVramMB = (long)(desc.DedicatedVideoMemory.ToUInt64() / (1024UL * 1024UL)),
                         SharedMemMB = (long)(desc.SharedSystemMemory.ToUInt64() / (1024UL * 1024UL)),
-                        IsSoftware = (desc.Flags & 2u) != 0,
-                        UmdDriverVersion = "",
-                        WddmVersion = QueryWddmVersion(desc.AdapterLuid)
+                        IsSoftware = (desc.Flags & 3u) != 0,
+                        UmdDriverVersion = ""
                     };
+                    PopulateKmtAdapterIdentity(desc.AdapterLuid, info);
 
                     try
                     {
@@ -1326,18 +1446,93 @@ function Test-VendorTextMatch {
 }
 
 $blacklistedVendors = @("1414", "1234", "15AD", "80EE", "1AF4", "1AB8")
-$blacklistNameRe = 'Microsoft Basic|Hyper-V Video|Hyper-V 视频|Remote Display|WARP|VMware|VirtualBox|QXL|Virtual Display|Parsec|Nimue'
-$blacklistPnpRe = 'DA0A7802-E377-4AAC-8E77-0558EB1073F8|RDPIDD_INDIRECTDISPLAY|^ROOT\\DISPLAY\\'
+$blacklistNameRe = 'Microsoft Basic|Hyper-V Video|Hyper-V 视频|Remote Display|WARP|VMware|VirtualBox|QXL|Virtual Display|Indirect Display|Parsec'
+$blacklistPnpRe = 'DA0A7802-E377-4AAC-8E77-0558EB1073F8|RDPIDD_INDIRECTDISPLAY|^ROOT\\DISPLAY\\|^SWD\\RemoteDisplayEnum\\'
 
-$seenAdapters = @{}
-$dxgiAdapters = @()
-foreach ($cand in [ExHyperVGpuCheckV2]::ProbeAdapters()) {
-  if ($cand.IsSoftware -or ($blacklistedVendors -contains $cand.VendorId) -or ($cand.Name -match $blacklistNameRe)) { continue }
-  $dedupKey = "$($cand.VendorId):$($cand.DeviceId):$($cand.Name)"
-  if ($seenAdapters.ContainsKey($dedupKey)) { continue }
-  $seenAdapters[$dedupKey] = $true
-  $dxgiAdapters += $cand
+function Select-VerifiedGpuAdapters {
+  param(
+    [Parameter()]$RawAdapters,
+    [string[]]$BlacklistedVendors = $blacklistedVendors,
+    [string]$BlacklistNameRe = $blacklistNameRe,
+    [string]$BlacklistPnpRe = $blacklistPnpRe
+  )
+  $items = @($RawAdapters)
+  if ($items.Count -eq 0) { return @() }
+
+  $indexed = for ($idx = 0; $idx -lt $items.Count; $idx++) {
+    [PSCustomObject]@{ Index = $idx; Adapter = $items[$idx] }
+  }
+  $prioritized = $indexed | Sort-Object `
+    @{ Expression = { if ($_.Adapter.RenderSupported) { 0 } else { 1 } } }, `
+    @{ Expression = { if ($_.Adapter.Dx12Supported) { 0 } else { 1 } } }, `
+    @{ Expression = { $_.Index } }
+
+  $seen = @{}
+  foreach ($entry in $prioritized) {
+    $cand = $entry.Adapter
+    if (-not $cand) { continue }
+    if ($cand.IsSoftware -or ($BlacklistedVendors -contains $cand.VendorId) -or ($cand.Name -match $BlacklistNameRe)) { continue }
+    if ($cand.KmtQuerySucceeded -and (-not $cand.RenderSupported)) { continue }
+    if ($cand.PnpInstanceId -and ($cand.PnpInstanceId -match $BlacklistPnpRe)) { continue }
+
+    $dedupKey = if ($cand.PnpInstanceId) {
+      "PNP:$($cand.PnpInstanceId.ToUpperInvariant())"
+    } elseif ($cand.LuidKey) {
+      "LUID:$($cand.LuidKey.ToUpperInvariant())"
+    } else {
+      "IDX:$($entry.Index)"
+    }
+    if ($seen.ContainsKey($dedupKey)) { continue }
+    $seen[$dedupKey] = [PSCustomObject]@{ Index = $entry.Index; Adapter = $cand }
+  }
+
+  return @($seen.Values | Sort-Object Index | ForEach-Object { $_.Adapter })
 }
+
+function Build-ReservedExactPnpSet {
+  param([Parameter()]$Adapters)
+  $reserved = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+  foreach ($item in @($Adapters)) {
+    if ($item -and $item.PnpInstanceId) {
+      [void]$reserved.Add([string]$item.PnpInstanceId)
+    }
+  }
+  return ,$reserved
+}
+
+function Resolve-WmiControllerMatch {
+  param(
+    [Parameter()]$Adapter,
+    [Parameter()]$Controllers,
+    [Parameter()][System.Collections.Generic.HashSet[string]]$MatchedPnpSet,
+    [Parameter()][System.Collections.Generic.HashSet[string]]$ReservedExactPnpSet
+  )
+  $ctrlList = @($Controllers)
+  if ($Adapter.PnpInstanceId) {
+    $exactMatch = $ctrlList | Where-Object {
+      $_.PNPDeviceID -and $_.PNPDeviceID.Equals([string]$Adapter.PnpInstanceId, [StringComparison]::OrdinalIgnoreCase)
+    } | Select-Object -First 1
+    if ($exactMatch -and $exactMatch.PNPDeviceID) {
+      [void]$MatchedPnpSet.Add([string]$exactMatch.PNPDeviceID)
+    }
+    return $exactMatch
+  }
+
+  # Fuzzy fallback is only used when DXGI lacks PnpInstanceId; never claim an errored (e.g. Code 43) WMI row on behalf of a healthy DXGI adapter.
+  $fallbackMatch = $ctrlList | Where-Object {
+    ([int]$_.ConfigManagerErrorCode -eq 0) -and
+    (-not ($_.PNPDeviceID -and $MatchedPnpSet.Contains([string]$_.PNPDeviceID))) -and
+    (-not ($ReservedExactPnpSet -and $_.PNPDeviceID -and $ReservedExactPnpSet.Contains([string]$_.PNPDeviceID))) -and
+    (($_.PNPDeviceID -match "VEN_$($Adapter.VendorId)&DEV_$($Adapter.DeviceId)") -or ($_.Name -eq $Adapter.Name))
+  } | Select-Object -First 1
+
+  if ($fallbackMatch -and $fallbackMatch.PNPDeviceID) {
+    [void]$MatchedPnpSet.Add([string]$fallbackMatch.PNPDeviceID)
+  }
+  return $fallbackMatch
+}
+
+$dxgiAdapters = @(Select-VerifiedGpuAdapters -RawAdapters ([ExHyperVGpuCheckV2]::ProbeAdapters()))
 
 $allWmiControllers = @()
 try { $allWmiControllers = @(Get-CimInstance Win32_VideoController) } catch {}
@@ -1360,17 +1555,14 @@ try {
 $osArch = Resolve-OsArch
 
 $results = @()
-$matchedWmiPnp = @{}
+$matchedWmiPnp = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$reservedExactPnp = Build-ReservedExactPnpSet -Adapters $dxgiAdapters
 $multiGpu = ($dxgiAdapters.Count -gt 1)
 
 foreach ($ad in $dxgiAdapters) {
-  $wmiMatch = $wmiControllers | Where-Object {
-    ($_.PNPDeviceID -match "VEN_$($ad.VendorId)&DEV_$($ad.DeviceId)") -or ($_.Name -eq $ad.Name)
-  } | Select-Object -First 1
+  $wmiMatch = Resolve-WmiControllerMatch -Adapter $ad -Controllers $wmiControllers -MatchedPnpSet $matchedWmiPnp -ReservedExactPnpSet $reservedExactPnp
 
-  if ($wmiMatch -and $wmiMatch.PNPDeviceID) { $matchedWmiPnp[$wmiMatch.PNPDeviceID] = $true }
-
-  $pnpId = if ($wmiMatch) { [string]$wmiMatch.PNPDeviceID } else { "" }
+  $pnpId = if ($ad.PnpInstanceId) { [string]$ad.PnpInstanceId } elseif ($wmiMatch) { [string]$wmiMatch.PNPDeviceID } else { "" }
   $isGpuPv = ($pnpId -match 'VEN_1414&DEV_008E')
   $hostOsBuild = if ($isGpuPv) { $hostHvBuild } else { "" }
 
@@ -1411,8 +1603,27 @@ foreach ($ad in $dxgiAdapters) {
     ($_.VendorId -eq $ad.VendorId -and $_.DeviceId -eq $ad.DeviceId) -or ($_.Name -eq $ad.Name)
   } | Select-Object -First 1
 
-  # HW Encode per-adapter attribution
-  $encInfo = [ExHyperVGpuCheckV2]::ProbeHardwareEncoders($ad.VendorId)
+  # HW Encode per-adapter attribution (avoid misattributing vendor-wide MFTs across distinct same-vendor GPU models)
+  $sameVendorDistinctModels = @(
+    $dxgiAdapters |
+      Where-Object { $_.VendorId -eq $ad.VendorId } |
+      ForEach-Object { "$($_.VendorId):$($_.DeviceId)" } |
+      Select-Object -Unique
+  )
+  $encState = "no"
+  $encSupported = $false
+  $encCodecs = @()
+  if ($sameVendorDistinctModels.Count -gt 1) {
+    $encProbe = [ExHyperVGpuCheckV2]::ProbeHardwareEncoders($ad.VendorId)
+    if ($encProbe.Supported) {
+      $encState = "ambiguous"
+    }
+  } else {
+    $encInfo = [ExHyperVGpuCheckV2]::ProbeHardwareEncoders($ad.VendorId)
+    $encSupported = [bool]$encInfo.Supported
+    $encCodecs = @($encInfo.Codecs)
+    $encState = if ($encSupported -and $encCodecs.Count -gt 0) { "ok" } else { "no" }
+  }
 
   # Compute per-adapter attribution (canonical order: CUDA / OpenCL / DirectML)
   $cudaForAd = $false
@@ -1454,14 +1665,15 @@ foreach ($ad in $dxgiAdapters) {
     deviceId       = $ad.DeviceId
     model          = $ad.Name
     driverVersion  = if ($ad.UmdDriverVersion) { $ad.UmdDriverVersion } elseif ($wmiMatch) { [string]$wmiMatch.DriverVersion } else { "" }
-    wddm           = $ad.WddmVersion
-    uploadable     = $true
-    capabilities   = [ordered]@{
+    wddm            = $ad.WddmVersion
+    uploadable      = ($encState -ne "ambiguous")
+    nonUploadReason = $(if ($encState -eq "ambiguous") { "ambiguous_encode" } else { "" })
+    capabilities    = [ordered]@{
       directx = [ordered]@{ dx12 = $ad.Dx12FeatureLevel; dx11 = $ad.Dx11FeatureLevel; summary = $dxSummary }
       opengl  = [ordered]@{ state = $glState; supported = ($glState -eq "ok"); version = $glVer }
       vulkan  = [ordered]@{ supported = ($null -ne $vkMatch); apiVersion = if ($vkMatch) { $vkMatch.ApiVersion } else { "" } }
       decode  = [ordered]@{ supported = ($ad.DecodeProfileCount -gt 0); codecs = @($ad.DecodeCodecs) }
-      encode  = [ordered]@{ supported = $encInfo.Supported; codecs = @($encInfo.Codecs) }
+      encode  = [ordered]@{ state = $encState; supported = $encSupported; codecs = @($encCodecs) }
       compute = [ordered]@{ cuda = $cudaForAd; opencl = $openclForAd; directml = $ad.DirectMlSupported; list = @($computeParts) }
     }
   }
@@ -1470,7 +1682,7 @@ foreach ($ad in $dxgiAdapters) {
 # Recover Code 43 / Error GPUs hidden from DXGI via WMI
 foreach ($wc in $wmiControllers) {
   $pnp = [string]$wc.PNPDeviceID
-  if ($pnp -and $matchedWmiPnp.ContainsKey($pnp)) { continue }
+  if ($pnp -and $matchedWmiPnp.Contains($pnp)) { continue }
   $code = [int]$wc.ConfigManagerErrorCode
   if ($code -eq 0) { continue }
 
@@ -1500,14 +1712,15 @@ foreach ($wc in $wmiControllers) {
     deviceId       = $did
     model          = $modelName
     driverVersion  = [string]$wc.DriverVersion
-    wddm           = ""
-    uploadable     = (-not $isGenericRender)
-    capabilities   = [ordered]@{
+    wddm            = ""
+    uploadable      = (-not $isGenericRender)
+    nonUploadReason = $(if ($isGenericRender) { "generic_vrd" } else { "" })
+    capabilities    = [ordered]@{
       directx = [ordered]@{ dx12 = ""; dx11 = ""; summary = "" }
       opengl  = [ordered]@{ state = "no"; supported = $false; version = "" }
       vulkan  = [ordered]@{ supported = $false; apiVersion = "" }
       decode  = [ordered]@{ supported = $false; codecs = @() }
-      encode  = [ordered]@{ supported = $false; codecs = @() }
+      encode  = [ordered]@{ state = "no"; supported = $false; codecs = @() }
       compute = [ordered]@{ cuda = $false; opencl = $false; directml = $false; list = @() }
     }
   }
@@ -1594,6 +1807,8 @@ foreach ($item in $results) {
 
   if ($cap.encode.supported -and $cap.encode.codecs.Count -gt 0) {
     Write-CheckLine "HW Encode" "OK" "Green" ($cap.encode.codecs -join " / ")
+  } elseif ($cap.encode.state -eq "ambiguous") {
+    Write-CheckLine "HW Encode" "N/A" "DarkGray" ("Shared vendor MFTs (ambiguous across multiple {0} GPUs)" -f $item.vendor)
   } else {
     Write-CheckLine "HW Encode" "NO" "Red" "None"
   }
@@ -1605,7 +1820,11 @@ foreach ($item in $results) {
   }
 
   if (-not $item.uploadable) {
-    Write-Host "  Note: Host GPU driver files are not mapped into this VM (generic virtual render device)." -ForegroundColor Yellow
+    if ($item.nonUploadReason -eq "ambiguous_encode") {
+      Write-Host "  Note: Report upload skipped because hardware encoder MFTs are shared across multiple distinct GPUs of the same vendor." -ForegroundColor DarkGray
+    } elseif ($item.nonUploadReason -eq "generic_vrd") {
+      Write-Host "  Note: Host GPU driver files are not mapped into this VM (generic virtual render device)." -ForegroundColor Yellow
+    }
   }
 }
 

@@ -70,6 +70,21 @@ internal sealed class GuestVolumeFiles : IDisposable
         catch { handle.Dispose(); throw; }
     }
 
+    internal SafeFileHandle OpenReadOnlyInboxFile(string path)
+    {
+        CheckLeafName(path);
+        using var parents = PinDirectory(Path.GetDirectoryName(path)!);
+        var handle = Open(path, 0x80000080u /* GENERIC_READ | FILE_READ_ATTRIBUTES */, 1u, 3, directory: false);
+        try
+        {
+            var info = CheckLeafOnGuestVolume(handle, path);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new GuestVolumeBoundaryException($"来宾系统文件是重解析点：{path}");
+            return handle;
+        }
+        catch { handle.Dispose(); throw; }
+    }
+
     internal void CopyFile(string source, string destination, bool readOnly)
     {
         CheckLeafName(destination);
@@ -92,7 +107,12 @@ internal sealed class GuestVolumeFiles : IDisposable
         }
         catch (Win32Exception error) when (error.NativeErrorCode == 2) { }
 
-        using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var sourceHandle = Open(source, 0x80000080u /* GENERIC_READ | FILE_READ_ATTRIBUTES */, 7u /* READ | WRITE | DELETE */, 3u /* OPEN_EXISTING */, directory: false);
+        if (!GetFileInformationByHandle(sourceHandle, out var sourceInfo))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), source);
+        if ((sourceInfo.Attributes & FileAttributes.ReparsePoint) != 0 || sourceInfo.Attributes.HasFlag(FileAttributes.Directory))
+            throw new IOException($"拒绝复制宿主机重解析点或非普通源文件：{source}");
+        using var input = new FileStream(sourceHandle, FileAccess.Read);
         // 刚刚解除链接后改用 CREATE_NEW，常规覆盖仍用 OPEN_ALWAYS 在核对句柄后再清空内容。
         using var target = Open(destination, 0x40000180, 0, unlinkedStale ? 1u : 4u, directory: false);
         var info = CheckVolume(target, directory: false, destination);

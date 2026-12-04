@@ -33,24 +33,48 @@ namespace ExHyperV.Services
         }
 
 
-        private void ApplyOptionalRegistryEnhancement(string hivePath, string mountKey,
-            Action<Microsoft.Win32.RegistryKey> edit)
+        private GpuRegistryApplyOutcome ApplyOptionalRegistryEnhancement(
+            string hivePath,
+            string mountKey,
+            Action<Microsoft.Win32.RegistryKey> edit,
+            Action<GpuRegistryApplyOutcome>? onStuckHive = null)
         {
             // 临时特权线程不继承 AsyncLocal，先固定本次部署的警告接收者。
             var volume = _guestVolume.Value ?? throw new InvalidOperationException("Missing guest volume.");
-            using var parents = volume.PinDirectory(Path.GetDirectoryName(hivePath)!);
+            string configDirectory = Path.GetDirectoryName(hivePath)
+                ?? throw new GuestVolumeBoundaryException($"无效的离线注册表路径：{hivePath}");
+            using var parents = volume.PinDirectory(configDirectory);
+            if (!File.Exists(hivePath))
+            {
+                string missingMsg = $"[GPU 注册表增强警告] 未加载，临时键：HKLM\\{mountKey}，文件：{hivePath}，原因：离线 {Path.GetFileName(hivePath)} 注册表文件不存在。";
+                CoreDiagnostics.Report("RegistryEnhancementWarning");
+                _linkWarnings.Value?.Enqueue(missingMsg);
+                return new GpuRegistryApplyOutcome(GpuRegistryApplyStatus.SkippedOrPartialWarning, mountKey, hivePath);
+            }
+
             using var hive = volume.PinFile(hivePath, allowWrites: true);
             var logs = new List<Microsoft.Win32.SafeHandles.SafeFileHandle>();
             try
             {
-                foreach (string log in Directory.EnumerateFiles(Path.GetDirectoryName(hivePath)!, Path.GetFileName(hivePath) + ".*"))
+                foreach (string log in Directory.EnumerateFiles(configDirectory, Path.GetFileName(hivePath) + ".*"))
                     logs.Add(volume.PinFile(log, allowWrites: true));
+                // 临时特权线程不继承 AsyncLocal，因此必须在进入前固定警告接收者与恢复日志引用。
                 var warnings = _linkWarnings.Value;
-                GpuRegistryEnhancement.Apply(hivePath, mountKey, edit, warning =>
-                {
-                    CoreDiagnostics.Report("RegistryEnhancementWarning");
-                    warnings?.Enqueue(warning);
-                });
+                var recoveryJournal = GpuRecoveryJournal.Current;
+                return GpuRegistryEnhancement.Apply(
+                    hivePath,
+                    mountKey,
+                    edit,
+                    warning =>
+                    {
+                        CoreDiagnostics.Report("RegistryEnhancementWarning");
+                        warnings?.Enqueue(warning);
+                    },
+                    onHiveStillMounted: stuck =>
+                    {
+                        onStuckHive?.Invoke(stuck);
+                        GpuDiskRecovery.OfflineHive(stuck.MountKey, stuck.HivePath, recoveryJournal);
+                    });
             }
             finally { foreach (var handle in logs) handle.Dispose(); }
         }
@@ -250,17 +274,17 @@ namespace ExHyperV.Services
                 // 旧实现读 HighMemoryMappedIoSpace/HighMemoryMappedIoBaseAddress(字节)——那是 PowerShell Get-VM 对象的属性，
                 // PowerShell 的 HighMemoryMappedIoSpace 属性不属于该 WMI 类，不能用于此处检测。
                 var r = await WmiApi.QueryFirstAsync(
-                    $"SELECT HighMmioGapSize, GuestControlledCacheTypes FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                    $"SELECT LowMmioGapSize, HighMmioGapSize, GuestControlledCacheTypes FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
                     obj => (
+                        LowMmioMb: Convert.ToUInt64(obj["LowMmioGapSize"] ?? 0),
                         HighMmioMb: Convert.ToUInt64(obj["HighMmioGapSize"] ?? 0),
                         Cache: Convert.ToBoolean(obj["GuestControlledCacheTypes"] ?? false)));
 
                 if (!r.HasData) return ApiResponse<bool>.Fail(r.Success ? "找不到虚拟机配置。" : r.Error, r.Code, r.ErrorSource, r.Exception, r.Success ? ApiErrorKind.NotFound : r.ErrorKind);
-                if (!r.Data.Cache) return ApiResponse<bool>.Ok(false);
 
-                // 与 ConfigureMmio 会写入的目标比对(同一 ComputeMmioPlan、主机自适应)：已 >= 目标高位 MMIO 间隙即视为达标、无需重配。
-                ulong targetMb = VmMmioService.ComputeMmioPlan()?.HighSizeMiB ?? VmMmioService.DefaultHighSizeMiB; // 读不到主机上限时回退默认 256G（同一常量）
-                return ApiResponse<bool>.Ok(r.Data.HighMmioMb >= targetMb);
+                // 与 ConfigureMmio 会写入的目标比对(同一 ComputeMmioPlan、主机自适应)，同时拦截旧版 3584+261120 超出 257 GiB 总上限的历史配置触发重配修复。
+                ulong targetMb = VmMmioService.ComputeMmioPlan()?.HighSizeMiB ?? VmMmioService.DefaultHighSizeMiB;
+                return ApiResponse<bool>.Ok(VmMmioService.IsGpuMmioReady(r.Data.Cache, r.Data.LowMmioMb, r.Data.HighMmioMb, targetMb));
             }
             catch (Exception ex) { return ApiResponse<bool>.Fail(ex.Message, exception: ex); }
         }
@@ -412,12 +436,18 @@ namespace ExHyperV.Services
                 HostDiskMountResult? mount = null;
                 bool cleanupAttempted = false;
                 bool actionUnknown = false;
+                bool retainForStuckHive = false;
                 async Task<bool> ReleaseAsync()
                 {
                     cleanupAttempted = true;
                     if (actionUnknown)
                     {
                         reportCleanup(ApiResponse.Fail("映像内操作尚未确认结束，已保留挂载，未执行卸载。", kind: ApiErrorKind.OutcomeUnknown));
+                        return false;
+                    }
+                    if (retainForStuckHive)
+                    {
+                        reportCleanup(ApiResponse.Fail("离线注册表尚未卸载，已保留映像挂载以保护卷状态。", kind: ApiErrorKind.CleanupRequired));
                         return false;
                     }
                     try
@@ -447,6 +477,7 @@ namespace ExHyperV.Services
                             return await action(mount.DiskNumber.Value);
                         }
                         catch (OperationOutcomeUnknownException) { actionUnknown = true; throw; }
+                        catch (OfflineHiveStillMountedException) { retainForStuckHive = true; throw; }
                         finally { await ReleaseAsync(); }
                     }, cancellationToken);
                 }
@@ -830,6 +861,7 @@ namespace ExHyperV.Services
             HostDiskSnapshot? originalPhysicalDisk = null;
             string? operationFailure = null;
             Exception? operationException = null;
+            var stuckHives = new List<GpuRegistryApplyOutcome>();
             var linkWarnings = new ConcurrentQueue<string>();
             _linkWarnings.Value = linkWarnings;
 
@@ -930,52 +962,108 @@ namespace ExHyperV.Services
                 string hostFileRepository = packagePlans[0].HostFileRepository;
                 string destFolder = Path.Combine(guestRoot, "Windows", "System32", "HostDriverStore", "FileRepository");
 
+                // Inspect guest capabilities, capture host metadata, and validate/merge multi-GPU plans BEFORE modifying guest files.
+                (GuestWindowsCapabilities guestCaps, GpuWindowsMergedPlan mergedPlan) = await Task.Run(() =>
+                {
+                    GuestWindowsCapabilities caps = GuestWindowsCapabilities.Inspect(volume);
+                    List<GpuWindowsVendorPlan> vendorPlans = packagePlans
+                        .Select(GpuWindowsVendorProfileRegistry.CaptureHostPlan)
+                        .ToList();
+                    GpuWindowsMergedPlan merged = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, vendorPlans);
+                    return (caps, merged);
+                });
 
                 Log(Properties.Resources.Msg_Gpu_SyncingFiles);
                 await CopyDriverRepositoryAsync(hostFileRepository, destFolder, Log);
 
-                bool includeWow64 = Directory.Exists(Path.Combine(guestRoot, "Windows", "SysWOW64"));
-                foreach (GpuDriverPackagePlan packagePlan in packagePlans)
+                await Task.Run(() =>
                 {
-                    _activeDriverPackagePlan.Value = packagePlan;
-
-                    // 注册表提取、文件链接及目录权限准备仍含同步 I/O，放到后台执行。
-                    // 回调由调用方切回自己的展示线程；服务本身不依赖 UI 同步上下文。
-                    await Task.Run(() => ApplyRegistryPromotions(guestRoot, packagePlan, includeWow64));
-
-                    try
+                    foreach (GpuBoundFilePromotion bound in mergedPlan.FilePromotions)
                     {
-                        if (packagePlan.Vendor == GpuDriverVendor.Nvidia)
+                        _activeDriverPackagePlan.Value = bound.PackagePlan;
+                        try
                         {
-                            Log(Properties.Resources.Msg_Gpu_InjectingReg);
-                            string nvidiaRegResult = await Task.Run(() =>
-                            {
-                                string result = PatchNvidiaServiceRegistry(guestRoot, packagePlan);
-                                ApplyPromotionRules(guestRoot, GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan));
-                                return result;
-                            });
-                            if (!string.Equals(nvidiaRegResult, "OK", StringComparison.Ordinal))
-                                Log(nvidiaRegResult);
+                            LinkSingleFile(
+                                guestRoot,
+                                bound.Rule.SourceName,
+                                bound.Rule.TargetName,
+                                bound.Rule.TargetSubDir,
+                                bound.Rule.Mode,
+                                bound.Rule.PreferredPackageNames,
+                                bound.Rule.RequirePreferredPackage,
+                                bound.Rule.AllowAbsentInPackage,
+                                guestCaps);
                         }
-                        else if (packagePlan.Vendor == GpuDriverVendor.Intel)
+                        catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
                         {
-                            await Task.Run(() =>
-                            {
-                                ApplyPromotionRules(guestRoot, GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan));
-                                PromoteIntelGpuRuntimeRegistry(guestRoot, packagePlan);
-                            });
-                        }
-                        else if (packagePlan.Vendor == GpuDriverVendor.Amd || packagePlan.Vendor == GpuDriverVendor.Qualcomm)
-                        {
-                            await Task.Run(() =>
-                                ApplyPromotionRules(guestRoot, GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan)));
+                            Log($"[GPU Optional] File promotion was incomplete ({bound.Rule.TargetName}): {ex.Message}");
                         }
                     }
-                    catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
+
+                    bool drsDirectoryPreparedInGuest = false;
+                    if (mergedPlan.NvidiaDrsSpec != null && guestCaps.HasProgramData)
                     {
-                        Log($"[GPU Optional] Vendor-specific promotion was incomplete: {ex.Message}");
+                        try
+                        {
+                            string guestDrsDir = Path.Combine(guestRoot, "ProgramData", "NVIDIA Corporation", "Drs");
+                            using (volume.PinDirectory(guestDrsDir, create: true))
+                            {
+                                drsDirectoryPreparedInGuest = true;
+                            }
+                        }
+                        catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
+                        {
+                            Log($"[GPU Optional] Unable to prepare NVIDIA DRS directory: {ex.Message}");
+                        }
                     }
-                }
+
+                    bool ngxFilesVerifiedInGuest = false;
+                    if (mergedPlan.NvidiaNgxSpec != null)
+                    {
+                        string guestPkgDir = Path.Combine(destFolder, mergedPlan.NvidiaNgxSpec.PrimaryPackageName);
+                        ngxFilesVerifiedInGuest = mergedPlan.NvidiaNgxSpec.VerifiedHostDllNames.All(rel =>
+                        {
+                            string guestDll = Path.Combine(guestPkgDir, rel);
+                            if (!File.Exists(guestDll)) return false;
+                            using (volume.PinFile(guestDll))
+                            {
+                                return true;
+                            }
+                        });
+                    }
+
+                    if (GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan))
+                    {
+                        Log(Properties.Resources.Msg_Gpu_InjectingReg);
+                        string systemHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SYSTEM");
+                        string sysMountKey = $"ExHyperVOfflineSystem_{Guid.NewGuid():N}";
+                        ApplyOptionalRegistryEnhancement(
+                            systemHiveFile,
+                            sysMountKey,
+                            offlineSystem => GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(
+                                offlineSystem,
+                                sysMountKey,
+                                mergedPlan,
+                                warn => _linkWarnings.Value?.Enqueue(warn)),
+                            onStuckHive: stuckHives.Add);
+                    }
+
+                    if (GpuWindowsPlanMergerAndExecutor.HasSoftwareCustomizations(mergedPlan))
+                    {
+                        string softwareHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SOFTWARE");
+                        string softMountKey = $"ExHyperVOfflineSoftware_{Guid.NewGuid():N}";
+                        ApplyOptionalRegistryEnhancement(
+                            softwareHiveFile,
+                            softMountKey,
+                            offlineSoftware => GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(
+                                offlineSoftware,
+                                softMountKey,
+                                mergedPlan,
+                                ngxFilesVerifiedInGuest,
+                                drsDirectoryPreparedInGuest),
+                            onStuckHive: stuckHives.Add);
+                    }
+                });
 
                 try
                 {
@@ -983,7 +1071,7 @@ namespace ExHyperV.Services
                         .Select(plan => plan.Vendor)
                         .Where(vendor => vendor != GpuDriverVendor.Unknown)
                         .Distinct();
-                    await CopyVendorProgramFoldersAsync(vendors, guestRoot, Log);
+                    await CopyVendorProgramFoldersAsync(vendors, guestRoot, guestCaps, Log);
                 }
                 catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
                 {
@@ -1017,7 +1105,13 @@ namespace ExHyperV.Services
                 _guestVolume.Value = null;
 
                 var cleanupErrors = new List<string>();
-                if (!mutationUnknown && !string.IsNullOrEmpty(assignedDriveLetter))
+                bool hasStuckHive = stuckHives.Count > 0;
+                foreach (GpuRegistryApplyOutcome stuck in stuckHives)
+                {
+                    cleanupErrors.Add($"离线注册表 HKLM\\{stuck.MountKey} 尚未卸载（{stuck.UnloadError}），已暂停释放临时磁盘以保护卷状态。");
+                }
+
+                if (!mutationUnknown && !hasStuckHive && !string.IsNullOrEmpty(assignedDriveLetter))
                 {
                     try
                     {
@@ -1045,7 +1139,7 @@ namespace ExHyperV.Services
                     catch (Exception ex) { cleanupErrors.Add("临时盘符移除失败：" + ex.Message); }
                 }
 
-                if (!mutationUnknown && isPhysical && hostDiskNumber != -1 && detachSuccess)
+                if (!mutationUnknown && !hasStuckHive && isPhysical && hostDiskNumber != -1 && detachSuccess)
                 {
                     try
                     {
@@ -1079,6 +1173,11 @@ namespace ExHyperV.Services
                         throw new OperationOutcomeUnknownException(ApiResponse.Fail(string.Join(Environment.NewLine,
                             (operationFailure == null ? Enumerable.Empty<string>() : new[] { operationFailure }).Concat(cleanupErrors)),
                             exception: operationException, kind: ApiErrorKind.OutcomeUnknown));
+                    if (hasStuckHive)
+                    {
+                        if (operationFailure != null) cleanupErrors.Insert(0, operationFailure);
+                        throw new OfflineHiveStillMountedException(string.Join(Environment.NewLine, cleanupErrors), operationException);
+                    }
                     var cleanupError = new IOException(string.Join(Environment.NewLine, cleanupErrors));
                     if (operationException != null) throw new AggregateException(operationException, cleanupError);
                     if (operationFailure != null) cleanupErrors.Insert(0, operationFailure);
@@ -1106,11 +1205,21 @@ namespace ExHyperV.Services
             await CopyDirectoryTreeAsync(hostFileRepository, guestFileRepository, readOnly: true);
         }
 
-        private Task CopyDirectoryTreeAsync(string sourceDirectory, string destinationDirectory, bool readOnly = false) =>
+        private Task CopyDirectoryTreeAsync(
+            string sourceDirectory,
+            string destinationDirectory,
+            bool readOnly = false,
+            Func<string, bool>? shouldSkipSubdirectory = null) =>
             Task.Run(() =>
             {
                 string sourceRoot = Path.GetFullPath(sourceDirectory);
                 string destinationRoot = Path.GetFullPath(destinationDirectory);
+                var rootInfo = new DirectoryInfo(sourceRoot);
+                if ((rootInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    CoreDiagnostics.Report("SkippedReparseVendorSourceRoot", details: sourceRoot);
+                    return;
+                }
                 var volume = _guestVolume.Value ?? throw new InvalidOperationException("Missing guest volume.");
 
                 var pendingDirs = new Stack<(string Source, string Destination)>();
@@ -1122,16 +1231,21 @@ namespace ExHyperV.Services
                     var (currentSource, currentDestination) = pendingDirs.Pop();
                     using var directory = volume.PinDirectory(currentDestination, create: true);
 
-                    foreach (string file in Directory.EnumerateFiles(currentSource))
+                    foreach (FileInfo fileInfo in new DirectoryInfo(currentSource).EnumerateFiles())
                     {
-                        string destFile = Path.Combine(currentDestination, Path.GetFileName(file));
-                        filesToCopy.Add((file, destFile));
+                        if ((fileInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+                        string destFile = Path.Combine(currentDestination, fileInfo.Name);
+                        filesToCopy.Add((fileInfo.FullName, destFile));
                     }
 
                     foreach (string subDir in Directory.EnumerateDirectories(currentSource))
                     {
                         var info = new DirectoryInfo(subDir);
                         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+                        string relSubDir = Path.GetRelativePath(sourceRoot, subDir);
+                        if (shouldSkipSubdirectory?.Invoke(relSubDir) == true)
                             continue;
                         pendingDirs.Push((subDir, Path.Combine(currentDestination, info.Name)));
                     }
@@ -1143,223 +1257,42 @@ namespace ExHyperV.Services
                     pair => volume.CopyFile(pair.Source, pair.Destination, readOnly));
             });
 
-        private void ApplyRegistryPromotions(
-            string assignedDriveLetter,
-            GpuDriverPackagePlan packagePlan,
-            bool includeWow64)
+        internal static bool ShouldSkipHostVendorProgramSubtree(
+            string folderRelativePath,
+            string subDirectoryRelativePath)
         {
-            try
-            {
-                ApplyPromotionRules(
-                    assignedDriveLetter,
-                    GpuDriverPromotionBuilder.CollectRegistryPromotions(packagePlan, includeWow64));
-            }
-            catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
-            {
-                CoreDiagnostics.Report("RegistryPromotionFailed", error: ex);
-            }
-        }
+            string normFolder = folderRelativePath
+                .Trim()
+                .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+                .Trim(Path.DirectorySeparatorChar);
+            string normSub = subDirectoryRelativePath
+                .Trim()
+                .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+                .Trim(Path.DirectorySeparatorChar);
 
-        private void ApplyPromotionRules(
-            string assignedDriveLetter,
-            IEnumerable<GpuFilePromotionRule> rules)
-        {
-            foreach (GpuFilePromotionRule rule in rules)
-            {
-                LinkSingleFile(
-                    assignedDriveLetter,
-                    rule.SourceName,
-                    rule.TargetName,
-                    rule.TargetSubDir,
-                    rule.Mode,
-                    rule.PreferredPackageNames,
-                    rule.RequirePreferredPackage);
-            }
-        }
-
-        private void PromoteIntelGpuRuntimeRegistry(
-            string assignedDriveLetter,
-            GpuDriverPackagePlan packagePlan)
-        {
-            string systemHiveFile = Path.Combine(
-                assignedDriveLetter,
-                "Windows",
-                "System32",
-                "Config",
-                "SYSTEM");
-
-            if (!File.Exists(systemHiveFile))
-                throw new FileNotFoundException("The offline SYSTEM hive was not found.", systemHiveFile);
-
-            GpuIntelRuntimeSpec? spec = GpuDriverPromotionBuilder.ReadIntelRuntimeSpec(packagePlan);
-            if (spec == null) return;
-
-            string displayClassGuid = GpuDriverPromotionBuilder.DisplayClassGuid;
-            string offlineHiveName = $"ExHyperVIntelOfflineSystem_{Guid.NewGuid():N}";
-            ApplyOptionalRegistryEnhancement(systemHiveFile, offlineHiveName, offlineSystem =>
-            {
-                IReadOnlyCollection<string> controlSetNames = GetOfflineControlSetNames(offlineSystem);
-                string currentControlSetName = GetOfflineCurrentControlSetName(offlineSystem);
-                var levelZeroAnchorSubKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-                // Validate every destination before writing anything. An absent Level Zero anchor is
-                // fatal only for the active control set; stale backup control sets are synchronized
-                // when possible but must not make an otherwise bootable deployment fail.
-                foreach (string controlSetName in controlSetNames)
-                {
-                    string classRoot = $@"{controlSetName}\Control\Class\{displayClassGuid}";
-                    using var existingRuntimeKey = offlineSystem.OpenSubKey(
-                        $@"{classRoot}\{spec.DisplayClassSubKeyName}");
-                    if (existingRuntimeKey != null && !IsCompatibleIntelRuntimeTarget(existingRuntimeKey))
-                    {
-                        throw new InvalidOperationException(
-                            $"The offline display-class key {spec.DisplayClassSubKeyName} belongs to another display driver. Intel runtime values were not written.");
-                    }
-
-                    if (string.IsNullOrWhiteSpace(spec.LevelZeroDriverPath)) continue;
-
-                    string? anchorSubKeyName = FindOfflineHyperVVideoClassSubKeyName(offlineSystem, classRoot);
-                    if (!string.IsNullOrWhiteSpace(anchorSubKeyName))
-                    {
-                        levelZeroAnchorSubKeys[controlSetName] = anchorSubKeyName;
-                    }
-                    else if (controlSetName.Equals(currentControlSetName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new InvalidOperationException("The offline Microsoft Hyper-V Video display-class key was not found in the active control set.");
-                    }
-                }
-
-                foreach (string controlSetName in controlSetNames)
-                {
-                    string classRoot = $@"{controlSetName}\Control\Class\{displayClassGuid}";
-
-                    // Intel NEO gets DeviceRegistryPath from the selected host adapter through
-                    // KMTQAITYPE_UMDRIVERPRIVATE. GPU-PV preserves that numeric class-key name,
-                    // so populate it before the virtual render device starts for the first time.
-                    using (var runtimeKey = offlineSystem.CreateSubKey(
-                        $@"{classRoot}\{spec.DisplayClassSubKeyName}",
-                        writable: true))
-                    {
-                        if (runtimeKey == null)
-                            throw new InvalidOperationException("Unable to create the offline Intel runtime registry key.");
-                        if (!IsCompatibleIntelRuntimeTarget(runtimeKey))
-                            throw new InvalidOperationException(
-                                $"The offline display-class key {spec.DisplayClassSubKeyName} belongs to another display driver. Intel runtime values were not written.");
-
-                        foreach (GpuRegistryValueSpec runtimeValue in spec.RuntimeValues)
-                            runtimeKey.SetValue(runtimeValue.Name, runtimeValue.ToRegistryObject(), runtimeValue.ToRegistryValueKind());
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(spec.LevelZeroDriverPath) &&
-                        levelZeroAnchorSubKeys.TryGetValue(controlSetName, out string? anchorSubKeyName))
-                    {
-                        // The Windows Level Zero loader enumerates present guest display DEVNODEs and
-                        // reads LevelZeroDriverPath from their software keys. The VRD software key does
-                        // not exist until first boot, but Hyper-V Video does, so use that stable display
-                        // key as a discovery anchor without replacing any other driver's registration.
-                        using var levelZeroAnchorKey = offlineSystem.OpenSubKey(
-                            $@"{classRoot}\{anchorSubKeyName}",
-                            writable: true);
-                        if (levelZeroAnchorKey == null)
-                            throw new InvalidOperationException("The offline Microsoft Hyper-V Video registry key could not be opened.");
-
-                        levelZeroAnchorKey.SetValue(
-                            "LevelZeroDriverPath",
-                            spec.LevelZeroDriverPath,
-                            Microsoft.Win32.RegistryValueKind.String);
-                    }
-                }
-            });
-        }
-
-        private static IReadOnlyCollection<string> GetOfflineControlSetNames(Microsoft.Win32.RegistryKey offlineSystem)
-        {
-            var controlSets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            controlSets.Add(GetOfflineCurrentControlSetName(offlineSystem));
-            using var selectKey = offlineSystem.OpenSubKey("Select");
-            foreach (string valueName in new[] { "Default", "LastKnownGood" })
-            {
-                if (selectKey?.GetValue(valueName) is int controlSetNumber && controlSetNumber > 0)
-                    controlSets.Add($"ControlSet{controlSetNumber:D3}");
-            }
-
-            return controlSets.ToArray();
-        }
-
-        private static string GetOfflineCurrentControlSetName(Microsoft.Win32.RegistryKey offlineSystem)
-        {
-            using var selectKey = offlineSystem.OpenSubKey("Select");
-            return selectKey?.GetValue("Current") is int controlSetNumber && controlSetNumber > 0
-                ? $"ControlSet{controlSetNumber:D3}"
-                : "ControlSet001";
-        }
-
-        private static bool IsCompatibleIntelRuntimeTarget(Microsoft.Win32.RegistryKey runtimeKey)
-        {
-            string driverDesc = runtimeKey.GetValue("DriverDesc")?.ToString() ?? string.Empty;
-            string providerName = runtimeKey.GetValue("ProviderName")?.ToString() ?? string.Empty;
-            string infPath = runtimeKey.GetValue("InfPath")?.ToString() ?? string.Empty;
-            string matchingDeviceId = runtimeKey.GetValue("MatchingDeviceId")?.ToString() ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(driverDesc) &&
-                string.IsNullOrWhiteSpace(providerName) &&
-                string.IsNullOrWhiteSpace(infPath) &&
-                string.IsNullOrWhiteSpace(matchingDeviceId))
+            // Guest ProgramData\NVIDIA Corporation\Drs is owned exclusively by offline Drs directory preparation
+            // and guest NVAPI runtime; host nvtopps holds live host telemetry logs that do not belong in the guest.
+            if (normFolder.Equals(@"ProgramData\NVIDIA Corporation", StringComparison.OrdinalIgnoreCase) &&
+                (normSub.Equals("Drs", StringComparison.OrdinalIgnoreCase) ||
+                 normSub.StartsWith(@"Drs\", StringComparison.OrdinalIgnoreCase) ||
+                 normSub.Equals("nvtopps", StringComparison.OrdinalIgnoreCase) ||
+                 normSub.StartsWith(@"nvtopps\", StringComparison.OrdinalIgnoreCase)))
             {
                 return true;
             }
 
-            string identity = $"{driverDesc}|{providerName}|{infPath}|{matchingDeviceId}";
-            if (identity.Contains("Intel", StringComparison.OrdinalIgnoreCase) ||
-                matchingDeviceId.Contains("VEN_8086", StringComparison.OrdinalIgnoreCase))
+            // Exclude host Intel Graphics Command Center service logs (GCC) and host installer logs (GFXInstaller)
+            // while preserving clean application gaming profiles (AGS).
+            if (normFolder.Equals(@"ProgramData\Intel", StringComparison.OrdinalIgnoreCase) &&
+                (normSub.Equals("GCC", StringComparison.OrdinalIgnoreCase) ||
+                 normSub.StartsWith(@"GCC\", StringComparison.OrdinalIgnoreCase) ||
+                 normSub.Equals("GFXInstaller", StringComparison.OrdinalIgnoreCase) ||
+                 normSub.StartsWith(@"GFXInstaller\", StringComparison.OrdinalIgnoreCase)))
             {
                 return true;
             }
 
-            return infPath.Equals("vrd.inf", StringComparison.OrdinalIgnoreCase) ||
-                   (providerName.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) &&
-                    driverDesc.Contains("Virtual Render", StringComparison.OrdinalIgnoreCase));
-        }
-
-        private static string? FindOfflineHyperVVideoClassSubKeyName(
-            Microsoft.Win32.RegistryKey offlineSystem,
-            string classRoot)
-        {
-            using var classKey = offlineSystem.OpenSubKey(classRoot);
-            if (classKey == null) return null;
-
-            foreach (string subKeyName in classKey.GetSubKeyNames()
-                         .OrderBy(name => name, StringComparer.OrdinalIgnoreCase))
-            {
-                Microsoft.Win32.RegistryKey? candidate = null;
-                try { candidate = classKey.OpenSubKey(subKeyName); }
-                catch (UnauthorizedAccessException) { continue; }
-                catch (System.Security.SecurityException) { continue; }
-                using (candidate)
-                {
-                    if (candidate == null) continue;
-
-                    string driverDesc;
-                    string providerName;
-                    string infPath;
-                    try
-                    {
-                        driverDesc = candidate.GetValue("DriverDesc")?.ToString() ?? string.Empty;
-                        providerName = candidate.GetValue("ProviderName")?.ToString() ?? string.Empty;
-                        infPath = candidate.GetValue("InfPath")?.ToString() ?? string.Empty;
-                    }
-                    catch (UnauthorizedAccessException) { continue; }
-                    catch (System.Security.SecurityException) { continue; }
-                    if ((driverDesc.Contains("Hyper-V Video", StringComparison.OrdinalIgnoreCase) ||
-                         infPath.Equals("wvmbusvideo.inf", StringComparison.OrdinalIgnoreCase)) &&
-                        providerName.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return subKeyName;
-                    }
-                }
-            }
-
-            return null;
+            return false;
         }
 
         private void LinkSingleFile(
@@ -1369,7 +1302,9 @@ namespace ExHyperV.Services
             string targetSubDir,
             GpuFilePromotionMode promotionMode = GpuFilePromotionMode.PreserveExisting,
             IReadOnlyCollection<string>? preferredPackageNames = null,
-            bool requirePreferredPackage = false)
+            bool requirePreferredPackage = false,
+            bool allowAbsentInPackage = false,
+            GuestWindowsCapabilities? guestCapabilities = null)
         {
             try
             {
@@ -1393,7 +1328,8 @@ namespace ExHyperV.Services
                     allowRepositoryFallback);
                 if (foundFiles.Count == 0)
                 {
-                    if (promotionMode != GpuFilePromotionMode.PreserveExisting || requirePreferredPackage)
+                    if (!allowAbsentInPackage &&
+                        (promotionMode != GpuFilePromotionMode.PreserveExisting || requirePreferredPackage))
                     {
                         string warning = $"[GPU Link] Required promotion source not found: {sourceName}.";
                         CoreDiagnostics.Report("PromotionSourceMissing");
@@ -1430,6 +1366,14 @@ namespace ExHyperV.Services
                 using var parents = volume.PinDirectory(hostLinkDirectory, create: true);
                 using var sourceParents = volume.PinDirectory(sourceFile.DirectoryName!);
                 using var sourcePin = volume.PinFile(hostSourceFile);
+                if (guestCapabilities != null &&
+                    !guestCapabilities.MatchesTargetSubDirBinaryArchitecture(targetSubDir, hostSourceFile))
+                {
+                    string warning = $"[GPU Link] Skipped architecture-mismatched promotion source ({sourceName} -> {targetSubDir}\\{targetName}).";
+                    CoreDiagnostics.Report("PromotionSourceArchitectureMismatch");
+                    _linkWarnings.Value?.Enqueue(warning);
+                    return;
+                }
                 var files = _deploymentFiles.Value ?? throw new InvalidOperationException("Missing deployment context.");
                 if (targetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) ||
                     targetSubDir.Contains("SyChpe32", StringComparison.OrdinalIgnoreCase) ||
@@ -1712,65 +1656,38 @@ namespace ExHyperV.Services
                 : left.FilePrivatePart.CompareTo(right.FilePrivatePart);
         }
 
-        private string PatchNvidiaServiceRegistry(
-            string letter,
-            GpuDriverPackagePlan packagePlan)
-        {
-            string systemHiveFile = $@"{letter}\Windows\System32\Config\SYSTEM";
-            string offlineHiveName = $"ExHyperVNvidiaOfflineSystem_{Guid.NewGuid():N}";
-
-            try
-            {
-                if (!File.Exists(systemHiveFile))
-                    return Properties.Resources.Error_OfflineLoadVmRegistryFailed;
-
-                GpuNvidiaServiceSpec? spec = GpuDriverPromotionBuilder.ReadNvidiaServiceSpec(packagePlan);
-                if (spec == null)
-                    return Properties.Resources.Error_ExportLocalRegistryInfoFailed;
-
-                ApplyOptionalRegistryEnhancement(systemHiveFile, offlineHiveName, offlineSystem =>
-                {
-                    foreach (string controlSetName in GetOfflineControlSetNames(offlineSystem))
-                    {
-                        using var destinationServiceKey = offlineSystem.CreateSubKey(
-                            $@"{controlSetName}\Services\nvlddmkm",
-                            writable: true);
-                        if (destinationServiceKey == null)
-                            throw new InvalidOperationException(
-                                $"Unable to create {controlSetName}\\Services\\nvlddmkm in the offline guest.");
-
-                        // Only the kernel-service bootstrap belongs to offline deployment. NVIDIA's
-                        // service subkeys contain host PnP bindings, volatile state and installed
-                        // feature state; the guest must generate or install those for itself.
-                        foreach (GpuRegistryValueSpec serviceValue in spec.Values)
-                        {
-                            destinationServiceKey.SetValue(
-                                serviceValue.Name,
-                                serviceValue.ToRegistryObject(),
-                                serviceValue.ToRegistryValueKind());
-                        }
-                    }
-                });
-
-                return "OK";
-            }
-            catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
-            {
-                return string.Format(Properties.Resources.Error_NvidiaRegistryProcessingException, ex.Message);
-            }
-        }
-
         private async Task CopyVendorProgramFoldersAsync(
             IEnumerable<GpuDriverVendor> vendors,
             string assignedDriveLetter,
+            GuestWindowsCapabilities? guestCapabilities,
             Action<string> log)
         {
             foreach (GpuProgramFolderSpec folder in GpuDriverPromotionBuilder.CollectVendorProgramFolders(vendors))
             {
+                string normRel = folder.RelativePath
+                    .Trim()
+                    .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+                if (normRel.StartsWith(@"ProgramData\", StringComparison.OrdinalIgnoreCase) &&
+                    guestCapabilities is { HasProgramData: false })
+                {
+                    continue;
+                }
+
+                if (normRel.StartsWith(@"Program Files (x86)\", StringComparison.OrdinalIgnoreCase) &&
+                    guestCapabilities is { HasSysWow64: false } &&
+                    !Directory.Exists(Path.Combine(assignedDriveLetter, "Program Files (x86)")))
+                {
+                    continue;
+                }
+
                 string targetPath = Path.Combine(assignedDriveLetter, folder.RelativePath);
                 log?.Invoke(string.Format(Properties.Resources.Log_Gpu_Syncing, folder.SourcePath, targetPath));
 
-                await CopyDirectoryTreeAsync(folder.SourcePath, targetPath);
+                await CopyDirectoryTreeAsync(
+                    folder.SourcePath,
+                    targetPath,
+                    readOnly: false,
+                    shouldSkipSubdirectory: relSub => ShouldSkipHostVendorProgramSubtree(folder.RelativePath, relSub));
             }
         }
 
