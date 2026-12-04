@@ -217,23 +217,26 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             var prev = entry.Current.Snapshot;
             var next = access.Snapshot;
             var priorControl = entry.SnapshotControl ?? prev.Control;
-            changed = access.Instance != entry.Current.Instance || next.Version != prev.Version ||
+            bool revokeGrant = access.Instance != entry.Current.Instance || next.Version != prev.Version ||
                 next.Host.RawCode != prev.Host.RawCode || next.Authorization.RawCode != prev.Authorization.RawCode ||
                 next.Guest.RawCode != prev.Guest.RawCode || next.Transport.RawCode != prev.Transport.RawCode ||
                 next.TransportKind != prev.TransportKind || next.SurfaceEpoch != prev.SurfaceEpoch ||
                 access.SupportedMask != entry.Current.SupportedMask || access.GrantedMask != entry.Current.GrantedMask ||
-                next.Control.CanView != priorControl.CanView || next.Control.HasControl != priorControl.HasControl ||
-                next.Control.Generation != priorControl.Generation || next.Reason != prev.Reason || next.DiagnosticId != prev.DiagnosticId;
+                next.Control.CanView != priorControl.CanView || next.Reason != prev.Reason || next.DiagnosticId != prev.DiagnosticId;
+            bool controlSnapChanged = next.Control.HasControl != priorControl.HasControl || next.Control.Generation != priorControl.Generation;
+            bool shouldCancelGrant = revokeGrant || (entry.ControlOwner == null && controlSnapChanged);
             entry.SnapshotControl = next.Control;
-            if (changed)
+            if (shouldCancelGrant)
             {
                 entry.ControlOwner = null;
                 entry.Grant.Cancel();
                 entry.Grant.Dispose();
                 entry.Grant = new();
             }
+            var effectiveControl = entry.ControlOwner == null ? next.Control : prev.Control;
+            changed = shouldCancelGrant;
             entry.Current = access with { Revoked = entry.Grant.Token,
-                Snapshot = entry.ControlOwner == null ? next : WithControl(next, prev.Control) };
+                Snapshot = WithControl(next, effectiveControl) };
             entry.Expires = Environment.TickCount64 + 1000;
         }
         if (changed) SnapshotChanged?.Invoke(vm);
@@ -274,6 +277,15 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             status.Guest.Code != ConsoleExtensionStateCode.Ready || !(status.Supported & status.Granted).HasFlag(ConsoleCapabilities.Video))
             throw new UnauthorizedAccessException();
         object owner = new();
+        if (role == 1)
+        {
+            lock (gate)
+            {
+                if (entries.TryGetValue((options.VmId, access.Subject), out var attached) &&
+                    attached.Current.Instance == access.Instance && attached.Grant.Token == access.Revoked)
+                    attached.ControlOwner = owner;
+            }
+        }
         return new(discovery, role, options, access, next =>
         {
             if (role != 1) return;

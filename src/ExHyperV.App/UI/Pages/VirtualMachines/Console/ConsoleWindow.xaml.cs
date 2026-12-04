@@ -222,9 +222,11 @@ public sealed partial class ConsoleWindow : Window
             Notify(L10n.Get("Console_DropEnhancedOnly"));
             return;
         }
-        if (session is not IConsoleFileClipboard { IsFileClipboardReady: true } || clipboard is not { } bridge ||
-            relativeMouseActive || !Granted(ConsoleCapabilities.Clipboard) || !Granted(ConsoleCapabilities.Input) ||
+        if (session is not IConsoleFileClipboard fileClip || clipboard is not { } bridge ||
+            relativeMouseActive || !sessionState.Allows(ConsoleCapabilities.Clipboard) || !sessionState.Allows(ConsoleCapabilities.Input) ||
             confirmation != null) return;
+        if (!Granted(ConsoleCapabilities.Input) && session is not ExHyperV.ConsoleIpc.ConsoleIpcSession { CanTakeControl: true })
+            return;
         droppingFiles = true;
         try
         {
@@ -244,6 +246,21 @@ public sealed partial class ConsoleWindow : Window
                 catch (TimeoutException) { return; }
                 finally { Activated -= Ready; }
             }
+            if (!Granted(ConsoleCapabilities.Input))
+            {
+                if (!await TryAcquireInputControlAsync()) return;
+            }
+            if (!fileClip.IsFileClipboardReady)
+            {
+                long waitUntil = Environment.TickCount64 + 1500;
+                while (!fileClip.IsFileClipboardReady && Environment.TickCount64 < waitUntil)
+                {
+                    if (closing || !active || session != connection || bridge != clipboard) return;
+                    await Task.Delay(25);
+                }
+            }
+            if (!fileClip.IsFileClipboardReady || !Granted(ConsoleCapabilities.Clipboard) || !Granted(ConsoleCapabilities.Input))
+                return;
             if (bridge != clipboard || relativeMouseActive || !FocusGuestSurface()) return;
             bool pasted = await bridge.DropAsync(paths, () => !closing && active && session == connection && bridge == clipboard &&
                 !relativeMouseActive && Granted(ConsoleCapabilities.Clipboard) && FocusGuestSurface());

@@ -59,6 +59,109 @@ public sealed partial class ConsoleWindow
     private bool keyboardCaptured;
     private ConsoleKeyboardHook? keyboardHook;
     private IConsoleInput? Input => active && view == View.Connected && sessionState.CanInput && Granted(ConsoleCapabilities.Input) ? connection?.Input : null;
+    private bool CanRequestTakeover => !closing && active && view == View.Connected && confirmation == null &&
+        sessionState.Allows(ConsoleCapabilities.Input) && !Granted(ConsoleCapabilities.Input) &&
+        connection is ConsoleIpcSession { CanTakeControl: true };
+
+    private abstract class PendingTakeoverInput;
+    private sealed class PendingTakeoverKey(ushort scanCode, bool extended, bool isPause) : PendingTakeoverInput
+    {
+        internal ushort ScanCode => scanCode;
+        internal bool Extended => extended;
+        internal bool IsPause => isPause;
+        internal bool StillDown { get; set; } = true;
+    }
+    private sealed class PendingTakeoverButton(ushort downX, ushort downY, ConsolePointerButton button) : PendingTakeoverInput
+    {
+        internal ushort DownX { get; } = downX;
+        internal ushort DownY { get; } = downY;
+        internal ConsolePointerButton Button { get; } = button;
+        internal bool StillDown { get; set; } = true;
+        internal ushort UpX { get; set; } = downX;
+        internal ushort UpY { get; set; } = downY;
+    }
+    private sealed class PendingTakeoverWheel(ushort x, ushort y, int delta) : PendingTakeoverInput
+    {
+        internal ushort X => x;
+        internal ushort Y => y;
+        internal int Delta => delta;
+    }
+
+    private readonly List<PendingTakeoverInput> pendingTakeoverInputs = [];
+    private Task<bool>? activeTakeoverTask;
+
+    private Task<bool> TryAcquireInputControlAsync() => activeTakeoverTask ??= RunTakeoverAsync();
+
+    private async Task<bool> RunTakeoverAsync()
+    {
+        try
+        {
+            if (connection is not ConsoleIpcSession ipc || !ipc.CanTakeControl)
+            {
+                pendingTakeoverInputs.Clear();
+                return false;
+            }
+            bool acquired = await ipc.TakeControlAsync();
+            if (closing || !active || view != View.Connected || connection != ipc)
+            {
+                pendingTakeoverInputs.Clear();
+                return false;
+            }
+            sessionState.UpdateGrant(Catalog.Inspect(connectedVmId));
+            if (!acquired || Input is not { } liveInput)
+            {
+                pendingTakeoverInputs.Clear();
+                ForgetInput();
+                Render();
+                return false;
+            }
+
+            rebindSessionChannels?.Invoke();
+            Render();
+            Surface.Focus(FocusState.Programmatic);
+            keyboardCaptured = true;
+            SyncLocks();
+            SyncKeyboardHook();
+
+            if (pendingTakeoverInputs.Count > 0)
+            {
+                var replay = pendingTakeoverInputs.ToArray();
+                pendingTakeoverInputs.Clear();
+                foreach (var item in replay)
+                {
+                    switch (item)
+                    {
+                        case PendingTakeoverKey k:
+                            if (k.IsPause) liveInput.SendPause();
+                            else
+                            {
+                                liveInput.SendKey(k.ScanCode, k.Extended, true);
+                                if (!k.StillDown) liveInput.SendKey(k.ScanCode, k.Extended, false);
+                            }
+                            break;
+                        case PendingTakeoverButton b:
+                            liveInput.SendPointer(b.DownX, b.DownY, b.Button, true);
+                            if (!b.StillDown) liveInput.SendPointer(b.UpX, b.UpY, b.Button, false);
+                            break;
+                        case PendingTakeoverWheel w:
+                            int rem = w.Delta;
+                            while (rem != 0)
+                            {
+                                short step = (short)Math.Clamp(rem, -120, 120);
+                                if (!liveInput.SendPointer(w.X, w.Y, wheel: step)) break;
+                                rem -= step;
+                            }
+                            break;
+                    }
+                }
+            }
+            return true;
+        }
+        finally
+        {
+            activeTakeoverTask = null;
+        }
+    }
 
     private ConsoleSwapChainRenderer CreateRenderer() => new(BindSwapChain, ReadCompositionScale,
         (name, detail) => AppDiagnostics.Write("Console", name, detail));
@@ -822,8 +925,16 @@ public sealed partial class ConsoleWindow
         Notify(L10n.Get("Console_Copied"));
     }, Notify);
 
-    private void OnSas(object sender, RoutedEventArgs e)
+    private async void OnSas(object sender, RoutedEventArgs e)
     {
+        if (Input == null && CanRequestTakeover)
+        {
+            if (!await TryAcquireInputControlAsync())
+            {
+                Notify(L10n.Get("Console_InputRejected"));
+                return;
+            }
+        }
         if (Input?.SendKeys((ConsoleKeyEvent[])[new(0x1D, false, true), new(0x38, false, true), new(0x53, true, true),
             new(0x53, true, false), new(0x38, false, false), new(0x1D, false, false)]) != true)
             Notify(L10n.Get("Console_InputRejected"));
@@ -833,7 +944,7 @@ public sealed partial class ConsoleWindow
     private void OnSurfaceFocus(object sender, RoutedEventArgs e)
     {
         keyboardCaptured = Input != null && confirmation == null;
-        SyncLocks();
+        if (keyboardCaptured) SyncLocks();
         SyncKeyboardHook();
     }
 
@@ -841,12 +952,12 @@ public sealed partial class ConsoleWindow
 
     private bool FocusGuestSurface()
     {
-        if (closing || !active || view != View.Connected || Input == null || confirmation != null || !Surface.IsTabStop)
+        if (closing || !active || view != View.Connected || (Input == null && !CanRequestTakeover) || confirmation != null || !Surface.IsTabStop)
             return false;
         bool focused = Surface.FocusState != FocusState.Unfocused || Surface.Focus(FocusState.Programmatic);
-        if (focused)
+        if (focused && Input != null)
         {
-            keyboardCaptured = Input != null;
+            keyboardCaptured = true;
             SyncLocks();
         }
         SyncKeyboardHook();
@@ -910,6 +1021,7 @@ public sealed partial class ConsoleWindow
     {
         touchHoldTimer.Stop();
         touchTracker.Reset();
+        pendingTakeoverInputs.Clear();
         SetRelativeMouseActive(false);
         keyboardCaptured = false;
         capturedPointer = null;
@@ -930,23 +1042,52 @@ public sealed partial class ConsoleWindow
 
     private void GuestKey(KeyRoutedEventArgs e, bool down)
     {
-        if (!keyboardCaptured || Input is not { } input) return;
         if ((uint)e.OriginalKey is >= 0xA6 and <= 0xB7) return;
         var status = e.KeyStatus;
-        bool accepted = e.OriginalKey == VirtualKey.Pause ? !down || input.SendPause()
-            : input.SendKey((ushort)status.ScanCode, status.IsExtendedKey, down);
+        ushort scanCode = (ushort)status.ScanCode;
+        bool extended = status.IsExtendedKey;
+        bool isPause = e.OriginalKey == VirtualKey.Pause;
+        if (!keyboardCaptured || Input is not { } input)
+        {
+            if (CanRequestTakeover)
+            {
+                if (down)
+                {
+                    if (pendingTakeoverInputs.Count < 16)
+                        pendingTakeoverInputs.Add(new PendingTakeoverKey(scanCode, extended, isPause));
+                    _ = TryAcquireInputControlAsync();
+                    e.Handled = true;
+                }
+                else if (activeTakeoverTask != null)
+                {
+                    for (int i = pendingTakeoverInputs.Count - 1; i >= 0; i--)
+                    {
+                        if (pendingTakeoverInputs[i] is PendingTakeoverKey k &&
+                            k.ScanCode == scanCode && k.Extended == extended && k.StillDown)
+                        {
+                            k.StillDown = false;
+                            break;
+                        }
+                    }
+                    e.Handled = true;
+                }
+            }
+            return;
+        }
+        bool accepted = isPause ? !down || input.SendPause()
+            : input.SendKey(scanCode, extended, down);
         if (!accepted && !down) Input?.ReleaseAllInputs();
         e.Handled = true;
     }
 
-    private bool PointOnScreen(PointerRoutedEventArgs e, out ushort x, out ushort y)
-        => TryGetGuestPoint(e, out _, out x, out y, allowOutside: false);
+    private bool PointOnScreen(PointerRoutedEventArgs e, out ushort x, out ushort y, bool allowStandby = false)
+        => TryGetGuestPoint(e, out _, out x, out y, allowOutside: false, allowStandby: allowStandby);
 
-    private bool TryGetGuestPoint(PointerRoutedEventArgs e, out Windows.Foundation.Point dip, out ushort x, out ushort y, bool allowOutside)
+    private bool TryGetGuestPoint(PointerRoutedEventArgs e, out Windows.Foundation.Point dip, out ushort x, out ushort y, bool allowOutside, bool allowStandby = false)
     {
         dip = default;
         x = y = 0;
-        if (liveSize is not { } size || Input == null || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0) return false;
+        if (liveSize is not { } size || (Input == null && (!allowStandby || !CanRequestTakeover)) || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0) return false;
         dip = e.GetCurrentPoint(Surface).Position;
         if (!allowOutside && capturedPointer != e.Pointer.PointerId &&
             (dip.X < 0 || dip.Y < 0 || dip.X >= Surface.ActualWidth || dip.Y >= Surface.ActualHeight)) return false;
@@ -1038,7 +1179,19 @@ public sealed partial class ConsoleWindow
     private void HandleTouchPressed(PointerRoutedEventArgs e)
     {
         if (touchTracker.IsActive) { e.Handled = true; return; }
-        if (!TryGetGuestPoint(e, out var dip, out ushort x, out ushort y, allowOutside: false) || Input is not { } input) return;
+        if (!TryGetGuestPoint(e, out var dip, out ushort x, out ushort y, allowOutside: false, allowStandby: true)) return;
+        if (Input is not { } input)
+        {
+            if (!CanRequestTakeover) return;
+            if (!touchTracker.Begin(e.Pointer.PointerId, dip.X, dip.Y, x, y)) { e.Handled = true; return; }
+            Surface.Focus(FocusState.Programmatic);
+            if (Surface.CapturePointer(e.Pointer)) capturedPointer = e.Pointer.PointerId;
+            touchHoldTimer.Stop();
+            touchHoldTimer.Start();
+            _ = TryAcquireInputControlAsync();
+            e.Handled = true;
+            return;
+        }
         if (!touchTracker.Begin(e.Pointer.PointerId, dip.X, dip.Y, x, y)) { e.Handled = true; return; }
 
         Surface.Focus(FocusState.Programmatic);
@@ -1165,10 +1318,53 @@ public sealed partial class ConsoleWindow
 
     private void PointerButtonChanged(PointerRoutedEventArgs e, bool down)
     {
-        if (!PointOnScreen(e, out var x, out var y) || Input is not { } input) return;
+        if (!PointOnScreen(e, out var x, out var y, allowStandby: true)) return;
         var properties = e.GetCurrentPoint(Surface).Properties;
         var button = PointerButton(properties.PointerUpdateKind);
         if (button == ConsolePointerButton.None) return;
+        if (Input is not { } input)
+        {
+            if (!CanRequestTakeover) return;
+            if (((pressedButtons & button) != 0) == down) { e.Handled = true; return; }
+            if (down)
+            {
+                pressedButtons |= button;
+                if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse)
+                {
+                    relativeAutoSuppressed = false;
+                    lastMouseClickTick = Environment.TickCount64;
+                }
+                Surface.Focus(FocusState.Programmatic);
+                if (Surface.CapturePointer(e.Pointer)) capturedPointer = e.Pointer.PointerId;
+                if (pendingTakeoverInputs.Count < 16)
+                    pendingTakeoverInputs.Add(new PendingTakeoverButton(x, y, button));
+                _ = TryAcquireInputControlAsync();
+            }
+            else
+            {
+                pressedButtons &= ~button;
+                if (activeTakeoverTask != null)
+                {
+                    for (int i = pendingTakeoverInputs.Count - 1; i >= 0; i--)
+                    {
+                        if (pendingTakeoverInputs[i] is PendingTakeoverButton b && b.Button == button && b.StillDown)
+                        {
+                            b.StillDown = false;
+                            b.UpX = x;
+                            b.UpY = y;
+                            break;
+                        }
+                    }
+                }
+                if (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && !properties.IsMiddleButtonPressed && capturedPointer != null)
+                {
+                    capturedPointer = null;
+                    Surface.ReleasePointerCapture(e.Pointer);
+                }
+            }
+            e.Handled = true;
+            return;
+        }
         // Deduplicate WinUI's repeated PointerUpdateKind transitions across PointerPressed and PointerMoved.
         if (((pressedButtons & button) != 0) == down) { e.Handled = true; return; }
         if (down) pressedButtons |= button;
@@ -1229,8 +1425,18 @@ public sealed partial class ConsoleWindow
     private void OnWheel(object sender, PointerRoutedEventArgs e)
     {
         var properties = e.GetCurrentPoint(Surface).Properties;
-        if (properties.IsHorizontalMouseWheel || !PointOnScreen(e, out var x, out var y)) return;
+        if (properties.IsHorizontalMouseWheel || !PointOnScreen(e, out var x, out var y, allowStandby: true)) return;
         int delta = properties.MouseWheelDelta;
+        if (delta == 0) return;
+        if (Input == null)
+        {
+            if (!CanRequestTakeover) return;
+            if (pendingTakeoverInputs.Count < 16)
+                pendingTakeoverInputs.Add(new PendingTakeoverWheel(x, y, delta));
+            _ = TryAcquireInputControlAsync();
+            e.Handled = true;
+            return;
+        }
         while (delta != 0)
         {
             short step = (short)Math.Clamp(delta, -120, 120);

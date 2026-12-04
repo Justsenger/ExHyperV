@@ -28,6 +28,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private ulong minimumCpuEpoch;
     private bool started, stopping, acceptingDeliveries;
     private int queued;
+    private Task<bool>? pendingTakeControl;
     private ConsoleDisconnectInfo? remoteEnd;
     private volatile ConsoleConnectionState state;
 
@@ -65,6 +66,114 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         get { lock (gate) return CanWrite(ConsoleCapabilities.Input) &&
             ((pipe!.Features & ConsoleIpcWire.DirectInput) == 0 || directInput?.Generation == control.Generation); }
     }
+
+    internal bool HasControl
+    {
+        get { lock (gate) return CanWrite(ConsoleCapabilities.Input); }
+    }
+
+    internal ulong ControlGeneration
+    {
+        get { lock (gate) return control.Generation; }
+    }
+
+    internal bool CanTakeControl
+    {
+        get
+        {
+            lock (gate)
+                return state == ConsoleConnectionState.Connected && !stopping && !SessionGrant.IsCancellationRequested &&
+                    control.CanView && Has(ConsoleCapabilities.Input) &&
+                    (control.HasControl || ((pipe?.Features ?? 0) & ConsoleIpcWire.DynamicControl) != 0);
+        }
+    }
+
+    internal Task<bool> TakeControlAsync(CancellationToken token = default) =>
+        TakeControlAsync(waitForUploadChannel: true, token);
+
+    internal Task<bool> TakeControlAsync(bool waitForUploadChannel, CancellationToken token = default)
+    {
+        Task<bool> inflight;
+        lock (gate)
+        {
+            if (!CanTakeControl || pipe is not { Closed: false } || session == 0)
+                return Task.FromResult(false);
+            if (control.HasControl && (!waitForUploadChannel || CanAcceptInput))
+                return Task.FromResult(true);
+            inflight = pendingTakeControl ??= TakeControlCoreAsync(waitForUploadChannel);
+        }
+        return token.CanBeCanceled ? inflight.WaitAsync(token) : inflight;
+    }
+
+    private async Task<bool> TakeControlCoreAsync(bool waitForUploadChannel)
+    {
+        try
+        {
+            ConsoleIpcChannel? channel;
+            ulong id;
+            bool needRpc;
+            lock (gate)
+            {
+                if (!CanTakeControl || pipe is not { Closed: false } activePipe || session == 0)
+                    return false;
+                if (control.HasControl && (!waitForUploadChannel || CanAcceptInput))
+                    return true;
+                needRpc = !control.HasControl;
+                channel = activePipe;
+                id = session;
+            }
+
+            if (needRpc)
+            {
+                if ((channel.Features & ConsoleIpcWire.DynamicControl) == 0)
+                    return false;
+                using var callTimeout = CancellationTokenSource.CreateLinkedTokenSource(SessionGrant);
+                callTimeout.CancelAfter(TimeSpan.FromSeconds(2));
+                using var reply = await channel.Call(IpcMessage.TakeControl, id, null, callTimeout.Token).ConfigureAwait(false);
+                bool accepted = reply.Flag();
+                ulong grantedGeneration = reply.ReadUInt64();
+                if (reply.BaseStream.Position != reply.BaseStream.Length)
+                    throw new IpcFailure(IpcFailure.Incompatible);
+                if (!accepted || grantedGeneration == 0)
+                    return false;
+            }
+
+            bool IsReady() => waitForUploadChannel ? CanAcceptInput : HasControl;
+            if (IsReady()) return true;
+
+            var readyTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnReady()
+            {
+                if (IsReady()) readyTcs.TrySetResult();
+            }
+            InputReadinessChanged += OnReady;
+            try
+            {
+                OnReady();
+                if (readyTcs.Task.IsCompleted) return true;
+                using var waitTimeout = CancellationTokenSource.CreateLinkedTokenSource(SessionGrant);
+                waitTimeout.CancelAfter(TimeSpan.FromMilliseconds(800));
+                await readyTcs.Task.WaitAsync(waitTimeout.Token).ConfigureAwait(false);
+                return IsReady();
+            }
+            catch (OperationCanceledException)
+            {
+                return IsReady();
+            }
+            finally
+            {
+                InputReadinessChanged -= OnReady;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            lock (gate) pendingTakeControl = null;
+        }
+    }
     public event Action? LoginCompleted;
     public event Action<ConsoleDisconnectInfo>? Disconnected;
     public event Action<ConsoleFrame>? FrameReceived;
@@ -97,7 +206,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             channel = await ConsoleIpcChannel.Open(discovery, role, true, Push, negotiation.Token,
                 11 | ConsoleIpcWire.DirectCpuFrames | ConsoleIpcWire.DirectInput | ConsoleIpcWire.DirectMicrophone |
                 ConsoleIpcWire.DirectSpeakers | ConsoleIpcWire.DirectGpuSignals | ConsoleIpcWire.DirectGpuLease |
-                ConsoleIpcWire.ExtendedClipboard).ConfigureAwait(false);
+                ConsoleIpcWire.ExtendedClipboard | ConsoleIpcWire.DynamicControl).ConfigureAwait(false);
             if (channel.Instance != access.Instance) throw new IpcFailure(IpcFailure.Denied);
             if (access.Snapshot.TransportKind == ConsoleTransportKind.GpuShared && (channel.Features & (2ul | ConsoleIpcWire.DirectGpuLease)) == 0)
                 throw new IpcFailure(IpcFailure.Incompatible);
