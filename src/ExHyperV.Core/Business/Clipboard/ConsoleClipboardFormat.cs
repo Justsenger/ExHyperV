@@ -4,13 +4,13 @@ namespace ExHyperV.Services;
 /// <param name="Id">剪贴板格式的编号。
 /// <fielddoc>
 /// <meaning>剪贴板格式的编号。</meaning>
-/// <values kind="options">13：Unicode 文本；8：DIB 位图；0xC000～0xFFFF：HTML 使用的注册格式编号。</values>
+/// <values kind="options">13：Unicode 文本；8：DIB 位图；0xC000～0xFFFF：HTML 或 PNG 使用的注册格式编号。</values>
 /// </fielddoc>
 /// </param>
 /// <param name="Name">注册剪贴板格式的名称。
 /// <fielddoc>
 /// <meaning>注册剪贴板格式的名称。</meaning>
-/// <values kind="format">HTML 使用 <c>HTML Format</c>，区分大小写；文本和 DIB 使用 null 或空字符串。</values>
+/// <values kind="format">HTML 使用 <c>HTML Format</c>，PNG 使用 <c>PNG</c>，区分大小写；文本和 DIB 使用 null 或空字符串。</values>
 /// </fielddoc>
 /// </param>
 /// <param name="Data">该格式的原始字节，只读视图保留调用方提供的内存。

@@ -88,8 +88,9 @@ internal sealed partial class ConsoleIpcSession
     {
         lock (gate)
         {
-            if (!CanWrite(ConsoleCapabilities.Clipboard) || !ProviderInfo.IsReady || !ProviderInfo.CanWrite ||
-                clipboard.Formats.Count > 256 || clipboard.Formats.Sum(f => (long)f.Data.Length + 12 + ConsoleIpcWire.Utf8.GetByteCount(f.Name ?? "")) > ConsoleIpcWire.Limit - 64) return false;
+            if (!CanWrite(ConsoleCapabilities.Clipboard) || !ProviderInfo.IsReady || !ProviderInfo.CanWrite) return false;
+            if (extendedClipboardReady) return SetExtendedClipboardLocked(clipboard);
+            if (clipboard.Formats.Count > 256 || clipboard.Formats.Sum(f => (long)f.Data.Length + 12 + ConsoleIpcWire.Utf8.GetByteCount(f.Name ?? "")) > ConsoleIpcWire.Limit - 64) return false;
             ulong generation = control.Generation;
             return Queue(IpcMessage.SetClipboard, w =>
             {
@@ -213,8 +214,15 @@ internal sealed partial class ConsoleIpcSession
                 var info = new ConsoleClipboardProviderInfo(r.String(), r.Id(), r.String(), r.Flag(), r.Flag(), r.Flag());
                 if (info.VmId != options.VmId || access.Guest != null && info.GuestSessionId != access.Guest)
                     throw new IpcFailure(IpcFailure.Denied);
-                lock (gate) ProviderInfo = info;
+                lock (gate)
+                {
+                    ProviderInfo = info;
+                    if (!info.IsReady) ClearExtendedClipboardStateLocked();
+                }
                 Raise(ClipboardAvailabilityChanged, info.IsReady);
+                break;
+            case >= IpcMessage.ClipboardCapabilityChanged and <= IpcMessage.ClipboardPasteAck:
+                ExtendedClipboardPush(type, r);
                 break;
             case IpcMessage.ClipboardData when Clipboard != null && ProviderInfo is { IsReady: true, CanRead: true }:
                 var formats = new ConsoleClipboardFormat[r.Count(256)];

@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
+using ExHyperV.ConsoleIpc;
+using ExHyperV.ConsoleIpc.Tests;
 using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -186,6 +188,186 @@ public sealed partial class ConsoleFileClipboardTests
         Assert.AreEqual(2L, BinaryPrimitives.ReadInt64LittleEndian(range.AsSpan(16)));
         backend.Emit(14, [13, 42], StreamId(range), 1);
         CollectionAssert.AreEqual(new byte[] { 13, 42 }, await transfer);
+    }
+
+    [TestMethod]
+    public async Task ConsoleIpcExtendedClipboardStreams64BitEpochFilesAndRejectsSliceGaps()
+    {
+        using var peer = new ConsoleIpcTestPeer(false) { DirectFeatures = ConsoleIpcWire.ExtendedClipboard };
+        using var client = new ConsoleIpcClient(peer, 1);
+        Guid vm = Guid.NewGuid();
+        var access = client.Inspect(vm, "viewer", wait: true);
+        await using var session = (ConsoleIpcSession)client.Session(new() { VmId = vm, RedirectClipboard = true }, access);
+
+        var remoteReady = new TaskCompletionSource<ConsoleRemoteFiles>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.FilesReceived += f => remoteReady.TrySetResult(f);
+        session.Start();
+        await peer.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await peer.Push(IpcMessage.ClipboardAvailability, w =>
+        {
+            w.Text("console-guest"); w.Write(vm.ToByteArray()); w.Text("guest");
+            w.Write(true); w.Write(true); w.Write(true);
+        });
+        Assert.IsFalse(session.IsFileClipboardReady);
+
+        var capSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.ClipboardAvailabilityChanged += _ => { if (session.IsFileClipboardReady) capSeen.TrySetResult(); };
+        await peer.Push(IpcMessage.ClipboardCapabilityChanged, w => w.Write(true));
+        await capSeen.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsTrue(session.IsFileClipboardReady);
+
+        // Emit 64-bit Guest epoch (> uint.MaxValue) file announce and read via ConsoleFileDataObject!
+        const ulong wideGuestEpoch = 0x0000010000000042UL;
+        byte[] group = ConsoleFileDescriptor.Encode([new("wide.bin", false, null, 777)]);
+        await peer.Push(IpcMessage.ClipboardFileAnnounce, w =>
+        {
+            w.Write(peer.Control.Generation);
+            w.Write(wideGuestEpoch);
+            w.Write(1);
+            w.Write(group.Length);
+            w.Write(0);
+            w.Write(group.Length);
+            w.Write(group);
+        });
+
+        var remote = await remoteReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(wideGuestEpoch, remote.Epoch);
+        remote.ReportPublishResult(true);
+
+        using (var ackReader = await peer.Receive(IpcMessage.ClipboardFileAck))
+        {
+            Assert.AreEqual(peer.Control.Generation, ackReader.ReadUInt64());
+            Assert.AreEqual(wideGuestEpoch, ackReader.ReadUInt64());
+            Assert.IsTrue(ackReader.Flag());
+        }
+
+        var readTask = Task.Run(() => ReadFromDataObject(remote));
+        using (var sizeReq = await peer.Receive(IpcMessage.ClipboardFileRequest))
+        {
+            _ = sizeReq.ReadUInt64();
+            Assert.AreEqual(wideGuestEpoch, sizeReq.ReadUInt64());
+            ulong reqId = sizeReq.ReadUInt64();
+            Assert.AreEqual(0, sizeReq.ReadInt32());
+            Assert.AreEqual(1u, sizeReq.ReadUInt32());
+            await peer.Push(IpcMessage.ClipboardFileResponse, w =>
+            {
+                w.Write(peer.Control.Generation);
+                w.Write(wideGuestEpoch);
+                w.Write(reqId);
+                w.Write(0u);
+                w.Write(8);
+                w.Write(4L);
+            });
+        }
+        using (var rangeReq = await peer.Receive(IpcMessage.ClipboardFileRequest))
+        {
+            _ = rangeReq.ReadUInt64();
+            Assert.AreEqual(wideGuestEpoch, rangeReq.ReadUInt64());
+            ulong reqId = rangeReq.ReadUInt64();
+            Assert.AreEqual(0, rangeReq.ReadInt32());
+            Assert.AreEqual(2u, rangeReq.ReadUInt32());
+            Assert.AreEqual(2L, rangeReq.ReadInt64());
+            await peer.Push(IpcMessage.ClipboardFileResponse, w =>
+            {
+                w.Write(peer.Control.Generation);
+                w.Write(wideGuestEpoch);
+                w.Write(reqId);
+                w.Write(0u);
+                w.Write(2);
+                w.Write([0x77, 0x88]);
+            });
+        }
+        CollectionAssert.AreEqual(new byte[] { 0x77, 0x88 }, await readTask);
+
+        // Slice gap in multi-slice announce must fail-close the session with EXT-IPC!
+        var disconnected = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Disconnected += info => disconnected.TrySetResult(info);
+        byte[] twoGroup = ConsoleFileDescriptor.Encode([new("a.bin", false, 1, null), new("b.bin", false, 2, null)]);
+        await peer.Push(IpcMessage.ClipboardFileAnnounce, w =>
+        {
+            w.Write(peer.Control.Generation); w.Write(wideGuestEpoch + 1);
+            w.Write(2); w.Write(twoGroup.Length); w.Write(0); w.Write(100); w.Write(twoGroup, 0, 100);
+        });
+        await peer.Push(IpcMessage.ClipboardFileAnnounce, w =>
+        {
+            w.Write(peer.Control.Generation); w.Write(wideGuestEpoch + 1);
+            w.Write(2); w.Write(twoGroup.Length); w.Write(104); w.Write(100); w.Write(twoGroup, 104, 100);
+        });
+        var disc = await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(IpcFailure.Incompatible, disc.ErrorCode);
+    }
+
+    [TestMethod]
+    public async Task ConsoleIpcMultiSliceAnnounceSupersedeReturnsFalseWithoutThrowing()
+    {
+        using var folder = new TestFolder();
+        string fileA = Path.Combine(folder.Path, "alpha.bin");
+        string fileB = Path.Combine(folder.Path, "beta.bin");
+        File.WriteAllBytes(fileA, [1, 2, 3, 4]);
+        File.WriteAllBytes(fileB, [5, 6, 7, 8]);
+
+        using var peer = new ConsoleIpcTestPeer(false) { DirectFeatures = ConsoleIpcWire.ExtendedClipboard };
+        using var client = new ConsoleIpcClient(peer, 1);
+        Guid vm = Guid.NewGuid();
+        var access = client.Inspect(vm, "viewer", wait: true);
+        await using var session = (ConsoleIpcSession)client.Session(new() { VmId = vm, RedirectClipboard = true }, access);
+
+        var capSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.ClipboardAvailabilityChanged += _ => { if (session.IsFileClipboardReady) capSeen.TrySetResult(); };
+        session.Start();
+        await peer.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await peer.Push(IpcMessage.ClipboardAvailability, w =>
+        {
+            w.Text("console-guest"); w.Write(vm.ToByteArray()); w.Text("guest");
+            w.Write(true); w.Write(true); w.Write(true);
+        });
+        await peer.Push(IpcMessage.ClipboardCapabilityChanged, w => w.Write(true));
+        await capSeen.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        IConsoleFileClipboard files = session;
+
+        // Fire 20 rapid back-to-back AnnounceAsync calls interleaved with SetClipboard/RevokeFiles
+        // without waiting for peer ACKs; superseded AnnounceAsync calls MUST return false cleanly (never throw!).
+        var tasks = new List<Task<bool>>(20);
+        var stormSelections = new List<ConsoleLocalFiles>(20);
+        for (int i = 0; i < 20; i++)
+        {
+            var sel = ConsoleLocalFiles.Capture([fileA], CancellationToken.None);
+            stormSelections.Add(sel);
+            tasks.Add(files.AnnounceAsync(sel, CancellationToken.None));
+            if ((i & 1) == 0)
+                Assert.IsTrue(session.SetClipboard(new([new(13u, null, Encoding.Unicode.GetBytes($"sup-{i}\0"))])));
+            else
+                files.RevokeFiles();
+        }
+
+        bool[] outcomes = await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(5));
+        foreach (bool ok in outcomes)
+            Assert.IsFalse(ok);
+        foreach (var s in stormSelections)
+            s.Dispose();
+
+        // Drain storm frames until the 2-file post-storm AnnounceAsync arrives, then ACK it and verify success!
+        using var finalSel = ConsoleLocalFiles.Capture([fileA, fileB], CancellationToken.None);
+        Task<bool> finalAnnounce = files.AnnounceAsync(finalSel, CancellationToken.None);
+        ulong finalEpoch = 0;
+        while (finalEpoch == 0)
+        {
+            using var msg = await peer.Receive(IpcMessage.ClipboardFileAnnounce).WaitAsync(TimeSpan.FromSeconds(5));
+            _ = msg.ReadUInt64(); // gen
+            ulong ep = msg.ReadUInt64();
+            int count = msg.ReadInt32();
+            if (count == 2)
+                finalEpoch = ep;
+        }
+        await peer.Push(IpcMessage.ClipboardFileAck, w =>
+        {
+            w.Write(peer.Control.Generation);
+            w.Write(finalEpoch);
+            w.Write(true);
+        });
+        Assert.IsTrue(await finalAnnounce.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     private static unsafe byte[] ReadFromDataObject(ConsoleRemoteFiles remote)

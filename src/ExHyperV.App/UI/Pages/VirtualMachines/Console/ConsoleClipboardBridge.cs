@@ -16,6 +16,8 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
 {
     private const int FormatLimit = 16 * 1024 * 1024, TotalLimit = 32 * 1024 * 1024;
     private static readonly uint Html = RegisterClipboardFormatW("HTML Format");
+    private static readonly uint Png = RegisterClipboardFormatW("PNG");
+    private bool AllowPng => channel is IConsoleClipboardProvider;
     private readonly IConsoleClipboard channel;
     private readonly DispatcherQueue dispatcher;
     private readonly Guid vmId;
@@ -97,7 +99,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                             observedSequence = GetClipboardSequenceNumber();
                             AppDiagnostics.Write("Clipboard", "GuestToHost", $"formats={guest.Formats.Count} seq={observedSequence}");
                         }
-                        else if (fileChannel != null && IsClipboardFormatAvailable(15) != 0)
+                        else if (fileChannel is { IsFileClipboardReady: true } && IsClipboardFormatAvailable(15) != 0)
                         {
                             if (!OwnsFileClipboard) ReleaseFileObject();
                             paths = ConsoleFileDropHost.ReadPaths(GetClipboardData(15));
@@ -105,7 +107,7 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                         else
                         {
                             if (!OwnsFileClipboard) ReleaseFileObject();
-                            var data = Read();
+                            var data = Read(AllowPng);
                             if (data == null)
                             {
                                 fileChannel?.RevokeFiles();
@@ -158,22 +160,25 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
 
     private async Task<bool> SendFilesAsync(string[] paths, long version, Func<bool>? focusForPaste = null)
     {
-        if (fileChannel == null || disposed || !focused() || !CanTransfer(false)) return false;
+        if (fileChannel is not { IsFileClipboardReady: true } || disposed || !focused() || !CanTransfer(false)) return false;
         capture?.Cancel();
         using var current = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         capture = current;
         try
         {
             var selection = await CaptureFilesAsync(paths, current.Token);
-            if (disposed || version != revision || !focused() || !CanTransfer(false) || current.IsCancellationRequested)
+            if (disposed || version != revision || !focused() || !CanTransfer(false) ||
+                !fileChannel.IsFileClipboardReady || current.IsCancellationRequested)
             {
                 selection.Dispose();
                 return false;
             }
             fingerprint = null;
             bool ok = await fileChannel.AnnounceAsync(selection, current.Token);
-            return ok && !disposed && version == revision && fileChannel.IsCurrent(selection) &&
-                (focusForPaste == null || focusForPaste() && fileChannel.PasteIfCurrent(selection));
+            if (!ok || disposed || version != revision || !fileChannel.IsCurrent(selection))
+                return false;
+            return focusForPaste == null ||
+                (focusForPaste() && await fileChannel.PasteIfCurrentAsync(selection, current.Token));
         }
         catch (OperationCanceledException) when (current.IsCancellationRequested) { return false; }
         finally { if (capture == current) capture = null; }
@@ -203,7 +208,11 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
 
     private void OnGuestFiles(ConsoleRemoteFiles files) => dispatcher.TryEnqueue(() =>
     {
-        if (disposed || !focused() || !CanTransfer(true) || !files.IsCurrent) return;
+        if (disposed || !focused() || !CanTransfer(true) || !files.IsCurrent)
+        {
+            files.ReportPublishResult(false);
+            return;
+        }
         capture?.Cancel();
         _ = PublishGuestFilesAsync(files, ++revision);
     });
@@ -214,15 +223,29 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         {
             for (int attempt = 1; attempt <= 5; attempt++)
             {
-                if (disposed || !focused() || !CanTransfer(true) || revision != version || !files.IsCurrent) return;
-                try { PublishFileObject(files); return; }
+                if (disposed || !focused() || !CanTransfer(true) || revision != version || !files.IsCurrent)
+                {
+                    files.ReportPublishResult(false);
+                    return;
+                }
+                try
+                {
+                    PublishFileObject(files);
+                    files.ReportPublishResult(true);
+                    return;
+                }
                 catch (COMException e) when (e.HResult == unchecked((int)0x800401d0) && attempt < 5)
                 {
                     await Task.Delay(25 * attempt, lifetime.Token);
                 }
             }
+            files.ReportPublishResult(false);
         }
-        catch (Exception) { if (!disposed && revision == version) notify(L10n.Get("Console_ClipboardFailed")); }
+        catch (Exception)
+        {
+            files.ReportPublishResult(false);
+            if (!disposed && revision == version) notify(L10n.Get("Console_ClipboardFailed"));
+        }
     }
 
     private unsafe void PublishFileObject(ConsoleRemoteFiles files)
@@ -252,13 +275,20 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         oleObject = 0;
     }
 
+    private static uint CanonicalFormatKey(ConsoleClipboardFormat f) => f.Name switch
+    {
+        "HTML Format" => 0x48544D01u,
+        "PNG" => 0x504E4701u,
+        _ => f.Id
+    };
+
     private static byte[] Hash(ConsoleClipboardData data)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Span<byte> header = stackalloc byte[8];
-        foreach (var format in data.Formats.OrderBy(f => f.Name == null ? f.Id : uint.MaxValue))
+        foreach (var format in data.Formats.OrderBy(CanonicalFormatKey))
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(header, format.Name == null ? format.Id : uint.MaxValue);
+            BinaryPrimitives.WriteUInt32LittleEndian(header, CanonicalFormatKey(format));
             BinaryPrimitives.WriteInt32LittleEndian(header[4..], format.Data.Length);
             hash.AppendData(header);
             hash.AppendData(format.Data.Span);
@@ -266,11 +296,12 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
         return hash.GetHashAndReset();
     }
 
-    private static ConsoleClipboardData? Read()
+    private static ConsoleClipboardData? Read(bool includePng)
     {
         var formats = new List<ConsoleClipboardFormat>();
         int total = 4;
-        foreach (uint id in (uint[])[13, 8, Html])
+        uint[] order = includePng ? [13u, 8u, Html, Png] : [13u, 8u, Html];
+        foreach (uint id in order)
         {
             if (id == 0 || IsClipboardFormatAvailable(id) == 0) continue;
             nint memory = GetClipboardData(id);
@@ -289,9 +320,11 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
                     if (end < 0) continue;
                     length = (end + 1) * 2;
                 }
-                total += length + 12 + (id == Html ? 11 : 0);
+                string? name = id == Html ? "HTML Format" : id == Png ? "PNG" : null;
+                int nameBytes = id == Html ? 11 : id == Png ? 3 : 0;
+                total += length + 12 + nameBytes;
                 if (total > TotalLimit) break;
-                formats.Add(new(id, id == Html ? "HTML Format" : null, bytes.AsMemory(0, length)));
+                formats.Add(new(id, name, bytes.AsMemory(0, length)));
             }
             finally { GlobalUnlock(memory); }
         }
@@ -300,25 +333,27 @@ internal sealed partial class ConsoleClipboardBridge : IDisposable
 
     private static ConsoleClipboardData? ValidateForWrite(ConsoleClipboardData data)
     {
-        var accepted = new List<ConsoleClipboardFormat>(3);
+        var accepted = new List<ConsoleClipboardFormat>(4);
         int total = 4;
         int seen = 0;
         foreach (var format in data.Formats)
         {
-            uint id = format.Name == "HTML Format" ? Html : format.Id;
-            if (id == 0 || (id != Html && id is not (8 or 13))) continue;
-            int bit = id switch { 13 => 1, 8 => 2, _ => 4 };
+            uint id = format.Name == "HTML Format" ? Html : format.Name == "PNG" ? Png : format.Id;
+            if (id == 0 || (id != Html && id != Png && id is not (8 or 13))) continue;
+            int bit = id == 13 ? 1 : id == 8 ? 2 : id == Html ? 4 : 8;
             if ((seen & bit) != 0) continue;
             var bytes = format.Data.Span;
             if (bytes.Length is 0 or > FormatLimit ||
                 (id == 13 && ((bytes.Length & 1) != 0 || bytes[^2] != 0 || bytes[^1] != 0)))
                 continue;
-            int size = bytes.Length + 12 + (id == Html ? 11 : 0);
+            string? name = id == Html ? "HTML Format" : id == Png ? "PNG" : null;
+            int nameBytes = id == Html ? 11 : id == Png ? 3 : 0;
+            int size = bytes.Length + 12 + nameBytes;
             if (size > TotalLimit - total) continue;
             seen |= bit;
             total += size;
-            accepted.Add(new(id, id == Html ? "HTML Format" : null, format.Data));
-            if (accepted.Count == 3) break;
+            accepted.Add(new(id, name, format.Data));
+            if (accepted.Count == 4) break;
         }
         return accepted.Count == 0 && data.Formats.Count != 0 ? null : new(accepted);
     }

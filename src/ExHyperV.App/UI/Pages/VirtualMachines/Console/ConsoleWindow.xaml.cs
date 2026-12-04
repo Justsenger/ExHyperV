@@ -222,8 +222,9 @@ public sealed partial class ConsoleWindow : Window
             Notify(L10n.Get("Console_DropEnhancedOnly"));
             return;
         }
-        if (session?.BackendId != ConsoleService.RdpEnhancedBackendId || clipboard is not { } bridge ||
-            relativeMouseActive || !Granted(ConsoleCapabilities.Clipboard) || confirmation != null) return;
+        if (session is not IConsoleFileClipboard { IsFileClipboardReady: true } || clipboard is not { } bridge ||
+            relativeMouseActive || !Granted(ConsoleCapabilities.Clipboard) || !Granted(ConsoleCapabilities.Input) ||
+            confirmation != null) return;
         droppingFiles = true;
         try
         {

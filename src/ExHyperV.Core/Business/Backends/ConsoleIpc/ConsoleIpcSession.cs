@@ -4,7 +4,8 @@ using Microsoft.Win32.SafeHandles;
 namespace ExHyperV.ConsoleIpc;
 
 internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVideoSource, IConsoleGpuSource,
-    IConsoleDisplayModes, IConsoleCursorStateSource, IConsoleInput, IConsoleClipboardProvider, IConsoleAudioInput, IConsoleAudioOutput
+    IConsoleDisplayModes, IConsoleCursorStateSource, IConsoleInput, IConsoleClipboardProvider, IConsoleFileClipboard, IConsoleRemoteFileSource,
+    IConsoleAudioInput, IConsoleAudioOutput
 {
     private readonly object gate = new();
     private readonly ConsoleIpcDiscovery discovery;
@@ -95,7 +96,8 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             negotiation.CancelAfter(options.ConnectTimeout);
             channel = await ConsoleIpcChannel.Open(discovery, role, true, Push, negotiation.Token,
                 11 | ConsoleIpcWire.DirectCpuFrames | ConsoleIpcWire.DirectInput | ConsoleIpcWire.DirectMicrophone |
-                ConsoleIpcWire.DirectSpeakers | ConsoleIpcWire.DirectGpuSignals | ConsoleIpcWire.DirectGpuLease).ConfigureAwait(false);
+                ConsoleIpcWire.DirectSpeakers | ConsoleIpcWire.DirectGpuSignals | ConsoleIpcWire.DirectGpuLease |
+                ConsoleIpcWire.ExtendedClipboard).ConfigureAwait(false);
             if (channel.Instance != access.Instance) throw new IpcFailure(IpcFailure.Denied);
             if (access.Snapshot.TransportKind == ConsoleTransportKind.GpuShared && (channel.Features & (2ul | ConsoleIpcWire.DirectGpuLease)) == 0)
                 throw new IpcFailure(IpcFailure.Incompatible);
@@ -147,6 +149,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 StopDirectCpu();
                 StopDirectSpeakers();
                 CloseDirectUploads();
+                StopExtendedClipboardLocked();
                 ring?.Dispose();
                 latest?.Dispose();
                 latest = null;
@@ -272,7 +275,11 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
                 {
                     if (next.Generation < control.Generation || next.Generation == control.Generation && next.HasControl != control.HasControl)
                         throw new IpcFailure(IpcFailure.Incompatible);
-                    if (next.Generation != control.Generation || !next.HasControl || !next.CanView) CloseDirectUploads();
+                    if (next.Generation != control.Generation || !next.HasControl || !next.CanView)
+                    {
+                        CloseDirectUploads();
+                        ClearExtendedClipboardStateLocked();
+                    }
                     control = next;
                     if (!next.CanView) { remoteEnd = new(IpcFailure.Denied, "EXT-403"); pipe?.Dispose(); }
                 }
