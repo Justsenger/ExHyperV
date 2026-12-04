@@ -399,6 +399,18 @@ public sealed class WindowsGpuPvCustomizationTests
             Assert.AreEqual(nvidiaPkg, vkWinner.PackagePlan.PrimaryPackageName);
             Assert.AreEqual(2, mergeIN.VulkanSpecs.Count);
 
+            var secondIntel = intelVendorPlan with
+            {
+                IntelRuntimeSpec = intelVendorPlan.IntelRuntimeSpec! with
+                {
+                    DisplayClassSubKeyName = "0003",
+                    LevelZeroDriverPath = @"C:\Intel\second\ze_intel_gpu64.dll"
+                }
+            };
+            var multiIntel = GpuWindowsPlanMergerAndExecutor.MergePlans(fullGuest, [secondIntel, intelVendorPlan]);
+            CollectionAssert.AreEqual(new[] { intelVendorPlan.IntelRuntimeSpec!.LevelZeroDriverPath, secondIntel.IntelRuntimeSpec.LevelZeroDriverPath },
+                multiIntel.IntelRuntimeSpecs.Select(spec => spec.LevelZeroDriverPath).ToArray());
+
             // Guest capability filtering: HasSysWow64 = false strips SysWOW64 file rules and Wow64X86 MFTs.
             var noWowGuest = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, HasSysWow64: false, HasSyChpe32: false, HasProgramData: true);
             GpuWindowsMergedPlan mergedNoWow = GpuWindowsPlanMergerAndExecutor.MergePlans(noWowGuest, new[] { intelVendorPlan, nvidiaVendorPlan });
@@ -423,6 +435,71 @@ public sealed class WindowsGpuPvCustomizationTests
         finally
         {
             Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void IntelRuntime_RegistersAllDriversAcrossControlSetsWithoutHyperVVideo()
+    {
+        const string store = @"C:\Windows\System32\HostDriverStore\FileRepository";
+        const string primaryPackage = store + @"\current";
+        const string primary = primaryPackage + @"\ze_intel_gpu64.dll";
+        const string secondary = store + @"\second\ze_intel_gpu64.dll";
+        const string custom = @"C:\My Drivers\ze_intel_gpu64.dll";
+        const string other = store + @"\custom\other.dll";
+        const string variable = "ZE_ENABLE_ALT_DRIVERS";
+        const string environmentPath = @"Control\Session Manager\Environment";
+        var runtimeValue = new GpuRegistryValueSpec("DriverStorePathForComputeRuntime", nameof(RegistryValueKind.String), StringValue: primaryPackage);
+        var plan = new GpuWindowsMergedPlan(new(GuestWindowsArchitecture.X64, true, false, true), [], null,
+            [new("0001", [runtimeValue], primary), new("0002", [], secondary), new("0005", [], primary.ToUpperInvariant())],
+            [], [], [], null, null);
+
+        string scratch = @"Software\ExHyperVGpuTest_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var root = Registry.CurrentUser.CreateSubKey(scratch);
+            string kernelRoot = SafeOfflineRegistry.QueryKernelKeyName(root.Handle, scratch);
+            using var select = root.CreateSubKey("Select");
+            select.SetValue("Current", 1);
+            select.SetValue("Default", 2);
+            string[] controlSets = ["ControlSet001", "ControlSet002", "ControlSet003"];
+            foreach (string cs in controlSets)
+            {
+                using var adapters = root.CreateSubKey($@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}");
+                using var indirect = adapters.CreateSubKey("0001");
+                indirect.SetValue("MatchingDeviceId", cs == "ControlSet001" ? "RdpIdd_IndirectDisplay" : @"Root\VirtualDisplay");
+                using var render = adapters.CreateSubKey("0002");
+                render.SetValue("InfPath", "vrd.inf");
+                using var additionalRender = adapters.CreateSubKey("0003");
+                additionalRender.SetValue("MatchingDeviceId", @"PCI\VEN_1414&DEV_008E");
+            }
+
+            using var environment = root.CreateSubKey($@"ControlSet001\{environmentPath}");
+            environment.SetValue(variable, $" {custom} , ,{other},{store.ToUpperInvariant()}\\OLD\\ZE_INTEL_GPU64.DLL,{primary.ToUpperInvariant()} ");
+            var warnings = new List<string>();
+            for (int application = 0; application < 2; application++)
+                GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(root, kernelRoot, plan, warnings.Add);
+
+            Assert.AreEqual(0, warnings.Count, string.Join(Environment.NewLine, warnings));
+            foreach (string cs in controlSets)
+            {
+                using var env = root.OpenSubKey($@"{cs}\{environmentPath}")!;
+                string expectedPaths = cs == "ControlSet001" ? $"{custom},{other},{primary},{secondary}" : $"{primary},{secondary}";
+                Assert.AreEqual(expectedPaths, env.GetValue(variable));
+                Assert.AreEqual(RegistryValueKind.String, env.GetValueKind(variable));
+                using var adapters = root.OpenSubKey($@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}")!;
+                using var indirect = adapters.OpenSubKey("0001")!;
+                Assert.AreEqual(primaryPackage, indirect.GetValue("DriverStorePathForComputeRuntime"));
+                using var render = adapters.OpenSubKey("0002")!;
+                Assert.AreEqual(secondary, render.GetValue("LevelZeroDriverPath"));
+                using var additionalRender = adapters.OpenSubKey("0003")!;
+                Assert.AreEqual(primary, additionalRender.GetValue("LevelZeroDriverPath"));
+                Assert.IsNull(adapters.OpenSubKey("0000"));
+            }
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false);
         }
     }
 
@@ -1149,9 +1226,14 @@ public sealed class WindowsGpuPvCustomizationTests
                     }
 
                     var warnings = new List<string>();
+                    using var foreignBackup = conflictRoot.CreateSubKey($@"ControlSet002\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\0000");
+                    foreignBackup.SetValue("MatchingDeviceId", @"Root\VEN_10DE&DEV_2684");
+                    foreignBackup.SetValue("InfPath", "vrd.inf");
                     GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(conflictRoot, conflictKernelRoot, mergedIN, warnings.Add);
 
-                    Assert.IsTrue(warnings.Count >= 1, "Expected Intel conflict warning.");
+                    Assert.AreEqual(2, warnings.Count, string.Join(Environment.NewLine, warnings));
+                    Assert.IsNull(foreignBackup.GetValue("IntelGfxDrvInstallPath"));
+                    Assert.IsNull(foreignBackup.GetValue("LevelZeroDriverPath"));
                     using var verifyNvSurvives = conflictRoot.OpenSubKey(@"ControlSet001\Services\nvlddmkm");
                     Assert.IsNotNull(verifyNvSurvives, "NVIDIA nvlddmkm bootstrap MUST still be applied even if Intel slot conflicts!");
                     Assert.AreEqual(3, verifyNvSurvives.GetValue("Start"));

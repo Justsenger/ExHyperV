@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace ExHyperV.Services;
@@ -69,9 +70,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
         // 3. Validate & merge NVIDIA DrsPath singleton.
         GpuNvidiaDrsSpec? mergedDrs = orderedPlans.Select(p => p.NvidiaDrsSpec).FirstOrDefault(d => d != null);
 
-        // 4. Validate & merge Intel runtime specs (check DisplayClassSubKeyName & Hyper-V Video LevelZero anchor) & per-view Intel MDF COM paths.
+        // Merge Intel runtime values by display-class slot and MDF COM paths by registry view.
         var intelBySubKey = new Dictionary<string, GpuIntelRuntimeSpec>(StringComparer.OrdinalIgnoreCase);
-        string? sharedLevelZeroAnchor = null;
         var intelMdfByView = new Dictionary<GpuRegistryView, GpuIntelMdfSpec>();
         foreach (GpuWindowsVendorPlan plan in orderedPlans)
         {
@@ -100,20 +100,12 @@ internal static class GpuWindowsPlanMergerAndExecutor
 
             if (plan.IntelRuntimeSpec == null) continue;
             GpuIntelRuntimeSpec spec = plan.IntelRuntimeSpec;
-            if (!string.IsNullOrWhiteSpace(spec.LevelZeroDriverPath))
-            {
-                if (sharedLevelZeroAnchor == null)
-                    sharedLevelZeroAnchor = spec.LevelZeroDriverPath;
-                else if (!string.Equals(sharedLevelZeroAnchor, spec.LevelZeroDriverPath, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(
-                        $"多张 Intel 显卡要求不同的 LevelZeroDriverPath 锚点（{sharedLevelZeroAnchor} 与 {spec.LevelZeroDriverPath}），已中止冲突写入。");
-            }
-
             if (intelBySubKey.TryGetValue(spec.DisplayClassSubKeyName, out var prevIntel))
             {
                 string prevSummary = string.Join("|", prevIntel.RuntimeValues.OrderBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Select(FormatRegistryValuePayload));
                 string nextSummary = string.Join("|", spec.RuntimeValues.OrderBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Select(FormatRegistryValuePayload));
-                if (!string.Equals(prevSummary, nextSummary, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(prevSummary, nextSummary, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(prevIntel.LevelZeroDriverPath, spec.LevelZeroDriverPath, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"Intel 显示类子键 {spec.DisplayClassSubKeyName} 存在多卡运行时配置冲突。");
             }
             else
@@ -501,14 +493,36 @@ internal static class GpuWindowsPlanMergerAndExecutor
             }
         }
 
-        // 2. Apply Intel runtime values & LevelZero anchor per control set, isolating backup control-set conflicts from CurrentControlSet.
-        foreach (GpuIntelRuntimeSpec intelSpec in plan.IntelRuntimeSpecs)
-        {
-            foreach (string cs in controlSets)
-            {
-                bool isCurrentCs = cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase);
-                string classRoot = $@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}";
+        if (plan.IntelRuntimeSpecs.Count == 0) return;
 
+        var driverPaths = plan.IntelRuntimeSpecs
+            .Select(spec => spec.LevelZeroDriverPath?.Trim())
+            .OfType<string>()
+            .Where(path => path.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var existingControlSets = mountedSystemRoot.GetSubKeyNames()
+            .Where(name => name.Length == "ControlSet000".Length &&
+                name.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase) && name.TakeLast(3).All(char.IsAsciiDigit));
+        foreach (string cs in controlSets.Union(existingControlSets, StringComparer.OrdinalIgnoreCase))
+        {
+            bool isCurrentCs = cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase);
+            string classRoot = $@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}";
+            if (driverPaths.Length > 0)
+            {
+                using var environment = SafeOfflineRegistry.CreateVerifiedSubKey(
+                    mountedSystemRoot, mountKeyName, $@"{cs}\Control\Session Manager\Environment");
+                const string variable = "ZE_ENABLE_ALT_DRIVERS";
+                string existing = environment.GetValue(variable, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
+                var customPaths = existing.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .Where(path => !IsHostDriverStoreIntelDriver(path));
+                environment.SetValue(variable, string.Join(",", customPaths.Union(driverPaths, StringComparer.OrdinalIgnoreCase)), RegistryValueKind.String);
+                WriteLevelZeroDisplayPaths(mountedSystemRoot, mountKeyName, classRoot, plan.IntelRuntimeSpecs, driverPaths[0]);
+            }
+
+            // The compute runtime reads the host-projected display-class slot even in a headless guest.
+            foreach (GpuIntelRuntimeSpec intelSpec in plan.IntelRuntimeSpecs)
+            {
                 using (var existingRuntimeKey = SafeOfflineRegistry.OpenVerifiedSubKey(
                     mountedSystemRoot,
                     mountKeyName,
@@ -526,22 +540,6 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     }
                 }
 
-                string? anchorSubKey = null;
-                if (!string.IsNullOrWhiteSpace(intelSpec.LevelZeroDriverPath))
-                {
-                    anchorSubKey = FindOfflineHyperVVideoClassSubKeyName(mountedSystemRoot, mountKeyName, classRoot);
-                    if (string.IsNullOrWhiteSpace(anchorSubKey))
-                    {
-                        string anchorMsg = $"来宾控制集 {cs} 中未找到 Microsoft Hyper-V Video 显示类锚点键。";
-                        if (isCurrentCs)
-                            HandleVendorSystemWarning(anchorMsg);
-                        else
-                            onWarning?.Invoke($"[GPU 注册表增强警告] {anchorMsg}");
-                        if (isCurrentCs)
-                            continue;
-                    }
-                }
-
                 using (var runtimeKey = SafeOfflineRegistry.CreateVerifiedSubKey(
                     mountedSystemRoot,
                     mountKeyName,
@@ -549,16 +547,6 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 {
                     foreach (GpuRegistryValueSpec val in intelSpec.RuntimeValues)
                         runtimeKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
-                }
-
-                if (!string.IsNullOrWhiteSpace(intelSpec.LevelZeroDriverPath) && !string.IsNullOrWhiteSpace(anchorSubKey))
-                {
-                    using var anchorKey = SafeOfflineRegistry.OpenVerifiedSubKey(
-                        mountedSystemRoot,
-                        mountKeyName,
-                        $@"{classRoot}\{anchorSubKey}",
-                        writable: true);
-                    anchorKey?.SetValue("LevelZeroDriverPath", intelSpec.LevelZeroDriverPath, RegistryValueKind.String);
                 }
             }
         }
@@ -780,9 +768,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
         }
 
         // Reject contradictory non-Intel, non-Microsoft PCI vendor IDs even if an OEM description mentions Intel.
-        if (matchingDeviceId.Contains("VEN_", StringComparison.OrdinalIgnoreCase) &&
-            !matchingDeviceId.Contains("VEN_8086", StringComparison.OrdinalIgnoreCase) &&
-            !matchingDeviceId.Contains("VEN_1414", StringComparison.OrdinalIgnoreCase))
+        if (HasForeignPciVendor(matchingDeviceId))
         {
             return false;
         }
@@ -794,19 +780,39 @@ internal static class GpuWindowsPlanMergerAndExecutor
             return true;
         }
 
-        return IsHyperVVideoClassKey(driverDesc, providerName, infPath) ||
-               infPath.Equals("vrd.inf", StringComparison.OrdinalIgnoreCase) ||
-               (providerName.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) &&
-                driverDesc.Contains("Virtual Render", StringComparison.OrdinalIgnoreCase));
+        return matchingDeviceId.Equals("RdpIdd_IndirectDisplay", StringComparison.OrdinalIgnoreCase) ||
+               matchingDeviceId.StartsWith(@"Root\", StringComparison.OrdinalIgnoreCase) ||
+               IsLevelZeroDisplayTarget(driverDesc, providerName, infPath, matchingDeviceId);
     }
 
-    private static string? FindOfflineHyperVVideoClassSubKeyName(
+    private static bool HasForeignPciVendor(string deviceId) =>
+        Regex.IsMatch(deviceId, @"VEN_(?!(?:8086|1414)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static bool IsLevelZeroDisplayTarget(string driverDesc, string providerName, string infPath, string matchingDeviceId) =>
+        IsHyperVVideoClassKey(driverDesc, providerName, infPath) ||
+        infPath.Equals("vrd.inf", StringComparison.OrdinalIgnoreCase) ||
+        matchingDeviceId.Equals(@"PCI\VEN_1414&DEV_008E", StringComparison.OrdinalIgnoreCase) ||
+        matchingDeviceId.StartsWith(@"PCI\VEN_1414&DEV_008E&", StringComparison.OrdinalIgnoreCase) ||
+        (providerName.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) &&
+         driverDesc.Contains("Virtual Render", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsHostDriverStoreIntelDriver(string path)
+    {
+        string fileName = Path.GetFileName(path);
+        return (@"\" + path.Replace('/', '\\')).Contains(@"\HostDriverStore\FileRepository\", StringComparison.OrdinalIgnoreCase) &&
+               fileName.StartsWith("ze_intel_gpu", StringComparison.OrdinalIgnoreCase) &&
+               fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void WriteLevelZeroDisplayPaths(
         RegistryKey mountedSystemRoot,
         string mountKeyName,
-        string classRoot)
+        string classRoot,
+        IReadOnlyList<GpuIntelRuntimeSpec> specs,
+        string primaryPath)
     {
         using var classKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, classRoot, writable: false);
-        if (classKey == null) return null;
+        if (classKey == null) return;
 
         foreach (string subKeyName in classKey.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
         {
@@ -820,7 +826,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     mountedSystemRoot,
                     mountKeyName,
                     $@"{classRoot}\{subKeyName}",
-                    writable: false);
+                    writable: true);
             }
             catch (UnauthorizedAccessException) { continue; }
             catch (System.Security.SecurityException) { continue; }
@@ -833,13 +839,15 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 string providerName = candidate.GetValue("ProviderName")?.ToString() ?? string.Empty;
                 string infPath = candidate.GetValue("InfPath")?.ToString() ?? string.Empty;
 
-                if (IsHyperVVideoClassKey(driverDesc, providerName, infPath))
-                {
-                    return subKeyName;
-                }
+                string matchingDeviceId = candidate.GetValue("MatchingDeviceId")?.ToString() ?? string.Empty;
+                if (!IsLevelZeroDisplayTarget(driverDesc, providerName, infPath, matchingDeviceId) ||
+                    HasForeignPciVendor(matchingDeviceId)) continue;
+
+                string? matchingPath = specs.FirstOrDefault(spec =>
+                    subKeyName.Equals(spec.DisplayClassSubKeyName, StringComparison.OrdinalIgnoreCase))?.LevelZeroDriverPath;
+                candidate.SetValue("LevelZeroDriverPath", string.IsNullOrWhiteSpace(matchingPath) ? primaryPath : matchingPath.Trim(),
+                    RegistryValueKind.String);
             }
         }
-
-        return null;
     }
 }
