@@ -424,6 +424,20 @@ public static partial class VmProcessorService
                 "ModifyResourceSettings",
                 p => p["ResourceSettings"] = new string[] { xml });
 
+            if (result.Success && (selection.Contains(nameof(VmProcessorSettings.MaxProcessorsPerNumaNode))
+                || selection.Contains(nameof(VmProcessorSettings.MaxNumaNodesPerSocket))))
+            {
+                var mem = await VmMemoryService.GetVmMemorySettingsAsync(vmId).ConfigureAwait(false);
+                if (mem.HasData && !mem.Data.Values.DynamicMemoryEnabled)
+                {
+                    var numa = await WmiApi.QueryFirstAsync(
+                        $"SELECT VirtualNumaEnabled FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                        obj => obj.TryGet<bool>("VirtualNumaEnabled")).ConfigureAwait(false);
+                    if (numa.HasData && numa.Data == false)
+                        await VmMemoryService.SetVirtualNumaEnabledAsync(vmId, true).ConfigureAwait(false);
+                }
+            }
+
             if (!result.Success || checkAfterWrite.Count == 0) return result;
             var readBack = await WmiApi.GetByPathAsync(processorPath!,
                 row => checkAfterWrite.Keys.ToDictionary(name => name, name => row[name]));
