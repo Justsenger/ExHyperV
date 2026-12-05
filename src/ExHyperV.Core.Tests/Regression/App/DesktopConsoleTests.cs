@@ -206,6 +206,119 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void GpuPresentFailurePermanentlyRequestsCpu(bool afterReopen)
+    {
+        using var session = new RecoverySession();
+        if (afterReopen)
+        {
+            session.LoseDelivery();
+            session.Retry();
+        }
+        session.AcceptGpu = false;
+        session.SendGpuFrame();
+        Assert.AreEqual(1, session.Current.CpuRequests);
+        Assert.IsTrue(session.Current.Disposed);
+        Assert.AreEqual(afterReopen ? 2 : 1, session.CpuNotifications);
+        Assert.HasCount(afterReopen ? 1 : 0, session.Timers);
+    }
+
+    [TestMethod]
+    public void CpuFramesContinueUntilGpuPresentsAndRestartsItsRetryBudget()
+    {
+        using var session = new RecoverySession();
+        session.SendGpuFrame();
+        session.LoseDelivery();
+        session.SendCpuFrame();
+        Assert.AreEqual(1, session.CpuFrames);
+        session.Retry();
+        session.LoseDelivery();
+        Assert.AreEqual(1, session.Current.CpuRequests);
+        Assert.AreEqual(1, session.CpuNotifications);
+        session.Retry();
+        session.SendCpuFrame();
+        Assert.AreEqual(2, session.CpuFrames);
+        session.SendGpuFrame();
+        session.SendCpuFrame();
+        Assert.AreEqual(2, session.GpuFrames);
+        Assert.AreEqual(2, session.CpuFrames);
+
+        session.LoseDelivery();
+        Assert.AreEqual(2, session.CpuNotifications);
+        session.Retry();
+        session.LoseDelivery();
+        session.Retry();
+        session.LoseDelivery();
+        CollectionAssert.AreEqual(new[] { 1500, 3000, 1500, 3000, 6000 }, session.Delays);
+    }
+
+    [TestMethod]
+    public void StrictGpuSessionRecoversWithoutCpuNotification()
+    {
+        using var session = new RecoverySession();
+        session.SendGpuFrame();
+        session.Current.RejectCpu = true;
+        session.LoseDelivery();
+        Assert.AreEqual(1, session.Current.CpuRequests);
+        Assert.IsTrue(session.Current.Disposed);
+        Assert.AreEqual(0, session.CpuNotifications);
+        session.Retry();
+        session.SendGpuFrame();
+        Assert.AreEqual(2, session.GpuFrames);
+        Assert.AreEqual(0, session.CpuNotifications);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CancelingRecoveryIgnoresQueuedAndLateTimerCallbacks(bool dispose)
+    {
+        using var session = new RecoverySession();
+        session.LoseDelivery();
+        var timer = session.Timers.Single();
+        timer.Fire();
+        if (dispose) session.Dispose();
+        else session.Presenter.RequestCpu();
+        Assert.IsTrue(timer.Disposed);
+        timer.Fire();
+        session.Drain();
+        Assert.AreEqual(1, session.Opens);
+        Assert.AreEqual(1, session.CpuNotifications);
+    }
+
+    [TestMethod]
+    public void DeliveriesLostBeforeFirstFrameExhaustAllRetries()
+    {
+        using var session = new RecoverySession();
+        session.LoseDelivery();
+        for (int i = 0; i < 3; i++)
+        {
+            session.Retry();
+            session.LoseDelivery();
+            Assert.AreEqual(1, session.Current.CpuRequests);
+            Assert.IsTrue(session.Current.Disposed);
+        }
+        CollectionAssert.AreEqual(new[] { 1500, 3000, 6000 }, session.Delays);
+        Assert.AreEqual(4, session.Opens);
+        Assert.AreEqual(1, session.CpuNotifications);
+    }
+
+    [TestMethod]
+    public void FailureOpeningNewDeliveryEndsRecovery()
+    {
+        using var session = new RecoverySession();
+        session.LoseDelivery();
+        session.RejectOpen = true;
+        session.Retry();
+        Assert.AreEqual(2, session.Opens);
+        Assert.HasCount(1, session.Timers);
+        Assert.AreEqual(1, session.CpuNotifications);
+        session.SendCpuFrame();
+        Assert.AreEqual(1, session.CpuFrames);
+    }
+
+    [TestMethod]
     public async Task CancellationAndFallbackWaitForBothDisconnectAndDisposal()
     {
         var lifetime = new ConsoleSessionLifetime();
@@ -392,15 +505,104 @@ public sealed class DesktopConsoleTests
         public void Dispose() => throw new NotSupportedException();
     }
 
+    private sealed class RecoverySession : IConsoleGpuSource, IDisposable
+    {
+        private readonly Queue<Action> queue = new();
+        internal readonly List<ManualTimer> Timers = [];
+        internal int[] Delays => Timers.Select(timer => timer.DelayMs).ToArray();
+        internal readonly FramePresenter Presenter;
+        internal Delivery Current = null!;
+        internal int Opens, CpuNotifications, CpuFrames, GpuFrames;
+        internal bool RejectOpen, AcceptGpu = true;
+
+        internal RecoverySession()
+        {
+            Presenter = new(work => { queue.Enqueue(work); return true; }, (_, _) => CpuFrames++, this,
+                _ => { GpuFrames++; return AcceptGpu; }, () => CpuNotifications++, allowGpuRecovery: true,
+                scheduleRetry: (delay, callback) =>
+                {
+                    var timer = new ManualTimer(delay, callback);
+                    Timers.Add(timer);
+                    return timer;
+                });
+            Presenter.Start();
+            Drain();
+        }
+
+        public IConsoleGpuDelivery OpenDelivery()
+        {
+            Opens++;
+            if (RejectOpen) throw new InvalidOperationException();
+            return Current = new Delivery { HasFrame = false };
+        }
+
+        internal void Drain()
+        {
+            while (queue.TryDequeue(out var work)) work();
+        }
+
+        internal void Retry()
+        {
+            var timer = Timers[^1];
+            Assert.IsFalse(timer.Disposed);
+            timer.Fire();
+            Drain();
+            Assert.IsTrue(timer.Disposed);
+        }
+
+        internal void LoseDelivery()
+        {
+            Current.Ended = true;
+            Current.Publish();
+            Drain();
+        }
+
+        internal void SendGpuFrame()
+        {
+            Current.HasFrame = true;
+            Current.Publish();
+            Drain();
+        }
+
+        internal void SendCpuFrame()
+        {
+            using var frame = Frame(CpuFrames + 1, 0, ConsoleFrameUpdateKind.Full);
+            Presenter.Receive(frame);
+            Drain();
+        }
+
+        public void Dispose() => Presenter.Dispose();
+    }
+
+    private sealed class ManualTimer(int delayMs, Action callback) : IDisposable
+    {
+        internal int DelayMs => delayMs;
+        internal bool Disposed;
+        internal void Fire() => callback();
+        public void Dispose() => Disposed = true;
+    }
+
     private sealed class Delivery : IConsoleGpuSource, IConsoleGpuDelivery
     {
         internal int CpuRequests;
         internal bool Disposed;
+        internal bool HasFrame = true, Ended, RejectCpu;
         public IConsoleGpuDelivery OpenDelivery() => this;
         public event Action? Available;
         internal void Publish() => Available?.Invoke();
-        public ulong RequestCpu() { CpuRequests++; return 2; }
-        public ConsoleGpuFrame TakeLatest() => new(33, 1, 0, 1, 4, 2, new(0, false), 0, 1);
+        public ulong RequestCpu()
+        {
+            CpuRequests++;
+            if (RejectCpu) throw new IOException();
+            return 2;
+        }
+        public ConsoleGpuFrame? TakeLatest()
+        {
+            if (Ended) throw new IOException("EXT-GPU");
+            if (!HasFrame) return null;
+            HasFrame = false;
+            return new(33, 1, 0, 1, 4, 2, new(0, false), 0, 1);
+        }
         public void Dispose() => Disposed = true;
     }
 

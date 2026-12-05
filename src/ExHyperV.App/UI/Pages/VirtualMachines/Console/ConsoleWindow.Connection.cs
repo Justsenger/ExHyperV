@@ -568,7 +568,8 @@ public sealed partial class ConsoleWindow
         };
         renderWorker ??= new();
         frames = new(renderWorker.Enqueue, (frame, damage) => ShowFrame(session, frame, damage),
-            ConsoleCoreGpuSource.Wrap(session) ?? ConsoleCoreGpuSource.Wrap(video), frame => ShowGpuFrame(session, frame), OnCpuRequested);
+            ConsoleCoreGpuSource.Wrap(session) ?? ConsoleCoreGpuSource.Wrap(video), frame => ShowGpuFrame(session, frame), OnCpuRequested,
+            allowGpuRecovery: snapshot != null);
         if (video != null)
         {
             video.FrameReceived += frames.Receive;
