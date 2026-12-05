@@ -138,6 +138,47 @@ public sealed class DesktopConsoleIpcTests
         CollectionAssert.AreEqual(new byte[] { 0x55 }, packet.Body);
     }
 
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public async Task DynamicDisplayRequiresNegotiationAndControl(bool negotiated, bool owner)
+    {
+        using var peer = new ConsoleIpcTestPeer(false)
+        {
+            DirectFeatures = negotiated ? 1UL << 16 : 0,
+            Control = new(true, owner, 5)
+        };
+        using var client = new ConsoleIpcClient(peer, 1);
+        Guid vm = Guid.NewGuid();
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, Inspect(client, vm));
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Connected += () => connected.TrySetResult();
+        session.Start();
+        await connected.Task.WaitAsync(Timeout);
+        Assert.AreEqual(negotiated, session.CanDynamicDisplay);
+        Assert.IsFalse(session.SupportsResize);
+        foreach (var (w, h, scale) in new[] { (0, 0, 0u), (0, 480, 150u), (641, 480, 100u),
+                     (640, 480, 99u), (640, 480, 501u), (4096, 4096, 0u) })
+            Assert.IsFalse(session.ResizeDisplay(w, h, scale).Accepted);
+
+        foreach (var (w, h, scale, dynamic) in new[] { (2560, 1424, 0u, false), (0, 0, 150u, true) })
+        {
+            var result = session.ResizeDisplay(w, h, scale, dynamic);
+            Assert.AreEqual(negotiated && owner, result.Accepted);
+            if (!result.Accepted) continue;
+            Assert.IsNotNull(result.ActiveMode);
+            using var request = await peer.Receive((IpcMessage)111).WaitAsync(Timeout);
+            Assert.AreEqual(5UL, request.ReadUInt64());
+            Assert.AreEqual(w, request.ReadInt32());
+            Assert.AreEqual(h, request.ReadInt32());
+            Assert.AreEqual(scale, request.ReadUInt32());
+            Assert.AreEqual(dynamic ? 1u : 0u, request.ReadUInt32());
+            Assert.AreEqual(request.BaseStream.Length, request.BaseStream.Position);
+        }
+        Assert.AreEqual(0, Volatile.Read(ref peer.TakeControlRequests));
+    }
+
     private sealed class Restartable(ConsoleIpcTestPeer initial) : ConsoleIpcDiscovery
     {
         internal ConsoleIpcTestPeer Service = initial;

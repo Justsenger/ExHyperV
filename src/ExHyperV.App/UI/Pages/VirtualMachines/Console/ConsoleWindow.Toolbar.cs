@@ -75,8 +75,8 @@ public sealed partial class ConsoleWindow
         if (!canResize && displayedSize != null) ResolutionLabel.Foreground = ReadoutForeground;
         else ResolutionLabel.ClearValue(TextBlock.ForegroundProperty);
         Tip(Resolution, L10n.Get(sessionState.ActiveBackend != "RdpBasic" || displayedSize == null ? "Console_Resolution" : "Console_BasicResolution"));
-        ZoomLabel.Text = ZoomText(IsEnhanced ? desktopScale : zoom);
-        Tip(Zoom, L10n.Get(IsEnhanced ? "Console_EnhancedScale" : "Console_Zoom"));
+        ZoomLabel.Text = ZoomText(UsesGuestDesktopScale ? desktopScale : zoom);
+        Tip(Zoom, L10n.Get(UsesGuestDesktopScale ? "Console_EnhancedScale" : "Console_Zoom"));
         string modeText = L10n.Get((sessionState.ActiveBackend ?? sessionState.Target.ToString()) switch
         {
             ConsoleExtensionCatalog.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
@@ -281,6 +281,11 @@ public sealed partial class ConsoleWindow
             IReadOnlyList<ConsoleDisplayMode> choices;
             try { choices = modes.GetModes(); }
             catch (Exception) { ResizeRejected(); return; }
+            if (modes is ConsoleIpcSession { CanDynamicDisplay: true } dynamicSession)
+            {
+                ShowExternalResolutionMenu(dynamicSession, choices);
+                return;
+            }
             ShowCompactFlyout(Resolution, choices.DistinctBy(mode => (mode.Width, mode.Height)).Select(mode => new CompactMenuOption(
                 L10n.Format("Console_SizeChoice", mode.Width, mode.Height),
                 (mode.Width, mode.Height) == current, true, async () =>
@@ -354,17 +359,91 @@ public sealed partial class ConsoleWindow
         ShowCompactFlyout(Resolution, menuOptions);
     }
 
+    private async Task<bool> AcquireDisplayControlOnClickAsync(ConsoleIpcSession source)
+    {
+        if (closing || !CanChangeDisplay || source != connection) return false;
+        if (source.HasControl || await TryAcquireInputControlAsync())
+            return !closing && source == connection && source.HasControl && CanChangeDisplay;
+        if (source == connection && !closing)
+        {
+            userResizePending = true;
+            ResizeRejected();
+        }
+        return false;
+    }
+
+    private void ShowExternalResolutionMenu(ConsoleIpcSession ipc, IReadOnlyList<ConsoleDisplayMode> choices)
+    {
+        var options = new List<CompactMenuOption>
+        {
+            new(L10n.Get("Common_Auto"), fixedSize == null, true, async () =>
+            {
+                if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
+                externalResizeGeneration++;
+                externalPendingResize = null;
+                fixedSize = null;
+                RememberDisplay();
+                if (TryGetTargetGuestPixelSize(out int w, out int h))
+                {
+                    bool matches = !externalResizeInFlight && LiveSizeMatches(w, h);
+                    uint scale = EffectiveDesktopScale(w);
+                    if (!matches || scale != appliedGuestScale)
+                        EnqueueExternalDisplayResize(ipc, matches ? 0 : w, matches ? 0 : h, scale, dynamic: true, userInitiated: true);
+                    else SizeSurface();
+                }
+                else ScheduleAutoGuestResize(immediate: true);
+                Render();
+                FocusGuestSurface();
+            }, SeparatorAfter: true)
+        };
+        foreach (var mode in choices.DistinctBy(mode => (mode.Width, mode.Height)))
+        {
+            var size = (mode.Width, mode.Height);
+            options.Add(new(L10n.Format("Console_SizeChoice", size.Width, size.Height), fixedSize == size, true, async () =>
+            {
+                if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
+                ResetWindowFit();
+                uint scale = EffectiveDesktopScale(size.Width);
+                if (!externalResizeInFlight && liveSize == size && appliedGuestScale == scale)
+                {
+                    fixedSize = requestedSize = size;
+                    FitWindowToAspect(size.Width, size.Height);
+                    RememberDisplay();
+                    Render();
+                }
+                else EnqueueExternalDisplayResize(ipc, size.Width, size.Height, scale, dynamic: false, userInitiated: true);
+                FocusGuestSurface();
+            }));
+        }
+        ShowCompactFlyout(Resolution, options);
+    }
+
     private void OnZoomMenu(object sender, RoutedEventArgs args)
     {
-        if (IsEnhanced)
+        if (UsesGuestDesktopScale)
         {
+            var source = connection;
             ShowCompactFlyout(Zoom, ((int[])[0, 300, 250, 200, 175, 150, 125, 100]).Select(value => new CompactMenuOption(
                 ZoomText(value),
                 value == desktopScale,
                 true,
-                () =>
+                async () =>
                 {
-                    if (!CanChangeDisplay) return;
+                    if (source is ConsoleIpcSession ipc)
+                    {
+                        if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
+                        desktopScale = value;
+                        if (zoom != 0) { zoom = 0; SizeSurface(); }
+                        RememberDisplay();
+                        int refWidth = liveSize?.Width ?? (TryGetTargetGuestPixelSize(out int w, out _) ? w : requestedSize.Width);
+                        EnqueueExternalDisplayResize(ipc, 0, 0, EffectiveDesktopScale(refWidth), dynamic: fixedSize == null, userInitiated: true);
+                        if (value == 0) ScheduleAutoGuestResize();
+                        UpdateCursor();
+                        Render();
+                        FocusGuestSurface();
+                        return;
+                    }
+                    if (!CanChangeDisplay || source != connection) return;
                     desktopScale = value;
                     RememberDisplay();
                     if (zoom != 0) { zoom = 0; SizeSurface(); }

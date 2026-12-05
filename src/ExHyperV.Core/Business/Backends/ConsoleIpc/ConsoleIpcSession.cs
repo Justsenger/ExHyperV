@@ -206,7 +206,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             channel = await ConsoleIpcChannel.Open(discovery, role, true, Push, negotiation.Token,
                 11 | ConsoleIpcWire.DirectCpuFrames | ConsoleIpcWire.DirectInput | ConsoleIpcWire.DirectMicrophone |
                 ConsoleIpcWire.DirectSpeakers | ConsoleIpcWire.DirectGpuSignals | ConsoleIpcWire.DirectGpuLease |
-                ConsoleIpcWire.ExtendedClipboard | ConsoleIpcWire.DynamicControl).ConfigureAwait(false);
+                ConsoleIpcWire.ExtendedClipboard | ConsoleIpcWire.DynamicControl | ConsoleIpcWire.DynamicDisplay).ConfigureAwait(false);
             if (channel.Instance != access.Instance) throw new IpcFailure(IpcFailure.Denied);
             if (access.Snapshot.TransportKind == ConsoleTransportKind.GpuShared && (channel.Features & (2ul | ConsoleIpcWire.DirectGpuLease)) == 0)
                 throw new IpcFailure(IpcFailure.Incompatible);

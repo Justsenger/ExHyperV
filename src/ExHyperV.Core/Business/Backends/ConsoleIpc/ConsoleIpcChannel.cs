@@ -55,7 +55,7 @@ internal sealed class ConsoleIpcChannel : IDisposable
         if (!pending.TryAdd(id, request)) throw new InvalidOperationException();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
         deadline.CancelAfter(TimeSpan.FromSeconds(type is (>= IpcMessage.CameraSources and <= IpcMessage.UsbReturn) or IpcMessage.CameraStartFile or IpcMessage.UsbRecover ? 70 :
-            type is IpcMessage.DisplayModes or IpcMessage.DisplayApply or IpcMessage.SetMode or IpcMessage.SetResolution or IpcMessage.DisplayRefresh ? 7 : 3));
+            type is IpcMessage.DisplayModes or IpcMessage.DisplayApply or IpcMessage.SetMode or IpcMessage.SetResolution or IpcMessage.DisplayRefresh or IpcMessage.ResizeDisplay ? 7 : 3));
         try
         {
             await Write(ConsoleIpcWire.Encode(type, id, session, payload), deadline.Token).ConfigureAwait(false);

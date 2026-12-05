@@ -38,6 +38,22 @@ public sealed class DesktopConsoleTests
         Assert.AreEqual(prefs, JsonSerializer.Deserialize(roundTrip, type));
     }
 
+    [TestMethod]
+    [DataRow(2560, 1424, 3840, 2160, 2560, 1424)]
+    [DataRow(1734, 1106, 3840, 2160, 1734, 1106)]
+    [DataRow(1735, 1107, 3840, 2160, 1734, 1106)]
+    [DataRow(200, 100, 3840, 2160, 640, 480)]
+    [DataRow(4000, 3000, 2561, 1441, 2560, 1440)]
+    [DataRow(9000, 9000, 8192, 8192, 4094, 4094)]
+    [DataRow(8192, 4096, 8192, 4096, 5792, 2896)]
+    [DataRow(5000, 3000, 0, -1, 3840, 2160)]
+    public void DynamicDisplaySizeFitsModeAndFrameBuffer(int w, int h, int maxW, int maxH, int expectedW, int expectedH)
+    {
+        var size = ConsoleDisplayPolicy.ComputeDynamicDisplaySize(w, h, maxW, maxH);
+        Assert.AreEqual((expectedW, expectedH), size);
+        Assert.IsTrue((long)size.Width * size.Height * 4 <= 64L * 1024 * 1024 - 64);
+    }
+
     private static readonly ConsoleFrameRegion A = new(0, 0, 1, 1), B = new(3, 1, 1, 1);
     private static ConsoleFrame Frame(long sequence, long basis, ConsoleFrameUpdateKind kind,
         ConsoleFrameRegion[]? dirty = null, ConsoleFrameMove[]? moves = null) =>

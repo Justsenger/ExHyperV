@@ -163,6 +163,9 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
                         await Reply(stream, p, w => w.Write(8UL));
                         CpuRequested.TrySetResult();
                         continue;
+                    case IpcMessage.ResizeDisplay:
+                        await received.Writer.WriteAsync(p, stop.Token);
+                        goto case IpcMessage.SetMode;
                     case IpcMessage.SetMode: reply = w => { w.Write(true); w.Write(true); Mode(w); }; break;
                     case IpcMessage.TakeControl:
                         Interlocked.Increment(ref TakeControlRequests);

@@ -176,6 +176,7 @@ the configured fallback policy. Mode 98 excludes per-frame pipe notifications.
 | 21 | SessionDisconnected | code:u32, reason:text. Terminal push. |
 | 22 | ControlChanged | Control state push. Increase generation at every control handoff. |
 | 110 | TakeControl (dedicated session, feature bit 15) | Empty request. Result is `accepted:flag, generation:u64`. When accepted, the service revokes and drains the previous input owner before pushing `ControlChanged(CanView=1, HasControl=1, generation)` and replying. |
+| 111 | ResizeDisplay (dedicated session, feature bit 16) | generation:u64, width:i32, height:i32, desktopScale:u32 (0 retains scale), dynamic:u32 (1 auto, 0 fixed). Zero dimensions apply scale only. Retains the active refresh rate. Same reply as SetMode. |
 | 91 | SetResolution (dedicated session, feature bit 3) | Same fields and reply as SetMode. Use only the selected dimensions, retain the current refresh rate if supported, otherwise choose the closest supported rate with ties going to the lower rate. |
 | 23 | SetMode | generation:u64, id:text. Result is accepted:flag, hasMode:flag, followed by one mode when present. |
 | 24 | CursorShape | present:flag, then width, height, hotX, hotY and exactly width × height × 4 BGRA bytes if present. Maximum 512 per dimension. |

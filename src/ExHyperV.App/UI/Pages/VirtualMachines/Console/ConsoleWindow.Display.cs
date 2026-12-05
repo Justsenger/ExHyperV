@@ -232,8 +232,8 @@ public sealed partial class ConsoleWindow
                 }
             }
         }
-        bool autoEnhanced = IsEnhanced && DisplayModes == null && fixedSize == null;
-        if (!autoEnhanced && (IsEnhanced || zoom == 0) && !manualWindowSize && !fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
+        bool autoDynamic = ((IsEnhanced && DisplayModes == null) || SupportsDynamicExternalDisplay) && fixedSize == null;
+        if (!autoDynamic && (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize && !fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
             FitWindowToAspect(width, height);
         else if (ShouldAutoResizeGuest() && ViewportNeedsGuestResize(width, height))
             ScheduleAutoGuestResize();
@@ -356,6 +356,11 @@ public sealed partial class ConsoleWindow
     {
         if (view != View.WaitingForFrame) return;
         SetView(View.Connected);
+        if (SupportsDynamicExternalDisplay)
+        {
+            if (fixedSize == null) ScheduleAutoGuestResize(immediate: true);
+            else RestoreGuestSizeIfNeeded();
+        }
         if (connectRequestedAt != 0)
         {
             var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(connectRequestedAt);
@@ -493,7 +498,37 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private bool ShouldAutoResizeGuest() =>
+    private bool SupportsDynamicExternalDisplay => sessionState.ActiveBackend == ConsoleExtensionCatalog.External &&
+        connection is ConsoleIpcSession { CanDynamicDisplay: true };
+
+    private bool UsesGuestDesktopScale => IsEnhanced || SupportsDynamicExternalDisplay;
+
+    private bool CanAutoResizeExternal => !closing && view == View.Connected && SupportsDynamicExternalDisplay &&
+        CanChangeDisplay && connection is ConsoleIpcSession { HasControl: true } && fixedSize == null;
+
+    private (int MaxW, int MaxH) ExternalMaxDisplaySize()
+    {
+        try
+        {
+            if (DisplayModes?.GetModes() is { Count: > 0 } modes)
+                return (modes.Max(mode => mode.Width), modes.Max(mode => mode.Height));
+        }
+        catch (Exception) { }
+        return (3840, 2160);
+    }
+
+    private bool TryGetTargetGuestPixelSize(out int width, out int height)
+    {
+        if (!TryGetViewportPixelSize(out width, out height)) return false;
+        if (SupportsDynamicExternalDisplay)
+        {
+            var (maxW, maxH) = ExternalMaxDisplaySize();
+            (width, height) = ConsoleDisplayPolicy.ComputeDynamicDisplaySize(width, height, maxW, maxH);
+        }
+        return true;
+    }
+
+    private bool ShouldAutoResizeGuest() => CanAutoResizeExternal ||
         !closing && view == View.Connected && IsEnhanced && CanChangeDisplay && DisplayModes == null &&
         connection?.Video?.SupportsResize == true &&
         fixedSize == null;
@@ -506,7 +541,7 @@ public sealed partial class ConsoleWindow
     }
 
     private bool ViewportNeedsGuestResize(int frameW, int frameH) =>
-        TryGetViewportPixelSize(out int targetW, out int targetH) &&
+        TryGetTargetGuestPixelSize(out int targetW, out int targetH) &&
         (Math.Abs(frameW - targetW) > 4 || Math.Abs(frameH - targetH) > 4 ||
          appliedGuestScale != EffectiveDesktopScale(targetW));
 
@@ -524,12 +559,23 @@ public sealed partial class ConsoleWindow
             OnAutoResizeTick();
             return;
         }
+        autoResizeTimer.Interval = TimeSpan.FromMilliseconds(SupportsDynamicExternalDisplay ? 350 : 220);
         autoResizeTimer.Start();
     }
 
     private async void OnAutoResizeTick()
     {
         autoResizeTimer.Stop();
+        if (SupportsDynamicExternalDisplay)
+        {
+            if (!CanAutoResizeExternal || !TryGetTargetGuestPixelSize(out int w, out int h)) return;
+            uint scale = EffectiveDesktopScale(w);
+            bool matches = LiveSizeMatches(w, h);
+            if (matches && appliedGuestScale == scale) return;
+            if (!matches) SuppressAutoRelativeMouse(1500);
+            EnqueueExternalDisplayResize(connection!, matches ? 0 : w, matches ? 0 : h, scale, dynamic: true, userInitiated: false);
+            return;
+        }
         if (!ShouldAutoResizeGuest() || !TryGetViewportPixelSize(out int targetW, out int targetH)) return;
         uint targetScale = EffectiveDesktopScale(targetW);
         if (liveSize is { } live && Math.Abs(live.Width - targetW) <= 4 && Math.Abs(live.Height - targetH) <= 4 &&
@@ -697,8 +743,96 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private void RestoreEnhancedGuestSizeIfNeeded()
+    private bool LiveSizeMatches(int width, int height) => liveSize is { } live &&
+        Math.Abs(live.Width - width) <= 4 && Math.Abs(live.Height - height) <= 4;
+
+    private long externalResizeGeneration;
+    private bool externalResizeInFlight;
+    private (IConsoleConnection Source, int Width, int Height, uint Scale, bool Dynamic, bool UserInitiated)? externalPendingResize;
+
+    private void EnqueueExternalDisplayResize(IConsoleConnection source, int width, int height, uint scale, bool dynamic, bool userInitiated)
     {
+        if (externalPendingResize is { UserInitiated: true } pending && pending.Source == source)
+        {
+            if (!userInitiated) return;
+            if (width == 0 && pending.Width != 0)
+            {
+                // Apply a newer scale together with the queued resolution choice.
+                width = pending.Width;
+                height = pending.Height;
+                dynamic = pending.Dynamic;
+                scale = EffectiveDesktopScale(width);
+            }
+        }
+        externalPendingResize = (source, width, height, scale, dynamic, userInitiated);
+        if (!externalResizeInFlight) _ = DrainExternalDisplayResizesAsync();
+    }
+
+    private async Task DrainExternalDisplayResizesAsync()
+    {
+        externalResizeInFlight = true;
+        try
+        {
+            while (externalPendingResize is { } req)
+            {
+                externalPendingResize = null;
+                long generation = externalResizeGeneration;
+                if (closing || req.Source != connection || req.Source is not ConsoleIpcSession { CanDynamicDisplay: true, HasControl: true } ipc ||
+                    (!req.UserInitiated && req.Dynamic && fixedSize != null)) continue;
+                bool dynamic = req.Width == 0 ? fixedSize == null : req.Dynamic;
+                ConsoleDisplayModeResult result;
+                try { result = await Task.Run(() => ipc.ResizeDisplay(req.Width, req.Height, req.Scale, dynamic)); }
+                catch (Exception) { result = new(false, null); }
+
+                if (closing || generation != externalResizeGeneration || req.Source != connection || !ipc.HasControl) continue;
+                if (result.Accepted)
+                {
+                    if (req.Scale >= 100) appliedGuestScale = req.Scale;
+                    if (result.ActiveMode is { } applied)
+                    {
+                        requestedSize = (applied.Width, applied.Height);
+                        if (!req.Dynamic && req.Width != 0)
+                        {
+                            fixedSize = requestedSize;
+                            ResetWindowFitState();
+                            FitWindowToAspect(applied.Width, applied.Height);
+                            RememberDisplay();
+                        }
+                        SetFrameSize(applied.Width, applied.Height);
+                    }
+                    autoResizeAttempts = 0;
+                    UpdateCursor();
+                    Render();
+                }
+                else if (req.UserInitiated)
+                {
+                    userResizePending = true;
+                    ResizeRejected();
+                }
+                else if (req.Dynamic && ShouldAutoResizeGuest() && externalPendingResize == null && ++autoResizeAttempts < 4)
+                {
+                    autoResizeTimer.Interval = TimeSpan.FromMilliseconds(800);
+                    autoResizeTimer.Start();
+                }
+            }
+        }
+        finally { externalResizeInFlight = false; }
+    }
+
+    private void RestoreGuestSizeIfNeeded()
+    {
+        if (SupportsDynamicExternalDisplay)
+        {
+            if (closing || view != View.Connected || !CanChangeDisplay || connection is not ConsoleIpcSession { HasControl: true } ipc) return;
+            if (fixedSize is { } preset)
+            {
+                uint presetScale = EffectiveDesktopScale(preset.Width);
+                if (liveSize != preset || appliedGuestScale != presetScale)
+                    EnqueueExternalDisplayResize(ipc, preset.Width, preset.Height, presetScale, dynamic: false, userInitiated: false);
+            }
+            else ScheduleAutoGuestResize(immediate: true);
+            return;
+        }
         if (closing || view != View.Connected || !IsEnhanced || !CanChangeDisplay || DisplayModes != null ||
             connection?.Video?.SupportsResize != true)
             return;
@@ -749,7 +883,7 @@ public sealed partial class ConsoleWindow
     private void SizeSurface()
     {
         if (liveSize is not { } size || Viewport.ActualWidth <= 0 || Viewport.ActualHeight <= 0) return;
-        bool fit = IsEnhanced || zoom == 0;
+        bool fit = UsesGuestDesktopScale || zoom == 0;
         var bars = fit ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         Scroll.HorizontalScrollBarVisibility = Scroll.VerticalScrollBarVisibility = bars;
         double hostScale = HostScaleFactor();
@@ -758,7 +892,7 @@ public sealed partial class ConsoleWindow
             ? (Viewport.ActualWidth, Viewport.ActualHeight)
             : ConsoleDisplayPolicy.ComputeSurfaceDipSize(
                 size.Width, size.Height, Viewport.ActualWidth, Viewport.ActualHeight,
-                hostScale, zoom, fit, preferExactPixelMatch: IsEnhanced);
+                hostScale, zoom, fit, preferExactPixelMatch: UsesGuestDesktopScale);
         Surface.Width = width;
         Surface.Height = height;
         CursorClip.Rect = new(0, 0, width, height);
@@ -772,7 +906,7 @@ public sealed partial class ConsoleWindow
             renderRasterScale = hostScale;
             renderZoom = zoom;
             renderFit = fit;
-            renderPreferExact = IsEnhanced;
+            renderPreferExact = UsesGuestDesktopScale;
         }
         if (gpuRenderer != null)
         {
@@ -800,7 +934,7 @@ public sealed partial class ConsoleWindow
     private bool hasNativeShape, receivedShape;
     private double cursorHostScale, cursorGuestScale;
 
-    private double CurrentGuestCursorScale() => IsEnhanced ? appliedGuestScale / 100.0 : 1.0;
+    private double CurrentGuestCursorScale() => UsesGuestDesktopScale ? appliedGuestScale / 100.0 : 1.0;
 
     private void UpdateCursorShape()
     {

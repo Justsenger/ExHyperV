@@ -2,6 +2,7 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Services;
+using ExHyperV.ConsoleIpc;
 using Microsoft.UI.Input;
 using Microsoft.UI.System;
 using Microsoft.UI.Windowing;
@@ -293,7 +294,7 @@ public sealed partial class ConsoleWindow : Window
             if (!manualWindowSize)
             {
                 FitWindowToAspect();
-                if (IsEnhanced) RestoreEnhancedGuestSizeIfNeeded();
+                if (UsesGuestDesktopScale) RestoreGuestSizeIfNeeded();
             }
             else { immediateResizePending = true; ScheduleAutoGuestResize(immediate: true); }
             return;
@@ -337,7 +338,7 @@ public sealed partial class ConsoleWindow : Window
 
     private void FitWindowToAspect(int? frameWidth = null, int? frameHeight = null)
     {
-        if (closing || fullscreen || (!IsEnhanced && zoom != 0) || windowed.State != OverlappedPresenterState.Restored)
+        if (closing || fullscreen || (!UsesGuestDesktopScale && zoom != 0) || windowed.State != OverlappedPresenterState.Restored)
             return;
         if (!viewportReady || Root.XamlRoot is not { } root)
         {
@@ -354,7 +355,7 @@ public sealed partial class ConsoleWindow : Window
                     ? requestedSize
                     : liveSize is { } live
                         ? live
-                        : TargetEnhanced ? requestedSize : (1024, 768);
+                        : TargetEnhanced || sessionState.Target == ConsoleSessionMode.External ? requestedSize : (1024, 768);
         if (w <= 0 || h <= 0) return;
 
         double scale = HostScaleFactor();
@@ -382,7 +383,7 @@ public sealed partial class ConsoleWindow : Window
         int minViewH = Math.Max(200, minOuterH - frameAndTitleH);
         int maxViewH = Math.Max(minViewH, work.Height - frameAndTitleH);
 
-        bool matchFramePixels = TargetEnhanced && DisplayModes == null && fixedSize != null;
+        bool matchFramePixels = ((TargetEnhanced && DisplayModes == null) || SupportsDynamicExternalDisplay) && fixedSize != null;
         (int viewW, int viewH) = ConsoleDisplayPolicy.ComputeRestoredViewportSize(
             w, h, scale, matchFramePixels, minViewW, maxViewW, minViewH, maxViewH);
 
@@ -425,7 +426,17 @@ public sealed partial class ConsoleWindow : Window
             SizeSurface();
             hasNativeShape = false;
             UpdateCursorShape();
-            if (view == View.Connected && IsEnhanced && CanChangeDisplay && DisplayModes == null)
+            if (view == View.Connected && SupportsDynamicExternalDisplay && CanChangeDisplay && connection is ConsoleIpcSession { HasControl: true } ipc)
+            {
+                if (fixedSize is { } size && desktopScale == 0)
+                {
+                    uint nextScale = EffectiveDesktopScale(size.Width);
+                    if (nextScale != appliedGuestScale)
+                        EnqueueExternalDisplayResize(ipc, 0, 0, nextScale, dynamic: false, userInitiated: false);
+                }
+                else ScheduleAutoGuestResize();
+            }
+            else if (view == View.Connected && IsEnhanced && CanChangeDisplay && DisplayModes == null)
             {
                 if (fixedSize is { } preset && desktopScale == 0 && connection?.Video?.SupportsResize == true)
                 {
@@ -548,14 +559,14 @@ public sealed partial class ConsoleWindow : Window
         {
             updatingFullscreen = false;
         }
-        if (!value && (IsEnhanced || zoom == 0) && !manualWindowSize)
+        if (!value && (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize)
         {
             FitWindowToAspect();
-            if (IsEnhanced) RestoreEnhancedGuestSizeIfNeeded();
+            if (UsesGuestDesktopScale) RestoreGuestSizeIfNeeded();
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (!closing && !fullscreen && windowed.State == OverlappedPresenterState.Restored &&
-                    (IsEnhanced || zoom == 0) && !manualWindowSize)
+                    (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize)
                 {
                     FitWindowToAspect();
                     SizeSurface();

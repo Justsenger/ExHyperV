@@ -86,6 +86,13 @@ public sealed partial class ConsoleWindow
 
     private void ResetWindowFit(bool preserveManual = false)
     {
+        externalResizeGeneration++;
+        externalPendingResize = null;
+        ResetWindowFitState(preserveManual);
+    }
+
+    private void ResetWindowFitState(bool preserveManual = false)
+    {
         if (!preserveManual) manualWindowSize = false;
         userResizePending = false;
         autoResizeTimer.Stop();
@@ -428,6 +435,9 @@ public sealed partial class ConsoleWindow
                 sessionState.UpdateGrant(updated);
                 if (!sessionState.CanInput || wasCanInput && changedOwner)
                 {
+                    externalResizeGeneration++;
+                    externalPendingResize = null;
+                    autoResizeTimer.Stop();
                     ForgetInput();
                     capture?.Stop();
                 }
@@ -452,6 +462,7 @@ public sealed partial class ConsoleWindow
             retriedExtension = false;
             retryBudget = 0;
             retryPending = false;
+            if (snapshot != null) appliedGuestScale = 0;
             SetView(snapshot == null ? View.Connected : View.WaitingForFrame);
             frames?.Start();
             ScheduleAutoGuestResize();
