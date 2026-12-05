@@ -67,6 +67,70 @@ public sealed class DesktopConsoleGraphicsTests
     }
 
     [TestMethod]
+    public unsafe void SharedInputTransitionsKeepOneBoundSwapChain()
+    {
+        const int width = 80, height = 48;
+        using var source = new ExHyperV.ConsoleIpc.Tests.ConsoleIpcTestTexture(width, height, leased: true);
+        List<nint> bindings = [];
+        using var renderer = new ConsoleSwapChainRenderer(chain => { bindings.Add(chain); return 0; },
+            () => (1f, 1f), (name, detail) => System.Diagnostics.Trace.WriteLine($"{name} {detail}"));
+
+        void PresentGpu(int outputWidth, int outputHeight)
+        {
+            using var frame = new ConsoleGpuFrame(source.Adapter, 1, 0, 1, width, height,
+                new SafeFileHandle(source.Shared.DangerousGetHandle(), false), 0, 0);
+            frame.SetLease(() => { });
+            Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(frame, outputWidth, outputHeight));
+        }
+
+        void PresentCpu(int w, int h)
+        {
+            using var cpu = new ConsoleFrame(w, h, w * 4, new byte[w * h * 4], 1);
+            Assert.IsTrue(renderer.TryPresent(cpu, ConsoleFrameDamage.FullFrame, w, h));
+            CollectionAssert.AreEqual(cpu.CopyPixels(), Readback(renderer));
+        }
+
+        PresentGpu(width - 4, height - 1);
+        nint chain = bindings.Single();
+        Assert.AreNotEqual((nint)0, chain);
+        uint* desc = stackalloc uint[12];
+        Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(chain, 18))(chain, desc));
+        Assert.AreEqual((uint)width, desc[0]);
+        Assert.AreEqual((uint)height, desc[1]);
+        renderer.DetachSharedInputs();
+        PresentGpu(width / 2, height / 2);
+        renderer.DetachSharedInputs();
+        PresentCpu(width, height);
+        PresentCpu(width + 8, height + 8);
+        PresentGpu(width, height);
+        CollectionAssert.AreEqual(source.Pixels, Readback(renderer));
+        CollectionAssert.AreEqual(new nint[] { chain }, bindings);
+        renderer.Clear();
+        CollectionAssert.AreEqual(new nint[] { chain, 0 }, bindings);
+    }
+
+    [TestMethod]
+    public void FailedPanelBindIsRetriedOnTheNextGpuFrame()
+    {
+        using var source = new ExHyperV.ConsoleIpc.Tests.ConsoleIpcTestTexture(80, 48, leased: true);
+        int binds = 0;
+        using var renderer = new ConsoleSwapChainRenderer(
+            chain => chain != 0 && ++binds == 1 ? unchecked((int)0x800705B4) : 0,
+            () => (1f, 1f), (_, _) => { });
+        ConsoleGpuPresentResult Present(int sequence)
+        {
+            using var frame = new ConsoleGpuFrame(source.Adapter, 1, 0, sequence, 80, 48,
+                new SafeFileHandle(source.Shared.DangerousGetHandle(), false), 0, 0);
+            frame.SetLease(() => { });
+            return renderer.TryPresent(frame, 80, 48);
+        }
+
+        Assert.AreEqual(ConsoleGpuPresentResult.TransientFailure, Present(1));
+        Assert.AreEqual(ConsoleGpuPresentResult.Presented, Present(2));
+        Assert.AreEqual(2, binds);
+    }
+
+    [TestMethod]
     public void CpuMovesUseOneBaseAndScreenshotPreservesEveryDirtyRectangle()
     {
         using var renderer = Renderer();

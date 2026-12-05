@@ -19,7 +19,8 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         if (!frame.IsLeased || scalingUnavailable) return (frame.Width, frame.Height);
         var (x, y) = compositionScale();
         double w = Math.Round(dipWidth * x), h = Math.Round(dipHeight * y);
-        if (!(w >= 1 && w <= frame.Width && h >= 1 && h <= frame.Height))
+        if (!(w >= 1 && w <= frame.Width && h >= 1 && h <= frame.Height) ||
+            (Math.Abs(frame.Width - w) <= 4 && Math.Abs(frame.Height - h) <= 4))
             return (frame.Width, frame.Height);
         return ((int)w, (int)h);
     }

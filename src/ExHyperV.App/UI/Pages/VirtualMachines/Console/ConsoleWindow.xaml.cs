@@ -29,6 +29,8 @@ public sealed partial class ConsoleWindow : Window
     private bool droppingFiles;
     private Task dropWork = Task.CompletedTask;
     private Task? closeWork;
+    private readonly CancellationTokenSource closingCts = new();
+    private readonly CancellationToken closingToken;
     private volatile bool closing;
     private bool active, fullscreen, updatingFullscreen, updatingWindowSize, pinned = true, manualWindowSize, verifyFit, viewportReady;
     private double layoutScale;
@@ -44,6 +46,7 @@ public sealed partial class ConsoleWindow : Window
 
     private ConsoleWindow(VmListItem target)
     {
+        closingToken = closingCts.Token;
         vm = target;
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
@@ -157,6 +160,7 @@ public sealed partial class ConsoleWindow : Window
     private async Task CloseConsoleAsync()
     {
         closing = true;
+        closingCts.Cancel();
         Volatile.Write(ref fpsTracking, 0);
         fpsTimer.Stop();
         ++powerGeneration;
@@ -188,6 +192,7 @@ public sealed partial class ConsoleWindow : Window
         if (Root.XamlRoot is { } root) root.Changed -= OnRootChanged;
         GpuScreen.CompositionScaleChanged -= OnGpuScreenScaleChanged;
         DisposeDisplay();
+        closingCts.Dispose();
         capsuleTimer.Stop();
         noticeTimer.Stop();
         autoResizeTimer.Stop();
@@ -290,28 +295,30 @@ public sealed partial class ConsoleWindow : Window
         bool stateChanged = kind != lastPresenterKind || state != lastPresenterState;
         lastPresenterKind = kind;
         lastPresenterState = state;
-        if (args.DidSizeChange && !closing && viewportReady)
+        if (updatingFullscreen && SupportsDynamicExternalDisplay) return;
+        if (args.DidSizeChange && !updatingFullscreen && !closing && viewportReady)
             StretchSwapChainForClientSize(sender.ClientSize.Width, sender.ClientSize.Height);
         if (updatingWindowSize) return;
         if (stateChanged && state == OverlappedPresenterState.Restored && !closing && !fullscreen && viewportReady)
         {
             pendingAutoResizes.Clear();
-            immediateResizePending = true;
+            immediateResizePending = !SupportsDynamicExternalDisplay;
             if (!manualWindowSize)
             {
                 FitWindowToAspect();
                 if (UsesGuestDesktopScale) RestoreGuestSizeIfNeeded();
             }
-            else { immediateResizePending = true; ScheduleAutoGuestResize(immediate: true); }
+            else SchedulePresenterResize();
             return;
         }
         if (!args.DidSizeChange || closing || fullscreen || !viewportReady || state != OverlappedPresenterState.Restored || stateChanged)
         {
-            if (stateChanged && !closing) immediateResizePending = true;
+            if (stateChanged && !closing) immediateResizePending = !SupportsDynamicExternalDisplay;
             if (args.DidSizeChange && viewportReady)
             {
                 pendingAutoResizes.Clear();
-                if (!closing && !fullscreen) ScheduleAutoGuestResize(immediate: stateChanged);
+                if (!closing && stateChanged && SupportsDynamicExternalDisplay) ScheduleAutoGuestResize(delayMs: 200);
+                else if (!closing && !fullscreen) ScheduleAutoGuestResize(immediate: stateChanged);
             }
             return;
         }
@@ -535,6 +542,12 @@ public sealed partial class ConsoleWindow : Window
 
     private void OnFullscreen(object sender, RoutedEventArgs args) => SetFullscreen(!fullscreen);
 
+    private void SchedulePresenterResize()
+    {
+        immediateResizePending = !SupportsDynamicExternalDisplay;
+        ScheduleAutoGuestResize(immediate: immediateResizePending, delayMs: 200);
+    }
+
     private void SetFullscreen(bool value)
     {
         ReleaseInput();
@@ -547,10 +560,10 @@ public sealed partial class ConsoleWindow : Window
             {
                 TitleStrip.Visibility = Visibility.Collapsed;
                 Capsule.Visibility = Visibility.Visible;
-                if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
-                    AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
                 SetTitleBar(null);
                 ExtendsContentIntoTitleBar = false;
+                if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
+                    AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
                 interactiveRects = [];
                 nonClient.SetRegionRects(NonClientRegionKind.Passthrough, []);
                 nonClient.SetRegionRects(NonClientRegionKind.Caption, []);
@@ -585,7 +598,9 @@ public sealed partial class ConsoleWindow : Window
                 }
             });
         }
-        else { immediateResizePending = true; ScheduleAutoGuestResize(immediate: true); }
+        else SchedulePresenterResize();
+        double scale = HostScaleFactor();
+        Diagnostics.AppDiagnostics.Write("Console", "FullscreenChanged", $"value={value} client={AppWindow.ClientSize.Width}x{AppWindow.ClientSize.Height} viewport={Math.Round(Viewport.ActualWidth * scale)}x{Math.Round(Viewport.ActualHeight * scale)}");
         if (value) Pin.Focus(FocusState.Programmatic);
         else Fullscreen.Focus(FocusState.Programmatic);
         capsuleTimer.Stop();

@@ -104,6 +104,30 @@ public sealed class DesktopConsoleTests
         Assert.IsTrue((long)size.Width * size.Height * 4 <= 64L * 1024 * 1024 - 64);
     }
 
+    [TestMethod]
+    [DataRow(2560, 1598, 2560, 1600)]
+    [DataRow(1920, 1078, 1920, 1080)]
+    [DataRow(2048, 1150, 2048, 1152)]
+    [DataRow(1880, 1410, 1880, 1410)]
+    public void DynamicDisplaySnapsNearbyPresets(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        Assert.AreEqual((expectedWidth, expectedHeight), ConsoleDisplayPolicy.SnapDynamicDisplaySize(
+            width, height, [(2560, 1600), (1920, 1080), (2048, 1152)]));
+    }
+
+    [TestMethod]
+    public void DynamicDisplayRanksPresetsAndRespectsLimits()
+    {
+        Assert.AreEqual((1002, 1000), ConsoleDisplayPolicy.SnapDynamicDisplaySize(1000, 1000,
+            [(1002, 1002), (998, 1000), (1002, 1000)]));
+        Assert.AreEqual((1010, 1000), ConsoleDisplayPolicy.SnapDynamicDisplaySize(1000, 1000,
+            [(1006, 1008), (1010, 1000)], tolerance: 10));
+        Assert.AreEqual((2560, 1598), ConsoleDisplayPolicy.SnapDynamicDisplaySize(2560, 1598,
+            [(2560, 1599), (2560, 1600)], maxHeight: 1599));
+        Assert.AreEqual((640, 480), ConsoleDisplayPolicy.SnapDynamicDisplaySize(639, 479, [(638, 478)]));
+        Assert.AreEqual((4094, 4094), ConsoleDisplayPolicy.SnapDynamicDisplaySize(4096, 4096, [(4096, 4096)]));
+    }
+
     private static readonly ConsoleFrameRegion A = new(0, 0, 1, 1), B = new(3, 1, 1, 1);
     private static ConsoleFrame Frame(long sequence, long basis, ConsoleFrameUpdateKind kind,
         ConsoleFrameRegion[]? dirty = null, ConsoleFrameMove[]? moves = null) =>

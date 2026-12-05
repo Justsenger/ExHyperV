@@ -70,6 +70,25 @@ internal static class ConsoleDisplayPolicy
         return (Math.Max(640, w), Math.Max(480, h));
     }
 
+    internal static (int Width, int Height) SnapDynamicDisplaySize(int width, int height,
+        IReadOnlyList<(int Width, int Height)> presets, int tolerance = 4, int maxWidth = 8192, int maxHeight = 8192)
+    {
+        var best = ComputeDynamicDisplaySize(width, height, maxWidth, maxHeight);
+        (long Squared, long Manhattan, long NegativeArea) bestRank = (long.MaxValue, long.MaxValue, 0);
+        foreach (var mode in presets)
+        {
+            long dx = Math.Abs((long)mode.Width - width), dy = Math.Abs((long)mode.Height - height);
+            if (dx > tolerance || dy > tolerance ||
+                ComputeDynamicDisplaySize(mode.Width, mode.Height, maxWidth, maxHeight) != mode) continue;
+
+            var rank = (dx * dx + dy * dy, dx + dy, -(long)mode.Width * mode.Height);
+            if (rank.CompareTo(bestRank) >= 0) continue;
+            best = mode;
+            bestRank = rank;
+        }
+        return best;
+    }
+
     private static (int Width, int Height) ClampBufferBytes(int rawW, int rawH)
     {
         if ((ulong)rawW * (ulong)rawH * 4UL > MaxFrameBufferBytes)

@@ -62,6 +62,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private bool disabled;
     private volatile bool readStalled;
     private bool presentPending;
+    private long? latencyTimeoutStarted;
     private long nextLatencyLog;
     private string lastLatencyWait = "None";
     internal bool IsReadStalled => readStalled;
@@ -132,6 +133,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     {
         using var guard = renderGate.EnterScope();
         if (readStalled) return;
+        if (swapChain != 0) log("SwapChainCleared", $"out={outputWidth}x{outputHeight}");
         disabled = false;
         hasFrame = false;
         lastPresentOccluded = false;
@@ -333,6 +335,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
                 ClearContextState();
             }
             else if (hr < 0) return hr;
+            else log("SwapChainResized", $"from={outputWidth}x{outputHeight} to={targetWidth}x{targetHeight}");
         }
         if (swapChain == 0)
         {
@@ -358,7 +361,12 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             }
 
             hr = bindSwapChain(swapChain);
-            if (hr < 0) return hr;
+            if (hr < 0)
+            {
+                ReleaseOutputChain();
+                return hr;
+            }
+            log("SwapChainCreated", $"size={targetWidth}x{targetHeight} flags=0x{swapChainFlags:X} warp={usingWarp} recreated={resizeError < 0}");
             if (resizeError < 0)
             {
                 fullFramesRemaining = BufferCount;
@@ -584,6 +592,11 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         uint result = frameLatencyHandle == 0 ? 0 : WaitForSingleObject(frameLatencyHandle, 16);
         if (result == 0)
         {
+            if (latencyTimeoutStarted is long started)
+            {
+                log("SwapChainLatencyRecovered", $"elapsedMs={Environment.TickCount64 - started} out={outputWidth}x{outputHeight}");
+                latencyTimeoutStarted = null;
+            }
             lastLatencyWait = frameLatencyHandle == 0 ? "None" : "Signaled";
             presentPending = false;
             return 0;
@@ -601,6 +614,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         presentPending = true;
         fullFramesRemaining = BufferCount;
         long now = Environment.TickCount64;
+        latencyTimeoutStarted ??= now;
         if (now >= nextLatencyLog)
         {
             nextLatencyLog = now + 5000;
@@ -637,6 +651,10 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private void ReleaseOutputChain()
     {
+        latencyTimeoutStarted = null;
+        nextLatencyLog = 0;
+        lastLatencyWait = "None";
+        presentPending = false;
         if (frameLatencyHandle != 0)
         {
             _ = CloseHandle(frameLatencyHandle);

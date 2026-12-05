@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
@@ -8,6 +9,7 @@ using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.Services;
 using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -188,35 +190,55 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private unsafe int BindSwapChain(nint chain)
+    private int BindSwapChain(nint chain)
     {
-        if (closing) return 0;
-        if (chain != 0) _ = ((delegate* unmanaged[Stdcall]<nint, uint>)(*(nint**)chain)[1])(chain);
-        if (!DispatcherQueue.TryEnqueue(() =>
+        if (closingToken.IsCancellationRequested) return 0;
+        if (DispatcherQueue.HasThreadAccess) return SetSwapChain(chain);
+        if (chain == 0)
+            return DispatcherQueue.TryEnqueue(() => { if (!closingToken.IsCancellationRequested) SetSwapChain(0); })
+                ? 0 : unchecked((int)0x80004005);
+
+        var completion = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Marshal.AddRef(chain);
+        nint queuedChain = chain;
+        try
         {
-            try
+            if (!DispatcherQueue.TryEnqueue(() =>
             {
-                if (closing) return;
-                Guid iid = new("63aad0b8-7c24-40ff-85a8-640d944cc325");
-                int hr = ((IWinRTObject)GpuScreen).NativeObject.TryAs(iid, out nint native);
-                if (hr < 0) return;
+                nint owned = Interlocked.Exchange(ref queuedChain, 0);
+                if (owned == 0) return;
                 try
                 {
-                    hr = ((delegate* unmanaged[Stdcall]<nint, nint, int>)(*(nint**)native)[3])(native, chain);
-                    if (hr != 0) AppDiagnostics.Write("Console", "SwapChainBindFailed", $"hr=0x{hr:X8}");
+                    if (!closingToken.IsCancellationRequested)
+                        completion.TrySetResult(SetSwapChain(owned));
                 }
-                finally { System.Runtime.InteropServices.Marshal.Release(native); }
-            }
-            finally
-            {
-                if (chain != 0) _ = ((delegate* unmanaged[Stdcall]<nint, uint>)(*(nint**)chain)[2])(chain);
-            }
-        }))
-        {
-            if (chain != 0) _ = ((delegate* unmanaged[Stdcall]<nint, uint>)(*(nint**)chain)[2])(chain);
-            return unchecked((int)0x80004005);
+                finally { Marshal.Release(owned); }
+            })) return unchecked((int)0x80004005);
+
+            if (completion.Task.Wait(250, closingToken)) return completion.Task.Result;
+            AppDiagnostics.Write("Console", "SwapChainBindTimeout", "timeoutMs=250");
+            return unchecked((int)0x800705B4);
         }
-        return 0;
+        catch (OperationCanceledException) { return 0; }
+        finally
+        {
+            // Reclaim the queued reference if the dispatcher never ran the callback.
+            nint pending = Interlocked.Exchange(ref queuedChain, 0);
+            if (pending != 0) Marshal.Release(pending);
+        }
+    }
+
+    private unsafe int SetSwapChain(nint chain)
+    {
+        Guid iid = new("63aad0b8-7c24-40ff-85a8-640d944cc325");
+        int hr = ((IWinRTObject)GpuScreen).NativeObject.TryAs(iid, out nint native);
+        if (hr >= 0)
+        {
+            try { hr = ((delegate* unmanaged[Stdcall]<nint, nint, int>)(*(nint**)native)[3])(native, chain); }
+            finally { Marshal.Release(native); }
+        }
+        if (hr < 0) AppDiagnostics.Write("Console", "SwapChainBindFailed", $"hr=0x{hr:X8}");
+        return hr;
     }
 
     private bool CanDisplay => !closing && view is (View.Connected or View.WaitingForFrame) && Granted(ConsoleCapabilities.Video);
@@ -403,14 +425,14 @@ public sealed partial class ConsoleWindow
 
     private void OnCpuRequested()
     {
-        void ClearOnRenderThread()
+        void DetachOnRenderThread()
         {
             if (!renderUiSwapChain && renderPath == ConsoleTransportKind.CpuShared) return;
-            gpuRenderer?.Clear();
+            gpuRenderer?.DetachSharedInputs();
             sequence = 0;
             renderPath = ConsoleTransportKind.CpuShared;
         }
-        if (renderWorker?.Enqueue(ClearOnRenderThread) != true) ClearOnRenderThread();
+        if (renderWorker?.Enqueue(DetachOnRenderThread) != true) DetachOnRenderThread();
         if (DispatcherQueue.HasThreadAccess) SetPath(ConsoleTransportKind.CpuShared);
         else DispatcherQueue.TryEnqueue(() => { if (!closing) SetPath(ConsoleTransportKind.CpuShared); });
     }
@@ -485,6 +507,7 @@ public sealed partial class ConsoleWindow
 
     private void DisposeDisplay()
     {
+        closingCts.Cancel();
         touchHoldTimer.Stop();
         touchTracker.Reset();
         relativeExitTimer.Stop();
@@ -535,24 +558,26 @@ public sealed partial class ConsoleWindow
     private bool CanAutoResizeExternal => !closing && view == View.Connected && SupportsDynamicExternalDisplay &&
         CanChangeDisplay && connection is ConsoleIpcSession { HasControl: true } && fixedSize == null;
 
-    private (int MaxW, int MaxH) ExternalMaxDisplaySize()
-    {
-        try
-        {
-            if (DisplayModes?.GetModes() is { Count: > 0 } modes)
-                return (modes.Max(mode => mode.Width), modes.Max(mode => mode.Height));
-        }
-        catch (Exception) { }
-        return (3840, 2160);
-    }
-
     private bool TryGetTargetGuestPixelSize(out int width, out int height)
     {
         if (!TryGetViewportPixelSize(out width, out height)) return false;
         if (SupportsDynamicExternalDisplay)
         {
-            var (maxW, maxH) = ExternalMaxDisplaySize();
+            (int Width, int Height)[] presets;
+            try { presets = DisplayModes?.GetModes().Select(mode => (mode.Width, mode.Height)).ToArray() ?? []; }
+            catch (Exception) { presets = []; }
+            int maxW = presets.Length == 0 ? 3840 : presets.Max(mode => mode.Width);
+            int maxH = presets.Length == 0 ? 2160 : presets.Max(mode => mode.Height);
+            if (fullscreen && DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest) is { } display)
+            {
+                var bounds = display.OuterBounds;
+                double scale = HostScaleFactor();
+                if (Math.Abs(Math.Round(Viewport.ActualWidth * scale) - bounds.Width) <= 4 &&
+                    Math.Abs(Math.Round(Viewport.ActualHeight * scale) - bounds.Height) <= 4)
+                    (width, height) = (bounds.Width, bounds.Height);
+            }
             (width, height) = ConsoleDisplayPolicy.ComputeDynamicDisplaySize(width, height, maxW, maxH);
+            (width, height) = ConsoleDisplayPolicy.SnapDynamicDisplaySize(width, height, presets, maxWidth: maxW, maxHeight: maxH);
         }
         return true;
     }
@@ -574,7 +599,7 @@ public sealed partial class ConsoleWindow
         (Math.Abs(frameW - targetW) > 4 || Math.Abs(frameH - targetH) > 4 ||
          appliedGuestScale != EffectiveDesktopScale(targetW));
 
-    private void ScheduleAutoGuestResize(bool resetAttempts = true, bool immediate = false)
+    private void ScheduleAutoGuestResize(bool resetAttempts = true, bool immediate = false, int? delayMs = null)
     {
         if (!ShouldAutoResizeGuest())
         {
@@ -588,7 +613,7 @@ public sealed partial class ConsoleWindow
             OnAutoResizeTick();
             return;
         }
-        autoResizeTimer.Interval = TimeSpan.FromMilliseconds(SupportsDynamicExternalDisplay ? 350 : 220);
+        autoResizeTimer.Interval = TimeSpan.FromMilliseconds(delayMs ?? (SupportsDynamicExternalDisplay ? 350 : 220));
         autoResizeTimer.Start();
     }
 
@@ -809,10 +834,13 @@ public sealed partial class ConsoleWindow
                 if (closing || req.Source != connection || req.Source is not ConsoleIpcSession { CanDynamicDisplay: true, HasControl: true } ipc ||
                     (!req.UserInitiated && req.Dynamic && fixedSize != null)) continue;
                 bool dynamic = req.Width == 0 ? fixedSize == null : req.Dynamic;
+                bool wasFullscreen = fullscreen;
                 ConsoleDisplayModeResult result;
                 try { result = await Task.Run(() => ipc.ResizeDisplay(req.Width, req.Height, req.Scale, dynamic)); }
                 catch (Exception) { result = new(false, null); }
 
+                string activeMode = result.ActiveMode is { } mode ? $"{mode.Width}x{mode.Height}" : "none";
+                AppDiagnostics.Write("Resize", "ExternalResize", $"target={req.Width}x{req.Height} scale={req.Scale} dynamic={dynamic} fullscreen={wasFullscreen} accepted={result.Accepted} active={activeMode}");
                 if (closing || generation != externalResizeGeneration || req.Source != connection || !ipc.HasControl) continue;
                 if (result.Accepted)
                 {
@@ -859,7 +887,7 @@ public sealed partial class ConsoleWindow
                 if (liveSize != preset || appliedGuestScale != presetScale)
                     EnqueueExternalDisplayResize(ipc, preset.Width, preset.Height, presetScale, dynamic: false, userInitiated: false);
             }
-            else ScheduleAutoGuestResize(immediate: true);
+            else ScheduleAutoGuestResize(delayMs: 200);
             return;
         }
         if (closing || view != View.Connected || !IsEnhanced || !CanChangeDisplay || DisplayModes != null ||

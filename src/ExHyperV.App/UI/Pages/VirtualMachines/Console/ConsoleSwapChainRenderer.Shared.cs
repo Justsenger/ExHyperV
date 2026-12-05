@@ -69,6 +69,15 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         public long Luid;
     }
 
+    internal void DetachSharedInputs()
+    {
+        using var guard = renderGate.EnterScope();
+        if (readStalled) return;
+        ClearSharedSlots();
+        fullFramesRemaining = BufferCount;
+        Array.Clear(dirtyHistory);
+    }
+
     private void ClearSharedSlots()
     {
         readFence.Dispose();
