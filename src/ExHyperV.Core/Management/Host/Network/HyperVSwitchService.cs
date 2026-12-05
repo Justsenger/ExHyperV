@@ -276,14 +276,28 @@ namespace ExHyperV.Services
             if (settingResponse.Success && settingResponse.Data?.Count > 0)
                 switchId = settingResponse.Data[0];
 
+            var switchGuidValue = Guid.Parse(switchGuid);
             var ports = await GetPortAllocationsAsync(switchObj);
             bool hasInternal = ports.Any(p => p.Kind == PortConnectionKind.Internal);
+            HashSet<Guid> hostIds = hasInternal ? await GetHostConnectionIdsAsync(switchGuidValue) : [];
+            if (hasInternal && hostIds.Count == 0)
+            {
+                // Private -> Internal 切换时内部端口配置先于 Msvm_ActiveConnection / Msvm_InternalEthernetPort 就绪。
+                // 短暂重读以等待 Hyper-V 端口绑定完成，避免并发轮询误报读取异常。
+                int maxRetries = IsConfigurationInProgress ? 16 : 4;
+                for (int retry = 0; retry < maxRetries && hasInternal && hostIds.Count == 0; retry++)
+                {
+                    await Task.Delay(150);
+                    ports = await GetPortAllocationsAsync(switchObj);
+                    hasInternal = ports.Any(p => p.Kind == PortConnectionKind.Internal);
+                    hostIds = hasInternal ? await GetHostConnectionIdsAsync(switchGuidValue) : [];
+                }
+            }
             var externalPorts = ports.Where(p => p.Kind == PortConnectionKind.External).SelectMany(p => p.HostResources)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var inventory = await (readContext?.PhysicalAdapters ?? ReadHostInterfacesAsync());
             var uplinks = ProjectUplinks(externalPorts, inventory);
             string resolvedId = string.IsNullOrEmpty(switchId) ? switchGuid : switchId;
-            var hostIds = hasInternal ? await GetHostConnectionIdsAsync(Guid.Parse(switchGuid)) : [];
             var hostPorts = ProjectHostPorts(hostIds, inventory);
             var networkState = await ReadSwitchNetworkStateAsync(uplinks.Count,
                 uplinks.FirstOrDefault()?.ConnectionId ?? Guid.Empty, () => Task.FromResult(Guid.Empty), readContext, hostIds);
@@ -371,15 +385,23 @@ namespace ExHyperV.Services
             return (ipVal & mask) == (netVal & mask);
         }
 
+        internal static bool TryExtractExternalPortId(string path, out Guid adapterId)
+        {
+            adapterId = Guid.Empty;
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            if (!IsExternalPortClass(new ManagementPath(path).ClassName)) return false;
+            var device = System.Text.RegularExpressions.Regex.Match(path, @"DeviceID=""(?:Microsoft:)?([^""]+)""",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return device.Success && Guid.TryParse(device.Groups[1].Value, out adapterId) && adapterId != Guid.Empty;
+        }
+
         internal static List<SwitchUpstreamAdapter> ProjectUplinks(IEnumerable<string> paths, IReadOnlyList<SwitchUpstreamAdapter> inventory)
         {
             var result = new Dictionary<Guid, SwitchUpstreamAdapter>();
             foreach (var path in paths)
             {
-                if (!string.Equals(new ManagementPath(path).ClassName, ExternalEthernetPortClass, StringComparison.OrdinalIgnoreCase)) continue;
-                var device = System.Text.RegularExpressions.Regex.Match(path, @"DeviceID=""(?:Microsoft:)?([^""]+)""",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (!Guid.TryParse(device.Groups[1].Value, out var id))
+                if (!IsExternalPortClass(new ManagementPath(path).ClassName)) continue;
+                if (!TryExtractExternalPortId(path, out var id))
                     throw new SwitchPortReadException(Properties.Resources.Network_PortStateUnavailable);
                 result[id] = inventory.FirstOrDefault(a => a.ConnectionId == id)
                     ?? new SwitchUpstreamAdapter(id, "", "", id.ToString("D"), path, false);
@@ -512,7 +534,7 @@ namespace ExHyperV.Services
                 if (string.Equals(path.ClassName, "Msvm_ComputerSystem", StringComparison.OrdinalIgnoreCase))
                     return PortConnectionKind.Internal;
 
-                if (string.Equals(path.ClassName, ExternalEthernetPortClass, StringComparison.OrdinalIgnoreCase))
+                if (IsExternalPortClass(path.ClassName))
                     return PortConnectionKind.External;
             }
 
@@ -705,6 +727,49 @@ namespace ExHyperV.Services
         }
 
         // ══════════════════════════════════════════════════════════════════
+        //  RenameSwitchAsync — WmiApi
+        // ══════════════════════════════════════════════════════════════════
+        /// <summary>按稳定 GUID 修改虚拟交换机的显示名称，默认交换机受规则保护。</summary>
+        /// <param name="switchId">查询返回的交换机 GUID。</param>
+        /// <param name="newName">目标显示名称（自动去除首尾空白）。</param>
+        /// <remarks>在宿主网络锁内重新校验重名与保护规则，通过 ModifySystemSettings 原地修改 ElementName，不中断已连接虚拟机。</remarks>
+        public static Task RenameSwitchAsync(Guid switchId, string newName) =>
+            RunConfigurationAsync(() => RenameSwitchCoreAsync(switchId, newName));
+
+        private static async Task RenameSwitchCoreAsync(Guid switchId, string newName)
+        {
+            string trimmed = (newName ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmed))
+                throw new ArgumentException(Properties.Resources.AddSwitch_Validation_NameCannotBeEmpty, nameof(newName));
+
+            var existing = await GetSwitchListAsync(requireSuccess: true);
+            using var target = await GetSwitchObjectAsync(switchId);
+            string targetId = target["Name"]?.ToString() ?? switchId.ToString("D");
+            var error = SwitchConfigurationRules.GetRenameError(targetId, trimmed, existing);
+            if (error != null) throw new SwitchConfigurationConflictException(error);
+
+            string currentName = target["ElementName"]?.ToString() ?? string.Empty;
+            if (string.Equals(currentName, trimmed, StringComparison.Ordinal)) return;
+
+            string settingPath = await GetSwitchSettingPathAsync(target);
+            string settingXml = await Task.Run(() =>
+            {
+                var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
+                using var setting = new ManagementObject(ms, new ManagementPath(settingPath), null);
+                setting.Get();
+                setting["ElementName"] = trimmed;
+                return setting.GetText(TextFormat.CimDtd20);
+            });
+
+            var result = await WmiApi.InvokeAsync(
+                "SELECT * FROM Msvm_VirtualEthernetSwitchManagementService",
+                "ModifySystemSettings",
+                p => p["SystemSettings"] = settingXml,
+                WmiScope.HyperV);
+            RequireSuccess(result);
+        }
+
+        // ══════════════════════════════════════════════════════════════════
         //  UpdateSwitchConfigurationAsync — WmiApi + ComApi
         // ══════════════════════════════════════════════════════════════════
         /// <summary>按唯一名称解析交换机身份，再切换连接模式。</summary>
@@ -886,15 +951,26 @@ namespace ExHyperV.Services
         {
             using var sw = await GetSwitchObjectAsync(switchId);
             string settingPath = await GetSwitchSettingPathAsync(sw);
+            string switchName = sw["ElementName"]?.ToString() ?? string.Empty;
             var actual = await GetPortAllocationsAsync(sw);
             foreach (var kind in new[] { PortConnectionKind.External, PortConnectionKind.Internal })
             {
                 var desired = saved.Ports.SingleOrDefault(p => p.Kind == kind);
                 var existing = actual.SingleOrDefault(p => p.Kind == kind);
                 if (existing != null && desired == null)
-                    await InvokePortChangeAsync("RemoveResourceSettings", new[] { existing.Path });
+                {
+                    if (kind == PortConnectionKind.External)
+                        await RemoveExternalPortsAsync(sw, [existing]);
+                    else
+                        await InvokePortChangeAsync("RemoveResourceSettings", new[] { existing.Path });
+                }
                 else if (existing == null && desired != null)
-                    await InvokePortChangeAsync("AddResourceSettings", new[] { desired.Xml }, settingPath);
+                {
+                    // 构造干净的新 Msvm_EthernetPortAllocationSettingData，避免复用已删除端口的旧 InstanceID/GUID 触发 0x80070057。
+                    string freshXml = CreatePortAllocationXml(sw.Scope, desired.HostResources,
+                        ResolveRestoreElementName(kind, desired.ElementName, switchName));
+                    await InvokePortChangeAsync("AddResourceSettings", new[] { freshXml }, settingPath);
+                }
                 else if (existing != null && desired != null && existing.HostResource != desired.HostResource)
                 {
                     using var allocation = new ManagementObject(sw.Scope, new ManagementPath(existing.Path), null);
@@ -1048,37 +1124,25 @@ namespace ExHyperV.Services
         {
             var ms = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
             using var switchObj = await GetSwitchObjectAsync(switchId);
-            await EnsureInternalModeAsync(switchObj, ms);
+            if (allowManagementOS)
+            {
+                await EnsureInternalModeAsync(switchObj, ms);
+                await DisableIcsIfPresentAsync(switchId);
+                return;
+            }
+
+            // 纯隔离模式无需先创建再删除临时宿主 vEthernet，若当前为 NAT 则先关闭 ICS 再拆端口。
             await DisableIcsIfPresentAsync(switchId);
-
-            bool hasInternal = await HasInternalPortAsync(switchObj);
-
-            if (allowManagementOS && !hasInternal)
-            {
-                string hostSystemPath = GetHostComputerSystemPath(ms);
-                string settingPath = await GetSwitchSettingPathAsync(switchObj);
-
-                using var allocClass = new ManagementClass(ms, new ManagementPath("Msvm_EthernetPortAllocationSettingData"), null);
-                using var allocInstance = allocClass.CreateInstance();
-                allocInstance["ElementName"] = switchObj["ElementName"]?.ToString() ?? string.Empty;
-                allocInstance["HostResource"] = new string[] { hostSystemPath };
-
-                var addResult = await WmiApi.InvokeAsync(
-                    "SELECT * FROM Msvm_VirtualEthernetSwitchManagementService",
-                    "AddResourceSettings",
-                    p =>
-                    {
-                        p["AffectedConfiguration"] = settingPath;
-                        p["ResourceSettings"] = new string[] { allocInstance.GetText(TextFormat.CimDtd20) };
-                    },
-                    WmiScope.HyperV);
-
-                RequireSuccess(addResult);
-            }
-            else if (!allowManagementOS && hasInternal)
-            {
+            var ports = await GetPortAllocationsAsync(switchObj);
+            var externalPorts = ports.Where(p => p.Kind == PortConnectionKind.External).ToList();
+            if (externalPorts.Count > 0)
+                await RemoveExternalPortsAsync(switchObj, externalPorts);
+            if (ports.Any(p => p.Kind == PortConnectionKind.Internal))
                 await RemoveInternalPortsAsync(switchObj, ms);
-            }
+
+            var actualPorts = await GetPortAllocationsAsync(switchObj);
+            if (actualPorts.Any(p => p.Kind is PortConnectionKind.External or PortConnectionKind.Internal))
+                throw new InvalidOperationException("Switch port configuration did not match the requested isolated configuration.");
         }
 
         // ── Switch 操作辅助 ───────────────────────────────────────────────
@@ -1110,34 +1174,80 @@ namespace ExHyperV.Services
             return resp.Data[0];
         }
 
-        private sealed record PortAllocation(string Path, PortConnectionKind Kind, string[] HostResources, string Xml)
+        private sealed record PortAllocation(string Path, PortConnectionKind Kind, string[] HostResources, string ElementName)
         {
             internal string HostResource => HostResources.FirstOrDefault() ?? "";
         }
+
+        private static string CreatePortAllocationXml(ManagementScope ms, string[] hostResources, string? elementName = null)
+        {
+            using var allocClass = new ManagementClass(ms, new ManagementPath("Msvm_EthernetPortAllocationSettingData"), null);
+            using var allocInstance = allocClass.CreateInstance();
+            if (!string.IsNullOrWhiteSpace(elementName))
+                allocInstance["ElementName"] = elementName;
+            allocInstance["HostResource"] = hostResources;
+            return allocInstance.GetText(TextFormat.CimDtd20);
+        }
+
+        internal static string? ResolveRestoreElementName(bool isInternal, string? savedElementName, string switchName)
+        {
+            if (!string.IsNullOrWhiteSpace(savedElementName)) return savedElementName;
+            return isInternal ? switchName : null;
+        }
+
+        private static string? ResolveRestoreElementName(PortConnectionKind kind, string? savedElementName, string switchName)
+            => ResolveRestoreElementName(kind == PortConnectionKind.Internal, savedElementName, switchName);
         private sealed class SwitchPortReadException(string message) : InvalidOperationException(message);
+
+        private static bool IsWbemNotFound<T>(ApiResponse<T> response) =>
+            !response.Success && response.Code == unchecked((int)0x80041002);
 
         private static async Task<List<PortAllocation>> GetPortAllocationsAsync(ManagementObject switchObj)
         {
-            // 返回值只保留属性副本，避免 QueryRelatedAsync 释放对象后再读取。
-            var portPaths = await WmiApi.QueryRelatedAsync(
-                switchObj, "Msvm_EthernetSwitchPort", p => p.Path.Path, "Msvm_SystemDevice");
-            if (!portPaths.Success || portPaths.Data == null)
-                throw new InvalidOperationException(portPaths.Error);
-
-            var allocations = new List<PortAllocation>();
-            foreach (var path in portPaths.Data)
+            int maxAttempts = IsConfigurationInProgress ? 16 : 4;
+            for (int attempt = 0; attempt < maxAttempts; attempt++)
             {
-                using var port = new ManagementObject(switchObj.Scope, new ManagementPath(path), null);
-                var settings = await WmiApi.QueryRelatedAsync(
-                    port, "Msvm_EthernetPortAllocationSettingData",
-                    p => new PortAllocation(p.Path.Path, DeterminePortType(p),
-                        p["HostResource"] as string[] ?? [], p.GetText(TextFormat.CimDtd20)),
-                    "Msvm_ElementSettingData");
-                if (!settings.Success || settings.Data == null || settings.Data.Count == 0)
-                    throw new SwitchPortReadException($"Cannot read switch port allocation: {path}. {settings.Error}");
-                allocations.AddRange(settings.Data);
+                // 返回值只保留属性副本，避免 QueryRelatedAsync 释放对象后再读取。
+                var portPaths = await WmiApi.QueryRelatedAsync(
+                    switchObj, "Msvm_EthernetSwitchPort", p => p.Path.Path, "Msvm_SystemDevice");
+                if (!portPaths.Success || portPaths.Data == null)
+                {
+                    if (attempt + 1 < maxAttempts && IsWbemNotFound(portPaths))
+                    {
+                        await Task.Delay(120);
+                        continue;
+                    }
+                    throw new InvalidOperationException(portPaths.Error);
+                }
+
+                var allocations = new List<PortAllocation>();
+                bool transientChange = false;
+                foreach (var path in portPaths.Data)
+                {
+                    using var port = new ManagementObject(switchObj.Scope, new ManagementPath(path), null);
+                    var settings = await WmiApi.QueryRelatedAsync(
+                        port, "Msvm_EthernetPortAllocationSettingData",
+                        p => new PortAllocation(p.Path.Path, DeterminePortType(p),
+                            p["HostResource"] as string[] ?? [], p["ElementName"]?.ToString() ?? string.Empty),
+                        "Msvm_ElementSettingData");
+                    if (attempt + 1 < maxAttempts && (IsWbemNotFound(settings) || (settings.Success && (settings.Data == null || settings.Data.Count == 0))))
+                    {
+                        // 并发拆线时端口或关联设置可能正处于销毁窗口，短暂等待后重新枚举该交换机端口。
+                        transientChange = true;
+                        break;
+                    }
+                    if (!settings.Success || settings.Data == null || settings.Data.Count == 0)
+                        throw new SwitchPortReadException($"Cannot read switch port allocation: {path}. {settings.Error}");
+                    allocations.AddRange(settings.Data);
+                }
+
+                if (!transientChange)
+                    return allocations;
+
+                await Task.Delay(120);
             }
-            return allocations;
+
+            throw new SwitchPortReadException($"Cannot read switch port allocations: {switchObj.Path.Path}");
         }
 
         private static async Task RemoveInternalPortsAsync(ManagementObject switchObj, ManagementScope ms)
@@ -1154,13 +1264,174 @@ namespace ExHyperV.Services
             RequireSuccess(removeResult);
         }
 
-        private static async Task<bool> HasInternalPortAsync(ManagementObject switchObj)
-            => (await GetPortAllocationsAsync(switchObj)).Any(p => p.Kind == PortConnectionKind.Internal);
+        internal static bool IsRecoverableExternalUnbindFailure(ApiResponse result)
+        {
+            if (result.Success || result.ErrorKind != ApiErrorKind.OperationFailed || result.ErrorSource != ApiErrorSource.Wmi)
+                return false;
+            if (result.Code is 32768 or 32773)
+                return true;
+            string message = result.Error ?? string.Empty;
+            return message.Contains("0x80071A2D", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("0x80070057", StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static bool AreSwitchBindingsConfirmedDisabled(
+            IEnumerable<(string InstanceId, string ComponentId, bool Enabled)> bindings,
+            IReadOnlySet<Guid> adapterIds)
+        {
+            if (adapterIds.Count == 0) return false;
+            var seen = new HashSet<Guid>();
+            foreach (var (instanceId, componentId, enabled) in bindings)
+            {
+                if (!string.Equals(componentId, "vms_pp", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(componentId, "ms_implat", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                int sep = instanceId.IndexOf("::", StringComparison.Ordinal);
+                if (sep <= 0) continue;
+                if (!Guid.TryParse(instanceId[..sep], out var id) || !adapterIds.Contains(id))
+                    continue;
+                if (enabled) return false;
+                seen.Add(id);
+            }
+            return seen.Count == adapterIds.Count;
+        }
+
+        internal static async Task<bool> PollExternalUnbindSettledAsync(
+            Func<Task<(bool PortRemoved, bool AdapterUnbound)>> probeAsync,
+            Func<Task> delayAsync,
+            int maxAttempts = 20,
+            int maxPortPresentChecks = 3,
+            int requiredConsecutiveClean = 2)
+        {
+            int portPresentChecks = 0;
+            int consecutiveClean = 0;
+            for (int attempt = 0; attempt < maxAttempts; attempt++)
+            {
+                var (portRemoved, adapterUnbound) = await probeAsync().ConfigureAwait(false);
+                if (!portRemoved)
+                {
+                    consecutiveClean = 0;
+                    if (++portPresentChecks >= maxPortPresentChecks)
+                        return false;
+                }
+                else
+                {
+                    portPresentChecks = 0;
+                    if (adapterUnbound)
+                    {
+                        if (++consecutiveClean >= requiredConsecutiveClean)
+                            return true;
+                    }
+                    else
+                    {
+                        consecutiveClean = 0;
+                    }
+                }
+
+                if (attempt + 1 < maxAttempts)
+                    await delayAsync().ConfigureAwait(false);
+            }
+            return false;
+        }
+
+        private static async Task<bool> AreExternalPortsUnboundInWmiAsync(IReadOnlyList<string> hostResourcePaths)
+        {
+            if (hostResourcePaths.Count == 0) return false;
+            var byClass = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in hostResourcePaths)
+            {
+                if (!TryExtractExternalPortId(path, out var adapterId)) return false;
+                string className = new ManagementPath(path).ClassName;
+                if (!byClass.TryGetValue(className, out var ids))
+                    byClass[className] = ids = [];
+                ids.Add(adapterId);
+            }
+
+            foreach (var (className, ids) in byClass)
+            {
+                var resp = await WmiApi.QueryAsync(
+                    $"SELECT DeviceID, IsBound FROM {className}",
+                    p => (Id: ParsePortId(p["DeviceID"]?.ToString()), Bound: Convert.ToBoolean(p["IsBound"] ?? true)),
+                    WmiScope.HyperV);
+                if (!resp.Success || resp.Data == null) return false;
+                foreach (var id in ids)
+                {
+                    var matches = resp.Data.Where(x => x.Id == id).ToArray();
+                    if (matches.Length != 1 || matches[0].Bound) return false;
+                }
+            }
+            return true;
+        }
+
+        private static async Task<bool> AreHostSwitchBindingsDisabledAsync(IReadOnlySet<Guid> adapterIds)
+        {
+            if (adapterIds.Count == 0) return false;
+            var resp = await WmiApi.QueryCimAsync(
+                "SELECT InstanceID, ComponentID, Enabled FROM MSFT_NetAdapterBindingSettingData WHERE ComponentID = 'vms_pp' OR ComponentID = 'ms_implat'",
+                p => (InstanceId: p["InstanceID"]?.ToString() ?? string.Empty,
+                      ComponentId: p["ComponentID"]?.ToString() ?? string.Empty,
+                      Enabled: Convert.ToBoolean(p["Enabled"] ?? true)),
+                WmiScope.StdCimV2);
+            if (!resp.Success || resp.Data == null) return false;
+            return AreSwitchBindingsConfirmedDisabled(resp.Data, adapterIds);
+        }
+
+        private static async Task RemoveExternalPortsAsync(ManagementObject switchObj, IReadOnlyList<PortAllocation> externalPorts)
+        {
+            if (externalPorts.Count == 0) return;
+            var removeResult = await WmiApi.InvokeAsync(
+                "SELECT * FROM Msvm_VirtualEthernetSwitchManagementService",
+                "RemoveResourceSettings",
+                p => p["ResourceSettings"] = externalPorts.Select(x => x.Path).ToArray(),
+                WmiScope.HyperV);
+            if (removeResult.Success) return;
+
+            if (IsRecoverableExternalUnbindFailure(removeResult))
+            {
+                var hostResources = externalPorts.SelectMany(p => p.HostResources)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var adapterIds = new HashSet<Guid>();
+                bool allParsed = hostResources.Count > 0;
+                foreach (var path in hostResources)
+                {
+                    if (TryExtractExternalPortId(path, out var id)) adapterIds.Add(id);
+                    else { allParsed = false; break; }
+                }
+
+                if (allParsed && await PollExternalUnbindSettledAsync(async () =>
+                    {
+                        bool portRemoved = false;
+                        try
+                        {
+                            var currentPorts = await GetPortAllocationsAsync(switchObj);
+                            if (currentPorts.Any(p => p.Kind == PortConnectionKind.External))
+                                return (PortRemoved: false, AdapterUnbound: false);
+                            portRemoved = true;
+                            bool wmiUnbound = await AreExternalPortsUnboundInWmiAsync(hostResources);
+                            bool bindingsDisabled = wmiUnbound && await AreHostSwitchBindingsDisabledAsync(adapterIds);
+                            return (PortRemoved: true, AdapterUnbound: bindingsDisabled);
+                        }
+                        catch
+                        {
+                            return (PortRemoved: portRemoved, AdapterUnbound: false);
+                        }
+                    }, () => Task.Delay(350), maxAttempts: 24))
+                {
+                    // Wi-Fi 多路复用桥接（NdisImPlatform）解绑偶发 NetCfg 事务错误（0x80071A2D/0x80070057），
+                    // 但 VMMS 已删除外部端口且系统异步完成解绑，复核干净后直接视为成功并跳过无效回滚。
+                    CoreDiagnostics.Report("ExternalPortUnbindReconciled",
+                        details: $"code={removeResult.Code} adapters={string.Join(",", adapterIds.Select(id => id.ToString("D")))}");
+                    return;
+                }
+            }
+
+            RequireSuccess(removeResult);
+        }
 
         private static async Task EnsureInternalModeAsync(ManagementObject switchObj, ManagementScope ms)
         {
             var ports = await GetPortAllocationsAsync(switchObj);
-            var externalPortPaths = ports.Where(p => p.Kind == PortConnectionKind.External).Select(p => p.Path).ToArray();
+            var externalPorts = ports.Where(p => p.Kind == PortConnectionKind.External).ToList();
             bool hasInternal = ports.Any(p => p.Kind == PortConnectionKind.Internal);
 
             // 先准备好缺失主机端口的配置，再修改现有上联。
@@ -1172,22 +1443,11 @@ namespace ExHyperV.Services
                 if (string.IsNullOrEmpty(hostSystemPath))
                     throw new InvalidOperationException("Cannot find the host computer system.");
                 settingPath = await GetSwitchSettingPathAsync(switchObj);
-                using var allocClass = new ManagementClass(ms, new ManagementPath("Msvm_EthernetPortAllocationSettingData"), null);
-                using var allocInstance = allocClass.CreateInstance();
-                allocInstance["ElementName"] = switchObj["ElementName"]?.ToString() ?? string.Empty;
-                allocInstance["HostResource"] = new string[] { hostSystemPath };
-                hostXml = allocInstance.GetText(TextFormat.CimDtd20);
+                hostXml = CreatePortAllocationXml(ms, [hostSystemPath], switchObj["ElementName"]?.ToString() ?? string.Empty);
             }
 
-            if (externalPortPaths.Length > 0)
-            {
-                var removeResult = await WmiApi.InvokeAsync(
-                    "SELECT * FROM Msvm_VirtualEthernetSwitchManagementService",
-                    "RemoveResourceSettings",
-                    p => p["ResourceSettings"] = externalPortPaths,
-                    WmiScope.HyperV);
-                RequireSuccess(removeResult);
-            }
+            if (externalPorts.Count > 0)
+                await RemoveExternalPortsAsync(switchObj, externalPorts);
 
             if (hostXml != null)
             {
@@ -1211,29 +1471,50 @@ namespace ExHyperV.Services
 
         private static async Task<HashSet<Guid>> GetHostConnectionIdsAsync(Guid switchId)
         {
-            // 沿实际连接关系定位宿主 vNIC，不使用可重名或独立改名的 ElementName。
-            var endpoints = await WmiApi.QueryAsync(
-                $"SELECT * FROM Msvm_LANEndpoint WHERE SystemCreationClassName = 'Msvm_VirtualEthernetSwitch' AND SystemName = '{switchId:D}'",
-                p => p.Path.Path, WmiScope.HyperV);
-            RequireSuccess(endpoints);
-            var ids = new HashSet<Guid>();
             var scope = WmiConnectionCache.GetManagementScope(WmiScope.HyperV, WmiContext.Local);
-            foreach (string endpointPath in endpoints.Data ?? [])
+            int maxAttempts = IsConfigurationInProgress ? 16 : 4;
+            for (int attempt = 0; attempt < maxAttempts; attempt++)
             {
-                using var endpoint = new ManagementObject(scope, new ManagementPath(endpointPath), null);
-                var peers = await WmiApi.QueryRelatedAsync(endpoint, "Msvm_LANEndpoint", p => p.Path.Path, "Msvm_ActiveConnection");
-                RequireSuccess(peers);
-                foreach (string peerPath in peers.Data ?? [])
+                // 沿实际连接关系定位宿主 vNIC，不使用可重名或独立改名的 ElementName。
+                var endpoints = await WmiApi.QueryAsync(
+                    $"SELECT * FROM Msvm_LANEndpoint WHERE SystemCreationClassName = 'Msvm_VirtualEthernetSwitch' AND SystemName = '{switchId:D}'",
+                    p => p.Path.Path, WmiScope.HyperV);
+                RequireSuccess(endpoints);
+                var ids = new HashSet<Guid>();
+                bool transientChange = false;
+                foreach (string endpointPath in endpoints.Data ?? [])
                 {
-                    using var peer = new ManagementObject(scope, new ManagementPath(peerPath), null);
-                    var ports = await WmiApi.QueryRelatedAsync(peer, "Msvm_InternalEthernetPort",
-                        p => Guid.Parse(p["DeviceID"].ToString()!.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase)),
-                        "Msvm_EthernetDeviceSAPImplementation");
-                    RequireSuccess(ports);
-                    ids.UnionWith(ports.Data ?? []);
+                    using var endpoint = new ManagementObject(scope, new ManagementPath(endpointPath), null);
+                    var peers = await WmiApi.QueryRelatedAsync(endpoint, "Msvm_LANEndpoint", p => p.Path.Path, "Msvm_ActiveConnection");
+                    if (attempt + 1 < maxAttempts && IsWbemNotFound(peers))
+                    {
+                        transientChange = true;
+                        break;
+                    }
+                    RequireSuccess(peers);
+                    foreach (string peerPath in peers.Data ?? [])
+                    {
+                        using var peer = new ManagementObject(scope, new ManagementPath(peerPath), null);
+                        var ports = await WmiApi.QueryRelatedAsync(peer, "Msvm_InternalEthernetPort",
+                            p => Guid.Parse(p["DeviceID"].ToString()!.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase)),
+                            "Msvm_EthernetDeviceSAPImplementation");
+                        if (attempt + 1 < maxAttempts && IsWbemNotFound(ports))
+                        {
+                            transientChange = true;
+                            break;
+                        }
+                        RequireSuccess(ports);
+                        ids.UnionWith(ports.Data ?? []);
+                    }
+                    if (transientChange) break;
                 }
+                if (!transientChange)
+                    return ids;
+
+                await Task.Delay(120);
             }
-            return ids;
+
+            return [];
         }
 
         private static async Task<Guid> GetHostConnectionIdAsync(Guid switchId)

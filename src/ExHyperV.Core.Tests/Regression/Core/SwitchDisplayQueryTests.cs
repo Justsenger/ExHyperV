@@ -335,21 +335,85 @@ public sealed class SwitchDisplayQueryTests
     }
 
     [TestMethod]
-    public void UsbBridgeRequiresAFullExternalEthernetPortPath()
+    public void UsbAndWifiBridgeRequireFullExternalPortPaths()
     {
-        // Selecting only DeviceID on the real provider loses __PATH even for an enabled USB NIC.
-        Assert.AreEqual("SELECT * FROM Msvm_ExternalEthernetPort", HyperVSwitchService.ExternalEthernetPortQuery);
+        // Selecting only DeviceID on the real provider loses __PATH even for an enabled NIC.
+        CollectionAssert.AreEqual(
+            new[] { "SELECT * FROM Msvm_ExternalEthernetPort", "SELECT * FROM Msvm_WiFiPort" },
+            HyperVSwitchService.ExternalPortQueries);
         var usb = InterfaceRow("ASIX AX88179 USB 3.0 to Gigabit Ethernet Adapter", 2);
         var wifi = InterfaceRow("WLAN", 1) with { PhysicalMedium = 9 };
-        var path = $@"\\host\root\virtualization\v2:Msvm_ExternalEthernetPort.DeviceID=""Microsoft:{usb.Id}""";
-        var inventory = Inventory([usb, wifi], [new(usb.Id, @"USB\ASIX", true, false),
-            new(wifi.Id, @"PCI\WLAN", true, false)], new() { [usb.Id] = path });
+        var wifiWithoutPort = InterfaceRow("WLAN Unbound", 1) with { PhysicalMedium = 9 };
+        var usbPath = $@"\\host\root\virtualization\v2:Msvm_ExternalEthernetPort.DeviceID=""Microsoft:{usb.Id}""";
+        var wifiPath = $@"\\host\root\virtualization\v2:Msvm_WiFiPort.DeviceID=""Microsoft:{wifi.Id}""";
+        var inventory = Inventory(
+            [usb, wifi, wifiWithoutPort],
+            [new(usb.Id, @"USB\ASIX", true, false), new(wifi.Id, @"PCI\WLAN", true, false), new(wifiWithoutPort.Id, @"PCI\WLAN2", true, false)],
+            new() { [usb.Id] = usbPath, [wifi.Id] = wifiPath });
         var wired = inventory.Single(a => a.ConnectionId == usb.Id);
+        var wireless = inventory.Single(a => a.ConnectionId == wifi.Id);
         Assert.IsFalse(wired.LinkUp);
         Assert.IsTrue(wired.CanBridge);
-        Assert.AreEqual(path, wired.ExternalPortPath);
-        Assert.IsFalse(inventory.Single(a => a.ConnectionId == wifi.Id).CanBridge);
-        Assert.IsEmpty(HyperVSwitchService.ProjectUplinks([$"Msvm_WiFiPort.DeviceID=\"Microsoft:{wifi.Id}\""], inventory));
+        Assert.AreEqual(usbPath, wired.ExternalPortPath);
+        Assert.IsTrue(wireless.CanBridge);
+        Assert.AreEqual(wifiPath, wireless.ExternalPortPath);
+        Assert.IsFalse(inventory.Single(a => a.ConnectionId == wifiWithoutPort.Id).CanBridge);
+        CollectionAssert.AreEquivalent(
+            new[] { wired, wireless },
+            HyperVSwitchService.ProjectUplinks([usbPath, wifiPath, $"Msvm_InternalEthernetPort.DeviceID=\"Microsoft:{wifiWithoutPort.Id}\""], inventory));
+    }
+
+    [TestMethod]
+    public void RenameRulesProtectDefaultRejectEmptyAndAllowCaseOnlySelfRename()
+    {
+        var def = new SwitchInfo { Id = "{C08CB7B8-9B3C-408E-8E30-5E16A3AEB444}", SwitchName = "Default Switch" };
+        var lab = new SwitchInfo { Id = "20000000-0000-0000-0000-000000000001", SwitchName = "lab bridge" };
+        var other = new SwitchInfo { Id = "20000000-0000-0000-0000-000000000002", SwitchName = "Prod" };
+        SwitchInfo[] all = [def, lab, other];
+
+        Assert.IsNotNull(SwitchConfigurationRules.GetRenameError(def.Id, "Renamed", all));
+        Assert.IsNotNull(SwitchConfigurationRules.GetRenameError(lab.Id, "   ", all));
+        Assert.IsNotNull(SwitchConfigurationRules.GetRenameError(lab.Id, "prod", all));
+        Assert.IsNull(SwitchConfigurationRules.GetRenameError("{" + lab.Id.ToUpperInvariant() + "}", "Lab Bridge", all));
+        Assert.IsNull(SwitchConfigurationRules.GetRenameError(lab.Id, "  New Name  ", all));
+    }
+
+    [TestMethod]
+    public void IcsHomeNetGuidParsingAndErrorFormattingAvoidDuplicateHResult()
+    {
+        Assert.IsTrue(IcsCore.TryParseHomeNetConnectionGuid(
+            "HNet_Connection.Guid=\"{4244A511-3121-44EC-A5B0-F56E5152FB9C}\"", out var g1));
+        Assert.AreEqual(Guid.Parse("4244a511-3121-44ec-a5b0-f56e5152fb9c"), g1);
+
+        Assert.IsTrue(IcsCore.TryParseHomeNetConnectionGuid(
+            "HNet_Connection.Guid=\"437AE864-8F15-4A8C-84B2-03C6AB5216AF\"", out var g2));
+        Assert.AreEqual(Guid.Parse("437ae864-8f15-4a8c-84b2-03c6ab5216af"), g2);
+
+        Assert.IsFalse(IcsCore.TryParseHomeNetConnectionGuid(null, out _));
+        Assert.IsFalse(IcsCore.TryParseHomeNetConnectionGuid("invalid", out _));
+
+        var withHex = new System.Runtime.InteropServices.COMException("事件无法调用任何订户 (0x80040201)", unchecked((int)0x80040201));
+        Assert.AreEqual("Enable public ICS: 事件无法调用任何订户 (0x80040201)", IcsCore.FormatComFailure("Enable public ICS", withHex));
+
+        var withoutHex = new System.Runtime.InteropServices.COMException("Failed", unchecked((int)0x80040201));
+        Assert.AreEqual("Enable public ICS: Failed (0x80040201)", IcsCore.FormatComFailure("Enable public ICS", withoutHex));
+
+        var live = new HashSet<int> { 5, 20, 23, 61, 66 };
+        Assert.IsFalse(IcsCore.IsStaleSharedAccessIndex(null, live));
+        Assert.IsFalse(IcsCore.IsStaleSharedAccessIndex(-1, live));
+        Assert.IsFalse(IcsCore.IsStaleSharedAccessIndex(unchecked((int)0xFFFFFFFF), live));
+        Assert.IsFalse(IcsCore.IsStaleSharedAccessIndex(5, live));
+        Assert.IsTrue(IcsCore.IsStaleSharedAccessIndex(62, live));
+        Assert.IsTrue(IcsCore.IsStaleSharedAccessIndex(74, live));
+
+        var wired = new SwitchUpstreamAdapter(Guid.NewGuid(), "w", "Ethernet", "LAN", "ext", true);
+        var wsl = new SwitchInfo { Id = Guid.NewGuid().ToString(), SwitchName = "WSL (Hyper-V firewall)", SwitchType = SwitchMode.NAT, NatEngine = SwitchNatEngine.HcnManaged };
+        var winNat = new SwitchInfo { Id = Guid.NewGuid().ToString(), SwitchName = "Dev WinNat", SwitchType = SwitchMode.NAT, NatEngine = SwitchNatEngine.WinNat };
+        var ics = new SwitchInfo { Id = Guid.NewGuid().ToString(), SwitchName = "Custom ICS", SwitchType = SwitchMode.NAT, NatEngine = SwitchNatEngine.IcsShared };
+        Assert.IsNull(SwitchConfigurationRules.GetCreationError("NewNat", SwitchMode.NAT, wired, [wsl, winNat], [wired], [wired]));
+        Assert.IsNotNull(SwitchConfigurationRules.GetCreationError("NewNat", SwitchMode.NAT, wired, [wsl, winNat, ics], [wired], [wired]));
+        Assert.IsNull(SwitchConfigurationRules.GetUpdateConflict(Guid.NewGuid().ToString(), SwitchMode.NAT, wired, [wsl, winNat]));
+        Assert.IsNotNull(SwitchConfigurationRules.GetUpdateConflict(Guid.NewGuid().ToString(), SwitchMode.NAT, wired, [ics]));
     }
 
     [TestMethod]
@@ -478,5 +542,81 @@ public sealed class SwitchDisplayQueryTests
         monitor.Reset();
         monitor.Dispose();
         Assert.ThrowsExactly<ObjectDisposedException>(monitor.Reset);
+    }
+
+    [TestMethod]
+    public async Task ExternalUnbindReconciliationAndRestoreHelpersMatchExpectedContracts()
+    {
+        var wlanId = Guid.Parse("1ef03f7a-c21f-42d4-bd8c-c28fce5dfe5d");
+        var otherId = Guid.Parse("4244a511-3121-44ec-a5b0-f56e5152fb9c");
+
+        Assert.IsTrue(HyperVSwitchService.TryExtractExternalPortId(
+            @"\\HOST\root\virtualization\v2:Msvm_WiFiPort.CreationClassName=""Msvm_WiFiPort"",DeviceID=""Microsoft:{1EF03F7A-C21F-42D4-BD8C-C28FCE5DFE5D}"",SystemName=""HOST""",
+            out var parsedWifi));
+        Assert.AreEqual(wlanId, parsedWifi);
+        Assert.IsTrue(HyperVSwitchService.TryExtractExternalPortId(
+            @"\\HOST\root\virtualization\v2:Msvm_ExternalEthernetPort.DeviceID=""{4244A511-3121-44EC-A5B0-F56E5152FB9C}""",
+            out var parsedWired));
+        Assert.AreEqual(otherId, parsedWired);
+        Assert.IsFalse(HyperVSwitchService.TryExtractExternalPortId(
+            @"\\HOST\root\virtualization\v2:Msvm_ComputerSystem.Name=""HOST""", out _));
+        Assert.IsFalse(HyperVSwitchService.TryExtractExternalPortId("", out _));
+
+        Assert.IsTrue(HyperVSwitchService.IsRecoverableExternalUnbindFailure(
+            ApiResponse.Fail("删除虚拟以太网交换机连接时失败。", 32768, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed)));
+        Assert.IsTrue(HyperVSwitchService.IsRecoverableExternalUnbindFailure(
+            ApiResponse.Fail("InvalidParameter", 32773, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed)));
+        Assert.IsTrue(HyperVSwitchService.IsRecoverableExternalUnbindFailure(
+            ApiResponse.Fail("unbind failed (0x80071A2D)", 999, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed)));
+        Assert.IsFalse(HyperVSwitchService.IsRecoverableExternalUnbindFailure(ApiResponse.Ok()));
+        Assert.IsFalse(HyperVSwitchService.IsRecoverableExternalUnbindFailure(
+            ApiResponse.Fail("denied", 32768, ApiErrorSource.Wmi, kind: ApiErrorKind.AccessDenied)));
+        Assert.IsFalse(HyperVSwitchService.IsRecoverableExternalUnbindFailure(
+            ApiResponse.Fail("unknown", 32768, ApiErrorSource.Wmi, kind: ApiErrorKind.OutcomeUnknown)));
+        Assert.IsFalse(HyperVSwitchService.IsRecoverableExternalUnbindFailure(
+            ApiResponse.Fail("com", 32768, ApiErrorSource.Com, kind: ApiErrorKind.OperationFailed)));
+        Assert.IsFalse(HyperVSwitchService.IsRecoverableExternalUnbindFailure(
+            ApiResponse.Fail("other wmi failure", 32769, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed)));
+
+        var targetSet = new HashSet<Guid> { wlanId };
+        Assert.IsTrue(HyperVSwitchService.AreSwitchBindingsConfirmedDisabled([
+            ("{1EF03F7A-C21F-42D4-BD8C-C28FCE5DFE5D}::vms_pp", "vms_pp", false),
+            ("{1ef03f7a-c21f-42d4-bd8c-c28fce5dfe5d}::ms_implat", "MS_IMPLAT", false),
+            ("{4244A511-3121-44EC-A5B0-F56E5152FB9C}::vms_pp", "vms_pp", true),
+        ], targetSet));
+        Assert.IsFalse(HyperVSwitchService.AreSwitchBindingsConfirmedDisabled([
+            ("{1EF03F7A-C21F-42D4-BD8C-C28FCE5DFE5D}::vms_pp", "vms_pp", false),
+            ("{1EF03F7A-C21F-42D4-BD8C-C28FCE5DFE5D}::ms_implat", "ms_implat", true),
+        ], targetSet));
+        Assert.IsFalse(HyperVSwitchService.AreSwitchBindingsConfirmedDisabled([
+            ("{4244A511-3121-44EC-A5B0-F56E5152FB9C}::vms_pp", "vms_pp", false),
+        ], targetSet));
+        Assert.IsFalse(HyperVSwitchService.AreSwitchBindingsConfirmedDisabled([], new HashSet<Guid>()));
+
+        int stillPresentProbes = 0;
+        Assert.IsFalse(await HyperVSwitchService.PollExternalUnbindSettledAsync(
+            () => { stillPresentProbes++; return Task.FromResult((false, false)); },
+            () => Task.CompletedTask,
+            maxAttempts: 20, maxPortPresentChecks: 3, requiredConsecutiveClean: 2));
+        Assert.AreEqual(3, stillPresentProbes, "Should fail fast when VMMS kept the external port attached.");
+
+        var sequence = new Queue<(bool, bool)>([
+            (true, false),
+            (true, true),
+            (true, false),
+            (true, true),
+            (true, true),
+        ]);
+        int settleProbes = 0;
+        Assert.IsTrue(await HyperVSwitchService.PollExternalUnbindSettledAsync(
+            () => { settleProbes++; return Task.FromResult(sequence.Dequeue()); },
+            () => Task.CompletedTask,
+            maxAttempts: 10, maxPortPresentChecks: 3, requiredConsecutiveClean: 2));
+        Assert.AreEqual(5, settleProbes, "Bounce must reset consecutive clean counter before accepting unbind.");
+
+        Assert.AreEqual("SavedPort", HyperVSwitchService.ResolveRestoreElementName(false, "SavedPort", "MySwitch"));
+        Assert.IsNull(HyperVSwitchService.ResolveRestoreElementName(false, "", "MySwitch"));
+        Assert.AreEqual("MySwitch", HyperVSwitchService.ResolveRestoreElementName(true, "", "MySwitch"));
+        Assert.AreEqual("CustomHostPort", HyperVSwitchService.ResolveRestoreElementName(true, "CustomHostPort", "MySwitch"));
     }
 }

@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Management;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 
 namespace ExHyperV.Tools;
@@ -192,90 +195,356 @@ internal static class IcsCore
     // 1 = ICSSHARINGTYPE_PRIVATE （下游，虚拟机那侧）
     private const int Public = 0;
     private const int Private = 1;
+    private const int EventAllSubscribersFailed = unchecked((int)0x80040201);
+    private const int ErrorNoSuchDevInst = unchecked((int)0x800F020B);
 
     /// <summary>
     /// 为指定的公共和私有适配器启用 ICS。
-    /// 先验证两个目标都存在再清场启用：目标缺失时立即失败且不动系统里任何现有共享
-    /// ICS 全局仅一份，因此仅在新配置验证成功后清理旧共享。
+    /// 先验证两个目标都存在再清场启用：目标缺失时立即失败且不动系统里任何现有共享。
+    /// 若遇到 0x80040201（常见于 ROOT\Microsoft\HomeNet 残留已拔出/已删除网卡的孤立 ICS 标记），
+    /// 仅清理不在当前活动连接集合中的孤立标记并重试一次。
     /// </summary>
     public static void Enable(string publicAdapterName, string privateAdapterName)
     {
         using var apartment = new NativeComApartment(sta: true);
-        using var connections = NetSharingConnections.Open();
-        NetSharingConnections.Connection? publicConfig = null;
-        NetSharingConnections.Connection? privateConfig = null;
-        var enabledOthers = new List<NetSharingConnections.Connection>();
-        var previous = new List<(NetSharingConnections.Connection Config, int Type)>();
-        int publicMatches = 0;
-        int privateMatches = 0;
-        bool sameConnection = false;
+        EnableCore(publicAdapterName, privateAdapterName, allowOrphanCleanup: true, preservedPrevious: null);
+    }
 
-        // 先完成目标定位，再修改全局 ICS 配置。
-        foreach (var cfg in connections.Items)
+    private static void EnableCore(
+        string publicAdapterName,
+        string privateAdapterName,
+        bool allowOrphanCleanup,
+        List<(Guid Id, int Type)>? preservedPrevious)
+    {
+        HashSet<Guid>? retryLiveIds = null;
+        List<(Guid Id, int Type)>? retryPrevious = null;
+
+        using (var connections = NetSharingConnections.Open())
         {
+            NetSharingConnections.Connection? publicConfig = null;
+            NetSharingConnections.Connection? privateConfig = null;
+            var liveIds = new HashSet<Guid>();
+            var enabledOthers = new List<NetSharingConnections.Connection>();
+            var previous = new List<(Guid Id, int Type)>();
+            var byId = new Dictionary<Guid, NetSharingConnections.Connection>();
+            int publicMatches = 0;
+            int privateMatches = 0;
+            bool sameConnection = false;
+
+            // 先完成目标定位，再修改全局 ICS 配置。
+            foreach (var cfg in connections.Items)
+            {
+                try
+                {
+                    liveIds.Add(cfg.Id);
+                    byId[cfg.Id] = cfg;
+                    string connectionId = cfg.Id.ToString();
+                    bool isPublic = string.Equals(connectionId, publicAdapterName, StringComparison.OrdinalIgnoreCase);
+                    bool isPrivate = string.Equals(connectionId, privateAdapterName, StringComparison.OrdinalIgnoreCase);
+                    if (isPublic) { publicConfig = cfg; publicMatches++; }
+                    if (isPrivate) { privateConfig = cfg; privateMatches++; }
+                    if (isPublic && isPrivate) sameConnection = true;
+                    bool isTarget = isPublic || isPrivate;
+                    if (cfg.SharingEnabled)
+                    {
+                        previous.Add((cfg.Id, cfg.SharingConnectionType));
+                        if (!isTarget) enabledOthers.Add(cfg);
+                    }
+                }
+                catch (COMException ex) when (ex.HResult == ErrorNoSuchDevInst)
+                {
+                    // Skip adapters removed concurrently while enumerating.
+                }
+                catch (Exception ex)
+                {
+                    throw new IcsException("ICS enumeration failed before any configuration change.", ex);
+                }
+            }
+
+            if (publicMatches > 1 || privateMatches > 1)
+                throw new IcsException("Multiple ICS connections match the selected adapter.");
+            if (sameConnection)
+                throw new IcsException("Public and private ICS adapters must be different connections.");
+            if (publicConfig == null)
+                throw new IcsTargetNotFoundException($"Public adapter not found: '{publicAdapterName}'");
+            if (privateConfig == null)
+                throw new IcsTargetNotFoundException($"Private adapter not found: '{privateAdapterName}'");
+
+            var restoreList = preservedPrevious ?? previous;
+            string stage = "Disable previous sharing";
             try
             {
-                string connectionId = cfg.Id.ToString();
-                bool isPublic = string.Equals(connectionId, publicAdapterName, StringComparison.OrdinalIgnoreCase);
-                bool isPrivate = string.Equals(connectionId, privateAdapterName, StringComparison.OrdinalIgnoreCase);
-                if (isPublic) { publicConfig = cfg; publicMatches++; }
-                if (isPrivate) { privateConfig = cfg; privateMatches++; }
-                if (isPublic && isPrivate) sameConnection = true;
-                bool isTarget = isPublic || isPrivate;
-                if (cfg.SharingEnabled)
+                foreach (var cfg in enabledOthers) cfg.DisableSharing();
+                if (publicConfig.SharingEnabled) publicConfig.DisableSharing();
+                if (privateConfig.SharingEnabled) privateConfig.DisableSharing();
+                stage = $"Enable public ICS connection {publicAdapterName}";
+                publicConfig.EnableSharing(Public);
+                stage = $"Enable private ICS connection {privateAdapterName}";
+                privateConfig.EnableSharing(Private);
+                stage = "Verify ICS configuration";
+                if (!publicConfig.SharingEnabled || publicConfig.SharingConnectionType != Public ||
+                    !privateConfig.SharingEnabled || privateConfig.SharingConnectionType != Private)
+                    throw new IcsException("ICS readback did not match the requested connection pair.");
+                return;
+            }
+            catch (COMException ex) when (allowOrphanCleanup && ex.HResult == EventAllSubscribersFailed)
+            {
+                foreach (var cfg in new[] { privateConfig, publicConfig })
                 {
-                    previous.Add((cfg, cfg.SharingConnectionType));
-                    if (!isTarget) enabledOthers.Add(cfg);
+                    try { if (cfg.SharingEnabled) cfg.DisableSharing(); } catch { }
                 }
+                retryLiveIds = liveIds;
+                retryPrevious = restoreList;
+                int clearedHomeNet = ClearOrphanedHomeNetSharingFlags(retryLiveIds);
+                int clearedIndices = ClearStaleSharedAccessIndices();
+                if (clearedHomeNet == 0 && clearedIndices == 0)
+                {
+                    var recoveryErrors = RestorePreviousSharing(privateConfig, publicConfig, restoreList, byId);
+                    throw BuildEnableFailureException(stage, ex, recoveryErrors);
+                }
+                // ipnathlp.dll (SharedAccess) caches legacy ICS/index state in memory; restart it so the cleaned state takes effect.
+                TryRestartSharedAccessService();
             }
             catch (Exception ex)
             {
-                throw new IcsException("ICS enumeration failed before any configuration change.", ex);
+                var recoveryErrors = RestorePreviousSharing(privateConfig, publicConfig, restoreList, byId);
+                throw BuildEnableFailureException(stage, ex, recoveryErrors);
             }
         }
 
-        if (publicMatches > 1 || privateMatches > 1)
-            throw new IcsException("Multiple ICS connections match the selected adapter.");
-        if (sameConnection)
-            throw new IcsException("Public and private ICS adapters must be different connections.");
-        if (publicConfig == null)
-            throw new IcsTargetNotFoundException(
-                $"Public adapter not found: '{publicAdapterName}'");
-        if (privateConfig == null)
-            throw new IcsTargetNotFoundException($"Private adapter not found: '{privateAdapterName}'");
+        // Re-open HNetCfg connections fresh after clearing orphaned HomeNet flags.
+        if (retryLiveIds != null)
+            EnableCore(publicAdapterName, privateAdapterName, allowOrphanCleanup: false, preservedPrevious: retryPrevious);
+    }
 
-        string stage = "Disable previous sharing";
+    private static List<string> RestorePreviousSharing(
+        NetSharingConnections.Connection privateConfig,
+        NetSharingConnections.Connection publicConfig,
+        List<(Guid Id, int Type)> previous,
+        Dictionary<Guid, NetSharingConnections.Connection> byId)
+    {
+        var recoveryErrors = new List<string>();
+        foreach (var cfg in new[] { privateConfig, publicConfig })
+        {
+            try { cfg.DisableSharing(); } catch (Exception recovery) { recoveryErrors.Add(recovery.Message); }
+        }
+        foreach (var old in previous.OrderBy(p => p.Type))
+        {
+            if (!byId.TryGetValue(old.Id, out var target)) continue;
+            try { target.EnableSharing(old.Type); }
+            catch (Exception recovery) { recoveryErrors.Add(recovery.Message); }
+        }
+        return recoveryErrors;
+    }
+
+    internal static string FormatComFailure(string stage, Exception ex)
+    {
+        string hex = $"0x{ex.HResult:X8}";
+        string msg = (ex.Message ?? string.Empty).Trim();
+        return msg.Contains(hex, StringComparison.OrdinalIgnoreCase)
+            ? $"{stage}: {msg}"
+            : $"{stage}: {msg} ({hex})";
+    }
+
+    private static IcsException BuildEnableFailureException(string stage, Exception ex, List<string> recoveryErrors)
+    {
+        string summary = FormatComFailure(stage, ex);
+        string tail = recoveryErrors.Count == 0
+            ? "Previous ICS configuration restored."
+            : "ICS recovery failed: " + string.Join(", ", recoveryErrors);
+        return new IcsException($"{summary}. {tail}", ex);
+    }
+
+    internal static bool TryParseHomeNetConnectionGuid(string? reference, out Guid guid)
+    {
+        guid = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(reference)) return false;
+        int open = reference.IndexOf('{');
+        int close = open >= 0 ? reference.IndexOf('}', open + 1) : -1;
+        if (open >= 0 && close > open)
+            return Guid.TryParse(reference.AsSpan(open, close - open + 1), out guid);
+        int eq = reference.IndexOf('=');
+        return eq >= 0 && Guid.TryParse(reference.AsSpan(eq + 1).Trim().Trim('"'), out guid);
+    }
+
+    private static int ClearOrphanedHomeNetSharingFlags(HashSet<Guid> liveConnectionIds)
+    {
+        int cleared = 0;
         try
         {
-            foreach (var cfg in enabledOthers) cfg.DisableSharing();
-            if (publicConfig.SharingEnabled) publicConfig.DisableSharing();
-            if (privateConfig.SharingEnabled) privateConfig.DisableSharing();
-            stage = $"Enable public ICS connection {publicAdapterName}";
-            publicConfig.EnableSharing(Public);
-            stage = $"Enable private ICS connection {privateAdapterName}";
-            privateConfig.EnableSharing(Private);
-            stage = "Verify ICS configuration";
-            if (!publicConfig.SharingEnabled || publicConfig.SharingConnectionType != Public ||
-                !privateConfig.SharingEnabled || privateConfig.SharingConnectionType != Private)
-                throw new IcsException("ICS readback did not match the requested connection pair.");
+            var scope = new ManagementScope(@"\\.\root\Microsoft\HomeNet");
+            scope.Connect();
+            using var searcher = new ManagementObjectSearcher(
+                scope,
+                new ObjectQuery("SELECT * FROM HNet_ConnectionProperties WHERE IsIcsPublic = TRUE OR IsIcsPrivate = TRUE"));
+            using var results = searcher.Get();
+            foreach (ManagementBaseObject item in results)
+            {
+                using (item)
+                {
+                    if (item is not ManagementObject prop) continue;
+                    if (!TryParseHomeNetConnectionGuid(prop["Connection"]?.ToString(), out var guid)) continue;
+                    if (liveConnectionIds.Contains(guid)) continue;
+                    bool isPublic = prop["IsIcsPublic"] is true;
+                    bool isPrivate = prop["IsIcsPrivate"] is true;
+                    if (!isPublic && !isPrivate) continue;
+                    prop["IsIcsPublic"] = false;
+                    prop["IsIcsPrivate"] = false;
+                    prop.Put();
+                    cleared++;
+                }
+            }
         }
         catch (Exception ex)
         {
-            var recoveryErrors = new List<string>();
-            foreach (var cfg in new[] { privateConfig, publicConfig })
+            CoreDiagnostics.Report("HomeNetOrphanCleanupFailed", error: ex);
+        }
+        return cleared;
+    }
+
+    internal static bool IsStaleSharedAccessIndex(object? rawValue, IReadOnlySet<int> liveIndices)
+    {
+        if (rawValue is null) return false;
+        uint index;
+        try { index = unchecked((uint)Convert.ToInt64(rawValue)); }
+        catch { return false; }
+        if (index == uint.MaxValue) return false; // 0xFFFFFFFF means no interface bound
+        return index > int.MaxValue || !liveIndices.Contains((int)index);
+    }
+
+    private static int ClearStaleSharedAccessIndices()
+    {
+        int cleared = 0;
+        try
+        {
+            var liveIndices = new HashSet<int>();
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
             {
-                try { cfg.DisableSharing(); } catch (Exception recovery) { recoveryErrors.Add(recovery.Message); }
+                try
+                {
+                    var props = ni.GetIPProperties();
+                    if (ni.Supports(NetworkInterfaceComponent.IPv4))
+                        liveIndices.Add(props.GetIPv4Properties().Index);
+                    if (ni.Supports(NetworkInterfaceComponent.IPv6))
+                        liveIndices.Add(props.GetIPv6Properties().Index);
+                }
+                catch { }
             }
-            foreach (var old in previous.OrderBy(p => p.Type))
+            if (liveIndices.Count == 0) return 0;
+
+            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\SharedAccess", writable: true);
+            if (key == null) return 0;
+            foreach (string valueName in new[] { "PrivateIndex", "PublicIndex" })
             {
-                try { old.Config.EnableSharing(old.Type); }
-                catch (Exception recovery) { recoveryErrors.Add(recovery.Message); }
+                if (IsStaleSharedAccessIndex(key.GetValue(valueName), liveIndices))
+                {
+                    key.DeleteValue(valueName, throwOnMissingValue: false);
+                    cleared++;
+                }
             }
-            throw new IcsException($"{stage}: {ex.Message} (0x{ex.HResult:X8}). " +
-                (recoveryErrors.Count == 0 ? "Previous ICS configuration restored." :
-                    "ICS recovery failed: " + string.Join("; ", recoveryErrors)), ex);
+        }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("SharedAccessIndexCleanupFailed", error: ex);
+        }
+        return cleared;
+    }
+
+    private static void TryRestartSharedAccessService()
+    {
+        const uint ScManagerConnect = 0x0001;
+        const uint ServiceQueryStatus = 0x0004;
+        const uint ServiceStart = 0x0010;
+        const uint ServiceStop = 0x0020;
+        const uint ServiceControlStop = 0x00000001;
+        const uint ServiceStopped = 1;
+        const uint ServiceRunning = 4;
+
+        nint scm = 0, svc = 0;
+        try
+        {
+            scm = OpenSCManagerW(null, null, ScManagerConnect);
+            if (scm == 0) return;
+            svc = OpenServiceW(scm, "SharedAccess", ServiceQueryStatus | ServiceStart | ServiceStop);
+            if (svc == 0) return;
+
+            if (!TryQueryServiceProcess(svc, out var before)) return;
+            if (before.CurrentState == ServiceRunning)
+            {
+                uint oldPid = before.ProcessId;
+                _ = ControlService(svc, ServiceControlStop, out _);
+                var sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < 5000)
+                {
+                    Thread.Sleep(150);
+                    if (!TryQueryServiceProcess(svc, out var cur)) break;
+                    // SharedAccess may stay stopped or auto-trigger back into a brand-new PID (e.g. via HNS).
+                    if (cur.CurrentState == ServiceStopped) break;
+                    if (cur.CurrentState == ServiceRunning && oldPid != 0 && cur.ProcessId != 0 && cur.ProcessId != oldPid)
+                    {
+                        Thread.Sleep(350);
+                        return;
+                    }
+                }
+            }
+
+            if (TryQueryServiceProcess(svc, out var afterStop) && afterStop.CurrentState == ServiceStopped)
+            {
+                _ = StartServiceW(svc, 0, 0);
+                var sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < 5000)
+                {
+                    Thread.Sleep(150);
+                    if (TryQueryServiceProcess(svc, out var cur) && cur.CurrentState == ServiceRunning)
+                    {
+                        Thread.Sleep(350);
+                        return;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("SharedAccessRestartFailed", error: ex);
+        }
+        finally
+        {
+            if (svc != 0) CloseServiceHandle(svc);
+            if (scm != 0) CloseServiceHandle(scm);
         }
     }
+
+    private static unsafe bool TryQueryServiceProcess(nint service, out ServiceStatusProcess status)
+    {
+        status = default;
+        fixed (ServiceStatusProcess* ptr = &status)
+            return QueryServiceStatusEx(service, 0 /* SC_STATUS_PROCESS_INFO */, (nint)ptr, (uint)sizeof(ServiceStatusProcess), out _);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ServiceStatus
+    {
+        public uint ServiceType, CurrentState, ControlsAccepted, Win32ExitCode, ServiceSpecificExitCode, CheckPoint, WaitHint;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ServiceStatusProcess
+    {
+        public uint ServiceType, CurrentState, ControlsAccepted, Win32ExitCode, ServiceSpecificExitCode, CheckPoint, WaitHint, ProcessId, ServiceFlags;
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint OpenSCManagerW(string? machineName, string? databaseName, uint desiredAccess);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint OpenServiceW(nint scManager, string serviceName, uint desiredAccess);
+    [DllImport("advapi32.dll", ExactSpelling = true)]
+    private static extern bool ControlService(nint service, uint control, out ServiceStatus serviceStatus);
+    [DllImport("advapi32.dll", ExactSpelling = true)]
+    private static extern bool StartServiceW(nint service, uint numServiceArgs, nint serviceArgVectors);
+    [DllImport("advapi32.dll", ExactSpelling = true)]
+    private static extern bool QueryServiceStatusEx(nint service, int infoLevel, nint buffer, uint bufSize, out uint bytesNeeded);
+    [DllImport("advapi32.dll", ExactSpelling = true)]
+    private static extern bool CloseServiceHandle(nint handle);
 
     public static List<IcsConnection> GetConnections()
     {
@@ -284,9 +553,16 @@ internal static class IcsCore
         var result = new List<IcsConnection>(connections.Items.Count);
         foreach (var connection in connections.Items)
         {
-            bool enabled = connection.SharingEnabled;
-            result.Add(new IcsConnection(connection.Id, connection.Name, enabled,
-                enabled ? connection.SharingConnectionType : -1));
+            try
+            {
+                bool enabled = connection.SharingEnabled;
+                result.Add(new IcsConnection(connection.Id, connection.Name, enabled,
+                    enabled ? connection.SharingConnectionType : -1));
+            }
+            catch (COMException ex) when (ex.HResult == ErrorNoSuchDevInst)
+            {
+                // Skip transiently removed adapter (e.g. Hyper-V vEthernet teardown).
+            }
         }
         return result;
     }

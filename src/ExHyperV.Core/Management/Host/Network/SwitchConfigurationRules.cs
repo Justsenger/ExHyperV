@@ -62,10 +62,27 @@ public static class SwitchConfigurationRules
         var available = GetAvailableCreationAdapters(mode, existing, physical, bridgeable);
         if (RequiresUpstream(mode) && available.Count == 0) return R.AddSwitch_Validation_NoAdaptersForExternalOrNat;
         if (!IsConfigurationComplete(mode, upstream)) return R.AddSwitch_Validation_AdapterRequiredForExternalOrNat;
-        if (mode == SwitchMode.NAT && existing.Any(s => !IsDefaultSwitch(s.Id) && s.SwitchType == SwitchMode.NAT))
+        if (mode == SwitchMode.NAT && existing.Any(s => !IsDefaultSwitch(s.Id) && s.NatEngine is not (SwitchNatEngine.HcnManaged or SwitchNatEngine.WinNat) && s.SwitchType == SwitchMode.NAT))
             return R.AddSwitch_Validation_OnlyOneNatAllowed;
         if (RequiresUpstream(mode) && !available.Any(a => a.ConnectionId == upstream!.ConnectionId))
             return R.Network_UpstreamMissing;
+        return null;
+    }
+
+    /// <summary>检查现有交换机重命名是否违反默认交换机保护、空名称或重名规则。</summary>
+    /// <returns>本地化错误说明；null 表示名称可用。</returns>
+    /// <param name="targetId">待重命名交换机 ID。</param>
+    /// <param name="newName">目标显示名称。</param>
+    /// <param name="existing">当前交换机配置。</param>
+    public static string? GetRenameError(string targetId, string newName, IEnumerable<SwitchInfo> existing)
+    {
+        if (IsDefaultSwitch(targetId)) return R.Warning_CannotModifyDefaultSwitch;
+        string trimmed = (newName ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(trimmed)) return R.AddSwitch_Validation_NameCannotBeEmpty;
+        if (existing.Any(s =>
+            !string.Equals(s.Id.Trim('{', '}'), targetId.Trim('{', '}'), StringComparison.OrdinalIgnoreCase) &&
+            s.SwitchName.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
+            return string.Format(R.AddSwitch_Validation_NameExists, trimmed);
         return null;
     }
 
@@ -82,7 +99,7 @@ public static class SwitchConfigurationRules
         if (IsDefaultSwitch(targetId)) return R.Warning_CannotModifyDefaultSwitch;
         var others = existing.Where(s => !string.Equals(s.Id.Trim('{', '}'), targetId.Trim('{', '}'), StringComparison.OrdinalIgnoreCase)).ToList();
         var nat = mode == SwitchMode.NAT
-            ? others.FirstOrDefault(s => !IsDefaultSwitch(s.Id) && s.SwitchType == SwitchMode.NAT) : null;
+            ? others.FirstOrDefault(s => !IsDefaultSwitch(s.Id) && s.NatEngine is not (SwitchNatEngine.HcnManaged or SwitchNatEngine.WinNat) && s.SwitchType == SwitchMode.NAT) : null;
         if (nat != null) return string.Format(R.Error_OnlyOneNatNetworkAllowed, nat.SwitchName);
         var occupied = RequiresUpstream(mode) && upstream != null
             ? others.FirstOrDefault(s => s.Upstream?.ConnectionId == upstream.ConnectionId || s.Uplinks.Any(a => a.ConnectionId == upstream.ConnectionId)) : null;

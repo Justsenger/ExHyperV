@@ -9,6 +9,8 @@ internal sealed unsafe class NetSharingConnections : IDisposable
     private readonly List<Connection> connections = [];
     internal IReadOnlyList<Connection> Items => connections;
 
+    private const int ErrorNoSuchDevInst = unchecked((int)0x800F020B);
+
     internal static NetSharingConnections Open()
     {
         using var manager = NativeComInterface.Create(new("5C63C1AD-3956-4FF8-8486-40034758315B"),
@@ -31,15 +33,22 @@ internal sealed unsafe class NetSharingConnections : IDisposable
                     if (fetched == 0) break;
                     if (value.Type is not (9 or 13) || value.Pointer == 0)
                         throw new IcsException("ICS returned an invalid connection interface.");
-                    using var connection = NativeComInterface.Query(value.Pointer, new("C08956A1-1CD3-11D1-B1C5-00805FC1270E"));
-                    var props = manager.GetInterface(12, connection.Pointer);
                     try
                     {
-                        Guid id = Guid.Parse(ReadString(props, 7));
-                        var configuration = manager.GetInterface(10, connection.Pointer);
-                        result.connections.Add(new(id, props, configuration));
+                        using var connection = NativeComInterface.Query(value.Pointer, new("C08956A1-1CD3-11D1-B1C5-00805FC1270E"));
+                        var props = manager.GetInterface(12, connection.Pointer);
+                        try
+                        {
+                            Guid id = Guid.Parse(ReadString(props, 7));
+                            var configuration = manager.GetInterface(10, connection.Pointer);
+                            result.connections.Add(new(id, props, configuration));
+                        }
+                        catch { props.Dispose(); throw; }
                     }
-                    catch { props.Dispose(); throw; }
+                    catch (COMException ex) when (ex.HResult == ErrorNoSuchDevInst)
+                    {
+                        // Adapter vanished concurrently during enumeration (e.g. vEthernet teardown).
+                    }
                 }
                 finally { VariantClear(&value); }
             }

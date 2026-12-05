@@ -97,6 +97,17 @@ internal sealed unsafe class ManagementScope(string path, ConnectionOptions? opt
         return new WbemHandle(obj);
     });
 
+    internal void PutInstance(WbemHandle instance, int flags = 0) => Call(p =>
+    {
+        instance.Use(obj =>
+        {
+            var put = (delegate* unmanaged[Stdcall]<nint, nint, int, nint, nint, int>)WbemNative.Slot(p, 14);
+            WbemNative.Check(put(p, obj, flags, 0, 0));
+            return true;
+        });
+        return true;
+    });
+
     internal WbemHandle Query(string query, EnumerationOptions config) => Call(p =>
     {
         using var language = new WbemBstr("WQL");
