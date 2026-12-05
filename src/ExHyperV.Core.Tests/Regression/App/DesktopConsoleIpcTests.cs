@@ -34,6 +34,39 @@ public sealed class DesktopConsoleIpcTests
         Assert.AreEqual(ConsoleExtensionStateCode.Ready, (await opening.WaitAsync(Timeout)).Snapshot.Host.Code);
     }
 
+    [TestMethod, DataRow(false), DataRow(true)]
+    public async Task QuickDesktopDisconnectRefreshesTheSnapshotWithoutFlashingOffline(bool asyncInspection)
+    {
+        using var peer = new ConsoleIpcTestPeer(false);
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        var access = Inspect(client, vm);
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, access);
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Connected += () => connected.TrySetResult();
+        session.Disconnected += _ => disconnected.TrySetResult();
+        session.Start();
+        await connected.Task.WaitAsync(Timeout);
+
+        long beforeRefresh = Environment.TickCount64;
+        access = client.Inspect(vm, "viewer", wait: true, fresh: true);
+        await session.DisconnectAsync().WaitAsync(Timeout);
+        await disconnected.Task.WaitAsync(Timeout);
+        var reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        peer.SnapshotReply = reply.Task;
+        peer.SnapshotVersion = access.Snapshot.Version + 1;
+        var cached = client.Inspect(vm, "viewer", wait: false);
+        Assert.IsTrue(Environment.TickCount64 - beforeRefresh < 1000, "Inspection must precede the original cache expiry.");
+        Assert.AreEqual(ConsoleExtensionStateCode.Ready, cached.Snapshot.Host.Code);
+        Assert.AreEqual(access.Snapshot.Version, cached.Snapshot.Version);
+        reply.SetResult();
+        var refreshed = asyncInspection
+            ? await client.InspectForConnectionAsync(vm, "viewer", CancellationToken.None)
+            : client.Inspect(vm, "viewer", wait: true, fresh: false);
+        Assert.AreEqual(peer.SnapshotVersion, refreshed.Snapshot.Version);
+    }
+
     [TestMethod]
     public async Task SilentExtensionEndsConnectionInspection()
     {
@@ -88,6 +121,69 @@ public sealed class DesktopConsoleIpcTests
             ConsoleIpcTrust.VerifyImage(image, endpoint with { ProtectedPath = false })).Message);
     }
 
+    [TestMethod]
+    public void VerifiedSignatureRequiresTheSameProcessFileAndPolicy()
+    {
+        var cache = new ConsoleIpcTrust.SignatureCache();
+        var key = new ConsoleIpcTrust.SignatureIdentity(1, 2, "Image", "Final", 3, 4, 5, 6, 7, "Sid", "AB", true, 8, 9);
+        Assert.IsFalse(cache.Contains(key));
+        cache.AddVerified(key);
+        Assert.IsTrue(cache.Contains(key));
+        Assert.IsTrue(cache.Contains(key with { ImagePath = "IMAGE", FinalPath = "final", Thumbprint = "ab" }));
+        foreach (var changed in new[]
+        {
+            key with { Pid = 2 }, key with { ProcessCreated = 3 }, key with { ImagePath = "Other" },
+            key with { FinalPath = "Other" }, key with { VolumeSerialNumber = 4 }, key with { FileIndexHigh = 5 },
+            key with { FileIndexLow = 6 }, key with { FileLastWriteTime = 7 }, key with { FileSize = 8 },
+            key with { SidValue = "sid" }, key with { Thumbprint = "CD" }, key with { ProtectedPath = false },
+            key with { JournalId = 9 }, key with { FileUsn = 10 }
+        })
+            Assert.IsFalse(cache.Contains(changed), changed.ToString());
+
+        for (uint pid = 2; pid <= 16; pid++) cache.AddVerified(key with { Pid = pid });
+        cache.AddVerified(key);
+        Assert.IsTrue(cache.Contains(key));
+        cache.AddVerified(key with { Pid = 17 });
+        Assert.IsFalse(cache.Contains(key));
+        for (uint pid = 2; pid <= 17; pid++) Assert.IsTrue(cache.Contains(key with { Pid = pid }));
+    }
+
+    [TestMethod]
+    public void VerifyImageRechecksSignatureAfterSameSizeEdit()
+    {
+        string signed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
+        using var certificate = X509Certificate.CreateFromSignedFile(signed);
+        var endpoint = ConsoleIpcDiscovery.Validate("test", null, "S-1-5-18",
+            certificate.GetCertHashString(HashAlgorithmName.SHA256), false);
+        string copy = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid() + ".exe");
+        try
+        {
+            File.Copy(signed, copy);
+            ConsoleIpcTrust.VerifyImage(copy, endpoint);
+            bool hasRevision;
+            ulong journal;
+            long revision;
+            using (var file = File.OpenHandle(copy))
+                hasRevision = ConsoleIpcTrust.TryReadFileRevision(file, out journal, out revision);
+            var modified = File.GetLastWriteTimeUtc(copy);
+            using (var stream = File.Open(copy, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                stream.Position = 2; // A hashed DOS header byte outside the PE signature and section offsets.
+                int original = stream.ReadByte();
+                stream.Position = 2;
+                stream.WriteByte((byte)(original ^ 1));
+            }
+            File.SetLastWriteTimeUtc(copy, modified);
+            using (var file = File.OpenHandle(copy))
+            {
+                if (hasRevision && ConsoleIpcTrust.TryReadFileRevision(file, out var newJournal, out var newRevision))
+                    Assert.IsTrue(newJournal != journal || newRevision != revision);
+            }
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() => ConsoleIpcTrust.VerifyImage(copy, endpoint));
+        }
+        finally { File.Delete(copy); }
+    }
+
     private sealed class Registration(bool missing) : ConsoleIpcDiscovery
     {
         internal int Attempts;
@@ -138,10 +234,94 @@ public sealed class DesktopConsoleIpcTests
         CollectionAssert.AreEqual(new byte[] { 0x55 }, packet.Body);
     }
 
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public async Task DynamicDisplayRequiresNegotiationAndControl(bool negotiated, bool owner)
+    {
+        using var peer = new ConsoleIpcTestPeer(false)
+        {
+            DirectFeatures = negotiated ? 1UL << 16 : 0,
+            Control = new(true, owner, 5)
+        };
+        using var client = new ConsoleIpcClient(peer, 1);
+        Guid vm = Guid.NewGuid();
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, Inspect(client, vm));
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Connected += () => connected.TrySetResult();
+        session.Start();
+        await connected.Task.WaitAsync(Timeout);
+        Assert.AreEqual(negotiated, session.CanDynamicDisplay);
+        Assert.IsFalse(session.SupportsResize);
+        foreach (var (w, h, scale) in new[] { (0, 0, 0u), (0, 480, 150u), (641, 480, 100u),
+                     (640, 480, 99u), (640, 480, 501u), (4096, 4096, 0u) })
+            Assert.IsFalse(session.ResizeDisplay(w, h, scale).Accepted);
+
+        foreach (var (w, h, scale, dynamic) in new[] { (2560, 1424, 0u, false), (0, 0, 150u, true) })
+        {
+            var result = session.ResizeDisplay(w, h, scale, dynamic);
+            Assert.AreEqual(negotiated && owner, result.Accepted);
+            if (!result.Accepted) continue;
+            Assert.IsNotNull(result.ActiveMode);
+            using var request = await peer.Receive((IpcMessage)111).WaitAsync(Timeout);
+            Assert.AreEqual(5UL, request.ReadUInt64());
+            Assert.AreEqual(w, request.ReadInt32());
+            Assert.AreEqual(h, request.ReadInt32());
+            Assert.AreEqual(scale, request.ReadUInt32());
+            Assert.AreEqual(dynamic ? 1u : 0u, request.ReadUInt32());
+            Assert.AreEqual(request.BaseStream.Length, request.BaseStream.Position);
+        }
+        Assert.AreEqual(0, Volatile.Read(ref peer.TakeControlRequests));
+    }
+
     private sealed class Restartable(ConsoleIpcTestPeer initial) : ConsoleIpcDiscovery
     {
         internal ConsoleIpcTestPeer Service = initial;
         internal override Stream Open() => Volatile.Read(ref Service).Open();
+    }
+
+    [TestMethod]
+    public async Task CpuSessionCanOpenDeliveryAfterGpuNotification()
+    {
+        using var peer = new ConsoleIpcTestPeer(false) { DirectFeatures = (1UL << 13) | (1UL << 17) };
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        var access = Inspect(client, vm);
+        Assert.AreEqual(ConsoleTransportKind.CpuShared, access.Snapshot.TransportKind);
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, access);
+        var available = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.GpuDeliveryAvailable += () => available.TrySetResult();
+        session.Start();
+        await peer.Started.Task.WaitAsync(Timeout);
+        Assert.AreEqual("EXT-GPU", Assert.ThrowsExactly<InvalidOperationException>(() => session.OpenDelivery()).Message);
+        Assert.IsFalse(session.HasGpuUpgrade);
+        await peer.NotifyGpuAvailable();
+        await available.Task.WaitAsync(Timeout);
+        Assert.IsTrue(session.HasGpuUpgrade);
+        using var delivery = session.OpenDelivery();
+        Assert.AreEqual(1UL, await peer.Delivery.Task.WaitAsync(Timeout));
+    }
+
+    [TestMethod]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, false)]
+    [DataRow(true, true, true)]
+    public async Task InvalidGpuNotificationDisconnectsSession(bool lease, bool upgrade, bool extraByte)
+    {
+        using var peer = new ConsoleIpcTestPeer(false)
+        {
+            DirectFeatures = (lease ? 1UL << 13 : 0) | (upgrade ? 1UL << 17 : 0)
+        };
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, Inspect(client, vm));
+        var ended = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Disconnected += result => ended.TrySetResult(result);
+        session.Start();
+        await peer.Started.Task.WaitAsync(Timeout);
+        await peer.NotifyGpuAvailable(extraByte);
+        Assert.AreEqual(IpcFailure.Incompatible, (await ended.Task.WaitAsync(Timeout)).ErrorCode);
     }
 
     [TestMethod]
@@ -182,6 +362,39 @@ public sealed class DesktopConsoleIpcTests
         Assert.AreNotEqual(initial.Instance, fresh.Instance);
         Assert.IsFalse(fresh.Revoked.IsCancellationRequested);
         Assert.AreEqual(1, second.Verified);
+    }
+
+    [TestMethod]
+    public void RingReusesOnlyReleasedBuffersOfTheActiveLength()
+    {
+        const int size = 4096;
+        using var mapping = MemoryMappedFile.CreateNew(null, size);
+        using var view = mapping.CreateViewAccessor();
+        using var borrowed = new SafeFileHandle(mapping.SafeMemoryMappedFileHandle.DangerousGetHandle(), false);
+        using var ring = new ConsoleIpcCpuRing(borrowed, 4, size, 1, size);
+        ConsoleFrame Publish(int width, int sequence)
+        {
+            ConsoleIpcTestPeer.FullFrame(view, 4, width, 4, sequence, (byte)sequence);
+            return ring.Read(4, 0, sequence) ?? throw new AssertFailedException("Expected a committed frame");
+        }
+
+        using var first = Publish(8, 1);
+        using var retained = first.Retain();
+        first.Dispose();
+        using var second = Publish(8, 2);
+        Assert.IsFalse(retained.Pixels.Overlaps(second.Pixels));
+        var released = second.Pixels;
+        second.Dispose();
+        using var third = Publish(8, 3);
+        Assert.IsTrue(released.Overlaps(third.Pixels));
+        third.Dispose();
+        using var resized = Publish(4, 4);
+        Assert.AreEqual(64, resized.Pixels.Length);
+        using var restored = Publish(8, 5);
+        Assert.AreEqual(128, restored.Pixels.Length);
+        Assert.IsFalse(released.Overlaps(restored.Pixels));
+        ring.Dispose();
+        CollectionAssert.AreEqual(Enumerable.Repeat((byte)1, 128).ToArray(), retained.CopyPixels());
     }
 
     [TestMethod]
@@ -366,7 +579,7 @@ public sealed class DesktopConsoleIpcTests
         using var frame = delivery.TakeLatest();
         Assert.IsNotNull(frame);
         using var renderer = new ConsoleSwapChainRenderer(_ => 0, () => (1, 1), (_, _) => { });
-        Assert.IsTrue(renderer.TryPresent(frame, 64, 64));
+        Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(frame, 64, 64));
         CollectionAssert.AreEqual(texture.Pixels, DesktopConsoleGraphicsTests.Readback(renderer));
         ulong[] epochs = await Task.WhenAll(Task.Run(delivery.RequestCpu), Task.Run(delivery.RequestCpu)).WaitAsync(Timeout);
         CollectionAssert.AreEqual(new ulong[] { 8, 8 }, epochs);

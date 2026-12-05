@@ -21,6 +21,8 @@ internal enum IpcMessage : ushort
     ClipboardFileAnnounce = 103, ClipboardFileAck = 104, ClipboardFileRequest = 105, ClipboardFileResponse = 106,
     ClipboardObjectRevoke = 107, ClipboardPasteFiles = 108, ClipboardPasteAck = 109,
     TakeControl = 110,
+    ResizeDisplay = 111,
+    GpuDeliveryAvailable = 112,
     Error = 0xffff
 }
 
@@ -42,6 +44,8 @@ internal static class ConsoleIpcWire
     internal const ulong DirectGpuLease = 1UL << 13;
     internal const ulong ExtendedClipboard = 1UL << 14;
     internal const ulong DynamicControl = 1UL << 15;
+    internal const ulong DynamicDisplay = 1UL << 16;
+    internal const ulong DynamicGpuUpgrade = 1UL << 17;
     internal const int MaxClipboardSliceBytes = 1 << 20;
     internal const int HeaderSize = 32, PrefixSize = 40, Limit = 16 << 20;
     internal const uint Magic = 0x43485845;

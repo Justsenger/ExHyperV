@@ -60,6 +60,16 @@ internal static class ConsoleDisplayPolicy
         return true;
     }
 
+    internal static (int Width, int Height) ComputeDynamicDisplaySize(int viewportWidth, int viewportHeight, int maxWidth, int maxHeight)
+    {
+        int safeMaxW = Math.Clamp(maxWidth > 0 ? maxWidth & ~1 : 3840, 640, 8192);
+        int safeMaxH = Math.Clamp(maxHeight > 0 ? maxHeight & ~1 : 2160, 480, 8192);
+        int w = Math.Clamp(viewportWidth & ~1, 640, safeMaxW);
+        int h = Math.Clamp(viewportHeight & ~1, 480, safeMaxH);
+        (w, h) = ClampBufferBytes(w, h);
+        return (Math.Max(640, w), Math.Max(480, h));
+    }
+
     private static (int Width, int Height) ClampBufferBytes(int rawW, int rawH)
     {
         if ((ulong)rawW * (ulong)rawH * 4UL > MaxFrameBufferBytes)

@@ -5,6 +5,11 @@ using WinRT;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
+internal sealed partial class HostCursorGrid : Grid
+{
+    public HostCursorGrid() => ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Arrow);
+}
+
 internal sealed partial class ConsoleSurface : UserControl
 {
     private static readonly Guid InputCursorStaticsInteropIid = new("ac6f5065-90c4-46ce-beb7-05e138e54117");
@@ -37,6 +42,8 @@ internal sealed partial class ConsoleSurface : UserControl
 
     private CursorHandle? blankHandle;
     private readonly List<CachedCursor> cursorCache = new(CursorCacheCapacity);
+    private readonly List<CursorHandle> retiredHandles = [];
+    internal nint BlankCursorHandle => blankHandle is { IsInvalid: false, IsClosed: false } h ? h.DangerousGetHandle() : 0;
 
     public ConsoleSurface()
     {
@@ -44,6 +51,8 @@ internal sealed partial class ConsoleSurface : UserControl
         {
             ResetCursor();
             DisposeCursorCache();
+            foreach (var handle in retiredHandles) handle.Dispose();
+            retiredHandles.Clear();
             blankCursor?.Dispose();
             blankCursor = null;
             blankHandle?.Dispose();
@@ -150,7 +159,6 @@ internal sealed partial class ConsoleSurface : UserControl
         var owner = new CursorHandle(handle, true);
         try { ProtectedCursor = cursor; }
         catch { owner.Dispose(); throw; }
-
         byte[] copy = GC.AllocateUninitializedArray<byte>(bgraPixels.Length);
         Buffer.BlockCopy(bgraPixels, 0, copy, 0, bgraPixels.Length);
         cursorCache.Insert(0, new CachedCursor(key, copy, owner, cursor));
@@ -162,7 +170,13 @@ internal sealed partial class ConsoleSurface : UserControl
             if (!ReferenceEquals(ProtectedCursor, evicted.Cursor))
             {
                 evicted.Cursor.Dispose();
-                evicted.Handle.Dispose();
+                var old = evicted.Handle;
+                retiredHandles.Add(old);
+                void ReleaseOld()
+                {
+                    if (retiredHandles.Remove(old)) old.Dispose();
+                }
+                if (DispatcherQueue?.TryEnqueue(ReleaseOld) != true) ReleaseOld();
             }
         }
     }

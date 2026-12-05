@@ -10,6 +10,45 @@ internal sealed partial class ConsoleIpcSession
 
     internal ConsoleDisplayModeResult SetResolution(string id) => ChangeMode(id, IpcMessage.SetResolution);
 
+    internal bool CanDynamicDisplay
+    {
+        get
+        {
+            lock (gate)
+                return state == ConsoleConnectionState.Connected && !stopping && !SessionGrant.IsCancellationRequested &&
+                    pipe is { Closed: false } && (pipe.Features & ConsoleIpcWire.DynamicDisplay) != 0 &&
+                    control.CanView && Has(ConsoleCapabilities.DisplayResize);
+        }
+    }
+
+    internal ConsoleDisplayModeResult ResizeDisplay(int width, int height, uint desktopScale = 0, bool dynamic = true)
+    {
+        bool dpiOnly = width == 0 && height == 0 && desktopScale >= 100;
+        bool validSize = width is >= 640 and <= 8192 && height is >= 480 and <= 8192 &&
+            ((width | height) & 1) == 0 && (ulong)width * (ulong)height * 4 <= 64UL * 1024 * 1024 - 64;
+        if ((desktopScale != 0 && desktopScale is < 100 or > 500) || (!dpiOnly && !validSize))
+            return new(false, null);
+
+        ConsoleIpcChannel channel;
+        ulong generation;
+        lock (gate)
+        {
+            if (!CanWrite(ConsoleCapabilities.DisplayResize) || pipe == null ||
+                (pipe.Features & ConsoleIpcWire.DynamicDisplay) == 0) return new(false, null);
+            channel = pipe;
+            generation = control.Generation;
+        }
+        using var r = channel.Call(IpcMessage.ResizeDisplay, session, w =>
+        {
+            w.Write(generation);
+            w.Write(width);
+            w.Write(height);
+            w.Write(desktopScale);
+            w.Write(dynamic ? 1u : 0u);
+        }).GetAwaiter().GetResult();
+        return new(r.Flag(), r.Flag() ? ConsoleIpcClient.ReadMode(r) : null);
+    }
+
     internal bool CanSetResolution
     {
         get

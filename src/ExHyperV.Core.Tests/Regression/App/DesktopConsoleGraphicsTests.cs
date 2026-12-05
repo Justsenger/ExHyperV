@@ -51,7 +51,7 @@ public sealed class DesktopConsoleGraphicsTests
             using var frame = new ConsoleGpuFrame(source.Adapter, 1, 0, completed + 1, width, height,
                 new SafeFileHandle(source.Shared.DangerousGetHandle(), false), 0, 0);
             frame.SetLease(() => completed++);
-            Assert.IsTrue(renderer.TryPresent(frame, dipWidth, dipWidth * .6));
+            Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(frame, dipWidth, dipWidth * .6));
             Assert.AreNotEqual(0, chain);
             Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(chain, 18))(chain, desc));
             Assert.AreEqual((uint)(dipWidth * 2), desc[0]);
@@ -124,13 +124,13 @@ public sealed class DesktopConsoleGraphicsTests
                         context, texture, 0, 0, src, 16, 0);
                 Assert.AreEqual(0, ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, 1));
                 using var frame = new ConsoleGpuFrame(luid, (ulong)((i + 1) / 2), 0, i, 4, 1, new(handle, false), 1, 0);
-                Assert.IsTrue(renderer.TryPresent(frame, 4, 1));
+                Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(frame, 4, 1));
                 CollectionAssert.AreEqual(pixels, Readback(renderer));
             }
             using var mismatch = new ConsoleGpuFrame(~luid, 3, 0, 5, 4, 1, new(handle, false), 1, 0);
-            Assert.IsFalse(renderer.TryPresent(mismatch, 4, 1));
+            Assert.AreEqual(ConsoleGpuPresentResult.TransientFailure, renderer.TryPresent(mismatch, 4, 1));
             using var wrongKey = new ConsoleGpuFrame(luid, 3, 0, 6, 4, 1, new(handle, false), 7, 0);
-            Assert.IsFalse(renderer.TryPresent(wrongKey, 4, 1));
+            Assert.AreEqual(ConsoleGpuPresentResult.TransientFailure, renderer.TryPresent(wrongKey, 4, 1));
             using var cpu = new ConsoleFrame(4, 1, 16, Pixels(1, 2, 3, 4), 1);
             Assert.IsTrue(renderer.TryPresent(cpu, ConsoleFrameDamage.FullFrame, 4, 1));
             CollectionAssert.AreEqual(cpu.CopyPixels(), Readback(renderer));

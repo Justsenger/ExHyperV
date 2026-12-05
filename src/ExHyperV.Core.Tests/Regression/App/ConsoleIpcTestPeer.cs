@@ -24,7 +24,8 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
     internal readonly TaskCompletionSource CpuRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal IpcPacket? OpenRequest { get; private set; }
-    internal Task SnapshotReply { get; init; } = Task.CompletedTask;
+    internal ulong SnapshotVersion { get; set; } = 2;
+    internal Task SnapshotReply { get; set; } = Task.CompletedTask;
     internal bool ListModesInSnapshot { get; init; } = true;
     internal int ModeQueries;
     internal Task SessionClosed => sessionLoop;
@@ -163,6 +164,9 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
                         await Reply(stream, p, w => w.Write(8UL));
                         CpuRequested.TrySetResult();
                         continue;
+                    case IpcMessage.ResizeDisplay:
+                        await received.Writer.WriteAsync(p, stop.Token);
+                        goto case IpcMessage.SetMode;
                     case IpcMessage.SetMode: reply = w => { w.Write(true); w.Write(true); Mode(w); }; break;
                     case IpcMessage.TakeControl:
                         Interlocked.Increment(ref TakeControlRequests);
@@ -200,7 +204,7 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
 
     private void Snapshot(BinaryWriter w)
     {
-        w.Write(2UL);
+        w.Write(SnapshotVersion);
         for (int i = 0; i < 4; i++) w.Write(6);
         w.Write(Gpu ? 2 : 1); w.Write(7UL); w.Write(63ul); w.Write(63ul);
         var control = Control;
@@ -221,6 +225,8 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
 
     private Task Reply(Stream stream, IpcPacket request, Action<BinaryWriter>? payload) =>
         Write(stream, ConsoleIpcWire.Encode(ConsoleIpcWire.Reply(request.Type), request.Request, request.Session, payload));
+    internal Task NotifyGpuAvailable(bool extraByte = false) =>
+        Push(IpcMessage.GpuDeliveryAvailable, extraByte ? w => w.Write((byte)1) : null);
     internal void DropControl() => control.Dispose();
     internal Task Push(IpcMessage type, Action<BinaryWriter>? body = null) =>
         Write(session, ConsoleIpcWire.Encode(type, 0, 7, body));

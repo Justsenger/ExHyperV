@@ -32,6 +32,64 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
         protected override bool ReleaseHandle() => UnmapViewOfFile(handle);
     }
 
+    private sealed class FrameBufferPool : IDisposable
+    {
+        private const int MaxPooledBuffers = 4;
+        private readonly Lock gate = new();
+        private readonly byte[]?[] buffers = new byte[MaxPooledBuffers][];
+        private int activeLength, count;
+        private bool disposed;
+
+        internal sealed class Lease(FrameBufferPool pool, byte[] pixels) : IDisposable
+        {
+            private byte[]? buffer = pixels;
+            internal byte[] Buffer => buffer!;
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref buffer, null) is { } returned) pool.Return(returned);
+            }
+        }
+
+        internal Lease Rent(int length)
+        {
+            byte[]? buffer = null;
+            lock (gate)
+            {
+                if (!disposed && activeLength != length)
+                {
+                    Array.Clear(buffers, 0, count);
+                    count = 0;
+                    activeLength = length;
+                }
+                if (!disposed && count > 0)
+                {
+                    buffer = buffers[--count];
+                    buffers[count] = null;
+                }
+            }
+            return new(this, buffer ?? GC.AllocateUninitializedArray<byte>(length));
+        }
+
+        private void Return(byte[] buffer)
+        {
+            lock (gate)
+                if (!disposed && buffer.Length == activeLength && count < buffers.Length)
+                    buffers[count++] = buffer;
+        }
+
+        public void Dispose()
+        {
+            lock (gate)
+            {
+                disposed = true;
+                Array.Clear(buffers, 0, count);
+                count = 0;
+            }
+        }
+    }
+
+    private readonly FrameBufferPool pool = new();
     private readonly View view;
     private readonly int slots, stride;
     internal ulong Epoch { get; }
@@ -73,6 +131,7 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
     internal ConsoleFrame? Read(ulong epoch, int slot, long sequence)
     {
         if (epoch != Epoch || (uint)slot >= slots || sequence <= 0) return null;
+        FrameBufferPool.Lease? lease = null;
         bool retained = false;
         try
         {
@@ -104,15 +163,29 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
                     if (!Within(dest, h) || !Within(dest with { X = move.SourceX, Y = move.SourceY }, h)) return null;
                     moves[i] = move;
                 }
-                var pixels = new ReadOnlySpan<byte>(start + h.Pixels, h.Length).ToArray();
+                if (lease?.Buffer.Length != h.Length)
+                {
+                    lease?.Dispose();
+                    lease = pool.Rent(h.Length);
+                }
+                new ReadOnlySpan<byte>(start + h.Pixels, h.Length).CopyTo(lease.Buffer);
                 Thread.MemoryBarrier();
                 if (Volatile.Read(ref shared->Commit) != commit || Volatile.Read(ref shared->Epoch) != epoch) continue;
-                try { return new(h.Width, h.Height, h.Stride, pixels, sequence, h.Base, h.Kind, dirty, moves); }
+                try
+                {
+                    var frame = new ConsoleFrame(h.Width, h.Height, h.Stride, lease.Buffer, sequence, h.Base, h.Kind, dirty, moves, owner: lease);
+                    lease = null;
+                    return frame;
+                }
                 catch (ArgumentException) { return null; }
             }
             return null;
         }
-        finally { if (retained) view.DangerousRelease(); }
+        finally
+        {
+            lease?.Dispose();
+            if (retained) view.DangerousRelease();
+        }
     }
 
     // Direct producers commit complete frames and can overwrite old slots. The
@@ -158,7 +231,11 @@ internal sealed unsafe class ConsoleIpcCpuRing : IDisposable
     private static bool Within(ConsoleFrameRegion r, Header h) => r.X >= 0 && r.Y >= 0 && r.Width > 0 && r.Height > 0 &&
         (long)r.X + r.Width <= h.Width && (long)r.Y + r.Height <= h.Height;
 
-    public void Dispose() => view.Dispose();
+    public void Dispose()
+    {
+        pool.Dispose();
+        view.Dispose();
+    }
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernel32.dll")] private static extern View MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint bytes);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

@@ -33,24 +33,40 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             Release(ref t);
         }
         sharedSlots.Clear();
+        sharedEpoch = 0;
         sharedSequence = 0;
     }
 
-    internal bool TryPresent(ConsoleGpuFrame frame, double dipWidth, double dipHeight)
+    internal ConsoleGpuPresentResult TryPresent(ConsoleGpuFrame frame, double dipWidth, double dipHeight)
     {
         using var guard = renderGate.EnterScope();
         if (IsDisabled)
         {
             LastSharedPresentHr = unchecked((int)0x80004004);
-            return false;
+            return ConsoleGpuPresentResult.PermanentFailure;
         }
-        int hr = PresentShared(frame, dipWidth, dipHeight);
+        int hr = PresentShared(frame, dipWidth, dipHeight, out string stage);
         LastSharedPresentHr = hr;
-        if (hr == 0 || hr == DxgiStatusOccluded) return true;
+        var result = ClassifyGpuPresentError(hr, stage);
+        if (hr >= 0) return result;
+        string fenceFailure = readFence.Failure;
+        log("GpuPresentFailed", $"stage={stage} hr=0x{hr:X8} result={result} fence={fenceFailure} size={frame.Width}x{frame.Height} out={outputWidth}x{outputHeight} leased={frame.IsLeased}");
         ClearSharedSlots();
-        if (hr is DxgiErrorDeviceRemoved or DxgiErrorDeviceReset) TearDownDevice();
-        return false;
+        if (hr is DxgiErrorDeviceRemoved or DxgiErrorDeviceReset or DxgiErrorDeviceHung or DxgiErrorDriverInternalError
+            or DxgiErrorNotFound or DxgiErrorInvalidCall) TearDownDevice();
+        return result;
     }
+
+    internal static ConsoleGpuPresentResult ClassifyGpuPresentError(int hr, string stage) => hr switch
+    {
+        >= 0 => ConsoleGpuPresentResult.Presented,
+        unchecked((int)0x800705B4) or unchecked((int)0x80070006) or DxgiErrorDeviceRemoved or DxgiErrorDeviceHung
+            or DxgiErrorDeviceReset or DxgiErrorWasStillDrawing or DxgiErrorDriverInternalError or DxgiErrorWaitTimeout
+            or DxgiErrorNotFound => ConsoleGpuPresentResult.TransientFailure,
+        DxgiErrorInvalidCall when stage is not ("Validate" or "AdapterMismatch" or "Sequence" or "SlotLimit")
+            => ConsoleGpuPresentResult.TransientFailure,
+        _ => ConsoleGpuPresentResult.PermanentFailure
+    };
 
     // A notification owns a keyed-mutex turn even if the UI cannot display it.
     // Open only this frame's handle. No pixels are copied to the renderer.
@@ -69,17 +85,21 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         finally { Release(ref mutex); Release(ref texture); }
     }
 
-    private int PresentShared(ConsoleGpuFrame frame, double dipWidth, double dipHeight)
+    private int PresentShared(ConsoleGpuFrame frame, double dipWidth, double dipHeight, out string stage)
     {
+        stage = "Validate";
         const int invalid = unchecked((int)0x80070057);
         if (frame.Width is < 1 or > 8192 || frame.Height is < 1 or > 8192 || frame.Slot < 0 ||
             frame.Sequence <= 0 || frame.Texture.IsInvalid) return invalid;
+        stage = "EnsureDevice";
         int hr = EnsureDevice(requiredAdapter: frame.AdapterLuid);
         if (hr < 0) return hr;
+        stage = "AdapterMismatch";
         if (adapterLuid != frame.AdapterLuid) return invalid;
         var output = OutputSize(frame, dipWidth, dipHeight);
         if (!HasSurface(frame.Width, frame.Height))
         {
+            stage = "EnsureSurface";
             hr = EnsureSurfaceResources(frame.Width, frame.Height, output.Width, output.Height);
             if (hr < 0) return hr;
         }
@@ -88,10 +108,13 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             ClearSharedSlots();
             sharedEpoch = frame.Epoch;
         }
+        stage = "Sequence";
         if (frame.Sequence <= sharedSequence) return invalid;
         if (!sharedSlots.TryGetValue(frame.Slot, out var slot))
         {
+            stage = "SlotLimit";
             if (sharedSlots.Count >= 64) return invalid;
+            stage = "OpenSlot";
             hr = OpenSlot(frame, out slot);
             if (hr < 0) return hr;
             sharedSlots.Add(frame.Slot, slot);
@@ -101,29 +124,40 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         {
             // The scaler and screenshots both need this full-resolution source. Replace it
             // before resizing so there is no need to save the previous swap-chain frame.
+            stage = "Backing";
             hr = EnsureBackingTexture();
             if (hr < 0) return hr;
+            stage = "CopyShared";
             hr = CopySharedFrame(frame, slot, backingTexture);
-            if (hr != 0) return hr;
+            if (hr < 0) return hr;
             latestFrameInSwapChain = false;
         }
+        stage = "ResizeOutput";
         hr = ResizeOutput(output.Width, output.Height);
         if (hr < 0) return hr;
         var scale = ComputeScale(dipWidth, dipHeight, outputWidth, outputHeight);
         if (Math.Abs(scale.ScaleX - lastScaleX) > 1e-5f || Math.Abs(scale.ScaleY - lastScaleY) > 1e-5f)
         {
+            stage = "Transform";
             hr = ApplyMatrixTransform(scale.ScaleX, scale.ScaleY);
             if (hr < 0) return hr;
         }
-        if (IsOutputScaled) hr = PresentGpuBacking(dipWidth, dipHeight, frame.IsLeased);
+        if (IsOutputScaled)
+        {
+            stage = "PresentScaled";
+            hr = PresentGpuBacking(dipWidth, dipHeight, frame.IsLeased);
+        }
         else
         {
             nint buffer = 0;
+            stage = "GetBuffer";
             hr = GetSwapChainBuffer(0, &buffer);
             if (hr < 0) return hr;
+            stage = "CopyShared";
             try { hr = CopySharedFrame(frame, slot, buffer); }
             finally { Release(ref buffer); }
-            if (hr != 0) return hr;
+            if (hr < 0) return hr;
+            stage = "Present";
             hr = PresentFullBuffer(frame.IsLeased);
             latestFrameInSwapChain = hr >= 0;
         }
@@ -141,8 +175,10 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             frame.CompleteRead();
             return 0;
         }
-        int hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(slot.Mutex, 8))(slot.Mutex, frame.ReadKey, KeyedMutexAcquireTimeoutMs);
-        if (hr != 0) return hr;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(slot.Mutex, 8))(slot.Mutex, frame.ReadKey, 16);
+        if (hr == 0x102) return unchecked((int)0x800705B4);
+        if (hr == 0x80) return DxgiErrorDeviceReset;
+        if (hr < 0) return hr;
         try { CopyResource(destination, slot.Texture); }
         finally { hr = ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(slot.Mutex, 9))(slot.Mutex, frame.ReturnKey); }
         return hr;

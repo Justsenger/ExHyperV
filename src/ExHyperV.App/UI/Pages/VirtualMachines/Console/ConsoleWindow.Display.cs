@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices.WindowsRuntime;
 using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
@@ -21,7 +22,9 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 public sealed partial class ConsoleWindow
 {
-    private ConsoleSwapChainRenderer? gpuRenderer;
+    private static readonly ConcurrentDictionary<Guid, long> lastGpuAdapterByVm = new();
+    private static readonly Lock adapterCacheGate = new();
+    private volatile ConsoleSwapChainRenderer? gpuRenderer;
     private ConsoleRenderWorker? renderWorker;
     private readonly object renderMetricsGate = new();
     private double renderDipWidth, renderDipHeight;
@@ -37,6 +40,10 @@ public sealed partial class ConsoleWindow
     private Stream? pixelStream;
     private long sequence;
     private long bitmapSequence;
+    private ConsoleSwapChainRenderer? pendingResizeRenderer;
+    private int pendingResizeSourceW, pendingResizeSourceH;
+    private bool pendingResizeNotifyGpu, displaySizeUpdateQueued;
+    private bool pointerOverSurface;
     private uint? capturedPointer;
     private ConsolePointerButton pressedButtons;
     private readonly ConsoleTouchTracker touchTracker = new();
@@ -232,8 +239,8 @@ public sealed partial class ConsoleWindow
                 }
             }
         }
-        bool autoEnhanced = IsEnhanced && DisplayModes == null && fixedSize == null;
-        if (!autoEnhanced && (IsEnhanced || zoom == 0) && !manualWindowSize && !fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
+        bool autoDynamic = ((IsEnhanced && DisplayModes == null) || SupportsDynamicExternalDisplay) && fixedSize == null;
+        if (!autoDynamic && (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize && !fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
             FitWindowToAspect(width, height);
         else if (ShouldAutoResizeGuest() && ViewportNeedsGuestResize(width, height))
             ScheduleAutoGuestResize();
@@ -313,20 +320,26 @@ public sealed partial class ConsoleWindow
         sequence = frame.Sequence;
     }
 
-    private bool ShowGpuFrame(IConsoleConnection source, ConsoleGpuFrame frame)
+    private ConsoleGpuPresentResult ShowGpuFrame(Guid vmId, IConsoleConnection source, ConsoleGpuFrame frame)
     {
         if (source != connection || !CanDisplay)
         {
             gpuRenderer ??= CreateRenderer();
-            return gpuRenderer.ReturnUndisplayed(frame);
+            return gpuRenderer.ReturnUndisplayed(frame) ? ConsoleGpuPresentResult.Presented : ConsoleGpuPresentResult.TransientFailure;
         }
         var (dipWidth, dipHeight) = PrepareRenderTarget(frame.Width, frame.Height, out _);
         gpuRenderer ??= CreateRenderer();
-        if (!gpuRenderer.TryPresent(frame, dipWidth, dipHeight))
+        var result = gpuRenderer.TryPresent(frame, dipWidth, dipHeight);
+        if (result != ConsoleGpuPresentResult.Presented) return result;
+        if (frame.AdapterLuid != 0 &&
+            (!lastGpuAdapterByVm.TryGetValue(vmId, out long known) || known != frame.AdapterLuid))
         {
-            AppDiagnostics.Write("Console", "GpuSharedPresentFailed",
-                $"hr=0x{gpuRenderer.LastSharedPresentHr:X8} slot={frame.Slot} seq={frame.Sequence} size={frame.Width}x{frame.Height} leased={frame.IsLeased}");
-            return false;
+            lock (adapterCacheGate)
+            {
+                if (lastGpuAdapterByVm.Count >= 64 && !lastGpuAdapterByVm.ContainsKey(vmId))
+                    lastGpuAdapterByVm.TryRemove(lastGpuAdapterByVm.First().Key, out _);
+                lastGpuAdapterByVm[vmId] = frame.AdapterLuid;
+            }
         }
         RecordPresentedFrame();
         NotifyResizeFrameActivity();
@@ -341,7 +354,7 @@ public sealed partial class ConsoleWindow
             renderPath = ConsoleTransportKind.GpuShared;
             DispatcherQueue.TryEnqueue(() => { if (!closing) SetPath(ConsoleTransportKind.GpuShared); });
         }
-        return true;
+        return result;
     }
 
     private void ShowSwapChain(IConsoleConnection source)
@@ -361,6 +374,11 @@ public sealed partial class ConsoleWindow
     {
         if (view != View.WaitingForFrame) return;
         SetView(View.Connected);
+        if (SupportsDynamicExternalDisplay)
+        {
+            if (fixedSize == null) ScheduleAutoGuestResize(immediate: true);
+            else RestoreGuestSizeIfNeeded();
+        }
         if (connectRequestedAt != 0)
         {
             var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(connectRequestedAt);
@@ -375,6 +393,7 @@ public sealed partial class ConsoleWindow
     {
         if (sessionState.Transport == path) return;
         sessionState.SetTransport(path);
+        AppDiagnostics.Write("Console", "TransportChanged", $"vmId={vm.Id:D} path={path}");
         Render();
     }
 
@@ -445,6 +464,8 @@ public sealed partial class ConsoleWindow
         liveSize = null;
         lock (renderMetricsGate)
         {
+            pendingResizeRenderer = null;
+            pendingResizeNotifyGpu = false;
             frameEpoch++;
             renderDispatchedWidth = 0;
             renderDispatchedHeight = 0;
@@ -472,10 +493,13 @@ public sealed partial class ConsoleWindow
         ClearFrame();
         var worker = renderWorker;
         renderWorker = null;
-        var renderer = gpuRenderer;
-        gpuRenderer = null;
-        if (worker != null) worker.DisposeWith(() => renderer?.Dispose());
-        else renderer?.Dispose();
+        void DisposeRenderer()
+        {
+            gpuRenderer?.Dispose();
+            gpuRenderer = null;
+        }
+        if (worker != null) worker.DisposeWith(DisposeRenderer);
+        else DisposeRenderer();
     }
 
     private void OnGpuScreenScaleChanged(SwapChainPanel sender, object args)
@@ -500,7 +524,37 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private bool ShouldAutoResizeGuest() =>
+    private bool SupportsDynamicExternalDisplay => sessionState.ActiveBackend == ConsoleExtensionCatalog.External &&
+        connection is ConsoleIpcSession { CanDynamicDisplay: true };
+
+    private bool UsesGuestDesktopScale => IsEnhanced || SupportsDynamicExternalDisplay;
+
+    private bool CanAutoResizeExternal => !closing && view == View.Connected && SupportsDynamicExternalDisplay &&
+        CanChangeDisplay && connection is ConsoleIpcSession { HasControl: true } && fixedSize == null;
+
+    private (int MaxW, int MaxH) ExternalMaxDisplaySize()
+    {
+        try
+        {
+            if (DisplayModes?.GetModes() is { Count: > 0 } modes)
+                return (modes.Max(mode => mode.Width), modes.Max(mode => mode.Height));
+        }
+        catch (Exception) { }
+        return (3840, 2160);
+    }
+
+    private bool TryGetTargetGuestPixelSize(out int width, out int height)
+    {
+        if (!TryGetViewportPixelSize(out width, out height)) return false;
+        if (SupportsDynamicExternalDisplay)
+        {
+            var (maxW, maxH) = ExternalMaxDisplaySize();
+            (width, height) = ConsoleDisplayPolicy.ComputeDynamicDisplaySize(width, height, maxW, maxH);
+        }
+        return true;
+    }
+
+    private bool ShouldAutoResizeGuest() => CanAutoResizeExternal ||
         !closing && view == View.Connected && IsEnhanced && CanChangeDisplay && DisplayModes == null &&
         connection?.Video?.SupportsResize == true &&
         fixedSize == null;
@@ -513,7 +567,7 @@ public sealed partial class ConsoleWindow
     }
 
     private bool ViewportNeedsGuestResize(int frameW, int frameH) =>
-        TryGetViewportPixelSize(out int targetW, out int targetH) &&
+        TryGetTargetGuestPixelSize(out int targetW, out int targetH) &&
         (Math.Abs(frameW - targetW) > 4 || Math.Abs(frameH - targetH) > 4 ||
          appliedGuestScale != EffectiveDesktopScale(targetW));
 
@@ -531,12 +585,23 @@ public sealed partial class ConsoleWindow
             OnAutoResizeTick();
             return;
         }
+        autoResizeTimer.Interval = TimeSpan.FromMilliseconds(SupportsDynamicExternalDisplay ? 350 : 220);
         autoResizeTimer.Start();
     }
 
     private async void OnAutoResizeTick()
     {
         autoResizeTimer.Stop();
+        if (SupportsDynamicExternalDisplay)
+        {
+            if (!CanAutoResizeExternal || !TryGetTargetGuestPixelSize(out int w, out int h)) return;
+            uint scale = EffectiveDesktopScale(w);
+            bool matches = LiveSizeMatches(w, h);
+            if (matches && appliedGuestScale == scale) return;
+            if (!matches) SuppressAutoRelativeMouse(1500);
+            EnqueueExternalDisplayResize(connection!, matches ? 0 : w, matches ? 0 : h, scale, dynamic: true, userInitiated: false);
+            return;
+        }
         if (!ShouldAutoResizeGuest() || !TryGetViewportPixelSize(out int targetW, out int targetH)) return;
         uint targetScale = EffectiveDesktopScale(targetW);
         if (liveSize is { } live && Math.Abs(live.Width - targetW) <= 4 && Math.Abs(live.Height - targetH) <= 4 &&
@@ -704,8 +769,96 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private void RestoreEnhancedGuestSizeIfNeeded()
+    private bool LiveSizeMatches(int width, int height) => liveSize is { } live &&
+        Math.Abs(live.Width - width) <= 4 && Math.Abs(live.Height - height) <= 4;
+
+    private long externalResizeGeneration;
+    private bool externalResizeInFlight;
+    private (IConsoleConnection Source, int Width, int Height, uint Scale, bool Dynamic, bool UserInitiated)? externalPendingResize;
+
+    private void EnqueueExternalDisplayResize(IConsoleConnection source, int width, int height, uint scale, bool dynamic, bool userInitiated)
     {
+        if (externalPendingResize is { UserInitiated: true } pending && pending.Source == source)
+        {
+            if (!userInitiated) return;
+            if (width == 0 && pending.Width != 0)
+            {
+                // Apply a newer scale together with the queued resolution choice.
+                width = pending.Width;
+                height = pending.Height;
+                dynamic = pending.Dynamic;
+                scale = EffectiveDesktopScale(width);
+            }
+        }
+        externalPendingResize = (source, width, height, scale, dynamic, userInitiated);
+        if (!externalResizeInFlight) _ = DrainExternalDisplayResizesAsync();
+    }
+
+    private async Task DrainExternalDisplayResizesAsync()
+    {
+        externalResizeInFlight = true;
+        try
+        {
+            while (externalPendingResize is { } req)
+            {
+                externalPendingResize = null;
+                long generation = externalResizeGeneration;
+                if (closing || req.Source != connection || req.Source is not ConsoleIpcSession { CanDynamicDisplay: true, HasControl: true } ipc ||
+                    (!req.UserInitiated && req.Dynamic && fixedSize != null)) continue;
+                bool dynamic = req.Width == 0 ? fixedSize == null : req.Dynamic;
+                ConsoleDisplayModeResult result;
+                try { result = await Task.Run(() => ipc.ResizeDisplay(req.Width, req.Height, req.Scale, dynamic)); }
+                catch (Exception) { result = new(false, null); }
+
+                if (closing || generation != externalResizeGeneration || req.Source != connection || !ipc.HasControl) continue;
+                if (result.Accepted)
+                {
+                    if (req.Scale >= 100) appliedGuestScale = req.Scale;
+                    if (result.ActiveMode is { } applied)
+                    {
+                        requestedSize = (applied.Width, applied.Height);
+                        if (!req.Dynamic && req.Width != 0)
+                        {
+                            fixedSize = requestedSize;
+                            ResetWindowFitState();
+                            FitWindowToAspect(applied.Width, applied.Height);
+                            RememberDisplay();
+                        }
+                        SetFrameSize(applied.Width, applied.Height);
+                    }
+                    autoResizeAttempts = 0;
+                    UpdateCursor();
+                    Render();
+                }
+                else if (req.UserInitiated)
+                {
+                    userResizePending = true;
+                    ResizeRejected();
+                }
+                else if (req.Dynamic && ShouldAutoResizeGuest() && externalPendingResize == null && ++autoResizeAttempts < 4)
+                {
+                    autoResizeTimer.Interval = TimeSpan.FromMilliseconds(800);
+                    autoResizeTimer.Start();
+                }
+            }
+        }
+        finally { externalResizeInFlight = false; }
+    }
+
+    private void RestoreGuestSizeIfNeeded()
+    {
+        if (SupportsDynamicExternalDisplay)
+        {
+            if (closing || view != View.Connected || !CanChangeDisplay || connection is not ConsoleIpcSession { HasControl: true } ipc) return;
+            if (fixedSize is { } preset)
+            {
+                uint presetScale = EffectiveDesktopScale(preset.Width);
+                if (liveSize != preset || appliedGuestScale != presetScale)
+                    EnqueueExternalDisplayResize(ipc, preset.Width, preset.Height, presetScale, dynamic: false, userInitiated: false);
+            }
+            else ScheduleAutoGuestResize(immediate: true);
+            return;
+        }
         if (closing || view != View.Connected || !IsEnhanced || !CanChangeDisplay || DisplayModes != null ||
             connection?.Video?.SupportsResize != true)
             return;
@@ -723,7 +876,7 @@ public sealed partial class ConsoleWindow
 
     private void StretchSwapChainForClientSize(int clientWidthPx, int clientHeightPx)
     {
-        if (closing || !ShouldAutoResizeGuest() || liveSize is not { } size || gpuRenderer == null || Root.XamlRoot == null)
+        if (closing || !ShouldAutoResizeGuest() || liveSize is not { } size || gpuRenderer is not { } renderer || Root.XamlRoot == null)
             return;
         double hostScale = HostScaleFactor();
         if (hostScale <= 0) return;
@@ -745,18 +898,54 @@ public sealed partial class ConsoleWindow
             renderViewportDipH = dipH;
             renderRasterScale = hostScale;
         }
-        void UpdateNow()
+        ScheduleDisplaySizeUpdate(renderer, size.Width, size.Height, notifyGpuFailure: true);
+    }
+
+    private void ScheduleDisplaySizeUpdate(ConsoleSwapChainRenderer renderer, int sourceWidth, int sourceHeight, bool notifyGpuFailure)
+    {
+        lock (renderMetricsGate)
         {
-            if (gpuRenderer?.HasSurface(size.Width, size.Height) == true)
-                _ = gpuRenderer.UpdateDisplaySize(dipW, dipH);
+            pendingResizeRenderer = renderer;
+            pendingResizeSourceW = sourceWidth;
+            pendingResizeSourceH = sourceHeight;
+            pendingResizeNotifyGpu |= notifyGpuFailure;
+            if (displaySizeUpdateQueued) return;
+            displaySizeUpdateQueued = true;
         }
-        if (renderWorker?.InvokeSync(UpdateNow, 16) != true) UpdateNow();
+        if (renderWorker == null) ApplyPendingDisplaySize();
+        else if (!renderWorker.Enqueue(ApplyPendingDisplaySize))
+        {
+            lock (renderMetricsGate) displaySizeUpdateQueued = false;
+        }
+    }
+
+    private void ApplyPendingDisplaySize()
+    {
+        ConsoleSwapChainRenderer? renderer;
+        int sourceWidth, sourceHeight;
+        double dipWidth, dipHeight;
+        bool notifyGpu;
+        lock (renderMetricsGate)
+        {
+            displaySizeUpdateQueued = false;
+            renderer = pendingResizeRenderer;
+            pendingResizeRenderer = null;
+            notifyGpu = pendingResizeNotifyGpu;
+            pendingResizeNotifyGpu = false;
+            sourceWidth = pendingResizeSourceW;
+            sourceHeight = pendingResizeSourceH;
+            dipWidth = renderDipWidth;
+            dipHeight = renderDipHeight;
+        }
+        if (renderer != null && renderer.HasSurface(sourceWidth, sourceHeight) &&
+            !renderer.UpdateDisplaySize(dipWidth, dipHeight) && notifyGpu && renderPath == ConsoleTransportKind.GpuShared)
+            frames?.NotifyGpuTransientFailure();
     }
 
     private void SizeSurface()
     {
         if (liveSize is not { } size || Viewport.ActualWidth <= 0 || Viewport.ActualHeight <= 0) return;
-        bool fit = IsEnhanced || zoom == 0;
+        bool fit = UsesGuestDesktopScale || zoom == 0;
         var bars = fit ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         Scroll.HorizontalScrollBarVisibility = Scroll.VerticalScrollBarVisibility = bars;
         double hostScale = HostScaleFactor();
@@ -765,7 +954,7 @@ public sealed partial class ConsoleWindow
             ? (Viewport.ActualWidth, Viewport.ActualHeight)
             : ConsoleDisplayPolicy.ComputeSurfaceDipSize(
                 size.Width, size.Height, Viewport.ActualWidth, Viewport.ActualHeight,
-                hostScale, zoom, fit, preferExactPixelMatch: IsEnhanced);
+                hostScale, zoom, fit, preferExactPixelMatch: UsesGuestDesktopScale);
         Surface.Width = width;
         Surface.Height = height;
         CursorClip.Rect = new(0, 0, width, height);
@@ -779,24 +968,10 @@ public sealed partial class ConsoleWindow
             renderRasterScale = hostScale;
             renderZoom = zoom;
             renderFit = fit;
-            renderPreferExact = IsEnhanced;
+            renderPreferExact = UsesGuestDesktopScale;
         }
-        if (gpuRenderer != null)
-        {
-            void UpdateSize()
-            {
-                double dipW, dipH;
-                lock (renderMetricsGate) { dipW = renderDipWidth; dipH = renderDipHeight; }
-                if (gpuRenderer?.HasSurface(size.Width, size.Height) == true && !gpuRenderer.UpdateDisplaySize(dipW, dipH) &&
-                    sessionState.Transport == ConsoleTransportKind.GpuShared)
-                    frames?.RequestCpu();
-            }
-            if (stretchingForResize)
-            {
-                if (renderWorker?.InvokeSync(UpdateSize, 25) != true) UpdateSize();
-            }
-            else if (renderWorker?.Enqueue(UpdateSize) != true) UpdateSize();
-        }
+        if (gpuRenderer is { } renderer)
+            ScheduleDisplaySizeUpdate(renderer, size.Width, size.Height, notifyGpuFailure: true);
         UpdateCursor();
         if (relativeMouseActive && TryComputeSurfaceCenterClipRect(out int cl, out int ct, out int cr, out int cb))
             relativeMouseHost?.UpdateClipRect(cl, ct, cr, cb);
@@ -818,7 +993,7 @@ public sealed partial class ConsoleWindow
             a.Pixels.AsSpan().SequenceEqual(b.Pixels);
     }
 
-    private double CurrentGuestCursorScale() => IsEnhanced ? appliedGuestScale / 100.0 : 1.0;
+    private double CurrentGuestCursorScale() => UsesGuestDesktopScale ? appliedGuestScale / 100.0 : 1.0;
 
     private void UpdateCursorShape()
     {
@@ -859,9 +1034,14 @@ public sealed partial class ConsoleWindow
     private void UpdateCursor()
     {
         RemoteCursor.Visibility = Visibility.Collapsed;
+        if (view != View.Connected || (!relativeMouseActive && !pointerOverSurface && capturedPointer == null))
+        {
+            Surface.ResetCursor();
+            hasNativeShape = false;
+            return;
+        }
         if (relativeMouseActive) { Surface.SetBlankCursor(true); hasNativeShape = false; return; }
         bool interactive = Input != null;
-        if (view != View.Connected) { Surface.ResetCursor(); hasNativeShape = false; return; }
         double hostRaster = HostScaleFactor();
         double guestScale = CurrentGuestCursorScale();
         if (cursorState is { } state)
@@ -1131,12 +1311,43 @@ public sealed partial class ConsoleWindow
         return ((ushort)Math.Min(x, size.Width - 1), (ushort)Math.Min(y, size.Height - 1));
     }
 
+    private void HandlePointerLeftSurface()
+    {
+        if (closing) return;
+        if (!pointerOverSurface) return;
+        pointerOverSurface = false;
+        hiddenCursorMouseMoves = 0;
+        lastMouseClickTick = 0;
+        if (capturedPointer == null && !relativeMouseActive) UpdateCursor();
+    }
+
+    private void HandleTopBarPointerPressed()
+    {
+        if (closing) return;
+        keyboardHook?.SetEnabled(false);
+        ReleaseInput();
+        pointerOverSurface = false;
+        hiddenCursorMouseMoves = 0;
+        lastMouseClickTick = 0;
+        UpdateCursor();
+    }
+
+    private void OnPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType != PointerDeviceType.Touch) HandlePointerLeftSurface();
+    }
+
     private void OnPointerEntered(object sender, PointerRoutedEventArgs e)
     {
         if (relativeMouseActive) return;
         if (e.Pointer.PointerDeviceType == PointerDeviceType.Touch &&
             (touchTracker.IsOtherTouchBlocked(e.Pointer.PointerId) || touchTracker.ShouldConsumePointer(e.Pointer.PointerId)))
             return;
+        if (e.Pointer.PointerDeviceType != PointerDeviceType.Touch)
+        {
+            pointerOverSurface = true;
+            UpdateCursor();
+        }
         if (PointOnScreen(e, out var x, out var y)) Input?.SendPointer(x, y);
     }
 
@@ -1146,6 +1357,11 @@ public sealed partial class ConsoleWindow
         {
             HandleTouchMoved(e);
             return;
+        }
+        if (!pointerOverSurface && PointOnScreen(e, out _, out _) && IsCursorPhysicallyInsideSurface())
+        {
+            pointerOverSurface = true;
+            UpdateCursor();
         }
         // WinUI reports additional button transitions during a chord as movements.
         var point = e.GetCurrentPoint(Surface);
@@ -1394,6 +1610,7 @@ public sealed partial class ConsoleWindow
                 {
                     capturedPointer = null;
                     Surface.ReleasePointerCapture(e.Pointer);
+                    RefreshPointerAfterCapture();
                 }
             }
             e.Handled = true;
@@ -1432,6 +1649,7 @@ public sealed partial class ConsoleWindow
             {
                 capturedPointer = null;
                 Surface.ReleasePointerCapture(e.Pointer);
+                RefreshPointerAfterCapture();
             }
         }
         e.Handled = true;
@@ -1454,6 +1672,13 @@ public sealed partial class ConsoleWindow
             pressedButtons = ConsolePointerButton.None;
             Input?.ReleaseAllInputs();
         }
+        RefreshPointerAfterCapture();
+    }
+
+    private void RefreshPointerAfterCapture()
+    {
+        pointerOverSurface = active && IsCursorPhysicallyInsideSurface();
+        if (!pointerOverSurface) UpdateCursor();
     }
 
     private void OnWheel(object sender, PointerRoutedEventArgs e)
@@ -1483,6 +1708,24 @@ public sealed partial class ConsoleWindow
         e.Handled = true;
     }
 
+    private bool IsCursorPhysicallyInsideSurface()
+    {
+        if (Root.XamlRoot == null || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0) return false;
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        if (!ConsoleRelativeMouseHost.TryGetCursorScreenPos(out int sx, out int sy) ||
+            !ConsoleRelativeMouseHost.TryScreenToClient(hwnd, sx, sy, out int cx, out int cy)) return false;
+        double scale = HostScaleFactor();
+        var point = new Windows.Foundation.Point(cx / scale, cy / scale);
+        bool Contains(FrameworkElement element)
+        {
+            var origin = element.TransformToVisual(Root).TransformPoint(default);
+            return point.X >= origin.X && point.X < origin.X + element.ActualWidth &&
+                point.Y >= origin.Y && point.Y < origin.Y + element.ActualHeight;
+        }
+        return Contains(Surface) && Contains(Viewport) && !(Capsule.Visibility == Visibility.Visible && Contains(Capsule)) &&
+            !Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(popup => popup.IsOpen);
+    }
+
     private bool TryComputeSurfaceCenterClipRect(out int left, out int top, out int right, out int bottom)
     {
         left = top = right = bottom = 0;
@@ -1500,18 +1743,22 @@ public sealed partial class ConsoleWindow
         return true;
     }
 
+    private void EnsureCursorHost()
+    {
+        relativeMouseHost ??= new(WinRT.Interop.WindowNative.GetWindowHandle(this), OnRawMouseDelta,
+            () => SetRelativeMouseActive(false), HandleTopBarPointerPressed,
+            () => pointerOverSurface && IsCursorPhysicallyInsideSurface(), () => Surface.BlankCursorHandle, HandlePointerLeftSurface);
+    }
+
     private void SetRelativeMouseActive(bool enable)
     {
         relativeExitTimer.Stop();
         if (enable)
         {
-            if (relativeMouseActive || closing || !active || !keyboardCaptured || Input is not { SupportsRelativePointer: true }) return;
+            if (relativeMouseActive || closing || !active || !pointerOverSurface || !IsCursorPhysicallyInsideSurface() || !keyboardCaptured || Input is not { SupportsRelativePointer: true }) return;
             if (!TryComputeSurfaceCenterClipRect(out int l, out int t, out int r, out int b)) return;
-            relativeMouseHost ??= new(
-                WinRT.Interop.WindowNative.GetWindowHandle(this),
-                OnRawMouseDelta,
-                () => DispatcherQueue.TryEnqueue(() => { if (!closing) SetRelativeMouseActive(false); }));
-            if (relativeMouseHost.SetActive(true, l, t, r, b))
+            EnsureCursorHost();
+            if (relativeMouseHost?.SetActive(true, l, t, r, b) == true)
             {
                 relativeMouseActive = true;
                 hiddenCursorMouseMoves = 0;
@@ -1556,7 +1803,7 @@ public sealed partial class ConsoleWindow
 
         relativeExitTimer.Stop();
 
-        if (!receivedShape || !active || !keyboardCaptured || relativeAutoSuppressed ||
+        if (!receivedShape || !active || !pointerOverSurface || !IsCursorPhysicallyInsideSurface() || !keyboardCaptured || relativeAutoSuppressed ||
             (IsEnhanced && !guestLoggedIn) || Environment.TickCount64 < suppressAutoRelativeUntilTick ||
             Input is not { SupportsRelativePointer: true })
         {
@@ -1567,7 +1814,7 @@ public sealed partial class ConsoleWindow
 
         if (!relativeMouseActive)
         {
-            bool recentClick = fromCursorChange && (Environment.TickCount64 - lastMouseClickTick) < 1500;
+            bool recentClick = fromCursorChange && lastMouseClickTick != 0 && (Environment.TickCount64 - lastMouseClickTick) < 1500;
             if (recentClick || hiddenCursorMouseMoves >= 2)
                 SetRelativeMouseActive(true);
         }

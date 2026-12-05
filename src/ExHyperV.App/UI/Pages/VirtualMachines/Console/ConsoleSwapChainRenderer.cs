@@ -24,6 +24,12 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private const uint UsageStaging = 3;
     private const uint BindShaderResource = 0x8;
     private const int DxgiStatusOccluded = 0x087A0001;
+    private const int DxgiErrorInvalidCall = unchecked((int)0x887A0001);
+    private const int DxgiErrorNotFound = unchecked((int)0x887A0002);
+    private const int DxgiErrorDeviceHung = unchecked((int)0x887A0006);
+    private const int DxgiErrorWasStillDrawing = unchecked((int)0x887A000A);
+    private const int DxgiErrorDriverInternalError = unchecked((int)0x887A0020);
+    private const int DxgiErrorWaitTimeout = unchecked((int)0x887A0027);
     private const int DxgiErrorDeviceRemoved = unchecked((int)0x887A0005);
     private const int DxgiErrorDeviceReset = unchecked((int)0x887A0007);
 
@@ -55,6 +61,14 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private bool lastPresentOccluded;
     private bool disabled;
     private bool disposed;
+
+    internal void Prewarm(long adapterLuid)
+    {
+        using var guard = renderGate.EnterScope();
+        if (disposed || disabled || adapterLuid == 0 ||
+            (device != 0 && context != 0 && factory != 0 && this.adapterLuid == adapterLuid)) return;
+        if (EnsureDevice(requiredAdapter: adapterLuid) < 0) TearDownDevice();
+    }
 
     internal bool IsDisabled => disabled || disposed;
     internal bool HasSurface(int sourceWidth, int sourceHeight) =>
@@ -95,7 +109,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         if (hr < 0)
         {
             log("SwapChainTransformFailed", $"hr=0x{hr:X8}");
-            if (hr is DxgiErrorDeviceRemoved or DxgiErrorDeviceReset) TearDownDevice();
+            if (hr is DxgiErrorDeviceRemoved or DxgiErrorDeviceReset or DxgiErrorDeviceHung or DxgiErrorDriverInternalError) TearDownDevice();
             return false;
         }
 
@@ -104,6 +118,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             ? PresentGpuBacking(surfaceDipWidth, surfaceDipHeight, IsOutputScaled)
             : PresentFromBacking([]);
         if (hr >= 0) return true;
+        log("SwapChainResizePresentFailed", $"hr=0x{hr:X8} scaled={IsOutputScaled}");
         TearDownDevice();
         return false;
     }
@@ -205,7 +220,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         if (requiredAdapter is long luid)
         {
             nint selected = ExHyperV.ConsoleIpc.ConsoleGpuAdapter.Open(luid);
-            if (selected == 0) return unchecked((int)0x887A0002); // DXGI_ERROR_NOT_FOUND
+            if (selected == 0) return DxgiErrorNotFound;
             try
             {
                 hr = D3D11CreateDevice(selected, 0, 0, CreateDeviceBgraSupport, null, 0, D3D11SdkVersion,
@@ -287,6 +302,24 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         if (swapChain != 0 && outputWidth == targetWidth && outputHeight == targetHeight) return 0;
         ReleaseScaler();
         int hr;
+        int resizeError = 0;
+        if (swapChain != 0)
+        {
+            if (latestFrameInSwapChain)
+            {
+                hr = EnsureBackingFrame();
+                if (hr < 0) return hr;
+            }
+            hr = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, uint, uint, int>)Slot(swapChain, 13))(
+                swapChain, BufferCount, (uint)targetWidth, (uint)targetHeight, FormatBgra8Unorm, swapChainFlags);
+            if (hr == DxgiErrorInvalidCall)
+            {
+                resizeError = hr;
+                ReleaseOutputChain();
+                ClearContextState();
+            }
+            else if (hr < 0) return hr;
+        }
         if (swapChain == 0)
         {
             var desc = new DxgiSwapChainDesc1
@@ -312,18 +345,12 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
             hr = bindSwapChain(swapChain);
             if (hr < 0) return hr;
-            lastScaleX = lastScaleY = 0;
-        }
-        else
-        {
-            if (latestFrameInSwapChain)
+            if (resizeError < 0)
             {
-                hr = EnsureBackingFrame();
-                if (hr < 0) return hr;
+                fullFramesRemaining = BufferCount;
+                Array.Clear(dirtyHistory);
+                log("SwapChainResizeRecreated", $"size={targetWidth}x{targetHeight} hr=0x{resizeError:X8}");
             }
-            hr = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, uint, uint, int>)Slot(swapChain, 13))(
-                swapChain, BufferCount, (uint)targetWidth, (uint)targetHeight, FormatBgra8Unorm, swapChainFlags);
-            if (hr < 0) return hr;
         }
 
         outputWidth = targetWidth;
@@ -470,7 +497,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
                 parameters.DirtyRectsCount = (uint)scratchRegions.Count;
                 parameters.DirtyRects = rects;
             }
-            hr = Present1(&parameters);
+            hr = Present1(&parameters, 1u);
             lastPresentOccluded = hr == DxgiStatusOccluded;
             if (lastPresentOccluded)
             {
@@ -559,6 +586,11 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         Release(ref backingTexture);
         Release(ref moveTexture);
         ClearSharedSlots();
+        ReleaseOutputChain();
+    }
+
+    private void ReleaseOutputChain()
+    {
         if (frameLatencyHandle != 0)
         {
             _ = CloseHandle(frameLatencyHandle);
@@ -579,13 +611,18 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         Array.Clear(dirtyHistory);
         ReleaseSwapChainResources();
         Release(ref factory);
+        ClearContextState();
+        Release(ref context);
+        Release(ref device);
+    }
+
+    private void ClearContextState()
+    {
         if (context != 0)
         {
             ((delegate* unmanaged[Stdcall]<nint, void>)Slot(context, 110))(context);
             ((delegate* unmanaged[Stdcall]<nint, void>)Slot(context, 111))(context);
         }
-        Release(ref context);
-        Release(ref device);
     }
 
     private static int CreateD3DDevice(int driverType, out nint outDevice, out nint outContext) =>

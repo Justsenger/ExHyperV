@@ -26,8 +26,10 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
 
     private void ReleaseScaler()
     {
+        bool hadTarget = scaleTarget != 0;
         Release(ref scaleBitmap);
         Release(ref scaleTarget);
+        if (hadTarget) ClearContextState();
     }
 
     private struct BitmapProperties
@@ -50,7 +52,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         nint factory2d = 0, output = 0, input = 0, target = 0, bitmap = 0;
         try
         {
-            int hr = D2D1CreateFactory(0, &factoryId, 0, &factory2d);
+            int hr = D2D1CreateFactory(1, &factoryId, 0, &factory2d);
             if (hr < 0) return hr;
             hr = QueryInterface(buffer, &surfaceId, &output);
             if (hr < 0) return hr;
