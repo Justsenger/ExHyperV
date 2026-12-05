@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using ExHyperV.Tools;
@@ -46,8 +44,17 @@ public sealed record HostAdapterAddress(string IPv4, string Mac);
 /// <summary>持有一段可见采样期的性能计数器。顺序调用，结束该采样期时释放实例。</summary>
 public sealed class HostDeviceTelemetryService : IDisposable
 {
-    private readonly Dictionary<(string Category, string Instance, string Counter), PerformanceCounter> counters = new();
-    private readonly HashSet<(string Category, string Instance, string Counter)> used = new();
+    private PdhCounterBatch? batch;
+    private PdhCounterSlot freqSlot, diskActiveSlot, diskReadSlot, diskWriteSlot, gpuEngineSlot;
+    private PdhCounterSlot gpuAdapterDedSlot, gpuAdapterSharedSlot, gpuAdapterCommittedSlot, gpuLocalMemSlot;
+    private readonly Dictionary<string, RawSample> diskActive = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RawSample> diskRead = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RawSample> diskWrite = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RawSample> gpuEngineBaselines = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> staleKeys = [];
+    private ulong generation;
+    private readonly record struct RawSample(PdhRawCounter Raw, ulong Generation, double? Value, bool Invalid, int DiskNumber);
+    private bool countersAttached;
     private bool disposed;
 
     /// <summary>按真实实例读取频率、磁盘和 GPU。预热、失败和无法归属的读数为空或缺项。</summary>
@@ -57,17 +64,25 @@ public sealed class HostDeviceTelemetryService : IDisposable
         Read(IReadOnlyCollection<int> diskNumbers)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        used.Clear();
-        double? frequency = ReadCounter("Processor Information", "_Total", "Processor Frequency", prime: false);
         var disks = new Dictionary<int, HostDiskActivity>();
-        foreach (string name in Instances("PhysicalDisk"))
+        if (!countersAttached) AttachCounters();
+        if (!batch!.Collect(out _))
         {
-            if (!int.TryParse(name.Split(' ')[0], out int number) || !diskNumbers.Contains(number)) continue;
-            var active = ReadCounter("PhysicalDisk", name, "% Disk Time");
-            var read = ReadCounter("PhysicalDisk", name, "Disk Read Bytes/sec");
-            var write = ReadCounter("PhysicalDisk", name, "Disk Write Bytes/sec");
-            if (active.HasValue && read.HasValue && write.HasValue)
-                disks[number] = new(Math.Min(100, active.Value), read.Value, write.Value);
+            ResetBatch();
+            return (null, disks, new Dictionary<string, HostGpuActivity>());
+        }
+        generation++;
+        double? frequency = freqSlot.IsAdded && batch.TryReadFormattedDouble(freqSlot.Handle, out double mhz, out _) && mhz > 0
+            ? mhz / 1000 : null;
+
+        ReadDisk(diskActiveSlot, diskActive);
+        ReadDisk(diskReadSlot, diskRead);
+        ReadDisk(diskWriteSlot, diskWrite);
+        foreach (var (name, sample) in diskActive)
+        {
+            if (sample.Value is double active && diskRead.GetValueOrDefault(name).Value is double read
+                && diskWrite.GetValueOrDefault(name).Value is double write)
+                disks[sample.DiskNumber] = new(Math.Min(100, active), read, write);
         }
 
         var gpuReadings = new List<(string Device, int Engine, int Kind, double? Percent)>();
@@ -80,63 +95,117 @@ public sealed class HostDeviceTelemetryService : IDisposable
             return id;
         }
 
-        foreach (string name in Instances("GPU Engine"))
+        if (gpuEngineSlot.IsAdded)
         {
-            if (!GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out int engine, out _, out var category)
-                || category == GpuEngineCategory.Unknown
-                || engine < 0
-                || ResolveDevice(luid) is not { } id)
-                continue;
-            gpuReadings.Add((id, engine, (int)category, ReadCounter("GPU Engine", name, "Utilization Percentage")));
+            var slot = gpuEngineSlot;
+            batch.TryForEachRawItem(slot.Handle, ref slot, VisitEngine, out _);
+        }
+        Prune(gpuEngineBaselines);
+        var memory = new Dictionary<string, HostGpuMemoryReading>(StringComparer.OrdinalIgnoreCase);
+        ReadMemory(gpuAdapterDedSlot, 0);
+        ReadMemory(gpuAdapterSharedSlot, 1);
+        ReadMemory(gpuLocalMemSlot, 2);
+        ReadMemory(gpuAdapterCommittedSlot, 3);
+        return (frequency, disks, GroupGpuReadings(gpuReadings, memory));
+
+        void ReadDisk(PdhCounterSlot slot, Dictionary<string, RawSample> baselines)
+        {
+            if (diskNumbers.Count > 0 && slot.IsAdded)
+                batch.TryForEachRawItem(slot.Handle, ref slot, Visit, out _);
+            Prune(baselines);
+
+            void Visit(ReadOnlySpan<char> name, in PdhRawCounter raw, ref PdhCounterSlot counter)
+            {
+                int space = name.IndexOf(' ');
+                if (int.TryParse(space > 0 ? name[..space] : name, out int number) && diskNumbers.Contains(number))
+                    SampleRate(baselines, counter, name, raw, number);
+            }
         }
 
-        var gpuMemory = ReadAdapterMemoryByDevice(ResolveDevice);
-
-        foreach (var key in counters.Keys.Where(k => !used.Contains(k)).ToArray())
+        void VisitEngine(ReadOnlySpan<char> name, in PdhRawCounter raw, ref PdhCounterSlot slot)
         {
-            counters[key].Dispose();
-            counters.Remove(key);
+            if (GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out int engine, out _, out var kind)
+                && kind != GpuEngineCategory.Unknown && engine >= 0 && ResolveDevice(luid) is { } id)
+                gpuReadings.Add((id, engine, (int)kind, SampleRate(gpuEngineBaselines, slot, name, raw)));
         }
-        return (frequency is > 0 ? frequency / 1000 : null, disks, GroupGpuReadings(gpuReadings, gpuMemory));
+
+        void ReadMemory(PdhCounterSlot slot, int kind)
+        {
+            if (slot.IsAdded) batch.TryForEachRawItem(slot.Handle, ref kind, Visit, out _);
+
+            void Visit(ReadOnlySpan<char> name, in PdhRawCounter raw, ref int field)
+            {
+                if (!raw.IsValid || raw.FirstValue < 0 || !GpuPerformanceCounterParser.TryParseLuid(name, out var luid)
+                    || ResolveDevice(luid) is not { } id) return;
+                var sum = memory.GetValueOrDefault(id) ?? new(null, null, null, null);
+                ulong value = (ulong)raw.FirstValue;
+                memory[id] = field switch
+                {
+                    0 => sum with { DedicatedBytes = (sum.DedicatedBytes ?? 0) + value },
+                    1 => sum with { SharedBytes = (sum.SharedBytes ?? 0) + value },
+                    2 => sum with { LocalBytes = (sum.LocalBytes ?? 0) + value },
+                    _ => sum with { CommittedBytes = (sum.CommittedBytes ?? 0) + value }
+                };
+            }
+        }
     }
 
-    private Dictionary<string, HostGpuMemoryReading> ReadAdapterMemoryByDevice(Func<(uint High, uint Low), string?> resolveDevice)
+    private double? SampleRate(Dictionary<string, RawSample> baselines, PdhCounterSlot slot,
+        ReadOnlySpan<char> name, in PdhRawCounter raw, int diskNumber = 0)
     {
-        var agg = new Dictionary<string, (ulong? Ded, ulong? Shared, ulong? Local, ulong? Committed)>(StringComparer.OrdinalIgnoreCase);
-
-        static ulong? Accumulate(ulong? current, double? readValue)
+        var lookup = baselines.GetAlternateLookup<ReadOnlySpan<char>>();
+        bool found = lookup.TryGetValue(name, out var previous);
+        bool invalid = !raw.IsValid || (found && previous.Generation == generation);
+        double? value = null;
+        if (found && !invalid)
         {
-            if (readValue is not double val || !double.IsFinite(val) || val < 0) return current;
-            ulong added = (ulong)Math.Round(val);
-            return (current ?? 0UL) + added;
+            if (batch!.TryCalculateDouble(slot.Handle, raw, previous.Raw, false, out double rate, out _)) value = rate;
+            else invalid = true;
         }
+        lookup[name] = new(raw, generation, value, invalid, diskNumber);
+        return value;
+    }
 
-        foreach (string inst in Instances("GPU Adapter Memory"))
+    private void Prune(Dictionary<string, RawSample> samples)
+    {
+        foreach (var pair in samples)
+            if (pair.Value.Invalid || pair.Value.Generation != generation) staleKeys.Add(pair.Key);
+        foreach (var name in staleKeys) samples.Remove(name);
+        staleKeys.Clear();
+    }
+
+    private void AttachCounters()
+    {
+        bool complete = true;
+        bool opened = batch == null;
+        batch ??= new PdhCounterBatch();
+        Attach(ref freqSlot, @"\Processor Information(_Total)\Processor Frequency");
+        Attach(ref diskActiveSlot, @"\PhysicalDisk(*)\% Disk Time");
+        Attach(ref diskReadSlot, @"\PhysicalDisk(*)\Disk Read Bytes/sec");
+        Attach(ref diskWriteSlot, @"\PhysicalDisk(*)\Disk Write Bytes/sec");
+        Attach(ref gpuEngineSlot, @"\GPU Engine(*)\Utilization Percentage");
+        Attach(ref gpuAdapterDedSlot, @"\GPU Adapter Memory(*)\Dedicated Usage");
+        Attach(ref gpuAdapterSharedSlot, @"\GPU Adapter Memory(*)\Shared Usage");
+        Attach(ref gpuAdapterCommittedSlot, @"\GPU Adapter Memory(*)\Total Committed");
+        Attach(ref gpuLocalMemSlot, @"\GPU Local Adapter Memory(*)\Local Usage");
+        countersAttached = complete;
+
+        void Attach(ref PdhCounterSlot slot, string path)
         {
-            if (!GpuPerformanceCounterParser.TryParseLuid(inst, out var luid) || resolveDevice(luid) is not { } id)
-                continue;
-            var cur = agg.GetValueOrDefault(id);
-            cur.Ded = Accumulate(cur.Ded, ReadCounter("GPU Adapter Memory", inst, "Dedicated Usage", prime: false));
-            cur.Shared = Accumulate(cur.Shared, ReadCounter("GPU Adapter Memory", inst, "Shared Usage", prime: false));
-            cur.Committed = Accumulate(cur.Committed, ReadCounter("GPU Adapter Memory", inst, "Total Committed", prime: false));
-            if (cur.Ded.HasValue || cur.Shared.HasValue || cur.Committed.HasValue)
-                agg[id] = cur;
+            if (opened || slot.State == PdhAddCounterState.Failed) slot = batch.AddEnglishCounter(path);
+            if (slot.State == PdhAddCounterState.Failed) complete = false;
         }
+    }
 
-        foreach (string inst in Instances("GPU Local Adapter Memory"))
-        {
-            if (!GpuPerformanceCounterParser.TryParseLuid(inst, out var luid) || resolveDevice(luid) is not { } id)
-                continue;
-            var cur = agg.GetValueOrDefault(id);
-            cur.Local = Accumulate(cur.Local, ReadCounter("GPU Local Adapter Memory", inst, "Local Usage", prime: false));
-            if (cur.Ded.HasValue || cur.Shared.HasValue || cur.Local.HasValue || cur.Committed.HasValue)
-                agg[id] = cur;
-        }
-
-        var result = new Dictionary<string, HostGpuMemoryReading>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in agg)
-            result[pair.Key] = new(pair.Value.Ded, pair.Value.Shared, pair.Value.Local, pair.Value.Committed);
-        return result;
+    private void ResetBatch()
+    {
+        batch?.Dispose();
+        batch = null;
+        countersAttached = false;
+        diskActive.Clear();
+        diskRead.Clear();
+        diskWrite.Clear();
+        gpuEngineBaselines.Clear();
     }
 
     internal static Dictionary<string, HostGpuActivity> GroupGpuReadings(
@@ -173,48 +242,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
     }
 
     internal static bool TryParseLuid(string instance, out (uint High, uint Low) luid)
-    {
-        luid = default;
-        var parts = instance.Split('_');
-        int i = Array.FindIndex(parts, part => part.Equals("luid", StringComparison.OrdinalIgnoreCase));
-        if (i < 0 || i + 2 >= parts.Length || !Hex(parts[i + 1], out var high) || !Hex(parts[i + 2], out var low)) return false;
-        luid = (high, low);
-        return true;
-
-        static bool Hex(string text, out uint value)
-        {
-            value = 0;
-            return text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
-                uint.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
-        }
-    }
-
-    private static string[] Instances(string category)
-    {
-        try { return new PerformanceCounterCategory(category).GetInstanceNames(); }
-        catch (Exception ex) when (IsCounterError(ex)) { return []; }
-    }
-
-    private double? ReadCounter(string category, string instance, string counter, bool prime = true)
-    {
-        var key = (category, instance, counter);
-        used.Add(key);
-        try
-        {
-            bool exists = counters.TryGetValue(key, out var handle);
-            if (!exists) counters[key] = handle = new(category, counter, instance, true);
-            var value = handle!.NextValue();
-            return (exists || !prime) && float.IsFinite(value) && value >= 0 ? value : null;
-        }
-        catch (Exception ex) when (IsCounterError(ex))
-        {
-            if (counters.Remove(key, out var handle)) handle.Dispose();
-            return null;
-        }
-    }
-
-    private static bool IsCounterError(Exception ex) => ex is InvalidOperationException or System.ComponentModel.Win32Exception
-        or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException or IOException;
+        => GpuPerformanceCounterParser.TryParseLuid(instance, out luid);
 
     /// <summary>按接口 GUID 返回本地 IPv4 与 MAC 地址，缺失的接口不产生记录。</summary>
     /// <returns>以接口 GUID 为键的地址映射。</returns>
@@ -239,7 +267,6 @@ public sealed class HostDeviceTelemetryService : IDisposable
     public void Dispose()
     {
         disposed = true;
-        foreach (var handle in counters.Values) handle.Dispose();
-        counters.Clear();
+        ResetBatch();
     }
 }

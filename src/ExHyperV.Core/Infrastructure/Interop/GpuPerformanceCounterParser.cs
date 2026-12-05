@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 
 namespace ExHyperV.Tools;
 
@@ -26,15 +24,26 @@ internal readonly record struct VmGpuMemorySnapshot(
 internal static class GpuPerformanceCounterParser
 {
     internal static bool TryParseLuid(string instance, out (uint High, uint Low) luid)
+        => TryParseLuid(instance.AsSpan(), out luid);
+
+    internal static bool TryParseLuid(ReadOnlySpan<char> instance, out (uint High, uint Low) luid)
     {
         luid = default;
-        if (string.IsNullOrEmpty(instance)) return false;
-        var parts = instance.Split('_');
-        int i = Array.FindIndex(parts, part => part.Equals("luid", StringComparison.OrdinalIgnoreCase));
-        if (i < 0 || i + 2 >= parts.Length || !TryHex(parts[i + 1], out var high) || !TryHex(parts[i + 2], out var low))
-            return false;
-        luid = (high, low);
-        return true;
+        foreach (var range in instance.Split('_'))
+        {
+            if (!instance[range].Equals("luid", StringComparison.OrdinalIgnoreCase)) continue;
+            int end = range.End.Value;
+            if (end >= instance.Length) return false;
+            var suffix = instance[(end + 1)..];
+            int separator = suffix.IndexOf('_');
+            if (separator < 0 || !TryHex(suffix[..separator], out var high)) return false;
+            suffix = suffix[(separator + 1)..];
+            separator = suffix.IndexOf('_');
+            if (!TryHex(separator < 0 ? suffix : suffix[..separator], out var low)) return false;
+            luid = (high, low);
+            return true;
+        }
+        return false;
     }
 
     internal static bool TryParseEngineInstance(
@@ -45,47 +54,58 @@ internal static class GpuPerformanceCounterParser
         out string rawEngineType,
         out GpuEngineCategory category)
     {
+        bool parsed = TryParseEngineInstance(instance.AsSpan(), out pid, out luid, out engineIndex, out var type, out category);
+        rawEngineType = type.ToString();
+        return parsed;
+    }
+
+    internal static bool TryParseEngineInstance(ReadOnlySpan<char> instance, out int pid, out (uint High, uint Low) luid,
+        out int engineIndex, out ReadOnlySpan<char> rawEngineType, out GpuEngineCategory category)
+    {
         pid = 0;
         luid = default;
         engineIndex = -1;
         rawEngineType = string.Empty;
         category = GpuEngineCategory.Unknown;
 
-        if (string.IsNullOrWhiteSpace(instance)) return false;
+        if (instance.IsWhiteSpace()) return false;
 
         int typeMarker = instance.IndexOf("engtype_", StringComparison.OrdinalIgnoreCase);
         if (typeMarker < 0) return false;
-        string tail = instance[(typeMarker + "engtype_".Length)..];
+        var tail = instance[(typeMarker + "engtype_".Length)..];
         int dupIdx = tail.LastIndexOf('#');
-        if (dupIdx > 0 && IsAsciiDigits(tail.AsSpan(dupIdx + 1)))
+        if (dupIdx > 0 && IsAsciiDigits(tail[(dupIdx + 1)..]))
             tail = tail[..dupIdx];
         rawEngineType = tail.Trim();
         if (rawEngineType.Length == 0) return false;
 
-        var prefixParts = instance[..typeMarker].Split('_', StringSplitOptions.RemoveEmptyEntries);
-        if (prefixParts.Length >= 2 && prefixParts[0].Equals("pid", StringComparison.OrdinalIgnoreCase))
-            int.TryParse(prefixParts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out pid);
-
-        int luidIdx = Array.FindIndex(prefixParts, p => p.Equals("luid", StringComparison.OrdinalIgnoreCase));
-        if (luidIdx >= 0 && luidIdx + 2 < prefixParts.Length
-            && TryHex(prefixParts[luidIdx + 1], out uint high)
-            && TryHex(prefixParts[luidIdx + 2], out uint low))
+        var prefix = instance[..typeMarker];
+        int index = 0, pidAt = -1, luidAt = -1, engineAt = -1;
+        uint high = 0;
+        bool hasHigh = false;
+        foreach (var range in prefix.Split('_'))
         {
-            luid = (high, low);
+            var token = prefix[range];
+            if (token.IsEmpty) continue;
+            if (index == 0 && token.Equals("pid", StringComparison.OrdinalIgnoreCase)) pidAt = 1;
+            if (index == pidAt) int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out pid);
+            if (luidAt < 0 && token.Equals("luid", StringComparison.OrdinalIgnoreCase)) luidAt = index + 1;
+            if (index == luidAt) hasHigh = TryHex(token, out high);
+            if (hasHigh && index == luidAt + 1 && TryHex(token, out uint low)) luid = (high, low);
+            if (engineAt < 0 && token.Equals("eng", StringComparison.OrdinalIgnoreCase)) engineAt = index + 1;
+            if (index == engineAt) int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out engineIndex);
+            index++;
         }
-
-        int engIdx = Array.FindIndex(prefixParts, p => p.Equals("eng", StringComparison.OrdinalIgnoreCase));
-        if (engIdx >= 0 && engIdx + 1 < prefixParts.Length)
-            int.TryParse(prefixParts[engIdx + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out engineIndex);
 
         category = ClassifyEngineType(rawEngineType);
         return true;
     }
 
-    internal static GpuEngineCategory ClassifyEngineType(string rawEngineType)
+    internal static GpuEngineCategory ClassifyEngineType(string rawEngineType) => ClassifyEngineType(rawEngineType.AsSpan());
+
+    internal static GpuEngineCategory ClassifyEngineType(ReadOnlySpan<char> rawEngineType)
     {
-        if (string.IsNullOrWhiteSpace(rawEngineType)) return GpuEngineCategory.Unknown;
-        string normalized = rawEngineType.Trim();
+        var normalized = rawEngineType.Trim();
         if (normalized.Equals("3D", StringComparison.OrdinalIgnoreCase)) return GpuEngineCategory.ThreeD;
         if (normalized.Equals("Copy", StringComparison.OrdinalIgnoreCase)) return GpuEngineCategory.Copy;
         if (normalized.Equals("VideoEncode", StringComparison.OrdinalIgnoreCase)
@@ -102,12 +122,16 @@ internal static class GpuPerformanceCounterParser
     }
 
     internal static bool TryParseProcessMemoryPid(string instance, out int pid)
+        => TryParseProcessMemoryPid(instance.AsSpan(), out pid);
+
+    internal static bool TryParseProcessMemoryPid(ReadOnlySpan<char> instance, out int pid)
     {
         pid = 0;
-        if (string.IsNullOrEmpty(instance) || !instance.StartsWith("pid_", StringComparison.OrdinalIgnoreCase))
+        if (!instance.StartsWith("pid_", StringComparison.OrdinalIgnoreCase))
             return false;
-        int next = instance.IndexOf('_', 4);
-        ReadOnlySpan<char> span = next > 4 ? instance.AsSpan(4, next - 4) : instance.AsSpan(4);
+        instance = instance[4..];
+        int next = instance.IndexOf('_');
+        ReadOnlySpan<char> span = next > 0 ? instance[..next] : instance;
         return int.TryParse(span, NumberStyles.Integer, CultureInfo.InvariantCulture, out pid);
     }
 
@@ -127,33 +151,28 @@ internal static class GpuPerformanceCounterParser
     {
         var byVm = new Dictionary<Guid, VmGpuMemorySnapshot>();
         var byVmLuid = new Dictionary<(Guid VmId, (uint High, uint Low) Luid), VmGpuMemorySnapshot>();
-        bool exists = categoryExists?.Invoke("GPU Process Memory") ?? PerformanceCounterCategory.Exists("GPU Process Memory");
-        if (!exists) return (byVm, byVmLuid);
-
-        var pidToVm = new Dictionary<int, Guid>();
-        var ambiguousPids = new HashSet<int>();
-        foreach (var pair in processSnapshot)
-        {
-            foreach (int pid in pair.Value)
-            {
-                if (ambiguousPids.Contains(pid)) continue;
-                if (pidToVm.TryGetValue(pid, out var existing) && existing != pair.Key)
-                {
-                    pidToVm.Remove(pid);
-                    ambiguousPids.Add(pid);
-                }
-                else
-                {
-                    pidToVm[pid] = pair.Key;
-                }
-            }
-        }
+        if (categoryExists?.Invoke("GPU Process Memory") == false) return (byVm, byVmLuid);
+        var pidToVm = BuildUniquePidMap(processSnapshot);
         if (pidToVm.Count == 0) return (byVm, byVmLuid);
 
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, long>> raw = categoryReader != null
-            ? categoryReader()
-            : ReadProcessMemoryCategoryRaw();
+        if (categoryReader == null)
+        {
+            using var batch = new PdhCounterBatch();
+            var slots = AddProcessMemoryCounters(batch);
+            if (slots.All(slot => !slot.IsAdded))
+            {
+                var failed = slots.FirstOrDefault(slot => slot.State == PdhAddCounterState.Failed);
+                if (failed.State == PdhAddCounterState.Failed)
+                    throw new InvalidOperationException($"GPU Process Memory 计数器添加失败 (0x{failed.Status:X8})。");
+                return (byVm, byVmLuid);
+            }
+            if (!batch.Collect(out uint status))
+                throw new InvalidOperationException($"GPU Process Memory 计数器采集失败 (0x{status:X8})。");
+            AccumulateProcessMemoryFromPdh(batch, slots[0], slots[1], slots[2], slots[3], pidToVm, true, out byVm, out byVmLuid);
+            return (byVm, byVmLuid);
+        }
 
+        var raw = categoryReader();
         var dedMap = FindCounterInstances(raw, "Dedicated Usage");
         var sharedMap = FindCounterInstances(raw, "Shared Usage");
         var localMap = FindCounterInstances(raw, "Local Usage");
@@ -198,23 +217,78 @@ internal static class GpuPerformanceCounterParser
         return (byVm, byVmLuid);
     }
 
-    private static Dictionary<string, IReadOnlyDictionary<string, long>> ReadProcessMemoryCategoryRaw()
+    internal static Dictionary<int, Guid> BuildUniquePidMap(IReadOnlyDictionary<Guid, int[]> processSnapshot)
     {
-        var category = new PerformanceCounterCategory("GPU Process Memory");
-        var raw = category.ReadCategory();
-        var mapped = new Dictionary<string, IReadOnlyDictionary<string, long>>(StringComparer.OrdinalIgnoreCase);
-        foreach (System.Collections.DictionaryEntry entry in raw)
+        var pidToVm = new Dictionary<int, Guid>();
+        var ambiguousPids = new HashSet<int>();
+        foreach (var pair in processSnapshot)
         {
-            if (entry.Key is not string counterName || entry.Value is not InstanceDataCollection collection) continue;
-            var instances = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-            foreach (System.Collections.DictionaryEntry instEntry in collection)
+            foreach (int pid in pair.Value)
             {
-                if (instEntry.Key is string instName && instEntry.Value is InstanceData data)
-                    instances[instName] = data.RawValue;
+                if (ambiguousPids.Contains(pid)) continue;
+                if (pidToVm.TryGetValue(pid, out var existing) && existing != pair.Key)
+                {
+                    pidToVm.Remove(pid);
+                    ambiguousPids.Add(pid);
+                }
+                else
+                {
+                    pidToVm[pid] = pair.Key;
+                }
             }
-            mapped[counterName] = instances;
         }
-        return mapped;
+        return pidToVm;
+    }
+
+    internal const string DedicatedMemoryPath = @"\GPU Process Memory(*)\Dedicated Usage";
+    internal const string SharedMemoryPath = @"\GPU Process Memory(*)\Shared Usage";
+    internal const string LocalMemoryPath = @"\GPU Process Memory(*)\Local Usage";
+    internal const string CommittedMemoryPath = @"\GPU Process Memory(*)\Total Committed";
+
+    private static PdhCounterSlot[] AddProcessMemoryCounters(PdhCounterBatch batch) =>
+    [
+        batch.AddEnglishCounter(DedicatedMemoryPath),
+        batch.AddEnglishCounter(SharedMemoryPath),
+        batch.AddEnglishCounter(LocalMemoryPath),
+        batch.AddEnglishCounter(CommittedMemoryPath)
+    ];
+
+    internal static void AccumulateProcessMemoryFromPdh(PdhCounterBatch batch, PdhCounterSlot dedicatedSlot,
+        PdhCounterSlot sharedSlot, PdhCounterSlot localSlot, PdhCounterSlot committedSlot,
+        IReadOnlyDictionary<int, Guid> pidToVm, bool includeLuid, out Dictionary<Guid, VmGpuMemorySnapshot> byVm,
+        out Dictionary<(Guid VmId, (uint High, uint Low) Luid), VmGpuMemorySnapshot> byVmLuid)
+    {
+        var totals = new Dictionary<Guid, VmGpuMemorySnapshot>();
+        var adapters = new Dictionary<(Guid, (uint, uint)), VmGpuMemorySnapshot>();
+        var counts = new Dictionary<string, (int Slot, int Count, int Max)>(StringComparer.OrdinalIgnoreCase);
+        ReadOnlySpan<PdhCounterSlot> slots = [dedicatedSlot, sharedSlot, localSlot, committedSlot];
+        for (int index = 0; index < slots.Length; index++)
+        {
+            var slot = slots[index];
+            if (slot.IsAdded && !batch.TryForEachRawItem(slot.Handle, ref index, Visit, out uint status))
+                throw new InvalidOperationException($"GPU Process Memory 计数器读取失败 (0x{status:X8})。");
+        }
+        byVm = totals;
+        byVmLuid = adapters;
+
+        void Visit(ReadOnlySpan<char> name, in PdhRawCounter raw, ref int index)
+        {
+            if (!TryParseProcessMemoryPid(name, out int pid) || !pidToVm.TryGetValue(pid, out var vm)) return;
+            var lookup = counts.GetAlternateLookup<ReadOnlySpan<char>>();
+            lookup.TryGetValue(name, out var entry);
+            int count = entry.Slot == index ? entry.Count + 1 : 1;
+            int extra = count > entry.Max ? 1 : 0;
+            lookup[name] = (index, count, Math.Max(count, entry.Max));
+            ulong bytes = raw.IsValid && raw.FirstValue > 0 ? (ulong)raw.FirstValue : 0;
+            totals[vm] = Add(totals.GetValueOrDefault(vm), index, bytes, extra);
+            if (includeLuid && TryParseLuid(name, out var luid) && luid != default)
+                adapters[(vm, luid)] = Add(adapters.GetValueOrDefault((vm, luid)), index, bytes, extra);
+        }
+
+        static VmGpuMemorySnapshot Add(VmGpuMemorySnapshot sum, int index, ulong bytes, int handles)
+            => new(sum.DedicatedBytes + (index == 0 ? bytes : 0), sum.SharedBytes + (index == 1 ? bytes : 0),
+                sum.LocalBytes + (index == 2 ? bytes : 0), sum.CommittedBytes + (index == 3 ? bytes : 0),
+                sum.HandleCount + handles);
     }
 
     private static IReadOnlyDictionary<string, long>? FindCounterInstances(
@@ -222,11 +296,11 @@ internal static class GpuPerformanceCounterParser
         string name)
         => raw.TryGetValue(name, out var map) ? map : null;
 
-    private static bool TryHex(string text, out uint value)
+    private static bool TryHex(ReadOnlySpan<char> text, out uint value)
     {
         value = 0;
         return text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            && uint.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+            && uint.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
     }
 
     private static bool IsAsciiDigits(ReadOnlySpan<char> span)

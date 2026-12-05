@@ -10,6 +10,22 @@ namespace ExHyperV.Core.Tests;
 public sealed class VmGpuTelemetryTests
 {
     [TestMethod]
+    public void UniquePidMapDropsOnlyPidsSharedAcrossVirtualMachines()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var map = GpuPerformanceCounterParser.BuildUniquePidMap(new Dictionary<Guid, int[]>
+        {
+            [first] = [11, 11, 12, 12],
+            [second] = [12, 12, 13]
+        });
+        Assert.AreEqual(2, map.Count);
+        Assert.AreEqual(first, map[11]);
+        Assert.AreEqual(second, map[13]);
+        Assert.IsFalse(map.ContainsKey(12));
+    }
+
+    [TestMethod]
     public async Task GpuPerformanceSurvivesDynamicSiblingChurnAndParsesVendorEngineNames()
     {
         var vm = new VmInstance { Id = Guid.NewGuid(), StateCode = 2, GpuName = "Fixture GPU-PV" };

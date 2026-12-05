@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -8,6 +9,95 @@ namespace ExHyperV.Core.Tests;
 [TestCategory("Regression")]
 public sealed class HostDeviceTelemetryTests
 {
+    [TestMethod]
+    public void SpanParsersPreserveTokenAndSuffixRules()
+    {
+        Assert.IsFalse(GpuPerformanceCounterParser.TryParseLuid("luid__0x1".AsSpan(), out _));
+        Assert.IsFalse(GpuPerformanceCounterParser.TryParseLuid("luid_0x1".AsSpan(), out _));
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseLuid("LUID_0XAa_0xbB".AsSpan(), out var luid));
+        Assert.AreEqual((0xAAu, 0xBBu), luid);
+        foreach (string name in new[] { "pid_17", "pid_17_" })
+        {
+            Assert.IsTrue(GpuPerformanceCounterParser.TryParseProcessMemoryPid(name.AsSpan(), out var pid));
+            Assert.AreEqual(17, pid);
+        }
+        foreach (var (suffix, expected, kind) in new[]
+        {
+            ("  Copy  #8", "Copy", GpuEngineCategory.Copy),
+            (" Copy#abc ", "Copy#abc", GpuEngineCategory.Unknown),
+            ("   ", "", GpuEngineCategory.Unknown)
+        })
+        {
+            string name = "pid__17_luid_0x0__0x1_eng__2_engtype_" + suffix;
+            bool ok = GpuPerformanceCounterParser.TryParseEngineInstance(name.AsSpan(), out int pid, out luid,
+                out int engine, out var rawType, out var category);
+            Assert.AreEqual(expected.Length != 0, ok);
+            Assert.AreEqual(expected, rawType.ToString());
+            Assert.AreEqual(kind, category);
+            if (!ok) continue;
+            Assert.AreEqual(17, pid);
+            Assert.AreEqual(2, engine);
+            Assert.AreEqual((0u, 1u), luid);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(15, 30, 0, true, 50d)]
+    [DataRow(10, 20, 0, true, 0d)]
+    [DataRow(11, 20, 0, false, 0d)]
+    [DataRow(9, 30, 0, false, 0d)]
+    [DataRow(11, 19, 0, false, 0d)]
+    [DataRow(15, 30, 1, true, 50d)]
+    [DataRow(15, 30, 2, false, 0d)]
+    public void TimerDeltasRespectStatusAndMonotonicity(int value, int time, int status, bool valid, double expected)
+    {
+        var previous = new PdhRawCounter { FirstValue = 10, SecondValue = 20 };
+        var current = new PdhRawCounter { FirstValue = value, SecondValue = time, CStatus = (uint)status };
+        Assert.AreEqual(valid, PdhCounterBatch.TryCompute100NsPercent(current, previous, out var percent));
+        Assert.AreEqual(expected, percent);
+    }
+
+    [TestMethod]
+    public void RawCounterLayoutMatchesWindowsAbi()
+    {
+        Assert.AreEqual(4, (int)Marshal.OffsetOf<PdhRawCounter>(nameof(PdhRawCounter.TimeStamp)));
+        Assert.AreEqual(0, (int)Marshal.OffsetOf<PdhRawCounter>(nameof(PdhRawCounter.CStatus)));
+        Assert.AreEqual(16, (int)Marshal.OffsetOf<PdhRawCounter>(nameof(PdhRawCounter.FirstValue)));
+        Assert.AreEqual(24, (int)Marshal.OffsetOf<PdhRawCounter>(nameof(PdhRawCounter.SecondValue)));
+        Assert.AreEqual(32, (int)Marshal.OffsetOf<PdhRawCounter>(nameof(PdhRawCounter.MultiCount)));
+        Assert.AreEqual(40, Marshal.SizeOf<PdhRawCounter>());
+        Assert.AreEqual(48, Marshal.SizeOf<PdhRawCounterItem>());
+        Assert.AreEqual(16, Marshal.SizeOf<PdhFmtValue>());
+    }
+
+    [TestMethod]
+    public void UnknownPdhCategoryIsUnsupported()
+    {
+        using var batch = new PdhCounterBatch();
+        var slot = batch.AddEnglishCounter(@"\NonExistentCategory_ExHyperV_Test(*)\Value");
+        Assert.AreEqual(PdhAddCounterState.Unsupported, slot.State);
+        Assert.IsFalse(slot.IsAdded);
+        batch.Dispose();
+    }
+
+    [TestMethod]
+    public void HostSamplingPrimesAndReleasesCounters()
+    {
+        using var service = new HostDeviceTelemetryService();
+        for (int tick = 0; tick < 2; tick++)
+        {
+            var sample = service.Read(Array.Empty<int>());
+            Assert.IsTrue(sample.CpuGHz is null || double.IsFinite(sample.CpuGHz.Value) && sample.CpuGHz.Value > 0);
+            Assert.AreEqual(0, sample.Disks.Count);
+            foreach (var gpu in sample.Gpus.Values)
+                foreach (var load in new[] { gpu.Pct3D, gpu.PctCopy, gpu.PctEnc, gpu.PctDec })
+                    Assert.IsTrue(load is null || double.IsFinite(load.Value) && load.Value is >= 0 and <= 100);
+        }
+        service.Dispose();
+        service.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => service.Read(Array.Empty<int>()));
+    }
+
     [TestMethod]
     public void EngineInstancesResolveBothHalvesOfTheAdapterLuid()
     {
