@@ -192,7 +192,8 @@ public sealed partial class VmDashboardView
         // Return to overview first for overview-level targets
         if (key is "virtual-machines" or "vm-memory" or "vm-memory-fixed" or "vm-overview-disk" or "vm-overview-net" or "vm-overview-gpu"
             or "vm-standby" or "dashboard-preview" or "vm-os-picker" or "vm-power-menu" or "vm-power-force-confirm"
-            or "vm-banner-error" or "vm-notice-details" or "vm-toast-success")
+            or "vm-banner-error" or "vm-notice-details" or "vm-toast-success"
+            or "vm-power-repair-gpu")
         {
             if (activeTopKey != "overview")
                 await NavigatePageAsync(0);
@@ -224,8 +225,9 @@ public sealed partial class VmDashboardView
                 case "vm-os-picker":
                     osPickerFlyout ??= new OsPickerFlyout(Brush, () => OsText.Text, _ => { });
                     osPickerFlyout.Flyout.ShouldConstrainToRootBounds = true;
+                    osPickerFlyout.Flyout.AreOpenCloseAnimationsEnabled = false;
                     osPickerFlyout.ShowAt(OsBadgeButton);
-                    await Task.Delay(160);
+                    await Task.Delay(180);
                     break;
                 case "vm-power-menu":
                     state = VmState.Running;
@@ -255,6 +257,40 @@ public sealed partial class VmDashboardView
                         "已发送关机请求，但虚拟机未响应。");
                     await Task.Delay(180);
                     break;
+                case "vm-power-repair-gpu":
+                    if (XamlRoot != null)
+                    {
+                        string vmName = current?.Name ?? "test";
+                        var panel = new StackPanel { Spacing = 12 };
+                        panel.Children.Add(new TextBlock
+                        {
+                            Text = string.Format(ExHyperV.Properties.Resources.Gpu_StalePathMessage, vmName),
+                            TextWrapping = TextWrapping.Wrap
+                        });
+                        panel.Children.Add(new TextBlock
+                        {
+                            Text = L10n.Format("Dash_PowerRepair_SelectGpu", 1),
+                            FontSize = 12.5
+                        });
+                        var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                        box.Items.Add(new ComboBoxItem { Content = @"ACPI\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088\0" });
+                        box.SelectedIndex = 0;
+                        panel.Children.Add(box);
+                        var repairDlg = new ContentDialog
+                        {
+                            XamlRoot = XamlRoot,
+                            RequestedTheme = ActualTheme,
+                            Title = ExHyperV.Properties.Resources.Gpu_StalePathTitle,
+                            Content = panel,
+                            PrimaryButtonText = ExHyperV.Properties.Resources.Gpu_StaleRebindConfirm,
+                            PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                            CloseButtonText = L10n.Get("Common_Cancel"),
+                            DefaultButton = ContentDialogButton.None
+                        };
+                        _ = repairDlg.ShowAsync();
+                        await Task.Delay(180);
+                    }
+                    break;
                 case "vm-toast-success":
                     ShowSuccessToast(L10n.Get("Common_Applied"));
                     break;
@@ -275,8 +311,9 @@ public sealed partial class VmDashboardView
             if (infoBtn?.Flyout is Flyout f)
             {
                 f.ShouldConstrainToRootBounds = true;
+                f.AreOpenCloseAnimationsEnabled = false;
                 f.ShowAt(infoBtn);
-                await Task.Delay(160);
+                await Task.Delay(180);
             }
             return;
         }
@@ -325,21 +362,77 @@ public sealed partial class VmDashboardView
             return;
         }
 
-        // vTPM stages
-        if (key is "vm-dev-vtpm" or "vm-vtpm-keys" or "vm-vtpm-policy")
+        // vTPM stages + dialogs
+        if (key is "vm-dev-vtpm" or "vm-vtpm-keys" or "vm-vtpm-policy" or "vm-vtpm-pfx-dialog" or "vm-vtpm-guardian-dialog")
         {
             await ShowTabForSnapshotAsync("devices", "vtpm");
             if (UnwrapSettingsView<VmVtpmSettingsView>() is { } vtpmView)
-                await vtpmView.ApplyDebugSnapshotStageAsync(key);
+            {
+                string sub = key is "vm-vtpm-pfx-dialog" or "vm-vtpm-guardian-dialog" ? "vm-vtpm-keys" : key;
+                await vtpmView.ApplyDebugSnapshotStageAsync(sub);
+            }
+            if (key == "vm-vtpm-pfx-dialog" && XamlRoot != null)
+            {
+                var input = new PasswordBox { Header = L10n.Get("Vtpm_CertificatePassword") };
+                var dlg = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    RequestedTheme = ActualTheme,
+                    Title = L10n.Get("Vtpm_ReadCertificate"),
+                    Content = input,
+                    PrimaryButtonText = L10n.Get("Common_Continue"),
+                    CloseButtonText = L10n.Get("Common_Cancel")
+                };
+                _ = dlg.ShowAsync();
+                await Task.Delay(180);
+            }
+            else if (key == "vm-vtpm-guardian-dialog" && XamlRoot != null)
+            {
+                var dlg = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    RequestedTheme = ActualTheme,
+                    Title = L10n.Get("Vtpm_VerifyCertificate"),
+                    Content = new TextBlock
+                    {
+                        Text = ExHyperV.Properties.Resources.Err_GuardianMetadataRequired,
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    PrimaryButtonText = L10n.Get("Vtpm_SelectHostXml"),
+                    CloseButtonText = L10n.Get("Common_Cancel")
+                };
+                _ = dlg.ShowAsync();
+                await Task.Delay(180);
+            }
             return;
         }
 
-        // PCIe stages
-        if (key is "vm-dev-pcie" or "vm-pcie-picker" or "vm-pcie-poweroff" or "vm-pcie-workflow")
+        // PCIe stages + permanent emulation confirm dialog
+        if (key is "vm-dev-pcie" or "vm-pcie-picker" or "vm-pcie-poweroff" or "vm-pcie-workflow" or "vm-pcie-permanent-confirm")
         {
             await ShowTabForSnapshotAsync("devices", "pcie");
             if (UnwrapSettingsView<VmPcieSettingsView>() is { } pcieView)
-                await pcieView.ApplyDebugSnapshotStageAsync(key);
+                await pcieView.ApplyDebugSnapshotStageAsync(key == "vm-pcie-permanent-confirm" ? "vm-dev-pcie" : key);
+            if (key == "vm-pcie-permanent-confirm" && XamlRoot != null)
+            {
+                var dlg = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    RequestedTheme = ActualTheme,
+                    Title = L10n.Get("Pcie_Emulation"),
+                    Content = new TextBlock
+                    {
+                        Text = L10n.Get("Pcie_PermanentConfirmation"),
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    PrimaryButtonText = L10n.Get("Common_Confirm"),
+                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                    CloseButtonText = L10n.Get("Common_Cancel"),
+                    DefaultButton = ContentDialogButton.None
+                };
+                _ = dlg.ShowAsync();
+                await Task.Delay(180);
+            }
             return;
         }
 
@@ -374,12 +467,56 @@ public sealed partial class VmDashboardView
             return;
         }
 
-        // Checkpoints stages
-        if (key is "vm-tab-checkpoints" or "vm-checkpoints-menu" or "vm-checkpoints-disabled" or "vm-checkpoints-fullscreen")
+        // Checkpoints stages + confirm dialogs
+        if (key is "vm-tab-checkpoints" or "vm-checkpoints-menu" or "vm-checkpoints-disabled" or "vm-checkpoints-fullscreen"
+            or "vm-checkpoints-delete-confirm" or "vm-checkpoints-recheck-confirm")
         {
             await ShowTabForSnapshotAsync("checkpoints");
             if (UnwrapSettingsView<VmCheckpointSettingsView>() is { } cpView)
-                await cpView.ApplyDebugSnapshotStageAsync(key);
+            {
+                string sub = key is "vm-checkpoints-delete-confirm" or "vm-checkpoints-recheck-confirm" ? "vm-tab-checkpoints" : key;
+                await cpView.ApplyDebugSnapshotStageAsync(sub);
+            }
+            if (key == "vm-checkpoints-delete-confirm" && XamlRoot != null)
+            {
+                var dlg = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    RequestedTheme = ActualTheme,
+                    Title = L10n.Get("Cp_MenuDelete"),
+                    Content = new TextBlock
+                    {
+                        Text = L10n.Format("Cp_DeleteLeafBody", "CUDA 12.8 / WSL2"),
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    PrimaryButtonText = L10n.Get("Cp_MenuDelete"),
+                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                    CloseButtonText = L10n.Get("Common_Cancel"),
+                    DefaultButton = ContentDialogButton.None
+                };
+                _ = dlg.ShowAsync();
+                await Task.Delay(180);
+            }
+            else if (key == "vm-checkpoints-recheck-confirm" && XamlRoot != null)
+            {
+                var dlg = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    RequestedTheme = ActualTheme,
+                    Title = L10n.Get("Cp_Recheck"),
+                    Content = new TextBlock
+                    {
+                        Text = L10n.Get("Err_UncertainLock"),
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    PrimaryButtonText = L10n.Get("Cp_Verified"),
+                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                    CloseButtonText = L10n.Get("Common_Cancel"),
+                    DefaultButton = ContentDialogButton.None
+                };
+                _ = dlg.ShowAsync();
+                await Task.Delay(180);
+            }
             return;
         }
 
@@ -391,6 +528,40 @@ public sealed partial class VmDashboardView
                 await advView.ApplyDebugSnapshotStageAsync(key);
             return;
         }
+    }
+
+    internal void ShowDebugFeedbackForSnapshot(string kind, string text, bool openDetails, bool hidePower = false)
+    {
+        DashboardNoticeBanner.Hide();
+        HideSuccessToast();
+        if (hidePower)
+        {
+            PowerButton.Visibility = Visibility.Collapsed;
+            PowerMenu.Visibility = Visibility.Collapsed;
+        }
+        if (kind == "toast")
+        {
+            ShowSuccessToast(text);
+            return;
+        }
+        var severity = kind switch
+        {
+            "banner-warning" => InfoBarSeverity.Warning,
+            "banner-info" => InfoBarSeverity.Informational,
+            _ => InfoBarSeverity.Error
+        };
+        if (openDetails)
+            DashboardNoticeBanner.ShowDebugDetailsDialog(text, severity);
+        else
+            ShowError(text, severity);
+    }
+
+    internal void ClearDebugFeedbackForSnapshot()
+    {
+        DashboardNoticeBanner.Hide();
+        HideSuccessToast();
+        PowerButton.Visibility = Visibility.Visible;
+        PowerMenu.Visibility = Visibility.Visible;
     }
 
     private T? UnwrapSettingsView<T>() where T : class =>

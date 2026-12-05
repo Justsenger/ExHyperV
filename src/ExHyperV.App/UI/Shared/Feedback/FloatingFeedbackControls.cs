@@ -345,9 +345,9 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     }
 
 #if DEBUG
-    internal void ShowDebugDetailsDialog(string detailText)
+    internal void ShowDebugDetailsDialog(string detailText, InfoBarSeverity severity = InfoBarSeverity.Error)
     {
-        Show(detailText, InfoBarSeverity.Error);
+        Show(detailText, severity);
         _ = OpenDetailsDialogAsync();
     }
 #endif

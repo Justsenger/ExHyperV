@@ -583,8 +583,20 @@ public sealed partial class MainWindow : Window
                 Navigation.IsPaneOpen = true;
             else if (string.Equals(target, "shell-notice-error", StringComparison.OrdinalIgnoreCase))
                 ShellNotice.Show(L10n.Get("Err_GenericDefault"), InfoBarSeverity.Error);
+            else if (string.Equals(target, "shell-close-failed", StringComparison.OrdinalIgnoreCase) && Root.XamlRoot != null)
+            {
+                var dlg = new ContentDialog
+                {
+                    XamlRoot = Root.XamlRoot,
+                    RequestedTheme = Root.ActualTheme,
+                    Title = L10n.Get("Main_CloseFailedTitle"),
+                    Content = L10n.Get("Err_GenericDefault"),
+                    CloseButtonText = L10n.Get("Main_CloseFailedButton")
+                };
+                _ = dlg.ShowAsync();
+            }
 
-            await Task.Delay(160);
+            await Task.Delay(180);
             return "sample";
         }
 
@@ -626,6 +638,45 @@ public sealed partial class MainWindow : Window
 
         await Task.Delay(350);
         return null;
+    }
+
+    internal void ShowDebugFeedbackForSnapshot(string target, string kind, string text, bool openDetails, bool hidePower = false)
+    {
+        if (target.StartsWith("shell-", StringComparison.OrdinalIgnoreCase))
+        {
+            var sev = kind switch
+            {
+                "banner-warning" => InfoBarSeverity.Warning,
+                "banner-info" => InfoBarSeverity.Informational,
+                "toast" => InfoBarSeverity.Success,
+                _ => InfoBarSeverity.Error
+            };
+            if (openDetails) ShellNotice.ShowDebugDetailsDialog(text, sev);
+            else ShellNotice.Show(text, sev);
+            return;
+        }
+        if (PageContent.Content is HostPage host && (Diagnostics.DebugUiSnapshot.IsNetworkTarget(target) || target == "host"))
+        {
+            host.ShowDebugFeedbackForSnapshot(kind, text, openDetails);
+            return;
+        }
+        if (PageContent.Content is SettingsPage sp && (target == "settings" || target.StartsWith("settings-", StringComparison.OrdinalIgnoreCase)))
+        {
+            sp.ShowDebugFeedbackForSnapshot(kind, text, openDetails);
+            return;
+        }
+        if (PageContent.Content is VirtualMachinesPage vms)
+        {
+            vms.ShowDebugFeedbackForSnapshot(kind, text, openDetails, hidePower);
+        }
+    }
+
+    internal void ClearDebugFeedbackForSnapshot()
+    {
+        ShellNotice.Hide();
+        if (PageContent.Content is HostPage host) host.ClearDebugFeedbackForSnapshot();
+        if (PageContent.Content is SettingsPage sp) sp.ClearDebugFeedbackForSnapshot();
+        if (PageContent.Content is VirtualMachinesPage vms) vms.ClearDebugFeedbackForSnapshot();
     }
 
     internal async Task OpenWizardForSnapshotAsync(string stage)

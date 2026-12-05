@@ -3002,7 +3002,7 @@
     <value>检测到 GPU 路径变化</value>
   </data>
   <data name="Gpu_StalePathMessage" xml:space="preserve">
-    <value>虚拟机“{0}”的 GPU 仍在主机上，但设备路径已变化，导致无法开机。
+    <value>虚拟机“{0}”的 GPU 仍在宿主机上，但设备路径已变化，导致无法开机。
 
 是否更新指向并重试？</value>
   </data>
@@ -3013,7 +3013,7 @@
     <value>检测到失效的 GPU 分区</value>
   </data>
   <data name="Gpu_StaleMessage" xml:space="preserve">
-    <value>虚拟机“{0}”存在残缺的 GPU 分区，或分配的 GPU 在当前主机已不存在，导致无法开机。
+    <value>虚拟机“{0}”存在残缺的 GPU 分区，或分配的 GPU 在当前宿主机已不存在，导致无法开机。
 
 是否清除并重试？</value>
   </data>

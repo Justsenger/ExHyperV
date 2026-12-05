@@ -2564,7 +2564,7 @@
     <value>绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。仅支持 Build 26100 及以上系统，需重启宿主机生效，部分设备可能不兼容。</value>
   </data>
   <data name="Host_Set_NativeNvme_Restart" xml:space="preserve">
-    <value>主机原生 NVMe 已更新，需重启宿主机后生效</value>
+    <value>宿主机原生 NVMe 已更新，需重启宿主机后生效</value>
   </data>
   <data name="Host_Set_NativeNvme_Unsupported" xml:space="preserve">
     <value>仅支持 Windows Build 26100 及以上系统</value>

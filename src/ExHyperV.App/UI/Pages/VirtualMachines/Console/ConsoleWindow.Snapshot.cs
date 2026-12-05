@@ -153,6 +153,36 @@ public sealed partial class ConsoleWindow
             _ = popup;
             await Task.Delay(140);
         }
+        else if (key == "console-power-confirm" && Root.XamlRoot != null)
+        {
+            string label = L10n.Get("Dash_Power_ForceTurnOff");
+            var dlg = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = Root.ActualTheme,
+                Title = L10n.Format("Dash_PowerConfirmTitle", label, vm.Name),
+                Content = L10n.Get("Dash_PowerConfirm_TurnOffBody"),
+                PrimaryButtonText = label,
+                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                CloseButtonText = L10n.Get("Common_Cancel"),
+                DefaultButton = ContentDialogButton.None
+            };
+            _ = dlg.ShowAsync();
+            await Task.Delay(180);
+        }
+    }
+
+    internal void ShowDebugFeedbackForSnapshot(string text)
+    {
+        noticeTimer.Stop();
+        NoticeText.Text = text;
+        Notice.Visibility = Visibility.Visible;
+    }
+
+    internal void ClearDebugFeedbackForSnapshot()
+    {
+        noticeTimer.Stop();
+        Notice.Visibility = Visibility.Collapsed;
     }
 
     internal async Task ShutdownDebugSnapshotWindowAsync()

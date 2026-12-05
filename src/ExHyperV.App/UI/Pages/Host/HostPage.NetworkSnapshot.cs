@@ -1,8 +1,10 @@
 #if DEBUG
 using System.Diagnostics;
+using ExHyperV.App.Localization;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 #endif
 
 namespace ExHyperV.App.UI.Pages.Host;
@@ -11,6 +13,33 @@ namespace ExHyperV.App.UI.Pages.Host;
 public sealed partial class HostPage
 {
     internal bool IsNetworkSnapshotPage { get; init; }
+
+    internal void ShowDebugFeedbackForSnapshot(string kind, string text, bool openDetails)
+    {
+        ClearSettingsNotice();
+        HideSuccessToast();
+        if (kind == "toast")
+        {
+            OverlaySuccessToast.Show(text, elevated: true);
+            return;
+        }
+        var severity = kind switch
+        {
+            "banner-warning" => InfoBarSeverity.Warning,
+            "banner-info" => InfoBarSeverity.Informational,
+            _ => InfoBarSeverity.Error
+        };
+        if (openDetails)
+            HostNoticeBanner.ShowDebugDetailsDialog(text, severity);
+        else
+            HostNoticeBanner.Show(text, severity);
+    }
+
+    internal void ClearDebugFeedbackForSnapshot()
+    {
+        ClearSettingsNotice();
+        HideSuccessToast();
+    }
 
     private sealed record NetworkCapture(HostInventorySnapshot Inventory, IReadOnlyList<HostLiveSample> Samples);
     private NetworkCapture? snapshotLive;
@@ -38,7 +67,8 @@ public sealed partial class HostPage
             UpdateLayout();
             return "sample";
         }
-        if (target is "host-settings" or "host-settings-scheduler" or "host-settings-compat")
+        if (target is "host-settings" or "host-settings-scheduler" or "host-settings-compat"
+            or "host-settings-spoof-confirm" or "host-settings-spoof-client-confirm")
         {
             activeTabIndex = 1;
             PageTabs.Select(1);
@@ -49,11 +79,32 @@ public sealed partial class HostPage
             string subKey = target switch
             {
                 "host-settings-scheduler" => "scheduler",
-                "host-settings-compat" => "compat",
+                "host-settings-compat" or "host-settings-spoof-confirm" or "host-settings-spoof-client-confirm" => "compat",
                 _ => "general"
             };
             settingsView?.SelectSection(subKey);
             UpdateLayout();
+            if (target is "host-settings-spoof-confirm" or "host-settings-spoof-client-confirm" && XamlRoot != null)
+            {
+                bool toServer = target == "host-settings-spoof-confirm";
+                var confirm = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    RequestedTheme = ActualTheme,
+                    Title = L10n.Get("Host_Set_ServerSpoof_ConfirmTitle"),
+                    Content = new TextBlock
+                    {
+                        Text = L10n.Get(toServer ? "Host_Set_ServerSpoof_ConfirmToServer" : "Host_Set_ServerSpoof_ConfirmToClient"),
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    PrimaryButtonText = L10n.Get("Common_Confirm"),
+                    PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                    CloseButtonText = L10n.Get("Common_Cancel"),
+                    DefaultButton = ContentDialogButton.None
+                };
+                _ = confirm.ShowAsync();
+                await Task.Delay(180);
+            }
             return "sample";
         }
         if (target is "host-env" or "host-mem" or "host-gpu" or "host-npu" or "host-storage")
