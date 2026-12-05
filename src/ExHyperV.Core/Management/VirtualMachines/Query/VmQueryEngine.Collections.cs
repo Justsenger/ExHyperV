@@ -221,8 +221,8 @@ internal sealed partial class VmQueryEngine
                 string name = RefId(resource, "Name");
                 if (name.Length == 0) name = resource;
                 var assignment = VmGpuService.BuildGpuAssignments([(adapter.Key, name)], host.Data ?? []).Single();
-                var row = Row(adapter.Key, id, ("HostDeviceInstanceId", assignment.HostDeviceInstanceId), ("Name", assignment.Name),
-                    ("Manu", assignment.Manu), ("Vendor", assignment.Vendor), ("DriverVersion", assignment.DriverVersion),
+                var row = Row(adapter.Key, id, ("HostDeviceInstanceId", assignment.HostDeviceInstanceId), ("DeviceKind", assignment.DeviceKind),
+                    ("Name", assignment.Name), ("Manu", assignment.Manu), ("Vendor", assignment.Vendor), ("DriverVersion", assignment.DriverVersion),
                     ("MemoryBytes", assignment.MemoryBytes), ("SharedSystemMemoryBytes", assignment.SharedSystemMemoryBytes));
                 foreach (var field in request.Fields.Where(f => f.Source == "Gpu"))
                 {

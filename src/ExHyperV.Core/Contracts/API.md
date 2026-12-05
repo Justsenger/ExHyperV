@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: 67c35831821239c11fa93e4d630ead6b51ab798d54f0d5bc9182360fdea57d1d -->
+<!-- source-sha256: f4392b0b07cea5a65bc755e0289257f3efa9b251fb279c28aec07c51bdf63ff1 -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -15418,7 +15418,7 @@ public IReadOnlyList<ConsoleClipboardFormat> Formats { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 同一份剪贴板内容提供的格式列表。 |
-| 取值与默认 | 0～3 种受支持且不重复的格式。每种数据最多 16 MiB，连同编号、名称、长度信息的传输总量最多 32 MiB。 |
+| 取值与默认 | 0～4 种受支持且不重复的格式。每种数据最多 16 MiB，连同编号、名称、长度信息的传输总量最多 32 MiB。 |
 
 <a id="api-30176205ed3087ed"></a>
 
@@ -15518,7 +15518,7 @@ public uint Id { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 剪贴板格式的编号。 |
-| 取值与默认 | 13：Unicode 文本；8：DIB 位图；0xC000～0xFFFF：HTML 使用的注册格式编号。 |
+| 取值与默认 | 13：Unicode 文本；8：DIB 位图；0xC000～0xFFFF：HTML 或 PNG 使用的注册格式编号。 |
 
 <a id="api-30821a3c68534000"></a>
 
@@ -15535,7 +15535,7 @@ public string? Name { get; init; }
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | 注册剪贴板格式的名称。 |
-| 取值与默认 | HTML 使用 `HTML Format`，区分大小写；文本和 DIB 使用 null 或空字符串。 |
+| 取值与默认 | HTML 使用 `HTML Format`，PNG 使用 `PNG`，区分大小写；文本和 DIB 使用 null 或空字符串。 |
 
 <a id="api-f8d862d37070c023"></a>
 

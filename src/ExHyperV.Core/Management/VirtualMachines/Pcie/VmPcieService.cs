@@ -144,9 +144,7 @@ public static class VmPcieService
                 assignedDevices.TryGetValue(key, out var mainDevice);
 
                 string name = mainDevice?.FriendlyName ?? "PCIe 设备";
-                string classType = string.IsNullOrWhiteSpace(mainDevice?.DisplayClassType)
-                    ? mainDevice?.ClassType ?? string.Empty
-                    : mainDevice.DisplayClassType;
+                string classType = mainDevice?.ClassType ?? string.Empty;
 
                 devices.Add(new VmPcieDeviceSetting
                 {
@@ -159,6 +157,7 @@ public static class VmPcieService
                     DeviceInstanceId = mainDevice?.InstanceId ?? string.Empty,
                     Path = mainDevice?.Path ?? string.Empty,
                     Vendor = mainDevice?.Vendor ?? string.Empty,
+                    IncludedDevices = mainDevice?.IncludedDevices ?? [],
                     GuestMode = (VmPcieGuestMode)device.Mode,
                     AppliedGuestMode = (VmPcieGuestMode)device.Mode,
                 });

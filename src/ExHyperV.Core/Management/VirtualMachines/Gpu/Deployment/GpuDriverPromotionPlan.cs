@@ -91,7 +91,7 @@ internal static class GpuDriverPromotionBuilder
         bool includeWow64)
     {
         var rules = new List<GpuFilePromotionRule>();
-        string classGuidPath = $@"SYSTEM\CurrentControlSet\Control\Class\{DisplayClassGuid}";
+        string classGuidPath = $@"SYSTEM\CurrentControlSet\Control\Class\{packagePlan.ResolvedDeviceClassGuid}";
         using RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using RegistryKey? classKey = baseKey.OpenSubKey(classGuidPath);
         if (classKey == null || string.IsNullOrEmpty(packagePlan.DisplayClassSubKeyName))
@@ -149,12 +149,15 @@ internal static class GpuDriverPromotionBuilder
 
     internal static IReadOnlyList<GpuFilePromotionRule> GetVendorPromotions(GpuDriverPackagePlan packagePlan)
     {
+        if (packagePlan.IsComputeAccelerator)
+            return Array.Empty<GpuFilePromotionRule>();
+
         return packagePlan.Vendor switch
         {
             GpuDriverVendor.Nvidia => GetNvidiaPromotions(),
             GpuDriverVendor.Intel => GetIntelPromotions(),
             GpuDriverVendor.Amd => GetAmdPromotions(packagePlan),
-            GpuDriverVendor.Qualcomm => GetQualcommPromotions(),
+            GpuDriverVendor.Qualcomm => GetQualcommPromotions(packagePlan),
             _ => Array.Empty<GpuFilePromotionRule>()
         };
     }
@@ -368,36 +371,44 @@ internal static class GpuDriverPromotionBuilder
         ];
     }
 
-    private static IReadOnlyList<GpuFilePromotionRule> GetQualcommPromotions()
+    private static IReadOnlyList<GpuFilePromotionRule> GetQualcommPromotions(GpuDriverPackagePlan packagePlan)
     {
         const string s32 = "System32";
         const string sw64 = "SysWOW64";
         const string sc32 = "SyChpe32";
+        IReadOnlyList<string> primary = packagePlan.PrimaryPackageNames;
+        GpuFilePromotionRule Vendor(string source, string target, string directory) =>
+            new(source, target, directory, GpuFilePromotionMode.Overwrite, primary, RequirePreferredPackage: true, AllowAbsentInPackage: true);
+        GpuFilePromotionRule Shared(string source, string target) =>
+            new(source, target, s32, GpuFilePromotionMode.WhenNewer, primary, RequirePreferredPackage: true, AllowAbsentInPackage: true);
+
+        // The INF keeps native graphics UMDs and board data in DIRID 13. Only DIRID 11 and the
+        // two x86 destinations below need links outside the selected display package.
         return
         [
-            new("OpenCL.dll", "OpenCL.dll", s32),
-            new("qcdxkmsuc8380.mbn", "qcdxkmsuc8380.mbn", s32),
-            new("qcdxkmsucpurwa.mbn", "qcdxkmsucpurwa.mbn", s32),
-            new("qchdcpumd8380.dll", "qchdcpumd8380.dll", s32),
-            new("vulkan-1.dll", "vulkan-1.dll", s32, GpuFilePromotionMode.WhenNewer),
-            new("vulkan-1.dll", "vulkan-1-999-0-0-0.dll", s32, GpuFilePromotionMode.WhenNewer),
-            new("vulkaninfo.exe", "vulkaninfo.exe", s32, GpuFilePromotionMode.WhenNewer),
-            new("vulkaninfo.exe", "vulkaninfo-1-999-0-0-0.exe", s32, GpuFilePromotionMode.WhenNewer),
+            Shared("OpenCL.dll", "OpenCL.dll"),
+            Vendor("qcdxkmsuc8380.mbn", "qcdxkmsuc8380.mbn", s32),
+            Vendor("qcdxkmsucpurwa.mbn", "qcdxkmsucpurwa.mbn", s32),
+            Vendor("qchdcpumd8380.dll", "qchdcpumd8380.dll", s32),
+            Shared("vulkan-1.dll", "vulkan-1.dll"),
+            Shared("vulkan-1.dll", "vulkan-1-999-0-0-0.dll"),
+            Shared("vulkaninfo.exe", "vulkaninfo.exe"),
+            Shared("vulkaninfo.exe", "vulkaninfo-1-999-0-0-0.exe"),
 
-            new("qcdx11x86um.dll", "qcdx11x86um.dll", sw64),
-            new("qcdx12x86um.dll", "qcdx12x86um.dll", sw64),
-            new("qcdxdmlx86.dll", "qcdxdmlx86.dll", sw64),
-            new("qcdxsdx86.dll", "qcdxsdx86.dll", sw64),
-            new("qcegpx86.dll", "qcegpx86.dll", sw64),
-            new("qcgpux86compilercore.DLL", "qcgpux86compilercore.DLL", sw64),
-            new("qcvidencx86um.DLL", "qcvidencum.DLL", sw64),
+            Vendor("qcdx11x86um.dll", "qcdx11x86um.dll", sw64),
+            Vendor("qcdx12x86um.dll", "qcdx12x86um.dll", sw64),
+            Vendor("qcdxdmlx86.dll", "qcdxdmlx86.dll", sw64),
+            Vendor("qcdxsdx86.dll", "qcdxsdx86.dll", sw64),
+            Vendor("qcegpx86.dll", "qcegpx86.dll", sw64),
+            Vendor("qcgpux86compilercore.DLL", "qcgpux86compilercore.DLL", sw64),
+            Vendor("qcvidencx86um.DLL", "qcvidencum.DLL", sw64),
 
-            new("qcdx11chpeum.dll", "qcdx11x86um.dll", sc32),
-            new("qcdx12chpeum.dll", "qcdx12x86um.dll", sc32),
-            new("qcdxdmlchpe.dll", "qcdxdmlx86.dll", sc32),
-            new("qcdxsdchpe.dll", "qcdxsdx86.dll", sc32),
-            new("qcegpchpe.dll", "qcegpx86.dll", sc32),
-            new("qcgpuchpecompilercore.dll", "qcgpux86compilercore.DLL", sc32)
+            Vendor("qcdx11chpeum.dll", "qcdx11x86um.dll", sc32),
+            Vendor("qcdx12chpeum.dll", "qcdx12x86um.dll", sc32),
+            Vendor("qcdxdmlchpe.dll", "qcdxdmlx86.dll", sc32),
+            Vendor("qcdxsdchpe.dll", "qcdxsdx86.dll", sc32),
+            Vendor("qcegpchpe.dll", "qcegpx86.dll", sc32),
+            Vendor("qcgpuchpecompilercore.dll", "qcgpux86compilercore.DLL", sc32)
         ];
     }
 

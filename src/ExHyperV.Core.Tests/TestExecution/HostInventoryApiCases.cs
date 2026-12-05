@@ -182,7 +182,8 @@ internal static class HostInventoryApiCases
             static string Endpoint(string? name, string? mac) => $"{name} / {mac?.Replace(":", "").Replace("-", "").ToUpperInvariant()}";
             c.Sequence(native.GetProperty("items").EnumerateArray().Select(x => Endpoint(x.GetProperty("VMName").GetString(), x.GetProperty("MacAddress").GetString())).Order(), result.Select(x => Endpoint(x.Name, x.MacAddress)).Order(), "专属交换机端点名称与 MAC"); return;
         }
-        var externalIds = SystemBaseline.Query("SELECT * FROM Msvm_ExternalEthernetPort")
+        var externalIds = new[] { "Msvm_ExternalEthernetPort", "Msvm_WiFiPort" }
+            .SelectMany(cls => SystemBaseline.Query("SELECT * FROM " + cls))
             .Where(r => !string.IsNullOrWhiteSpace(Convert.ToString(r["__PATH"])))
             .Select(r => Guid.Parse(Convert.ToString(r["DeviceID"])!.Replace("Microsoft:", "", StringComparison.OrdinalIgnoreCase))).ToHashSet();
         var visible = SystemBaseline.Query("SELECT InterfaceGuid, PnPDeviceID, HardwareInterface, InterfaceOperationalStatus, MediaConnectState FROM MSFT_NetAdapter WHERE Hidden = FALSE AND InterfaceOperationalStatus <> 6",

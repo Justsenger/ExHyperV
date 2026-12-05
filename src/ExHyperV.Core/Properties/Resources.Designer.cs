@@ -4119,6 +4119,12 @@ namespace ExHyperV.Properties {
             }
         }
 
+        public static string Msg_Npu_AssignOk {
+            get {
+                return ResourceManager.GetString("Msg_Npu_AssignOk", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   查找类似 [Warning] The GPU partition created by this operation could not be identified. If a later step fails, automatic rollback will be skipped. 的本地化字符串。
         /// </summary>
@@ -4179,6 +4185,12 @@ namespace ExHyperV.Properties {
         public static string Msg_Gpu_Creating {
             get {
                 return ResourceManager.GetString("Msg_Gpu_Creating", resourceCulture);
+            }
+        }
+
+        public static string Msg_Npu_Creating {
+            get {
+                return ResourceManager.GetString("Msg_Npu_Creating", resourceCulture);
             }
         }
         
@@ -5578,6 +5590,12 @@ namespace ExHyperV.Properties {
         public static string Task_Gpu_Assign {
             get {
                 return ResourceManager.GetString("Task_Gpu_Assign", resourceCulture);
+            }
+        }
+
+        public static string Task_Npu_Assign {
+            get {
+                return ResourceManager.GetString("Task_Npu_Assign", resourceCulture);
             }
         }
         

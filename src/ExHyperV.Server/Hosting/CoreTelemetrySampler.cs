@@ -65,10 +65,10 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
         VmQueryField[] fields = metric switch
         {
             "cpu" => [VmProcessorFields.UsagePercent, VmProcessorMetricFields.UsagePercent],
-            "memory" => [VmMemoryFields.AssignedMiB, VmMemoryFields.DemandMiB, VmMemoryFields.GuestAvailableMiB],
+            "memory" => [VmMemoryFields.AssignedMiB, VmMemoryFields.DemandMiB, VmMemoryFields.GuestAvailableMiB, VmMemoryFields.PressurePercent, VmMemoryFields.SmartPagingMiB],
             "disk" => [VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond],
             "network" => [VmNetworkFields.DeviceId, VmNetworkFields.MacAddress, VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond],
-            "gpu" => [VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode],
+            "gpu" => [VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.GpuCompute],
             _ => throw new ArgumentException("未知的虚拟机遥测指标。")
         };
         if (!queries.TryGetValue(metric, out var query)) queries[metric] = query = new();

@@ -7,6 +7,9 @@ namespace ExHyperV.Models
         public string AdapterId { get; internal set; } = string.Empty;
         /// <summary>匹配到的宿主显卡 PnP 实例 ID；无法匹配时为空。</summary>
         public string HostDeviceInstanceId { get; internal set; } = string.Empty;
+        /// <summary>硬件类别：区分图形显卡（Gpu）与可分区 NPU / 计算加速器（Npu）。</summary>
+        public GpuDeviceKind DeviceKind { get => _deviceKind; set => _deviceKind = value; }
+        private GpuDeviceKind _deviceKind = GpuDeviceKind.Gpu;
         /// <summary>宿主 GPU 型号的显示名称。</summary>
         public string Name { get => _name; set => _name = value; }
         private string _name = string.Empty;           // 型号全名

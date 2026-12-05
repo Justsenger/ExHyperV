@@ -11,7 +11,8 @@ internal enum GpuEngineCategory
     ThreeD = 0,
     Copy = 1,
     Encode = 2,
-    Decode = 3
+    Decode = 3,
+    Compute = 4
 }
 
 /// <summary>单个虚拟机进程在 GPU Process Memory 中的实时显存合计读数（单位为字节）。</summary>
@@ -98,6 +99,10 @@ internal static class GpuPerformanceCounterParser
             || normalized.Equals("Video Engine 1", StringComparison.OrdinalIgnoreCase)
             || normalized.StartsWith("Video Codec", StringComparison.OrdinalIgnoreCase))
             return GpuEngineCategory.Decode;
+        if (normalized.Equals("Compute", StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith("Compute_", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("NPU", StringComparison.OrdinalIgnoreCase))
+            return GpuEngineCategory.Compute;
         return GpuEngineCategory.Unknown;
     }
 

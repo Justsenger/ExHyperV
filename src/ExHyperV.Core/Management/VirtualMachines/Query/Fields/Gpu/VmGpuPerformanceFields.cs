@@ -50,6 +50,17 @@ public static class VmGpuPerformanceFields
     /// </fielddoc>
     public static readonly VmQueryField<double> GpuDecode = new("GpuPerformance.GpuDecode", "GPU 解码引擎使用率", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuDecode");
 
+    /// <summary>GPU / NPU 计算引擎使用率：虚拟机 GPU 或 NPU 计算引擎的合计使用率，单位为 %。</summary>
+    /// <fielddoc>
+    /// <meaning>虚拟机 GPU 或 NPU 计算引擎的合计使用率，单位为 %。</meaning>
+    /// <unit>%</unit>
+    /// <values>对同类计算引擎的使用率求和，多引擎并行时可以超过 100%。</values>
+    /// <source>VmQueryService.GetGpuPerformanceAsync 的 GPU Engine Compute 样本，读取或派生 GpuCompute。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<double> GpuCompute = new("GpuPerformance.GpuCompute", "计算引擎使用率", "GPU", VmQueryCollection.VirtualMachine, "GpuPerformance", "GpuCompute");
+
     /// <summary>本次是否枚举到归属于虚拟机进程的 GPU 引擎计数器实例。</summary>
     /// <fielddoc>
     /// <meaning>存在匹配的引擎实例即为 true，即使使用率为 0%，不证明来宾驱动已安装、正常工作或正在执行 GPU 负载。</meaning>
@@ -144,6 +155,26 @@ public static class VmGpuPerformanceFields
     /// </fielddoc>
     public static readonly VmQueryField<double> AdapterGpuDecode = new("GpuPerformance.AdapterGpuDecode", "单卡 GPU 解码引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuDecode");
 
+    /// <summary>单卡计算引擎使用率：该已分配 GPU 或 NPU 适配器上计算引擎的合计使用率，单位为 %。</summary>
+    /// <fielddoc>
+    /// <meaning>按适配器 LUID 归属到当前分区条目的计算引擎合计使用率，用于 NPU-PV 或 GPU Compute 引擎监控。</meaning>
+    /// <unit>%</unit>
+    /// <source>按 LUID 关联 PnP 设备实例并汇总 GPU Engine Compute 计数器。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// </fielddoc>
+    public static readonly VmQueryField<double> AdapterGpuCompute = new("GpuPerformance.AdapterGpuCompute", "单卡计算引擎使用率", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterGpuCompute");
+
+    /// <summary>单卡引擎实例可见：本次是否枚举到归属于该已分配 GPU 或 NPU 的引擎计数器实例。</summary>
+    /// <fielddoc>
+    /// <meaning>存在匹配该适配器 LUID 的引擎实例即为 true，用于区分多卡场景中单张卡是否已建立引擎监控实例。</meaning>
+    /// <source>按 LUID 关联 PnP 设备实例并检查 GPU Engine 计数器存在性。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// <values kind="options"><c>true</c> 表示存在该卡的引擎实例，<c>false</c> 表示未检测到。</values>
+    /// </fielddoc>
+    public static readonly VmQueryField<bool> AdapterHasEngineInstance = new("GpuPerformance.AdapterHasEngineInstance", "单卡引擎实例可见", "GPU", VmQueryCollection.GpuAssignments, "GpuAdapterPerformance", "AdapterHasEngineInstance");
+
     /// <summary>单卡 GPU 专用显存占用：虚拟机进程在该已分配 GPU 上的专用显存占用，单位为字节。</summary>
     /// <fielddoc>
     /// <meaning>按 LUID 归属到当前 GPU 分区条目的 GPU Process Memory Dedicated Usage 占用字节数。</meaning>
@@ -186,9 +217,9 @@ public static class VmGpuPerformanceFields
 
     internal static readonly VmQueryField[] Items =
     [
-        Gpu3d, GpuCopy, GpuEncode, GpuDecode, HasGpuEngineInstance,
+        Gpu3d, GpuCopy, GpuEncode, GpuDecode, GpuCompute, HasGpuEngineInstance,
         DedicatedMemoryUsedBytes, SharedMemoryUsedBytes, LocalMemoryUsedBytes, CommittedMemoryBytes,
-        AdapterGpu3d, AdapterGpuCopy, AdapterGpuEncode, AdapterGpuDecode,
+        AdapterGpu3d, AdapterGpuCopy, AdapterGpuEncode, AdapterGpuDecode, AdapterGpuCompute, AdapterHasEngineInstance,
         AdapterDedicatedMemoryUsedBytes, AdapterSharedMemoryUsedBytes, AdapterLocalMemoryUsedBytes, AdapterCommittedMemoryBytes
     ];
 }

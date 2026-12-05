@@ -61,6 +61,8 @@ public sealed class WindowsGpuPvCustomizationTests
         const string qcomAcpi = @"ACPI\QCOM0D0A\2&DABA3FF&0";
         Assert.AreEqual("Qualcomm Incorporated", pciIds.GetChipVendorFromInstanceId(qcomAcpi, "Qualcomm Incorporated"));
         Assert.AreEqual("Qualcomm", pciIds.GetChipVendorFromInstanceId(qcomAcpi, string.Empty));
+        Assert.AreEqual("Qualcomm", pciIds.GetChipVendorFromInstanceId(AdrenoDevice));
+        Assert.AreEqual("Qualcomm", pciIds.GetChipVendorFromInstanceId(@"PCI\VEN_4D4F4351&DEV_36334330"));
     }
 
     [TestMethod]
@@ -1033,7 +1035,7 @@ public sealed class WindowsGpuPvCustomizationTests
                 Assert.AreEqual(GpuVendorVerificationTier.SiliconVerified, intelProfile.VerificationTier);
                 Assert.AreEqual(GpuVendorVerificationTier.SiliconVerified, nvProfile.VerificationTier);
                 Assert.AreEqual(GpuVendorVerificationTier.LegacyBaselinePendingSiliconAudit, new AmdWindowsGpuProfile().VerificationTier);
-                Assert.AreEqual(GpuVendorVerificationTier.LegacyBaselinePendingSiliconAudit, new QualcommWindowsGpuProfile().VerificationTier);
+                Assert.AreEqual(GpuVendorVerificationTier.SiliconAuditedPendingOfflineDeployment, new QualcommWindowsGpuProfile().VerificationTier);
 
                 GpuWindowsVendorPlan intelPlan = intelProfile.BuildVendorPlan(intelPkgPlan, intelSnapshot);
                 Assert.IsFalse(intelPlan.RegistryFileRules.Any(r => r.SourceName.Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase)));
@@ -1217,6 +1219,280 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    private const string AdrenoPackage = "qcdx8380.inf_arm64_be52f1b0c83c4f02";
+    private const string AdrenoDevice = @"ACPI\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088";
+
+    private static GpuDriverPackagePlan AdrenoPlan(string repo, string package = AdrenoPackage) => new()
+    {
+        Vendor = GpuDriverVendor.Qualcomm,
+        DisplayClassSubKeyName = "0000",
+        HostFileRepository = repo,
+        PrimaryPackageName = package,
+        PackageNames = [package]
+    };
+
+    [TestMethod]
+    public void QualcommPromotions_MatchInfDestinationsAndArm64GuestDirectories()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            string windows = Path.Combine(root, "Windows");
+            string system32 = Directory.CreateDirectory(Path.Combine(windows, "System32")).FullName;
+            File.WriteAllBytes(Path.Combine(system32, "kernel32.dll"), MakePeBinary(0xAA64));
+            var vendor = new QualcommWindowsGpuProfile().BuildVendorPlan(AdrenoPlan(root), GpuWindowsHostSnapshot.Empty);
+            using var volume = new GuestVolumeFiles(root);
+            var nativeOnly = GuestWindowsCapabilities.Inspect(volume);
+            Assert.AreEqual(GuestWindowsArchitecture.Arm64, nativeOnly.NativeArchitecture);
+            var native = GpuWindowsPlanMergerAndExecutor.MergePlans(nativeOnly, [vendor]);
+            Assert.AreEqual(8, native.FilePromotions.Count);
+
+            Directory.CreateDirectory(Path.Combine(windows, "SysWOW64"));
+            Directory.CreateDirectory(Path.Combine(windows, "SyChpe32"));
+            var caps = GuestWindowsCapabilities.Inspect(volume);
+            Assert.IsTrue(caps.HasSysWow64 && caps.HasSyChpe32);
+            var merged = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, [vendor, vendor]);
+            var actual = merged.FilePromotions.ToDictionary(p => Path.Combine(p.Rule.TargetSubDir, p.Rule.TargetName), p => p.Rule);
+            var expected = new (string Dir, string Source, string Target)[]
+            {
+                ("System32", "qchdcpumd8380.dll", "qchdcpumd8380.dll"),
+                ("System32", "qcdxkmsuc8380.mbn", "qcdxkmsuc8380.mbn"),
+                ("System32", "qcdxkmsucpurwa.mbn", "qcdxkmsucpurwa.mbn"),
+                ("System32", "OpenCL.dll", "OpenCL.dll"),
+                ("System32", "vulkan-1.dll", "vulkan-1.dll"),
+                ("System32", "vulkan-1.dll", "vulkan-1-999-0-0-0.dll"),
+                ("System32", "vulkaninfo.exe", "vulkaninfo.exe"),
+                ("System32", "vulkaninfo.exe", "vulkaninfo-1-999-0-0-0.exe"),
+                ("SysWOW64", "qcdx11x86um.dll", "qcdx11x86um.dll"),
+                ("SysWOW64", "qcdxdmlx86.dll", "qcdxdmlx86.dll"),
+                ("SysWOW64", "qcdx12x86um.dll", "qcdx12x86um.dll"),
+                ("SysWOW64", "qcgpux86compilercore.DLL", "qcgpux86compilercore.DLL"),
+                ("SysWOW64", "qcvidencx86um.DLL", "qcvidencum.DLL"),
+                ("SysWOW64", "qcdxsdx86.dll", "qcdxsdx86.dll"),
+                ("SysWOW64", "qcegpx86.dll", "qcegpx86.dll"),
+                ("SyChpe32", "qcdx11chpeum.dll", "qcdx11x86um.dll"),
+                ("SyChpe32", "qcdxdmlchpe.dll", "qcdxdmlx86.dll"),
+                ("SyChpe32", "qcdx12chpeum.dll", "qcdx12x86um.dll"),
+                ("SyChpe32", "qcgpuchpecompilercore.dll", "qcgpux86compilercore.DLL"),
+                ("SyChpe32", "qcdxsdchpe.dll", "qcdxsdx86.dll"),
+                ("SyChpe32", "qcegpchpe.dll", "qcegpx86.dll")
+            };
+            Assert.AreEqual(expected.Length, actual.Count);
+            foreach (var (dir, source, target) in expected)
+            {
+                var rule = actual[Path.Combine(dir, target)];
+                Assert.AreEqual(source, rule.SourceName);
+                Assert.AreEqual(source.StartsWith("qc", StringComparison.Ordinal)
+                    ? GpuFilePromotionMode.Overwrite : GpuFilePromotionMode.WhenNewer, rule.Mode);
+                Assert.AreEqual(AdrenoPackage, rule.PreferredPackageNames!.Single());
+                Assert.IsTrue(rule.RequirePreferredPackage && rule.AllowAbsentInPackage);
+            }
+
+            string hybrid = Path.Combine(system32, "qcdx11arm64xum.dll");
+            string chpe = Path.Combine(windows, "SyChpe32", "qcdx11x86um.dll");
+            File.WriteAllBytes(hybrid, MakePeBinary(0xAA64));
+            File.WriteAllBytes(chpe, MakePeBinary(0x014C));
+            Assert.IsTrue(caps.MatchesTargetSubDirBinaryArchitecture("System32", hybrid));
+            Assert.IsTrue(caps.MatchesTargetSubDirBinaryArchitecture("SyChpe32", chpe));
+            Assert.IsFalse(caps.MatchesTargetSubDirBinaryArchitecture("SysWOW64", hybrid));
+            Assert.IsFalse(caps.MatchesTargetSubDirBinaryArchitecture("System32", chpe));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
+    public void QualcommProfile_FiltersAuditedEncodersAndPreservesBothGuestHives()
+    {
+        var package = AdrenoPlan(Path.GetTempPath());
+        var profile = new QualcommWindowsGpuProfile();
+        var mfts = new List<GpuMftRegistrationSpec>();
+        foreach (var (codec, clsid) in new[]
+        {
+            ("h264", "{7790EE16-08E3-426D-AADA-F96774308EA1}"),
+            ("hevc", "{5AAFFE75-4EA4-424C-89E3-4A1E3F9A570D}"),
+            ("AV1", "{0705AB91-0EC9-4D51-90E2-00C3360F41C4}")
+        })
+        {
+            foreach (var view in new[] { GpuRegistryView.Native64, GpuRegistryView.Wow64X86 })
+            {
+                bool native = view == GpuRegistryView.Native64;
+                string dll = $"qcvidenc{(native ? "arm64x" : "x86")}mft{codec}8380.DLL";
+                mfts.Add(new(view, clsid, codec, AdrenoPackage, dll, $@"C:\Windows\System32\HostDriverStore\FileRepository\{AdrenoPackage}\{dll}",
+                    native ? PeBinaryArchitecture.Arm64 : PeBinaryArchitecture.X86, "Both", 4, [1], [2], [3],
+                    [GpuWindowsHostCollector.VideoEncoderCategoryGuid], true, false));
+            }
+        }
+        var snapshot = GpuWindowsHostSnapshot.Empty with { MftSpecs = mfts };
+        var limited = profile.BuildVendorPlan(package, snapshot);
+        Assert.AreEqual(0, limited.MftSpecs.Count);
+        // A newer 8380 package (different hash/version, no version hardcoding) still filters audited 8380 encoders.
+        const string updated8380 = "qcdx8380.inf_arm64_abcdef0123456789";
+        GpuMftRegistrationSpec EncoderFor(string pkg, string dll) => new(GpuRegistryView.Native64, mfts[0].Clsid, "Encoder",
+            pkg, dll, $@"C:\Windows\System32\HostDriverStore\FileRepository\{pkg}\{dll}",
+            PeBinaryArchitecture.Arm64, "Both", 4, null, null, null,
+            [GpuWindowsHostCollector.VideoEncoderCategoryGuid], true, false);
+        var updated8380Encoder = EncoderFor(updated8380, @"Codec\QcVidEncArm64xMftH2648380.DLL");
+        var other8380Encoder = EncoderFor(updated8380, "otherencoder.dll");
+        var updated8380Plan = profile.BuildVendorPlan(AdrenoPlan(package.HostFileRepository, updated8380),
+            snapshot with { MftSpecs = [updated8380Encoder, other8380Encoder, mfts[0]] });
+        CollectionAssert.AreEquivalent(new[] { other8380Encoder, mfts[0] }, updated8380Plan.MftSpecs.ToArray());
+
+        // An unaudited future SoC package (purwa) is NOT preemptively suppressed.
+        const string unauditedPurwa = "qcdxpurwa.inf_arm64_1234567812345678";
+        var purwaEncoder = EncoderFor(unauditedPurwa, @"Codec\QcVidEncArm64xMftH264Purwa.DLL");
+        var otherPurwaEncoder = EncoderFor(unauditedPurwa, "otherencoder.dll");
+        var updatedPlan = profile.BuildVendorPlan(AdrenoPlan(package.HostFileRepository, unauditedPurwa),
+            snapshot with { MftSpecs = [purwaEncoder, otherPurwaEncoder, mfts[0]] });
+        CollectionAssert.AreEquivalent(new[] { purwaEncoder, otherPurwaEncoder, mfts[0] }, updatedPlan.MftSpecs.ToArray());
+        Assert.IsTrue(updatedPlan.VendorFileRules.All(rule => rule.PreferredPackageNames!.Single() == unauditedPurwa));
+        var decoder = new GpuMftRegistrationSpec(GpuRegistryView.Native64, "{23A4DB05-3465-4340-894B-58D98EF3D995}",
+            "Decoder", AdrenoPackage, "other.dll", @"C:\driver\other.dll", PeBinaryArchitecture.Arm64, "Both", 4,
+            null, null, null, [GpuWindowsHostCollector.VideoDecoderCategoryGuid], false, true);
+        Assert.AreSame(decoder, profile.BuildVendorPlan(package, snapshot with { MftSpecs = [.. mfts, decoder] }).MftSpecs.Single());
+
+        var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.Arm64, true, true, true);
+        var otherPackage = new GpuDriverPackagePlan
+        {
+            Vendor = GpuDriverVendor.Intel, DisplayClassSubKeyName = "0002", HostFileRepository = package.HostFileRepository,
+            PrimaryPackageName = "other", PackageNames = ["other"]
+        };
+        var otherDecoder = new GpuMftRegistrationSpec(GpuRegistryView.Native64, decoder.Clsid, "Second adapter", "other",
+            "decode.dll", @"C:\driver\decode.dll", PeBinaryArchitecture.Arm64, "Both", 4, null, null, null,
+            [GpuWindowsHostCollector.VideoDecoderCategoryGuid], false, true);
+        var other = limited with { PackagePlan = otherPackage, VendorFileRules = [], MftSpecs = [otherDecoder] };
+        var scratch = $@"Software\ExHyperV-Qualcomm-{Guid.NewGuid():N}";
+        string kernel = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        try
+        {
+            using var sys = Registry.CurrentUser.CreateSubKey(scratch + @"\SYSTEM");
+            using var soft = Registry.CurrentUser.CreateSubKey(scratch + @"\SOFTWARE");
+            using var select = sys.CreateSubKey("Select");
+            select.SetValue("Current", 1);
+            foreach (string prefix in new[] { "", @"Wow6432Node\" })
+            {
+                using var store = soft.CreateSubKey(prefix + @"Khronos\Vulkan\Drivers");
+                store.SetValue("existing.json", 1);
+                using var existing = soft.CreateSubKey(@"Classes\" + prefix + @"CLSID\" + mfts[2].Clsid);
+                existing.SetValue("", "Guest registration");
+            }
+            foreach (var ordered in new[] { new[] { limited, other }, new[] { other, limited } })
+            {
+                var merged = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, ordered);
+                Assert.AreSame(otherDecoder, merged.MftSpecs.Single());
+                Assert.IsFalse(GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(merged));
+                GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel + @"\SYSTEM", merged);
+                GpuWindowsPlanMergerAndExecutor.ApplySoftwareHivePlan(soft, kernel + @"\SOFTWARE", merged, false);
+            }
+            Assert.IsNull(sys.OpenSubKey(@"ControlSet001\Services\QCDX"));
+            foreach (string prefix in new[] { "", @"Wow6432Node\" })
+            {
+                using var store = soft.OpenSubKey(prefix + @"Khronos\Vulkan\Drivers")!;
+                Assert.AreEqual(1, store.GetValue("existing.json"));
+                Assert.AreEqual(1, store.ValueCount);
+                Assert.IsNull(soft.OpenSubKey(@"Classes\" + prefix + @"CLSID\" + mfts[0].Clsid));
+                using var existing = soft.OpenSubKey(@"Classes\" + prefix + @"CLSID\" + mfts[2].Clsid)!;
+                Assert.AreEqual("Guest registration", existing.GetValue(""));
+                using var hardware = soft.OpenSubKey(prefix + @"Microsoft\Windows Media Foundation\HardwareMFT");
+                Assert.IsNull(hardware?.GetValue("EnableEncoders"));
+            }
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(scratch, false); }
+    }
+
+    [TestMethod]
+    public void QualcommKhronos_LeavesPerAdapterDiscoveryToWddmAndHonorsExplicitSoftwareEntries()
+    {
+        string repo = CreateTempDirectory();
+        var scratch = $@"Software\ExHyperV-Qualcomm-{Guid.NewGuid():N}";
+        try
+        {
+            var package = AdrenoPlan(repo);
+            string dir = Directory.CreateDirectory(Path.Combine(repo, AdrenoPackage)).FullName;
+            string json = Path.Combine(dir, "qcvk_icd_next.json");
+            string cl = Path.Combine(dir, "OpenCL_adreno.dll");
+            File.WriteAllText(json, """{"ICD":{"library_path":".\\qcvkarm64xum.dll","api_version":"1.3.260"}}""");
+            File.WriteAllBytes(Path.Combine(dir, "qcvkarm64xum.dll"), MakePeBinary(0xAA64));
+            File.WriteAllBytes(cl, MakePeBinary(0xAA64));
+            string wowJson = Path.Combine(dir, "qcvk_icd_next32.json");
+            string wowCl = Path.Combine(dir, "OpenCL_next32.dll");
+            File.WriteAllText(wowJson, """{"ICD":{"library_path":".\\qcvk32um.dll","api_version":"1.3.260"}}""");
+            File.WriteAllBytes(Path.Combine(dir, "qcvk32um.dll"), MakePeBinary(0x014C));
+            File.WriteAllBytes(wowCl, MakePeBinary(0x014C));
+            var vk = new Dictionary<string, GpuVulkanManifestSpec>();
+            var ocl = new Dictionary<string, GpuOpenClIcdSpec>();
+            using var root = Registry.CurrentUser.CreateSubKey(scratch);
+            using var adapter = root.CreateSubKey("Adapter");
+            adapter.SetValue("VulkanDriverName", json);
+            adapter.SetValue("OpenCLDriverName", cl);
+            adapter.SetValue("VulkanDriverNameWow", wowJson);
+            adapter.SetValue("OpenCLDriverNameWow", wowCl);
+            GpuWindowsHostCollector.CollectKhronosFromDisplayClassKey(adapter, package, vk, ocl);
+            Assert.AreEqual(0, vk.Count);
+            Assert.AreEqual(0, ocl.Count);
+            using var vkKey = root.CreateSubKey(@"Khronos\Vulkan\Drivers");
+            vkKey.SetValue(json, 0);
+            vkKey.SetValue(@"C:\Program Files\WindowsApps\MappingLayers\dzn_icd.arm64.json", 0);
+            using var clKey = root.CreateSubKey(@"Khronos\OpenCL\Vendors");
+            clKey.SetValue(cl, 0);
+            GpuWindowsHostCollector.CollectKhronosFromSoftwareKey(root, "Khronos", GpuRegistryView.Native64, package, vk, ocl);
+            Assert.AreEqual("qcvk_icd_next.json", vk.Values.Single().PackageRelativeJsonPath);
+            Assert.AreEqual("OpenCL_adreno.dll", ocl.Values.Single().PackageRelativeDllPath);
+            GpuWindowsHostCollector.CollectKhronosFromSoftwareKey(root, "Khronos", GpuRegistryView.Wow64X86, package, vk, ocl);
+            Assert.AreEqual(1, vk.Count);
+            Assert.AreEqual(1, ocl.Count);
+            using var wowVk = root.CreateSubKey(@"Wow\Khronos\Vulkan\Drivers");
+            using var wowOcl = root.CreateSubKey(@"Wow\Khronos\OpenCL\Vendors");
+            wowVk.SetValue(wowJson, 0);
+            wowOcl.SetValue(wowCl, 0);
+            GpuWindowsHostCollector.CollectKhronosFromSoftwareKey(root, @"Wow\Khronos", GpuRegistryView.Wow64X86, package, vk, ocl);
+            Assert.AreEqual("qcvk_icd_next32.json", vk.Values.Single(v => v.View == GpuRegistryView.Wow64X86).PackageRelativeJsonPath);
+            Assert.AreEqual("OpenCL_next32.dll", ocl.Values.Single(v => v.View == GpuRegistryView.Wow64X86).PackageRelativeDllPath);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            Directory.Delete(repo, true);
+        }
+    }
+
+    [TestMethod]
+    public void QualcommMerge_SelectsArm64SharedLoaderAndKeepsTheChpeAliasInItsOwnDirectory()
+    {
+        string repo = CreateTempDirectory();
+        try
+        {
+            var qc = AdrenoPlan(repo);
+            var caps = new GuestWindowsCapabilities(GuestWindowsArchitecture.Arm64, true, true, true);
+            string qcDir = Directory.CreateDirectory(Path.Combine(repo, AdrenoPackage)).FullName;
+            File.WriteAllBytes(Path.Combine(qcDir, "OpenCL.dll"), MakePeBinary(0xAA64));
+            var plan = new QualcommWindowsGpuProfile().BuildVendorPlan(qc, GpuWindowsHostSnapshot.Empty);
+            const string otherName = "other.inf_arm64_2222222222222222";
+            string otherDir = Directory.CreateDirectory(Path.Combine(repo, otherName)).FullName;
+            // A 32-bit loader cannot win the native System32 target, even if its rule requests Overwrite.
+            File.WriteAllBytes(Path.Combine(otherDir, "opencl32.dll"), MakePeBinary(0x014C));
+            var other = plan with
+            {
+                PackagePlan = new GpuDriverPackagePlan
+                {
+                    Vendor = GpuDriverVendor.Intel, HostFileRepository = repo, DisplayClassSubKeyName = "0001",
+                    PrimaryPackageName = otherName, PackageNames = [otherName]
+                },
+                VendorFileRules = [],
+                RegistryFileRules = [new("opencl32.dll", "OPENCL.DLL", "System32", GpuFilePromotionMode.Overwrite)]
+            };
+            foreach (var order in new[] { new[] { plan, other }, new[] { other, plan } })
+            {
+                var files = GpuWindowsPlanMergerAndExecutor.MergePlans(caps, order).FilePromotions;
+                var loader = files.Single(f => f.Rule.TargetName.Equals("OpenCL.dll", StringComparison.OrdinalIgnoreCase));
+                Assert.AreEqual(AdrenoPackage, loader.Rule.PreferredPackageNames!.Single());
+                Assert.AreEqual(GpuFilePromotionMode.WhenNewer, loader.Rule.Mode);
+                Assert.AreEqual("qcdx11chpeum.dll", files.Single(f => f.Rule.TargetSubDir == "SyChpe32" && f.Rule.TargetName == "qcdx11x86um.dll").Rule.SourceName);
+                Assert.AreEqual("qcdx11x86um.dll", files.Single(f => f.Rule.TargetSubDir == "SysWOW64" && f.Rule.TargetName == "qcdx11x86um.dll").Rule.SourceName);
+            }
+        }
+        finally { Directory.Delete(repo, true); }
+    }
+
     private const int RegOptionCreateLink = 0x00000002;
     private const int RegOptionOpenLink = 0x00000008;
     private const int KeyCreateLink = 0x0020;
@@ -1315,6 +1591,66 @@ public sealed class WindowsGpuPvCustomizationTests
 
         var orderedMulti = GpuDeploymentSession.OrderGpusForDeployment([intelOnNuc, nvidia2060OnNuc, amdRadeon, nvidia4090]);
         CollectionAssert.AreEqual(new[] { nvidia2060OnNuc, nvidia4090, intelOnNuc, amdRadeon }, orderedMulti.ToArray());
+    }
+
+    [TestMethod]
+    public void ComputeAcceleratorPackagePlan_SkipsDisplayOnlyVendorPromotionsAndSpecs()
+    {
+        string tempRoot = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(tempRoot, "FileRepository");
+            string pkgName = "qcnspmcdm8380.inf_arm64_74c5c8b39c5c7d8a";
+            Directory.CreateDirectory(Path.Combine(repo, pkgName));
+
+            var defaultDisplay = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Qualcomm,
+                DeviceClassGuid = " ",
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = repo,
+                PrimaryPackageName = pkgName,
+                PackageNames = new[] { pkgName }
+            };
+            Assert.IsFalse(defaultDisplay.IsComputeAccelerator);
+            Assert.AreEqual(GpuDriverPackageResolver.DisplayClassGuid, defaultDisplay.ResolvedDeviceClassGuid);
+            Assert.IsTrue(GpuDriverPromotionBuilder.GetVendorPromotions(defaultDisplay).Count > 0);
+
+            foreach (GpuDriverVendor vendor in new[]
+                     {
+                         GpuDriverVendor.Nvidia,
+                         GpuDriverVendor.Intel,
+                         GpuDriverVendor.Amd,
+                         GpuDriverVendor.Qualcomm
+                     })
+            {
+                var npuPlan = new GpuDriverPackagePlan
+                {
+                    Vendor = vendor,
+                    DeviceClassGuid = GpuDriverPackageResolver.ComputeAcceleratorClassGuid,
+                    DisplayClassSubKeyName = "9999",
+                    HostFileRepository = repo,
+                    PrimaryPackageName = pkgName,
+                    PackageNames = new[] { pkgName }
+                };
+
+                Assert.IsTrue(npuPlan.IsComputeAccelerator);
+                Assert.AreEqual(GpuDriverPackageResolver.ComputeAcceleratorClassGuid, npuPlan.ResolvedDeviceClassGuid);
+                Assert.AreEqual(0, GpuDriverPromotionBuilder.GetVendorPromotions(npuPlan).Count);
+
+                GpuWindowsVendorPlan captured = GpuWindowsVendorProfileRegistry.CaptureHostPlan(npuPlan);
+                Assert.AreEqual(0, captured.VendorFileRules.Count);
+                Assert.IsNull(captured.NvidiaServiceSpec);
+                Assert.IsNull(captured.IntelRuntimeSpec);
+                Assert.IsNull(captured.NvidiaNgxSpec);
+                Assert.IsNull(captured.NvidiaDrsSpec);
+                Assert.IsNull(captured.IntelMdfSpecs);
+            }
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
     }
 
     [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]

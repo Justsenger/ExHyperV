@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "67c35831821239c11fa93e4d630ead6b51ab798d54f0d5bc9182360fdea57d1d"
+    "contentSha256": "f4392b0b07cea5a65bc755e0289257f3efa9b251fb279c28aec07c51bdf63ff1"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -51891,7 +51891,7 @@
             "valueTypeHtml": "IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-30176205ed3087ed\u0022\u003EConsoleClipboardFormat\u003C/a\u003E\u0026gt;",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E0\uFF5E3 \u79CD\u53D7\u652F\u6301\u4E14\u4E0D\u91CD\u590D\u7684\u683C\u5F0F\u3002\u6BCF\u79CD\u6570\u636E\u6700\u591A 16 MiB\uFF0C\u8FDE\u540C\u7F16\u53F7\u3001\u540D\u79F0\u3001\u957F\u5EA6\u4FE1\u606F\u7684\u4F20\u8F93\u603B\u91CF\u6700\u591A 32 MiB\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E0\uFF5E4 \u79CD\u53D7\u652F\u6301\u4E14\u4E0D\u91CD\u590D\u7684\u683C\u5F0F\u3002\u6BCF\u79CD\u6570\u636E\u6700\u591A 16 MiB\uFF0C\u8FDE\u540C\u7F16\u53F7\u3001\u540D\u79F0\u3001\u957F\u5EA6\u4FE1\u606F\u7684\u4F20\u8F93\u603B\u91CF\u6700\u591A 32 MiB\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u540C\u4E00\u4EFD\u526A\u8D34\u677F\u5185\u5BB9\u63D0\u4F9B\u7684\u683C\u5F0F\u5217\u8868\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -52084,7 +52084,7 @@
             "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E13\uFF1AUnicode \u6587\u672C\uFF1B8\uFF1ADIB \u4F4D\u56FE\uFF1B0xC000\uFF5E0xFFFF\uFF1AHTML \u4F7F\u7528\u7684\u6CE8\u518C\u683C\u5F0F\u7F16\u53F7\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E13\uFF1AUnicode \u6587\u672C\uFF1B8\uFF1ADIB \u4F4D\u56FE\uFF1B0xC000\uFF5E0xFFFF\uFF1AHTML \u6216 PNG \u4F7F\u7528\u7684\u6CE8\u518C\u683C\u5F0F\u7F16\u53F7\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u526A\u8D34\u677F\u683C\u5F0F\u7684\u7F16\u53F7\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -52137,7 +52137,7 @@
             "valueTypeHtml": "\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E?",
             "enumTypeId": null,
             "callable": false,
-            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EHTML \u4F7F\u7528 \u003Ccode\u003EHTML Format\u003C/code\u003E\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF1B\u6587\u672C\u548C DIB \u4F7F\u7528 null \u6216\u7A7A\u5B57\u7B26\u4E32\u3002\u003C/div\u003E",
+            "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EHTML \u4F7F\u7528 \u003Ccode\u003EHTML Format\u003C/code\u003E\uFF0CPNG \u4F7F\u7528 \u003Ccode\u003EPNG\u003C/code\u003E\uFF0C\u533A\u5206\u5927\u5C0F\u5199\uFF1B\u6587\u672C\u548C DIB \u4F7F\u7528 null \u6216\u7A7A\u5B57\u7B26\u4E32\u3002\u003C/div\u003E",
             "descriptionHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u6CE8\u518C\u526A\u8D34\u677F\u683C\u5F0F\u7684\u540D\u79F0\u3002\u003C/div\u003E",
             "notesHtml": "",
             "parametersHtml": "",
@@ -64403,7 +64403,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 177,
+          "order": 223,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E CancelAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; CancelAsync();",
           "presentation": {
@@ -64462,7 +64462,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 89,
+          "order": 135,
           "signature": "public GpuDeploymentSnapshot GetStatus();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E GetStatus();",
           "presentation": {
@@ -64521,7 +64521,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 224,
+          "order": 270,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E ReconcileAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; ReconcileAsync();",
           "presentation": {
@@ -64580,7 +64580,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 91,
+          "order": 137,
           "signature": "public void RequestCancellation();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Evoid\u003C/span\u003E RequestCancellation();",
           "presentation": {
@@ -64637,7 +64637,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 196,
+          "order": 242,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E RetryCleanupAsync();",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; RetryCleanupAsync();",
           "presentation": {
@@ -64696,7 +64696,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 98,
+          "order": 144,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E StartAsync(Action\u003CGpuDeploymentSnapshot\u003E? progress = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; StartAsync(Action\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt;? progress = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -64767,7 +64767,7 @@
           "source": "Management/VirtualMachines/Gpu/Deployment/GpuDeploymentSession.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 117,
+          "order": 163,
           "signature": "public async Task\u003CGpuDeploymentSnapshot\u003E SubmitDecisionAsync(GpuDeploymentDecision decision);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E\u0026gt; SubmitDecisionAsync(\u003Ca href=\u0022#api-c5617284cebe0629\u0022\u003EGpuDeploymentDecision\u003C/a\u003E decision);",
           "presentation": {
@@ -70821,7 +70821,7 @@
           "source": "Management/Host/Gpu/HostGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 99,
+          "order": 102,
           "signature": "public static bool IsGpuPartitioningVersionSupported(int? buildNumber = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsGpuPartitioningVersionSupported(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E? buildNumber = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -91504,7 +91504,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 907,
+          "order": 1006,
           "signature": "public static async Task\u003CApiResponse\u003Cbool\u003E\u003E GetCheckpointsEnabledAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; GetCheckpointsEnabledAsync(Guid vmId);",
           "presentation": {
@@ -91856,7 +91856,7 @@
           "source": "Management/VirtualMachines/Checkpoints/VmCheckpointService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 922,
+          "order": 1021,
           "signature": "public static Task\u003CApiResponse\u003E SetCheckpointsEnabledAsync(Guid vmId, bool enabled);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SetCheckpointsEnabledAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E enabled);",
           "presentation": {
@@ -105127,7 +105127,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 479,
+          "order": 510,
           "signature": "public async Task\u003CApiResponse\u003E AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; AssignGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-7e834c339070727a\u0022\u003EHostGpuInfo\u003C/a\u003E gpu);",
           "presentation": {
@@ -105202,7 +105202,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 245,
+          "order": 269,
           "signature": "public async Task\u003CApiResponse\u003Cbool\u003E\u003E CheckVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; CheckVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -105266,7 +105266,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 78,
+          "order": 102,
           "signature": "public async Task\u003CApiResponse\u003CIReadOnlyList\u003CVmGpuAssignment\u003E\u003E\u003E GetVmGpuAssignmentsAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E\u0026gt;\u0026gt;\u0026gt; GetVmGpuAssignmentsAsync(Guid vmId);",
           "presentation": {
@@ -105331,7 +105331,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 695,
+          "order": 726,
           "signature": "public static async Task\u003CApiResponse\u003CLinuxGpuPvBundleInfo\u003E\u003E InspectLinuxGpuPvBundleAsync(string bundlePath, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-61c57998e1e6b170\u0022\u003ELinuxGpuPvBundleInfo\u003C/a\u003E\u0026gt;\u0026gt; InspectLinuxGpuPvBundleAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E bundlePath, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -105400,7 +105400,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 272,
+          "order": 296,
           "signature": "public async Task\u003CApiResponse\u003E OptimizeVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; OptimizeVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -105469,7 +105469,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 626,
+          "order": 657,
           "signature": "public Task\u003CApiResponse\u003E RemoveGpuPartitionAsync(Guid vmId, VmGpuAssignment assignment);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; RemoveGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E assignment);",
           "presentation": {
@@ -105549,7 +105549,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 285,
+          "order": 309,
           "signature": "public async Task\u003CVmPartitionScanResult\u003E ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-d9b095e53b531a9d\u0022\u003EVmPartitionScanResult\u003C/a\u003E\u0026gt; ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -105617,7 +105617,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 724,
+          "order": 755,
           "signature": "public Task\u003CApiResponse\u003E SyncWindowsDriversAsync(Guid vmId, string gpuInstancePath, string gpuManu, DiskPartitionInfo selectedPartition, Action\u003Cstring\u003E progressCallback = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SyncWindowsDriversAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E gpuInstancePath, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E gpuManu, \u003Ca href=\u0022#api-c2f9b2df9da28fb2\u0022\u003EDiskPartitionInfo\u003C/a\u003E selectedPartition, Action\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; progressCallback = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -118009,7 +118009,7 @@
           "source": "Management/VirtualMachines/Mmio/VmMmioService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 139,
+          "order": 153,
           "signature": "public static async Task\u003CApiResponse\u003E ConfigureMmioAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; ConfigureMmioAsync(Guid vmId);",
           "presentation": {

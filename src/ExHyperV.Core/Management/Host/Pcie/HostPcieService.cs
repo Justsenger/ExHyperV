@@ -427,34 +427,10 @@ namespace ExHyperV.Services
                                 : entry.InstanceId,
                             pciDev.Manufacturer);
                         string classType = pciDev.Class;
-                        string displayClassType = classType;
-
-                        // System 类常被总线/复合设备驱动用于 PCIe 父节点，无法体现下层功能。
-                        // 只在界面中附加真实存在的非 PCI 后代类别；原始 ClassType、直通路径、
-                        // 名称、图标和排序均保持父设备本身。遇到另一个 PCI 节点即停止，
-                        // 避免把可独立分配的下游 PCIe 设备归入当前父设备。
-                        if (string.Equals(classType, "System", StringComparison.OrdinalIgnoreCase))
-                        {
-                            var childClasses = GetNonPciDescendants(pciDev.InstanceId, childrenByParent)
-                                .Where(d => d.IsPresent
-                                    && !string.IsNullOrWhiteSpace(d.Class)
-                                    && !string.Equals(d.Class, classType, StringComparison.OrdinalIgnoreCase))
-                                .Select(d => d.Class)
-                                .Distinct(StringComparer.OrdinalIgnoreCase)
-                                .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
-                                .ToList();
-
-                            if (childClasses.Count > 0)
-                            {
-                                string childClassList = string.Join(
-                                    Properties.Resources.Common_ClassListSeparator,
-                                    childClasses);
-                                displayClassType = string.Format(
-                                    Properties.Resources.PCIePage_ClassWithChildTypes,
-                                    classType,
-                                    childClassList);
-                            }
-                        }
+                        IReadOnlyList<PcieIncludedDevice> includedDevices = ResolveIncludedDevices(
+                            pciDev.InstanceId,
+                            classType,
+                            childrenByParent);
 
                         deviceList.Add(new PcieDeviceInfo
                         {
@@ -464,7 +440,8 @@ namespace ExHyperV.Services
                             Assignment = vmTargets.FirstOrDefault(target => target.ToInternalStatus() == entry.Status)
                                 ?? PcieAssignmentTarget.FromInternalStatus(entry.Status),
                             ClassType = classType,
-                            DisplayClassType = displayClassType,
+                            DisplayClassType = classType,
+                            IncludedDevices = includedDevices,
                             InstanceId = entry.InstanceId,
                             Path = entry.Path,
                             Vendor = vendor
@@ -633,38 +610,229 @@ namespace ExHyperV.Services
             return entries;
         }
 
-        private static IEnumerable<PciDeviceInfo> GetNonPciDescendants(
+        private const int MaxIncludedTraversalDepth = 8;
+        private const int MaxIncludedActiveNodes = 256;
+        private const int MaxIncludedScannedNodes = 4096;
+
+        private static readonly HashSet<string> CompositeParentClasses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "System",
+            "Multifunction",
+            "MultiportSerial",
+        };
+
+        private static readonly HashSet<string> TraverseOnlyIncludedClasses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "System",
+            "Multifunction",
+        };
+
+        private static readonly HashSet<string> EmitAndStopIncludedClasses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "SCSIAdapter",
+            "HDC",
+            "Bluetooth",
+            "Display",
+            "Ports",
+        };
+
+        private static readonly HashSet<string> StopIncludedDeviceClasses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Firmware",
+            "SoftwareDevice",
+            "SoftwareComponent",
+            "Extension",
+            "Unknown",
+            "Computer",
+            "AudioEndpoint",
+            "Monitor",
+            "Volume",
+            "VolumeSnapshot",
+            "PrintQueue",
+            "WSDPrintDevice",
+            "WPD",
+            "Battery",
+            "Processor",
+            "LegacyDriver",
+            "NetService",
+            "NetTrans",
+            "DiskDrive",
+            "CDROM",
+            "TapeDrive",
+            "MediumChanger",
+            "FloppyDisk",
+            "WCEUSBS",
+        };
+
+        private static readonly string[] StopIncludedInstancePrefixes =
+        [
+            @"PCI\",
+            @"PCIP\",
+            @"USB\ROOT_HUB",
+            @"USB\VID_",
+            @"USB4\",
+            @"USBSTOR\",
+            @"SWD\",
+            @"BTHENUM\",
+            @"BTHLE\",
+            @"BTHLEDEVICE\",
+            @"BTHHFENUM\",
+            @"BTHMODEM\",
+            @"SCSI\",
+            @"STORAGE\",
+            @"SD\",
+            @"DISPLAY\",
+            @"WPD\",
+            @"SERENUM\",
+            @"LPTENUM\",
+            @"ACPI\",
+            @"ISAPNP\",
+            @"ROOT\",
+            @"HTREE\",
+        ];
+
+        private enum IncludedNodeAction
+        {
+            Stop,
+            TraverseOnly,
+            Emit,
+            EmitAndStop,
+        }
+
+        private static bool IsCompositeParent(
             string rootInstanceId,
+            string parentClassType,
             IReadOnlyDictionary<string, List<PciDeviceInfo>> childrenByParent)
         {
-            if (string.IsNullOrWhiteSpace(rootInstanceId)) yield break;
+            if (CompositeParentClasses.Contains(parentClassType?.Trim() ?? string.Empty))
+                return true;
+
+            if (!string.IsNullOrWhiteSpace(rootInstanceId)
+                && childrenByParent.TryGetValue(rootInstanceId, out var directChildren))
+            {
+                foreach (var child in directChildren)
+                {
+                    if (child.IsPresent
+                        && child.InstanceId.StartsWith(@"MF\", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static IncludedNodeAction ClassifyIncludedNode(PciDeviceInfo child, out string childClass)
+        {
+            childClass = string.Empty;
+            if (!child.IsPresent || string.IsNullOrWhiteSpace(child.InstanceId))
+                return IncludedNodeAction.Stop;
+
+            foreach (var prefix in StopIncludedInstancePrefixes)
+            {
+                if (child.InstanceId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return IncludedNodeAction.Stop;
+            }
+
+            childClass = child.Class?.Trim() ?? string.Empty;
+            if (childClass.Length == 0 || StopIncludedDeviceClasses.Contains(childClass))
+                return IncludedNodeAction.Stop;
+
+            if (TraverseOnlyIncludedClasses.Contains(childClass))
+                return IncludedNodeAction.TraverseOnly;
+
+            if (EmitAndStopIncludedClasses.Contains(childClass))
+                return IncludedNodeAction.EmitAndStop;
+
+            return IncludedNodeAction.Emit;
+        }
+
+        /// <summary>
+        /// 为复合 PCIe 父节点提取宿主机当前在位观测到的主要非 PCI 硬件子设备。
+        /// 仅穿过内部 System/Multifunction 节点，遇到下一级 PCI/PCIP、软件设备及 USB Hub 等外设边界即停止向下遍历。
+        /// 按子设备完整 InstanceId 去重，保留同名多实例。设备卸除或分配给虚拟机后子设备离线时返回空列表。
+        /// </summary>
+        internal static IReadOnlyList<PcieIncludedDevice> ResolveIncludedDevices(
+            string rootInstanceId,
+            string parentClassType,
+            IReadOnlyDictionary<string, List<PciDeviceInfo>> childrenByParent)
+        {
+            if (string.IsNullOrWhiteSpace(rootInstanceId)
+                || !IsCompositeParent(rootInstanceId, parentClassType, childrenByParent))
+                return [];
 
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 rootInstanceId
             };
-            var pending = new Queue<string>();
-            pending.Enqueue(rootInstanceId);
+            var pending = new Queue<(string ParentId, int Depth)>();
+            pending.Enqueue((rootInstanceId, 0));
 
-            while (pending.Count > 0)
+            int activeCount = 0;
+            var items = new List<PcieIncludedDevice>();
+            while (pending.Count > 0 && activeCount < MaxIncludedActiveNodes && visited.Count < MaxIncludedScannedNodes)
             {
-                string parentId = pending.Dequeue();
+                var (parentId, depth) = pending.Dequeue();
+                if (depth >= MaxIncludedTraversalDepth) continue;
                 if (!childrenByParent.TryGetValue(parentId, out var children)) continue;
 
                 foreach (var child in children)
                 {
-                    if (!visited.Add(child.InstanceId)) continue;
+                    if (activeCount >= MaxIncludedActiveNodes || visited.Count >= MaxIncludedScannedNodes) break;
+                    if (string.IsNullOrWhiteSpace(child.InstanceId) || !visited.Add(child.InstanceId)) continue;
 
-                    // 下一个 PCI/PCIP 节点拥有自己的直通边界，不属于当前父设备的逻辑功能。
-                    if (child.InstanceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)
-                        || child.InstanceId.StartsWith("PCIP\\", StringComparison.OrdinalIgnoreCase))
-                        continue;
+                    var action = ClassifyIncludedNode(child, out string childClass);
+                    if (action == IncludedNodeAction.Stop) continue;
 
-                    yield return child;
-                    pending.Enqueue(child.InstanceId);
+                    activeCount++;
+                    if (action is IncludedNodeAction.Emit or IncludedNodeAction.EmitAndStop)
+                    {
+                        string name = ResolveIncludedDeviceName(child, childClass);
+                        if (name.Length > 0)
+                            items.Add(new PcieIncludedDevice { Name = name, ClassType = childClass });
+                    }
+
+                    if (action is IncludedNodeAction.TraverseOnly or IncludedNodeAction.Emit)
+                        pending.Enqueue((child.InstanceId, depth + 1));
                 }
             }
+
+            items.Sort((a, b) =>
+            {
+                int order = GetIncludedClassOrder(a.ClassType).CompareTo(GetIncludedClassOrder(b.ClassType));
+                if (order != 0) return order;
+                int clsOrder = StringComparer.OrdinalIgnoreCase.Compare(a.ClassType, b.ClassType);
+                if (clsOrder != 0) return clsOrder;
+                return StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
+            });
+            return items.Count == 0 ? [] : items.AsReadOnly();
         }
+
+        private static string ResolveIncludedDeviceName(PciDeviceInfo child, string childClass)
+        {
+            if (!string.IsNullOrWhiteSpace(child.FriendlyName)) return child.FriendlyName.Trim();
+            if (!string.IsNullOrWhiteSpace(child.SystemName)) return child.SystemName.Trim();
+            if (!string.IsNullOrWhiteSpace(child.BusReportedDescription)) return child.BusReportedDescription.Trim();
+            return childClass;
+        }
+
+        private static int GetIncludedClassOrder(string classType) => classType.ToUpperInvariant() switch
+        {
+            "DISPLAY" => 0,
+            "COMPUTEACCELERATOR" => 1,
+            "NET" or "NETCLIENT" => 2,
+            "MODEM" => 3,
+            "BLUETOOTH" => 4,
+            "MEDIA" or "SOUND" => 5,
+            "SCSIADAPTER" or "HDC" => 6,
+            "CAMERA" or "IMAGE" => 7,
+            "USB" or "USBDEVICE" => 8,
+            "PORTS" or "MULTIPORTSERIAL" => 9,
+            "HIDCLASS" or "KEYBOARD" or "MOUSE" => 10,
+            "SENSOR" => 11,
+            "SECURITYDEVICES" => 12,
+            "SMARTCARDREADER" => 13,
+            _ => 20,
+        };
 
 
         /// <summary>按当前归属和稳定目标执行 PCIe 设备卸除、分配或归还。</summary>

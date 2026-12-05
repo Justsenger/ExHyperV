@@ -83,7 +83,9 @@ internal static class CoreErrorMessageResolver
             case CoreErrorCode.NotFound:
                 return R.Err_NotFound;
             case CoreErrorCode.Unsupported:
-                return R.Err_Unsupported;
+                return !string.IsNullOrWhiteSpace(rawError)
+                    ? rawError.Trim()
+                    : R.Err_Unsupported;
             case CoreErrorCode.InvalidState:
                 return R.Err_InvalidState;
             case CoreErrorCode.OperationTimedOut:
@@ -101,7 +103,9 @@ internal static class CoreErrorMessageResolver
             case CoreErrorCode.FileInUse:
                 return R.Err_FileInUse;
             case CoreErrorCode.FileNotFound:
-                return R.Err_FileNotFound;
+                return !string.IsNullOrWhiteSpace(rawError)
+                    ? rawError.Trim()
+                    : R.Err_FileNotFound;
             case CoreErrorCode.DiskFull:
                 return R.Err_DiskFull;
             case CoreErrorCode.DifferencingParentNotFound:

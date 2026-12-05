@@ -1019,6 +1019,17 @@
       ],
       "group": "devices"
     },
+    "ExHyperV.Models.PcieIncludedDevice": {
+      "title": "PCIe 复合子设备",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "PCIe"
+      ],
+      "group": "devices"
+    },
     "ExHyperV.Models.PerformanceSampleInfo": {
       "title": "采样信息",
       "role": "contract",
@@ -23544,6 +23555,19 @@
       "group": "devices",
       "readOnly": true
     },
+    "P:ExHyperV.Models.PcieDeviceInfo.IncludedDevices": {
+      "title": "包含设备",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.PcieDeviceInfo.InstanceId": {
       "title": "设备实例标识",
       "paths": [
@@ -23572,6 +23596,32 @@
     },
     "P:ExHyperV.Models.PcieDeviceInfo.Vendor": {
       "title": "厂商",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.PcieIncludedDevice.ClassType": {
+      "title": "子设备类别",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "P:ExHyperV.Models.PcieIncludedDevice.Name": {
+      "title": "子设备名称",
       "paths": [
         [
           "管理层面",
@@ -27253,6 +27303,19 @@
       ],
       "group": "devices",
       "readOnly": false
+    },
+    "P:ExHyperV.Models.VmPcieDeviceSetting.IncludedDevices": {
+      "title": "包含设备",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "PCIe"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
     },
     "P:ExHyperV.Models.VmPcieDeviceSetting.Name": {
       "title": "名称",

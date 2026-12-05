@@ -1306,8 +1306,14 @@ The existing NAT switch is: '{0}'</value>
   <data name="Task_Gpu_Assign" xml:space="preserve">
     <value>Add GPU</value>
   </data>
+  <data name="Task_Npu_Assign" xml:space="preserve">
+    <value>Add NPU</value>
+  </data>
   <data name="Msg_Gpu_Creating" xml:space="preserve">
     <value>Creating GPU partition...</value>
+  </data>
+  <data name="Msg_Npu_Creating" xml:space="preserve">
+    <value>Creating NPU partition...</value>
   </data>
   <data name="Task_Gpu_Driver" xml:space="preserve">
     <value>Install drivers</value>
@@ -1335,6 +1341,9 @@ The existing NAT switch is: '{0}'</value>
   </data>
   <data name="Msg_Gpu_AssignOk" xml:space="preserve">
     <value>GPU partition created.</value>
+  </data>
+  <data name="Msg_Npu_AssignOk" xml:space="preserve">
+    <value>NPU partition created.</value>
   </data>
   <data name="Warn_Gpu_RollbackAdapterNotIdentified" xml:space="preserve">
     <value>[Warning] The GPU partition created by this operation could not be identified. If a later step fails, automatic rollback will be skipped.</value>
