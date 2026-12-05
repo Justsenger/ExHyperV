@@ -36,8 +36,8 @@ namespace ExHyperV.Services
         /// <returns>格式化后的宿主物理处理器型号显示文本；不可用时返回回退文本。</returns>
         public static Task<string> GetProcessorDisplayNameAsync() => CachedProcessorDisplayName.Value;
 
-        /// <summary>读取并汇总宿主物理内存池的统一硬件规格（代际、实际运行频率与有效条数），避免混插场景展示杂乱料号。</summary>
-        /// <returns>格式化后的内存规格文本（如 LPDDR5 8448 MT/s 或 DDR5 5600 MT/s (2 根)）；不可用时返回空字符串。</returns>
+        /// <summary>读取并汇总宿主物理内存池的统一硬件规格（代际与实际运行频率），避免混插场景展示杂乱料号。</summary>
+        /// <returns>格式化后的内存规格文本（如 LPDDR5 8448 MT/s 或 DDR5 5600 MT/s）；不可用时返回空字符串。</returns>
         public static Task<string> GetMemoryDisplaySpecAsync() => CachedMemoryDisplaySpec.Value;
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
@@ -328,16 +328,13 @@ namespace ExHyperV.Services
                 : list.Where(m => m.RatedSpeed is > 0).Select(m => m.RatedSpeed!.Value).ToArray();
             string? speedText = activeSpeeds.Length > 0 ? $"{activeSpeeds.Min()} MT/s" : null;
 
-            string baseSpec = (genText, speedText) switch
+            return (genText, speedText) switch
             {
                 ({ } g, { } s) => $"{g} {s}",
                 ({ } g, null) => g,
                 (null, { } s) => s,
                 _ => string.Empty
             };
-
-            if (list.Count <= 1) return baseSpec;
-            return baseSpec.Length > 0 ? $"{baseSpec} ({list.Count} 根)" : $"{list.Count} 根内存";
         }
 
         private static string? ResolveMemoryGeneration(uint code) => code switch

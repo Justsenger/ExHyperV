@@ -2609,7 +2609,7 @@
     <value>此操作将准备在下次重启后把系统产品标识恢复为 WinNT。恢复备份保存在 LocalAppData 中。确定继续吗？</value>
   </data>
   <data name="Host_Set_ServerSpoof_Restart" xml:space="preserve">
-    <value>已提交系统产品标识“{0}”，需重启宿主机后生效</value>
+    <value>已提交，需重启宿主机后生效</value>
   </data>
   <data name="Host_Set_EnhancedSession_Title" xml:space="preserve">
     <value>增强会话模式</value>

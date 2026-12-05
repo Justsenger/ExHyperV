@@ -1273,16 +1273,16 @@ function getSwitchRailCopy(sw, layout = hostState.railSwitchLayout) {
 // ============================================================================
 function getMockMemHardwareSpec(sockets, numaCount, totalThreads) {
   if (sockets === 1 && numaCount === 1) {
-    if (totalThreads <= 4) return 'DDR4 2666 MT/s (2 根)';
-    if (totalThreads <= 8) return 'DDR4 3200 MT/s (2 根)';
+    if (totalThreads <= 4) return 'DDR4 2666 MT/s';
+    if (totalThreads <= 8) return 'DDR4 3200 MT/s';
     if (totalThreads <= 12) return 'LPDDR5 8448 MT/s';
-    if (totalThreads <= 16) return 'DDR5 4800 MT/s (2 根)';
-    if (totalThreads <= 24) return 'DDR5 5600 MT/s (2 根)';
-    if (totalThreads <= 32) return 'DDR5 6000 MT/s (4 根)';
-    if (totalThreads <= 64) return 'DDR5 5200 MT/s (4 根)';
-    return 'DDR5 4800 MT/s (8 根)';
+    if (totalThreads <= 16) return 'DDR5 4800 MT/s';
+    if (totalThreads <= 24) return 'DDR5 5600 MT/s';
+    if (totalThreads <= 32) return 'DDR5 6000 MT/s';
+    if (totalThreads <= 64) return 'DDR5 5200 MT/s';
+    return 'DDR5 4800 MT/s';
   }
-  return totalThreads <= 64 ? 'DDR5 4800 MT/s (8 根)' : 'DDR5 4800 MT/s (12 根)';
+  return 'DDR5 4800 MT/s';
 }
 
 function buildHostMemoryBreakdown() {
@@ -7680,7 +7680,7 @@ function renderPolicyTab() {
         ${policySwitchCardHtml('pciePolicyUnlocked', '解锁消费级硬件限制', '关闭 RequireSecureDeviceAssignment 和 RequireSupportedDeviceAssignment 两项检查，使消费级硬件或未认证设备也能显卡分区或设备直通。')}
         ${policySwitchCardHtml('nativeNvme', '主机原生 NVMe', '绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。仅支持 Build 26100 及以上系统，需重启宿主生效，部分设备可能不兼容。')}
         ${policySwitchCardHtml('openHclFirmware', '从文件加载 OpenHCL 固件', '允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境。')}
-        ${policySwitchCardHtml('serverProductTypeSpoof', '切换系统为服务器版本', '将系统内核的产品标识切换为 ServerNT，用于解锁原生 PCIe 直通等服务器专属能力，更改后需重启宿主生效。部分没有为服务器系统设计的驱动，可能会在系统引导时蓝屏无法启动，或无法正常工作，需谨慎开启。')}
+        ${policySwitchCardHtml('serverProductTypeSpoof', '切换系统为服务器版本', '')}
       </div>
     `;
   }
@@ -9836,12 +9836,11 @@ export function initHostPage(options = {}) {
       if (key && key in hostState.draft) {
         const next = !hostState.draft[key];
         const notice =
-          key === 'serverProductTypeSpoof' || key === 'nativeNvme'
-            ? {
-                severity: 'warning',
-                text: `${key === 'nativeNvme' ? '主机原生 NVMe' : 'Server 系统标识'}已更新，需重启宿主后生效。`
-              }
-            : { severity: 'success', text: '已应用' };
+          key === 'serverProductTypeSpoof'
+            ? { severity: 'warning', text: '已提交，需重启宿主机后生效' }
+            : key === 'nativeNvme'
+              ? { severity: 'warning', text: '主机原生 NVMe 已更新，需重启宿主后生效。' }
+              : { severity: 'success', text: '已应用' };
         dispatchHostMutation(
           key,
           { enabled: next },

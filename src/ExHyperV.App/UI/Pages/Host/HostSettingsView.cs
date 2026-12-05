@@ -618,14 +618,6 @@ internal sealed partial class HostSettingsView : UserControl
             ? string.Equals(pending.TargetType, "ServerNT", StringComparison.OrdinalIgnoreCase)
             : inv.IsServerSystem;
         var serverSwitch = CreateToggle(effectiveState, canSwitch && !busy);
-        string subNote = inv.ProductSwitchReadError ?? (pending switch
-        {
-            { IsConfirmed: true } => L10n.Format("Host_Env_PendingSwitch", pending.TargetType),
-            not null => L10n.Get("Host_ProductUnconfirmed"),
-            _ => string.Empty
-        });
-        if (pending?.RecoveryPaths.Count > 0)
-            subNote += Environment.NewLine + string.Join(Environment.NewLine, pending.RecoveryPaths);
 
         serverSwitch.Toggled += async (_, _) => await UiEvent.RunAsync(async () =>
         {
@@ -672,7 +664,7 @@ internal sealed partial class HostSettingsView : UserControl
                 else
                 {
                     feedbackHost?.ShowSettingsNotice(
-                        L10n.Format("Host_Set_ServerSpoof_Restart", result.TargetType),
+                        L10n.Get("Host_Set_ServerSpoof_Restart"),
                         InfoBarSeverity.Warning);
                 }
                 await RefreshInventoryAsync();
@@ -681,10 +673,8 @@ internal sealed partial class HostSettingsView : UserControl
 
         var serverCard = SettingCard(Row(
             L10n.Get("Host_Set_ServerSpoof_Title"),
-            L10n.Get("Host_Set_ServerSpoof_Desc"),
-            serverSwitch,
-            subNote,
-            canSwitch ? null : subNote));
+            string.Empty,
+            serverSwitch));
         SettingsFieldPanel.SetSpan2(serverCard, true);
         panel.Children.Add(serverCard);
 
@@ -729,11 +719,14 @@ internal sealed partial class HostSettingsView : UserControl
         labelGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var titleTb = new TextBlock { Text = title, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        var infoBtn = new SettingInfoButton(title, desc);
-        infoBtn.SetDescription(desc, disabledReason, isHardUnsupported);
-        Grid.SetColumn(infoBtn, 1);
         labelGrid.Children.Add(titleTb);
-        labelGrid.Children.Add(infoBtn);
+        if (!string.IsNullOrWhiteSpace(desc) || !string.IsNullOrWhiteSpace(disabledReason))
+        {
+            var infoBtn = new SettingInfoButton(title, desc);
+            infoBtn.SetDescription(desc, disabledReason, isHardUnsupported);
+            Grid.SetColumn(infoBtn, 1);
+            labelGrid.Children.Add(infoBtn);
+        }
 
         if (!string.IsNullOrWhiteSpace(subNote))
         {

@@ -23108,7 +23108,7 @@ SubmittedAwaitingRestart = 0
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static Task<string> GetMemoryDisplaySpecAsync() `](#api-4c10fa52b7502aa3) | 读取并汇总宿主物理内存池的统一硬件规格（代际、实际运行频率与有效条数），避免混插场景展示杂乱料号。 |
+| [` public static Task<string> GetMemoryDisplaySpecAsync() `](#api-4c10fa52b7502aa3) | 读取并汇总宿主物理内存池的统一硬件规格（代际与实际运行频率），避免混插场景展示杂乱料号。 |
 | [` public static Task<string> GetProcessorDisplayNameAsync() `](#api-f8fc20b84f1b752a) | 一次读取并格式化宿主物理处理器型号，合并同型号数量并在异构多路时分行展示。 |
 | [` public static Task<SystemInfo> GetSystemInfoAsync() `](#api-c93daf231c3d1b8f) | 一次读取系统名称与构建号、系统位数、处理器型号说明和已安装物理内存容量。 |
 | [` public static (long AvailableMiB, long TotalMiB)? TryReadHostMemoryMiB() `](#api-037129faaee332c5) | 读取宿主可用和总物理内存（MiB），采样失败时返回 null。 |
@@ -23133,9 +23133,9 @@ public static Task<string> GetMemoryDisplaySpecAsync();
 
 功能归属：管理层面 / 宿主 / 内存。
 
-读取并汇总宿主物理内存池的统一硬件规格（代际、实际运行频率与有效条数），避免混插场景展示杂乱料号。
+读取并汇总宿主物理内存池的统一硬件规格（代际与实际运行频率），避免混插场景展示杂乱料号。
 
-返回：格式化后的内存规格文本（如 LPDDR5 8448 MT/s 或 DDR5 5600 MT/s (2 根)）；不可用时返回空字符串。
+返回：格式化后的内存规格文本（如 LPDDR5 8448 MT/s 或 DDR5 5600 MT/s）；不可用时返回空字符串。
 
 <a id="api-f8fc20b84f1b752a"></a>
 
