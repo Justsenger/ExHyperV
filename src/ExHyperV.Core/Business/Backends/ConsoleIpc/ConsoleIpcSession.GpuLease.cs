@@ -35,6 +35,7 @@ internal sealed unsafe class ConsoleGpuMailbox
     private readonly SafeFileHandle ack;
     private readonly nint view;
     private bool closed;
+    private int refs = 1;
 
     private sealed class Signal : WaitHandle
     {
@@ -85,21 +86,61 @@ internal sealed unsafe class ConsoleGpuMailbox
             lock (lifetime)
             {
                 closed = true;
-                UnmapViewOfFile(view);
-                ready.Dispose(); ack.Dispose(); stop.Dispose();
+                ReleaseReference();
+                ready.Dispose(); stop.Dispose();
             }
             ended();
         }
     }
 
-    internal void Acknowledge(long sequence)
+    internal bool MarkInFlight(long sequence)
     {
         lock (lifetime)
         {
-            if (closed) return;
-            Interlocked.Exchange(ref ((long*)view)[4], sequence);
-            if (!SetEvent(ack)) throw new IOException("EXT-GPU");
+            if (refs == 0 || closed) return false;
+            Interlocked.Exchange(ref ((long*)view)[5], sequence);
+            return Volatile.Read(ref ((int*)view)[7]) == 0;
         }
+    }
+
+    internal Completion RetainCompletion(long sequence)
+    {
+        lock (lifetime)
+        {
+            if (refs == 0) throw new IOException("EXT-GPU");
+            var token = new Completion(this, sequence);
+            refs++;
+            return token;
+        }
+    }
+
+    internal sealed class Completion(ConsoleGpuMailbox mailbox, long sequence) : IConsoleGpuLeaseToken
+    {
+        private ConsoleGpuMailbox? owner = mailbox;
+        public void Complete() => Interlocked.Exchange(ref owner, null)?.Finish(sequence);
+        internal void Abandon() => Dispose();
+        public void Dispose() => Interlocked.Exchange(ref owner, null)?.Finish(null);
+    }
+
+    private void Finish(long? sequence)
+    {
+        lock (lifetime)
+        {
+            if (sequence.HasValue)
+            {
+                Interlocked.Exchange(ref ((long*)view)[4], sequence.Value);
+                _ = SetEvent(ack);
+            }
+            ReleaseReference();
+        }
+    }
+
+    // Called with lifetime held.
+    private void ReleaseReference()
+    {
+        if (--refs != 0) return;
+        UnmapViewOfFile(view);
+        ack.Dispose();
     }
 
     internal void Stop()

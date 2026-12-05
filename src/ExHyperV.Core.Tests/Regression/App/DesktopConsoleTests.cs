@@ -13,8 +13,41 @@ namespace ExHyperV.Core.Tests;
 public sealed class DesktopConsoleTests
 {
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MailboxCompletionOutlivesStoppedReader(bool complete)
+    {
+        using var section = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateNew(null, 8192);
+        using var view = section.CreateViewAccessor();
+        using var ready = new AutoResetEvent(false);
+        using var ack = new AutoResetEvent(false);
+        using var map = new Microsoft.Win32.SafeHandles.SafeFileHandle(section.SafeMemoryMappedFileHandle.DangerousGetHandle(), false);
+        using var notify = new Microsoft.Win32.SafeHandles.SafeFileHandle(ready.SafeWaitHandle.DangerousGetHandle(), false);
+        using var released = new Microsoft.Win32.SafeHandles.SafeFileHandle(ack.SafeWaitHandle.DangerousGetHandle(), false);
+        var mailbox = new ConsoleGpuMailbox(map, notify, released);
+        using var token = mailbox.RetainCompletion(9);
+        mailbox.MarkInFlight(9);
+        Assert.AreEqual(9L, view.ReadInt64(5 * sizeof(long)));
+        mailbox.Stop();
+        mailbox.Read(1, (_, _) => Assert.Fail(), () => { });
+        if (complete) token.Complete();
+        else token.Abandon();
+        token.Complete();
+        Assert.AreEqual(complete ? 9L : 0L, view.ReadInt64(4 * sizeof(long)));
+        Assert.AreEqual(complete, ack.WaitOne(0));
+        Assert.IsFalse(ack.WaitOne(0));
+    }
+
+    [TestMethod]
     public void ClassifiesGpuStatusAndFailuresAtTheirReportedStage()
     {
+        const int timeout = unchecked((int)0x800705B4);
+        Assert.AreEqual(ConsoleGpuPresentResult.UnresolvedReadTimeout,
+            ConsoleSwapChainRenderer.ClassifyGpuPresentError(timeout, "CopyShared", leased: true));
+        Assert.AreEqual(ConsoleGpuPresentResult.TransientFailure,
+            ConsoleSwapChainRenderer.ClassifyGpuPresentError(timeout, "CopyShared", leased: false));
+        Assert.AreEqual(ConsoleGpuPresentResult.TransientFailure,
+            ConsoleSwapChainRenderer.ClassifyGpuPresentError(timeout, "CopyShared", true, unchecked((int)0x887A0005)));
         foreach (int hr in new[] { 0, 0x087A0001, 0x087A0002, 0x087A0008 })
             Assert.AreEqual(ConsoleGpuPresentResult.Presented, ConsoleSwapChainRenderer.ClassifyGpuPresentError(hr, "Present"));
 
@@ -273,7 +306,7 @@ public sealed class DesktopConsoleTests
         session.SendCpuFrame();
         Assert.AreEqual(1, session.CpuFrames);
         session.LoseDelivery();
-        CollectionAssert.AreEqual(new[] { 500, 500 }, session.Delays);
+        CollectionAssert.AreEqual(new[] { 500, 1000 }, session.Delays);
     }
 
     [TestMethod]
@@ -298,6 +331,8 @@ public sealed class DesktopConsoleTests
         CollectionAssert.AreEqual(new[] { 500 }, session.Delays);
         session.Presenter.NotifyGpuAvailable();
         session.Drain();
+        Assert.AreEqual(1, session.Opens);
+        session.Retry();
         session.SendGpuFrame();
         session.SendCpuFrame();
         Assert.AreEqual((2, 2, 0), (session.Opens, session.GpuFrames, session.CpuFrames));
@@ -322,6 +357,7 @@ public sealed class DesktopConsoleTests
         session.SendCpuFrame();
         Assert.AreEqual(2, session.GpuFrames);
         Assert.AreEqual(2, session.CpuFrames);
+        for (int i = 1; i < 10; i++) session.SendGpuFrame();
 
         session.LoseDelivery();
         Assert.AreEqual(2, session.CpuNotifications);
@@ -429,7 +465,7 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
-    public void GpuNotificationInterruptsSteadyDelayAndResetsFastRetries()
+    public void GpuNotificationPreservesSteadyDelay()
     {
         using var session = new RecoverySession(steadyDelay: 60000);
         session.LoseDelivery();
@@ -440,14 +476,54 @@ public sealed class DesktopConsoleTests
         }
         var timer = session.Timers[^1];
         Assert.AreEqual(60000, timer.DelayMs);
-        timer.Fire();
         session.Presenter.NotifyGpuAvailable();
-        Assert.IsTrue(timer.Disposed);
-        timer.Fire();
+        Assert.IsFalse(timer.Disposed);
+        session.Drain();
+        Assert.AreEqual(5, session.Opens);
+        session.Retry();
         session.Drain();
         Assert.AreEqual(6, session.Opens);
         session.LoseDelivery();
-        Assert.AreEqual(500, session.Delays[^1]);
+        Assert.AreEqual(60000, session.Delays[^1]);
+    }
+
+    [TestMethod]
+    public void TwoSecondsOfGpuSuccessRestoreFastRetry()
+    {
+        using var session = new RecoverySession { PresentResult = ConsoleGpuPresentResult.TransientFailure };
+        session.SendGpuFrame();
+        session.Retry();
+        session.PresentResult = ConsoleGpuPresentResult.Presented;
+        session.SendGpuFrame();
+        session.Now += 2000;
+        session.SendGpuFrame();
+        session.Presenter.NotifyGpuTransientFailure();
+        CollectionAssert.AreEqual(new[] { 500, 500 }, session.Delays);
+    }
+
+    [TestMethod]
+    public void CleanResizeCanWakeImmediately()
+    {
+        using var session = new RecoverySession();
+        session.LoseDelivery();
+        session.Presenter.NotifyGpuAvailable();
+        session.Drain();
+        Assert.AreEqual(2, session.Opens);
+        Assert.IsTrue(session.Timers.Single().Disposed);
+    }
+
+    [TestMethod]
+    public void UnresolvedReadKeepsCpuUntilCompletion()
+    {
+        using var session = new RecoverySession { PresentResult = ConsoleGpuPresentResult.UnresolvedReadTimeout };
+        session.SendGpuFrame();
+        session.Presenter.NotifyGpuAvailable();
+        session.SendCpuFrame();
+        Assert.AreEqual((1, 1, 1), (session.Opens, session.CpuFrames, session.Current.CpuRequests));
+        Assert.IsEmpty(session.Timers);
+        session.Presenter.NotifyStalledReadCompleted();
+        session.Drain();
+        Assert.AreEqual(2, session.Opens);
     }
 
     [TestMethod]
@@ -658,6 +734,7 @@ public sealed class DesktopConsoleTests
         internal int[] Delays => Timers.Select(timer => timer.DelayMs).ToArray();
         internal readonly FramePresenter Presenter;
         internal Delivery Current = null!;
+        internal long Now;
         internal int Opens, CpuNotifications, CpuFrames, GpuFrames;
         internal Exception? OpenFailure;
         internal bool AcceptGpu = true;
@@ -669,7 +746,7 @@ public sealed class DesktopConsoleTests
             Presenter = new(work => { queue.Enqueue(work); return true; }, (_, _) => CpuFrames++, this,
                 _ => { GpuFrames++; return AcceptGpu ? PresentResult : ConsoleGpuPresentResult.PermanentFailure; }, () => CpuNotifications++, allowGpuRecovery: allowRecovery,
                 gpuRecoveryDelaysMs: [500, 1000, 2000, 4000], steadyGpuRecoveryDelayMs: steadyDelay,
-                scheduleRetry: (delay, callback) =>
+                clockMs: () => Now, scheduleRetry: (delay, callback) =>
                 {
                     var timer = new ManualTimer(delay, callback);
                     Timers.Add(timer);
@@ -695,6 +772,7 @@ public sealed class DesktopConsoleTests
         {
             var timer = Timers[^1];
             Assert.IsFalse(timer.Disposed);
+            Now += timer.DelayMs;
             timer.Fire();
             Drain();
             Assert.IsTrue(timer.Disposed);

@@ -4,7 +4,7 @@ using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
-internal enum ConsoleGpuPresentResult { Presented, TransientFailure, PermanentFailure }
+internal enum ConsoleGpuPresentResult { Presented, TransientFailure, UnresolvedReadTimeout, PermanentFailure }
 
 internal sealed class FramePresenter : IDisposable
 {
@@ -23,22 +23,26 @@ internal sealed class FramePresenter : IDisposable
     private ConsoleFrame? latest;
     private bool gpuPending, scheduled, disposed, started, showingGpu, cpuActive, gpuDisabled;
     private bool gpuWakePending;
-    private int recoveryAttempt;
+    private bool gpuReadStalled, switchingToCpu;
+    private readonly Func<long> clockMs;
+    private long earliestRetryAtMs, firstGpuSuccessAtMs;
+    private int consecutiveGpuSuccesses, recoveryAttempt;
     private ulong recoveryGeneration;
     private IDisposable? recoveryTimer;
 
     internal FramePresenter(Func<Action, bool> enqueue, Action<ConsoleFrame, ConsoleFrameDamage> present,
         IConsoleGpuSource? source, Func<ConsoleGpuFrame, bool> presentGpu, Action cpuRequested,
         bool allowGpuRecovery = false, int[]? gpuRecoveryDelaysMs = null,
-        Func<int, Action, IDisposable>? scheduleRetry = null, int? steadyGpuRecoveryDelayMs = null)
+        Func<int, Action, IDisposable>? scheduleRetry = null, int? steadyGpuRecoveryDelayMs = null, Func<long>? clockMs = null)
         : this(enqueue, present, source, frame => presentGpu(frame) ? ConsoleGpuPresentResult.Presented : ConsoleGpuPresentResult.PermanentFailure,
-            cpuRequested, allowGpuRecovery, gpuRecoveryDelaysMs, scheduleRetry, steadyGpuRecoveryDelayMs) { }
+            cpuRequested, allowGpuRecovery, gpuRecoveryDelaysMs, scheduleRetry, steadyGpuRecoveryDelayMs, clockMs) { }
 
     internal FramePresenter(Func<Action, bool> enqueue, Action<ConsoleFrame, ConsoleFrameDamage> present,
         IConsoleGpuSource? source, Func<ConsoleGpuFrame, ConsoleGpuPresentResult> presentGpu, Action cpuRequested,
         bool allowGpuRecovery = false, int[]? gpuRecoveryDelaysMs = null,
-        Func<int, Action, IDisposable>? scheduleRetry = null, int? steadyGpuRecoveryDelayMs = null)
+        Func<int, Action, IDisposable>? scheduleRetry = null, int? steadyGpuRecoveryDelayMs = null, Func<long>? clockMs = null)
     {
+        this.clockMs = clockMs ?? (() => Environment.TickCount64);
         this.enqueue = enqueue;
         this.present = present;
         this.presentGpu = presentGpu;
@@ -60,35 +64,45 @@ internal sealed class FramePresenter : IDisposable
 
     internal void Start()
     {
-        ulong gen = 0;
         lock (gate)
         {
             started = true;
-            if (gpuWakePending && !disposed && !gpuDisabled && delivery == null)
-            {
-                gpuWakePending = false;
-                gen = ++recoveryGeneration;
-            }
             if (latest != null || gpuPending) Schedule();
+            if (!gpuWakePending) return;
         }
-        if (gen != 0) enqueue(() => TryReopenGpu(gen));
+        NotifyGpuAvailable();
+    }
+
+    internal void NotifyStalledReadCompleted()
+    {
+        lock (gate)
+        {
+            if (!gpuReadStalled) return;
+            gpuReadStalled = false;
+        }
+        NotifyGpuAvailable();
     }
 
     internal void NotifyGpuAvailable()
     {
-        IDisposable? oldTimer;
-        ulong gen = 0;
+        ulong gen;
         lock (gate)
         {
-            if (disposed || gpuDisabled || !allowGpuRecovery || delivery != null || source == null) return;
-            oldTimer = recoveryTimer;
+            if (disposed || gpuDisabled || gpuReadStalled || !allowGpuRecovery || delivery != null || source == null) return;
+            gpuWakePending = true;
+            if (!started || switchingToCpu) return;
+            long remaining = earliestRetryAtMs - clockMs();
+            if (remaining > 0)
+            {
+                if (recoveryTimer == null) ArmTimer((int)remaining);
+                return;
+            }
+            gpuWakePending = false;
+            recoveryTimer?.Dispose();
             recoveryTimer = null;
-            recoveryAttempt = 0;
-            if (started) gen = ++recoveryGeneration;
-            else gpuWakePending = true;
+            gen = ++recoveryGeneration;
         }
-        oldTimer?.Dispose();
-        if (gen != 0) enqueue(() => TryReopenGpu(gen));
+        enqueue(() => TryReopenGpu(gen));
     }
 
     internal void Receive(ConsoleFrame frame)
@@ -139,7 +153,7 @@ internal sealed class FramePresenter : IDisposable
             if (gpu != null)
             {
                 bool takingLatest = true;
-                bool? permanentFailure = null;
+                ConsoleGpuPresentResult? failure = null;
                 try
                 {
                     using var shared = gpu.TakeLatest();
@@ -159,16 +173,20 @@ internal sealed class FramePresenter : IDisposable
                                 }
                                 showingGpu = true;
                                 cpuActive = false;
-                                recoveryAttempt = 0;
+                                long now = clockMs();
+                                if (consecutiveGpuSuccesses == 0) firstGpuSuccessAtMs = now;
+                                if (consecutiveGpuSuccesses < 10) consecutiveGpuSuccesses++;
+                                if (consecutiveGpuSuccesses >= 10 || now - firstGpuSuccessAtMs >= 2000)
+                                    recoveryAttempt = 0;
                             }
                         }
                         return;
                     }
-                    if (result.HasValue) permanentFailure = result != ConsoleGpuPresentResult.TransientFailure || !allowGpuRecovery;
+                    failure = result;
                 }
-                catch (IOException) when (takingLatest) { permanentFailure = !allowGpuRecovery; }
-                catch (Exception) { permanentFailure = true; }
-                if (permanentFailure.HasValue) HandleGpuFailure(gpu, permanentFailure.Value);
+                catch (IOException) when (takingLatest) { failure = ConsoleGpuPresentResult.TransientFailure; }
+                catch (Exception) { failure = ConsoleGpuPresentResult.PermanentFailure; }
+                if (failure.HasValue) HandleGpuFailure(gpu, failure.Value, transport: takingLatest);
             }
             lock (gate) { if (showingGpu) return; }
             if (frame != null) present(frame, update!);
@@ -179,33 +197,36 @@ internal sealed class FramePresenter : IDisposable
     {
         IConsoleGpuDelivery? gpu;
         lock (gate) gpu = delivery;
-        if (gpu != null) HandleGpuFailure(gpu, permanent: !allowGpuRecovery);
+        if (gpu != null) HandleGpuFailure(gpu, ConsoleGpuPresentResult.TransientFailure);
     }
 
-    private void HandleGpuFailure(IConsoleGpuDelivery gpu, bool permanent)
+    private void HandleGpuFailure(IConsoleGpuDelivery gpu, ConsoleGpuPresentResult result, bool transport = false)
     {
         bool wasCpuActive;
-        ulong gen;
-        IDisposable? oldTimer = null;
+        int delay = -1;
         lock (gate)
         {
             if (delivery != gpu) return;
             delivery = null;
-            gpuPending = showingGpu = false;
+            gpuPending = showingGpu = gpuWakePending = false;
             wasCpuActive = cpuActive;
-            gen = recoveryGeneration;
-            if (permanent)
-            {
-                gpuDisabled = true;
-                recoveryGeneration++;
-                oldTimer = recoveryTimer;
-                recoveryTimer = null;
-            }
+            consecutiveGpuSuccesses = 0;
+            gpuReadStalled = result == ConsoleGpuPresentResult.UnresolvedReadTimeout;
+            gpuDisabled = !allowGpuRecovery || result == ConsoleGpuPresentResult.PermanentFailure;
+            switchingToCpu = true;
+            if (!gpuDisabled && !gpuReadStalled)
+                delay = NextRetryDelay(transport);
         }
-        oldTimer?.Dispose();
         bool switched = SwitchToCpu(gpu);
-        if (permanent || (switched && !wasCpuActive)) cpuRequested();
-        if (!permanent) ScheduleGpuRecovery(gen);
+        if (result != ConsoleGpuPresentResult.TransientFailure || !allowGpuRecovery || (switched && !wasCpuActive)) cpuRequested();
+        lock (gate)
+        {
+            switchingToCpu = false;
+            if (disposed || gpuDisabled || gpuReadStalled) return;
+            if (!gpuWakePending && delay >= 0) ArmTimer(delay);
+            if (!gpuWakePending) return;
+        }
+        NotifyGpuAvailable();
     }
 
     private bool SwitchToCpu(IConsoleGpuDelivery gpu)
@@ -218,33 +239,23 @@ internal sealed class FramePresenter : IDisposable
         return true;
     }
 
-    private void ScheduleGpuRecovery(ulong expectedGeneration)
+    // Called under gate. A clean transport switch can be superseded by the server's ready notification.
+    private int NextRetryDelay(bool transport)
     {
-        int delayMs;
-        ulong gen;
-        IDisposable? oldTimer;
-        lock (gate)
-        {
-            if (disposed || gpuDisabled || delivery != null || source == null ||
-                recoveryGeneration != expectedGeneration) return;
-            if (recoveryAttempt < recoveryDelaysMs.Length) delayMs = recoveryDelaysMs[recoveryAttempt++];
-            else if (steadyDelayMs > 0) delayMs = steadyDelayMs;
-            else return;
-            gen = ++recoveryGeneration;
-            oldTimer = recoveryTimer;
-            recoveryTimer = null;
-        }
-        oldTimer?.Dispose();
-        var timer = scheduleRetry(delayMs, () => OnRecoveryTimer(gen));
-        lock (gate)
-        {
-            if (!disposed && !gpuDisabled && recoveryGeneration == gen && delivery == null)
-            {
-                recoveryTimer = timer;
-                return;
-            }
-        }
-        timer.Dispose();
+        bool fastWake = transport && recoveryAttempt == 0;
+        int delay;
+        if (recoveryAttempt < recoveryDelaysMs.Length) delay = recoveryDelaysMs[recoveryAttempt++];
+        else if (steadyDelayMs > 0) delay = steadyDelayMs;
+        else return -1;
+        earliestRetryAtMs = clockMs() + (fastWake ? 0 : delay);
+        return delay;
+    }
+
+    private void ArmTimer(int delay)
+    {
+        ulong gen = ++recoveryGeneration;
+        recoveryTimer?.Dispose();
+        recoveryTimer = scheduleRetry(delay, () => OnRecoveryTimer(gen));
     }
 
     private void OnRecoveryTimer(ulong gen)
@@ -259,7 +270,10 @@ internal sealed class FramePresenter : IDisposable
         bool canReopen;
         lock (gate)
         {
-            if (recoveryGeneration != gen) return;
+            if (recoveryGeneration != gen || gpuReadStalled) return;
+            long remaining = earliestRetryAtMs - clockMs();
+            if (remaining > 0) { ArmTimer((int)remaining); return; }
+            gpuWakePending = false;
             doneTimer = recoveryTimer;
             recoveryTimer = null;
             canReopen = !disposed && !gpuDisabled && started && delivery == null;
@@ -272,7 +286,12 @@ internal sealed class FramePresenter : IDisposable
         catch (ObjectDisposedException) { return; }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
-            ScheduleGpuRecovery(gen);
+            lock (gate)
+            {
+                if (disposed || gpuDisabled || recoveryGeneration != gen) return;
+                int delay = NextRetryDelay(false);
+                if (delay >= 0) ArmTimer(delay);
+            }
             return;
         }
         catch (Exception) { return; }

@@ -200,7 +200,11 @@ public sealed partial class ConsoleWindow
                 Guid iid = new("63aad0b8-7c24-40ff-85a8-640d944cc325");
                 int hr = ((IWinRTObject)GpuScreen).NativeObject.TryAs(iid, out nint native);
                 if (hr < 0) return;
-                try { _ = ((delegate* unmanaged[Stdcall]<nint, nint, int>)(*(nint**)native)[3])(native, chain); }
+                try
+                {
+                    hr = ((delegate* unmanaged[Stdcall]<nint, nint, int>)(*(nint**)native)[3])(native, chain);
+                    if (hr != 0) AppDiagnostics.Write("Console", "SwapChainBindFailed", $"hr=0x{hr:X8}");
+                }
                 finally { System.Runtime.InteropServices.Marshal.Release(native); }
             }
             finally
@@ -401,6 +405,7 @@ public sealed partial class ConsoleWindow
     {
         void ClearOnRenderThread()
         {
+            if (!renderUiSwapChain && renderPath == ConsoleTransportKind.CpuShared) return;
             gpuRenderer?.Clear();
             sequence = 0;
             renderPath = ConsoleTransportKind.CpuShared;

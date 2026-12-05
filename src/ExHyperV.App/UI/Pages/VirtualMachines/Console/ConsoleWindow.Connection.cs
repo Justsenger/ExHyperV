@@ -590,7 +590,13 @@ public sealed partial class ConsoleWindow
                 video.ResizeRejected -= Rejected;
             }
         };
-        renderWorker ??= new();
+        renderWorker ??= new(ex => Diagnostics.AppDiagnostics.Write("Console", "RenderWorkFailed", ex.ToString()));
+        renderWorker.Enqueue(() =>
+        {
+            if (connection != session || closing || gpuRenderer?.IsReadStalled != true) return;
+            gpuRenderer.Dispose();
+            gpuRenderer = null;
+        });
         if (snapshot is { TransportKind: ConsoleTransportKind.GpuShared } &&
             lastGpuAdapterByVm.TryGetValue(id, out long knownAdapter) && knownAdapter != 0)
         {

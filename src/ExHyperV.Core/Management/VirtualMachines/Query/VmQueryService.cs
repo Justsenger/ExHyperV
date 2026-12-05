@@ -129,6 +129,7 @@ namespace ExHyperV.Services
         private PdhCounterSlot _gpuEngineSlot, _gpuMemDedSlot, _gpuMemSharedSlot, _gpuMemLocalSlot, _gpuMemCommittedSlot;
         private PdhCounterSlot _networkSentSlot, _networkReceivedSlot;
         private bool _gpuMemoryAttached;
+        private readonly GpuEngineOccurrences _gpuOccurrences = new();
         private Dictionary<string, GpuRawBaseline>? _gpuRawBaselines;
         private Dictionary<string, NetworkRawBaseline>? _networkRawBaselines;
         private List<string>? _staleGpuKeys, _staleNetworkKeys;
@@ -944,6 +945,7 @@ namespace ExHyperV.Services
             if (gpuVms.Count == 0)
             {
                 _gpuRawBaselines?.Clear();
+                _gpuOccurrences.Clear();
                 return results;
             }
 
@@ -1113,6 +1115,7 @@ namespace ExHyperV.Services
             catch (Exception ex)
             {
                 _gpuRawBaselines?.Clear();
+                _gpuOccurrences.Clear();
                 SetGpuSampleFailure(results, gpuVms, observedAt, PerformanceSampleState.Failed, ex.Message);
             }
             return results;
@@ -1174,6 +1177,7 @@ namespace ExHyperV.Services
                 || owners.ByVm.Count == 0)
             {
                 _gpuRawBaselines?.Clear();
+                _gpuOccurrences.Clear();
                 return results;
             }
             if (!_gpuPdhBatch!.Collect(out uint status))
@@ -1320,6 +1324,7 @@ namespace ExHyperV.Services
             _gpuMemoryAttached = false;
             _gpuMemDedSlot = _gpuMemSharedSlot = _gpuMemLocalSlot = _gpuMemCommittedSlot = default;
             _gpuRawBaselines?.Clear();
+            _gpuOccurrences.Clear();
         }
 
         private void SampleGpuEngines(Dictionary<Guid, GpuUsageData> results, DateTimeOffset observedAt,
@@ -1333,6 +1338,7 @@ namespace ExHyperV.Services
             if (!_gpuPdhBatch!.TryForEachRawItem(_gpuEngineSlot.Handle, ref generation, Visit, out uint status))
             {
                 baselines.Clear();
+                _gpuOccurrences.Clear();
                 foreach (var vm in targets.Keys)
                 {
                     var data = results[vm];
@@ -1343,6 +1349,7 @@ namespace ExHyperV.Services
                 return;
             }
 
+            _gpuOccurrences.Prune(generation);
             var stale = _staleGpuKeys ??= [];
             foreach (var (key, entry) in baselines)
                 if (entry.Generation != generation || entry.VmId == Guid.Empty || states[entry.VmId].HasDuplicate
@@ -1390,8 +1397,10 @@ namespace ExHyperV.Services
                 state.HasAnyEngine = true;
                 if (kind == GpuEngineCategory.Unknown) return;
                 state.MeasuredCount++;
+                Span<char> buffer = stackalloc char[256];
+                var key = _gpuOccurrences.Key(name, tick, buffer);
                 var lookup = baselines.GetAlternateLookup<ReadOnlySpan<char>>();
-                bool found = lookup.TryGetValue(name, out var entry);
+                bool found = lookup.TryGetValue(key, out var entry);
                 if (found && entry.Generation == tick)
                 {
                     state.HasDuplicate = true;
@@ -1404,13 +1413,13 @@ namespace ExHyperV.Services
                     state.Error ??= $"GPU 计数器返回无效状态 (0x{raw.CStatus:X8})。";
                 else if (!found || entry.VmId != vm || entry.Pid != pid || entry.CreationDate != identity.CreationDate)
                 {
-                    lookup[name] = new(raw, vm, pid, identity.CreationDate, tick);
+                    lookup[key] = new(raw, vm, pid, identity.CreationDate, tick);
                     state.Warming = true;
                     return;
                 }
                 else if (_gpuPdhBatch.TryCalculateDouble(_gpuEngineSlot.Handle, raw, entry.Raw, false, out double value, out uint error))
                 {
-                    lookup[name] = entry with { Raw = raw, Generation = tick };
+                    lookup[key] = entry with { Raw = raw, Generation = tick };
                     AddLoad(ref state.Loads, kind, value);
                     if (resolveDevice(luid) is { } device)
                     {
@@ -1423,7 +1432,7 @@ namespace ExHyperV.Services
                     return;
                 }
                 else state.Error ??= $"GPU 计数器返回无效值 (0x{error:X8})。";
-                lookup[name] = new(default, Guid.Empty, pid, null, tick);
+                lookup[key] = new(default, Guid.Empty, pid, null, tick);
             }
         }
 

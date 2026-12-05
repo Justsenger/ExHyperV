@@ -16,12 +16,40 @@ internal interface IConsoleGpuDelivery : IDisposable
     ulong RequestCpu();
 }
 
+internal interface IConsoleGpuLeaseToken : IDisposable
+{
+    void Complete();
+}
+
 internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, long Sequence, int Width, int Height,
     SafeFileHandle Texture, ulong ReadKey, ulong ReturnKey) : IDisposable
 {
-    private Action? completed;
+    private sealed class CallbackLease(Action callback) : IConsoleGpuLeaseToken
+    {
+        private Action? pending = callback;
+        public void Complete() => Interlocked.Exchange(ref pending, null)?.Invoke();
+        public void Dispose() => Interlocked.Exchange(ref pending, null);
+    }
+
+    internal void SetLease(Action release) { IsLeased = true; completion = new CallbackLease(release); }
+
+    private ConsoleGpuMailbox? mailbox;
+    private IConsoleGpuLeaseToken? completion;
     internal bool IsLeased { get; private set; }
-    internal void SetLease(Action release) { IsLeased = true; completed = release; }
-    internal void CompleteRead() => Interlocked.Exchange(ref completed, null)?.Invoke();
-    public void Dispose() => Texture.Dispose();
+    internal void SetLease(ConsoleGpuMailbox source)
+    {
+        completion = source.RetainCompletion(Sequence);
+        mailbox = source;
+        IsLeased = true;
+    }
+
+    internal bool MarkReadSubmitted() => mailbox == null || mailbox.MarkInFlight(Sequence);
+    internal IConsoleGpuLeaseToken? DetachLeaseCompletion() => Interlocked.Exchange(ref completion, null);
+    internal void CompleteRead() => DetachLeaseCompletion()?.Complete();
+
+    public void Dispose()
+    {
+        DetachLeaseCompletion()?.Dispose();
+        Texture.Dispose();
+    }
 }

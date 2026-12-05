@@ -112,8 +112,8 @@ internal sealed class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Ac
             var result = new ConsoleGpuFrame(slot.Adapter, epoch, frame.Slot, sequence, slot.Width, slot.Height, Duplicate(slot.Handle), frame.Read, frame.Return);
             if (mailbox is { } active)
             {
-                long acquired = sequence;
-                result.SetLease(() => active.Acknowledge(acquired));
+                try { result.SetLease(active); }
+                catch { result.Dispose(); throw; }
             }
             return result;
         }

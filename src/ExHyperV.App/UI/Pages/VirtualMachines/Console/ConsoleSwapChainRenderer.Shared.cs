@@ -12,6 +12,55 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     private readonly ExHyperV.ConsoleIpc.ConsoleGpuReadFence readFence = new();
     private readonly Dictionary<int, (nint Texture, nint Mutex)> sharedSlots = [];
 
+    private ConsoleGpuReadFence.PendingReadTracker? pendingFence;
+    private IConsoleGpuLeaseToken? pendingLease;
+    private RegisteredWaitHandle? pendingWait;
+    private nint pendingTexture, pendingDevice;
+    private int stalledResourcesReleased;
+
+    private void WatchLateRead(ConsoleGpuFrame frame)
+    {
+        pendingFence = readFence.DetachPendingFence();
+        pendingLease = frame.DetachLeaseCompletion();
+        pendingTexture = sharedSlots[frame.Slot].Texture;
+        pendingDevice = device;
+        ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(pendingTexture, 1))(pendingTexture);
+        ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(pendingDevice, 1))(pendingDevice);
+        if (pendingFence == null) return;
+        long start = Environment.TickCount64, sequence = frame.Sequence;
+        ulong epoch = frame.Epoch;
+        pendingWait = ThreadPool.RegisterWaitForSingleObject(pendingFence.WaitHandle, (_, _) =>
+        {
+            lock (renderGate)
+            {
+                if (pendingFence?.IsComplete != true) return;
+                pendingLease?.Complete();
+                StopLateRead();
+            }
+            ReleaseStalledResources();
+            log("GpuLateReadCompleted", $"elapsedMs={Environment.TickCount64 - start} epoch={epoch} seq={sequence}");
+            onLateReadCompleted?.Invoke();
+        }, null, 30000, false);
+    }
+
+    // After quarantine no caller can submit work. Final driver releases run off the render gate.
+    private void ReleaseStalledResources()
+    {
+        if (Interlocked.Exchange(ref stalledResourcesReleased, 1) == 0) TearDownDevice();
+    }
+
+    private void StopLateRead()
+    {
+        pendingWait?.Unregister(null);
+        pendingWait = null;
+        pendingLease?.Dispose();
+        pendingLease = null;
+        pendingFence?.Dispose();
+        pendingFence = null;
+        Release(ref pendingTexture);
+        Release(ref pendingDevice);
+    }
+
     private struct AdapterDesc
     {
         public fixed char Description[128];
@@ -29,6 +78,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             Release(ref m);
             Release(ref t);
         }
+        if (sharedSlots.Count != 0 && !readStalled && context != 0 && device != 0 &&
+            ConsoleGpuReadFence.GetDeviceRemovedReason(device) == 0)
+            ((delegate* unmanaged[Stdcall]<nint, void>)Slot(context, 111))(context);
         sharedSlots.Clear();
         sharedEpoch = 0;
         sharedSequence = 0;
@@ -39,18 +91,27 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         using var guard = renderGate.EnterScope();
         if (IsDisabled) return ConsoleGpuPresentResult.PermanentFailure;
         int hr = PresentShared(frame, dipWidth, dipHeight, out string stage);
-        var result = ClassifyGpuPresentError(hr, stage);
+        var result = ClassifyGpuPresentError(hr, stage, frame.IsLeased, readFence.LastDeviceRemovedHr);
         if (hr >= 0) return result;
-        string fenceFailure = readFence.Failure;
-        log("GpuPresentFailed", $"stage={stage} hr=0x{hr:X8} result={result} fence={fenceFailure} size={frame.Width}x{frame.Height} out={outputWidth}x{outputHeight} leased={frame.IsLeased}");
+        var output = OutputSize(frame, dipWidth, dipHeight);
+        log("GpuPresentFailed", $"stage={stage} hr=0x{hr:X8} result={result} fence={readFence.Failure} fenceKind={readFence.Kind} removedHr=0x{readFence.LastDeviceRemovedHr:X8} adapter=0x{frame.AdapterLuid:X} epoch={frame.Epoch} seq={frame.Sequence} dst=backing size={frame.Width}x{frame.Height} out={output.Width}x{output.Height} prevOut={outputWidth}x{outputHeight} leased={frame.IsLeased} latencyWait={lastLatencyWait}");
+        if (result == ConsoleGpuPresentResult.UnresolvedReadTimeout)
+        {
+            readStalled = true;
+            if (swapChain != 0) bindSwapChain(0);
+            WatchLateRead(frame);
+            return result;
+        }
         ClearSharedSlots();
         if (hr is DxgiErrorDeviceRemoved or DxgiErrorDeviceReset or DxgiErrorDeviceHung or DxgiErrorDriverInternalError
             or DxgiErrorNotFound or DxgiErrorInvalidCall) TearDownDevice();
         return result;
     }
 
-    internal static ConsoleGpuPresentResult ClassifyGpuPresentError(int hr, string stage) => hr switch
+    internal static ConsoleGpuPresentResult ClassifyGpuPresentError(int hr, string stage, bool leased = false, int removedHr = 0) => hr switch
     {
+        unchecked((int)0x800705B4) when leased && stage == "CopyShared" && removedHr == 0
+            => ConsoleGpuPresentResult.UnresolvedReadTimeout,
         >= 0 => ConsoleGpuPresentResult.Presented,
         unchecked((int)0x800705B4) or unchecked((int)0x80070006) or DxgiErrorDeviceRemoved or DxgiErrorDeviceHung
             or DxgiErrorDeviceReset or DxgiErrorWasStillDrawing or DxgiErrorDriverInternalError or DxgiErrorWaitTimeout
@@ -66,7 +127,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     {
         using var guard = renderGate.EnterScope();
         if (frame.IsLeased) { frame.CompleteRead(); return true; }
-        if (EnsureDevice(requiredAdapter: frame.AdapterLuid) < 0 || adapterLuid != frame.AdapterLuid || OpenSlot(frame, out var slot) < 0)
+        if (IsDisabled || EnsureDevice(requiredAdapter: frame.AdapterLuid) < 0 || adapterLuid != frame.AdapterLuid || OpenSlot(frame, out var slot) < 0)
             return false;
         nint texture = slot.Texture, mutex = slot.Mutex;
         try
@@ -92,7 +153,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         if (!HasSurface(frame.Width, frame.Height))
         {
             stage = "EnsureSurface";
-            hr = EnsureSurfaceResources(frame.Width, frame.Height, output.Width, output.Height);
+            hr = EnsureSurfaceResources(frame.Width, frame.Height, prepareOnly: true);
             if (hr < 0) return hr;
         }
         if (sharedEpoch != frame.Epoch)
@@ -112,18 +173,15 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             sharedSlots.Add(frame.Slot, slot);
         }
 
-        if (output.Width != width || output.Height != height)
-        {
-            // The scaler and screenshots both need this full-resolution source. Replace it
-            // before resizing so there is no need to save the previous swap-chain frame.
-            stage = "Backing";
-            hr = EnsureBackingTexture();
-            if (hr < 0) return hr;
-            stage = "CopyShared";
-            hr = CopySharedFrame(frame, slot, backingTexture);
-            if (hr < 0) return hr;
-            latestFrameInSwapChain = false;
-        }
+        stage = "Backing";
+        hr = EnsureBackingTexture();
+        if (hr < 0) return hr;
+        stage = "CopyShared";
+        hr = CopySharedFrame(frame, slot, backingTexture);
+        if (hr < 0) return hr;
+        latestFrameInSwapChain = false;
+        hasFrame = true;
+        sharedSequence = frame.Sequence;
         stage = "ResizeOutput";
         hr = ResizeOutput(output.Width, output.Height);
         if (hr < 0) return hr;
@@ -134,36 +192,18 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             hr = ApplyMatrixTransform(scale.ScaleX, scale.ScaleY);
             if (hr < 0) return hr;
         }
-        if (IsOutputScaled)
-        {
-            stage = "PresentScaled";
-            hr = PresentGpuBacking(dipWidth, dipHeight, frame.IsLeased);
-        }
-        else
-        {
-            nint buffer = 0;
-            stage = "GetBuffer";
-            hr = GetSwapChainBuffer(0, &buffer);
-            if (hr < 0) return hr;
-            stage = "CopyShared";
-            try { hr = CopySharedFrame(frame, slot, buffer); }
-            finally { Release(ref buffer); }
-            if (hr < 0) return hr;
-            stage = "Present";
-            hr = PresentFullBuffer(frame.IsLeased);
-            latestFrameInSwapChain = hr >= 0;
-        }
-        hasFrame = hr >= 0;
-        if (hasFrame) sharedSequence = frame.Sequence;
-        return hr;
+        stage = "Present";
+        return PresentGpuBacking(dipWidth, dipHeight, frame.IsLeased);
     }
 
     private int CopySharedFrame(ConsoleGpuFrame frame, (nint Texture, nint Mutex) slot, nint destination)
     {
         if (frame.IsLeased)
         {
+            if (!frame.MarkReadSubmitted()) return unchecked((int)0x80070006);
             CopyResource(destination, slot.Texture);
-            if (!readFence.Wait(device, context)) return unchecked((int)0x800705B4);
+            if (!readFence.Wait(device, context))
+                return readFence.LastDeviceRemovedHr < 0 ? readFence.LastDeviceRemovedHr : unchecked((int)0x800705B4);
             frame.CompleteRead();
             return 0;
         }
@@ -191,6 +231,8 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
 
     private int PresentFullFromBacking(bool synchronize)
     {
+        int wait = WaitForPresent();
+        if (wait != 0) return wait > 0 ? 0 : wait;
         nint buffer = 0;
         int hr = GetSwapChainBuffer(0, &buffer);
         if (hr < 0) return hr;
@@ -273,7 +315,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     internal Readback? BeginReadback()
     {
         using var guard = renderGate.EnterScope();
-        if (!hasFrame) return null;
+        if (IsDisabled || !hasFrame) return null;
         var desc = new D3D11Texture2DDesc { Width = (uint)width, Height = (uint)height, MipLevels = 1,
             ArraySize = 1, Format = FormatBgra8Unorm, SampleDescCount = 1, Usage = UsageStaging, CPUAccessFlags = 0x20000 };
         nint staging = 0;
@@ -286,16 +328,17 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         }
         ((delegate* unmanaged[Stdcall]<nint, void>)Slot(context, 111))(context); // Flush
         ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(context, 1))(context);
-        return new(context, staging, width, height, renderGate);
+        return new(context, staging, width, height, renderGate, () => readStalled);
     }
 
-    internal sealed class Readback(nint sourceContext, nint staging, int width, int height, Lock renderGate) : IDisposable
+    internal sealed class Readback(nint sourceContext, nint staging, int width, int height, Lock renderGate, Func<bool> stalled) : IDisposable
     {
         private nint ctx = sourceContext, texture = staging;
 
         internal ConsoleFrame? Read()
         {
             using var guard = renderGate.EnterScope();
+            if (stalled()) return null;
             D3D11MappedSubresource mapped;
             int hr = ((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, uint, D3D11MappedSubresource*, int>)Slot(ctx, 14))(
                 ctx, texture, 0, 1, 0x100000, &mapped); // READ, DO_NOT_WAIT

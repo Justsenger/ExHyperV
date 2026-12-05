@@ -51,6 +51,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
     private readonly Dictionary<string, RawSample> diskRead = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RawSample> diskWrite = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RawSample> gpuEngineBaselines = new(StringComparer.OrdinalIgnoreCase);
+    private readonly GpuEngineOccurrences gpuOccurrences = new();
     private readonly List<string> staleKeys = [];
     private ulong generation;
     private readonly record struct RawSample(PdhRawCounter Raw, ulong Generation, double? Value, bool Invalid, int DiskNumber);
@@ -101,6 +102,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
             batch.TryForEachRawItem(slot.Handle, ref slot, VisitEngine, out _);
         }
         Prune(gpuEngineBaselines);
+        gpuOccurrences.Prune(generation);
         var memory = new Dictionary<string, HostGpuMemoryReading>(StringComparer.OrdinalIgnoreCase);
         ReadMemory(gpuAdapterDedSlot, 0);
         ReadMemory(gpuAdapterSharedSlot, 1);
@@ -126,7 +128,11 @@ public sealed class HostDeviceTelemetryService : IDisposable
         {
             if (GpuPerformanceCounterParser.TryParseEngineInstance(name, out _, out var luid, out int engine, out _, out var kind)
                 && kind != GpuEngineCategory.Unknown && engine >= 0 && ResolveDevice(luid) is { } id)
-                gpuReadings.Add((id, engine, (int)kind, SampleRate(gpuEngineBaselines, slot, name, raw)));
+            {
+                Span<char> buffer = stackalloc char[256];
+                var key = gpuOccurrences.Key(name, generation, buffer);
+                gpuReadings.Add((id, engine, (int)kind, SampleRate(gpuEngineBaselines, slot, key, raw)));
+            }
         }
 
         void ReadMemory(PdhCounterSlot slot, int kind)
@@ -206,6 +212,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
         diskRead.Clear();
         diskWrite.Clear();
         gpuEngineBaselines.Clear();
+        gpuOccurrences.Clear();
     }
 
     internal static Dictionary<string, HostGpuActivity> GroupGpuReadings(

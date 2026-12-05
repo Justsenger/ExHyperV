@@ -10,6 +10,27 @@ namespace ExHyperV.Core.Tests;
 public sealed class HostDeviceTelemetryTests
 {
     [TestMethod]
+    public void DuplicateRawEngineNamesContributeToOnePhysicalEngine()
+    {
+        var occurrences = new GpuEngineOccurrences();
+        var baselines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var lookup = baselines.GetAlternateLookup<ReadOnlySpan<char>>();
+        var readings = new List<(string, int, int, double?)>();
+        Span<char> buffer = stackalloc char[256];
+        for (ulong tick = 1; tick <= 2; tick++)
+        {
+            foreach (int increment in new[] { 5, 10, 15 })
+            {
+                var key = occurrences.Key("pid_17_luid_0x0_0x1_phys_0_eng_0_engtype_3D", tick, buffer);
+                int raw = increment * (int)tick;
+                if (tick == 2) readings.Add(("gpu", 0, 0, raw - lookup[key]));
+                lookup[key] = raw;
+            }
+        }
+        Assert.AreEqual(30d, HostDeviceTelemetryService.GroupGpuReadings(readings)["gpu"].Pct3D);
+    }
+
+    [TestMethod]
     public void SpanParsersPreserveTokenAndSuffixRules()
     {
         Assert.IsFalse(GpuPerformanceCounterParser.TryParseLuid("luid__0x1".AsSpan(), out _));

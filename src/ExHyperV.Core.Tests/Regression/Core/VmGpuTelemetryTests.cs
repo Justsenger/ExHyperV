@@ -10,6 +10,32 @@ namespace ExHyperV.Core.Tests;
 public sealed class VmGpuTelemetryTests
 {
     [TestMethod]
+    [DataRow(48)]
+    [DataRow(256)]
+    public void RawEngineSubInstancesKeepSeparateBaselinesAcrossTicks(int length)
+    {
+        string name = new('a', length);
+        var occurrences = new GpuEngineOccurrences();
+        var baselines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var lookup = baselines.GetAlternateLookup<ReadOnlySpan<char>>();
+        Span<char> buffer = stackalloc char[256];
+        for (ulong tick = 1; tick <= 2; tick++)
+        {
+            int sum = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                var key = occurrences.Key(name, tick, buffer);
+                Assert.AreEqual(i == 0 ? name : $"{name}#{i}", key.ToString());
+                int value = (int)tick * (i + 1);
+                if (tick == 2) sum += value - lookup[key];
+                lookup[key] = value;
+            }
+            if (tick == 2) Assert.AreEqual(6, sum);
+            occurrences.Prune(tick);
+        }
+    }
+
+    [TestMethod]
     public void UniquePidMapDropsOnlyPidsSharedAcrossVirtualMachines()
     {
         var first = Guid.NewGuid();

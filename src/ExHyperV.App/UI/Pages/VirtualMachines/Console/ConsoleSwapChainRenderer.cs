@@ -7,7 +7,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 // Maintains a GPU backing texture and tracks per-frame dirty history so partial updates upload
 // and copy only changed rectangles while keeping all flip-sequential buffers coherent.
 internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bindSwapChain,
-    Func<(float X, float Y)> compositionScale, Action<string, string> log) : IDisposable
+    Func<(float X, float Y)> compositionScale, Action<string, string> log, Action? onLateReadCompleted = null) : IDisposable
 {
     private const int BufferCount = 3;
     private const int DriverHardware = 1;
@@ -60,25 +60,30 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private bool hasFrame;
     private bool lastPresentOccluded;
     private bool disabled;
+    private volatile bool readStalled;
+    private bool presentPending;
+    private long nextLatencyLog;
+    private string lastLatencyWait = "None";
+    internal bool IsReadStalled => readStalled;
     private bool disposed;
 
     internal void Prewarm(long adapterLuid)
     {
         using var guard = renderGate.EnterScope();
-        if (disposed || disabled || adapterLuid == 0 ||
+        if (IsDisabled || adapterLuid == 0 ||
             (device != 0 && context != 0 && factory != 0 && this.adapterLuid == adapterLuid)) return;
         if (EnsureDevice(requiredAdapter: adapterLuid) < 0) TearDownDevice();
     }
 
-    internal bool IsDisabled => disabled || disposed;
+    internal bool IsDisabled => disabled || disposed || readStalled;
     internal bool HasSurface(int sourceWidth, int sourceHeight) =>
-        swapChain != 0 && width == sourceWidth && height == sourceHeight;
+        !IsDisabled && swapChain != 0 && width == sourceWidth && height == sourceHeight;
 
     internal bool TryPresent(ConsoleFrame frame, ConsoleFrameDamage damage, double surfaceDipWidth, double surfaceDipHeight)
     {
         using var guard = renderGate.EnterScope();
-        if (disabled || disposed || frame.Width <= 0 || frame.Height <= 0) return false;
-        if (hasFrame && width == frame.Width && height == frame.Height && !damage.Full &&
+        if (IsDisabled || frame.Width <= 0 || frame.Height <= 0) return false;
+        if (!presentPending && hasFrame && width == frame.Width && height == frame.Height && !damage.Full &&
             damage.Dirty.Length == 0 && damage.Moves.Length == 0) return true;
 
         for (int attempt = 0; attempt < 2; attempt++)
@@ -101,9 +106,9 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     internal bool UpdateDisplaySize(double surfaceDipWidth, double surfaceDipHeight)
     {
         using var guard = renderGate.EnterScope();
-        if (disabled || disposed || swapChain == 0 || width <= 0 || height <= 0) return true;
+        if (IsDisabled || swapChain == 0 || width <= 0 || height <= 0) return true;
         var (scaleX, scaleY) = ComputeScale(surfaceDipWidth, surfaceDipHeight, outputWidth, outputHeight);
-        if (Math.Abs(scaleX - lastScaleX) <= 1e-5f && Math.Abs(scaleY - lastScaleY) <= 1e-5f) return true;
+        if (!presentPending && Math.Abs(scaleX - lastScaleX) <= 1e-5f && Math.Abs(scaleY - lastScaleY) <= 1e-5f) return true;
 
         int hr = ApplyMatrixTransform(scaleX, scaleY);
         if (hr < 0)
@@ -126,6 +131,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     internal void Clear()
     {
         using var guard = renderGate.EnterScope();
+        if (readStalled) return;
         disabled = false;
         hasFrame = false;
         lastPresentOccluded = false;
@@ -141,7 +147,15 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         using var guard = renderGate.EnterScope();
         if (disposed) return;
         disposed = true;
-        TearDownDevice();
+        if (readStalled)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                lock (renderGate) StopLateRead();
+                ReleaseStalledResources();
+            });
+        }
+        else TearDownDevice();
     }
 
     private int TryPresentCore(
@@ -276,7 +290,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         }
     }
 
-    private int EnsureSurfaceResources(int targetWidth, int targetHeight, int presentWidth = 0, int presentHeight = 0)
+    private int EnsureSurfaceResources(int targetWidth, int targetHeight, bool prepareOnly = false)
     {
         ReleaseScaler();
         latestFrameInSwapChain = false;
@@ -287,7 +301,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         lastPresentOccluded = false;
         Array.Clear(dirtyHistory);
 
-        int hr = ResizeOutput(presentWidth > 0 ? presentWidth : targetWidth, presentHeight > 0 ? presentHeight : targetHeight);
+        int hr = prepareOnly ? 0 : ResizeOutput(targetWidth, targetHeight);
         if (hr >= 0)
         {
             width = targetWidth;
@@ -466,6 +480,8 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private int PresentFromBacking(ConsoleFrameRegion[] changes)
     {
+        int wait = WaitForPresent();
+        if (wait != 0) return wait > 0 ? 0 : wait;
         nint buffer = 0;
         int hr = GetSwapChainBuffer(0, &buffer);
         if (hr < 0) return hr;
@@ -563,9 +579,38 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         return (x > 0 ? 1f / x : 1f, y > 0 ? 1f / y : 1f);
     }
 
+    private int WaitForPresent()
+    {
+        uint result = frameLatencyHandle == 0 ? 0 : WaitForSingleObject(frameLatencyHandle, 16);
+        if (result == 0)
+        {
+            lastLatencyWait = frameLatencyHandle == 0 ? "None" : "Signaled";
+            presentPending = false;
+            return 0;
+        }
+        if (result != 0x102)
+        {
+            int error = Marshal.GetLastPInvokeError();
+            lastLatencyWait = $"WaitErr-{result:X8}-{error}";
+            return error > 0 && result == uint.MaxValue
+                ? unchecked((int)0x80070000) | (error & 0xFFFF)
+                : unchecked((int)0x80004005);
+        }
+
+        lastLatencyWait = "Timeout";
+        presentPending = true;
+        fullFramesRemaining = BufferCount;
+        long now = Environment.TickCount64;
+        if (now >= nextLatencyLog)
+        {
+            nextLatencyLog = now + 5000;
+            log("SwapChainLatencyTimeout", $"out={outputWidth}x{outputHeight}");
+        }
+        return 1;
+    }
+
     private int Present1(DxgiPresentParameters* presentParams, uint syncInterval = 0)
     {
-        if (frameLatencyHandle != 0) _ = WaitForSingleObject(frameLatencyHandle, 16);
         return ((delegate* unmanaged[Stdcall]<nint, uint, uint, DxgiPresentParameters*, int>)Slot(swapChain, 22))(
             swapChain, syncInterval, 0, presentParams);
     }
@@ -579,6 +624,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private void ReleaseSwapChainResources()
     {
+        presentPending = false;
         ReleaseScaler();
         outputWidth = outputHeight = 0;
         scalingUnavailable = false;
@@ -597,7 +643,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
             frameLatencyHandle = 0;
         }
         swapChainFlags = 0;
-        if (swapChain != 0) bindSwapChain(0);
+        if (!readStalled && swapChain != 0) bindSwapChain(0);
         Release(ref swapChain);
     }
 
@@ -618,7 +664,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     private void ClearContextState()
     {
-        if (context != 0)
+        if (!readStalled && context != 0)
         {
             ((delegate* unmanaged[Stdcall]<nint, void>)Slot(context, 110))(context);
             ((delegate* unmanaged[Stdcall]<nint, void>)Slot(context, 111))(context);
@@ -716,7 +762,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
         out uint pFeatureLevel,
         out nint ppImmediateContext);
 
-    [LibraryImport("kernel32.dll")]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial uint WaitForSingleObject(nint handle, uint milliseconds);
 

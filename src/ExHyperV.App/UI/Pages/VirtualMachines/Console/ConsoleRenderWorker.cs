@@ -11,8 +11,11 @@ internal sealed class ConsoleRenderWorker : IDisposable
     private readonly Thread thread;
     private volatile bool disposed;
 
-    internal ConsoleRenderWorker()
+    private readonly Action<Exception> logError;
+
+    internal ConsoleRenderWorker(Action<Exception>? logError = null)
     {
+        this.logError = logError ?? (ex => System.Diagnostics.Trace.TraceError(ex.ToString()));
         thread = new(Loop)
         {
             IsBackground = true,
@@ -68,7 +71,7 @@ internal sealed class ConsoleRenderWorker : IDisposable
             while (queue.TryDequeue(out var work))
             {
                 try { work(); }
-                catch (Exception) { /* Callers isolate fatal device errors inside renderer or task completion. */ }
+                catch (Exception ex) { logError(ex); }
             }
             if (disposed && queue.IsEmpty)
             {
