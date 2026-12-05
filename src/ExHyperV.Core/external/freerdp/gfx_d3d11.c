@@ -514,9 +514,18 @@ static void surface_upload_cpu_rect(ConsoleGfx* gfx, GfxSurface* s, ConsoleRect 
     if (ri <= l || b <= t || !s->cpuMirror) return;
     /* Set opaque alpha cleanly before upload for XRGB surfaces */
     if (s->pixelFormat == PIXEL_FORMAT_BGRX32) {
+        UINT32 count = (UINT32)(ri - l);
         for (INT32 y = t; y < b; y++) {
-            BYTE* p = s->cpuMirror + (size_t)y * s->cpuStride + (size_t)l * 4u + 3u;
-            for (INT32 x = l; x < ri; x++, p += 4) *p = 0xFF;
+            uint32_t* p32 = (uint32_t*)(s->cpuMirror + (size_t)y * s->cpuStride + (size_t)l * 4u);
+            UINT32 x = 0;
+            if (((uintptr_t)p32 & 7u) != 0 && x < count) {
+                p32[x++] |= 0xFF000000u;
+            }
+            uint64_t* p64 = (uint64_t*)(p32 + x);
+            UINT32 pairs = (count - x) >> 1;
+            for (UINT32 i = 0; i < pairs; i++) p64[i] |= 0xFF000000FF000000ULL;
+            x += pairs << 1;
+            if (x < count) p32[x] |= 0xFF000000u;
         }
     }
     D3D11_BOX box = { (UINT)l, (UINT)t, 0, (UINT)ri, (UINT)b, 1 };
@@ -524,17 +533,69 @@ static void surface_upload_cpu_rect(ConsoleGfx* gfx, GfxSurface* s, ConsoleRect 
     ID3D11DeviceContext_UpdateSubresource(gfx->ctx, (ID3D11Resource*)s->texBGRA, 0, &box, src, s->cpuStride, 0);
 }
 
-static void draw_shader_rect(ConsoleGfx* gfx, ID3D11PixelShader* ps, UINT numRtv,
-                             ID3D11RenderTargetView* const* rtvs, UINT numSrv,
-                             ID3D11ShaderResourceView* const* srvs,
-                             ConsoleRect rect, UINT32 surfW, UINT32 surfH,
-                             UINT32 extraZ, UINT32 extraW) {
-    if (rect.right <= rect.left || rect.bottom <= rect.top) return;
-    GfxParamsCB cb = {
-        { (uint32_t)rect.left, (uint32_t)rect.top, (uint32_t)rect.right, (uint32_t)rect.bottom },
-        { surfW, surfH, extraZ, extraW }
-    };
-    ID3D11DeviceContext_UpdateSubresource(gfx->ctx, (ID3D11Resource*)gfx->paramsCb, 0, NULL, &cb, 0, 0);
+/* Upload a non-overlapping REGION16 without touching gap pixels: merges exact full-box coverage
+ * and vertically adjacent identical-width runs into fewer UpdateSubresource driver calls. */
+static void surface_upload_region16(ConsoleGfx* gfx, GfxSurface* s, const REGION16* region) {
+    UINT32 nrects = 0;
+    const RECTANGLE_16* rects = region16_rects(region, &nrects);
+    if (!rects || nrects == 0) return;
+
+    UINT64 sumArea = 0;
+    ConsoleRect bbox = { (INT32)s->width, (INT32)s->height, 0, 0 };
+    UINT32 valid = 0;
+    for (UINT32 i = 0; i < nrects; i++) {
+        INT32 l = i32_max(0, rects[i].left);
+        INT32 t = i32_max(0, rects[i].top);
+        INT32 ri = i32_min((INT32)s->width, rects[i].right);
+        INT32 b = i32_min((INT32)s->height, rects[i].bottom);
+        if (ri <= l || b <= t) continue;
+        sumArea += (UINT64)(ri - l) * (UINT64)(b - t);
+        if (l < bbox.left) bbox.left = l;
+        if (t < bbox.top) bbox.top = t;
+        if (ri > bbox.right) bbox.right = ri;
+        if (b > bbox.bottom) bbox.bottom = b;
+        valid++;
+    }
+    if (valid == 0) return;
+
+    UINT64 bboxArea = (UINT64)(bbox.right - bbox.left) * (UINT64)(bbox.bottom - bbox.top);
+    if (valid == 1 || sumArea == bboxArea) {
+        surface_upload_cpu_rect(gfx, s, bbox);
+        surface_record_dirty(s, bbox);
+        return;
+    }
+
+    BOOL havePending = FALSE;
+    ConsoleRect pending = { 0, 0, 0, 0 };
+    for (UINT32 i = 0; i < nrects; i++) {
+        ConsoleRect rr = {
+            i32_max(0, rects[i].left), i32_max(0, rects[i].top),
+            i32_min((INT32)s->width, rects[i].right), i32_min((INT32)s->height, rects[i].bottom)
+        };
+        if (rr.right <= rr.left || rr.bottom <= rr.top) continue;
+        if (havePending && rr.left == pending.left && rr.right == pending.right && rr.top == pending.bottom) {
+            pending.bottom = rr.bottom;
+        } else if (havePending && rr.top == pending.top && rr.bottom == pending.bottom && rr.left == pending.right) {
+            pending.right = rr.right;
+        } else {
+            if (havePending) {
+                surface_upload_cpu_rect(gfx, s, pending);
+                surface_record_dirty(s, pending);
+            }
+            pending = rr;
+            havePending = TRUE;
+        }
+    }
+    if (havePending) {
+        surface_upload_cpu_rect(gfx, s, pending);
+        surface_record_dirty(s, pending);
+    }
+}
+
+static void draw_shader_begin(ConsoleGfx* gfx, ID3D11PixelShader* ps, UINT numRtv,
+                              ID3D11RenderTargetView* const* rtvs, UINT numSrv,
+                              ID3D11ShaderResourceView* const* srvs,
+                              UINT32 surfW, UINT32 surfH) {
     ID3D11DeviceContext_RSSetState(gfx->ctx, gfx->rsNone);
     D3D11_VIEWPORT vp = { 0.0f, 0.0f, (float)surfW, (float)surfH, 0.0f, 1.0f };
     ID3D11DeviceContext_RSSetViewports(gfx->ctx, 1, &vp);
@@ -545,11 +606,35 @@ static void draw_shader_rect(ConsoleGfx* gfx, ID3D11PixelShader* ps, UINT numRtv
     ID3D11DeviceContext_PSSetConstantBuffers(gfx->ctx, 0, 1, &gfx->paramsCb);
     if (numSrv > 0) ID3D11DeviceContext_PSSetShaderResources(gfx->ctx, 0, numSrv, srvs);
     ID3D11DeviceContext_IASetPrimitiveTopology(gfx->ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+}
+
+static void draw_shader_quad(ConsoleGfx* gfx, ConsoleRect rect, UINT32 surfW, UINT32 surfH,
+                             UINT32 extraZ, UINT32 extraW) {
+    if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+    GfxParamsCB cb = {
+        { (uint32_t)rect.left, (uint32_t)rect.top, (uint32_t)rect.right, (uint32_t)rect.bottom },
+        { surfW, surfH, extraZ, extraW }
+    };
+    ID3D11DeviceContext_UpdateSubresource(gfx->ctx, (ID3D11Resource*)gfx->paramsCb, 0, NULL, &cb, 0, 0);
     ID3D11DeviceContext_Draw(gfx->ctx, 4, 0);
+}
+
+static void draw_shader_end(ConsoleGfx* gfx) {
     ID3D11ShaderResourceView* nullSrv[4] = { NULL, NULL, NULL, NULL };
     ID3D11RenderTargetView* nullRtv[4] = { NULL, NULL, NULL, NULL };
     ID3D11DeviceContext_PSSetShaderResources(gfx->ctx, 0, 4, nullSrv);
     ID3D11DeviceContext_OMSetRenderTargets(gfx->ctx, 4, nullRtv, NULL);
+}
+
+static void draw_shader_rect(ConsoleGfx* gfx, ID3D11PixelShader* ps, UINT numRtv,
+                             ID3D11RenderTargetView* const* rtvs, UINT numSrv,
+                             ID3D11ShaderResourceView* const* srvs,
+                             ConsoleRect rect, UINT32 surfW, UINT32 surfH,
+                             UINT32 extraZ, UINT32 extraW) {
+    if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+    draw_shader_begin(gfx, ps, numRtv, rtvs, numSrv, srvs, surfW, surfH);
+    draw_shader_quad(gfx, rect, surfW, surfH, extraZ, extraW);
+    draw_shader_end(gfx);
 }
 
 static BOOL set_mft_nv12_output(IMFTransform* mft, UINT32* outW, UINT32* outH) {
@@ -1129,8 +1214,9 @@ static UINT gfx_SolidFill(RdpgfxClientContext* context, const RDPGFX_SOLID_FILL_
     if (!gfx || !pdu) return ERROR_INVALID_PARAMETER;
     EnterCriticalSection(&gfx->lock);
     GfxSurface* s = gfx_find_surface(gfx, pdu->surfaceId);
-    if (s) {
+    if (s && pdu->fillRectCount > 0) {
         uint32_t packed = 0xFF000000u | ((uint32_t)pdu->fillPixel.R << 16) | ((uint32_t)pdu->fillPixel.G << 8) | (uint32_t)pdu->fillPixel.B;
+        draw_shader_begin(gfx, gfx->psSolidFill, 1, &s->rtvBGRA, 0, NULL, s->width, s->height);
         for (UINT16 i = 0; i < pdu->fillRectCount; i++) {
             RECTANGLE_16 rf = pdu->fillRects[i];
             ConsoleRect cr = {
@@ -1138,11 +1224,12 @@ static UINT gfx_SolidFill(RdpgfxClientContext* context, const RDPGFX_SOLID_FILL_
                 i32_min((INT32)s->width, rf.right), i32_min((INT32)s->height, rf.bottom)
             };
             if (cr.right > cr.left && cr.bottom > cr.top) {
-                draw_shader_rect(gfx, gfx->psSolidFill, 1, &s->rtvBGRA, 0, NULL, cr, s->width, s->height, 0, packed);
+                draw_shader_quad(gfx, cr, s->width, s->height, 0, packed);
                 surface_mark_gpu_ahead(s, cr);
                 surface_record_dirty(s, cr);
             }
         }
+        draw_shader_end(gfx);
     }
     LeaveCriticalSection(&gfx->lock);
     return CHANNEL_RC_OK;
@@ -1374,14 +1461,18 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                 ID3D11ShaderResourceView* srvs[2] = { s->mainNv12.srvY, s->mainNv12.srvUV };
                 UINT32 mw = u32_min(s->width, s->mainNv12.width);
                 UINT32 mh = u32_min(s->height, s->mainNv12.height);
-                for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
-                    RECTANGLE_16 rr = bs->meta.regionRects[i];
-                    ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)mw, rr.right), i32_min((INT32)mh, rr.bottom) };
-                    if (cr.right > cr.left && cr.bottom > cr.top) {
-                        draw_shader_rect(gfx, gfx->psAvc420, 1, &s->rtvBGRA, 2, srvs, cr, s->width, s->height, 0, 0);
-                        surface_mark_gpu_ahead(s, cr);
-                        surface_record_dirty(s, cr);
+                if (bs->meta.numRegionRects > 0) {
+                    draw_shader_begin(gfx, gfx->psAvc420, 1, &s->rtvBGRA, 2, srvs, s->width, s->height);
+                    for (UINT32 i = 0; i < bs->meta.numRegionRects; i++) {
+                        RECTANGLE_16 rr = bs->meta.regionRects[i];
+                        ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)mw, rr.right), i32_min((INT32)mh, rr.bottom) };
+                        if (cr.right > cr.left && cr.bottom > cr.top) {
+                            draw_shader_quad(gfx, cr, s->width, s->height, 0, 0);
+                            surface_mark_gpu_ahead(s, cr);
+                            surface_record_dirty(s, cr);
+                        }
                     }
+                    draw_shader_end(gfx);
                 }
             } else if (dec < 0 && surface_ensure_cpu_h264(s)) {
                 ConsoleRect fullR = { 0, 0, (INT32)s->width, (INT32)s->height };
@@ -1458,10 +1549,14 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                 ID3D11ShaderResourceView* srvs[2] = { s->mainNv12.srvY, s->mainNv12.srvUV };
                 UINT32 mw = u32_min(s->width, s->mainNv12.width);
                 UINT32 mh = u32_min(s->height, s->mainNv12.height);
-                for (UINT32 i = 0; i < m->meta.numRegionRects; i++) {
-                    RECTANGLE_16 rr = m->meta.regionRects[i];
-                    ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)mw, rr.right), i32_min((INT32)mh, rr.bottom) };
-                    draw_shader_rect(gfx, gfx->psAvc444Luma, 3, rtvs, 2, srvs, cr, s->width, s->height, 0, 0);
+                if (m->meta.numRegionRects > 0) {
+                    draw_shader_begin(gfx, gfx->psAvc444Luma, 3, rtvs, 2, srvs, s->width, s->height);
+                    for (UINT32 i = 0; i < m->meta.numRegionRects; i++) {
+                        RECTANGLE_16 rr = m->meta.regionRects[i];
+                        ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)mw, rr.right), i32_min((INT32)mh, rr.bottom) };
+                        draw_shader_quad(gfx, cr, s->width, s->height, 0, 0);
+                    }
+                    draw_shader_end(gfx);
                 }
             }
             if (haveAux) {
@@ -1472,25 +1567,37 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                 UINT32 ah = u32_min(s->height, s->auxNv12.height);
                 UINT32 alignedW = s->width + ((s->width % 32u != 0u) ? (32u - s->width % 32u) : 0u);
                 if (alignedW > s->auxNv12.width) alignedW = s->auxNv12.width;
-                for (UINT32 i = 0; i < a->meta.numRegionRects; i++) {
-                    RECTANGLE_16 rr = a->meta.regionRects[i];
-                    ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)aw, rr.right), i32_min((INT32)ah, rr.bottom) };
-                    draw_shader_rect(gfx, isV2 ? gfx->psAvc444ChromaV2 : gfx->psAvc444ChromaV1,
-                                     2, rtvs, 2, srvs, cr, s->width, s->height, alignedW, 0);
-                    if (!isV2 && ((cr.bottom - cr.top) & 15) != 0) {
-                        draw_shader_rect(gfx, gfx->psAvc444ChromaV1, 1, &s->rtvU444, 2, srvs, cr, s->width, s->height, alignedW, 1);
+                if (isV2) {
+                    if (a->meta.numRegionRects > 0) {
+                        draw_shader_begin(gfx, gfx->psAvc444ChromaV2, 2, rtvs, 2, srvs, s->width, s->height);
+                        for (UINT32 i = 0; i < a->meta.numRegionRects; i++) {
+                            RECTANGLE_16 rr = a->meta.regionRects[i];
+                            ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)aw, rr.right), i32_min((INT32)ah, rr.bottom) };
+                            draw_shader_quad(gfx, cr, s->width, s->height, alignedW, 0);
+                        }
+                        draw_shader_end(gfx);
+                    }
+                } else {
+                    for (UINT32 i = 0; i < a->meta.numRegionRects; i++) {
+                        RECTANGLE_16 rr = a->meta.regionRects[i];
+                        ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)aw, rr.right), i32_min((INT32)ah, rr.bottom) };
+                        draw_shader_rect(gfx, gfx->psAvc444ChromaV1, 2, rtvs, 2, srvs, cr, s->width, s->height, alignedW, 0);
+                        if (((cr.bottom - cr.top) & 15) != 0) {
+                            draw_shader_rect(gfx, gfx->psAvc444ChromaV1, 1, &s->rtvU444, 2, srvs, cr, s->width, s->height, alignedW, 1);
+                        }
                     }
                 }
             }
             if (haveMain || haveAux) {
                 ID3D11ShaderResourceView* yuvSrvs[3] = { s->srvY444, s->srvU444, s->srvV444 };
-                if (haveMain) {
-                    const RDPGFX_AVC420_BITMAP_STREAM* m = &bs->bitstream[0];
+                draw_shader_begin(gfx, gfx->psAvc444ToBgra, 1, &s->rtvBGRA, 3, yuvSrvs, s->width, s->height);
+                const RDPGFX_AVC420_BITMAP_STREAM* m = haveMain ? &bs->bitstream[0] : NULL;
+                if (m) {
                     for (UINT32 i = 0; i < m->meta.numRegionRects; i++) {
                         RECTANGLE_16 rr = m->meta.regionRects[i];
                         ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
                         if (cr.right > cr.left && cr.bottom > cr.top) {
-                            draw_shader_rect(gfx, gfx->psAvc444ToBgra, 1, &s->rtvBGRA, 3, yuvSrvs, cr, s->width, s->height, 0, 0);
+                            draw_shader_quad(gfx, cr, s->width, s->height, 0, 0);
                             surface_mark_gpu_ahead(s, cr);
                             surface_record_dirty(s, cr);
                         }
@@ -1498,16 +1605,30 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                 }
                 if (haveAux) {
                     const RDPGFX_AVC420_BITMAP_STREAM* a = (bs->LC == 0) ? &bs->bitstream[1] : &bs->bitstream[0];
+                    UINT32 compareBudget = 256u;
                     for (UINT32 i = 0; i < a->meta.numRegionRects; i++) {
                         RECTANGLE_16 rr = a->meta.regionRects[i];
                         ConsoleRect cr = { i32_max(0, rr.left), i32_max(0, rr.top), i32_min((INT32)s->width, rr.right), i32_min((INT32)s->height, rr.bottom) };
-                        if (cr.right > cr.left && cr.bottom > cr.top) {
-                            draw_shader_rect(gfx, gfx->psAvc444ToBgra, 1, &s->rtvBGRA, 3, yuvSrvs, cr, s->width, s->height, 0, 0);
+                        if (cr.right <= cr.left || cr.bottom <= cr.top) continue;
+                        BOOL covered = FALSE;
+                        if (m && compareBudget > 0u) {
+                            for (UINT32 j = 0; j < m->meta.numRegionRects; j++) {
+                                if (compareBudget-- == 0u) break;
+                                RECTANGLE_16 mr = m->meta.regionRects[j];
+                                if (mr.left <= cr.left && mr.top <= cr.top && mr.right >= cr.right && mr.bottom >= cr.bottom) {
+                                    covered = TRUE;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!covered) {
+                            draw_shader_quad(gfx, cr, s->width, s->height, 0, 0);
                             surface_mark_gpu_ahead(s, cr);
                             surface_record_dirty(s, cr);
                         }
                     }
                 }
+                draw_shader_end(gfx);
             }
             break;
         }
@@ -1555,14 +1676,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
                                        s->cpuMirror, s->pixelFormat, s->cpuStride,
                                        cmd->left, cmd->top, &invalid, (UINT16)cmd->surfaceId,
                                        gfx->activeFrameId) >= 0) {
-                UINT32 nrects = 0;
-                const RECTANGLE_16* rects = region16_rects(&invalid, &nrects);
-                for (UINT32 i = 0; i < nrects; i++) {
-                    ConsoleRect rr = { i32_max(0, rects[i].left), i32_max(0, rects[i].top),
-                                       i32_min((INT32)s->width, rects[i].right), i32_min((INT32)s->height, rects[i].bottom) };
-                    surface_upload_cpu_rect(gfx, s, rr);
-                    surface_record_dirty(s, rr);
-                }
+                surface_upload_region16(gfx, s, &invalid);
             }
             region16_uninit(&invalid);
             break;
@@ -1592,14 +1706,7 @@ static UINT gfx_SurfaceCommand(RdpgfxClientContext* context, const RDPGFX_SURFAC
             region16_init(&invalid);
             if (rfx_process_message(gfx->codecs->rfx, cmd->data, cmd->length, cmd->left, cmd->top,
                                     s->cpuMirror, s->pixelFormat, s->cpuStride, s->height, &invalid)) {
-                UINT32 nrects = 0;
-                const RECTANGLE_16* rects = region16_rects(&invalid, &nrects);
-                for (UINT32 i = 0; i < nrects; i++) {
-                    ConsoleRect rr = { i32_max(0, rects[i].left), i32_max(0, rects[i].top),
-                                       i32_min((INT32)s->width, rects[i].right), i32_min((INT32)s->height, rects[i].bottom) };
-                    surface_upload_cpu_rect(gfx, s, rr);
-                    surface_record_dirty(s, rr);
-                }
+                surface_upload_region16(gfx, s, &invalid);
             }
             region16_uninit(&invalid);
             break;

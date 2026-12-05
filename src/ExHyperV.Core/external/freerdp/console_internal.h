@@ -42,7 +42,7 @@ typedef struct {
     BOOL enhanced; exhv_callback callback; void* user;
     UINT32 frameWidth, frameHeight, cursorX, cursorY;
     UINT64 cursorRevision;
-    BOOL cursorEmitPending;
+    BOOL cursorEmitPending, cursorShapeInitialized;
     ConsoleCursor* cursor; DispClientContext* disp;
     CliprdrClientContext* clip; BOOL clipReady, localSnapshotProvided;
     ClipItem local[3], remote[3]; UINT32 localCount, remoteCount, remoteIndex;

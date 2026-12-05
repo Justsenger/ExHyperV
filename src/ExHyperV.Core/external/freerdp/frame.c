@@ -309,14 +309,30 @@ BOOL console_frame_region(ConsoleContext* c,const BYTE* pixels,UINT32 w,UINT32 h
 BOOL console_frame(ConsoleContext* c,const BYTE* pixels,UINT32 w,UINT32 h,UINT32 stride,BOOL bottomUp){
     return console_frame_region(c,pixels,w,h,stride,bottomUp,0,0,(INT32)w,(INT32)h,TRUE);
 }
+static BOOL cursor_equals(const ConsoleCursor* cur,const BYTE* pixels,UINT32 w,UINT32 h,UINT32 hotX,UINT32 hotY,size_t bytes){
+    return cur&&pixels&&cur->width==w&&cur->height==h&&cur->hotX==hotX&&cur->hotY==hotY&&memcmp(cur->pixels,pixels,bytes)==0;
+}
 BOOL console_cursor_set(ConsoleContext* c,const BYTE* pixels,UINT32 w,UINT32 h,UINT32 hotX,UINT32 hotY){
     ConsoleCursor* cursor=NULL;
+    size_t bytes=0;
     if(pixels){
         if(!w||!h||w>384||h>384||hotX>=w||hotY>=h)return FALSE;
-        size_t bytes=(size_t)w*h*4;cursor=malloc(sizeof(*cursor)+bytes);if(!cursor)return FALSE;
+        bytes=(size_t)w*h*4;
+    }
+    EnterCriticalSection(&c->outputGate);
+    BOOL unchanged=pixels?cursor_equals(c->cursor,pixels,w,h,hotX,hotY,bytes):(c->cursor==NULL&&c->cursorShapeInitialized);
+    LeaveCriticalSection(&c->outputGate);
+    if(unchanged)return TRUE;
+    if(pixels){
+        cursor=malloc(sizeof(*cursor)+bytes);if(!cursor)return FALSE;
         cursor->references=1;cursor->width=w;cursor->height=h;cursor->hotX=hotX;cursor->hotY=hotY;memcpy(cursor->pixels,pixels,bytes);
     }
-    EnterCriticalSection(&c->outputGate);ConsoleCursor* old=c->cursor;c->cursor=cursor;c->cursorRevision++;c->cursorEmitPending=TRUE;LeaveCriticalSection(&c->outputGate);
+    EnterCriticalSection(&c->outputGate);
+    unchanged=pixels?cursor_equals(c->cursor,pixels,w,h,hotX,hotY,bytes):(c->cursor==NULL&&c->cursorShapeInitialized);
+    ConsoleCursor* old=NULL;
+    if(!unchanged){old=c->cursor;c->cursor=cursor;c->cursorShapeInitialized=TRUE;c->cursorRevision++;c->cursorEmitPending=TRUE;}
+    LeaveCriticalSection(&c->outputGate);
+    if(unchanged){free(cursor);return TRUE;}
     cursor_release(old);SetEvent(c->outputReady);return TRUE;
 }
 BOOL console_cursor_position(ConsoleContext* c,UINT32 x,UINT32 y){
@@ -330,14 +346,16 @@ BOOL console_cursor_pop_pending(ConsoleContext* c,UINT32* w,UINT32* h,UINT32* ho
     EnterCriticalSection(&c->outputGate);
     BOOL emit=c->cursorEmitPending&&InterlockedCompareExchange(&c->nativeCursor,0,0)!=0;
     if(emit){
-        c->cursorEmitPending=FALSE;
         if(c->cursor){
             UINT32 bytes=c->cursor->width*c->cursor->height*4u;
             BYTE* copy=malloc(bytes);
             if(copy){
                 memcpy(copy,c->cursor->pixels,bytes);
                 *w=c->cursor->width;*h=c->cursor->height;*hotX=c->cursor->hotX;*hotY=c->cursor->hotY;*pixels=copy;*byteLength=bytes;
+                c->cursorEmitPending=FALSE;
             }else emit=FALSE;
+        }else{
+            c->cursorEmitPending=FALSE;
         }
     }
     LeaveCriticalSection(&c->outputGate);
@@ -1007,6 +1025,21 @@ done:
     if(!console_frame_region(&c,base,4,3,16,FALSE,1,1,3,2,FALSE)||!(frame=console_frame_next(&c))||frame->flags||frame->left!=1||frame->top!=1||frame->right!=3||frame->bottom!=2){error=27;goto cursor_done;}
     InterlockedExchange(&c.nativeCursor,1);
     if(!console_cursor_set(&c,cursor,2,2,0,0)||!console_cursor_position(&c,2,1)||!console_frame_region(&c,base,4,3,16,FALSE,0,0,1,1,FALSE)){error=28;goto cursor_done;}
+    {
+        UINT32 cw,ch,chx,chy,cbl;BYTE* cpix=NULL;UINT64 revBefore=c.cursorRevision;
+        if(!console_cursor_pop_pending(&c,&cw,&ch,&chx,&chy,&cpix,&cbl)){error=31;goto cursor_done;}
+        free(cpix);
+        if(!console_cursor_set(&c,cursor,2,2,0,0)||c.cursorRevision!=revBefore||c.cursorEmitPending){error=32;goto cursor_done;}
+    }
+    {
+        ConsoleContext nullTest={0};InitializeCriticalSection(&nullTest.outputGate);
+        console_cursor_position(&nullTest,5,6);
+        BOOL firstNullOk=console_cursor_set(&nullTest,NULL,0,0,0,0)&&nullTest.cursorEmitPending&&nullTest.cursorShapeInitialized;
+        nullTest.cursorEmitPending=FALSE;
+        BOOL secondNullDedup=console_cursor_set(&nullTest,NULL,0,0,0,0)&&!nullTest.cursorEmitPending;
+        DeleteCriticalSection(&nullTest.outputGate);
+        if(!firstNullOk||!secondNullDedup){error=33;goto cursor_done;}
+    }
     frame=console_frame_next(&c);
     if(!frame||frame->flags||frame->left!=0||frame->top!=0||frame->right!=1||frame->bottom!=1||memcmp(frame->pixels,expected,sizeof(expected))){error=29;goto cursor_done;}
     console_cursor_position(&c,3,2);if(console_frame_next(&c)){error=30;goto cursor_done;}
