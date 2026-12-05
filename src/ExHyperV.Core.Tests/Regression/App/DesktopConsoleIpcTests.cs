@@ -34,6 +34,39 @@ public sealed class DesktopConsoleIpcTests
         Assert.AreEqual(ConsoleExtensionStateCode.Ready, (await opening.WaitAsync(Timeout)).Snapshot.Host.Code);
     }
 
+    [TestMethod, DataRow(false), DataRow(true)]
+    public async Task QuickDesktopDisconnectRefreshesTheSnapshotWithoutFlashingOffline(bool asyncInspection)
+    {
+        using var peer = new ConsoleIpcTestPeer(false);
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        var access = Inspect(client, vm);
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, access);
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Connected += () => connected.TrySetResult();
+        session.Disconnected += _ => disconnected.TrySetResult();
+        session.Start();
+        await connected.Task.WaitAsync(Timeout);
+
+        long beforeRefresh = Environment.TickCount64;
+        access = client.Inspect(vm, "viewer", wait: true, fresh: true);
+        await session.DisconnectAsync().WaitAsync(Timeout);
+        await disconnected.Task.WaitAsync(Timeout);
+        var reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        peer.SnapshotReply = reply.Task;
+        peer.SnapshotVersion = access.Snapshot.Version + 1;
+        var cached = client.Inspect(vm, "viewer", wait: false);
+        Assert.IsTrue(Environment.TickCount64 - beforeRefresh < 1000, "Inspection must precede the original cache expiry.");
+        Assert.AreEqual(ConsoleExtensionStateCode.Ready, cached.Snapshot.Host.Code);
+        Assert.AreEqual(access.Snapshot.Version, cached.Snapshot.Version);
+        reply.SetResult();
+        var refreshed = asyncInspection
+            ? await client.InspectForConnectionAsync(vm, "viewer", CancellationToken.None)
+            : client.Inspect(vm, "viewer", wait: true, fresh: false);
+        Assert.AreEqual(peer.SnapshotVersion, refreshed.Snapshot.Version);
+    }
+
     [TestMethod]
     public async Task SilentExtensionEndsConnectionInspection()
     {

@@ -24,7 +24,8 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
     internal readonly TaskCompletionSource CpuRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal IpcPacket? OpenRequest { get; private set; }
-    internal Task SnapshotReply { get; init; } = Task.CompletedTask;
+    internal ulong SnapshotVersion { get; set; } = 2;
+    internal Task SnapshotReply { get; set; } = Task.CompletedTask;
     internal bool ListModesInSnapshot { get; init; } = true;
     internal int ModeQueries;
     internal Task SessionClosed => sessionLoop;
@@ -203,7 +204,7 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
 
     private void Snapshot(BinaryWriter w)
     {
-        w.Write(2UL);
+        w.Write(SnapshotVersion);
         for (int i = 0; i < 4; i++) w.Write(6);
         w.Write(Gpu ? 2 : 1); w.Write(7UL); w.Write(63ul); w.Write(63ul);
         var control = Control;

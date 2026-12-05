@@ -293,7 +293,11 @@ internal sealed class ConsoleIpcClient(ConsoleIpcDiscovery discovery, int role) 
             {
                 if (!entries.TryGetValue((options.VmId, access.Subject), out var entry) ||
                     entry.Current.Instance != access.Instance || entry.Grant.Token != access.Revoked) return;
-                if (next == null && entry.ControlOwner != owner) return;
+                if (next == null)
+                {
+                    if (entry.ControlOwner != owner) return;
+                    entry.Expires = Math.Min(entry.Expires, Environment.TickCount64);
+                }
                 entry.ControlOwner = next == null ? null : owner;
                 entry.Current = entry.Current with { Snapshot = WithControl(entry.Current.Snapshot,
                     next ?? entry.SnapshotControl ?? entry.Current.Snapshot.Control) };
