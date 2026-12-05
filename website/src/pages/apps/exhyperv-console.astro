@@ -265,6 +265,15 @@ import '../../shells/win11/win11-tokens.css';
           applyTheme(info.theme);
           if (!applyLaunchPayload(info.launchArgs)) return;
           ctrl.openTab(vmSnapshot, advSnapshot);
+          const launchArgs = info.launchArgs as Record<string, unknown> | undefined;
+          if (launchArgs && (typeof launchArgs.consoleFsVariant === 'string' || launchArgs.autoFullscreen)) {
+            window.dispatchEvent(new CustomEvent('exhyperv:console-fs-candidate', {
+              detail: {
+                consoleFsVariant: typeof launchArgs.consoleFsVariant === 'string' ? launchArgs.consoleFsVariant : undefined,
+                consoleFsPreview: launchArgs.autoFullscreen ? 'enter' : undefined
+              }
+            }));
+          }
         },
         onThemeChange: applyTheme,
         onEvent: (name, value) => {
@@ -322,6 +331,8 @@ import '../../shells/win11/win11-tokens.css';
               openVmIds = new Set(msg.payload.vmIds.filter((id): id is string => typeof id === 'string'));
             } else if (msg.channel === 'exhyperv:console-focus-self') {
               if (client.isEmbedded) void client.windowControl('focus').catch(() => {});
+            } else if (msg.channel === 'exhyperv:host-candidate' && msg.payload) {
+              window.dispatchEvent(new CustomEvent('exhyperv:console-fs-candidate', { detail: msg.payload }));
             }
           }
         }

@@ -7,6 +7,10 @@ import { EXHYPERV_HOST_CONFIG } from '../../../src/ExHyperV.WoW/data/exhyperv-de
 import { HOST_CANDIDATE_PANEL } from '../../../src/ExHyperV.WoW/data/exhyperv-design-candidates';
 
 const cleanMode = import.meta.env.PUBLIC_CLEAN_DESKTOP === '1';
+const showCandidatePanel =
+  !cleanMode &&
+  (import.meta.env.DEV || import.meta.env.PUBLIC_SHOW_DESIGN_CANDIDATES === '1') &&
+  HOST_CANDIDATE_PANEL.sections.length > 0;
 ---
 
 <!doctype html>
@@ -41,7 +45,7 @@ const cleanMode = import.meta.env.PUBLIC_CLEAN_DESKTOP === '1';
   <body data-module="uiDesign" data-page-title="桌面体验">
     {!cleanMode && <Topbar module="uiDesign" />}
     <Win11Desktop hostConfig={EXHYPERV_HOST_CONFIG} />
-    {!cleanMode && HOST_CANDIDATE_PANEL.sections.length > 0 && (
+    {showCandidatePanel && (
       <aside
         class="w11-dcp-panel"
         id="desktopCandidatesPanel"
@@ -90,8 +94,41 @@ const cleanMode = import.meta.env.PUBLIC_CLEAN_DESKTOP === '1';
 
       const mountConsoleBridge = (api: DesktopApi) => {
         const consoleVmByCid = new Map<string, string>();
+        let activeConsoleFsVariant = 'compact-dock';
         const exhypervId = api.launchApp('exhyperv');
         if (!exhypervId) return;
+
+        const broadcastConsoleCandidate = (payload: Record<string, unknown>) => {
+          if (typeof payload.consoleFsVariant === 'string' && payload.consoleFsVariant) {
+            activeConsoleFsVariant = payload.consoleFsVariant;
+          }
+          if (consoleVmByCid.size === 0 && (payload.consoleFsVariant || payload.consoleFsPreview)) {
+            const cid = api.launchApp('exhyperv-console', {
+              vm: {
+                id: 'vm-win11',
+                name: 'Windows 11 Dev',
+                running: true,
+                osIcon: 'Windows.svg',
+                generation: 2,
+                mode: 'enhanced'
+              },
+              adv: { consoleSupport: true, shielding: false },
+              consoleFsVariant: activeConsoleFsVariant,
+              autoFullscreen: true
+            });
+            if (cid) {
+              consoleVmByCid.set(cid, 'vm-win11');
+              broadcastOpenVms();
+            }
+            return;
+          }
+          for (const cid of consoleVmByCid.keys()) {
+            try {
+              api.sendToInstance(cid, 'exhyperv:host-candidate', payload);
+            } catch {}
+          }
+        };
+        (window as unknown as Record<string, unknown>).__EXHYPERV_BROADCAST_CONSOLE_CANDIDATE__ = broadcastConsoleCandidate;
 
         const broadcastOpenVms = () => {
           const vmIds = Array.from(new Set(consoleVmByCid.values())).filter(Boolean);
@@ -250,6 +287,10 @@ const cleanMode = import.meta.env.PUBLIC_CLEAN_DESKTOP === '1';
         const sendHostCandidateMsg = (payload: Record<string, unknown>) => {
           const id = ensureExHypervInstance();
           if (id) api.sendToInstance(id, 'exhyperv:host-candidate', payload);
+          const broadcastConsole = (window as unknown as Record<string, unknown>).__EXHYPERV_BROADCAST_CONSOLE_CANDIDATE__;
+          if (typeof broadcastConsole === 'function') {
+            (broadcastConsole as (p: Record<string, unknown>) => void)(payload);
+          }
         };
 
         railCandidateMappings.forEach(([attr, key]) => {

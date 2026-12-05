@@ -3,6 +3,9 @@
   "name": "exhyperv-site",
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-02",
+  "routes": [
+    { "pattern": "preview.exhyperv.com", "custom_domain": true }
+  ],
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },
@@ -16,6 +19,7 @@
       "/packages/survivalcraft-api.wow",
       "/packages/survivalcraft-api.sha256",
       "/api/gpu-compat.json",
+      "/api/gpu-models/*",
       "/api/gpu-report"
     ]
   },
@@ -23,6 +27,13 @@
     {
       "binding": "WOW_PACKAGES",
       "bucket_name": "winonweb-packages"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "GPU_COMPAT_DB",
+      "database_name": "exhyperv-gpu-compat",
+      "database_id": "ec9a32a8-bfac-4dfd-9f9d-a1feae3b2c66"
     }
   ]
 }
