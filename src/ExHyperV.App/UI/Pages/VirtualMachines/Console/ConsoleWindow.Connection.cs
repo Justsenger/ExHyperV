@@ -441,8 +441,11 @@ public sealed partial class ConsoleWindow
                     ForgetInput();
                     capture?.Stop();
                 }
-                if (updated.TransportKind == ConsoleTransportKind.CpuShared && sessionState.Transport == ConsoleTransportKind.GpuShared)
+                if (updated.TransportKind == ConsoleTransportKind.CpuShared && sessionState.Transport == ConsoleTransportKind.GpuShared &&
+                    (session is not ConsoleIpcSession ipcGpu || !ipcGpu.HasGpuUpgrade))
                     frames?.RequestCpu();
+                if (updated.TransportKind == ConsoleTransportKind.GpuShared && sessionState.Transport == ConsoleTransportKind.CpuShared)
+                    frames?.NotifyGpuAvailable();
                 if (!sessionState.Allows(ConsoleCapabilities.Video))
                 {
                     reconnect = retryPending = false;
@@ -555,10 +558,18 @@ public sealed partial class ConsoleWindow
             UpdateCursor();
             Render();
         });
+        void OnGpuDeliveryAvailable() => Post(() =>
+        {
+            if (!closing && !reconnect && connection == session) frames?.NotifyGpuAvailable();
+        });
         session.Connected += Connected;
         session.LoginCompleted += Login;
         session.Disconnected += Disconnected;
-        if (session is ConsoleIpcSession ipcInput) ipcInput.InputReadinessChanged += InputReadiness;
+        if (session is ConsoleIpcSession ipcInput)
+        {
+            ipcInput.InputReadinessChanged += InputReadiness;
+            ipcInput.GpuDeliveryAvailable += OnGpuDeliveryAvailable;
+        }
         if (snapshot != null) Catalog.Changed += GrantChanged;
         rebindSessionChannels = BindChannels;
         detachSessionEvents = () =>
@@ -567,7 +578,11 @@ public sealed partial class ConsoleWindow
             session.Connected -= Connected;
             session.LoginCompleted -= Login;
             session.Disconnected -= Disconnected;
-            if (session is ConsoleIpcSession ipcDetach) ipcDetach.InputReadinessChanged -= InputReadiness;
+            if (session is ConsoleIpcSession ipcDetach)
+            {
+                ipcDetach.InputReadinessChanged -= InputReadiness;
+                ipcDetach.GpuDeliveryAvailable -= OnGpuDeliveryAvailable;
+            }
             Catalog.Changed -= GrantChanged;
             if (cursorSource != null) cursorSource.CursorStateChanged -= CursorPosition;
             if (video != null)

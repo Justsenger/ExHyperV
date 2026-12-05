@@ -224,6 +224,8 @@ internal sealed class ConsoleIpcTestPeer : ConsoleIpcDiscovery, IDisposable
 
     private Task Reply(Stream stream, IpcPacket request, Action<BinaryWriter>? payload) =>
         Write(stream, ConsoleIpcWire.Encode(ConsoleIpcWire.Reply(request.Type), request.Request, request.Session, payload));
+    internal Task NotifyGpuAvailable(bool extraByte = false) =>
+        Push(IpcMessage.GpuDeliveryAvailable, extraByte ? w => w.Write((byte)1) : null);
     internal void DropControl() => control.Dispose();
     internal Task Push(IpcMessage type, Action<BinaryWriter>? body = null) =>
         Write(session, ConsoleIpcWire.Encode(type, 0, 7, body));

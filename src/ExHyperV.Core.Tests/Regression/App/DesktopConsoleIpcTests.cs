@@ -186,6 +186,49 @@ public sealed class DesktopConsoleIpcTests
     }
 
     [TestMethod]
+    public async Task CpuSessionCanOpenDeliveryAfterGpuNotification()
+    {
+        using var peer = new ConsoleIpcTestPeer(false) { DirectFeatures = (1UL << 13) | (1UL << 17) };
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        var access = Inspect(client, vm);
+        Assert.AreEqual(ConsoleTransportKind.CpuShared, access.Snapshot.TransportKind);
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, access);
+        var available = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.GpuDeliveryAvailable += () => available.TrySetResult();
+        session.Start();
+        await peer.Started.Task.WaitAsync(Timeout);
+        Assert.AreEqual("EXT-GPU", Assert.ThrowsExactly<InvalidOperationException>(() => session.OpenDelivery()).Message);
+        Assert.IsFalse(session.HasGpuUpgrade);
+        await peer.NotifyGpuAvailable();
+        await available.Task.WaitAsync(Timeout);
+        Assert.IsTrue(session.HasGpuUpgrade);
+        using var delivery = session.OpenDelivery();
+        Assert.AreEqual(1UL, await peer.Delivery.Task.WaitAsync(Timeout));
+    }
+
+    [TestMethod]
+    [DataRow(true, false, false)]
+    [DataRow(false, true, false)]
+    [DataRow(true, true, true)]
+    public async Task InvalidGpuNotificationDisconnectsSession(bool lease, bool upgrade, bool extraByte)
+    {
+        using var peer = new ConsoleIpcTestPeer(false)
+        {
+            DirectFeatures = (lease ? 1UL << 13 : 0) | (upgrade ? 1UL << 17 : 0)
+        };
+        using var client = new ConsoleIpcClient(peer, 1);
+        var vm = Guid.NewGuid();
+        await using var session = client.Session(new() { VmId = vm, ViewerContextId = "context" }, Inspect(client, vm));
+        var ended = new TaskCompletionSource<ConsoleDisconnectInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Disconnected += result => ended.TrySetResult(result);
+        session.Start();
+        await peer.Started.Task.WaitAsync(Timeout);
+        await peer.NotifyGpuAvailable(extraByte);
+        Assert.AreEqual(IpcFailure.Incompatible, (await ended.Task.WaitAsync(Timeout)).ErrorCode);
+    }
+
+    [TestMethod]
     public async Task DesktopControlPipeLossStopsInputAndReportsUnavailable()
     {
         using var peer = new ConsoleIpcTestPeer(false);

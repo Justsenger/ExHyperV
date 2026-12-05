@@ -13,12 +13,14 @@ internal sealed class FramePresenter : IDisposable
     private readonly IConsoleGpuSource? source;
     private readonly bool allowGpuRecovery;
     private readonly int[] recoveryDelaysMs;
+    private readonly int steadyDelayMs;
     private readonly Func<int, Action, IDisposable> scheduleRetry;
     private readonly ConsoleDamageAccumulator damage = new();
     private readonly object gate = new();
     private IConsoleGpuDelivery? delivery;
     private ConsoleFrame? latest;
     private bool gpuPending, scheduled, disposed, started, showingGpu, cpuActive, gpuDisabled;
+    private bool gpuWakePending;
     private int recoveryAttempt;
     private ulong recoveryGeneration;
     private IDisposable? recoveryTimer;
@@ -26,7 +28,7 @@ internal sealed class FramePresenter : IDisposable
     internal FramePresenter(Func<Action, bool> enqueue, Action<ConsoleFrame, ConsoleFrameDamage> present,
         IConsoleGpuSource? source, Func<ConsoleGpuFrame, bool> presentGpu, Action cpuRequested,
         bool allowGpuRecovery = false, int[]? gpuRecoveryDelaysMs = null,
-        Func<int, Action, IDisposable>? scheduleRetry = null)
+        Func<int, Action, IDisposable>? scheduleRetry = null, int? steadyGpuRecoveryDelayMs = null)
     {
         this.enqueue = enqueue;
         this.present = present;
@@ -34,11 +36,12 @@ internal sealed class FramePresenter : IDisposable
         this.cpuRequested = cpuRequested;
         this.source = source;
         this.allowGpuRecovery = allowGpuRecovery;
-        recoveryDelaysMs = gpuRecoveryDelaysMs ?? [1500, 3000, 6000];
+        recoveryDelaysMs = gpuRecoveryDelaysMs ?? [500, 1000, 2000, 4000];
+        steadyDelayMs = steadyGpuRecoveryDelayMs ?? (gpuRecoveryDelaysMs == null ? 5000 : 0);
         this.scheduleRetry = scheduleRetry ?? ((delayMs, callback) =>
             new System.Threading.Timer(static s => ((Action)s!).Invoke(), callback, delayMs, Timeout.Infinite));
         try { delivery = source?.OpenDelivery(); }
-        catch (Exception) { cpuRequested(); }
+        catch (Exception) { cpuActive = true; cpuRequested(); }
         if (delivery != null)
         {
             delivery.Available += Available;
@@ -48,11 +51,35 @@ internal sealed class FramePresenter : IDisposable
 
     internal void Start()
     {
+        ulong gen = 0;
         lock (gate)
         {
             started = true;
+            if (gpuWakePending && !disposed && !gpuDisabled && delivery == null)
+            {
+                gpuWakePending = false;
+                gen = ++recoveryGeneration;
+            }
             if (latest != null || gpuPending) Schedule();
         }
+        if (gen != 0) enqueue(() => TryReopenGpu(gen));
+    }
+
+    internal void NotifyGpuAvailable()
+    {
+        IDisposable? oldTimer;
+        ulong gen = 0;
+        lock (gate)
+        {
+            if (disposed || gpuDisabled || !allowGpuRecovery || delivery != null || source == null) return;
+            oldTimer = recoveryTimer;
+            recoveryTimer = null;
+            recoveryAttempt = 0;
+            if (started) gen = ++recoveryGeneration;
+            else gpuWakePending = true;
+        }
+        oldTimer?.Dispose();
+        if (gen != 0) enqueue(() => TryReopenGpu(gen));
     }
 
     internal void Receive(ConsoleFrame frame)
@@ -114,6 +141,12 @@ internal sealed class FramePresenter : IDisposable
                         {
                             if (delivery == gpu)
                             {
+                                if (latest != null)
+                                {
+                                    latest.Dispose();
+                                    latest = null;
+                                    damage.Take();
+                                }
                                 showingGpu = true;
                                 cpuActive = false;
                                 recoveryAttempt = 0;
@@ -135,6 +168,7 @@ internal sealed class FramePresenter : IDisposable
     private void HandleGpuFailure(IConsoleGpuDelivery gpu, bool permanent)
     {
         bool wasCpuActive;
+        ulong gen;
         IDisposable? oldTimer = null;
         lock (gate)
         {
@@ -142,6 +176,7 @@ internal sealed class FramePresenter : IDisposable
             delivery = null;
             gpuPending = showingGpu = false;
             wasCpuActive = cpuActive;
+            gen = recoveryGeneration;
             if (permanent)
             {
                 gpuDisabled = true;
@@ -153,7 +188,7 @@ internal sealed class FramePresenter : IDisposable
         oldTimer?.Dispose();
         bool switched = SwitchToCpu(gpu);
         if (permanent || (switched && !wasCpuActive)) cpuRequested();
-        if (!permanent) ScheduleGpuRecovery();
+        if (!permanent) ScheduleGpuRecovery(gen);
     }
 
     private bool SwitchToCpu(IConsoleGpuDelivery gpu)
@@ -166,7 +201,7 @@ internal sealed class FramePresenter : IDisposable
         return true;
     }
 
-    private void ScheduleGpuRecovery()
+    private void ScheduleGpuRecovery(ulong expectedGeneration)
     {
         int delayMs;
         ulong gen;
@@ -174,8 +209,10 @@ internal sealed class FramePresenter : IDisposable
         lock (gate)
         {
             if (disposed || gpuDisabled || delivery != null || source == null ||
-                recoveryAttempt >= recoveryDelaysMs.Length) return;
-            delayMs = recoveryDelaysMs[recoveryAttempt++];
+                recoveryGeneration != expectedGeneration) return;
+            if (recoveryAttempt < recoveryDelaysMs.Length) delayMs = recoveryDelaysMs[recoveryAttempt++];
+            else if (steadyDelayMs > 0) delayMs = steadyDelayMs;
+            else return;
             gen = ++recoveryGeneration;
             oldTimer = recoveryTimer;
             recoveryTimer = null;
@@ -215,6 +252,12 @@ internal sealed class FramePresenter : IDisposable
 
         IConsoleGpuDelivery reopened;
         try { reopened = source.OpenDelivery(); }
+        catch (ObjectDisposedException) { return; }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            ScheduleGpuRecovery(gen);
+            return;
+        }
         catch (Exception) { return; }
         reopened.Available += Available;
         bool attached;

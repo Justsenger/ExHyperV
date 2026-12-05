@@ -27,6 +27,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private ulong session, deliveryId, lastTransfer, inputSequence;
     private ulong minimumCpuEpoch;
     private bool started, stopping, acceptingDeliveries;
+    private bool gpuUpgradeAvailable;
     private int queued;
     private Task<bool>? pendingTakeControl;
     private ConsoleDisconnectInfo? remoteEnd;
@@ -55,6 +56,8 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     private bool Has(ConsoleCapabilities flag) => capabilities.HasFlag(flag);
     public event Action? Connected;
     internal event Action? InputReadinessChanged;
+    internal event Action? GpuDeliveryAvailable;
+    internal bool HasGpuUpgrade { get { lock (gate) return gpuUpgradeAvailable; } }
     internal bool AllowsDesktopInput(ConsoleCapabilities capability, ulong generation)
     {
         lock (gate) return role == 1 && pipe is { Closed: false } && control.CanView &&
@@ -206,7 +209,8 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
             channel = await ConsoleIpcChannel.Open(discovery, role, true, Push, negotiation.Token,
                 11 | ConsoleIpcWire.DirectCpuFrames | ConsoleIpcWire.DirectInput | ConsoleIpcWire.DirectMicrophone |
                 ConsoleIpcWire.DirectSpeakers | ConsoleIpcWire.DirectGpuSignals | ConsoleIpcWire.DirectGpuLease |
-                ConsoleIpcWire.ExtendedClipboard | ConsoleIpcWire.DynamicControl | ConsoleIpcWire.DynamicDisplay).ConfigureAwait(false);
+                ConsoleIpcWire.ExtendedClipboard | ConsoleIpcWire.DynamicControl | ConsoleIpcWire.DynamicDisplay |
+                ConsoleIpcWire.DynamicGpuUpgrade).ConfigureAwait(false);
             if (channel.Instance != access.Instance) throw new IpcFailure(IpcFailure.Denied);
             if (access.Snapshot.TransportKind == ConsoleTransportKind.GpuShared && (channel.Features & (2ul | ConsoleIpcWire.DirectGpuLease)) == 0)
                 throw new IpcFailure(IpcFailure.Incompatible);
@@ -243,7 +247,15 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         {
             channel?.Dispose();
             // A cancelled call may finish before the reader exits its last callback.
-            if (channel != null) try { await channel.Completion.ConfigureAwait(false); } catch (IpcFailure) { }
+            if (channel != null)
+            {
+                try { await channel.Completion.ConfigureAwait(false); }
+                catch (IpcFailure failure)
+                {
+                    // A protocol violation can cancel the pending StartSession call.
+                    if (failure.Code == IpcFailure.Incompatible) end = new(failure.Code, "EXT-IPC");
+                }
+            }
             lock (gate)
             {
                 if (remoteEnd != null) end = remoteEnd;
@@ -370,6 +382,16 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
         }
         switch (packet.Type)
         {
+            case IpcMessage.GpuDeliveryAvailable:
+                lock (gate)
+                {
+                    const ulong required = ConsoleIpcWire.DirectGpuLease | ConsoleIpcWire.DynamicGpuUpgrade;
+                    if ((pipe!.Features & required) != required || r.BaseStream.Position != r.BaseStream.Length)
+                        throw new IpcFailure(IpcFailure.Incompatible);
+                    gpuUpgradeAvailable = true;
+                }
+                Raise(GpuDeliveryAvailable);
+                break;
             case IpcMessage.SessionConnected:
                 lock (gate) { if (stopping) return; state = ConsoleConnectionState.Connected; }
                 Raise(Connected);
@@ -472,7 +494,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     {
         lock (gate)
         {
-            if (stopping || access.Snapshot.TransportKind != ConsoleTransportKind.GpuShared || deliveries.Count >= 16)
+            if (stopping || (access.Snapshot.TransportKind != ConsoleTransportKind.GpuShared && !gpuUpgradeAvailable) || deliveries.Count >= 16)
                 throw new InvalidOperationException("EXT-GPU");
             ulong id = ++deliveryId;
             var delivery = new ConsoleIpcGpuDelivery(id, RequestCpu, CloseDelivery);
