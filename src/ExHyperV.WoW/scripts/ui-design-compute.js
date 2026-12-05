@@ -283,7 +283,6 @@ function renderOriginalVariant(store, vmRunning, isEn) {
   return `
     <div class="proc-group-stack">
       <div class="settings-field-panel compute-grid-responsive">${cards}</div>
-      ${renderActionCircles(dirty, isEn)}
     </div>
   `;
 }
@@ -360,15 +359,14 @@ function renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbSt
   return `
     <div class="energy-stack">
       <div class="settings-field-panel compute-grid-responsive">${cards}</div>
-      ${renderActionCircles(dirty, isEn, actionMode)}
     </div>
   `;
 }
 
 function patchLiveIndicators(host, store, isEn) {
   const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
-  const revertBtn = host.querySelector('#computeRevertBtn');
-  const applyBtn = host.querySelector('#computeApplyBtn');
+  const revertBtn = document.getElementById('computeRevertBtn') || host.querySelector('#computeRevertBtn');
+  const applyBtn = document.getElementById('computeApplyBtn') || host.querySelector('#computeApplyBtn');
   if (revertBtn) revertBtn.disabled = !dirty;
   if (applyBtn) applyBtn.disabled = !dirty;
   const dirtyBar = host.querySelector('#computeDirtyBar');
@@ -396,7 +394,7 @@ function patchLiveIndicators(host, store, isEn) {
   }
 }
 
-export function renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded }) {
+export function renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction }) {
   HOST_THREADS = Math.max(1, Number(state?.hostLogicalCores || 12), Number(vm?.cores || 1));
   FIELD_META.Count.max = HOST_THREADS;
   const store = getVmStore(state, vm);
@@ -414,11 +412,19 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
 
   const thumbStyle = state.computeThumbStyle || 'slim-bar';
   const actionMode = state.computeActionMode || 'winui-rect';
+  const dirty = KEYS.some((k) => store.draft[k] !== store.saved[k]);
 
   if (variant === 'original') {
     host.innerHTML = renderOriginalVariant(store, vmRunning, isEn);
   } else {
     host.innerHTML = renderEnergyGridVariant(store, flags, vmRunning, isEn, variant, thumbStyle, actionMode);
+  }
+
+  if (typeof setPageTabsTrailingAction === 'function') {
+    setPageTabsTrailingAction(
+      `<button class="winui-btn" id="computeRevertBtn" ${dirty ? '' : 'disabled'} type="button">${isEn ? 'Revert' : '撤销'}</button><button class="winui-btn accent" id="computeApplyBtn" ${dirty ? '' : 'disabled'} type="button">${isEn ? 'Apply' : '应用'}</button>`,
+      null
+    );
   }
 
   // Bind custom WinUI3-style Energy Bar + Rectangular Thumb pointer drag
@@ -509,7 +515,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       const key = inp.getAttribute('data-compute-input');
       const m = FIELD_META[key];
       store.draft[key] = clampInt(inp.value, m.min, m.max, store.draft[key]);
-      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded });
+      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
     });
   });
 
@@ -519,7 +525,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       const nextVal = Number(btn.getAttribute('data-weight-tier'));
       if (Number.isNaN(nextVal)) return;
       store.draft.RelativeWeight = nextVal;
-      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded });
+      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
     });
   });
 
@@ -533,16 +539,16 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       const step = key === 'RelativeWeight' ? 25 : key === 'Count' ? 1 : 5;
       const effectiveStep = variant === 'original' ? 1 : step;
       store.draft[key] = clampInt(store.draft[key] + dir * effectiveStep, m.min, m.max, store.draft[key]);
-      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded });
+      renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
     });
   });
 
-  host.querySelector('#computeRevertBtn')?.addEventListener('click', () => {
+  (document.getElementById('computeRevertBtn') || host.querySelector('#computeRevertBtn'))?.addEventListener('click', () => {
     store.draft = { ...store.saved };
-    renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded });
+    renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
   });
 
-  host.querySelector('#computeApplyBtn')?.addEventListener('click', () => {
+  (document.getElementById('computeApplyBtn') || host.querySelector('#computeApplyBtn'))?.addEventListener('click', () => {
     if (store.draft.Count !== store.saved.Count && vmRunning) {
       showNotice(isEn ? 'Shut down VM before applying processor count changes.' : '请先关闭虚拟机再应用核心数更改。');
       return;
@@ -555,7 +561,7 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
         if (f.id in store.saved) f.value = String(store.saved[f.id]);
       }
     }
-    renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded });
+    renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
     const res = onApplied ? onApplied(store.saved, vm, changedKeys) : null;
     if (!res || typeof res.then !== 'function') {
       showNotice(isEn ? 'Applied' : '已应用');

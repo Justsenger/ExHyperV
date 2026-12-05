@@ -41,7 +41,7 @@ astro-dev-toolbar {
 
   /* Exact Dark Theme brushes from Assets/Styles.xaml & WinUI 3 Dark dictionary */
   --WindowMicaBg: #202020;
-  --NavContentBg: #1C1C1C;
+  --NavContentBg: #272727;
   --VmSurfaceBrush: rgba(58, 58, 58, 0.30);     /* #4C3A3A3A */
   --VmListBrush: rgba(255, 255, 255, 0.059);    /* #0FFFFFFF */
   --VmSummaryBrush: rgba(255, 255, 255, 0.082); /* #15FFFFFF */
@@ -110,7 +110,7 @@ astro-dev-toolbar {
 
 .winui-window[data-theme="light"] {
   --WindowMicaBg: #F3F3F3;
-  --NavContentBg: #F6F6F6;
+  --NavContentBg: #F9F9F9;
   --VmSurfaceBrush: rgba(255, 255, 255, 0.50);   /* #80FFFFFF */
   --VmListBrush: rgba(255, 255, 255, 0.70);      /* #B3FFFFFF */
   --VmSummaryBrush: #FFFFFF;                     /* #FFFFFF */
@@ -1071,8 +1071,8 @@ button.vm-badge:hover {
    ============================================================================ */
 .vm-pagetabs {
   position: relative;
-  margin: 12px 16px 12px 16px;
-  min-height: 44px;
+  margin: 10px 16px 8px 16px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1082,7 +1082,7 @@ button.vm-badge:hover {
 
 .vm-tab-btn {
   min-width: 64px;
-  height: 36px;
+  height: 40px;
   padding: 0 12px 3px 12px;
   border: none;
   border-radius: 6px 6px 0 0;
@@ -1621,6 +1621,10 @@ button.vm-badge:hover {
   gap: 8px;
 }
 
+.gpu-charts-grid.is-npu-single {
+  grid-template-columns: 1fr;
+}
+
 .transfer-charts-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1702,18 +1706,18 @@ button.vm-badge:hover {
   border-bottom: none;
 }
 .tc-canvas-head.has-cap-edge.is-edge-6 {
-  --cap-edge-h: 6px;
+  --cap-edge-h: 16px;
 }
 .tc-canvas-head.has-cap-edge.is-edge-8 {
-  --cap-edge-h: 8px;
+  --cap-edge-h: 16px;
 }
 .tc-head-cap-edge {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: var(--cap-edge-h, 3px);
-  border-radius: 999px;
+  height: var(--cap-edge-h, 16px);
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
@@ -1721,9 +1725,15 @@ button.vm-badge:hover {
   background: rgba(0, 0, 0, 0.08);
 }
 .tc-head-cap-fill {
+  position: relative;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--VmHeaderCheckedBrush);
+  overflow: hidden;
+}
+.tc-head-cap-edge.is-energy .energy-bubble {
+  display: block;
+  animation: energyBubbleRise var(--bt, 0.9s) ease-out var(--bd, 0s) infinite;
 }
 
 .network-addresses-stack {
@@ -2470,7 +2480,7 @@ button.vm-badge:hover {
   background: var(--SubtleFillColorSecondaryBrush);
 }
 
-/* ToggleSwitch */
+/* ToggleSwitch (Finalized Option B: Compact Inset Rectangular Rail, 4-State Contrast) */
 .winui-switch {
   display: inline-flex;
   align-items: center;
@@ -2478,43 +2488,81 @@ button.vm-badge:hover {
   cursor: pointer;
 }
 .winui-switch-track {
-  width: 40px;
-  height: 20px;
-  border-radius: 10px;
-  border: 1px solid var(--TextFillColorTertiaryBrush);
-  background: transparent;
+  width: 42px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.05);
+  box-sizing: border-box;
+  overflow: hidden;
   position: relative;
-  transition: all 0.14s;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+[data-theme="light"] .winui-switch-track {
+  border-color: rgba(0, 0, 0, 0.38);
+  background: rgba(0, 0, 0, 0.04);
+}
+.winui-switch-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--VmHeaderCheckedBrush, var(--VmAccentBrush));
+  transition: width 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease;
 }
 .winui-switch-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--TextFillColorSecondaryBrush);
+  width: 14px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.80);
   position: absolute;
-  top: 3px;
-  left: 3px;
-  transition: all 0.14s;
+  top: 2px;
+  left: 2px;
+  z-index: 1;
+  transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease;
+}
+[data-theme="light"] .winui-switch-thumb {
+  background: rgba(0, 0, 0, 0.62);
 }
 .winui-switch.on .winui-switch-track {
-  background: var(--VmAccentBrush);
-  border-color: var(--VmAccentBrush);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: transparent;
+}
+.winui-switch.on .winui-switch-track::before {
+  width: 100%;
 }
 .winui-switch.on .winui-switch-thumb {
-  left: 23px;
+  left: 24px;
   background: var(--VmHeaderForegroundBrush);
 }
-.winui-switch.disabled {
-  opacity: 0.36;
+.winui-switch:is(.disabled, .is-locked, [aria-disabled="true"]),
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch {
+  opacity: 0.42;
   cursor: not-allowed;
   pointer-events: none;
 }
-.winui-switch.disabled .winui-switch-track {
+.winui-switch:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-track,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch .winui-switch-track {
+  border-color: rgba(160, 160, 160, 0.24);
   background: rgba(128, 128, 128, 0.14);
-  border-color: rgba(128, 128, 128, 0.28);
 }
-.winui-switch.disabled .winui-switch-thumb {
-  background: rgba(160, 160, 160, 0.55);
+.winui-switch.on:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-track::before,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch.on .winui-switch-track::before {
+  background: rgba(155, 155, 155, 0.55);
+}
+.winui-switch:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-thumb,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch .winui-switch-thumb {
+  background: rgba(175, 175, 175, 0.55);
+}
+.winui-switch.on:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-thumb,
+.isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch.on .winui-switch-thumb {
+  background: rgba(35, 35, 35, 0.72);
+}
+[data-theme="light"] .winui-switch.on:is(.disabled, .is-locked, [aria-disabled="true"]) .winui-switch-thumb,
+[data-theme="light"] .isa-card:is(.is-disabled, .is-arch-disabled) .winui-switch.on .winui-switch-thumb {
+  background: rgba(255, 255, 255, 0.85);
 }
 
 /* ============================================================================
@@ -3496,6 +3544,69 @@ button.vm-badge:hover {
 }
 .dt-kv-item.is-wide {
   grid-column: 1 / -1;
+}
+.pcie-subdev-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  min-width: 0;
+}
+.pcie-subdev-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  min-width: 0;
+  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
+}
+.pcie-subdev-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.pcie-subdev-row:last-child {
+  padding-bottom: 0;
+}
+.pcie-subdev-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.pcie-subdev-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--TextFillColorSecondaryBrush);
+  flex-shrink: 0;
+}
+.pcie-subdev-name {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--TextFillColorPrimaryBrush);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.pcie-subdev-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--VmKvWellBorderBrush);
+  background: var(--VmBadgeBrush);
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .dt-copy-link.is-kv-copy {
   padding: 2px 6px;
@@ -5176,8 +5287,8 @@ button.vm-badge:hover {
 .dev-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-bottom: 18px;
+  gap: 10px;
+  padding-bottom: 20px;
 }
 
 .dev-toolbar {
@@ -5323,6 +5434,8 @@ button.vm-badge:hover {
 }
 
 .dev-b-head {
+  min-height: 62px;
+  box-sizing: border-box;
   padding: 12px 16px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -9077,8 +9190,64 @@ button.vm-badge:hover {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--ControlStrokeColorDefaultBrush);
+  background: #0d1829;
+  border: 1px solid rgba(122, 162, 212, 0.45);
+  box-sizing: border-box;
+}
+
+.dev-gpu-vector-box--nvidia {
+  background: #0a1406;
+  border-color: rgba(118, 185, 0, 0.48);
+}
+
+.dev-gpu-vector-box--amd {
+  background: #1a0709;
+  border-color: rgba(237, 28, 36, 0.82);
+}
+
+.dev-gpu-vector-box--intel {
+  background: #041022;
+  border-color: rgba(0, 145, 234, 0.78);
+}
+
+.dev-gpu-vector-box--qualcomm {
+  background: #000000;
+  border-color: rgba(231, 19, 36, 0.85);
+}
+
+.dev-gpu-vector-box--lisuan {
+  background: #1f1f1f;
+  border-color: rgba(243, 152, 0, 0.56);
+}
+
+.dev-gpu-vector-box--moore-threads {
+  background: #1a0d05;
+  border-color: rgba(255, 106, 0, 0.72);
+}
+
+.dev-gpu-vector-box--glenfly {
+  background: #071724;
+  border-color: rgba(34, 195, 230, 0.65);
+}
+
+.dev-gpu-vector-box--zhaoxin {
+  background: #0a1326;
+  border-color: rgba(92, 124, 250, 0.68);
+}
+
+.dev-gpu-vector-box--innosilicon {
+  background: #130a24;
+  border-color: rgba(167, 139, 250, 0.68);
+}
+
+.dev-gpu-vector-box--matrox {
+  background: #071a14;
+  border-color: rgba(32, 201, 151, 0.65);
+}
+
+.dev-gpu-vector-box--generic {
+  background: #0d1829;
+  border-color: rgba(122, 162, 212, 0.45);
 }
 
 .dev-gpu-vector-box img {
@@ -9139,7 +9308,8 @@ button.vm-badge:hover {
 
 .dev-add-card-row {
   width: 100%;
-  min-height: 60px;
+  min-height: 64px;
+  box-sizing: border-box;
   padding: 12px 16px;
   border-radius: 8px;
   border: 1px solid var(--CardStrokeColorDefaultBrush);
@@ -9170,8 +9340,6 @@ button.vm-badge:hover {
 }
 
 .dev-add-card-row.is-empty {
-  min-height: 68px;
-  padding: 14px 16px;
   background: var(--CardBackgroundFillColorDefaultBrush);
 }
 
@@ -9974,8 +10142,6 @@ button.st-mchain-card:hover {
   display: flex;
   align-items: center;
   gap: 4px;
-  border-bottom: 1px solid var(--DividerStrokeColorDefaultBrush);
-  padding-bottom: 1px;
   overflow-x: auto;
 }
 
@@ -9991,8 +10157,6 @@ button.st-mchain-card:hover {
   gap: 4px;
   min-width: 0;
   overflow-x: auto;
-  padding-bottom: 2px;
-  margin-bottom: -2px;
 }
 
 .st-pivot-actions {
@@ -10018,7 +10182,7 @@ button.st-mchain-card:hover {
   height: 40px;
   padding: 0 12px 2px;
   border: none;
-  border-radius: 6px 6px 0 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--TextFillColorSecondaryBrush);
   font-size: 13.5px;
@@ -10048,7 +10212,7 @@ button.st-mchain-card:hover {
   position: absolute;
   left: 10px;
   right: 10px;
-  bottom: -1px;
+  bottom: 0;
   height: 2.5px;
   border-radius: 2px;
   background: var(--VmAccentBrush);
@@ -14559,6 +14723,52 @@ button.st-mchain-card:hover {
   opacity: 1;
 }
 
+@keyframes hostTopoWireMarch {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.host-topo-pending-wire {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  opacity: 0.86;
+  animation: hostTopoWireMarch 0.9s linear infinite;
+  pointer-events: none;
+}
+
+.host-topo-particle-layer {
+  pointer-events: none;
+}
+
+.host-topo-node.is-host-drop-ready {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--topo-accent, #3898ec) 52%, transparent);
+  transition: box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.host-topo-node.is-host-drop-target {
+  box-shadow: 0 0 0 2.5px var(--topo-accent, #3898ec), 0 0 18px color-mix(in srgb, var(--topo-accent, #3898ec) 28%, transparent);
+  background: color-mix(in srgb, var(--topo-accent, #3898ec) 10%, var(--card-bg, #1f1f1f));
+}
+
+.host-topo-node.is-host-drop-target::after {
+  content: '松手接入宿主 OS';
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--topo-accent, #4cc2ff);
+  background: color-mix(in srgb, var(--card-bg, #1e293b) 92%, transparent);
+  border: 1px solid var(--topo-accent, #4cc2ff);
+  pointer-events: none;
+}
+
 .host-topo-drag-dot {
   stroke: #ffffff;
   stroke-width: 1.5;
@@ -15991,17 +16201,17 @@ button.st-mchain-card:hover {
   left: 50%;
   transform: translateX(-50%);
   z-index: 40;
-  height: 34px;
-  padding: 0 8px;
-  border-radius: 0 0 8px 8px;
-  background: rgba(34, 34, 34, 0.92);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 0 0 10px 10px;
+  background: rgba(28, 28, 28, 0.91);
+  backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-top: none;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  display: flex;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   color: #FFFFFF;
 }
 
@@ -16009,28 +16219,48 @@ button.st-mchain-card:hover {
   display: none !important;
 }
 
-.console-fs-pin {
+.console-fs-pin,
+.console-fs-btn {
   width: 26px;
   height: 26px;
+  padding: 0;
   border-radius: 5px;
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.console-fs-pin {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.console-fs-pin:hover,
+.console-fs-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
 }
 
 .console-fs-pin.is-pinned {
   background: rgba(255, 255, 255, 0.14);
-  color: var(--VmHeaderCheckedBrush);
+  color: var(--VmHeaderCheckedBrush, #4CC2FF);
+}
+
+.console-fs-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
 }
 
 .console-fs-vm-name {
   font-size: 12.5px;
   font-weight: 600;
   max-width: 180px;
+  padding: 0 4px 0 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -16039,7 +16269,9 @@ button.st-mchain-card:hover {
 .console-fs-sep {
   width: 1px;
   height: 16px;
-  background: rgba(255, 255, 255, 0.16);
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
 }
 
 /* TitleBar (Single-row 40px: VM Switcher + Drag Spacer + Stable Action Icons) */
@@ -16318,6 +16550,10 @@ button.st-mchain-card:hover {
   width: 66px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+#consoleResLabel[hidden] {
+  display: none;
 }
 
 #consoleModeLabel {
@@ -16853,7 +17089,7 @@ button.st-mchain-card:hover {
 
 .console-toast {
   position: absolute;
-  top: 14px;
+  bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 38;
@@ -17336,6 +17572,181 @@ button.st-mchain-card:hover {
   color: var(--TextFillColorSecondaryBrush);
   font-family: Consolas, monospace;
 }
+
+/* Finalized About Page (Open Frameless Hero + Pill Update Bar + 4 Frosted Pill Badges, Full H+V Center) */
+.about-open-stage {
+  width: 100%;
+  flex: 1 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 28px 36px;
+  gap: 28px;
+  box-sizing: border-box;
+}
+
+.about-open-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.about-open-logo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.about-open-logo-glow {
+  position: absolute;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 152, 255, 0.16) 0%, rgba(56, 152, 255, 0.04) 48%, transparent 72%);
+  pointer-events: none;
+}
+
+.winui-window[data-theme='light'] .about-open-logo-glow {
+  background: radial-gradient(circle, rgba(0, 120, 212, 0.14) 0%, rgba(0, 120, 212, 0.03) 50%, transparent 72%);
+}
+
+.about-open-logo {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.38));
+}
+
+.winui-window[data-theme='light'] .about-open-logo {
+  filter: drop-shadow(0 10px 20px rgba(0, 82, 164, 0.18));
+}
+
+.app-settings-about-name.is-grand {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.about-ver-copy {
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.about-ver-copy:hover {
+  background: var(--ControlFillColorSecondaryBrush, rgba(255, 255, 255, 0.09));
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.about-open-panel {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+}
+
+.about-update-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 9px 8px 20px;
+  border-radius: 999px;
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+}
+
+.about-update-bar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.about-update-bar-title {
+  font-size: 13px;
+  color: var(--TextFillColorSecondaryBrush);
+  white-space: nowrap;
+}
+
+.about-primary-btn {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.about-badge-glass-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  max-width: 660px;
+}
+
+.about-glass-badge {
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--CardBackgroundFillColorDefaultBrush);
+  border: 1px solid var(--CardStrokeColorDefaultBrush);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--TextFillColorPrimaryBrush);
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.about-glass-badge:hover {
+  transform: translateY(-1px);
+  background: var(--SubtleFillColorSecondaryBrush, rgba(255, 255, 255, 0.07));
+  border-color: var(--ControlStrokeColorDefaultBrush);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.winui-window[data-theme='light'] .about-glass-badge:hover {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07);
+}
+
+.about-glass-badge-icon {
+  font-size: 15px;
+}
+
+.about-glass-badge-icon.is-tone-blue { color: #58b8ff; }
+.about-glass-badge-icon.is-tone-amber { color: #f6b84c; }
+.about-glass-badge-icon.is-tone-heart { color: #ff5c6c; }
+
+.winui-window[data-theme='light'] .about-glass-badge-icon.is-tone-blue { color: #0067c0; }
+.winui-window[data-theme='light'] .about-glass-badge-icon.is-tone-amber { color: #9d5d00; }
+.winui-window[data-theme='light'] .about-glass-badge-icon.is-tone-heart { color: #d1344b; }
+
+.about-github-svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex-shrink: 0;
+  color: var(--TextFillColorPrimaryBrush);
+}
+
+.about-glass-badge-label {
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 
 /* Shared Controls inside App Settings */
 .app-settings-row-info {
@@ -18094,7 +18505,8 @@ button.st-mchain-card:hover {
   cursor: pointer;
 }
 
-.host-gpu-bar-card.host-gpu-vram-tile {
+.host-gpu-bar-card.host-gpu-vram-tile,
+.host-gpu-bar-card.host-gpu-full-tile {
   grid-column: 1 / -1;
 }
 
@@ -21346,4 +21758,43 @@ button.st-mchain-card:hover {
   .vm-overview-screen-card {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.dt-kv-state,
+.dt-kv-multi-val,
+.vm-guid-text,
+.nic-mac-preview,
+#settingsColorValueText {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+
+.cp6-pan-layer.is-cp-disabled {
+  opacity: 0.42;
+  filter: grayscale(0.85);
+  pointer-events: none;
+}
+
+.cp6-bottom-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 18;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp6-bottom-controls .cp6-reset-pill {
+  position: static;
+  right: auto;
+  bottom: auto;
+}
+
+.cp6-bottom-controls .winui-switch {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }

@@ -2,6 +2,7 @@ import {
   OS_TYPES,
   PAGE_TABS,
   MERGED_SUBNAV_GROUPS,
+  renderNpuIconSvg,
   VM_ITEMS,
   PROCESSOR_SECTIONS,
   MEMORY_SECTIONS,
@@ -105,9 +106,50 @@ export function initUiDesignWorkbench() {
     });
   }
 
-  function preferredConsoleMode() {
-    if (!state.showExtensionEntries && state.defaultConsoleMode === 'External') return 'basic';
-    return state.defaultConsoleMode === 'External' ? 'external' : state.defaultConsoleMode === 'RdpEnhanced' ? 'enhanced' : 'basic';
+  function getVmAutoOpenConsole(vmItem) {
+    const id = vmItem?.id ? String(vmItem.id) : '';
+    const pref = id ? state.vmConsolePrefs?.[id] : null;
+    if (pref && typeof pref.autoOpenConsole === 'boolean') return pref.autoOpenConsole;
+    return Boolean(state.autoOpenConsole);
+  }
+
+  function getVmDefaultConsoleMode(vmItem) {
+    const id = vmItem?.id ? String(vmItem.id) : '';
+    const pref = id ? state.vmConsolePrefs?.[id] : null;
+    const raw = pref?.defaultConsoleMode || state.defaultConsoleMode || 'RdpBasic';
+    if (!state.showExtensionEntries && raw === 'External') return 'RdpBasic';
+    return raw === 'External' || raw === 'RdpEnhanced' ? raw : 'RdpBasic';
+  }
+
+  function persistVmConsolePrefs() {
+    try { localStorage.setItem('exhyperv.console.vmPreferences', JSON.stringify(state.vmConsolePrefs || {})); } catch {}
+  }
+
+  function setVmAutoOpenConsole(vmId, enabled) {
+    if (!vmId) {
+      state.autoOpenConsole = Boolean(enabled);
+      return;
+    }
+    const id = String(vmId);
+    state.vmConsolePrefs = { ...(state.vmConsolePrefs || {}), [id]: { ...(state.vmConsolePrefs?.[id] || {}), autoOpenConsole: Boolean(enabled) } };
+    persistVmConsolePrefs();
+  }
+
+  function setVmDefaultConsoleMode(vmId, mode) {
+    const safeMode = mode === 'External' || mode === 'RdpEnhanced' ? mode : 'RdpBasic';
+    if (!vmId) {
+      state.defaultConsoleMode = safeMode;
+      try { localStorage.setItem('exhyperv.console.defaultBackend', safeMode); } catch {}
+      return;
+    }
+    const id = String(vmId);
+    state.vmConsolePrefs = { ...(state.vmConsolePrefs || {}), [id]: { ...(state.vmConsolePrefs?.[id] || {}), defaultConsoleMode: safeMode } };
+    persistVmConsolePrefs();
+  }
+
+  function preferredConsoleMode(vmItem = getVm()) {
+    const mode = getVmDefaultConsoleMode(vmItem);
+    return mode === 'External' ? 'external' : mode === 'RdpEnhanced' ? 'enhanced' : 'basic';
   }
   function loadConsoleCtrl() {
     if (consoleCtrl) return Promise.resolve(consoleCtrl);
@@ -308,7 +350,7 @@ export function initUiDesignWorkbench() {
     activeTabKey: 'overview',
     deviceSubKey: 'gpu',
     advancedSubKey: 'power',
-    consoleSubTab: 'basic',
+    consoleSubTab: 'general',
     tailOrder: 'checkpoints-first',
     advSettings: {
       secureBoot: true,
@@ -494,6 +536,14 @@ export function initUiDesignWorkbench() {
         if (saved === 'RdpEnhanced') return 'RdpEnhanced';
       } catch {}
       return 'RdpBasic';
+    })(),
+    vmConsolePrefs: (() => {
+      try {
+        const raw = localStorage.getItem('exhyperv.console.vmPreferences');
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+      } catch {}
+      return {};
     })(),
     defaultPowerAction: 'Shutdown',
     loggingEnabled: true,
@@ -2644,9 +2694,9 @@ export function initUiDesignWorkbench() {
       }
       if (t.guid !== false) {
         const guidVal = escapeHtmlText(vm.guid || '7A9C4E12-8B3F-4D21-9E6A-0F1B2C3D4E5F');
-        const guidTip = escapeTipAttr('Hyper-V 分配的虚拟机全局唯一标识，点击即可复制。');
+        const guidTip = escapeTipAttr('Hyper-V 分配的虚拟机全局唯一标识。');
         chips.push(
-          `<button class="vm-badge" data-copy-guid="${guidVal}" data-vm-tip-id="guid" data-vm-tip="${guidTip}"><span class="vm-badge-text vm-guid-text">${guidVal}</span><span class="fi vm-os-badge-chevron">&#xE8C8;</span></button>`
+          `<div class="vm-badge" data-vm-tip-id="guid" data-vm-tip="${guidTip}"><span class="vm-badge-text vm-guid-text">${guidVal}</span></div>`
         );
       }
       if (t.spec) {
@@ -2904,7 +2954,7 @@ export function initUiDesignWorkbench() {
         : [0, 0]
       : [18, 22, 20, 29, 26, 25, 25];
     const memPctRaw = vm.running && vm.memoryGb > 0 ? Math.round((vm.usedMemoryGb / vm.memoryGb) * 100) : 0;
-    const memPct = isLive ? Math.min(100, Math.max(0, memPctRaw)) : memPctRaw;
+    const memPct = Math.min(100, Math.max(0, memPctRaw));
     const memHist = isLive
       ? Array.isArray(vm.telemetry?.memHistory) && vm.telemetry.memHistory.length >= 2
         ? vm.telemetry.memHistory.slice(-7)
@@ -3081,8 +3131,10 @@ export function initUiDesignWorkbench() {
     vm.running = true;
     vm.stateText = '运行中';
     vm.uptime = vm.liveUptime || '00:18:42';
-    vm.demandMemoryGb = 2458 / 1024;
-    vm.usedMemoryGb = 2458 / 1024;
+    const totalGb = Number(vm.memoryGb) > 0 ? Number(vm.memoryGb) : 2.0;
+    const demoUsedGb = vm.usedMemoryGb > 0 && vm.usedMemoryGb <= totalGb ? vm.usedMemoryGb : Number((totalGb * 0.7).toFixed(2));
+    vm.demandMemoryGb = demoUsedGb;
+    vm.usedMemoryGb = demoUsedGb;
   }
 
   function getMemorySummaryMeta(vm, t) {
@@ -3094,8 +3146,12 @@ export function initUiDesignWorkbench() {
     const demandMib = vm.running
       ? serverAdapter.isLive
         ? Math.round((vm.demandMemoryGb ?? vm.usedMemoryGb ?? 0) * 1024)
-        : Math.round((vm.demandMemoryGb ?? vm.usedMemoryGb ?? 2.4) * 1024)
+        : Math.round((vm.demandMemoryGb ?? vm.usedMemoryGb ?? 1.4) * 1024)
       : 0;
+    const pressureValue =
+      serverAdapter.isLive && Number.isFinite(vm.pressurePct)
+        ? Math.round(vm.pressurePct)
+        : t.memPct;
     const smartPagingActive = serverAdapter.isLive
       ? Boolean(vm.running && vm.smartPagingMiB > 0)
       : Boolean(vm.running && dynamicEnabled && state.memSmartPagingAlert);
@@ -3111,7 +3167,8 @@ export function initUiDesignWorkbench() {
       demandMib,
       rangeText,
       rangeHtml: escapeHtmlText(rangeText),
-      pressureText: vm.running ? `${t.memPct}%` : '---',
+      pressureText: vm.running ? `${pressureValue}%` : '---',
+      pressureHigh: Boolean(vm.running && Number.isFinite(pressureValue) && pressureValue > 100),
       demandText: vm.running && demandMib > 0 ? formatMibCapacitySmart(demandMib).text : '---',
       smartPagingActive,
       smartPagingText: smartPagingActive
@@ -3137,39 +3194,42 @@ export function initUiDesignWorkbench() {
       {
         title: '动态内存',
         valueHtml: escapeHtmlText(meta.dynamicEnabled ? '开启' : '关闭'),
-        tooltip: '动态内存开关 (DynamicMemoryEnabled)'
+        tooltip: '动态内存开关 (DynamicMemoryEnabled)',
+        wide: !meta.dynamicEnabled
       }
     ];
     if (meta.dynamicEnabled) {
-      itemDefs.push(
-        {
-          title: '内存范围',
-          valueHtml: meta.rangeHtml,
-          tooltip: `动态内存上下限 (${meta.rangeText})`
-        },
-        {
-          title: '内存压力',
-          valueHtml: escapeHtmlText(meta.pressureText),
-          tooltip: '内存压力百分比 (PressurePercent / CurrentPressure)'
-        },
-        {
-          title: '内存需求',
-          valueHtml: escapeHtmlText(meta.demandText),
-          tooltip: '当前内存需求估算 (DemandMiB)'
-        }
-      );
-      if (meta.smartPagingActive) {
-        itemDefs.push({
-          title: '智能分页',
-          valueHtml: escapeHtmlText(meta.smartPagingText),
-          tooltip: '正在使用磁盘智能分页文件 (SmartPagingMiB > 0)',
-          caution: true
-        });
+      itemDefs.push({
+        title: '内存范围',
+        valueHtml: meta.rangeHtml,
+        tooltip: `动态内存上下限 (${meta.rangeText})`
+      });
+    }
+    itemDefs.push(
+      {
+        title: '内存压力',
+        valueHtml: escapeHtmlText(meta.pressureText),
+        tooltip: '来宾当前内存需求占已分配可见内存的百分比，超过 100% 表示内存吃紧',
+        caution: meta.pressureHigh
+      },
+      {
+        title: '内存需求',
+        valueHtml: escapeHtmlText(meta.demandText),
+        tooltip: '当前估算的内存需求'
       }
+    );
+    if (meta.smartPagingActive) {
+      itemDefs.push({
+        title: '智能分页',
+        valueHtml: escapeHtmlText(meta.smartPagingText),
+        tooltip: '正在使用磁盘智能分页文件',
+        caution: true,
+        wide: true
+      });
     }
     const kvItems = itemDefs.map(
       (item) => `
-        <div class="dt-kv-item" title="${escapeHtmlText(item.tooltip)}">
+        <div class="dt-kv-item${item.wide ? ' is-wide' : ''}" title="${escapeHtmlText(item.tooltip)}">
           <span class="dt-kv-title">${item.title}</span>
           <span class="dt-kv-state${item.caution ? ' is-caution' : ''}">${item.valueHtml}</span>
         </div>
@@ -3181,20 +3241,62 @@ export function initUiDesignWorkbench() {
     `;
   }
 
+  function isNpuDevice(gpu) {
+    return String(gpu?.deviceKind || '').toLowerCase() === 'npu';
+  }
+
+  function parseMemoryTextGb(raw) {
+    const cleaned = String(raw || '').replace(/,/g, '').trim();
+    const match = cleaned.match(/^([\d.]+)\s*(TB|GB|MB)$/i);
+    if (!match) return 0;
+    const val = parseFloat(match[1]) || 0;
+    const unit = match[2].toUpperCase();
+    if (unit === 'TB') return val * 1024;
+    if (unit === 'MB') return val / 1024;
+    return val;
+  }
+
+  function formatMergedGpuMemory(gpu, active) {
+    const rawDedicated = String(gpu?.memoryText || '').replace(/,/g, '').trim();
+    const rawShared = String(gpu?.sharedMemoryText || '').replace(/,/g, '').trim();
+    const dedicatedGb = parseMemoryTextGb(rawDedicated);
+    const totalText = dedicatedGb > 0 && dedicatedGb < 0.5 && rawShared
+      ? rawShared
+      : (rawDedicated && rawDedicated !== '---' && rawDedicated !== '—' ? rawDedicated : rawShared);
+    const usedText = String(gpu?.memoryUsedText || '').trim();
+    const hasUsed = Boolean(active && usedText && usedText !== '---' && usedText !== '—');
+    if (hasUsed && totalText) return `${usedText} / ${totalText}`;
+    if (hasUsed) return usedText;
+    return totalText || '—';
+  }
+
   function resolveLiveGpuTelemetry(gpu, idx = 0) {
+    const isNpu = isNpuDevice(gpu);
     const vm = getVm();
     const liveTel = serverAdapter.isLive ? vm?.telemetry : null;
     if (liveTel && (Array.isArray(liveTel.gpu3dHistory) || Array.isArray(liveTel.gpuHistory))) {
       return {
-        pct: liveTel.gpu3dPct || 0,
+        pct: isNpu ? (liveTel.gpuComputePct || 0) : (liveTel.gpu3dPct || 0),
+        ptsCompute: (liveTel.gpuComputeHistory || [0, 0]).slice(-6),
         pts3d: (liveTel.gpu3dHistory || liveTel.gpuHistory || [0, 0]).slice(-6),
         ptsCopy: (liveTel.gpuCopyHistory || [0, 0]).slice(-6),
         ptsEnc: (liveTel.gpuEncHistory || [0, 0]).slice(-6),
         ptsDec: (liveTel.gpuDecHistory || [0, 0]).slice(-6)
       };
     }
+    if (isNpu) {
+      return {
+        pct: 12,
+        ptsCompute: [6, 10, 14, 11, 13, 12],
+        pts3d: [6, 10, 14, 11, 13, 12],
+        ptsCopy: [0, 0, 0, 0, 0, 0],
+        ptsEnc: [0, 0, 0, 0, 0, 0],
+        ptsDec: [0, 0, 0, 0, 0, 0]
+      };
+    }
     return {
       pct: idx === 0 ? 18 : 6,
+      ptsCompute: [0, 0, 0, 0, 0, 0],
       pts3d: [10, 14, 22, 16, 19, 18],
       ptsCopy: [2, 3, 5, 4, 4, 4],
       ptsEnc: [0, 0, 0, 0, 0, 0],
@@ -3204,8 +3306,9 @@ export function initUiDesignWorkbench() {
 
   function buildGpuCanvasHtml(gpu, vm, chartHeight = 82, gpuIdx = 0) {
     if (!gpu) {
-      return `<div style="opacity:0.65;font-size:13px;padding:18px 4px;">未分配显卡</div>`;
+      return `<div style="opacity:0.65;font-size:13px;padding:18px 4px;">未分配 GPU</div>`;
     }
+    const isNpu = isNpuDevice(gpu);
     const active = Boolean(vm && vm.running);
     const live = resolveLiveGpuTelemetry(gpu, gpuIdx);
     const manuText =
@@ -3214,16 +3317,23 @@ export function initUiDesignWorkbench() {
         ? 'AMD'
         : gpu.name && gpu.name.includes('Intel')
           ? 'Intel'
-          : gpu.name && (gpu.name.includes('Qualcomm') || gpu.name.includes('Adreno'))
+          : gpu.name && (gpu.name.includes('Qualcomm') || gpu.name.includes('Adreno') || gpu.name.includes('Hexagon'))
             ? 'Qualcomm Incorporated'
             : 'NVIDIA');
     const vendorText = gpu.vendor || manuText;
-    const vramText = (gpu.memoryText || '未知').replace(/,/g, '');
-    const drvText = gpu.driverVersion || '---';
-    const instText = gpu.instanceId || '---';
-    const chartsHtml = `
+    const drvText = gpu.driverVersion || '—';
+    const instText = gpu.instanceId || '—';
+    const memoryTitle = isNpu ? '共享内存' : '显存';
+    const memoryValue = formatMergedGpuMemory(gpu, active);
+    const chartsHtml = isNpu
+      ? `
+      <div class="gpu-charts-grid is-npu-single">
+        ${createUsageChartHtml('计算', active, `${live.pct}%`, live.ptsCompute || live.pts3d, true, chartHeight)}
+      </div>
+    `
+      : `
       <div class="gpu-charts-grid">
-        ${createUsageChartHtml('3D', active, `${live.pct}%`, live.pts3d, true, chartHeight)}
+        ${createUsageChartHtml('3D 渲染', active, `${live.pct}%`, live.pts3d, true, chartHeight)}
         ${createUsageChartHtml('数据复制', active, `${live.ptsCopy.at(-1) ?? 0}%`, live.ptsCopy, true, chartHeight)}
         ${createUsageChartHtml('视频编码', active, `${live.ptsEnc.at(-1) ?? 0}%`, live.ptsEnc, true, chartHeight)}
         ${createUsageChartHtml('视频解码', active, `${live.ptsDec.at(-1) ?? 0}%`, live.ptsDec, true, chartHeight)}
@@ -3233,27 +3343,27 @@ export function initUiDesignWorkbench() {
       renderTitleFirstKvItemHtml({
         title: '芯片厂商',
         stateText: manuText,
-        copyVal: manuText && manuText !== '---' ? manuText : ''
+        copyVal: manuText && manuText !== '---' && manuText !== '—' ? manuText : ''
       }),
       renderTitleFirstKvItemHtml({
         title: '板卡厂商',
         stateText: vendorText,
-        copyVal: vendorText && vendorText !== '---' ? vendorText : ''
+        copyVal: vendorText && vendorText !== '---' && vendorText !== '—' ? vendorText : ''
       }),
       renderTitleFirstKvItemHtml({
-        title: '专用显存',
-        stateText: vramText,
-        copyVal: vramText && vramText !== '---' ? vramText : ''
+        title: '驱动版本',
+        stateText: drvText,
+        copyVal: drvText && drvText !== '---' && drvText !== '—' ? drvText : ''
       }),
       renderTitleFirstKvItemHtml({
-        title: '显存占用',
-        stateText: gpu.memoryUsedText || '---',
-        copyVal: gpu.memoryUsedText && gpu.memoryUsedText !== '---' ? gpu.memoryUsedText : ''
+        title: memoryTitle,
+        stateText: memoryValue,
+        copyVal: memoryValue && memoryValue !== '---' && memoryValue !== '—' ? memoryValue : ''
       }),
       renderTitleFirstKvItemHtml({
         title: '设备实例路径',
         stateText: instText,
-        copyVal: instText !== '---' ? instText : '',
+        copyVal: instText && instText !== '---' && instText !== '—' ? instText : '',
         wide: true
       })
     ];
@@ -3323,7 +3433,7 @@ export function initUiDesignWorkbench() {
         serialNumber: disk.serialNumber || '',
         sourceState: isPhysCd ? '物理光驱' : '虚拟光驱',
         rightTitle: isPhysCd ? '序列号' : '',
-        rightState: isPhysCd ? (disk.serialNumber || '未取得') : '',
+        rightState: isPhysCd ? (disk.serialNumber || '—') : '',
         rightCopy: isPhysCd ? (disk.serialNumber || '') : '',
         title,
         rawTitle: title,
@@ -3354,7 +3464,7 @@ export function initUiDesignWorkbench() {
       const diskNum = p.diskNumber ?? disk.diskNumber ?? idx;
       const physPath = disk.path || `\\\\.\\PhysicalDrive${diskNum}`;
       const capText = disk.capacityText || p.capacityText || '---';
-      const serialNum = p.serialNumber || disk.serialNumber || '未取得';
+      const serialNum = p.serialNumber || disk.serialNumber || '—';
       const readRate = vm.running ? (disk.readRate && disk.readRate !== '0 B/s' ? disk.readRate : p.readRate || '0 B/s') : '0 B/s';
       const writeRate = vm.running ? (disk.writeRate && disk.writeRate !== '0 B/s' ? disk.writeRate : p.writeRate || '0 B/s') : '0 B/s';
       const title = isStale ? `PhysicalDrive${diskNum}` : (p.model || disk.title || `PhysicalDrive${diskNum}`);
@@ -3371,7 +3481,7 @@ export function initUiDesignWorkbench() {
         sourceState: isStale ? '物理磁盘（脱机）' : '物理磁盘',
         rightTitle: '序列号',
         rightState: serialNum,
-        rightCopy: serialNum === '未取得' ? '' : serialNum,
+        rightCopy: serialNum === '—' ? '' : serialNum,
         title,
         rawTitle: title,
         fileSizeText: capText,
@@ -3746,19 +3856,14 @@ export function initUiDesignWorkbench() {
   }) {
     const itemCls = wide ? 'dt-kv-item is-wide' : 'dt-kv-item';
     const stateCls = `${caution ? 'dt-kv-state is-caution' : 'dt-kv-state'}${wide ? ' tc-mid-fit' : ''}`;
-    const safeCopy = copyVal ? escapeHtmlText(copyVal) : '';
     const safeReveal = revealVal ? escapeHtmlText(revealVal) : '';
     const safeTitle = escapeHtmlText(title);
     const safeState = escapeHtmlText(stateText);
     const safeTip = escapeHtmlText(titleTip || stateText);
-    const copyBtn = safeCopy
-      ? `<button class="dt-kv-head-copy" data-copy="${safeCopy}" title="点击复制：${safeCopy}" type="button"><span class="fi fi-fluent" style="font-size:14px;">&#xF32C;</span></button>`
-      : '';
     const revealBtn = safeReveal
       ? `<button class="dt-kv-head-copy" data-reveal="${safeReveal}" title="打开所在文件夹：${safeReveal}" type="button"><span class="fi fi-fluent" style="font-size:14px;">&#xF42F;</span></button>`
       : '';
-    const headActions =
-      copyBtn || revealBtn ? `<span class="dt-kv-head-actions">${copyBtn}${revealBtn}</span>` : '';
+    const headActions = revealBtn ? `<span class="dt-kv-head-actions">${revealBtn}</span>` : '';
     const stateEl = `<span class="${stateCls}" title="${safeTip}">${safeState}</span>`;
     return `
       <div class="${itemCls}">
@@ -4036,7 +4141,7 @@ export function initUiDesignWorkbench() {
     if (!ipList || ipList.length === 0) {
       return renderTitleFirstKvItemHtml({
         title,
-        stateText: '未获取',
+        stateText: '—',
         wide
       });
     }
@@ -4054,9 +4159,6 @@ export function initUiDesignWorkbench() {
         (ip) => `
         <div class="dt-kv-multi-row">
           <span class="dt-kv-multi-val">${escapeHtmlText(ip)}</span>
-          <button class="dt-kv-head-copy" type="button" data-copy="${escapeHtmlText(ip)}" title="复制 ${escapeHtmlText(ip)}">
-            <span class="fi" style="font-size:11px;">&#xE8C8;</span>
-          </button>
         </div>
       `
       )
@@ -4181,7 +4283,7 @@ export function initUiDesignWorkbench() {
     let cfgTab = 'processor';
     let cfgDev = '';
     let cfgSec = '0';
-    let cfgLabel = '处理器';
+    let cfgLabel = 'CPU';
     let bodyHtml = buildCpuCanvasHtml(vm, t, 84);
 
     const chartH = state.singleChartHeight || 136;
@@ -4189,6 +4291,7 @@ export function initUiDesignWorkbench() {
     let headCapEdgeHtml = '';
     let headCapEdgeCls = '';
 
+    let customIconHtml = '';
     if (sel.kind === 'mem') {
       icon = '&#xEEA0;';
       rotate = 0;
@@ -4203,17 +4306,19 @@ export function initUiDesignWorkbench() {
     } else if (sel.kind === 'gpu') {
       const gIdx = gpuAssigns[sel.idx] ? sel.idx : 0;
       const g = gpuAssigns[gIdx];
+      const isNpu = isNpuDevice(g);
       const live = resolveLiveGpuTelemetry(g, gIdx);
-      icon = '&#xF211;';
+      icon = isNpu ? '' : '&#xF211;';
+      customIconHtml = isNpu ? renderNpuIconSvg(18) : '';
       rotate = 0;
-      title = g ? g.name : '未分配显卡';
+      title = g ? g.name : (isNpu ? '未分配 NPU' : '未分配 GPU');
       pill = '';
       sub = '';
       reading = vm.running && g ? `${live.pct}%` : g ? '0%' : '';
       cfgTab = 'devices';
-      cfgDev = 'gpu';
+      cfgDev = isNpu ? 'npu' : 'gpu';
       cfgSec = '';
-      cfgLabel = '显卡';
+      cfgLabel = isNpu ? 'NPU' : 'GPU';
       bodyHtml = buildGpuCanvasHtml(g, vm, 82, gIdx);
     } else if (sel.kind === 'disk') {
       const diskIdx = vm.disks[sel.idx] ? sel.idx : 0;
@@ -4234,9 +4339,12 @@ export function initUiDesignWorkbench() {
       const capMode = state.diskCapLayout || 'header-edge-6';
       if (cap.show && capMode in DISK_CAP_EDGE_CLASS) {
         headCapEdgeCls = DISK_CAP_EDGE_CLASS[capMode];
+        const energyBubblesHtml = cap.ratioPct > 0
+          ? '<span class="energy-bubble"></span>'.repeat(7)
+          : '';
         headCapEdgeHtml = `
-          <div class="tc-head-cap-edge" title="${escapeHtmlText(cap.tooltip)}">
-            <div class="tc-head-cap-fill" style="${cap.fillStyle}"></div>
+          <div class="tc-head-cap-edge is-energy" title="${escapeHtmlText(cap.tooltip)}">
+            <div class="tc-head-cap-fill" style="${cap.fillStyle}">${energyBubblesHtml}</div>
           </div>
         `;
       }
@@ -4252,17 +4360,19 @@ export function initUiDesignWorkbench() {
       cfgTab = 'devices';
       cfgDev = 'network';
       cfgSec = '';
-      cfgLabel = '网卡';
+      cfgLabel = '网络';
       bodyHtml = buildNetCanvasHtml(n, vm, chartH);
     }
 
     const headIconBoxHtml = `<div class="tc-head-icon-box">
-      <span class="fi" style="${rotate ? `transform:rotate(${rotate}deg);` : ''}">${icon}</span>
+      ${customIconHtml || `<span class="fi" style="${rotate ? `transform:rotate(${rotate}deg);` : ''}">${icon}</span>`}
     </div>`;
     const identitySingleLine = !sub;
     const isCpu = sel.kind === 'cpu';
     const titleHtml = isCpu ? formatCpuTitleHtml(title) : escapeHtmlText(title);
     const titleTooltip = isCpu ? ` title="${escapeHtmlText(String(title).replace(/\r?\n/g, ' + '))}"` : '';
+
+    const cfgTitle = cfgLabel === 'CPU' || cfgLabel === 'GPU' || cfgLabel === 'NPU' ? `配置 ${cfgLabel}` : `配置${cfgLabel}`;
 
     return `
       <div class="tc-right-card">
@@ -4279,7 +4389,7 @@ export function initUiDesignWorkbench() {
           </div>
           <div class="tc-canvas-head-right">
             <div class="tc-canvas-reading">${escapeHtmlText(reading)}</div>
-            <button class="tc-cfg-icon-btn" data-jump-tab="${cfgTab}" data-jump-dev="${cfgDev}" data-jump-sec="${cfgSec}" title="配置${cfgLabel}" aria-label="配置${cfgLabel}">
+            <button class="tc-cfg-icon-btn" data-jump-tab="${cfgTab}" data-jump-dev="${cfgDev}" data-jump-sec="${cfgSec}" title="${cfgTitle}" aria-label="${cfgTitle}">
               <span class="fi">&#xE713;</span>
             </button>
           </div>
@@ -4323,6 +4433,29 @@ export function initUiDesignWorkbench() {
       }
     ];
 
+    const indexedAccelerators = gpuAssigns.map((g, idx) => ({ g, idx, isNpu: isNpuDevice(g) }));
+    const gpuItems = indexedAccelerators.filter((item) => !item.isNpu);
+    const npuItems = indexedAccelerators.filter((item) => item.isNpu);
+    let gpuOrdinal = 0;
+    let npuOrdinal = 0;
+    [...gpuItems, ...npuItems].forEach(({ g, idx, isNpu }) => {
+      const live = resolveLiveGpuTelemetry(g, idx);
+      const railTitle = isNpu
+        ? (npuItems.length > 1 ? `NPU ${npuOrdinal++}` : 'NPU')
+        : (gpuItems.length > 1 ? `GPU ${gpuOrdinal++}` : 'GPU');
+      rows.push({
+        kind: 'gpu',
+        idx,
+        title: railTitle,
+        sub: g.name,
+        stat: vm.running ? `${live.pct}%` : '0%',
+        pts: isNpu ? (live.ptsCompute || live.pts3d) : live.pts3d,
+        color: '#8B5CF6',
+        fill: 'rgba(139, 92, 246, 0.24)',
+        tip: g.name
+      });
+    });
+
     vm.disks.forEach((d, idx) => {
       const dInfo = resolveDiskViewModel(d, idx, vm);
       rows.push({
@@ -4350,21 +4483,6 @@ export function initUiDesignWorkbench() {
         color: '#D946EF',
         fill: 'rgba(217, 70, 239, 0.22)',
         tip: `${n.title} — ${nInfo.railSub}`
-      });
-    });
-
-    gpuAssigns.forEach((g, idx) => {
-      const live = resolveLiveGpuTelemetry(g, idx);
-      rows.push({
-        kind: 'gpu',
-        idx,
-        title: gpuAssigns.length > 1 ? `GPU ${idx}` : 'GPU',
-        sub: g.name,
-        stat: vm.running ? `${live.pct}%` : '0%',
-        pts: live.pts3d,
-        color: '#8B5CF6',
-        fill: 'rgba(139, 92, 246, 0.24)',
-        tip: g.name
       });
     });
 
@@ -4594,7 +4712,7 @@ export function initUiDesignWorkbench() {
 
       // Panel 0: GPU (VmDashboardView.Presentation.cs lines 12, 85-93)
       if (gpuAssigns.length === 0) {
-        gpuPanel.innerHTML = `<div style="opacity:0.6;font-size:13px;margin:0 4px;">未分配显卡</div>`;
+        gpuPanel.innerHTML = `<div style="opacity:0.6;font-size:13px;margin:0 4px;">未分配 GPU</div>`;
       } else {
         const selectors = gpuAssigns
           .map(
@@ -4614,7 +4732,7 @@ export function initUiDesignWorkbench() {
           ? `<div style="opacity:0.6;font-size:13px;margin:0 4px;">虚拟机未启动</div>`
           : `
             <div class="gpu-charts-grid">
-              ${createUsageChartHtml('3D', true, `${liveGpu.pct}%`, liveGpu.pts3d, true, 148)}
+              ${createUsageChartHtml('3D 渲染', true, `${liveGpu.pct}%`, liveGpu.pts3d, true, 148)}
               ${createUsageChartHtml('数据复制', true, `${liveGpu.ptsCopy.at(-1) ?? 0}%`, liveGpu.ptsCopy, true, 148)}
               ${createUsageChartHtml('视频编码', true, `${liveGpu.ptsEnc.at(-1) ?? 0}%`, liveGpu.ptsEnc, true, 148)}
               ${createUsageChartHtml('视频解码', true, `${liveGpu.ptsDec.at(-1) ?? 0}%`, liveGpu.ptsDec, true, 148)}
@@ -4712,11 +4830,11 @@ export function initUiDesignWorkbench() {
         const ipv4Html =
           vm.running && safeIpv4
             ? `<button class="network-copy-btn" data-copy="${safeIpv4}"><span>${safeIpv4}</span><span class="fi" style="font-size:12px;opacity:0.5;">&#xE8C8;</span></button>`
-            : `<span style="font-size:12px;opacity:0.8;">未获取</span>`;
+            : `<span style="font-size:12px;opacity:0.8;">—</span>`;
         const ipv6Html =
           vm.running && safeIpv6
             ? `<button class="network-copy-btn" data-copy="${safeIpv6}"><span>${safeIpv6}</span><span class="fi" style="font-size:12px;opacity:0.5;">&#xE8C8;</span></button>`
-            : `<span style="font-size:12px;opacity:0.8;">未获取</span>`;
+            : `<span style="font-size:12px;opacity:0.8;">—</span>`;
 
         netPanel.innerHTML = `
           <div class="metric-selectors-grid">${netCards}</div>
@@ -4972,9 +5090,11 @@ export function initUiDesignWorkbench() {
         const id = item.key ?? String(idx);
         const selected = id === String(activeId);
         const dividerHtml = item.dividerBefore ? '<div class="subnav-divider" role="separator"></div>' : '';
-        const iconHtml = item.glyph
-          ? `<span class="fi ${item.fluent ? 'fi-fluent' : ''} subnav-icon">${item.glyph}</span>`
-          : '';
+        const iconHtml = item.customIcon === 'npu'
+          ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;">${renderNpuIconSvg(16)}</span>`
+          : item.glyph
+            ? `<span class="fi ${item.fluent ? 'fi-fluent' : ''} subnav-icon">${item.glyph}</span>`
+            : '';
         return `${dividerHtml}<button class="subnav-btn ${selected ? 'selected' : ''}" data-subnav-id="${id}"${item.extension ? ' disabled' : ''}>${iconHtml}<span>${getLocalizedLabel(item)}</span></button>`;
       })
       .join('');
@@ -5109,16 +5229,14 @@ export function initUiDesignWorkbench() {
         ? state.activeTabKey === 'advanced' && state.advancedSubKey === 'console' && state.consoleSubTab === 'external'
         : state.activeTabKey === 'devices' && state.deviceSubKey === tool);
     const tr = (zh, en) => state.uiLang === 'en' ? en : zh;
-    const content = document.createElement('div');
-    content.style.padding = '4px 24px 24px';
     const grid = document.createElement('div');
-    grid.className = 'isa-grid-2x2';
-    content.append(grid);
-    host.replaceChildren(content);
+    grid.className = 'dev-stack';
+    grid.style.gap = tool === 'usb' ? '10px' : '12px';
+    host.replaceChildren(grid);
 
     function addRow(label, value) {
       const card = document.createElement('div');
-      card.className = 'isa-card uniform-1row span-2';
+      card.className = 'isa-card uniform-1row';
       const row = document.createElement('div');
       row.className = 'isa-card-row';
       const name = document.createElement('span');
@@ -5160,11 +5278,160 @@ export function initUiDesignWorkbench() {
         value => available.find(m => m.hz+' Hz' === value));
     }
     const camera = tool === 'camera';
-    const keyForVm = `${tool}:${vmId}`;
+    function getDemoUsbItems() {
+      state.demoUsbByVm ??= new Map();
+      if (!state.demoUsbByVm.has(vmId)) {
+        state.demoUsbByVm.set(vmId, [
+          {
+            id: 'usb-yubikey',
+            label: 'Yubico YubiKey OTP+FIDO+CCID',
+            active: true,
+            availability: 'AttachedHere',
+            usb: { model: 'Yubico YubiKey OTP+FIDO+CCID', deviceClass: 11, capacity: 0, letters: '', hub: 1, port: 6, hardware: '1050:0407' }
+          },
+          {
+            id: 'usb-sandisk',
+            label: 'SanDisk Extreme PRO USB 3.2',
+            active: false,
+            availability: 'RecoverHere',
+            usb: { model: 'SanDisk Extreme PRO USB 3.2', deviceClass: 8, capacity: 256 * 1073741824, letters: 'EF', hub: 2, port: 4, hardware: '0781:5588' }
+          },
+          {
+            id: 'usb-logi',
+            label: 'Logitech G Pro Wireless Receiver',
+            active: false,
+            availability: 'Available',
+            usb: { model: 'Logitech G Pro Wireless Receiver', deviceClass: 3, capacity: 0, letters: '', hub: 1, port: 2, hardware: '046D:C547' }
+          },
+          {
+            id: 'usb-sony',
+            label: 'Sony WH-1000XM5 USB Audio',
+            active: false,
+            availability: 'OtherVm',
+            usb: { model: 'Sony WH-1000XM5 USB Audio', deviceClass: 1, capacity: 0, letters: '', hub: 2, port: 1, hardware: '054C:0E49' }
+          },
+          {
+            id: 'usb-t7',
+            label: 'Samsung Portable SSD T7',
+            active: false,
+            availability: 'SystemDisk',
+            usb: { model: 'Samsung Portable SSD T7', deviceClass: 8, capacity: 1024 * 1073741824, letters: 'C', hub: 3, port: 2, hardware: '04E8:61F5' }
+          }
+        ]);
+      }
+      return state.demoUsbByVm.get(vmId);
+    }
     function demoList() {
-      state.demoDeviceAssignments ??= new Map();
-      return { canChange: !!vm.running && vm.deviceGrants?.includes(tool) === true, items: [{ id: 'example', label: camera ? tr('示例视频.mp4','Example.mp4') : tr('示例 USB 设备','Example USB device'),
-        active: !!state.demoDeviceAssignments.get(keyForVm) }] };
+      const canChange = !!vm.running && vm.deviceGrants?.includes(tool) === true;
+      if (camera) {
+        state.demoCameraActiveByVm ??= new Map();
+        const activeId = state.demoCameraActiveByVm.get(vmId) || null;
+        const items = activeId === 'file'
+          ? [
+              { id: 'file', label: tr('示例视频.mp4', 'demo.mp4'), active: true },
+              { id: 'cam-brio', label: 'Logitech Brio 4K Stream Edition', active: false }
+            ]
+          : [
+              { id: 'cam-brio', label: 'Logitech Brio 4K Stream Edition', active: activeId === 'cam-brio' }
+            ];
+        return { canChange, canSelectFile: true, items };
+      }
+      return { canChange, items: getDemoUsbItems().map(item => ({ ...item, usb: item.usb ? { ...item.usb } : null })) };
+    }
+    function usbGlyph(item) {
+      const info = item?.usb;
+      if (!info) return '&#xECF0;';
+      if ((info.capacity || 0) > 0 || info.deviceClass === 8) return '&#xEDA2;';
+      switch (info.deviceClass) {
+        case 1: return '&#xE995;';
+        case 2:
+        case 10:
+        case 0xE0: return '&#xE839;';
+        case 3: return '&#xE962;';
+        case 6:
+        case 14: return '&#xE722;';
+        case 7: return '&#xE749;';
+        case 11: return '&#xE8D7;';
+        default: return '&#xECF0;';
+      }
+    }
+    function usbName(item) {
+      return (item?.usb?.model && item.usb.model.length > 0) ? item.usb.model : (item?.label || '');
+    }
+    function usbAvailabilityKey(item) {
+      if (item?.availability) return String(item.availability);
+      return item?.active ? 'AttachedHere' : 'Available';
+    }
+    function usbPickerStatus(avail) {
+      switch (avail) {
+        case 'Available': return { badge: tr('可分配', 'Available'), reason: null };
+        case 'OtherVm': return { badge: tr('其他虚拟机使用中', 'In use by another VM'), reason: null };
+        case 'AttachedHere': return { badge: tr('使用中', 'In use'), reason: null };
+        case 'RecoverHere': return { badge: tr('待归还宿主机', 'Pending return to host'), reason: null };
+        default: {
+          const reasons = {
+            SystemDisk: tr('宿主系统盘', 'Host system disk'),
+            RunningVmDisk: tr('运行中的虚拟机正在使用此盘', 'In use by a running VM'),
+            Busy: tr('宿主正在使用', 'In use by host'),
+            Hub: tr('集线器不能整组直通', 'Hubs cannot be passed through'),
+            NoInterface: tr('未提供独立直通接口', 'No standalone interface available'),
+            Restricted: tr('当前账户没有此设备的分配权限', 'Not authorized for this device'),
+            ReadOnlyUnavailable: tr('此设备不支持只读直通', 'Read-only passthrough unavailable'),
+            Unsupported: tr('当前驱动不支持此设备', 'Unsupported by driver'),
+            Missing: tr('设备已断开', 'Device disconnected'),
+            Recovery: tr('上次直通给其他虚拟机，尚未归还宿主机', 'Previously assigned to another VM, awaiting return to host'),
+            ServiceDenied: tr('USB 服务拒绝访问', 'USB service access denied'),
+            Unknown: tr('未能确认设备状态', 'Device status could not be verified')
+          };
+          return { badge: tr('不可直通', 'Unavailable'), reason: reasons[avail] || reasons.Unknown };
+        }
+      }
+    }
+    function usbClassLabel(info) {
+      if (!info) return null;
+      if ((info.capacity || 0) > 0 || info.deviceClass === 8) return tr('大容量存储', 'Mass storage');
+      switch (info.deviceClass) {
+        case 1: return tr('音频设备', 'Audio');
+        case 2:
+        case 10:
+        case 0xE0: return tr('通信设备', 'Communications');
+        case 3: return tr('人体学输入设备', 'HID');
+        case 6: return tr('图像设备', 'Imaging');
+        case 7: return tr('打印机', 'Printer');
+        case 11: return tr('智能卡读卡器', 'Smart card reader');
+        case 14: return tr('视频设备', 'Video');
+        case 0:
+        case 0xEF: return tr('复合设备', 'Composite device');
+        default: return null;
+      }
+    }
+    function buildUsbDetailsEl(item) {
+      const info = item?.usb;
+      if (!info) return null;
+      const typeLabel = usbClassLabel(info);
+      let capacityLabel = null;
+      if ((info.capacity || 0) > 0) {
+        const size = info.capacity >= 1073741824
+          ? `${(info.capacity / 1073741824).toFixed(2).replace(/\.?0+$/, '')} GiB`
+          : `${(info.capacity / 1048576).toFixed(2).replace(/\.?0+$/, '')} MiB`;
+        const letters = info.letters ? info.letters.split('').map(c => `${c}:`).join(' / ') : '';
+        capacityLabel = letters ? `${size}（${letters}）` : size;
+      } else if (info.letters) {
+        capacityLabel = info.letters.split('').map(c => `${c}:`).join(' / ');
+      }
+      const fields = [];
+      const hasStorage = !!capacityLabel;
+      if (typeLabel) fields.push({ title: tr('类别', 'Class'), stateText: typeLabel, wide: !hasStorage });
+      if (capacityLabel) fields.push({ title: (info.capacity || 0) > 0 ? tr('容量', 'Capacity') : tr('盘符', 'Volumes'), stateText: capacityLabel, wide: !typeLabel });
+      const hasPort = (info.hub || 0) > 0 && (info.port || 0) > 0;
+      const hasHw = !!info.hardware;
+      if (hasPort) fields.push({ title: tr('USB 端口', 'USB Port'), stateText: tr(`集线器 ${info.hub} / 端口 ${info.port}`, `Hub ${info.hub} / Port ${info.port}`), wide: !hasHw });
+      if (hasHw) fields.push({ title: 'VID / PID', stateText: String(info.hardware).replace(':', ' / '), wide: !hasPort });
+      if (!fields.length) return null;
+      const wrap = document.createElement('div');
+      wrap.className = 'dev-b-body';
+      wrap.innerHTML = `<div class="dt-kv-grid is-title-first is-2col">${fields.map(renderTitleFirstKvItemHtml).join('')}</div>`;
+      return wrap;
     }
     let pickingUsb = false;
     function renderUsb(list) {
@@ -5172,47 +5439,92 @@ export function initUiDesignWorkbench() {
       if (!pickingUsb) {
         setPageTabsTrailingAction('', null);
         const activeItems = list.items.filter(item => item.active);
+        const pendingReturnItems = list.items.filter(item => !item.active && usbAvailabilityKey(item) === 'RecoverHere');
         const add = document.createElement('button');
         add.type = 'button';
-        add.className = 'dev-add-card-row span-2';
-        add.classList.toggle('is-empty', activeItems.length === 0);
+        add.className = 'dev-add-card-row';
+        add.classList.toggle('is-empty', activeItems.length === 0 && pendingReturnItems.length === 0);
         add.innerHTML = '<div class="dev-add-card-left"><div class="dev-add-card-badge"><span class="fi">&#xE710;</span></div><div><div class="dev-add-card-title"></div></div></div>';
         add.querySelector('.dev-add-card-title').textContent = tr('添加 USB 设备', 'Add USB device');
         add.disabled = !list.canChange;
         add.onclick = () => switchPage(true);
         grid.append(add);
-        for (const item of activeItems) {
+
+        const appendMainCard = (item, isPendingReturn) => {
           const card = document.createElement('div');
-          card.className = 'dev-b-card span-2';
+          card.className = 'dev-b-card';
           const head = document.createElement('div');
           head.className = 'dev-b-head';
-          head.style.cursor = 'default';
+          const detailsEl = buildUsbDetailsEl(item);
+          if (!detailsEl) head.classList.add('is-static');
           const iconBox = document.createElement('div');
           iconBox.className = 'tc-head-icon-box';
           iconBox.style.cssText = 'width:38px;height:38px;font-size:17px;';
-          iconBox.innerHTML = '<span class="fi">&#xECF0;</span>';
+          iconBox.innerHTML = `<span class="fi">${usbGlyph(item)}</span>`;
           const ident = document.createElement('div');
           ident.className = 'dev-b-identity';
           const title = document.createElement('div');
           title.className = 'dev-b-title';
           title.style.fontWeight = '400';
-          title.textContent = item.label;
+          title.textContent = usbName(item);
           ident.append(title);
           const actions = document.createElement('div');
           actions.className = 'dev-b-actions';
-          const release = document.createElement('button');
-          release.type = 'button';
-          release.className = 'round-icon-btn';
-          release.title = list.canChange ? tr('断开并归还宿主机', 'Return to host') : tr('当前不可操作', 'Unavailable');
-          release.setAttribute('aria-label', `${tr('归还', 'Return')} ${item.label}`);
-          release.disabled = !list.canChange;
-          release.innerHTML = '<span class="fi fi-fluent" style="font-size:16px;">&#xF60A;</span>';
-          release.onclick = () => load('return', item);
-          actions.append(release);
+          if (isPendingReturn) {
+            const tag = document.createElement('span');
+            tag.className = 'dev-picker-tag';
+            tag.textContent = tr('待归还宿主机', 'Pending return to host');
+            const recoverBtn = document.createElement('button');
+            recoverBtn.type = 'button';
+            recoverBtn.className = 'winui-btn';
+            recoverBtn.textContent = tr('归还宿主机', 'Return to host');
+            recoverBtn.title = tr('结束此设备上次的直通连接，并归还宿主', 'Close this device’s previous connection and return it to the host');
+            recoverBtn.disabled = !list.canChange;
+            recoverBtn.onclick = (e) => { e.stopPropagation(); load('recover', item); };
+            actions.append(tag, recoverBtn);
+          } else {
+            const release = document.createElement('button');
+            release.type = 'button';
+            release.className = 'round-icon-btn';
+            release.title = list.canChange ? tr('断开并归还宿主机', 'Return to host') : tr('当前不可操作', 'Unavailable');
+            release.setAttribute('aria-label', `${tr('归还', 'Return')} ${usbName(item)}`);
+            release.disabled = !list.canChange;
+            release.innerHTML = '<span class="fi fi-fluent" style="font-size:16px;">&#xF60A;</span>';
+            release.onclick = (e) => { e.stopPropagation(); load('return', item); };
+            actions.append(release);
+          }
+          let expanded = false;
+          if (detailsEl) {
+            const chevron = document.createElement('button');
+            chevron.type = 'button';
+            chevron.className = 'round-icon-btn';
+            chevron.style.cssText = 'width:28px;height:28px;';
+            chevron.title = tr('展开详情', 'Expand details');
+            chevron.innerHTML = '<span class="fi" style="font-size:12px;">&#xE70D;</span>';
+            const toggleExpand = () => {
+              expanded = !expanded;
+              card.classList.toggle('is-expanded', expanded);
+              if (expanded) {
+                card.append(detailsEl);
+                requestAnimationFrame(layoutDynamicGrids);
+              } else {
+                detailsEl.remove();
+              }
+              chevron.title = expanded ? tr('收起详情', 'Collapse details') : tr('展开详情', 'Expand details');
+              chevron.innerHTML = `<span class="fi" style="font-size:12px;">${expanded ? '&#xE70E;' : '&#xE70D;'}</span>`;
+            };
+            chevron.onclick = (e) => { e.stopPropagation(); toggleExpand(); };
+            head.onclick = () => toggleExpand();
+            actions.append(chevron);
+          }
           head.append(iconBox, ident, actions);
           card.append(head);
           grid.append(card);
-        }
+        };
+
+        for (const item of activeItems) appendMainCard(item, false);
+        for (const item of pendingReturnItems) appendMainCard(item, true);
+        bindSettingsHostControls(host);
         return;
       }
 
@@ -5230,23 +5542,28 @@ export function initUiDesignWorkbench() {
         load('assign', [...selected]);
       };
 
-      const available = list.items.filter(item => !item.active);
-      if (!available.length) {
+      const orderOf = (avail) => ({ Available: 0, OtherVm: 1, RecoverHere: 2, AttachedHere: 3 }[avail] ?? 4);
+      const sorted = [...list.items].sort((a, b) => {
+        const d = orderOf(usbAvailabilityKey(a)) - orderOf(usbAvailabilityKey(b));
+        return d !== 0 ? d : usbName(a).localeCompare(usbName(b));
+      });
+      if (!sorted.length) {
         const emptyEl = document.createElement('div');
-        emptyEl.className = 'span-2';
         emptyEl.style.cssText = 'font-size:13px;color:var(--TextFillColorSecondaryBrush);padding:6px 2px;';
         emptyEl.textContent = tr('没有可添加的 USB 设备', 'No USB devices available to add');
         grid.append(emptyEl);
         return;
       }
 
-      for (const item of available) {
-        const selectable = !!list.canChange;
+      for (const item of sorted) {
+        const avail = usbAvailabilityKey(item);
+        const selectable = !!list.canChange && (avail === 'Available' || avail === 'OtherVm');
+        const recoverable = !!list.canChange && avail === 'RecoverHere';
+        const statusInfo = usbPickerStatus(avail);
         const card = document.createElement('div');
-        card.className = `dev-b-card span-2 ${selectable ? '' : 'is-disabled'}`;
+        card.className = `dev-b-card ${selectable || recoverable ? '' : 'is-disabled'}`;
         const head = document.createElement('div');
-        head.className = 'dev-b-head';
-        if (selectable) head.style.cursor = 'pointer';
+        head.className = `dev-b-head${selectable ? '' : ' is-static'}`;
 
         const leftWrap = document.createElement('div');
         leftWrap.style.cssText = 'display:flex;align-items:center;gap:12px;flex-shrink:0;';
@@ -5256,7 +5573,7 @@ export function initUiDesignWorkbench() {
         const iconBox = document.createElement('div');
         iconBox.className = 'tc-head-icon-box';
         iconBox.style.cssText = 'width:38px;height:38px;font-size:17px;';
-        iconBox.innerHTML = '<span class="fi">&#xECF0;</span>';
+        iconBox.innerHTML = `<span class="fi">${usbGlyph(item)}</span>`;
         leftWrap.append(checkbox, iconBox);
 
         const ident = document.createElement('div');
@@ -5264,15 +5581,68 @@ export function initUiDesignWorkbench() {
         const title = document.createElement('div');
         title.className = 'dev-b-title';
         title.style.fontWeight = '400';
-        title.textContent = item.label;
+        title.textContent = usbName(item);
         ident.append(title);
 
         const actions = document.createElement('div');
         actions.className = 'dev-b-actions';
-        const tag = document.createElement('span');
-        tag.className = 'dev-picker-tag';
-        tag.textContent = tr('可分配', 'Available');
-        actions.append(tag);
+        if (statusInfo.reason) {
+          const tagWrap = document.createElement('span');
+          tagWrap.className = 'dev-picker-tag-wrap';
+          tagWrap.onclick = (e) => e.stopPropagation();
+          const tag = document.createElement('span');
+          tag.className = 'dev-picker-tag';
+          tag.textContent = statusInfo.badge;
+          const infoBtn = document.createElement('button');
+          infoBtn.type = 'button';
+          infoBtn.className = 'setting-info-btn';
+          infoBtn.style.cssText = 'width:18px;height:18px;padding:0;';
+          infoBtn.dataset.infoDesc = statusInfo.reason;
+          infoBtn.title = statusInfo.reason;
+          infoBtn.setAttribute('aria-label', statusInfo.reason);
+          infoBtn.innerHTML = '<span class="fi" style="font-size:14px;">&#xE946;</span>';
+          infoBtn.onclick = (e) => e.stopPropagation();
+          tagWrap.append(tag, infoBtn);
+          actions.append(tagWrap);
+        } else {
+          const tag = document.createElement('span');
+          tag.className = 'dev-picker-tag';
+          tag.textContent = statusInfo.badge;
+          actions.append(tag);
+        }
+        if (recoverable) {
+          const recoverBtn = document.createElement('button');
+          recoverBtn.type = 'button';
+          recoverBtn.className = 'winui-btn';
+          recoverBtn.textContent = tr('归还宿主机', 'Return to host');
+          recoverBtn.title = tr('结束此设备上次的直通连接，并归还宿主', 'Close this device’s previous connection and return it to the host');
+          recoverBtn.onclick = (e) => { e.stopPropagation(); load('recover', item); };
+          actions.append(recoverBtn);
+        }
+        const detailsEl = buildUsbDetailsEl(item);
+        let expanded = false;
+        if (detailsEl) {
+          const chevron = document.createElement('button');
+          chevron.type = 'button';
+          chevron.className = 'round-icon-btn';
+          chevron.style.cssText = 'width:28px;height:28px;';
+          chevron.title = tr('展开详情', 'Expand details');
+          chevron.innerHTML = '<span class="fi" style="font-size:12px;">&#xE70D;</span>';
+          chevron.onclick = (e) => {
+            e.stopPropagation();
+            expanded = !expanded;
+            card.classList.toggle('is-expanded', expanded);
+            if (expanded) {
+              card.append(detailsEl);
+              requestAnimationFrame(layoutDynamicGrids);
+            } else {
+              detailsEl.remove();
+            }
+            chevron.title = expanded ? tr('收起详情', 'Collapse details') : tr('展开详情', 'Expand details');
+            chevron.innerHTML = `<span class="fi" style="font-size:12px;">${expanded ? '&#xE70E;' : '&#xE70D;'}</span>`;
+          };
+          actions.append(chevron);
+        }
 
         head.append(leftWrap, ident, actions);
         card.append(head);
@@ -5283,28 +5653,45 @@ export function initUiDesignWorkbench() {
             if (isSel) selected.add(item); else selected.delete(item);
             card.classList.toggle('is-selected', isSel);
             leftWrap.classList.toggle('is-selected', isSel);
-            card.style.borderColor = isSel ? 'rgba(var(--VmAccentRgb),0.45)' : '';
-            card.style.background = isSel ? 'rgba(255,255,255,0.045)' : '';
             checkbox.innerHTML = isSel ? '<span class="fi">&#xE73E;</span>' : '';
             if (confirmBtn) confirmBtn.disabled = selected.size === 0;
           };
         }
         grid.append(card);
       }
+      bindSettingsHostControls(host);
     }
     function renderDevices(list) {
       if (!camera) { renderUsb(list); return; }
-      if (!list.items.length) status(tr('此虚拟机没有可用视频源', 'No video sources available'));
+      if (list.canSelectFile && !list.items.some(item => item.active)) {
+        const choose = document.createElement('button');
+        choose.type = 'button';
+        choose.className = 'winui-btn';
+        choose.textContent = tr('选择文件并播放...', 'Choose file and play...');
+        choose.disabled = !list.canChange;
+        choose.onclick = () => load('startFile', { id: 'file' });
+        addRow(tr('视频文件', 'Video file'), choose);
+      }
+      if (!list.items.length && !list.canSelectFile) status(tr('此虚拟机没有可用视频源', 'No video sources available'));
       for (const item of list.items) {
         const action = item.active ? 'stop' : 'start';
+        const controls = document.createElement('div');
+        controls.style.cssText = 'display:inline-flex;align-items:center;gap:12px;flex-shrink:0;';
+        if (item.active) {
+          const looping = document.createElement('span');
+          looping.style.cssText = 'font-size:13px;color:var(--TextFillColorSecondaryBrush);';
+          looping.textContent = tr('循环播放中', 'Looping');
+          controls.append(looping);
+        }
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'isa-btn';
-        btn.textContent = item.active ? tr('停止','Stop') : tr('开始','Start');
+        btn.className = 'winui-btn';
+        btn.textContent = item.active ? tr('停止', 'Stop') : tr('开始', 'Start');
         btn.setAttribute('aria-label', `${btn.textContent} ${item.label}`);
         btn.disabled = !list.canChange;
         btn.onclick = () => load(action, item);
-        addRow(item.label, btn);
+        controls.append(btn);
+        addRow(item.label, controls);
       }
     }
     let busy = false;
@@ -5333,14 +5720,30 @@ export function initUiDesignWorkbench() {
             try {
               for (const device of (action === 'assign' ? item : [item])) {
                 if (!current()) return;
-                if (demo) state.demoDeviceAssignments.set(keyForVm, action === 'assign');
-                else await serverAdapter.client.changeConsoleDevice(vmId, tool, action, device.id);
+                if (demo) {
+                  const demoItems = getDemoUsbItems();
+                  const target = demoItems.find(d => d.id === device.id);
+                  if (target) {
+                    if (action === 'assign') {
+                      target.active = true;
+                      target.availability = 'AttachedHere';
+                    } else if (action === 'return' || action === 'recover') {
+                      target.active = false;
+                      target.availability = 'Available';
+                    }
+                  }
+                } else await serverAdapter.client.changeConsoleDevice(vmId, tool, action, device.id);
               }
             } catch (error) { deviceError = error; }
             if (!current()) return;
             list = demo ? demoList() : await serverAdapter.client.consoleDevices(vmId, tool);
           } else if (demo) {
-            if (action) state.demoDeviceAssignments.set(keyForVm, !item.active);
+            if (camera && action) {
+              state.demoCameraActiveByVm ??= new Map();
+              if (action === 'startFile') state.demoCameraActiveByVm.set(vmId, 'file');
+              else if (action === 'start') state.demoCameraActiveByVm.set(vmId, item.id);
+              else if (action === 'stop') state.demoCameraActiveByVm.set(vmId, null);
+            }
             list = demoList();
           } else {
             list = action ? await serverAdapter.client.changeConsoleDevice(vmId, tool, action, item.id)
@@ -5355,8 +5758,12 @@ export function initUiDesignWorkbench() {
         if (!current()) return;
         grid.replaceChildren();
         if (tool === 'display') {
-          addRow(tr('分辨率','Resolution'), error.message || tr('暂时无法读取','Unavailable'));
-          addRow(tr('刷新率','Refresh rate'), '—');
+          const notice = document.createElement('div');
+          notice.className = 'winui-floating-banner is-inline is-info span-2';
+          notice.setAttribute('role', 'status');
+          const reason = error?.message || tr('当前暂时无法读取极致会话显示设置', 'Extreme session display settings are temporarily unavailable.');
+          notice.innerHTML = `<span class="winui-floating-banner-badge is-info"><span class="fi">&#xE946;</span></span><span>${escapeHtmlText(reason)}</span>`;
+          grid.append(notice);
         } else status(error.message || tr('暂时无法读取设备状态','Device status unavailable'));
       } finally { busy = false; }
     }
@@ -5411,12 +5818,13 @@ export function initUiDesignWorkbench() {
     subnav.hidden = !hasSubnav;
 
     const viewRenderers = {
-      gpu: renderGpuTab,
+      gpu: (h, t) => renderGpuTab(h, t, 'gpu'),
       storage: renderStorageTab,
       network: renderNetworkTab,
       serial: renderSerialTab,
       vtpm: renderVtpmTab,
       pcie: renderPcieTab,
+      npu: (h, t) => renderGpuTab(h, t, 'npu'),
       power: renderPowerTab,
       security: renderSecurityTab,
       boot: renderBootTab,
@@ -5501,7 +5909,8 @@ export function initUiDesignWorkbench() {
               renderDashboardSummary();
             },
             showNotice,
-            onLayoutNeeded: layoutDynamicGrids
+            onLayoutNeeded: layoutDynamicGrids,
+            setPageTabsTrailingAction
           });
         },
         true
@@ -5582,12 +5991,12 @@ export function initUiDesignWorkbench() {
             </div>
           </div>
           <div class="cpu-affinity-grid" id="affinityGrid">${tiles.join('')}</div>
-          <div class="compute-rect-actions">
-            <button class="winui-btn-secondary" id="affinityRevertBtn" ${dirty ? '' : 'disabled'} type="button">撤销</button>
-            <button class="winui-btn-accent" id="affinityApplyBtn" ${dirty ? '' : 'disabled'} type="button">应用</button>
-          </div>
         </div>
       `;
+      setPageTabsTrailingAction(
+        `<button class="winui-btn" id="affinityRevertBtn" ${dirty ? '' : 'disabled'} type="button">撤销</button><button class="winui-btn accent" id="affinityApplyBtn" ${dirty ? '' : 'disabled'} type="button">应用</button>`,
+        null
+      );
 
       const syncAffinityDom = () => {
         host.querySelectorAll('[data-core-idx]').forEach((el) => {
@@ -5607,8 +6016,8 @@ export function initUiDesignWorkbench() {
         const statusEl = host.querySelector('#affinityStatusText');
         if (statusEl) statusEl.textContent = formatAffinityStatus();
         const isDirty = isAffinityDirty();
-        const revBtn = host.querySelector('#affinityRevertBtn');
-        const appBtn = host.querySelector('#affinityApplyBtn');
+        const revBtn = document.getElementById('affinityRevertBtn');
+        const appBtn = document.getElementById('affinityApplyBtn');
         if (revBtn) revBtn.disabled = !isDirty;
         if (appBtn) appBtn.disabled = !isDirty;
       };
@@ -5668,11 +6077,11 @@ export function initUiDesignWorkbench() {
         });
       });
 
-      host.querySelector('#affinityRevertBtn')?.addEventListener('click', () => {
+      document.getElementById('affinityRevertBtn')?.addEventListener('click', () => {
         state.affinityMask = new Set(state.savedAffinityMask);
         syncAffinityDom();
       });
-      host.querySelector('#affinityApplyBtn')?.addEventListener('click', () => {
+      document.getElementById('affinityApplyBtn')?.addEventListener('click', () => {
         const prevMask = new Set(state.savedAffinityMask);
         const nextArr = Array.from(state.affinityMask).sort((a, b) => a - b);
         state.savedAffinityMask = new Set(state.affinityMask);
@@ -5976,12 +6385,12 @@ export function initUiDesignWorkbench() {
       host.innerHTML = `
         <div class="proc-group-stack">
           ${gridBodyHtml}
-          <div class="compute-rect-actions">
-            <button class="winui-btn-secondary" id="isaRevertBtn" ${dirty && !disabled ? '' : 'disabled'} type="button">撤销</button>
-            <button class="winui-btn-accent" id="isaApplyBtn" ${dirty && !disabled ? '' : 'disabled'} type="button">应用</button>
-          </div>
         </div>
       `;
+      setPageTabsTrailingAction(
+        `<button class="winui-btn" id="isaRevertBtn" ${dirty && !disabled ? '' : 'disabled'} type="button">撤销</button><button class="winui-btn accent" id="isaApplyBtn" ${dirty && !disabled ? '' : 'disabled'} type="button">应用</button>`,
+        null
+      );
 
       host.querySelectorAll('[data-isa-toggle]').forEach((sw) => {
         sw.addEventListener('click', () => {
@@ -6036,19 +6445,19 @@ export function initUiDesignWorkbench() {
           d.migrationEnabled !== s.migrationEnabled ||
           d.migrationMode !== s.migrationMode ||
           d.cpuBrand !== s.cpuBrand;
-        const revBtn = host.querySelector('#isaRevertBtn');
-        const appBtn = host.querySelector('#isaApplyBtn');
+        const revBtn = document.getElementById('isaRevertBtn');
+        const appBtn = document.getElementById('isaApplyBtn');
         if (revBtn) revBtn.disabled = !nextDirty || disabled;
         if (appBtn) appBtn.disabled = !nextDirty || disabled;
       });
 
-      host.querySelector('#isaRevertBtn')?.addEventListener('click', () => {
+      document.getElementById('isaRevertBtn')?.addEventListener('click', () => {
         store.draft = { ...store.saved };
         renderProcessorSection(host, sec);
         bindSettingsHostControls(host);
       });
 
-      host.querySelector('#isaApplyBtn')?.addEventListener('click', () => {
+      document.getElementById('isaApplyBtn')?.addEventListener('click', () => {
         const changedProps = [];
         const vals = {};
         if (d.nested !== s.nested) {
@@ -6481,13 +6890,12 @@ export function initUiDesignWorkbench() {
                 ${renderSocketsDiagramHtml()}
               </div>
             </div>
-
-            <div class="compute-rect-actions">
-              <button class="winui-btn-secondary" id="procGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button>
-              <button class="winui-btn-accent" id="procGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>
-            </div>
           </div>
         `;
+        setPageTabsTrailingAction(
+          `<button class="winui-btn" id="procGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button><button class="winui-btn accent" id="procGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>`,
+          null
+        );
 
         host.querySelector('#topoAdvToggleBtn')?.addEventListener('click', () => {
           state.topoAdvancedOpen = !state.topoAdvancedOpen;
@@ -6587,8 +6995,8 @@ export function initUiDesignWorkbench() {
               stage.innerHTML = renderSocketsDiagramHtml();
             }
             const dirty = isSecDirty();
-            const rev = host.querySelector('#procGroupRevertBtn');
-            const app = host.querySelector('#procGroupApplyBtn');
+            const rev = document.getElementById('procGroupRevertBtn');
+            const app = document.getElementById('procGroupApplyBtn');
             if (rev) rev.disabled = !dirty;
             if (app) app.disabled = !dirty;
           };
@@ -6671,7 +7079,7 @@ export function initUiDesignWorkbench() {
           bindSettingsHostControls(host);
         });
 
-        host.querySelector('#procGroupRevertBtn')?.addEventListener('click', () => {
+        document.getElementById('procGroupRevertBtn')?.addEventListener('click', () => {
           sec.fields.forEach((f) => {
             f.value = f.savedValue;
           });
@@ -6679,7 +7087,7 @@ export function initUiDesignWorkbench() {
           bindSettingsHostControls(host);
         });
 
-        host.querySelector('#procGroupApplyBtn')?.addEventListener('click', () => {
+        document.getElementById('procGroupApplyBtn')?.addEventListener('click', () => {
           const curVm = getVm();
           const changedKeys = [];
           const vals = {};
@@ -6914,18 +7322,17 @@ export function initUiDesignWorkbench() {
               </div>
             </div>
           </div>
-
-          <div class="compute-rect-actions">
-            <button class="winui-btn-secondary" id="procGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button>
-            <button class="winui-btn-accent" id="procGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>
-          </div>
         </div>
       `;
+      setPageTabsTrailingAction(
+        `<button class="winui-btn" id="procGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button><button class="winui-btn accent" id="procGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>`,
+        null
+      );
 
       const syncDirtyBtns = () => {
         const dirty = isSecDirty();
-        const rev = host.querySelector('#procGroupRevertBtn');
-        const app = host.querySelector('#procGroupApplyBtn');
+        const rev = document.getElementById('procGroupRevertBtn');
+        const app = document.getElementById('procGroupApplyBtn');
         if (rev) rev.disabled = !dirty;
         if (app) app.disabled = !dirty;
       };
@@ -7124,7 +7531,7 @@ export function initUiDesignWorkbench() {
         });
       });
 
-      host.querySelector('#procGroupRevertBtn')?.addEventListener('click', () => {
+      document.getElementById('procGroupRevertBtn')?.addEventListener('click', () => {
         sec.fields.forEach((f) => {
           f.value = f.savedValue;
         });
@@ -7132,7 +7539,7 @@ export function initUiDesignWorkbench() {
         bindSettingsHostControls(host);
       });
 
-      host.querySelector('#procGroupApplyBtn')?.addEventListener('click', () => {
+      document.getElementById('procGroupApplyBtn')?.addEventListener('click', () => {
         const curVm = getVm();
         const changedKeys = [];
         const vals = {};
@@ -7173,8 +7580,8 @@ export function initUiDesignWorkbench() {
     const isSecDirty = () => sec.fields.some((f) => f.value !== f.savedValue);
     const syncSecActionBtns = () => {
       const dirty = isSecDirty();
-      const rev = host.querySelector('#procGroupRevertBtn');
-      const app = host.querySelector('#procGroupApplyBtn');
+      const rev = document.getElementById('procGroupRevertBtn');
+      const app = document.getElementById('procGroupApplyBtn');
       if (rev) rev.disabled = !dirty;
       if (app) app.disabled = !dirty;
     };
@@ -7374,12 +7781,12 @@ export function initUiDesignWorkbench() {
       <div class="proc-group-stack">
         ${buildTopologyPreviewHtml()}
         <div class="isa-grid-2x2">${cardsHtml}</div>
-        <div class="compute-rect-actions">
-          <button class="winui-btn-secondary" id="procGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button>
-          <button class="winui-btn-accent" id="procGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>
-        </div>
       </div>
     `;
+    setPageTabsTrailingAction(
+      `<button class="winui-btn" id="procGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button><button class="winui-btn accent" id="procGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>`,
+      null
+    );
 
     host.querySelectorAll('[data-topo-uimode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -7534,14 +7941,14 @@ export function initUiDesignWorkbench() {
       });
     });
 
-    host.querySelector('#procGroupRevertBtn')?.addEventListener('click', () => {
+    document.getElementById('procGroupRevertBtn')?.addEventListener('click', () => {
       sec.fields.forEach((f) => {
         f.value = f.savedValue;
       });
       renderProcessorSection(host, sec);
       bindSettingsHostControls(host);
     });
-    host.querySelector('#procGroupApplyBtn')?.addEventListener('click', () => {
+    document.getElementById('procGroupApplyBtn')?.addEventListener('click', () => {
       const curVm = getVm();
       const changedKeys = [];
       const vals = {};
@@ -7614,8 +8021,8 @@ export function initUiDesignWorkbench() {
     const isSecDirty = () => sec.fields.some((f) => f.value !== f.savedValue);
     const syncSecActionBtns = () => {
       const dirty = isSecDirty();
-      const rev = host.querySelector('#memGroupRevertBtn');
-      const app = host.querySelector('#memGroupApplyBtn');
+      const rev = document.getElementById('memGroupRevertBtn');
+      const app = document.getElementById('memGroupApplyBtn');
       if (rev) rev.disabled = !dirty;
       if (app) app.disabled = !dirty;
     };
@@ -7794,12 +8201,12 @@ export function initUiDesignWorkbench() {
     host.innerHTML = `
       <div class="proc-group-stack">
         ${bodyGridHtml}
-        <div class="compute-rect-actions">
-          <button class="winui-btn-secondary" id="memGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button>
-          <button class="winui-btn-accent" id="memGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>
-        </div>
       </div>
     `;
+    setPageTabsTrailingAction(
+      `<button class="winui-btn" id="memGroupRevertBtn" ${isSecDirty() ? '' : 'disabled'} type="button">撤销</button><button class="winui-btn accent" id="memGroupApplyBtn" ${isSecDirty() ? '' : 'disabled'} type="button">应用</button>`,
+      null
+    );
 
     host.querySelectorAll('[data-mem-pill-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -7993,14 +8400,14 @@ export function initUiDesignWorkbench() {
       });
     });
 
-    host.querySelector('#memGroupRevertBtn')?.addEventListener('click', () => {
+    document.getElementById('memGroupRevertBtn')?.addEventListener('click', () => {
       sec.fields.forEach((f) => {
         f.value = f.savedValue;
       });
       renderMemorySection(host, sec);
       bindSettingsHostControls(host);
     });
-    host.querySelector('#memGroupApplyBtn')?.addEventListener('click', () => {
+    document.getElementById('memGroupApplyBtn')?.addEventListener('click', () => {
       const curVm = getVm();
       const changedKeys = [];
       const vals = {};
@@ -8106,14 +8513,19 @@ export function initUiDesignWorkbench() {
     }
   }
 
-  function renderGpuTab(host, renderToken = settingsRenderToken) {
+  function renderGpuTab(host, renderToken = settingsRenderToken, deviceKind = 'gpu') {
     const isLive = serverAdapter.isLive;
     const liveHost = isLive ? serverAdapter.state.liveHostSnapshot : null;
+    if (state._lastGpuWorkbenchKind && state._lastGpuWorkbenchKind !== deviceKind) {
+      state.gpuMode = 'list';
+    }
+    state._lastGpuWorkbenchKind = deviceKind;
     runLazyHostRender(host, renderToken, devicesMod, loadDevicesMod, (mod) => {
       mod.renderGpuWorkbench(host, {
         state,
         vm: getVm(),
         isLive,
+        deviceKind,
         HOST_GPUS: isLive ? liveHost?.gpus || [] : HOST_GPUS,
         INITIAL_GPU_PARTITIONS: isLive ? [] : INITIAL_GPU_PARTITIONS,
         INITIAL_GPU_ASSIGNMENTS: isLive ? [] : INITIAL_GPU_ASSIGNMENTS,
@@ -8354,8 +8766,8 @@ export function initUiDesignWorkbench() {
           : '';
     const enhancedLocked = Boolean(enhancedBlockedReason);
     const showExternal = state.showExtensionEntries && (serverAdapter.state.mode === 'demo' || serverAdapter.isLive);
-    if (!showExternal && state.consoleSubTab === 'external') state.consoleSubTab = 'basic';
-    const consoleSubTab = state.consoleSubTab;
+    if (!showExternal && state.consoleSubTab === 'external') state.consoleSubTab = 'general';
+    const consoleSubTab = state.consoleSubTab || 'general';
     const resPresets = [
       '默认',
       '3840 x 2160',
@@ -8471,9 +8883,52 @@ export function initUiDesignWorkbench() {
       </div>
     `;
 
+    const vmAutoOpen = getVmAutoOpenConsole(vm);
+    const vmDefaultMode = getVmDefaultConsoleMode(vm);
+    const showExternalPref = Boolean(state.showExtensionEntries || vmDefaultMode === 'External');
+    const generalBodyHtml = `
+      <div class="isa-grid-2x2">
+        <div class="isa-card uniform-1row span-2">
+          <div class="isa-card-row">
+            ${renderSettingLabelHtml(
+              '启动虚拟机后自动打开控制台',
+              '单台虚拟机从关机状态启动成功后，自动打开连接窗口'
+            )}
+            <div class="winui-switch ${vmAutoOpen ? 'on' : ''}" id="consoleAutoOpenSwitch" role="switch" aria-label="启动虚拟机后自动打开控制台" aria-checked="${vmAutoOpen}" tabindex="0">
+              <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="isa-card uniform-1row span-2">
+          <div class="isa-card-row">
+            ${renderSettingLabelHtml(
+              '默认控制台会话',
+              '点击连接或自动打开控制台时默认使用的会话模式'
+            )}
+            <div class="isa-pill-track ${showExternalPref ? 'cols-3' : ''}" id="consoleDefaultSessionSeg" style="width:${showExternalPref ? 288 : 196}px;flex-shrink:0;" role="radiogroup" aria-label="默认控制台会话">
+              <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpBasic' ? 'active' : ''}" data-console-val="RdpBasic">基本会话</button>
+              <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpEnhanced' ? 'active' : ''}" data-console-val="RdpEnhanced">增强会话</button>
+              ${showExternalPref ? `<button type="button" class="isa-pill-btn ${vmDefaultMode === 'External' ? 'active' : ''}" data-console-val="External">极致会话</button>` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
     host.innerHTML = `
       <div style="padding:4px 24px 24px 24px;">
         <div class="st-pivot-track" role="tablist" style="margin-bottom:12px;">
+          <button
+            class="st-pivot-btn ${consoleSubTab === 'general' ? 'active' : ''}"
+            data-console-subtab="general"
+            id="consoleSubGeneralBtn"
+            type="button"
+            role="tab"
+            aria-selected="${consoleSubTab === 'general'}"
+          >
+            <span class="fi" style="font-size:13.5px;">&#xE713;</span>
+            <span>${state.uiLang === 'en' ? 'General' : '通用'}</span>
+          </button>
           <button
             class="st-pivot-btn ${consoleSubTab === 'basic' ? 'active' : ''}"
             data-console-subtab="basic"
@@ -8499,16 +8954,17 @@ export function initUiDesignWorkbench() {
           ${showExternal ? `
           <button class="st-pivot-btn ${consoleSubTab === 'external' ? 'active' : ''}" data-console-subtab="external" type="button" role="tab"
             aria-selected="${consoleSubTab === 'external'}">
-            <span class="fi" style="font-size:13.5px;">&#xE9D9;</span>
+            <span class="fi" style="font-size:13.5px;">&#xEC4A;</span>
             <span>${state.uiLang === 'en' ? 'Extreme session' : '极致会话'}</span>
           </button>` : ''}
         </div>
-        ${consoleSubTab === 'external' ? '<div class="isa-grid-2x2" data-external-display></div>' : consoleSubTab === 'enhanced' ? enhancedBodyHtml : basicBodyHtml}
+        ${consoleSubTab === 'general' ? generalBodyHtml : consoleSubTab === 'external' ? '<div class="isa-grid-2x2" data-external-display></div>' : consoleSubTab === 'enhanced' ? enhancedBodyHtml : basicBodyHtml}
       </div>
     `;
 
     host.querySelectorAll('[data-console-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.disabled) return;
         const nextSub = btn.dataset.consoleSubtab;
         if (state.consoleSubTab === nextSub) return;
         state.consoleSubTab = nextSub;
@@ -8517,6 +8973,58 @@ export function initUiDesignWorkbench() {
       });
     });
 
+    if (showExternal && serverAdapter.isLive) {
+      const extBtn = host.querySelector('[data-console-subtab="external"]');
+      if (extBtn) {
+        const token = settingsRenderToken;
+        const origin = serverAdapter.client.baseUrl;
+        const setExtAvailable = (ok) => {
+          extBtn.disabled = !ok;
+          extBtn.style.opacity = ok ? '' : '0.45';
+          extBtn.title = ok ? '' : (state.uiLang === 'en' ? 'No available Extreme session extension service was detected.' : '未检测到可用的极致会话扩展服务');
+        };
+        setExtAvailable(false);
+        serverAdapter.client.consoleDevices(vm.id, 'display', AbortSignal.timeout(5000))
+          .then((list) => {
+            if (token !== settingsRenderToken || !extBtn.isConnected || !serverAdapter.isLive || serverAdapter.client.baseUrl !== origin) return;
+            setExtAvailable(Boolean(list));
+          })
+          .catch(() => {
+            if (token !== settingsRenderToken || !extBtn.isConnected) return;
+            setExtAvailable(false);
+            if (state.consoleSubTab === 'external') {
+              state.consoleSubTab = 'general';
+              renderSettingsArea();
+            }
+          });
+      }
+    }
+
+    if (consoleSubTab === 'general') {
+      const autoSwitch = host.querySelector('#consoleAutoOpenSwitch');
+      const toggleAutoOpen = () => {
+        setVmAutoOpenConsole(vm?.id, !getVmAutoOpenConsole(vm));
+        renderSettingsArea();
+      };
+      autoSwitch?.addEventListener('click', toggleAutoOpen);
+      autoSwitch?.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          toggleAutoOpen();
+        }
+      });
+      host.querySelectorAll('#consoleDefaultSessionSeg [data-console-val]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.getAttribute('data-console-val') || 'RdpBasic';
+          setVmDefaultConsoleMode(vm?.id, nextMode);
+          renderSettingsArea();
+          consoleCtrl?.syncVmState?.();
+          showNotice('已更新默认控制台会话', 'success');
+        });
+      });
+      return;
+    }
+
     if (consoleSubTab === 'external') {
       const grid = host.querySelector('[data-external-display]');
       if (serverAdapter.isLive) {
@@ -8524,6 +9032,17 @@ export function initUiDesignWorkbench() {
         return;
       }
       const en = state.uiLang === 'en';
+      if (!vm.running) {
+        const notice = document.createElement('div');
+        notice.className = 'winui-floating-banner is-inline is-info span-2';
+        notice.setAttribute('role', 'status');
+        const msg = en
+          ? 'Extreme session display and transfer settings are available while the virtual machine is running.'
+          : '虚拟机运行时可调整极致会话显示与传输设置';
+        notice.innerHTML = `<span class="winui-floating-banner-badge is-info"><span class="fi">&#xE946;</span></span><span>${escapeHtmlText(msg)}</span>`;
+        grid.append(notice);
+        return;
+      }
       state.demoDisplayPreferences ??= new Map();
       const prefs = state.demoDisplayPreferences.get(vm.id) ?? { refresh: '60 Hz', transport: 'Auto' };
       state.demoDisplayPreferences.set(vm.id, prefs);
@@ -8539,7 +9058,6 @@ export function initUiDesignWorkbench() {
         select.className = 'isa-select';
         for (const [value, text] of choices) select.add(new Option(text, value));
         select.value = prefs[key];
-        select.disabled = !vm.running;
         select.onchange = () => { prefs[key] = select.value; };
         row.append(title, select);
         card.append(row);
@@ -12304,7 +12822,6 @@ export function initUiDesignWorkbench() {
   const APP_SETTINGS_SUBNAV = [
     { key: 'appearance', title: '外观', glyph: '&#xE790;' },
     { key: 'startup', title: '系统', glyph: '&#xE770;' },
-    { key: 'behavior', title: '偏好', glyph: '&#xE9E9;' },
     { key: 'extensions', title: '扩展', glyph: '&#xE74C;' },
     { key: 'diagnostics', title: '日志', glyph: '&#xE9D9;' },
     { key: 'about', title: '关于', glyph: '&#xE946;' }
@@ -12389,10 +12906,10 @@ export function initUiDesignWorkbench() {
     const paletteInner = `
       <div class="app-settings-swatches">${swatchesHtml}</div>
       <div class="app-settings-row-ctrl">
-        <button type="button" class="app-settings-accent-chip" id="settingsAccentChip" title="点击复制颜色代码">
+        <div class="app-settings-accent-chip" id="settingsAccentChip">
           <span class="app-settings-accent-dot" id="settingsAccentChipDot" style="background:${state.useThemeAccentForHeader ? state.accentHex : 'var(--TextFillColorTertiaryBrush)'};"></span>
           <span id="settingsColorValueText">${state.useThemeAccentForHeader ? state.accentHex : '中性灰'}</span>
-        </button>
+        </div>
       </div>`;
 
     const switchHtml = (id, on, disabled = false, label = '') => `
@@ -12413,14 +12930,6 @@ export function initUiDesignWorkbench() {
         <button type="button" class="isa-pill-btn ${state.closeBehavior === 'tray' ? 'active' : ''}" data-close-val="tray">最小化到托盘</button>
       </div>`;
 
-    const showExternalConsole = Boolean(state.showExtensionEntries || state.defaultConsoleMode === 'External');
-    const defaultConsoleCtrl = `
-      <div class="isa-pill-track ${showExternalConsole ? 'cols-3' : ''}" id="settingsDefaultConsoleSeg" style="width:${showExternalConsole ? 288 : 196}px;flex-shrink:0;" role="radiogroup" aria-label="默认控制台会话">
-        <button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'RdpBasic' ? 'active' : ''}" data-console-val="RdpBasic">基本会话</button>
-        <button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'RdpEnhanced' ? 'active' : ''}" data-console-val="RdpEnhanced">增强会话</button>
-        ${showExternalConsole ? `<button type="button" class="isa-pill-btn ${state.defaultConsoleMode === 'External' ? 'active' : ''}" data-console-val="External">极致会话</button>` : ''}
-      </div>`;
-
     const defaultPowerCtrl = `
       <div class="isa-pill-track" id="settingsDefaultPowerSeg" style="width:196px;flex-shrink:0;" role="radiogroup" aria-label="运行中电源主按钮默认操作">
         <button type="button" class="isa-pill-btn ${state.defaultPowerAction === 'Shutdown' ? 'active' : ''}" data-power-val="Shutdown">正常关机</button>
@@ -12434,43 +12943,49 @@ export function initUiDesignWorkbench() {
         <button type="button" class="winui-btn" id="settingsClearLogsBtn">清空</button>
       </div>`;
 
+    const githubSvg = '<svg class="about-github-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>';
+
+    const aboutLinks = [
+      { title: '官网文档', href: 'https://exhyperv.com', icon: '<span class="fi about-glass-badge-icon is-tone-blue">&#xE8A7;</span>' },
+      { title: 'GitHub', href: 'https://github.com/Justsenger/ExHyperV', icon: githubSvg },
+      { title: '问题反馈', href: 'https://github.com/Justsenger/ExHyperV/issues', icon: '<span class="fi about-glass-badge-icon is-tone-amber">&#xE71B;</span>' },
+      { title: '赞助支持', href: 'https://afdian.com/a/saniye', icon: '<span class="fi about-glass-badge-icon is-tone-heart">&#xEB52;</span>' }
+    ];
+
     const aboutHtml = `
-      <div class="app-settings-about-showcase">
-        <img class="app-settings-about-logo" src="/ui-design/app-icon.webp" alt="ExHyperV" draggable="false" />
-        <div class="app-settings-about-title-row">
-          <span class="app-settings-about-name">ExHyperV</span>
-          <span class="app-settings-about-ver">2.0.0-Alpha</span>
+      <div class="about-open-stage is-grand">
+        <div class="about-open-hero is-clean">
+          <div class="about-open-logo-wrap">
+            <div class="about-open-logo-glow" aria-hidden="true"></div>
+            <img class="about-open-logo is-grand" src="/ui-design/app-icon.webp" alt="ExHyperV" draggable="false" />
+          </div>
+          <div class="app-settings-about-title-row">
+            <span class="app-settings-about-name is-grand">ExHyperV</span>
+            <button type="button" class="app-settings-about-ver about-ver-copy" id="settingsCopyVersionBtn" title="点击复制版本号">2.0.0-Alpha</button>
+          </div>
         </div>
-        <div class="app-settings-about-desc">为 Windows 上的 Hyper-V，带来现代化桌面体验。</div>
-        <div class="app-settings-about-actions">
-          <button type="button" class="winui-btn accent app-settings-about-btn" id="settingsCheckUpdateBtn">
-            <span class="fi" style="font-size:13px;">&#xE72C;</span>
-            <span>检查更新</span>
-          </button>
-          <a class="winui-btn app-settings-about-btn" href="https://exhyperv.com" target="_blank" rel="noopener noreferrer">
-            <span class="fi" style="font-size:13px;">&#xE8A7;</span>
-            <span>官网文档</span>
-          </a>
-          <a class="winui-btn app-settings-about-btn" href="https://github.com/Justsenger/ExHyperV/issues" target="_blank" rel="noopener noreferrer">
-            <span class="fi" style="font-size:13px;">&#xE71B;</span>
-            <span>问题反馈</span>
-          </a>
-          <a class="winui-btn app-settings-about-btn" href="https://github.com/Justsenger/ExHyperV" target="_blank" rel="noopener noreferrer">
-            <span class="fi" style="font-size:13px;">&#xE943;</span>
-            <span>GitHub</span>
-          </a>
-          <a class="winui-btn app-settings-about-btn" href="https://afdian.com/a/saniye" target="_blank" rel="noopener noreferrer">
-            <span class="fi" style="font-size:13px;color:#ff4a4a;">&#xEB52;</span>
-            <span>赞助支持</span>
-          </a>
+        <div class="about-open-panel is-w480">
+          <div class="about-update-bar is-pill is-grand">
+            <div class="about-update-bar-left">
+              <span class="about-update-bar-title">启动时自动检查更新</span>
+              ${switchHtml('settingsAutoUpdateSwitch', state.autoCheckUpdate)}
+            </div>
+            <button type="button" class="winui-btn accent about-primary-btn is-pill" id="settingsCheckUpdateBtn">
+              <span class="fi" style="font-size:13px;">&#xE72C;</span>
+              <span>检查更新</span>
+            </button>
+          </div>
         </div>
-        <div class="app-settings-about-autoupdate">
-          <span>启动时自动检查更新</span>
-          ${switchHtml('settingsAutoUpdateSwitch', state.autoCheckUpdate)}
+        <div class="about-badge-glass-row">
+          ${aboutLinks.map((item) => `
+            <a class="about-glass-badge" href="${item.href}" target="_blank" rel="noopener noreferrer">
+              ${item.icon}
+              <span class="about-glass-badge-label">${item.title}</span>
+            </a>`).join('')}
         </div>
       </div>`;
 
-    return { themeCtrl, langCtrl, accentToggleCtrl, paletteInner, switchHtml, autoStartCtrl, closeBehaviorCtrl, defaultConsoleCtrl, defaultPowerCtrl, diagBtnsCtrl, aboutHtml };
+    return { themeCtrl, langCtrl, accentToggleCtrl, paletteInner, switchHtml, autoStartCtrl, closeBehaviorCtrl, defaultPowerCtrl, diagBtnsCtrl, aboutHtml };
   }
 
   function renderAppSettingsPage() {
@@ -12488,6 +13003,9 @@ export function initUiDesignWorkbench() {
         </div>
       </div>`;
 
+    if (!APP_SETTINGS_SUBNAV.some((s) => s.key === state.appSettingsSub)) {
+      state.appSettingsSub = 'appearance';
+    }
     const navItemsHtml = APP_SETTINGS_SUBNAV.map(
       (s) => `
         <button type="button" class="subnav-btn ${state.appSettingsSub === s.key ? 'selected' : ''}" data-app-sub="${s.key}">
@@ -12514,34 +13032,30 @@ export function initUiDesignWorkbench() {
       bodyHtml = `
         ${rowCard('开机自启动', '登录 Windows 时自动启动 ExHyperV，可选正常显示窗口或静默最小化到托盘', c.autoStartCtrl)}
         ${rowCard('关闭主窗口时', '选择点击窗口关闭按钮后是直接退出应用，还是最小化到系统托盘后台运行', c.closeBehaviorCtrl)}`;
-    } else if (state.appSettingsSub === 'behavior') {
-      bodyHtml = `
-        ${rowCard('启动虚拟机后自动打开控制台', '在列表或总览中启动虚拟机并成功后，自动打开控制台连接窗口', c.switchHtml('settingsAutoConsoleSwitch', state.autoOpenConsole))}
-        ${rowCard('默认控制台会话', '点击连接或自动打开控制台时默认使用的会话模式', c.defaultConsoleCtrl)}`;
     } else if (state.appSettingsSub === 'extensions') {
       const extension = serverAdapter.isLive
         ? serverAdapter.client.serverInfo?.extensionSummary?.find(item => item.backendId === 'External')
         : null;
-      const hostStates = ['无法查询', '尚未确认', '无法连接扩展服务', '访问被拒绝', '未安装', '版本不兼容', '已就绪'];
       const demo = serverAdapter.state.mode === 'demo';
-      const hostStatus = demo ? '已就绪' : serverAdapter.isLive
-        ? hostStates[extension?.host?.rawCode] ?? '无法查询'
-        : '未接入';
-      const licenseStates = ['无法查询', '尚未确认', '无法连接', '未获授权', '缺少授权', '版本不兼容', '已激活'];
-      const guestStatus = demo ? 'test / 已就绪' : (extension?.guest ? (hostStates[extension.guest.rawCode] ?? '未证实') : '未证实');
-      const sessionStatus = demo ? 'GPU 共享纹理' : (extension?.transport ? (hostStates[extension.transport.rawCode] ?? '未证实') : '未证实');
-      const diagCode = demo ? 'EXT-000' : (extension?.diagnosticId || '—');
+      const rawHost = extension?.host?.rawCode;
+      const serviceStatus = demo
+        ? '已就绪'
+        : !serverAdapter.isLive
+          ? '未连接'
+          : rawHost === 6
+            ? '已就绪'
+            : rawHost === 5
+              ? '版本不兼容'
+              : rawHost === 3
+                ? '访问被拒绝'
+                : '未连接';
       const statusRow = (label, value) => `<div class="isa-card-row">
         <span class="setting-label-title">${label}</span><span class="app-settings-about-kv-val">${value}</span>
       </div>`;
       bodyHtml = `
         ${rowCard('显示功能', '统一显示或隐藏扩展的视频输出、视频输入、双向音频、交互控制和 USB 直通入口', c.switchHtml('settingsShowExtensionsSwitch', state.showExtensionEntries, false, '显示功能'))}
-        <section class="isa-card" aria-label="扩展宿主状态">
-          ${statusRow('宿主组件', hostStatus)}
-          ${statusRow('授权状态', demo ? '已激活' : licenseStates[extension?.authorization?.rawCode] ?? '未证实')}
-          ${statusRow('虚拟机组件', guestStatus)}
-          ${statusRow('传输组件', sessionStatus)}
-          ${statusRow('诊断编号', diagCode)}
+        <section class="isa-card" aria-label="扩展服务状态">
+          ${statusRow('扩展服务', serviceStatus)}
         </section>`;
     } else if (state.appSettingsSub === 'diagnostics') {
       bodyHtml = `
@@ -12659,15 +13173,6 @@ export function initUiDesignWorkbench() {
       });
     });
 
-    root.querySelectorAll('#settingsDefaultConsoleSeg [data-console-val]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.defaultConsoleMode = btn.getAttribute('data-console-val') || 'RdpBasic';
-        try { localStorage.setItem('exhyperv.console.defaultBackend', state.defaultConsoleMode); } catch {}
-        renderAppSettingsPage();
-        showNotice('已更新默认控制台会话', 'success');
-      });
-    });
-
     root.querySelector('#settingsAccentSwitch')?.addEventListener('click', () => {
       state.useThemeAccentForHeader = !state.useThemeAccentForHeader;
       applyAccentVariables();
@@ -12721,15 +13226,26 @@ export function initUiDesignWorkbench() {
       });
     };
 
-    bindToggle('settingsAutoConsoleSwitch', () => state.autoOpenConsole, (v) => { state.autoOpenConsole = v; });
     bindToggle('settingsShowExtensionsSwitch', () => state.showExtensionEntries, (v) => {
       state.showExtensionEntries = v;
       renderPageTabs();
       if (state.activeTabKey === 'devices' || state.activeTabKey === 'advanced') renderActiveWorkspace();
       try { localStorage.setItem('exhyperv.extensions.showEntries', v ? '1' : '0'); } catch {}
-      if (!v && state.defaultConsoleMode === 'External') {
-        state.defaultConsoleMode = 'RdpBasic';
-        try { localStorage.setItem('exhyperv.console.defaultBackend', 'RdpBasic'); } catch {}
+      if (!v) {
+        if (state.defaultConsoleMode === 'External') {
+          state.defaultConsoleMode = 'RdpBasic';
+          try { localStorage.setItem('exhyperv.console.defaultBackend', 'RdpBasic'); } catch {}
+        }
+        if (state.vmConsolePrefs && typeof state.vmConsolePrefs === 'object') {
+          let changed = false;
+          Object.keys(state.vmConsolePrefs).forEach((vmId) => {
+            if (state.vmConsolePrefs[vmId]?.defaultConsoleMode === 'External') {
+              state.vmConsolePrefs[vmId] = { ...state.vmConsolePrefs[vmId], defaultConsoleMode: 'RdpBasic' };
+              changed = true;
+            }
+          });
+          if (changed) persistVmConsolePrefs();
+        }
       }
       consoleCtrl?.syncVmState?.();
     });
@@ -12751,6 +13267,12 @@ export function initUiDesignWorkbench() {
     });
     root.querySelector('#settingsCheckUpdateBtn')?.addEventListener('click', () => {
       showNotice('当前已是最新版本 2.0.0-Alpha', 'success');
+    });
+    root.querySelector('#settingsCopyVersionBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard?.writeText('ExHyperV 2.0.0-Alpha');
+      } catch {}
+      showNotice('已复制版本信息', 'success');
     });
     root.querySelector('#settingsClearLogsBtn')?.addEventListener('click', () => {
       const modal = document.getElementById('settingsClearLogsModal');
@@ -13491,6 +14013,10 @@ export function initUiDesignWorkbench() {
       }
       if (hostPayload.uiTheme === 'dark' || hostPayload.uiTheme === 'light') {
         applyThemeFromMode(hostPayload.uiTheme);
+        if (Object.keys(hostPayload).length === 1) {
+          notifyParentHostState();
+          return;
+        }
       }
       if (state.navTarget !== 'host') switchNavigationTarget('host');
       const activeHostMod = hostMod || (await loadHostMod());
@@ -13534,25 +14060,8 @@ export function initUiDesignWorkbench() {
       const s = data.status;
       if (s === 'empty') {
         state.gpuAssignmentsByVm[vm.id] = [];
-      } else if (s === 'dual') {
-        const g1 = structuredClone(INITIAL_GPU_ASSIGNMENTS[0]);
-        const h2 = HOST_GPUS[1] || HOST_GPUS[0];
-        if (g1 && h2) {
-          const g2 = {
-            id: 'gpu-2',
-            name: h2.name,
-            manu: h2.manu,
-            vendor: h2.vendor,
-            memoryText: h2.memoryText,
-            driverVersion: h2.driverVersion,
-            instanceId: h2.instanceId,
-            partitionPath: h2.partitionPath,
-            expanded: false
-          };
-          state.gpuAssignmentsByVm[vm.id] = h2 === HOST_GPUS[0] && !HOST_GPUS[1] ? [g1] : [g1, g2];
-        } else {
-          state.gpuAssignmentsByVm[vm.id] = g1 ? [g1] : [];
-        }
+      } else if (s === 'single') {
+        state.gpuAssignmentsByVm[vm.id] = INITIAL_GPU_ASSIGNMENTS[0] ? [structuredClone(INITIAL_GPU_ASSIGNMENTS[0])] : [];
       } else {
         state.gpuAssignmentsByVm[vm.id] = structuredClone(INITIAL_GPU_ASSIGNMENTS);
       }

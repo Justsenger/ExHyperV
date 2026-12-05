@@ -8,7 +8,8 @@ import {
   formatVmSummaryConfigText,
   formatNicMacColon,
   createNicAdapterState,
-  networkItemsToVmAdapters
+  networkItemsToVmAdapters,
+  renderNpuIconSvg
 } from './ui-design-data.js';
 
 export function escapeDeviceHtml(text = '') {
@@ -20,7 +21,8 @@ export function escapeDeviceHtml(text = '') {
     .replace(/'/g, '&#39;');
 }
 
-function renderPivotTrackHtml(tabsInnerHtml, trailingActionsHtml = '') {
+function renderPivotTrackHtml(tabsInnerHtml, trailingActionsHtml = '', opts = {}) {
+  opts.setPageTabsTrailingAction?.('', null);
   const actions = String(trailingActionsHtml || '').trim();
   if (!actions) {
     return `<div class="st-pivot-track" role="tablist">${tabsInnerHtml}</div>`;
@@ -44,53 +46,98 @@ function sortPickerByAvailability(items = [], getTier) {
 function resolveManu(g) {
   if (g.manu) return g.manu;
   const n = (g.name || '').toUpperCase();
+  if (n.includes('NVIDIA') || n.includes('GEFORCE') || n.includes('RTX') || n.includes('GTX') || n.includes('QUADRO') || n.includes('TESLA')) return 'NVIDIA';
   if (n.includes('AMD') || n.includes('RADEON')) return 'AMD';
-  if (n.includes('INTEL')) return 'Intel';
-  if (n.includes('QUALCOMM') || n.includes('ADRENO')) return 'Qualcomm Incorporated';
-  return 'NVIDIA';
+  if (n.includes('INTEL') || n.includes('ARC') || n.includes('IRIS') || n.includes('UHD')) return 'Intel';
+  if (n.includes('QUALCOMM') || n.includes('ADRENO') || n.includes('HEXAGON') || n.includes('SNAPDRAGON')) return 'Qualcomm Incorporated';
+  if (n.includes('LISUAN') || n.includes('砺算')) return 'Lisuan';
+  if (n.includes('MOORE') || n.includes('MTT') || n.includes('摩尔线程')) return 'Moore Threads';
+  if (n.includes('GLENFLY') || n.includes('ARISE') || n.includes('格兰菲')) return 'Glenfly';
+  if (n.includes('ZHAOXIN') || n.includes('兆芯')) return 'Zhaoxin';
+  if (n.includes('INNOSILICON') || n.includes('FANTASY') || n.includes('芯动')) return 'Innosilicon';
+  if (n.includes('MATROX')) return 'Matrox';
+  return '';
 }
 
 function resolveVendor(g) {
   return g.vendor || resolveManu(g);
 }
 
-function resolveGpuVectorPath(g) {
+function resolveGpuVendorKey(g) {
   const manu = (resolveManu(g) || '').toUpperCase();
   const name = (g.name || '').toLowerCase();
-  if (manu.includes('NVIDIA') || name.includes('nvidia') || name.includes('geforce') || name.includes('rtx')) {
-    return '/ui-design/gpu/nvidia.svg';
+  if (manu.includes('NVIDIA') || name.includes('nvidia') || name.includes('geforce') || name.includes('rtx') || name.includes('gtx') || name.includes('quadro') || name.includes('tesla')) {
+    return 'nvidia';
   }
   if (manu.includes('AMD') || manu.includes('ADVANCED') || name.includes('radeon') || name.includes('amd')) {
-    return '/ui-design/gpu/amd.svg';
+    return 'amd';
   }
-  if (manu.includes('QUALCOMM') || name.includes('qualcomm') || name.includes('adreno')) {
-    return '/ui-design/gpu/qualcomm.svg';
-  }
-  if (manu.includes('LISUAN') || name.includes('lisuan')) {
-    return '/ui-design/gpu/lisuan.svg';
+  if (manu.includes('QUALCOMM') || name.includes('qualcomm') || name.includes('adreno') || name.includes('hexagon') || name.includes('snapdragon')) {
+    return 'qualcomm';
   }
   if (manu.includes('INTEL') || name.includes('intel')) {
-    if (name.includes('iris')) return '/ui-design/gpu/intel-irisxe.svg';
-    if (name.includes('arc')) return '/ui-design/gpu/intel-arc.svg';
-    if (name.includes('data')) return '/ui-design/gpu/intel-datacenter.svg';
-    return '/ui-design/gpu/intel.svg';
+    return 'intel';
   }
-  return null;
+  if (manu.includes('LISUAN') || manu.includes('砺算') || name.includes('lisuan') || name.includes('砺算')) {
+    return 'lisuan';
+  }
+  if (manu.includes('MOORE') || manu.includes('摩尔') || name.includes('moore') || name.includes('mtt ') || name.includes('摩尔')) {
+    return 'moore-threads';
+  }
+  if (manu.includes('GLENFLY') || manu.includes('格兰菲') || name.includes('glenfly') || name.includes('arise') || name.includes('格兰菲')) {
+    return 'glenfly';
+  }
+  if (manu.includes('ZHAOXIN') || manu.includes('兆芯') || name.includes('zhaoxin') || name.includes('兆芯')) {
+    return 'zhaoxin';
+  }
+  if (manu.includes('INNOSILICON') || manu.includes('芯动') || name.includes('innosilicon') || name.includes('fantasy') || name.includes('芯动')) {
+    return 'innosilicon';
+  }
+  if (manu.includes('MATROX') || name.includes('matrox')) {
+    return 'matrox';
+  }
+  return 'generic';
+}
+
+function resolveGpuVectorPath(g) {
+  return `/ui-design/gpu/${resolveGpuVendorKey(g)}.svg`;
 }
 
 function renderGpuIconBadgeHtml(g, iconStyle = 'vector', size = 38) {
   if (iconStyle === 'vector') {
-    const vectorPath = resolveGpuVectorPath(g);
-    if (vectorPath) {
-      return `<div class="dev-gpu-vector-box" style="width:${size}px;height:${size}px;"><img src="${vectorPath}" alt="" draggable="false" /></div>`;
-    }
+    const vendorKey = resolveGpuVendorKey(g);
+    const vectorPath = `/ui-design/gpu/${vendorKey}.svg`;
+    return `<div class="dev-gpu-vector-box dev-gpu-vector-box--${vendorKey}" style="width:${size}px;height:${size}px;"><img src="${vectorPath}" alt="" draggable="false" /></div>`;
   }
   const fontSize = Math.max(14, Math.round(size * 0.45));
-  return `<div class="tc-head-icon-box" style="width:${size}px;height:${size}px;font-size:${fontSize}px;"><span class="fi">&#xF211;</span></div>`;
+  const isNpu = String(g?.deviceKind || '').toLowerCase() === 'npu';
+  const inner = isNpu ? renderNpuIconSvg(fontSize) : `<span class="fi">&#xF211;</span>`;
+  return `<div class="tc-head-icon-box" style="width:${size}px;height:${size}px;font-size:${fontSize}px;">${inner}</div>`;
 }
 
 function renderUpdateIconSvg(iconKey = 'upgrade-base', size = 16) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2.3 12.6 7H9.8v3.2H6.2V7H3.4Z"/><rect x="3.4" y="11.9" width="9.2" height="1.55" rx="0.75"/></svg>`;
+}
+
+function resolveDeviceMemoryDisplay(g) {
+  const isNpu = String(g?.deviceKind || '').toLowerCase() === 'npu';
+  const rawDedicated = String(g?.memoryText || '').replace(/,/g, '').trim();
+  const rawShared = String(g?.sharedMemoryText || '').replace(/,/g, '').trim();
+  if (isNpu) {
+    const val = rawShared || (rawDedicated && rawDedicated !== '---' && rawDedicated !== '—' ? rawDedicated : '—');
+    return { title: '共享内存', value: val, copy: val !== '—' ? val : '' };
+  }
+  const m = rawDedicated.match(/^([\d.]+)\s*(TB|GB|MB|MiB|GiB)$/i);
+  let dedicatedGb = 0;
+  if (m) {
+    const n = parseFloat(m[1]) || 0;
+    const u = m[2].toUpperCase();
+    dedicatedGb = u === 'TB' ? n * 1024 : u.startsWith('M') ? n / 1024 : n;
+  }
+  const val = dedicatedGb > 0 && dedicatedGb < 0.5 && rawShared
+    ? rawShared
+    : (rawDedicated && rawDedicated !== '---' && rawDedicated !== '—' ? rawDedicated : (rawShared || '—'));
+  return { title: '显存', value: val, copy: val !== '—' ? val : '' };
 }
 
 function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch) {
@@ -100,14 +147,16 @@ function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch) {
   const rawGuest = typeof g.driverVersion === 'string' ? g.driverVersion.trim() : '';
   const hasRecordedGuest = Boolean(rawGuest && rawGuest !== '---' && rawGuest !== '未部署');
   const guestDriver = hasRecordedGuest ? rawGuest : '未部署';
+  const isNpu = String(g?.deviceKind || '').toLowerCase() === 'npu';
+  const effectiveMismatch = Boolean(gpuDriverMismatch && !isNpu);
   const matchedHostVer = typeof matchedHost?.driverVersion === 'string' ? matchedHost.driverVersion.trim() : '';
   const hostDriver = !hasRecordedGuest
-    ? matchedHostVer || (gpuDriverMismatch ? '31.0.180.0' : '')
-    : gpuDriverMismatch && (!matchedHostVer || matchedHostVer === rawGuest)
+    ? matchedHostVer || (effectiveMismatch ? '31.0.180.0' : '')
+    : effectiveMismatch && (!matchedHostVer || matchedHostVer === rawGuest)
       ? '31.0.180.0'
       : matchedHostVer || rawGuest;
   const hasDriverUpdate = Boolean(
-    gpuDriverMismatch || (hostDriver && (!hasRecordedGuest || hostDriver !== rawGuest))
+    effectiveMismatch || (hostDriver && (!hasRecordedGuest || hostDriver !== rawGuest))
   );
   const driverText = hasDriverUpdate && hostDriver ? `${guestDriver}（宿主 ${hostDriver}）` : guestDriver;
   return {
@@ -129,7 +178,8 @@ function markVmGpuDriversDeployed(assigns, hostGpus) {
 }
 
 function renderAddGpuButtonHtml(btnStyle = 'accent-icon-text', opts = {}) {
-  const { compact = false, fab = false } = opts;
+  const { compact = false, fab = false, isNpu = false } = opts;
+  const label = isNpu ? '添加 NPU' : '添加 GPU';
   const compactCls = compact ? 'is-compact' : '';
   const fabPillCls = fab ? 'is-fab-pill' : '';
   const roundSizeCls = fab ? 'is-fab' : compact ? 'is-sm' : '';
@@ -137,31 +187,32 @@ function renderAddGpuButtonHtml(btnStyle = 'accent-icon-text', opts = {}) {
   const textPlusSize = compact ? 11.5 : 13;
 
   if (btnStyle === 'accent-text') {
-    return `<button class="winui-btn accent ${compactCls} ${fabPillCls}" id="gpuOpenSelectBtn" type="button">添加显卡</button>`;
+    return `<button class="winui-btn accent ${compactCls} ${fabPillCls}" id="gpuOpenSelectBtn" type="button">${label}</button>`;
   }
   if (btnStyle === 'accent-circle') {
-    return `<button class="round-icon-btn accent ${roundSizeCls}" id="gpuOpenSelectBtn" type="button" title="添加显卡" aria-label="添加显卡"><span class="fi" style="font-size:${plusSize}px;">&#xE710;</span></button>`;
+    return `<button class="round-icon-btn accent ${roundSizeCls}" id="gpuOpenSelectBtn" type="button" title="${label}" aria-label="${label}"><span class="fi" style="font-size:${plusSize}px;">&#xE710;</span></button>`;
   }
   if (btnStyle === 'round-icon') {
-    return `<button class="round-icon-btn ${roundSizeCls}" id="gpuOpenSelectBtn" type="button" title="添加显卡" aria-label="添加显卡"><span class="fi" style="font-size:${plusSize}px;">&#xE710;</span></button>`;
+    return `<button class="round-icon-btn ${roundSizeCls}" id="gpuOpenSelectBtn" type="button" title="${label}" aria-label="${label}"><span class="fi" style="font-size:${plusSize}px;">&#xE710;</span></button>`;
   }
   if (btnStyle === 'secondary-icon-text') {
-    return `<button class="winui-btn dev-add-btn ${compactCls} ${fabPillCls}" id="gpuOpenSelectBtn" type="button"><span class="fi" style="font-size:${textPlusSize}px;">&#xE710;</span><span>添加显卡</span></button>`;
+    return `<button class="winui-btn dev-add-btn ${compactCls} ${fabPillCls}" id="gpuOpenSelectBtn" type="button"><span class="fi" style="font-size:${textPlusSize}px;">&#xE710;</span><span>${label}</span></button>`;
   }
-  return `<button class="winui-btn accent dev-add-btn ${compactCls} ${fabPillCls}" id="gpuOpenSelectBtn" type="button"><span class="fi" style="font-size:${textPlusSize}px;">&#xE710;</span><span>添加显卡</span></button>`;
+  return `<button class="winui-btn accent dev-add-btn ${compactCls} ${fabPillCls}" id="gpuOpenSelectBtn" type="button"><span class="fi" style="font-size:${textPlusSize}px;">&#xE710;</span><span>${label}</span></button>`;
 }
 
-function renderAddGpuRowCardHtml(btnStyle = 'secondary-icon-text', isEmpty = false) {
+function renderAddGpuRowCardHtml(btnStyle = 'secondary-icon-text', isEmpty = false, isNpu = false) {
   const isAccent = btnStyle === 'accent-icon-text' || btnStyle === 'accent-text' || btnStyle === 'accent-circle';
   const isCircle = btnStyle === 'accent-circle' || btnStyle === 'round-icon';
   const badgeClass = `dev-add-card-badge ${isCircle ? 'is-circle' : ''} ${isAccent ? 'is-accent' : ''}`.trim();
+  const label = isNpu ? '添加 NPU' : '添加 GPU';
 
   return `
     <button class="dev-add-card-row ${isEmpty ? 'is-empty' : ''}" id="gpuOpenSelectBtn" type="button">
       <div class="dev-add-card-left">
         <div class="${badgeClass}"><span class="fi">&#xE710;</span></div>
         <div>
-          <div class="dev-add-card-title">添加显卡</div>
+          <div class="dev-add-card-title">${label}</div>
         </div>
       </div>
     </button>
@@ -391,14 +442,15 @@ function getDriverStepLabel(deployMode) {
   return deployMode === 'update-drivers' ? '升级驱动' : '安装驱动';
 }
 
-function getDeployStepsForMode(deployMode, targetOs, bundleSource = 'online') {
+function getDeployStepsForMode(deployMode, targetOs, bundleSource = 'online', isNpu = false) {
+  const assignStep = isNpu ? '添加 NPU' : '添加 GPU';
   if (deployMode === 'assign-only') {
-    return ['参数调整', '添加显卡'];
+    return ['参数调整', assignStep];
   }
   const baseSteps =
     deployMode === 'update-drivers'
       ? ['关闭虚拟机', '选择分区']
-      : ['关闭虚拟机', '参数调整', '添加显卡', '选择分区'];
+      : ['关闭虚拟机', '参数调整', assignStep, '选择分区'];
   if (targetOs === 'windows') {
     return [...baseSteps, getDriverStepLabel(deployMode)];
   }
@@ -410,8 +462,8 @@ function getDeployStepsForMode(deployMode, targetOs, bundleSource = 'online') {
   return baseSteps;
 }
 
-function getDeployActiveStepIdx(deployMode, decision, simIdx, targetOs, bundleSource = 'online') {
-  const steps = getDeployStepsForMode(deployMode, targetOs, bundleSource);
+function getDeployActiveStepIdx(deployMode, decision, simIdx, targetOs, bundleSource = 'online', isNpu = false) {
+  const steps = getDeployStepsForMode(deployMode, targetOs, bundleSource, isNpu);
   if (decision === 'Completed' || decision === 'CompletedSkipped' || decision === 'CompletedLinuxMount') {
     return steps.length;
   }
@@ -451,8 +503,12 @@ export function renderGpuWorkbench(host, ctx) {
   if (!state.gpuAssignmentsByVm[vm.id]) {
     state.gpuAssignmentsByVm[vm.id] = [];
   }
+  const isNpuTab = ctx.deviceKind === 'npu';
+  const matchesKind = (item) => (String(item?.deviceKind || 'gpu').toLowerCase() === 'npu') === isNpuTab;
+  const allAssigns = state.gpuAssignmentsByVm[vm.id];
+  const assigns = allAssigns.filter(matchesKind);
+  const kindHostGpus = HOST_GPUS.filter(matchesKind);
   const effectiveDriverMismatch = ctx.isLive ? false : state.gpuDriverMismatch;
-  const assigns = state.gpuAssignmentsByVm[vm.id];
   const variant = state.gpuVariant || 'tiles'; // 'expander' | 'tiles' | 'compact' | 'layered'
   const addBtnStyle = state.gpuAddBtnStyle || 'secondary-icon-text';
   const addPlacement = state.gpuAddPlacement || 'list-bottom-row'; // 'list-bottom-row' | 'below-right' | 'floating-fab' | 'tabs-right'
@@ -488,7 +544,7 @@ export function renderGpuWorkbench(host, ctx) {
     const mode = state.gpuDeployMode || 'add-with-drivers';
     const driverStepLabel = getDriverStepLabel(mode);
     const bundleSource = state.gpuLinuxBundleSource || 'online';
-    const steps = getDeployStepsForMode(mode, state.gpuDeployTargetOs, bundleSource);
+    const steps = getDeployStepsForMode(mode, state.gpuDeployTargetOs, bundleSource, isNpuTab);
     const curIdx = Number.isInteger(state.gpuDeploySimIdx) ? state.gpuDeploySimIdx : 0;
     const curLabel = steps[curIdx];
 
@@ -632,10 +688,10 @@ export function renderGpuWorkbench(host, ctx) {
     ctx.setPageTabsTrailingAction?.('', null);
     const assignedInstanceIds = new Set(assigns.map((a) => a.instanceId));
     const allowMultiGpu = true;
-    const validIds = new Set(HOST_GPUS.filter((g) => g.partitionable).map((g) => g.id));
+    const validIds = new Set(kindHostGpus.filter((g) => g.partitionable).map((g) => g.id));
     if (!Array.isArray(state.selectedHostGpuIds)) {
-      const firstUnadded = HOST_GPUS.find((g) => g.partitionable && !assignedInstanceIds.has(g.instanceId));
-      const fallback = firstUnadded || HOST_GPUS.find((g) => g.partitionable);
+      const firstUnadded = kindHostGpus.find((g) => g.partitionable && !assignedInstanceIds.has(g.instanceId));
+      const fallback = firstUnadded || kindHostGpus.find((g) => g.partitionable);
       state.selectedHostGpuIds = fallback ? [fallback.id] : [];
     } else {
       state.selectedHostGpuIds = state.selectedHostGpuIds.filter((id) => validIds.has(id));
@@ -646,7 +702,7 @@ export function renderGpuWorkbench(host, ctx) {
     const selectedSet = new Set(state.selectedHostGpuIds);
     state.selectedHostGpuId = state.selectedHostGpuIds[0] || '';
 
-    const sortedHostGpus = sortPickerByAvailability(HOST_GPUS, (g) => {
+    const sortedHostGpus = sortPickerByAvailability(kindHostGpus, (g) => {
       if (!g.partitionable) return 2;
       return assignedInstanceIds.has(g.instanceId) ? 1 : 0;
     });
@@ -705,16 +761,19 @@ export function renderGpuWorkbench(host, ctx) {
 
     const startGpuDeploy = (deployMode) => {
       closeGpuSplitMenu();
-      const pickedList = HOST_GPUS.filter((g) => g.partitionable && selectedSet.has(g.id));
+      const pickedList = kindHostGpus.filter((g) => g.partitionable && selectedSet.has(g.id));
       if (!pickedList.length) return;
       const existing = [...(state.gpuAssignmentsByVm[vm.id] || [])];
       pickedList.forEach((picked, offset) => {
         const newAssign = {
           id: `gpu-${Date.now()}-${offset}`,
+          deviceKind: picked.deviceKind || 'gpu',
           name: picked.name,
           manu: picked.manu,
           vendor: picked.vendor || picked.manu,
           memoryText: picked.memoryText || '未知',
+          sharedMemoryText: picked.sharedMemoryText || '',
+          memoryUsedText: picked.memoryUsedText || '',
           driverVersion: existing.find((x) => x.instanceId === picked.instanceId)?.driverVersion ?? null,
           instanceId: picked.instanceId,
           partitionPath: picked.partitionPath,
@@ -785,7 +844,7 @@ export function renderGpuWorkbench(host, ctx) {
       flyout.id = 'gpuStartDeployMenu';
       flyout.className = 'winui-split-flyout';
       flyout.setAttribute('role', 'menu');
-      flyout.innerHTML = `<button class="winui-split-flyout-item" id="gpuAssignOnlyBtn" type="button" role="menuitem"><span class="fi" style="font-size:14px;">&#xE710;</span><span>仅添加显卡</span></button>`;
+      flyout.innerHTML = `<button class="winui-split-flyout-item" id="gpuAssignOnlyBtn" type="button" role="menuitem"><span class="fi" style="font-size:14px;">&#xE710;</span><span>${isNpuTab ? '仅添加 NPU' : '仅添加 GPU'}</span></button>`;
       const mountRoot = splitEl.closest('.winui-window') || document.body;
       mountRoot.appendChild(flyout);
       const rect = splitEl.getBoundingClientRect();
@@ -831,8 +890,8 @@ export function renderGpuWorkbench(host, ctx) {
     const driverStepLabel = getDriverStepLabel(deployMode);
     const decision = state.gpuDeployDecision || 'Running';
     const activeBundleSource = state.gpuLinuxBundleSource || 'online';
-    const steps = getDeployStepsForMode(deployMode, state.gpuDeployTargetOs, activeBundleSource);
-    const activeIdx = getDeployActiveStepIdx(deployMode, decision, state.gpuDeploySimIdx, state.gpuDeployTargetOs, activeBundleSource);
+    const steps = getDeployStepsForMode(deployMode, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
+    const activeIdx = getDeployActiveStepIdx(deployMode, decision, state.gpuDeploySimIdx, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
     const isDone = decision === 'Completed' || decision === 'CompletedSkipped' || decision === 'CompletedLinuxMount';
 
     let inlineActionsStep = '';
@@ -859,17 +918,22 @@ export function renderGpuWorkbench(host, ctx) {
       const selectedPart = INITIAL_GPU_PARTITIONS.find((p) => p.id === state.gpuSelectedPartitionId) || INITIAL_GPU_PARTITIONS[0];
       const partRows = INITIAL_GPU_PARTITIONS.map((p) => {
         const sel = (selectedPart?.id || '') === p.id;
-        const helpText = p.locked ? '已开启 BitLocker 保护，请先解除 BitLocker 后再继续部署驱动。' : '';
-        const infoBtnHtml = helpText
-          ? `<button class="setting-info-btn" style="width:18px;height:18px;padding:0;" data-info-desc="${escapeDeviceHtml(helpText)}" title="${escapeDeviceHtml(helpText)}" type="button"><span class="fi" style="font-size:14px;">&#xE946;</span></button>`
+        const isUnsupportedRow = !p.locked && p.osType !== 'Windows' && p.osType !== 'Linux';
+        const badgeText = p.locked ? '需先解除 BitLocker' : isUnsupportedRow ? '不支持' : '';
+        const helpText = p.locked
+          ? '分区已加密，请开机关闭 BitLocker 后重试。'
+          : isUnsupportedRow
+            ? '仅支持未加密的 Windows 或 Linux 分区。'
+            : '';
+        const statusTag = badgeText
+          ? `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">${escapeDeviceHtml(badgeText)}</span><button class="setting-info-btn" style="width:22px;height:22px;min-width:22px;min-height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(helpText)}" title="${escapeDeviceHtml(helpText)}" type="button"><span class="fi" style="font-size:13.5px;">&#xE946;</span></button></span>`
           : '';
-        const statusTag = p.locked ? '<span class="dev-picker-tag">需先解除 BitLocker</span>' : '';
         return `
           <div class="dev-picker-row ${sel ? 'is-selected' : ''}" data-gpu-part="${escapeDeviceHtml(p.id)}">
             <span class="dev-radio"></span>
             <span class="fi" style="font-size:18px;color:var(--TextFillColorPrimaryBrush);">${p.locked ? '&#xE72E;' : '&#xEDA2;'}</span>
             <div style="min-width:0;">
-              <div style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(p.title)}${infoBtnHtml}</div>
+              <div style="font-size:13.5px;font-weight:600;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(p.title)}</div>
               <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;">${escapeDeviceHtml(p.fs ? `${p.diskLabel}，${p.fs}` : p.diskLabel)}</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -882,19 +946,10 @@ export function renderGpuWorkbench(host, ctx) {
 
       const isUnsupported =
         !selectedPart || selectedPart.locked || (selectedPart.osType !== 'Windows' && selectedPart.osType !== 'Linux');
-      const noticeText = !isUnsupported
-        ? ''
-        : selectedPart?.locked
-          ? '解除 BitLocker 后才能继续安装驱动。'
-          : '所选分区不支持部署驱动，请选择未加密的 Windows 或 Linux 系统分区。';
-      const noticeHtml = noticeText
-        ? `<div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);flex:1;min-width:0;">${escapeDeviceHtml(noticeText)}</div>`
-        : '<div style="flex:1;"></div>';
 
       decisionBoxHtml = `
         <div class="dev-inline-decision">
           <div class="dev-picker-list">${partRows}</div>
-          ${noticeHtml}
         </div>
       `;
       ctx.setPageTabsTrailingAction?.(
@@ -1106,7 +1161,8 @@ export function renderGpuWorkbench(host, ctx) {
       advanceDeploySimulation();
     });
     host.querySelectorAll('[data-gpu-part]').forEach((row) => {
-      row.addEventListener('click', () => {
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.setting-info-btn, [data-stop-prop]')) return;
         state.gpuSelectedPartitionId = row.getAttribute('data-gpu-part');
         rerender();
       });
@@ -1243,28 +1299,32 @@ export function renderGpuWorkbench(host, ctx) {
   };
 
   if (addPlacement === 'tabs-right') {
-    ctx.setPageTabsTrailingAction?.(renderAddGpuButtonHtml(addBtnStyle, { compact: true }), openSelect);
+    ctx.setPageTabsTrailingAction?.(renderAddGpuButtonHtml(addBtnStyle, { compact: true, isNpu: isNpuTab }), openSelect);
   } else {
     ctx.setPageTabsTrailingAction?.('', null);
   }
 
   let emptyCardHtml = '';
   if (addPlacement === 'list-bottom-row') {
-    emptyCardHtml = renderAddGpuRowCardHtml(addBtnStyle, true);
+    emptyCardHtml = renderAddGpuRowCardHtml(addBtnStyle, true, isNpuTab);
   } else {
+    const devNoun = isNpuTab ? 'NPU' : '显卡';
     const emptySub =
       addPlacement === 'floating-fab'
-        ? '点击右下角悬浮按钮添加宿主机显卡'
+        ? `点击右下角悬浮按钮添加宿主机${devNoun}`
         : addPlacement === 'tabs-right'
-          ? '点击右上角按钮添加宿主机显卡'
-          : '添加宿主机显卡以启用硬件图形加速';
-    const emptyRightHtml = addPlacement === 'below-right' ? renderAddGpuButtonHtml(addBtnStyle) : '';
+          ? `点击右上角按钮添加宿主机${devNoun}`
+          : isNpuTab
+            ? '添加宿主机 NPU 以启用硬件神经网络加速'
+            : '添加宿主机显卡以启用硬件图形加速';
+    const emptyRightHtml = addPlacement === 'below-right' ? renderAddGpuButtonHtml(addBtnStyle, { isNpu: isNpuTab }) : '';
+    const emptyIconHtml = isNpuTab ? renderNpuIconSvg(18) : '<span class="fi">&#xF211;</span>';
     emptyCardHtml = `
       <div class="dev-empty-row">
         <div style="display:flex;align-items:center;gap:12px;">
-          <div class="tc-head-icon-box"><span class="fi">&#xF211;</span></div>
+          <div class="tc-head-icon-box">${emptyIconHtml}</div>
           <div>
-            <div style="font-size:14px;font-weight:600;color:var(--TextFillColorPrimaryBrush);">未添加显卡</div>
+            <div style="font-size:14px;font-weight:600;color:var(--TextFillColorPrimaryBrush);">未添加${devNoun}</div>
             <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);">${emptySub}</div>
           </div>
         </div>
@@ -1283,11 +1343,12 @@ export function renderGpuWorkbench(host, ctx) {
       .map((g, idx) => {
         const expanded = g.expanded === true;
         const drv = resolveGpuDriverDisplay(g, HOST_GPUS, effectiveDriverMismatch);
+        const memInfo = resolveDeviceMemoryDisplay(g);
         const rows = [
           { k: '芯片厂商', v: resolveManu(g), copy: resolveManu(g) },
           { k: '板卡厂商', v: resolveVendor(g), copy: resolveVendor(g) },
-          { k: '宿主专用显存', v: g.memoryText || '未取得', copy: g.memoryText || '' },
           { k: '驱动版本', v: drv.driverText, copy: drv.copyValue },
+          { k: memInfo.title, v: memInfo.value, copy: memInfo.copy },
           { k: '设备实例', v: g.instanceId || '---', copy: g.instanceId || '' }
         ]
           .map(
@@ -1332,11 +1393,12 @@ export function renderGpuWorkbench(host, ctx) {
           HOST_GPUS,
           effectiveDriverMismatch
         );
+        const memInfo = resolveDeviceMemoryDisplay(g);
         const kvItems = [
           renderTitleFirstKvItemHtml({ title: '芯片厂商', stateText: resolveManu(g), copyVal: resolveManu(g) }),
           renderTitleFirstKvItemHtml({ title: '板卡厂商', stateText: resolveVendor(g), copyVal: resolveVendor(g) }),
-          renderTitleFirstKvItemHtml({ title: '宿主专用显存', stateText: g.memoryText || '未取得', copyVal: g.memoryText || '' }),
           renderTitleFirstKvItemHtml({ title: '驱动版本', stateText: driverText, copyVal: copyValue }),
+          renderTitleFirstKvItemHtml({ title: memInfo.title, stateText: memInfo.value, copyVal: memInfo.copy }),
           renderTitleFirstKvItemHtml({ title: '设备实例路径', stateText: g.instanceId || '---', copyVal: g.instanceId || '', wide: true })
         ].join('');
 
@@ -1353,7 +1415,7 @@ export function renderGpuWorkbench(host, ctx) {
                           ? `<button class="round-icon-btn ${state.gpuUpdateColor === 'accent' ? 'accent-glyph' : state.gpuUpdateColor === 'red' ? 'red-glyph' : ''}" title="升级驱动（宿主新版本 ${escapeDeviceHtml(hostDriver)}）" data-gpu-update="${idx}" type="button">${renderUpdateIconSvg(state.gpuUpdateIcon || 'upgrade-base', 16)}<span class="round-icon-dot" aria-hidden="true"></span></button>`
                           : ''
                       }
-                      <button class="round-icon-btn" title="移除显卡" data-gpu-remove="${idx}" type="button"><span class="fi fi-fluent" style="font-size:16px;">&#xF34D;</span></button>
+                      <button class="round-icon-btn" title="${isNpuTab ? '移除 NPU' : '移除 GPU'}" data-gpu-remove="${idx}" type="button"><span class="fi fi-fluent" style="font-size:16px;">&#xF34D;</span></button>
                       <span class="dev-b-chevron"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></span>
                     </div>
                   </div>
@@ -1367,13 +1429,14 @@ export function renderGpuWorkbench(host, ctx) {
       .map((g, idx) => {
         const drv = resolveGpuDriverDisplay(g, HOST_GPUS, effectiveDriverMismatch);
         const expanded = g.expanded === true;
+        const memInfo = resolveDeviceMemoryDisplay(g);
         const body = expanded
           ? `
                   <div class="dev-c-kv-4col">
                     <div class="dev-c-kv-cell"><span class="dev-c-kv-lbl">芯片厂商</span><span class="dev-c-kv-val">${escapeDeviceHtml(resolveManu(g))}</span></div>
                     <div class="dev-c-kv-cell"><span class="dev-c-kv-lbl">板卡厂商</span><span class="dev-c-kv-val">${escapeDeviceHtml(resolveVendor(g))}</span></div>
-                    <div class="dev-c-kv-cell"><span class="dev-c-kv-lbl">宿主专用显存</span><span class="dev-c-kv-val">${escapeDeviceHtml(g.memoryText || '未取得')}</span></div>
                     <div class="dev-c-kv-cell"><span class="dev-c-kv-lbl">驱动版本</span><span class="dev-c-kv-val">${escapeDeviceHtml(drv.driverText)}</span></div>
+                    <div class="dev-c-kv-cell"><span class="dev-c-kv-lbl">${memInfo.title}</span><span class="dev-c-kv-val">${escapeDeviceHtml(memInfo.value)}</span></div>
                   </div>
                   <div class="dev-c-path-row">
                     <span class="dev-c-kv-lbl">实例路径</span>
@@ -1397,7 +1460,7 @@ export function renderGpuWorkbench(host, ctx) {
                       <button class="round-icon-btn" title="升级驱动" data-gpu-update="${idx}" type="button">
                         <span class="fi" style="font-size:14px;">&#xE777;</span>
                       </button>
-                      <button class="round-icon-btn" title="移除显卡" data-gpu-remove="${idx}" type="button">
+                      <button class="round-icon-btn" title="${isNpuTab ? '移除 NPU' : '移除 GPU'}" data-gpu-remove="${idx}" type="button">
                         <span class="fi" style="font-size:14px;">&#xE74D;</span>
                       </button>
                       <span class="dev-b-chevron" style="margin-left:2px;"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></span>
@@ -1434,7 +1497,7 @@ export function renderGpuWorkbench(host, ctx) {
                       </div>
                       <div class="dev-d-field">
                         <span class="dev-d-lbl">宿主专用显存</span>
-                        <span class="dev-d-val">${escapeDeviceHtml(g.memoryText || '未取得')}</span>
+                        <span class="dev-d-val">${escapeDeviceHtml(g.memoryText || '—')}</span>
                       </div>
                       <div class="dev-d-field">
                         <span class="dev-d-lbl">驱动版本</span>
@@ -1460,14 +1523,14 @@ export function renderGpuWorkbench(host, ctx) {
   let leadingPlacementHtml = '';
   let trailingPlacementHtml = '';
   if (addPlacement === 'list-bottom-row' && assigns.length > 0) {
-    leadingPlacementHtml = renderAddGpuRowCardHtml(addBtnStyle, false);
+    leadingPlacementHtml = renderAddGpuRowCardHtml(addBtnStyle, false, isNpuTab);
   } else if (addPlacement === 'below-right' && assigns.length > 0) {
-    trailingPlacementHtml = `<div class="dev-bottom-actions">${renderAddGpuButtonHtml(addBtnStyle)}</div>`;
+    trailingPlacementHtml = `<div class="dev-bottom-actions">${renderAddGpuButtonHtml(addBtnStyle, { isNpu: isNpuTab })}</div>`;
   }
 
   const fabDockHtml =
     addPlacement === 'floating-fab'
-      ? `<div class="dev-fab-dock">${renderAddGpuButtonHtml(addBtnStyle, { fab: true })}</div>`
+      ? `<div class="dev-fab-dock">${renderAddGpuButtonHtml(addBtnStyle, { fab: true, isNpu: isNpuTab })}</div>`
       : '';
 
   host.innerHTML = `
@@ -1519,10 +1582,11 @@ export function renderGpuWorkbench(host, ctx) {
       const idx = Number(btn.getAttribute('data-gpu-remove'));
       const removed = assigns[idx];
       const removedName = removed?.name || removed?.title || 'Unknown Device';
-      assigns.splice(idx, 1);
+      const fullIdx = allAssigns.indexOf(removed);
+      if (fullIdx >= 0) allAssigns.splice(fullIdx, 1);
       renderDashboardSummary();
       rerender();
-      showNotice(`已移除显卡：${removedName}`);
+      showNotice(`${isNpuTab ? '已移除 NPU' : '已移除 GPU'}：${removedName}`);
     });
   });
 
@@ -1649,7 +1713,7 @@ function resolveVirtualDiskLockInfo(item, items = []) {
     );
     if (dependentChild) {
       kind = 'parent-in-use';
-      detail = dependentChild.displayName || formatStorageFileName(dependentChild.path, '子差异盘');
+      detail = dependentChild.displayName || formatStorageFileName(dependentChild.path, '子差异磁盘');
     }
   }
   return { kind: kind || 'none', detail };
@@ -1776,7 +1840,7 @@ function renderStorageDetailGridHtml(meta, renderTitleFirstKvItemHtml) {
     }
   } else if (meta.isPhysical) {
     shortDefs.push(
-      { title: '序列号', stateText: meta.serialText || '未取得', copyVal: meta.serialText || '' },
+      { title: '序列号', stateText: meta.serialText || '—', copyVal: meta.serialText || '' },
       { title: '插槽', stateText: meta.slotDetailDisplay }
     );
     pathDefs.push({
@@ -2716,10 +2780,11 @@ function renderStorageAddBodyRowsHtml({ f, intent, effectiveDriveType, generatio
           const tagName = disabled ? 'div' : 'button';
           return `
             <${tagName}
-              class="dev-picker-row is-no-icon ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
+              class="dev-picker-row ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
               ${disabled ? '' : `data-phys-disk="${d.number}" type="button"`}
             >
               <span class="dev-checkbox">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</span>
+              <div class="tc-head-icon-box" style="width:38px;height:38px;font-size:17px;"><span class="fi">&#xEC59;</span></div>
               <div style="min-width:0;">
                 <div style="font-size:14px;font-weight:400;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(d.friendlyName)}</div>
                 <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
@@ -2773,10 +2838,11 @@ function renderStorageAddBodyRowsHtml({ f, intent, effectiveDriveType, generatio
             const tagName = disabled ? 'div' : 'button';
             return `
               <${tagName}
-                class="dev-picker-row is-no-icon ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
+                class="dev-picker-row ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
                 ${disabled ? '' : `data-phys-optical="${escapeDeviceHtml(o.id)}" type="button"`}
               >
                 <span class="dev-checkbox">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</span>
+                <div class="tc-head-icon-box" style="width:38px;height:38px;font-size:17px;"><span class="fi">&#xE958;</span></div>
                 <div style="min-width:0;">
                   <div style="font-size:14px;font-weight:400;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(o.model)}</div>
                   <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
@@ -2856,41 +2922,28 @@ function renderManualSlotGridHtml({ f, slotMeta }) {
   });
 }
 
-function renderSlotCardHtml({ f, slotMeta, activeSlot, generation, running, batchCount = 1 }) {
-  const supportsScsi = slotMeta.types.includes('SCSI');
-  const supportsIde = slotMeta.types.includes('IDE');
-  const hasInterfaceChoice = supportsScsi && supportsIde;
-
-  const autoDesc = activeSlot
-    ? batchCount > 1
-      ? `将顺延挂载 ${batchCount} 项，起始于 ${activeSlot.controllerType} 控制器 ${activeSlot.controllerNumber}（位置 ${activeSlot.location}）`
-      : `将挂载到 ${activeSlot.controllerType} 控制器 ${activeSlot.controllerNumber}（位置 ${activeSlot.location}）`
-    : '当前控制器没有空闲插槽，请关闭后手动调整';
-
-  const manualDesc =
-    batchCount > 1
-      ? `优先从所选位置起依次分配 ${batchCount} 项插槽`
-      : hasInterfaceChoice
-        ? '手动选择控制器、编号和位置'
-        : !supportsScsi && supportsIde
-          ? '第 1 代光驱仅支持 IDE'
-          : generation !== 1
-            ? '第 2 代仅支持 SCSI'
-            : running
-              ? '运行中仅支持 SCSI 热插拔'
-              : '手动选择控制器、编号和位置';
-
-  const desc = f.autoLocation ? autoDesc : manualDesc;
+function renderSlotCardHtml({ f, slotMeta, activeSlot, generation, running, batchCount = 1, renderSettingLabelHtml }) {
+  const autoPreview =
+    f.autoLocation && activeSlot
+      ? batchCount > 1
+        ? `${activeSlot.controllerType} 控制器 ${activeSlot.controllerNumber}（起始位置 ${activeSlot.location}）`
+        : `${activeSlot.controllerType} 控制器 ${activeSlot.controllerNumber}（位置 ${activeSlot.location}）`
+      : '';
+  const autoSlotHelp = '开启后自动分配可用控制器与位置，关闭后可手动指定控制器、编号和插槽位置。';
 
   return `
     <div class="winui-card" style="margin-bottom:0;">
       <div class="winui-card-row">
-        <div>
-          <div class="setting-row-title">自动选择插槽</div>
-          <div class="winui-row-desc">${escapeDeviceHtml(desc)}</div>
-        </div>
-        <div class="winui-switch ${f.autoLocation ? 'on' : ''}" id="stAutoSlotSwitch" data-custom-switch="true" role="switch" aria-checked="${f.autoLocation}">
-          <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
+        ${
+          typeof renderSettingLabelHtml === 'function'
+            ? renderSettingLabelHtml('自动选择插槽', autoSlotHelp)
+            : '<div class="setting-row-title">自动选择插槽</div>'
+        }
+        <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+          ${autoPreview ? `<span style="font-size:12.5px;color:var(--TextFillColorSecondaryBrush);">${escapeDeviceHtml(autoPreview)}</span>` : ''}
+          <div class="winui-switch ${f.autoLocation ? 'on' : ''}" id="stAutoSlotSwitch" data-custom-switch="true" role="switch" aria-checked="${f.autoLocation}">
+            <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
+          </div>
         </div>
       </div>
       ${!f.autoLocation ? renderManualSlotGridHtml({ f, slotMeta }) : ''}
@@ -2898,12 +2951,12 @@ function renderSlotCardHtml({ f, slotMeta, activeSlot, generation, running, batc
   `;
 }
 
-function renderStorageAddLayoutHtml({ state, variant, f, intent, effectiveDriveType, slotMeta, activeSlot, generation, running, items, HOST_PHYSICAL_DISKS, HOST_OPTICAL_DRIVES, renderSettingLabelHtml }) {
+function renderStorageAddLayoutHtml({ state, variant, f, intent, effectiveDriveType, slotMeta, activeSlot, generation, running, items, HOST_PHYSICAL_DISKS, HOST_OPTICAL_DRIVES, renderSettingLabelHtml, addActionBtnsHtml = '', setPageTabsTrailingAction = null }) {
   const { driveType: matrixDrive, sourceMode: matrixSource } = deriveMatrixFromState(state, f);
   const hideSlotBecauseGen2Optical = intent === 'physical' && f.physicalKind === 'optical' && generation !== 1;
   const gen1RunningDvdBlocked = generation === 1 && running && effectiveDriveType === 'DvdDrive';
   const hideSlotCard = hideSlotBecauseGen2Optical || gen1RunningDvdBlocked;
-  const addActionBtnsHtml = '';
+  const pivotOpts = { pivotActionStyle: state.pivotActionStyle, setPageTabsTrailingAction };
 
   let topNavHtml = '';
   let headerRowsHtml = '';
@@ -2921,10 +2974,12 @@ function renderStorageAddLayoutHtml({ state, variant, f, intent, effectiveDriveT
             `<button class="st-pivot-btn ${matrixSource === t.key ? 'active' : ''}" data-st-matrix-source="${t.key}" type="button" role="tab" aria-selected="${matrixSource === t.key}"><span class="fi" style="font-size:13.5px;">${t.icon}</span><span>${t.label}</span></button>`
         )
         .join(''),
-      addActionBtnsHtml
+      addActionBtnsHtml,
+      pivotOpts
     );
     headerRowsHtml = renderMatrixDriveRowHtml({ matrixDrive, matrixSource, generation });
   } else if (variant === 'matrix-card') {
+    setPageTabsTrailingAction?.(addActionBtnsHtml, null);
     headerRowsHtml =
       renderMatrixDriveRowHtml({ matrixDrive, matrixSource, generation }) +
       renderMatrixSourceRowHtml({ matrixDrive, matrixSource, generation });
@@ -2941,7 +2996,8 @@ function renderStorageAddLayoutHtml({ state, variant, f, intent, effectiveDriveT
           <span>光驱</span>
         </button>
       `,
-      addActionBtnsHtml
+      addActionBtnsHtml,
+      pivotOpts
     );
     headerRowsHtml = renderMatrixSourceRowHtml({ matrixDrive, matrixSource, generation });
   }
@@ -2969,7 +3025,7 @@ function renderStorageAddLayoutHtml({ state, variant, f, intent, effectiveDriveT
         ? (f.selectedPhysicalOpticalIds?.length || 0)
         : (f.selectedPhysicalDiskNumbers?.length || 0)
       : 1;
-  const bottomActionsHtml = topNavHtml
+  const bottomActionsHtml = topNavHtml || variant === 'matrix-card'
     ? ''
     : `
       <div class="dev-action-row" style="justify-content:flex-end;">
@@ -2982,7 +3038,7 @@ function renderStorageAddLayoutHtml({ state, variant, f, intent, effectiveDriveT
       ${topNavHtml}
       ${bodyRowsHtml}
       ${gen1RunningDvdNoticeHtml}
-      ${hideSlotCard ? '' : renderSlotCardHtml({ f, slotMeta, activeSlot, generation, running, batchCount })}
+      ${hideSlotCard ? '' : renderSlotCardHtml({ f, slotMeta, activeSlot, generation, running, batchCount, renderSettingLabelHtml })}
       ${bottomActionsHtml}
     </div>
   `;
@@ -3176,7 +3232,7 @@ function inspectVirtualDiskAccessState(item, { running = false, vm = null, items
       canEditSlot: true,
       canEditMedia: true,
       bannerSeverity: 'warning',
-      bannerText: `正作为「${lockInfo.detail || '其他差异盘'}」的父盘，部分操作已锁定`,
+      bannerText: `正作为「${lockInfo.detail || '其他差异磁盘'}」的父盘，部分操作已锁定`,
       bannerAction: null
     };
   }
@@ -3470,7 +3526,8 @@ function renderStorageSettingsSubpageHtml({
   items,
   generation,
   running,
-  renderSettingLabelHtml
+  renderSettingLabelHtml,
+  setPageTabsTrailingAction = null
 }) {
   const draft = ensureStorageSettingsDraft(state, vm, item);
   const st = computeStorageSettingsApplyState({ item, draft, items, vm, generation, running });
@@ -3501,6 +3558,7 @@ function renderStorageSettingsSubpageHtml({
   });
 
   if (meta.isPhysical) {
+    setPageTabsTrailingAction?.(actionBtnsHtml, null);
     const topNoticeHtml = item.isPassthroughStale
       ? renderStorageInlineBannerHtml({
           severity: 'warning',
@@ -3515,14 +3573,12 @@ function renderStorageSettingsSubpageHtml({
         <div class="winui-card" style="margin-bottom:0;">
           ${slotGridHtml}
         </div>
-        <div class="dev-action-row" style="justify-content:flex-end;">
-          ${actionBtnsHtml}
-        </div>
       </div>
     `;
   }
 
   if (meta.isDvd) {
+    setPageTabsTrailingAction?.(actionBtnsHtml, null);
     const deleteFileDisabled = running;
     const topNoticeHtml = '';
 
@@ -3551,9 +3607,6 @@ function renderStorageSettingsSubpageHtml({
               `
               : ''
           }
-        </div>
-        <div class="dev-action-row" style="justify-content:flex-end;">
-          ${actionBtnsHtml}
         </div>
       </div>
     `;
@@ -3602,7 +3655,7 @@ function renderStorageSettingsSubpageHtml({
       ? '父盘文件正被占用，解除占用后可执行合并。'
       : !access.canMerge
         ? '请先关机并确保当前磁盘与父盘均未处于占用或挂载状态。'
-        : '将增量写入所选父盘并清理已并入差异盘，同时自动切换当前磁盘挂载路径。';
+        : '将增量写入所选父盘并清理已并入的差异磁盘，同时自动切换当前磁盘挂载路径。';
 
   const showBannerAction =
     access.bannerAction && !(access.bannerAction.id === 'stSetLocateMediaBtn' && activeTab === 'mount');
@@ -3639,7 +3692,8 @@ function renderStorageSettingsSubpageHtml({
         <span>路径</span>
       </button>
     `,
-    actionBtnsHtml
+    actionBtnsHtml,
+    { pivotActionStyle: state.pivotActionStyle, setPageTabsTrailingAction }
   );
 
   const deleteDiskSectionHtml = `
@@ -3772,7 +3826,7 @@ function renderStorageSettingsSubpageHtml({
                 </div>
                 ${renderStorageInlineBannerHtml({
                   severity: 'warning',
-                  text: `将改写「${selectedMergeAncestor?.name || ''}」并删除原差异盘，完成后自动切换磁盘路径`,
+                  text: `将改写「${selectedMergeAncestor?.name || ''}」并删除原差异磁盘，完成后自动切换磁盘路径`,
                   actionHtml: `
                     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                       <button class="winui-btn st-pinspect-fix-btn" id="stSetMergeCancelBtn" type="button">取消</button>
@@ -3926,7 +3980,7 @@ function bindStorageSettingsEvents({
   };
 
   const syncApplyButtonState = () => {
-    const applyBtn = host.querySelector('#stSettingsApplyBtn');
+    const applyBtn = document.getElementById('stSettingsApplyBtn') || host.querySelector('#stSettingsApplyBtn');
     if (!applyBtn) return;
     const nextSt = computeStorageSettingsApplyState({ item, draft, items, vm, generation, running });
     applyBtn.disabled = !nextSt.canApply;
@@ -3941,9 +3995,9 @@ function bindStorageSettingsEvents({
     });
   });
 
-  host.querySelector('#stSettingsBackBtn')?.addEventListener('click', goBackToList);
+  (document.getElementById('stSettingsBackBtn') || host.querySelector('#stSettingsBackBtn'))?.addEventListener('click', goBackToList);
 
-  host.querySelector('#stSettingsApplyBtn')?.addEventListener('click', () => {
+  (document.getElementById('stSettingsApplyBtn') || host.querySelector('#stSettingsApplyBtn'))?.addEventListener('click', () => {
     const st = computeStorageSettingsApplyState({ item, draft, items, vm, generation, running });
     if (!st.canApply) return;
 
@@ -3995,19 +4049,22 @@ function bindStorageSettingsEvents({
     const usedForceParent = Boolean(doParent && draft.ignoreParentId);
 
     if (doResize || doConvert) {
-      const steps = ['校验虚拟磁盘元数据'];
+      const steps = [];
       if (doResize) {
-        steps.push(nextGb > prevCapGb ? `扩展逻辑容量至 ${nextGb} GB` : `收缩逻辑容量至 ${nextGb} GB`);
+        steps.push(`调整容量至 ${nextGb} GiB`);
       }
       if (doConvert) {
-        steps.push(toFixed ? '预分配固定大小数据块' : '释放空白块并转为动态扩展');
+        steps.push(toFixed ? '转换为固定磁盘' : '转换为动态磁盘');
       }
-      if (doSlot || doMedia) {
-        steps.push('更新路径与插槽配置');
+      if (doMedia) {
+        steps.push('更新文件路径');
+      }
+      if (doSlot) {
+        steps.push('调整挂载插槽');
       }
       runProgressFlow({
         steps,
-        progressStepIndex: 1,
+        progressStepIndex: doConvert ? steps.indexOf(toFixed ? '转换为固定磁盘' : '转换为动态磁盘') : 0,
         returnMode: 'settings',
         onComplete: () => {
           commitLightweight();
@@ -4168,15 +4225,15 @@ function bindStorageSettingsEvents({
     const outName = formatStorageFileName(outPath, 'exported_full.vhdx');
     runProgressFlow({
       steps: [
-        '校验差异链完整性',
-        '读取父盘链与当前增量数据块',
-        `导出完整磁盘（${outName}）`
+        '检查差异磁盘链',
+        '导出虚拟磁盘',
+        '校验导出文件'
       ],
       progressStepIndex: 1,
       returnMode: 'settings',
       onComplete: () => {
         draft.exportOpen = false;
-        showNotice?.(`已导出完整磁盘：${outPath}`);
+        showNotice?.(`已导出虚拟磁盘：${outPath}`);
       }
     });
   });
@@ -4212,10 +4269,10 @@ function bindStorageSettingsEvents({
     const nextParentAnc = !mergedToRoot ? mergeAncestors[selectedMergeDepth] : null;
     runProgressFlow({
       steps: [
-        '校验差异链完整性',
-        `向深度 ${selectedMergeDepth} 父盘写入增量数据（${targetName}）`,
-        '清理已并入的差异盘文件',
-        `切换磁盘挂载路径至 ${targetName}`
+        '检查差异磁盘链',
+        '合并差异磁盘',
+        '切换磁盘挂载路径',
+        '清理已合并的差异磁盘'
       ],
       progressStepIndex: 1,
       returnMode: 'settings',
@@ -4244,7 +4301,7 @@ function bindStorageSettingsEvents({
         ensureStorageSettingsDraft(state, vm, item);
         syncVmDisksFromStorageState(state, vm);
         renderDashboardSummary?.();
-        showNotice?.(`已合并至「${targetName}」，已清理原差异盘并切换挂载路径`);
+        showNotice?.(`已合并至「${targetName}」，已清理原差异磁盘并切换挂载路径`);
       }
     });
   });
@@ -4620,7 +4677,12 @@ export function renderStorageWorkbench(host, ctx) {
   // View 4: 存储设备设置子页（齿轮按钮进入：容量编辑 / 差异链修复 / 类型转换 / 插槽 / 删除）
   // =========================================================================
   if (state.storageMode === 'settings') {
-    const targetIdx = items.findIndex((x) => x.id === state.storageSettingsTargetId);
+    let targetIdx = items.findIndex((x) => x.id === state.storageSettingsTargetId);
+    if (targetIdx < 0 && state.storageSettingsTargetId === '__auto__') {
+      targetIdx = items.findIndex((x) => x.driveType === 'HardDisk' && x.diskType !== 'Physical');
+      if (targetIdx < 0) targetIdx = 0;
+      if (items[targetIdx]) state.storageSettingsTargetId = items[targetIdx].id;
+    }
     const targetItem = targetIdx >= 0 ? items[targetIdx] : null;
     if (!targetItem) {
       state.storageMode = 'list';
@@ -4637,7 +4699,8 @@ export function renderStorageWorkbench(host, ctx) {
       items,
       generation,
       running,
-      renderSettingLabelHtml
+      renderSettingLabelHtml,
+      setPageTabsTrailingAction: ctx.setPageTabsTrailingAction
     });
 
     bindStorageSettingsEvents({
@@ -4686,10 +4749,7 @@ export function renderStorageWorkbench(host, ctx) {
         : null;
 
     const confirmDisabled = isAddStorageConfirmDisabled({ intent, effectiveDriveType, generation, running, f, activeSlot });
-    ctx.setPageTabsTrailingAction?.(
-      `<button class="winui-btn" id="stAddCancelBtn" type="button">返回</button><button class="winui-btn accent" id="stAddConfirmBtn" type="button" ${confirmDisabled ? 'disabled' : ''}>添加</button>`,
-      null
-    );
+    const addActionBtnsHtml = `<button class="winui-btn" id="stAddCancelBtn" type="button">返回</button><button class="winui-btn accent" id="stAddConfirmBtn" type="button" ${confirmDisabled ? 'disabled' : ''}>添加</button>`;
 
     host.innerHTML = renderStorageAddLayoutHtml({
       state,
@@ -4704,7 +4764,9 @@ export function renderStorageWorkbench(host, ctx) {
       items,
       HOST_PHYSICAL_DISKS,
       HOST_OPTICAL_DRIVES,
-      renderSettingLabelHtml
+      renderSettingLabelHtml,
+      addActionBtnsHtml,
+      setPageTabsTrailingAction: ctx.setPageTabsTrailingAction
     });
 
     const syncConfirmButtonState = () => {
@@ -5578,8 +5640,8 @@ function nicAddresses(value) {
 function renderNicIpKvGridHtml(nic, running, renderTitleFirstKvItemHtml) {
   const ipv4List = running && nic.isConnected ? nicAddresses(nic.ipv4) : [];
   const ipv6List = running && nic.isConnected ? nicAddresses(nic.ipv6) : [];
-  const ipv4Text = ipv4List.length > 0 ? ipv4List.join('，') : '未获取';
-  const ipv6Text = ipv6List.length > 0 ? ipv6List.join('，') : '未获取';
+  const ipv4Text = ipv4List.length > 0 ? ipv4List.join('，') : '—';
+  const ipv6Text = ipv6List.length > 0 ? ipv6List.join('，') : '—';
 
   return `
     <div class="dt-kv-grid is-title-first is-2col" style="margin-top:2px;">
@@ -5603,8 +5665,8 @@ function renderNicReadOnlyKvBodyHtml(nic, running, renderTitleFirstKvItemHtml) {
 
   const ipv4List = running && nic.isConnected ? nicAddresses(nic.ipv4) : [];
   const ipv6List = running && nic.isConnected ? nicAddresses(nic.ipv6) : [];
-  const ipv4Text = ipv4List.length > 0 ? ipv4List.join('，') : '未获取';
-  const ipv6Text = ipv6List.length > 0 ? ipv6List.join('，') : '未获取';
+  const ipv4Text = ipv4List.length > 0 ? ipv4List.join('，') : '—';
+  const ipv6Text = ipv6List.length > 0 ? ipv6List.join('，') : '—';
 
   const policyParts = [];
   if (nic.vlanMode === 'Access') policyParts.push(`VLAN ${nic.accessVlanId || 20}`);
@@ -6062,7 +6124,8 @@ function renderNicOneScreenConvergedEditorHtml(
   renderSettingLabelHtml,
   activePolicyTab = 'connection',
   trailingActionsHtml = '',
-  policyIconOverrides = null
+  policyIconOverrides = null,
+  pivotOpts = {}
 ) {
   const macLocked = running;
   const tab = normalizeNicPolicyTab(activePolicyTab);
@@ -6094,7 +6157,8 @@ function renderNicOneScreenConvergedEditorHtml(
         `
       )
       .join(''),
-    trailingActionsHtml
+    trailingActionsHtml,
+    pivotOpts
   );
 
   let bodyHtml = '';
@@ -6122,7 +6186,6 @@ function renderNicOneScreenConvergedEditorHtml(
                     ? `<input type="text" class="winui-textbox" data-nic-mac-input="${idx}" style="width:156px;height:30px;font-family:Consolas,monospace;font-size:12.5px;" value="${escapeDeviceHtml(formatNicMac(nic.macAddress))}" ${macLocked ? 'disabled' : ''} />`
                     : `<span class="nic-mac-preview">${escapeDeviceHtml(formatNicMac(nic.macAddress))}</span>`
                 }
-                <button class="dt-kv-head-copy" type="button" data-copy="${escapeDeviceHtml(formatNicMac(nic.macAddress))}" title="复制 MAC 地址"><span class="fi" style="font-size:11.5px;">&#xE8C8;</span></button>
                 <div
                   class="winui-switch ${nic.isStaticMac ? 'on' : ''} ${macLocked ? 'disabled is-locked' : ''}"
                   data-nic-static-mac-toggle="${idx}"
@@ -6664,7 +6727,7 @@ export function renderNetworkWorkbench(host, ctx) {
   // =========================================================================
   if (state.nicMode === 'add') {
     ctx.setPageTabsTrailingAction?.(
-      `<button class="winui-btn" id="nicAddCancelBtn" type="button">返回</button><button class="winui-btn accent" id="nicAddConfirmBtn" type="button">添加网卡</button>`,
+      `<button class="winui-btn" id="nicAddCancelBtn" type="button">返回</button><button class="winui-btn accent" id="nicAddConfirmBtn" type="button">添加</button>`,
       null
     );
     host.innerHTML = renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml);
@@ -6711,20 +6774,21 @@ export function renderNetworkWorkbench(host, ctx) {
             <button class="winui-btn" id="nicSubviewBackBtn" type="button">返回</button>
             <button class="winui-btn accent" id="nicSubviewApplyBtn" type="button" ${policyDirty ? '' : 'disabled'}>应用</button>
           `,
-          policyIconOverrides
+          policyIconOverrides,
+          { pivotActionStyle: state.pivotActionStyle, setPageTabsTrailingAction: ctx.setPageTabsTrailingAction }
         )}
       </div>
     `;
 
     const syncPolicyApplyBtn = () => {
-      const applyBtn = host.querySelector('#nicSubviewApplyBtn');
+      const applyBtn = document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn');
       if (applyBtn) applyBtn.disabled = !isNicPolicyDirty(savedNic, draftNic);
     };
 
     const workingAdapters = adapters.map((a, i) => (i === targetIdx ? draftNic : a));
     bindNicEvents(host, workingAdapters, state, vm, rerender, renderDashboardSummary, showNotice, syncPolicyApplyBtn);
 
-    host.querySelector('#nicSubviewApplyBtn')?.addEventListener('click', () => {
+    (document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn'))?.addEventListener('click', () => {
       if (!validateNicPolicyConfig(draftNic, state, vm, showNotice, rerender)) return;
       Object.assign(savedNic, structuredClone(draftNic));
       state.nicPolicyDraft = structuredClone(savedNic);
@@ -6734,7 +6798,7 @@ export function renderNetworkWorkbench(host, ctx) {
       rerender();
     });
 
-    host.querySelector('#nicSubviewBackBtn')?.addEventListener('click', () => {
+    (document.getElementById('nicSubviewBackBtn') || host.querySelector('#nicSubviewBackBtn'))?.addEventListener('click', () => {
       state.nicPolicyDraft = null;
       state.nicPolicyDraftVmId = null;
       state.nicMode = 'list';
@@ -7466,6 +7530,11 @@ export function renderSerialWorkbench(host, ctx) {
     const normalizedDraft = normalizeSerialPipePath(draftTrimmed);
     const debugEditable = canModify && (hasDraftPipe || Boolean(normalizedDraft) || Boolean(draft.debuggerMode));
 
+    setPageTabsTrailingAction?.(
+      `<button class="winui-btn" id="serialSubviewBackBtn" type="button">返回</button><button class="winui-btn accent" id="serialSubApplyBtn" type="button" ${canModify ? '' : 'disabled'}>应用</button>`,
+      null
+    );
+
     host.innerHTML = `
       <div class="dev-stack">
         <div class="isa-grid-2x2">
@@ -7480,7 +7549,7 @@ export function renderSerialWorkbench(host, ctx) {
                 type="text"
                 class="winui-textbox"
                 id="serialSubPipeInput"
-                style="width:260px;font-family:Consolas,monospace;font-size:12.5px;"
+                style="width:260px;font-family:Consolas,monospace;font-size:13px;"
                 value="${escapeDeviceHtml(draft.pipePath)}"
                 placeholder="管道名或 \\\\.\\pipe\\名称"
                 ${canModify ? '' : 'disabled'}
@@ -7516,11 +7585,6 @@ export function renderSerialWorkbench(host, ctx) {
         </div>
 
         ${lockBannerHtml}
-
-        <div class="dev-action-row" style="justify-content:flex-end;">
-          <button class="winui-btn" id="serialSubviewBackBtn" type="button">返回</button>
-          <button class="winui-btn accent" id="serialSubApplyBtn" type="button" ${canModify ? '' : 'disabled'}>应用</button>
-        </div>
       </div>
     `;
 
@@ -7536,7 +7600,7 @@ export function renderSerialWorkbench(host, ctx) {
       );
     };
 
-    host.querySelector('#serialSubviewBackBtn')?.addEventListener('click', () => {
+    (document.getElementById('serialSubviewBackBtn') || host.querySelector('#serialSubviewBackBtn'))?.addEventListener('click', () => {
       state.serialMode = 'list';
       state.serialDraft = null;
       rerender();
@@ -7580,7 +7644,7 @@ export function renderSerialWorkbench(host, ctx) {
       }
     });
 
-    host.querySelector('#serialSubApplyBtn')?.addEventListener('click', applyAndClose);
+    (document.getElementById('serialSubApplyBtn') || host.querySelector('#serialSubApplyBtn'))?.addEventListener('click', applyAndClose);
 
     requestAnimationFrame(() => onLayoutNeeded?.());
     return;
@@ -8170,7 +8234,8 @@ export function renderVtpmWorkbench(host, ctx) {
           <span>策略</span>
         </button>
       `,
-      '<button class="winui-btn" id="vtpmSettingsBackBtn" type="button">返回</button>'
+      '<button class="winui-btn" id="vtpmSettingsBackBtn" type="button">返回</button>',
+      { pivotActionStyle: state.pivotActionStyle, setPageTabsTrailingAction: ctx.setPageTabsTrailingAction }
     );
 
     const settingsBodyHtml =
@@ -8297,7 +8362,7 @@ export function renderVtpmWorkbench(host, ctx) {
       });
     });
 
-    host.querySelector('#vtpmSettingsBackBtn')?.addEventListener('click', () => {
+    (document.getElementById('vtpmSettingsBackBtn') || host.querySelector('#vtpmSettingsBackBtn'))?.addEventListener('click', () => {
       state.vtpmMode = 'main';
       rerender();
     });
@@ -8478,24 +8543,129 @@ export function renderVtpmWorkbench(host, ctx) {
 // ============================================================================
 // PCIe Workbench (对齐存储物理磁盘直通交互：单机列表 + 全局 PCIe 设备池选择)
 // ============================================================================
-function resolvePcieClassGlyph(classType = '') {
-  const t = String(classType).toLowerCase();
-  if (t.includes('display') || t.includes('gpu')) return '&#xF211;';
-  if (t.includes('disk') || t.includes('nvme') || t.includes('storage')) return '&#xEC59;';
-  if (t.includes('net')) return '&#xE774;';
-  if (t.includes('usb')) return '&#xECF0;';
-  if (t.includes('media') || t.includes('audio') || t.includes('sound')) return '&#xE995;';
-  return '&#xF0F5;';
+function resolvePcieClassIconSpec(classType = '', name = '') {
+  const t = String(classType).trim().toUpperCase();
+  const n = String(name).toUpperCase();
+  if (t === 'DISPLAY') return { glyph: '&#xF211;', fluent: false };
+  if (t === 'COMPUTEACCELERATOR') return { glyph: '&#xEEA1;', fluent: false };
+  if (t === 'NET' || t === 'NETCLIENT') return { glyph: '&#xE839;', fluent: false };
+  if (t === 'MODEM') return { glyph: '&#xE701;', fluent: false };
+  if (t === 'BLUETOOTH') return { glyph: '&#xE702;', fluent: false };
+  if (t === 'USB' || t === 'USBDEVICE') return { glyph: n.includes('USB4') ? '&#xE945;' : '&#xECF0;', fluent: false };
+  if (t === 'DISKDRIVE') return { glyph: '&#xEDA2;', fluent: false };
+  if (t === 'SCSIADAPTER' || t === 'HDC') return { glyph: '&#xEC59;', fluent: false };
+  if (t === 'MEDIA' || t === 'SOUND' || t === 'AUDIOENDPOINT') return { glyph: '&#xE995;', fluent: false };
+  if (t === 'CAMERA' || t === 'IMAGE') return { glyph: '&#xE714;', fluent: false };
+  if (t === 'HIDCLASS' || t === 'KEYBOARD' || t === 'MOUSE') return { glyph: '&#xE928;', fluent: false };
+  if (t === 'PORTS' || t === 'MULTIPORTSERIAL') return { glyph: '&#xF6A3;', fluent: true };
+  if (t === 'SENSOR') return { glyph: '&#xE957;', fluent: false };
+  if (t === 'SECURITYDEVICES') return { glyph: '&#xE83D;', fluent: false };
+  if (t === 'SMARTCARDREADER') return { glyph: '&#xE8C7;', fluent: false };
+  return { glyph: '&#xF0F5;', fluent: true };
+}
+
+function renderPcieClassIconHtml(classType = '', name = '', extraClass = '', style = '') {
+  const spec = resolvePcieClassIconSpec(classType, name);
+  const cls = `fi${spec.fluent ? ' fi-fluent' : ''}${extraClass ? ` ${extraClass}` : ''}`;
+  return `<span class="${cls}"${style ? ` style="${style}"` : ''}>${spec.glyph}</span>`;
+}
+
+function resolvePcieClassGlyph(classType = '', name = '') {
+  return resolvePcieClassIconSpec(classType, name).glyph;
 }
 
 function resolvePcieClassLabel(classType = '') {
-  const t = String(classType).toLowerCase();
-  if (t.includes('display')) return '显示适配器';
-  if (t.includes('disk')) return '存储控制器';
-  if (t.includes('net')) return '网络适配器';
-  if (t.includes('usb')) return 'USB 控制器';
-  if (t.includes('media') || t.includes('audio') || t.includes('sound')) return '声音与音频控制器';
-  return classType || 'PCIe 设备';
+  const raw = String(classType).trim();
+  const t = raw.toUpperCase();
+  if (!raw) return '—';
+  if (t === 'DISPLAY') return '显示适配器';
+  if (t === 'COMPUTEACCELERATOR') return '计算加速器';
+  if (t === 'NET' || t === 'NETCLIENT') return '网络适配器';
+  if (t === 'MODEM') return '调制解调器';
+  if (t === 'BLUETOOTH') return '蓝牙设备';
+  if (t === 'USB' || t === 'USBDEVICE') return 'USB 控制器';
+  if (t === 'DISKDRIVE') return '磁盘驱动器';
+  if (t === 'SCSIADAPTER' || t === 'HDC') return '存储控制器';
+  if (t === 'MEDIA' || t === 'SOUND' || t === 'AUDIOENDPOINT') return '音视频设备';
+  if (t === 'CAMERA' || t === 'IMAGE') return '摄像头';
+  if (t === 'HIDCLASS' || t === 'KEYBOARD' || t === 'MOUSE') return '输入设备';
+  if (t === 'PORTS') return '端口设备';
+  if (t === 'MULTIPORTSERIAL') return '多口串口控制器';
+  if (t === 'MULTIFUNCTION') return '多功能设备';
+  if (t === 'SENSOR') return '传感器';
+  if (t === 'SECURITYDEVICES') return '安全设备';
+  if (t === 'SMARTCARDREADER') return '智能卡读卡器';
+  if (t === 'SYSTEM') return '系统设备';
+  return raw;
+}
+
+function resolvePcieShortClassLabel(classType = '') {
+  const raw = String(classType).trim();
+  const t = raw.toUpperCase();
+  if (!raw) return '—';
+  if (t === 'DISPLAY') return '显示';
+  if (t === 'COMPUTEACCELERATOR') return '算力';
+  if (t === 'NET' || t === 'NETCLIENT') return '网络';
+  if (t === 'MODEM') return '调制解调器';
+  if (t === 'BLUETOOTH') return '蓝牙';
+  if (t === 'USB' || t === 'USBDEVICE') return 'USB';
+  if (t === 'DISKDRIVE') return '磁盘';
+  if (t === 'SCSIADAPTER' || t === 'HDC') return '存储';
+  if (t === 'MEDIA' || t === 'SOUND' || t === 'AUDIOENDPOINT') return '音视频';
+  if (t === 'CAMERA' || t === 'IMAGE') return '摄像头';
+  if (t === 'HIDCLASS' || t === 'KEYBOARD' || t === 'MOUSE') return '输入';
+  if (t === 'PORTS') return '端口';
+  if (t === 'MULTIPORTSERIAL') return '串口';
+  if (t === 'MULTIFUNCTION') return '多功能';
+  if (t === 'SENSOR') return '传感器';
+  if (t === 'SECURITYDEVICES') return '安全';
+  if (t === 'SMARTCARDREADER') return '智能卡';
+  if (t === 'SYSTEM') return '系统';
+  return raw;
+}
+
+function renderPcieIncludedDevicesKvHtml(includedDevices = []) {
+  const rawList = Array.isArray(includedDevices) ? includedDevices : [];
+  const grouped = [];
+  const indexByKey = new Map();
+  for (const item of rawList) {
+    if (!item) continue;
+    const name = String(item.name || '').trim();
+    if (!name) continue;
+    const cls = String(item.classType || '').trim();
+    const key = `${cls.toLowerCase()}\0${name.toLowerCase()}`;
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx !== undefined) {
+      grouped[existingIdx].count += 1;
+    } else {
+      indexByKey.set(key, grouped.length);
+      grouped.push({ name, cls, count: 1 });
+    }
+  }
+  if (grouped.length === 0) return '';
+  const rows = grouped
+    .map((item) => {
+      const displayName = item.count > 1 ? `${item.name} × ${item.count}` : item.name;
+      const tag = resolvePcieShortClassLabel(item.cls);
+      return `
+        <div class="pcie-subdev-row">
+          <div class="pcie-subdev-main">
+            ${renderPcieClassIconHtml(item.cls, item.name, 'pcie-subdev-icon')}
+            <span class="pcie-subdev-name" title="${escapeDeviceHtml(displayName)}">${escapeDeviceHtml(displayName)}</span>
+          </div>
+          <span class="pcie-subdev-badge">${escapeDeviceHtml(tag)}</span>
+        </div>
+      `;
+    })
+    .join('');
+  return `
+    <div class="dt-kv-item is-wide">
+      <div class="dt-kv-head">
+        <div class="dt-kv-title">包含设备</div>
+      </div>
+      <div class="pcie-subdev-list">${rows}</div>
+    </div>
+  `;
 }
 
 export function renderPcieWorkbench(host, ctx) {
@@ -8516,6 +8686,9 @@ export function renderPcieWorkbench(host, ctx) {
     state.hostPcieDevices = JSON.parse(JSON.stringify(HOST_PCIE_DEVICES));
   } else if (!Array.isArray(state.hostPcieDevices)) {
     state.hostPcieDevices = JSON.parse(JSON.stringify(HOST_PCIE_DEVICES));
+  }
+  if (!state.pciePoolExpandedIds || typeof state.pciePoolExpandedIds !== 'object') {
+    state.pciePoolExpandedIds = {};
   }
   if (!state.pcieDevicesByVm) state.pcieDevicesByVm = {};
   if (!Array.isArray(state.pcieDevicesByVm[vm.id])) state.pcieDevicesByVm[vm.id] = [];
@@ -8571,6 +8744,7 @@ export function renderPcieWorkbench(host, ctx) {
       instanceId: hd.instanceId,
       path: hd.path,
       vendor: hd.vendor,
+      includedDevices: Array.isArray(hd.includedDevices) ? hd.includedDevices.map((item) => ({ ...item })) : [],
       expanded: false
     });
   };
@@ -8679,6 +8853,8 @@ export function renderPcieWorkbench(host, ctx) {
       });
     });
 
+    const needsStaticConfig = !state.pcieMmioExpandedByVm?.[vm.id];
+
     state.pcieMode = 'progress';
     state.pcieProgress = {
       steps: ['关闭虚拟机', '参数调整', '添加设备'],
@@ -8690,6 +8866,8 @@ export function renderPcieWorkbench(host, ctx) {
       failures: [],
       decision: null, // 'PowerOff' | 'ConfirmCompanions'
       powerChecked: false,
+      powerSkipped: false,
+      needsStaticConfig,
       mmioChecked: false,
       safetyChecked: false,
       queueIds,
@@ -8706,9 +8884,12 @@ export function renderPcieWorkbench(host, ctx) {
       if (p.activeIdx === 0 && !p.powerChecked) {
         p.powerChecked = true;
         if (vm.running) {
-          p.decision = 'PowerOff';
-          rerender();
-          return;
+          if (p.needsStaticConfig) {
+            p.decision = 'PowerOff';
+            rerender();
+            return;
+          }
+          p.powerSkipped = true;
         }
       }
 
@@ -8768,7 +8949,6 @@ export function renderPcieWorkbench(host, ctx) {
               <div class="dev-task-icon"><span class="fi" style="font-size:16px;color:var(--TextFillColorPrimaryBrush);">${resolvePcieClassGlyph(comp.classType)}</span></div>
               <div style="min-width:0;">
                 <div style="font-size:13.5px;font-weight:400;color:var(--TextFillColorPrimaryBrush);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeDeviceHtml(comp.name)}</div>
-                <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;">与 ${escapeDeviceHtml(comp.sourceName)} 同一设备</div>
               </div>
               <span class="dev-picker-tag">关联设备</span>
             </div>
@@ -8793,15 +8973,18 @@ export function renderPcieWorkbench(host, ctx) {
         const failedStep = isLastStep && p.failed;
         const partialStep = isLastStep && p.partialFailed;
         const hasStepError = failedStep || partialStep;
-        const done = !hasStepError && (p.done || idx < p.activeIdx);
+        const isSkipped = idx === 0 && Boolean(p.powerSkipped) && idx !== p.activeIdx;
+        const done = !isSkipped && !hasStepError && (p.done || idx < p.activeIdx);
         const active = !p.done && idx === p.activeIdx;
-        const iconHtml = hasStepError
-          ? '<span class="fi" style="font-size:17px;color:#F1707A;">&#xEA39;</span>'
-          : done
-            ? '<span class="fi" style="font-size:18px;color:#3CCB5F;">&#xEC61;</span>'
-            : active
-              ? '<span class="dev-spinner" aria-hidden="true"></span>'
-              : '<span class="fi" style="font-size:17px;color:var(--TextFillColorTertiaryBrush);">&#xEA3A;</span>';
+        const iconHtml = isSkipped
+          ? '<span class="fi" style="font-size:15px;color:var(--TextFillColorTertiaryBrush);">&#xE738;</span>'
+          : hasStepError
+            ? '<span class="fi" style="font-size:17px;color:#F1707A;">&#xEA39;</span>'
+            : done
+              ? '<span class="fi" style="font-size:18px;color:#3CCB5F;">&#xEC61;</span>'
+              : active
+                ? '<span class="dev-spinner" aria-hidden="true"></span>'
+                : '<span class="fi" style="font-size:17px;color:var(--TextFillColorTertiaryBrush);">&#xEA3A;</span>';
         const rowRightHtml =
           active && idx === inlineActionsStepIdx
             ? inlineActionsHtml
@@ -8923,7 +9106,6 @@ export function renderPcieWorkbench(host, ctx) {
     const canSelectHostDevice = (hd) => {
       if (hd.canPassthrough === false) return false;
       if (isAttachedToCurVm(hd)) return false;
-      if (isOtherVmRunning(hd)) return false;
       return true;
     };
 
@@ -8947,7 +9129,9 @@ export function renderPcieWorkbench(host, ctx) {
 
     const poolCardsHtml = sortedHostPool
       .map((hd) => {
-        const expanded = hd.poolExpanded === true;
+        const expanded = Object.prototype.hasOwnProperty.call(state.pciePoolExpandedIds, hd.id)
+          ? state.pciePoolExpandedIds[hd.id] === true
+          : hd.poolExpanded === true;
         const attachedHere = isAttachedToCurVm(hd);
         const otherRunning = isOtherVmRunning(hd);
         const selectable = canSelectHostDevice(hd);
@@ -8961,29 +9145,28 @@ export function renderPcieWorkbench(host, ctx) {
           tagHtml = `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">不可直通</span><button class="setting-info-btn" style="width:18px;height:18px;padding:0;" data-info-desc="${escapeDeviceHtml(reasonText)}" title="${escapeDeviceHtml(reasonText)}" type="button"><span class="fi" style="font-size:14px;">&#xE946;</span></button></span>`;
         } else if (hd.ownerKind === 'vm') {
           const vmName = hd.ownerVmName || hd.ownerVmId;
-          tagHtml = otherRunning
-            ? `<span class="dev-picker-tag" title="当前由 ${escapeDeviceHtml(vmName)} 使用（运行中，请先关机）">其他虚拟机使用中（运行中）</span>`
-            : `<span class="dev-picker-tag" title="当前由 ${escapeDeviceHtml(vmName)} 使用，选中后可转移到当前虚拟机">其他虚拟机使用中</span>`;
-        } else if (hd.ownerKind === 'unassigned') {
-          tagHtml = `<span class="dev-picker-tag">待分配</span>`;
+          tagHtml = `<span class="dev-picker-tag" title="当前由 ${escapeDeviceHtml(vmName)} 使用，选中后可转移到当前虚拟机">其他虚拟机使用中</span>`;
         } else {
-          tagHtml = `<span class="dev-picker-tag">宿主使用中</span>`;
+          tagHtml = `<span class="dev-picker-tag">可分配</span>`;
         }
 
-        const kvItems = [
-          renderTitleFirstKvItemHtml({ title: '类别', stateText: hd.classType || '---' }),
-          renderTitleFirstKvItemHtml({ title: '制造商', stateText: hd.vendor || '---' }),
-          renderTitleFirstKvItemHtml({ title: '实例 ID', stateText: hd.instanceId || '---', copyVal: hd.instanceId || '', wide: true }),
-          renderTitleFirstKvItemHtml({ title: '路径', stateText: hd.path || '---', copyVal: hd.path || '', wide: true })
-        ].join('');
+        const kvItems = expanded
+          ? [
+              renderTitleFirstKvItemHtml({ title: '类别', stateText: resolvePcieClassLabel(hd.classType || hd.displayClassType) }),
+              renderTitleFirstKvItemHtml({ title: '制造商', stateText: hd.vendor || '—' }),
+              renderPcieIncludedDevicesKvHtml(hd.includedDevices),
+              renderTitleFirstKvItemHtml({ title: '实例 ID', stateText: hd.instanceId || '—', copyVal: hd.instanceId || '', wide: true }),
+              renderTitleFirstKvItemHtml({ title: 'PCIe 路径', stateText: hd.path || '—', copyVal: hd.path || '', wide: true })
+            ].join('')
+          : '';
 
         return `
-          <div class="dev-b-card ${expanded ? 'is-expanded' : ''} ${sel ? 'is-selected' : ''} ${!selectable ? 'is-disabled' : ''}" ${sel ? 'style="border-color:rgba(var(--VmAccentRgb),0.45);background:rgba(255,255,255,0.045);"' : ''}>
+          <div class="dev-b-card ${expanded ? 'is-expanded' : ''} ${sel ? 'is-selected' : ''} ${!selectable ? 'is-disabled' : ''}">
             <div class="dev-b-head" ${selectable ? `data-pcie-pick="${escapeDeviceHtml(hd.id)}" style="cursor:pointer;"` : ''}>
               <div class="${sel ? 'is-selected' : ''}" style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
                 <span class="dev-checkbox" style="${selectable ? '' : 'opacity:0.35;'}">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</span>
                 <div class="tc-head-icon-box" style="width:38px;height:38px;font-size:17px;">
-                  <span class="fi">${resolvePcieClassGlyph(hd.classType)}</span>
+                  ${renderPcieClassIconHtml(hd.classType, hd.name)}
                 </div>
               </div>
               <div class="dev-b-identity">
@@ -9038,7 +9221,12 @@ export function renderPcieWorkbench(host, ctx) {
         const id = el.getAttribute('data-pcie-pool-toggle');
         const target = hostPool.find((x) => x.id === id);
         if (!target) return;
-        target.poolExpanded = !target.poolExpanded;
+        const cur = Object.prototype.hasOwnProperty.call(state.pciePoolExpandedIds, id)
+          ? state.pciePoolExpandedIds[id] === true
+          : target.poolExpanded === true;
+        const next = !cur;
+        state.pciePoolExpandedIds[id] = next;
+        target.poolExpanded = next;
         rerender();
       });
     });
@@ -9075,7 +9263,7 @@ export function renderPcieWorkbench(host, ctx) {
   // View 1: PCIe 列表主视图（.dev-b-card + .dev-add-card-row）
   // =========================================================================
   const addRowHtml = (isEmpty) => `
-    <button class="dev-add-card-row ${isEmpty ? 'is-empty' : ''}" id="pcieOpenAddBtn" type="button" ${running ? 'disabled title="请先关闭虚拟机后再分配 PCIe 设备"' : ''}>
+    <button class="dev-add-card-row ${isEmpty ? 'is-empty' : ''}" id="pcieOpenAddBtn" type="button">
       <div class="dev-add-card-left">
         <div class="dev-add-card-badge"><span class="fi">&#xE710;</span></div>
         <div>
@@ -9093,23 +9281,24 @@ export function renderPcieWorkbench(host, ctx) {
             const expanded = d.expanded === true;
 
             const kvItems = [
-              renderTitleFirstKvItemHtml({ title: '类别', stateText: d.classType || '---' }),
-              renderTitleFirstKvItemHtml({ title: '制造商', stateText: d.vendor || '---' }),
-              renderTitleFirstKvItemHtml({ title: '实例 ID', stateText: d.instanceId || '---', copyVal: d.instanceId || '', wide: true }),
-              renderTitleFirstKvItemHtml({ title: 'PCIe 路径', stateText: d.path || '---', copyVal: d.path || '', wide: true })
+              renderTitleFirstKvItemHtml({ title: '类别', stateText: resolvePcieClassLabel(d.classType) }),
+              renderTitleFirstKvItemHtml({ title: '制造商', stateText: d.vendor || '—' }),
+              renderPcieIncludedDevicesKvHtml(d.includedDevices),
+              renderTitleFirstKvItemHtml({ title: '实例 ID', stateText: d.instanceId || '—', copyVal: d.instanceId || '', wide: true }),
+              renderTitleFirstKvItemHtml({ title: 'PCIe 路径', stateText: d.path || '—', copyVal: d.path || '', wide: true })
             ].join('');
 
             return `
               <div class="dev-b-card ${expanded ? 'is-expanded' : ''}">
                 <div class="dev-b-head" data-pcie-toggle="${idx}">
                   <div class="tc-head-icon-box" style="width:38px;height:38px;font-size:17px;">
-                    <span class="fi">${resolvePcieClassGlyph(d.classType)}</span>
+                    ${renderPcieClassIconHtml(d.classType, d.name)}
                   </div>
                   <div class="dev-b-identity">
                     <div class="dev-b-title" style="font-weight:400;">${escapeDeviceHtml(d.name)}</div>
                   </div>
                   <div class="dev-b-actions" data-stop-prop>
-                    <button class="round-icon-btn" title="${running ? '关闭虚拟机后可断开直通' : '断开直通并归还宿主机'}" data-pcie-remove="${idx}" ${running ? 'disabled' : ''} type="button">
+                    <button class="round-icon-btn" title="断开直通并归还宿主机" data-pcie-remove="${idx}" type="button">
                       <span class="fi fi-fluent" style="font-size:16px;">&#xF60A;</span>
                     </button>
                     <span class="dev-b-chevron"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></span>
@@ -9135,7 +9324,6 @@ export function renderPcieWorkbench(host, ctx) {
   `;
 
   host.querySelector('#pcieOpenAddBtn')?.addEventListener('click', () => {
-    if (running) return;
     state.pcieMode = 'add';
     state.pcieRemovingId = null;
     rerender();
@@ -9154,7 +9342,6 @@ export function renderPcieWorkbench(host, ctx) {
   host.querySelectorAll('[data-pcie-remove]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (running) return;
       const idx = Number(btn.getAttribute('data-pcie-remove'));
       const removed = devices.splice(idx, 1)[0];
       if (!removed) return;

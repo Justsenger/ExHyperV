@@ -283,6 +283,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   const panY = Number(state.checkpointPanY) || 0;
   const zoom = Number(state.checkpointZoom) || 1;
   const isFullscreen = Boolean(state.checkpointFullscreen);
+  const isCheckpointsEnabled = state.checkpointEnabled !== false;
   const winEl = document.getElementById('winuiWindow');
   if (winEl && typeof winEl.classList?.toggle === 'function') {
     winEl.classList.toggle('is-cp-fullscreen', isFullscreen);
@@ -291,42 +292,119 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   host.innerHTML = `
     <div class="cp2-root">
       <div class="cp6-stage" id="cpCanvasBg">
-        <div class="cp6-pan-layer" id="cpPanLayer" style="width:${width}px;height:${height}px;transform:translate3d(${panX}px, ${panY}px, 0) scale(${zoom});">
+        <div class="cp6-pan-layer${isCheckpointsEnabled ? '' : ' is-cp-disabled'}" id="cpPanLayer" style="width:${width}px;height:${height}px;transform:translate3d(${panX}px, ${panY}px, 0) scale(${zoom});">
           <svg class="cp-topo-svg" width="${width}" height="${height}">${pathsSvg}</svg>
           ${nodesHtml}
           ${flyoutHtml}
         </div>
         ${confirmDialogHtml}
-        <button type="button" class="cp6-reset-pill cp6-icon-btn" id="cpFullscreenBtn" data-cp-keep-open="1" title="${isFullscreen ? '退出全屏' : '全屏'}" aria-label="${isFullscreen ? '退出全屏' : '全屏'}"><span class="fi">${isFullscreen ? '&#xE73F;' : '&#xE740;'}</span></button>
+        <div class="cp6-bottom-controls" data-cp-keep-open="1">
+          <button type="button" role="switch" aria-checked="${isCheckpointsEnabled ? 'true' : 'false'}" class="winui-switch${isCheckpointsEnabled ? ' on' : ''}" id="cpEnabledToggleBtn" data-cp-keep-open="1" title="${isCheckpointsEnabled ? '关闭快照' : '开启快照'}" aria-label="${isCheckpointsEnabled ? '关闭快照' : '开启快照'}"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></button>
+          <button type="button" class="cp6-reset-pill cp6-icon-btn" id="cpFullscreenBtn" data-cp-keep-open="1" title="${isFullscreen ? '退出全屏' : '全屏'}" aria-label="${isFullscreen ? '退出全屏' : '全屏'}"><span class="fi">${isFullscreen ? '&#xE73F;' : '&#xE740;'}</span></button>
+        </div>
       </div>
     </div>
   `;
 
-  // Pan & Zoom
+  // Pan & Zoom (Mouse, Touchpad & 2-finger Touch Pinch)
   let justDragged = false;
   const bg = document.getElementById('cpCanvasBg');
   const panLayer = document.getElementById('cpPanLayer');
   if (bg && panLayer) {
     let dragging = false;
+    let dragPointerId = null;
     let startClientX = 0;
     let startClientY = 0;
     let origPanX = panX;
     let origPanY = panY;
+    const activeTouchPointers = new Map();
+    let pinching = false;
+    let lastPinchDistance = 0;
+    let lastPinchCenter = null;
+
+    const applyTransform = () => {
+      const x = Number(state.checkpointPanX) || 0;
+      const y = Number(state.checkpointPanY) || 0;
+      const z = Number(state.checkpointZoom) || 1;
+      panLayer.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${z})`;
+    };
+
+    const getPinchMetrics = (rect) => {
+      const pts = Array.from(activeTouchPointers.values());
+      const dist = Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const center = {
+        x: (pts[0].x + pts[1].x) / 2 - rect.left,
+        y: (pts[0].y + pts[1].y) / 2 - rect.top
+      };
+      return { dist, center };
+    };
 
     bg.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('input') || e.target.closest('[data-cp-keep-open]')) return;
+
+      if (e.pointerType === 'touch') {
+        activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouchPointers.size >= 2) {
+          dragging = false;
+          dragPointerId = null;
+          pinching = true;
+          justDragged = true;
+          const rect = bg.getBoundingClientRect();
+          const metrics = getPinchMetrics(rect);
+          lastPinchDistance = metrics.dist;
+          lastPinchCenter = metrics.center;
+          try { bg.setPointerCapture(e.pointerId); } catch {}
+          return;
+        }
+        if (e.target.closest('button')) return;
+        dragging = true;
+        dragPointerId = e.pointerId;
+        justDragged = false;
+        startClientX = e.clientX;
+        startClientY = e.clientY;
+        origPanX = Number(state.checkpointPanX) || 0;
+        origPanY = Number(state.checkpointPanY) || 0;
+        try { bg.setPointerCapture(e.pointerId); } catch {}
+        return;
+      }
+
       if (e.button !== 0 && e.button !== 1) return;
-      if (e.target.closest('button') || e.target.closest('input') || e.target.closest('[data-cp-keep-open]')) return;
+      if (e.target.closest('button')) return;
       dragging = true;
+      dragPointerId = e.pointerId;
       justDragged = false;
       startClientX = e.clientX;
       startClientY = e.clientY;
-        origPanX = Number(state.checkpointPanX) || 0;
-        origPanY = Number(state.checkpointPanY) || 0;
-        bg.setPointerCapture(e.pointerId);
-      });
+      origPanX = Number(state.checkpointPanX) || 0;
+      origPanY = Number(state.checkpointPanY) || 0;
+      try { bg.setPointerCapture(e.pointerId); } catch {}
+    });
 
     bg.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
+      if (e.pointerType === 'touch' && activeTouchPointers.has(e.pointerId)) {
+        activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouchPointers.size >= 2) {
+          const rect = bg.getBoundingClientRect();
+          const { dist, center } = getPinchMetrics(rect);
+          if (lastPinchDistance > 0 && lastPinchCenter) {
+            const curZoom = Number(state.checkpointZoom) || 1;
+            const nextZoom = Math.min(1.85, Math.max(0.45, curZoom * (dist / lastPinchDistance)));
+            const ratio = nextZoom / curZoom;
+            const curX = Number(state.checkpointPanX) || 0;
+            const curY = Number(state.checkpointPanY) || 0;
+            state.checkpointPanX = center.x - (lastPinchCenter.x - curX) * ratio;
+            state.checkpointPanY = center.y - (lastPinchCenter.y - curY) * ratio;
+            state.checkpointZoom = nextZoom;
+            applyTransform();
+          }
+          lastPinchDistance = dist;
+          lastPinchCenter = center;
+          return;
+        }
+        if (pinching) return;
+      }
+
+      if (!dragging || e.pointerId !== dragPointerId) return;
       const dx = e.clientX - startClientX;
       const dy = e.clientY - startClientY;
       if (!justDragged && Math.hypot(dx, dy) > 4) {
@@ -336,18 +414,29 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       if (justDragged) {
         state.checkpointPanX = origPanX + dx;
         state.checkpointPanY = origPanY + dy;
-        const z = Number(state.checkpointZoom) || 1;
-        panLayer.style.transform = `translate3d(${state.checkpointPanX}px, ${state.checkpointPanY}px, 0) scale(${z})`;
+        applyTransform();
       }
     });
 
     const endDrag = (e) => {
-      if (!dragging) return;
+      if (activeTouchPointers.delete(e.pointerId)) {
+        if (activeTouchPointers.size >= 2) {
+          const rect = bg.getBoundingClientRect();
+          const metrics = getPinchMetrics(rect);
+          lastPinchDistance = metrics.dist;
+          lastPinchCenter = metrics.center;
+        } else {
+          lastPinchDistance = 0;
+          lastPinchCenter = null;
+          if (activeTouchPointers.size === 0) pinching = false;
+        }
+        try { bg.releasePointerCapture(e.pointerId); } catch {}
+      }
+      if (!dragging || e.pointerId !== dragPointerId) return;
       dragging = false;
+      dragPointerId = null;
       bg.classList.remove('is-dragging');
-      try {
-        bg.releasePointerCapture(e.pointerId);
-      } catch {}
+      try { bg.releasePointerCapture(e.pointerId); } catch {}
     };
     bg.addEventListener('pointerup', endDrag);
     bg.addEventListener('pointercancel', endDrag);
@@ -358,9 +447,15 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
         e.preventDefault();
         const rect = bg.getBoundingClientRect();
         const curZoom = Number(state.checkpointZoom) || 1;
-        const step = e.deltaY < 0 ? 0.1 : -0.1;
-        const nextZoom = Math.min(1.85, Math.max(0.45, +Number((curZoom + step).toFixed(2))));
-        if (nextZoom === curZoom) return;
+        let nextZoom;
+        if (e.ctrlKey || Math.abs(e.deltaY) < 40) {
+          const factor = Math.exp(-e.deltaY * 0.008);
+          nextZoom = Math.min(1.85, Math.max(0.45, curZoom * factor));
+        } else {
+          const step = e.deltaY < 0 ? 0.1 : -0.1;
+          nextZoom = Math.min(1.85, Math.max(0.45, +Number((curZoom + step).toFixed(2))));
+        }
+        if (Math.abs(nextZoom - curZoom) < 0.0005) return;
         const mx = e.clientX - rect.left;
         const my = e.clientY - rect.top;
         const curX = Number(state.checkpointPanX) || 0;
@@ -369,7 +464,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
         state.checkpointPanX = mx - (mx - curX) * ratio;
         state.checkpointPanY = my - (my - curY) * ratio;
         state.checkpointZoom = nextZoom;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        applyTransform();
       },
       { passive: false }
     );
@@ -385,6 +480,18 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
         state.checkpointRenaming = false;
         renderCheckpointWorkbench(host, { state, initialNodes });
       }
+    });
+  }
+
+  const enabledToggleBtn = document.getElementById('cpEnabledToggleBtn');
+  if (enabledToggleBtn) {
+    enabledToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.checkpointEnabled = state.checkpointEnabled === false;
+      if (state.selectedVmId && state.checkpointEnabledByVm) {
+        state.checkpointEnabledByVm[state.selectedVmId] = state.checkpointEnabled;
+      }
+      renderCheckpointWorkbench(host, { state, initialNodes });
     });
   }
 

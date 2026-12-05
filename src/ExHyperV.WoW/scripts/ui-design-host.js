@@ -1,3 +1,5 @@
+import { renderNpuIconSvg } from './ui-design-data.js';
+
 const HOST_SYS = {
   os: 'Windows 11 专业工作站版 (Build 28000)',
   arch: 'ARM64',
@@ -328,6 +330,7 @@ const INITIAL_SWITCHES = [
 const INITIAL_GPUS = [
   {
     id: 'gpu-0',
+    deviceKind: 'gpu',
     name: 'Qualcomm(R) Adreno(TM) X1-85 GPU',
     manu: 'Qualcomm Incorporated',
     vendor: 'Qualcomm Incorporated',
@@ -341,6 +344,25 @@ const INITIAL_GPUS = [
     ptsCopy: [2, 4, 5, 3, 4, 4],
     ptsEnc: [0, 0, 0, 0, 0, 0],
     ptsDec: [4, 6, 9, 5, 7, 6]
+  },
+  {
+    id: 'npu-0',
+    deviceKind: 'npu',
+    name: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
+    manu: 'Qualcomm Technologies, Inc.',
+    vendor: 'Qualcomm Technologies, Inc.',
+    vram: '0 MB',
+    driver: '30.0.225.10000',
+    instanceId: 'ACPI\\QCOM0D0A\\2&DABA3FF&0',
+    partitionable: true,
+    assignedVms: ['test'],
+    pct: 12,
+    pts3d: [6, 10, 14, 11, 13, 12],
+    ptsCopy: [0, 0, 0, 0, 0, 0],
+    ptsEnc: [0, 0, 0, 0, 0, 0],
+    ptsDec: [0, 0, 0, 0, 0, 0],
+    mockHost: { d3: 4, copy: 0, enc: 0, dec: 0 },
+    mockVmProfiles: [{ d3: 8, copy: 0, enc: 0, dec: 0 }]
   }
 ];
 
@@ -879,6 +901,7 @@ const hostState = {
   topoZoom: 1,
   topoRightInset: 0,
   topoAutoFit: true,
+  topoLayoutOrder: null,
   topoFullscreen: false,
   topoLayout: 'host-center',
   mockNetDirectCount: '3',
@@ -1096,17 +1119,13 @@ function renderSparkThumbSvg(points, active, strokeColor = 'var(--VmAccentBrush)
   `;
 }
 
-function renderTitleFirstKvItemHtml({ title, stateText, caution = false, wide = false, copyVal = '' }) {
+function renderTitleFirstKvItemHtml({ title, stateText, caution = false, wide = false }) {
   const itemCls = wide ? 'dt-kv-item is-wide' : 'dt-kv-item';
   const stateCls = `${caution ? 'dt-kv-state is-caution' : 'dt-kv-state'}${wide ? ' tc-mid-fit' : ''}`;
-  const copyBtn = copyVal
-    ? `<button class="dt-kv-head-copy" data-copy="${esc(copyVal)}" title="点击复制：${esc(copyVal)}" type="button"><span class="fi" style="font-size:11.5px;">&#xE8C8;</span></button>`
-    : '';
   return `
     <div class="${itemCls}">
       <div class="dt-kv-head">
         <span class="dt-kv-title">${esc(title)}</span>
-        ${copyBtn}
       </div>
       <span class="${stateCls}" title="${esc(stateText)}">${esc(stateText)}</span>
     </div>
@@ -1786,14 +1805,22 @@ function normalizeMockGpuCount(raw, fallback = 4) {
   return Math.max(0, Math.min(16, Math.round(n)));
 }
 
+function isHostNpuDevice(gpu) {
+  return String(gpu?.deviceKind || '').toLowerCase() === 'npu';
+}
+
+function sortHostGpusBeforeNpus(list) {
+  return [...list].sort((a, b) => (isHostNpuDevice(a) ? 1 : 0) - (isHostNpuDevice(b) ? 1 : 0));
+}
+
 function getEffectiveHostGpus() {
   const base = Array.isArray(hostState.gpus) && hostState.gpus.length ? hostState.gpus : INITIAL_GPUS;
-  if (hostState.isLive) return base;
+  if (hostState.isLive) return sortHostGpusBeforeNpus(base);
   const targetCount = normalizeMockGpuCount(hostState.mockGpuCount, 4);
   if (targetCount === 0) return [];
   const basePool = [...base, ...MOCK_EXTRA_GPUS.map((g) => structuredClone(g))];
   if (targetCount <= basePool.length) {
-    return basePool.slice(0, targetCount);
+    return sortHostGpusBeforeNpus(basePool.slice(0, targetCount));
   }
   const extras = [];
   for (let idx = basePool.length; idx < targetCount; idx++) {
@@ -1810,21 +1837,34 @@ function getEffectiveHostGpus() {
     clone.ptsDec = shift(tpl.ptsDec, [4, 5, 6, 5, 6, 5]);
     extras.push(clone);
   }
-  return [...basePool, ...extras];
+  return sortHostGpusBeforeNpus([...basePool, ...extras]);
 }
 
-function buildHostGpuBreakdown() {
-  const gpus = getEffectiveHostGpus();
+function buildHostGpuBreakdown(deviceKind = 'gpu') {
+  const isNpuView = deviceKind === 'npu';
+  const allGpus = getEffectiveHostGpus();
+  const gpus = allGpus.filter((g) => (isNpuView ? isHostNpuDevice(g) : !isHostNpuDevice(g)));
   const multiGpu = gpus.length > 1;
-  const singleGpu = !multiGpu;
+  const singleGpu = allGpus.length <= 1;
   const hostColor = getHostColor();
   const colorOrder = getHostColorOrderMode();
+
+  const gpuOnlyTotal = gpus.filter((g) => !isHostNpuDevice(g)).length;
+  const npuOnlyTotal = gpus.filter((g) => isHostNpuDevice(g)).length;
+  const resolveCardBadgeLabel = (gpu, list, idx) => {
+    const isNpu = isHostNpuDevice(gpu);
+    const sameKindPrior = list.slice(0, idx).filter((x) => isHostNpuDevice(x) === isNpu).length;
+    if (isNpu) return npuOnlyTotal > 1 ? `NPU ${sameKindPrior}` : 'NPU';
+    return gpuOnlyTotal > 1 ? `GPU ${sameKindPrior}` : 'GPU';
+  };
 
   if (hostState.isLive) {
     const runningVms = [...(hostState.liveVms || []).filter((v) => v.running)]
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
     const vmSlotByName = new Map(runningVms.map((v, i) => [v.name, i]));
     const cards = gpus.map((gpu, gpuIdx) => {
+      const isNpu = isHostNpuDevice(gpu);
+      const badgeLabel = resolveCardBadgeLabel(gpu, gpus, gpuIdx);
       const totalD3 = Math.round(gpu.pts3d?.at(-1) ?? gpu.pct ?? 0);
       const totalCopy = Math.round(gpu.ptsCopy?.at(-1) ?? 0);
       const totalEnc = Math.round(gpu.ptsEnc?.at(-1) ?? 0);
@@ -1841,10 +1881,10 @@ function buildHostGpuBreakdown() {
         if (!v) return;
         const slotIdx = vmSlotByName.has(vmName) ? vmSlotByName.get(vmName) : idx;
         const tel = v.telemetry || {};
-        const d3 = Math.round(tel.gpu3dPct || 0);
-        const copy = Math.round(tel.gpuCopyPct || 0);
-        const enc = Math.round(tel.gpuEncPct || 0);
-        const dec = Math.round(tel.gpuDecPct || 0);
+        const d3 = Math.round((isNpu ? tel.gpuComputePct : tel.gpu3dPct) || 0);
+        const copy = isNpu ? 0 : Math.round(tel.gpuCopyPct || 0);
+        const enc = isNpu ? 0 : Math.round(tel.gpuEncPct || 0);
+        const dec = isNpu ? 0 : Math.round(tel.gpuDecPct || 0);
         vmD3Sum += d3;
         vmCopySum += copy;
         vmEncSum += enc;
@@ -1854,8 +1894,8 @@ function buildHostGpuBreakdown() {
           name: vmName,
           slotIdx,
           kind: 'vm',
-          roleTag: 'GPU-PV 分区',
-          shortRole: 'GPU-PV',
+          roleTag: isNpu ? 'NPU-PV 分区' : 'GPU-PV 分区',
+          shortRole: isNpu ? 'NPU-PV' : 'GPU-PV',
           color: getHostVmPaletteColor(slotIdx),
           engines: { d3, copy, enc, dec },
           peakPct: Math.max(d3, copy, enc, dec),
@@ -1875,8 +1915,8 @@ function buildHostGpuBreakdown() {
         key: '__host__',
         name: '宿主',
         kind: 'host',
-        roleTag: '宿主桌面与系统合成',
-        shortRole: '桌面合成',
+        roleTag: isNpu ? '宿主系统与本地 AI 计算' : '宿主桌面与系统合成',
+        shortRole: isNpu ? '宿主计算' : '桌面合成',
         color: hostColor,
         engines: hostEngines,
         peakPct: Math.max(hostEngines.d3 || 0, hostEngines.copy || 0, hostEngines.enc || 0, hostEngines.dec || 0),
@@ -1890,12 +1930,15 @@ function buildHostGpuBreakdown() {
       });
       const resolvedColorMap = new Map(consumers.map((c) => [c.key, c.color]));
 
-      const engines = [
-        { id: 'd3', label: '3D 渲染', total: Math.min(100, Math.max(totalD3, vmD3Sum)) },
-        { id: 'copy', label: '数据复制', total: Math.min(100, Math.max(totalCopy, vmCopySum)) },
-        { id: 'enc', label: '视频编码', total: Math.min(100, Math.max(totalEnc, vmEncSum)) },
-        { id: 'dec', label: '视频解码', total: Math.min(100, Math.max(totalDec, vmDecSum)) }
-      ].map((eng) => {
+      const engines = (isNpu
+        ? [{ id: 'd3', label: '计算', total: Math.min(100, Math.max(totalD3, vmD3Sum)) }]
+        : [
+            { id: 'd3', label: '3D 渲染', total: Math.min(100, Math.max(totalD3, vmD3Sum)) },
+            { id: 'copy', label: '数据复制', total: Math.min(100, Math.max(totalCopy, vmCopySum)) },
+            { id: 'enc', label: '视频编码', total: Math.min(100, Math.max(totalEnc, vmEncSum)) },
+            { id: 'dec', label: '视频解码', total: Math.min(100, Math.max(totalDec, vmDecSum)) }
+          ]
+      ).map((eng) => {
         const hVal = hostEngines[eng.id] || 0;
         const engVms = vmConsumers
           .filter((c) => (c.engines[eng.id] || 0) > 0)
@@ -1918,14 +1961,14 @@ function buildHostGpuBreakdown() {
       }));
 
       const dedicatedTotalGb = gpu.vramBytes != null ? gpu.vramBytes / 1073741824 : parseGpuVramGb(gpu.vram);
-      const isUmaGpu = dedicatedTotalGb < 0.5;
+      const isUmaGpu = isNpu || dedicatedTotalGb < 0.5;
       const vramTotalGb = isUmaGpu
         ? (gpu.sharedVramBytes != null ? gpu.sharedVramBytes / 1073741824 : Number(Math.max(2, (Number(HOST_SYS.memoryGb) || 16) * 0.5).toFixed(1)))
         : dedicatedTotalGb;
       const liveVramUsed = isUmaGpu ? gpu.sharedVramUsedGb : gpu.vramUsedGb;
       const vramCard = liveVramUsed != null && vramTotalGb > 0
         ? {
-            label: isUmaGpu ? '共享显存' : '专用显存',
+            label: isNpu ? '共享内存' : isUmaGpu ? '共享显存' : '专用显存',
             isUma: isUmaGpu,
             totalGb: vramTotalGb,
             usedGb: Number(Math.min(vramTotalGb, Math.max(0, Number(liveVramUsed) || 0)).toFixed(1)),
@@ -1941,7 +1984,7 @@ function buildHostGpuBreakdown() {
           }
         : null;
 
-      return { gpuIdx, gpu, totalPct, attributable, consumers, engines, shareBar, vramCard };
+      return { gpuIdx, isNpu, badgeLabel, gpu, totalPct, attributable, consumers, engines, shareBar, vramCard };
     });
 
     const hostItem = {
@@ -1980,7 +2023,7 @@ function buildHostGpuBreakdown() {
     });
     const activeIdx = Math.min(cards.length - 1, Math.max(0, Number(hostState.selectedGpuIdx) || 0));
     const activeCard = cards[activeIdx] || cards[0];
-    return { cards, activeCard, multiGpu, hostItem, vmItems, orderedItems: [hostItem, ...vmItems] };
+    return { deviceKind: isNpuView ? 'npu' : 'gpu', cards, activeCard, multiGpu, hostItem, vmItems, orderedItems: [hostItem, ...vmItems] };
   }
 
   const vmCount = Math.max(1, Number(hostState.mockVmCount) || HOST_SYS.runningVmCount || 2);
@@ -1995,6 +2038,8 @@ function buildHostGpuBreakdown() {
   });
 
   const cards = gpus.map((gpu, gpuIdx) => {
+    const isNpu = isHostNpuDevice(gpu);
+    const badgeLabel = resolveCardBadgeLabel(gpu, gpus, gpuIdx);
     const baseD3 = Math.round(gpu.pts3d?.at(-1) ?? gpu.pct ?? 14);
     const baseCopy = Math.round(gpu.ptsCopy?.at(-1) ?? 4);
     const baseEnc = Math.round(gpu.ptsEnc?.at(-1) ?? 2);
@@ -2055,12 +2100,15 @@ function buildHostGpuBreakdown() {
     const sumOrBase = (prop, fallback) =>
       Math.min(100, consumers.reduce((s, c) => s + (c.engines[prop] || 0), 0) || fallback);
 
-    const engines = [
-      { id: 'd3', label: '3D 渲染', total: sumOrBase('d3', baseD3) },
-      { id: 'copy', label: '数据复制', total: sumOrBase('copy', baseCopy) },
-      { id: 'enc', label: '视频编码', total: sumOrBase('enc', baseEnc) },
-      { id: 'dec', label: '视频解码', total: sumOrBase('dec', baseDec) }
-    ].map((eng) => {
+    const engines = (isNpu
+      ? [{ id: 'd3', label: '计算', total: sumOrBase('d3', baseD3) }]
+      : [
+          { id: 'd3', label: '3D 渲染', total: sumOrBase('d3', baseD3) },
+          { id: 'copy', label: '数据复制', total: sumOrBase('copy', baseCopy) },
+          { id: 'enc', label: '视频编码', total: sumOrBase('enc', baseEnc) },
+          { id: 'dec', label: '视频解码', total: sumOrBase('dec', baseDec) }
+        ]
+    ).map((eng) => {
       const hVal = hostEngines[eng.id] || 0;
       const engVms = rawVmConsumers
         .filter((c) => (c.engines[eng.id] || 0) > 0)
@@ -2083,8 +2131,8 @@ function buildHostGpuBreakdown() {
     }));
 
     const dedicatedTotalGb = gpu.vramBytes != null ? gpu.vramBytes / 1073741824 : parseGpuVramGb(gpu.vram);
-    const isUmaGpu = dedicatedTotalGb < 0.5;
-    const vramLabel = isUmaGpu ? '共享显存' : '专用显存';
+    const isUmaGpu = isNpu || dedicatedTotalGb < 0.5;
+    const vramLabel = isNpu ? '共享内存' : isUmaGpu ? '共享显存' : '专用显存';
     const vramTotalGb = isUmaGpu
       ? Number(Math.max(2, (Number(HOST_SYS.memoryGb) || 16) * 0.5).toFixed(1))
       : dedicatedTotalGb;
@@ -2138,6 +2186,8 @@ function buildHostGpuBreakdown() {
 
     return {
       gpuIdx,
+      isNpu,
+      badgeLabel,
       gpu,
       totalPct,
       attributable: true,
@@ -2186,6 +2236,7 @@ function buildHostGpuBreakdown() {
   });
 
   return {
+    deviceKind: isNpuView ? 'npu' : 'gpu',
     cards,
     activeCard,
     multiGpu,
@@ -2197,10 +2248,11 @@ function buildHostGpuBreakdown() {
 
 function renderHostGpuLegendSidebar(gpuData, hoveredKey) {
   const selectedSet = new Set(hostState.selectedGpuKeys || []);
+  const cardLabelByIdx = new Map(gpuData.cards.map((c) => [c.gpuIdx, c.badgeLabel || `GPU ${c.gpuIdx}`]));
   const makeChip = (it) => {
-    const gList = (it.gpuIndices || []).map((idx) => `GPU ${idx}`).join(' / ');
+    const gList = (it.gpuIndices || []).map((idx) => cardLabelByIdx.get(idx) || `GPU ${idx}`).join(' / ');
     const tipText = it.key === '__host__'
-      ? `${it.name} (${gpuData.cards.length} 张显卡)`
+      ? `${it.name} (${gpuData.cards.length} 个设备)`
       : (gList ? `${it.name} (${gList})` : it.name);
     return `
       <button type="button"
@@ -2220,20 +2272,22 @@ function renderHostGpuLegendSidebar(gpuData, hoveredKey) {
         ${makeChip(gpuData.hostItem)}
       </div>
       <div class="host-led-legend host-led-vm-scroll">
-        ${gpuData.vmItems.length ? gpuData.vmItems.map((v) => makeChip(v)).join('') : '<div class="host-mem-empty-hint">无已分配 GPU-PV 虚拟机</div>'}
+        ${gpuData.vmItems.map((v) => makeChip(v)).join('')}
       </div>
     </div>
   `;
 }
 
 function renderHostGpuHeaderHtml(card, isMultiGpu) {
-  const titleHtml = isMultiGpu
-    ? `<span class="host-gpu-head-idx">GPU ${card.gpuIdx}</span><span class="host-gpu-head-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`
+  const iconHtml = card.isNpu ? renderNpuIconSvg(16) : '<span class="fi">&#xF211;</span>';
+  const badgeText = card.badgeLabel || (card.isNpu ? 'NPU' : `GPU ${card.gpuIdx}`);
+  const titleHtml = isMultiGpu || card.isNpu
+    ? `<span class="host-gpu-head-idx">${esc(badgeText)}</span><span class="host-gpu-head-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`
     : `<span class="host-gpu-head-idx host-cpu-single-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`;
   return `
     <div class="host-gpu-head">
       <div class="host-gpu-head-left">
-        <div class="host-gpu-head-icon"><span class="fi">&#xF211;</span></div>
+        <div class="host-gpu-head-icon">${iconHtml}</div>
         <div class="host-gpu-head-title-row">
           ${titleHtml}
         </div>
@@ -2249,14 +2303,18 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
   const hasEngSelection = Boolean(activeEngKey);
   const isMultiGpu = gpuData.cards.length > 1;
 
+  const isNpuView = gpuData.deviceKind === 'npu';
+  const emptyIconHtml = isNpuView ? renderNpuIconSvg(16) : '<span class="fi">&#xF211;</span>';
+  const emptyTitle = isNpuView ? '未检测到物理 NPU' : '未检测到物理 GPU';
+
   const sectionsHtml = gpuData.cards.length === 0
     ? `
       <section class="host-gpu-section is-empty">
         <div class="host-gpu-head">
           <div class="host-gpu-head-left">
-            <div class="host-gpu-head-icon"><span class="fi">&#xF211;</span></div>
+            <div class="host-gpu-head-icon">${emptyIconHtml}</div>
             <div class="host-gpu-head-title-row">
-              <span class="host-gpu-head-idx host-cpu-single-model">未检测到物理 GPU</span>
+              <span class="host-gpu-head-idx host-cpu-single-model">${emptyTitle}</span>
             </div>
           </div>
         </div>
@@ -2364,6 +2422,7 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
             'host-cpu-bar-tile',
             'host-gpu-eng-card',
             'host-gpu-bar-card',
+            card.engines.length === 1 ? 'host-gpu-full-tile' : '',
             isTileDimmed ? 'is-dimmed' : '',
             isTileHighlighted ? 'is-highlighted' : '',
             isCardSelected ? 'is-core-selected' : ''
@@ -2395,7 +2454,7 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
   return `
     <div class="host-rel-wrap is-legend-right ${hlCls}">
       <div class="host-gpu-stage">${sectionsHtml}</div>
-      ${renderHostGpuLegendSidebar(gpuData, hoveredKey)}
+      ${gpuData.cards.length > 0 ? renderHostGpuLegendSidebar(gpuData, hoveredKey) : ''}
     </div>
   `;
 }
@@ -3245,9 +3304,7 @@ function renderHostStorageLegendSidebar(storageData, hoveredKey) {
         ${makeChip(storageData.hostItem)}
       </div>
       <div class="host-led-legend host-led-vm-scroll">
-        ${storageData.vmItems.length > 0
-          ? storageData.vmItems.map((v) => makeChip(v)).join('')
-          : '<div class="host-gpu-empty-note">当前物理盘暂无虚拟机磁盘</div>'}
+        ${storageData.vmItems.map((v) => makeChip(v)).join('')}
       </div>
     </div>
   `;
@@ -4183,12 +4240,13 @@ export function buildHostNetworkTopology() {
     for (const vm of hostState.liveVms || []) {
       for (const adapter of vm.adapters || []) {
         const sw = byId.get(adapter.switchId);
+        const connectedToLive = Boolean(adapter.isConnected && sw);
         vmPortsByName.get(vm.id).push(buildVmPortItem({
-          id: `port:${vm.id}:${adapter.deviceId}`, switchId: adapter.switchId, switchName: sw?.name || adapter.switchName,
+          id: `port:${vm.id}:${adapter.deviceId}`, switchId: connectedToLive ? adapter.switchId : null, switchName: sw?.name || (adapter.isConnected ? '' : adapter.switchName),
           mode: sw?.mode, switchObj: sw, name: adapter.title || adapter.name,
           ipText: [...(adapter.ips || [])].join('，') || '---',
-          tx: adapter.sendRate, rx: adapter.recvRate, active: vm.running && adapter.isConnected,
-          vlan: adapter.vlanText, isLegacy: adapter.isLegacy, isConnected: adapter.isConnected
+          tx: adapter.sendRate, rx: adapter.recvRate, active: vm.running && connectedToLive,
+          vlan: adapter.vlanText, isLegacy: adapter.isLegacy, isConnected: connectedToLive
         }));
       }
     }
@@ -4244,7 +4302,7 @@ export function buildHostNetworkTopology() {
             mode: sw.mode,
             switchObj: sw,
             name: meta.name,
-            ipText: meta.ip && meta.ip !== '---' ? meta.ip : '未获取 IP',
+            ipText: meta.ip && meta.ip !== '---' ? meta.ip : '—',
             tx,
             rx,
             active: Boolean(vmInfo.running),
@@ -4429,8 +4487,39 @@ export function buildHostNetworkTopology() {
     };
   });
 
-  const modeRank = (sw) => (sw.mode === 'Bridge' ? 0 : sw.mode === 'NAT' ? 1 : resolveSwitchKind(sw) === 'Internal' ? 2 : 3);
-  const orderedSwitches = [...switches].sort((a, b) => modeRank(a) - modeRank(b));
+  const layoutOrder = ensureHostTopoLayoutOrder();
+  const compareOrdinalIgnoreCase = (a, b) => {
+    const sa = String(a || '').toLowerCase();
+    const sb = String(b || '').toLowerCase();
+    return sa < sb ? -1 : sa > sb ? 1 : 0;
+  };
+  const isDefaultSw = (sw) =>
+    String(sw?.id || '').toLowerCase() === 'c08cb7b8-9b3c-408e-8e30-5e16a3aeb444' ||
+    sw?.isDefault === true;
+  const modeRank = (sw) => (sw.mode === 'Bridge' ? 0 : sw.mode === 'NAT' ? 1 : 2);
+  const orderedSwitches = switches
+    .map((sw, origIdx) => ({ sw, origIdx }))
+    .sort((a, b) => {
+      const aExt = a.sw.mode === 'Bridge' ? 0 : 1;
+      const bExt = b.sw.mode === 'Bridge' ? 0 : 1;
+      if (aExt !== bExt) return aExt - bExt;
+      const aPin = Object.prototype.hasOwnProperty.call(layoutOrder.switches, a.sw.id)
+        ? layoutOrder.switches[a.sw.id]
+        : Number.MAX_SAFE_INTEGER;
+      const bPin = Object.prototype.hasOwnProperty.call(layoutOrder.switches, b.sw.id)
+        ? layoutOrder.switches[b.sw.id]
+        : Number.MAX_SAFE_INTEGER;
+      if (aPin !== bPin) return aPin - bPin;
+      const mr = modeRank(a.sw) - modeRank(b.sw);
+      if (mr !== 0) return mr;
+      const dr = (isDefaultSw(a.sw) ? 0 : 1) - (isDefaultSw(b.sw) ? 0 : 1);
+      if (dr !== 0) return dr;
+      if (hostState.isLive) {
+        return compareOrdinalIgnoreCase(a.sw.name, b.sw.name) || compareOrdinalIgnoreCase(a.sw.id, b.sw.id);
+      }
+      return a.origIdx - b.origIdx;
+    })
+    .map((x) => x.sw);
   const bridgedNicsOrdered = nics.filter((n) => bridgedNicIds.has(n.id));
   const bridgeShareSwitchesList = orderedSwitches.filter((sw) => sw.mode === 'Bridge' && sw.allowManagementOs);
   const shareBridgeCount = bridgeShareSwitchesList.length;
@@ -4661,16 +4750,11 @@ export function buildHostNetworkTopology() {
     ? bridgeSwitchNodes[bridgeSwitchNodes.length - 1].y + bridgeSwitchNodes[bridgeSwitchNodes.length - 1].h
     : topPad - 18;
 
-  const tapClearance = shareBridgeCount > 0 ? 24 + (shareBridgeCount - 1) * 16 + 14 : 18;
   const naturalHostTopY = bridgeSwitchNodes.length
-    ? Math.max(lastBridgeNicBottom + 18, lastBridgeSwBottom + tapClearance)
+    ? Math.max(lastBridgeNicBottom + 18, lastBridgeSwBottom + 18)
     : topPad;
-  const shareHostPorts = hostPortsCenter.filter((p) => p.role === 'switch-share');
-  const lastSharePortRelY = shareHostPorts.length > 0
-    ? Math.max(...shareHostPorts.map((p) => p.ly))
-    : 0;
   const naturalDownstreamTopY = bridgeSwitchNodes.length
-    ? Math.max(lastBridgeSwBottom + bridgeCorridorGap, naturalHostTopY + lastSharePortRelY + 26)
+    ? Math.max(lastBridgeSwBottom + 28, naturalHostTopY + vmHeadH)
     : topPad;
 
   const downstreamStackSpan = downstreamSwitches.length
@@ -4725,31 +4809,63 @@ export function buildHostNetworkTopology() {
     }))
   };
 
-  const switchMidYById = new Map(switchNodesCenter.map((s) => [s.sw.id, s.y + s.h / 2]));
   const vmEntriesCenter = vmEntries
     .map((entry, origIdx) => {
-      const sortedPorts = [...entry.ports].sort((a, b) => {
-        const ay = a.switchId ? (switchMidYById.get(a.switchId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
-        const by = b.switchId ? (switchMidYById.get(b.switchId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
-        return ay - by;
-      });
-      const connectedYs = sortedPorts
-        .filter((p) => p.switchId)
-        .map((p) => switchMidYById.get(p.switchId))
-        .filter(Number.isFinite);
-      const baryY = connectedYs.length
-        ? connectedYs.reduce((sum, y) => sum + y, 0) / connectedYs.length
-        : Number.MAX_SAFE_INTEGER;
+      const sortedPorts = entry.ports
+        .map((p, pIdx) => ({ p, pIdx }))
+        .sort((a, b) => {
+          const aKey = `${entry.nodeId}::${a.p.id}`;
+          const bKey = `${entry.nodeId}::${b.p.id}`;
+          const aPin = Object.prototype.hasOwnProperty.call(layoutOrder.ports, aKey)
+            ? layoutOrder.ports[aKey]
+            : Number.MAX_SAFE_INTEGER;
+          const bPin = Object.prototype.hasOwnProperty.call(layoutOrder.ports, bKey)
+            ? layoutOrder.ports[bKey]
+            : Number.MAX_SAFE_INTEGER;
+          if (aPin !== bPin) return aPin - bPin;
+          if (hostState.isLive) {
+            return compareOrdinalIgnoreCase(a.p.name, b.p.name) || compareOrdinalIgnoreCase(a.p.id, b.p.id);
+          }
+          return a.pIdx - b.pIdx;
+        })
+        .map((x) => x.p);
       const portCount = Math.max(1, sortedPorts.length);
       return {
         ...entry,
         ports: sortedPorts,
-        baryY,
         _origIdx: origIdx,
         height: vmHeadH + portCount * portH + (portCount - 1) * portGap + vmPadBottom
       };
     })
-    .sort((a, b) => a.baryY - b.baryY || a._origIdx - b._origIdx);
+    .sort((a, b) => {
+      const aPin = Object.prototype.hasOwnProperty.call(layoutOrder.vms, a.nodeId)
+        ? layoutOrder.vms[a.nodeId]
+        : Number.MAX_SAFE_INTEGER;
+      const bPin = Object.prototype.hasOwnProperty.call(layoutOrder.vms, b.nodeId)
+        ? layoutOrder.vms[b.nodeId]
+        : Number.MAX_SAFE_INTEGER;
+      if (aPin !== bPin) return aPin - bPin;
+      if (hostState.isLive) {
+        return compareOrdinalIgnoreCase(a.name, b.name) || compareOrdinalIgnoreCase(a.nodeId, b.nodeId);
+      }
+      return a._origIdx - b._origIdx;
+    });
+  orderedSwitches.forEach((sw) => {
+    if (!Object.prototype.hasOwnProperty.call(layoutOrder.switches, sw.id)) {
+      layoutOrder.switches[sw.id] = layoutOrder.nextSwitch++;
+    }
+  });
+  vmEntriesCenter.forEach((entry) => {
+    if (!Object.prototype.hasOwnProperty.call(layoutOrder.vms, entry.nodeId)) {
+      layoutOrder.vms[entry.nodeId] = layoutOrder.nextVm++;
+    }
+    entry.ports.forEach((p) => {
+      const key = `${entry.nodeId}::${p.id}`;
+      if (!Object.prototype.hasOwnProperty.call(layoutOrder.ports, key)) {
+        layoutOrder.ports[key] = layoutOrder.nextPort++;
+      }
+    });
+  });
   const vmSpan = vmEntriesCenter.length
     ? vmEntriesCenter.reduce((s, r) => s + r.height, 0) + Math.max(0, vmEntriesCenter.length - 1) * vmGap
     : 88;
@@ -4823,45 +4939,6 @@ export function buildHostNetworkTopology() {
     };
   });
 
-  // Relax dedicated isolated switches downward toward active VM targets when space allows
-  const lastNicBottomRelax = nicNodesCenter.length
-    ? nicNodesCenter[nicNodesCenter.length - 1].y + nicNodesCenter[nicNodesCenter.length - 1].h
-    : topPad;
-  const lastVmBottomRelax = rightNodesCenter.length
-    ? rightNodesCenter[rightNodesCenter.length - 1].y + rightNodesCenter[rightNodesCenter.length - 1].h
-    : topPad;
-  const relaxFloorMax = Math.max(hostNodeCenter.y + hostNodeCenter.h, lastNicBottomRelax, lastVmBottomRelax);
-  for (let i = switchNodesCenter.length - 1; i >= 0; i--) {
-    const swNode = switchNodesCenter[i];
-    if (swNode.sw.allowManagementOs || swNode.sw.mode !== 'Isolated') continue;
-    const prevFloor = i > 0 ? switchNodesCenter[i - 1].y + switchNodesCenter[i - 1].h + swGap : topPad;
-    const nextCeiling = i + 1 < switchNodesCenter.length ? switchNodesCenter[i + 1].y - swGap : relaxFloorMax;
-    const connected = [];
-    rightNodesCenter.forEach((rNode) => {
-      rNode.ports.forEach((p) => {
-        if (p.switchId === swNode.sw.id) connected.push({ y: p.anchorY, running: Boolean(rNode.running) });
-      });
-    });
-    if (!connected.length) continue;
-    const hasRunning = connected.some((c) => c.running);
-    let wSum = 0;
-    let ySum = 0;
-    connected.forEach((c) => {
-      const w = hasRunning ? (c.running ? 1.0 : 0.25) : 1.0;
-      wSum += w;
-      ySum += c.y * w;
-    });
-    const desiredY = Math.round(ySum / Math.max(0.001, wSum) - swNode.h / 2);
-    const minAllowedY = Math.max(swNode.y, prevFloor);
-    const maxAllowedY = Math.max(minAllowedY, nextCeiling - swNode.h);
-    const clampedY = Math.min(maxAllowedY, Math.max(minAllowedY, desiredY));
-    if (clampedY !== swNode.y) {
-      swNode.y = clampedY;
-      swNode.portInY = clampedY + Math.round(swNode.h / 2);
-      swNode.portOutY = clampedY + Math.round(swNode.h / 2);
-    }
-  }
-
   const edgesCenter = [];
   const bridgeShareNodes = switchNodesCenter.filter((s) => s.sw.mode === 'Bridge' && s.sw.allowManagementOs);
   const bridgeStackBottom = bridgeSwitchNodes.length
@@ -4889,21 +4966,15 @@ export function buildHostNetworkTopology() {
       }
       for (const hostSharePort of hostNodeCenter.ports.filter(p => p.switchId === sw.id)) {
         const tapIdx = Math.max(0, bridgeShareNodes.indexOf(swNode));
-        const tapCount = Math.max(1, bridgeShareNodes.length);
-        const loopX = Math.min(swNode.portOutX + gap2 * 0.56, swNode.portOutX + 32 + (tapCount - 1 - tapIdx) * 16);
-        const underY = bridgeStackBottom + 24 + tapIdx * 16;
         edgesCenter.push({
           id: `edge:${swNode.nodeId}:${hostSharePort.id}`,
           fromId: swNode.nodeId,
           toId: hostNodeCenter.nodeId,
           toPortId: hostSharePort.id,
-          x1: swNode.portOutX,
+          x1: swNode.portInX,
           y1: swNode.y + Math.round(swNode.h * 0.78),
           x2: hostSharePort.anchorX,
           y2: hostSharePort.anchorY,
-          swLeftX: swNode.x,
-          loopX,
-          underY,
           tapIdx,
           kind: 'switch-to-host',
           color: hostColor,
@@ -5390,17 +5461,10 @@ function sampleTopoEdgePoints(e) {
       });
     }
   };
-  if (e.kind === 'switch-to-host' && Number.isFinite(e.underY)) {
-    const cLoopX = Math.round(e.loopX || (e.x1 + 34));
-    const uEndX = Math.round(e.x1 - 18);
-    const returnStartX = Math.round(Math.max(e.x2 + 56, (e.swLeftX || e.x1 - 256) + 12 + (e.tapIdx || 0) * 16));
-    const sSpan = Math.round(Math.max(36, (returnStartX - e.x2) * 0.52));
-    evalCubic(e.x1, e.y1, cLoopX, e.y1, cLoopX, e.underY, uEndX, e.underY, 8);
-    pts.push({ x: returnStartX, y: e.underY });
-    evalCubic(returnStartX, e.underY, returnStartX - sSpan, e.underY, e.x2 + sSpan, e.y2, e.x2, e.y2, 8);
-    return pts;
-  }
-  const dx = Math.max(40, Math.abs(e.x2 - e.x1) * 0.48);
+  const span = Math.abs(e.x2 - e.x1);
+  const dx = e.kind === 'switch-to-host'
+    ? Math.min(Math.max(40, span * 0.78), Math.max(40, span * (0.48 + (e.tapIdx || 0) * 0.08)))
+    : Math.max(40, span * 0.48);
   const dir = e.x2 >= e.x1 ? 1 : -1;
   evalCubic(e.x1, e.y1, e.x1 + dir * dx, e.y1, e.x2 - dir * dx, e.y2, e.x2, e.y2, 16);
   return pts;
@@ -5485,6 +5549,22 @@ function bindWmiSwitchToNic(switchId, nicId) {
   return { ok: true, sw, nic };
 }
 
+function attachWmiSwitchToHost(switchId) {
+  const sw = (hostState.switches || []).find((s) => s.id === switchId);
+  if (!sw || isHcnSwitch(sw)) return { ok: false, reason: '系统托管交换机不支持修改宿主接入' };
+  if (sw.mode === 'NAT' || sw.allowManagementOs) return { ok: false, reason: '' };
+  sw.allowManagementOs = true;
+  if (sw.mode === 'Isolated') {
+    sw.switchKind = 'Internal';
+    sw.upstream = '宿主与虚拟机二层互通';
+  }
+  if (!sw.hostIpv4) {
+    sw.hostIpv4 = sw.mode === 'Bridge' ? '192.168.1.120' : '10.20.0.1';
+  }
+  delete hostState.switchEditDrafts[sw.id];
+  return { ok: true, sw };
+}
+
 function applyTopoEdgeCut(edge) {
   if (!isCuttableTopoEdge(edge)) return false;
   if (edge.kind === 'vm-live' || edge.kind === 'vm-off') {
@@ -5525,8 +5605,77 @@ function applyTopoEdgeCut(edge) {
   return false;
 }
 
+function ensureHostTopoLayoutOrder() {
+  if (!hostState.topoLayoutOrder || typeof hostState.topoLayoutOrder !== 'object') {
+    hostState.topoLayoutOrder = {
+      switches: {},
+      vms: {},
+      ports: {},
+      nextSwitch: 0,
+      nextVm: 0,
+      nextPort: 0
+    };
+  }
+  return hostState.topoLayoutOrder;
+}
+
+function resetHostTopoLayoutOrder() {
+  hostState.topoLayoutOrder = null;
+}
+
+function compensateHostTopoViewportAnchor(prevTopo, nextTopo) {
+  if (!prevTopo || !nextTopo || hostState.topoAutoFit) return;
+  const z = Number(hostState.topoZoom) || 1;
+  const prevSw = prevTopo.switchNodes || [];
+  const nextSwById = new Map((nextTopo.switchNodes || []).map((n) => [n.nodeId, n]));
+  const nextVmById = new Map((nextTopo.rightNodes || []).map((n) => [n.nodeId, n]));
+  const selectedId = hostState.selectedTopoNode;
+
+  const tryAnchor = (oldNode, newNode) => {
+    if (!oldNode || !newNode) return false;
+    const dx = (oldNode.x - newNode.x) * z;
+    const dy = (oldNode.y - newNode.y) * z;
+    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+      hostState.topoPanX = (Number(hostState.topoPanX) || 0) + dx;
+      hostState.topoPanY = (Number(hostState.topoPanY) || 0) + dy;
+    }
+    return true;
+  };
+
+  const sameSwitchZone = (a, b) => (a?.sw?.mode === 'Bridge') === (b?.sw?.mode === 'Bridge');
+
+  if (selectedId) {
+    const oldSelSw = prevSw.find((n) => n.nodeId === selectedId);
+    const newSelSw = oldSelSw ? nextSwById.get(selectedId) : null;
+    if (oldSelSw && newSelSw && sameSwitchZone(oldSelSw, newSelSw)) {
+      tryAnchor(oldSelSw, newSelSw);
+      return;
+    }
+    const oldSelVm = (prevTopo.rightNodes || []).find((n) => n.nodeId === selectedId);
+    const newSelVm = oldSelVm ? nextVmById.get(selectedId) : null;
+    if (tryAnchor(oldSelVm, newSelVm)) return;
+  }
+
+  for (const oldNode of prevSw.filter((n) => n.sw?.mode !== 'Bridge')) {
+    const nextNode = nextSwById.get(oldNode.nodeId);
+    if (nextNode && sameSwitchZone(oldNode, nextNode) && tryAnchor(oldNode, nextNode)) return;
+  }
+  for (const oldNode of prevTopo.rightNodes || []) {
+    if (tryAnchor(oldNode, nextVmById.get(oldNode.nodeId))) return;
+  }
+  for (const oldNode of prevSw) {
+    const nextNode = nextSwById.get(oldNode.nodeId);
+    if (nextNode && sameSwitchZone(oldNode, nextNode) && tryAnchor(oldNode, nextNode)) return;
+  }
+  if (prevTopo.hostNode && nextTopo.hostNode) {
+    tryAnchor(prevTopo.hostNode, nextTopo.hostNode);
+  }
+}
+
 function renderHostNetworkOverview() {
+  const prevTopo = latestHostTopo;
   const topo = buildHostNetworkTopology();
+  compensateHostTopoViewportAnchor(prevTopo, topo);
   latestHostTopo = topo;
   const cardStyle = topo.cardStyle || 'fluent-unified';
   const styleCls = topo.isFluent ? 'is-style-fluent-unified' : `is-style-${cardStyle}`;
@@ -5547,19 +5696,10 @@ function renderHostNetworkOverview() {
   });
 
   const buildEdgePath = (e) => {
-    if (e.kind === 'switch-to-host' && Number.isFinite(e.underY)) {
-      const cLoopX = Math.round(e.loopX || (e.x1 + 34));
-      const uEndX = Math.round(e.x1 - 18);
-      const returnStartX = Math.round(Math.max(e.x2 + 56, (e.swLeftX || e.x1 - 256) + 12 + (e.tapIdx || 0) * 16));
-      const sSpan = Math.round(Math.max(36, (returnStartX - e.x2) * 0.52));
-      return [
-        `M ${e.x1} ${e.y1}`,
-        `C ${cLoopX} ${e.y1}, ${cLoopX} ${e.underY}, ${uEndX} ${e.underY}`,
-        `L ${returnStartX} ${e.underY}`,
-        `C ${returnStartX - sSpan} ${e.underY}, ${e.x2 + sSpan} ${e.y2}, ${e.x2} ${e.y2}`
-      ].join(' ');
-    }
-    const dx = Math.max(40, Math.abs(e.x2 - e.x1) * 0.48);
+    const span = Math.abs(e.x2 - e.x1);
+    const dx = e.kind === 'switch-to-host'
+      ? Math.min(Math.max(40, span * 0.78), Math.max(40, span * (0.48 + (e.tapIdx || 0) * 0.08)))
+      : Math.max(40, span * 0.48);
     const dir = e.x2 >= e.x1 ? 1 : -1;
     return `M ${e.x1} ${e.y1} C ${e.x1 + dir * dx} ${e.y1}, ${e.x2 - dir * dx} ${e.y2}, ${e.x2} ${e.y2}`;
   };
@@ -6004,18 +6144,6 @@ function renderHostNetworkOverview() {
             `
                 : ''
             }
-            ${
-              draft.mode !== 'NAT'
-                ? `
-            <div class="host-topo-toggle-row">
-              <span class="host-topo-field-label">${draft.mode === 'Bridge' ? '允许宿主共享网卡' : '允许宿主机接入'}</span>
-              <div class="winui-switch ${draft.allowManagementOs ? 'on' : ''}" data-sw-create-mgmt="1" role="switch" aria-checked="${Boolean(draft.allowManagementOs)}" tabindex="0">
-                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-              </div>
-            </div>
-            `
-                : ''
-            }
             <div class="host-sw-validation-bar host-topo-val-bar" id="hostSwCreateError" ${validation.error ? '' : 'hidden'}>
               <span class="fi">&#xE7BA;</span>
               <span id="hostSwCreateErrorText">${esc(validation.error)}</span>
@@ -6060,6 +6188,10 @@ function renderHostNetworkOverview() {
           </div>
           <div class="host-topo-drawer-body">
             <div class="host-topo-field">
+              <span class="host-topo-field-label">名称</span>
+              <input type="text" class="winui-textbox host-topo-input" id="hostSwEditNameInput" data-sw-edit-name="${esc(sw.id)}" placeholder="例如：Lab Bridge" value="${esc(readOnly ? sw.name : (draft.name ?? sw.name))}" ${readOnly ? 'disabled' : ''} />
+            </div>
+            <div class="host-topo-field">
               <span class="host-topo-field-label">连接模式</span>
               <div class="isa-pill-track cols-3 host-topo-pill-track">
                 <button type="button" class="isa-pill-btn ${activeMode === 'Bridge' ? 'active' : ''}" data-sw-edit-mode="${esc(sw.id)}:Bridge" ${readOnly ? 'disabled' : ''}>桥接</button>
@@ -6086,23 +6218,10 @@ function renderHostNetworkOverview() {
             `
                 : ''
             }
-            ${
-              activeMode !== 'NAT'
-                ? `
-            <div class="host-topo-toggle-row">
-              <span class="host-topo-field-label">${activeMode === 'Bridge' ? '允许宿主共享网卡' : '允许宿主机接入'}</span>
-              <div class="winui-switch ${activeMgmt ? 'on' : ''} ${readOnly ? 'disabled' : ''}" ${readOnly ? 'aria-disabled="true"' : `data-sw-edit-mgmt="${esc(sw.id)}"`} role="switch" aria-checked="${activeMgmt}" tabindex="${readOnly ? -1 : 0}">
-                <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
-              </div>
+            <div class="host-sw-validation-bar host-topo-val-bar" id="hostSwEditError" ${!readOnly && validation.error ? '' : 'hidden'}>
+              <span class="fi">&#xE7BA;</span>
+              <span id="hostSwEditErrorText">${esc(!readOnly ? validation.error : '')}</span>
             </div>
-            `
-                : ''
-            }
-            ${
-              !readOnly && validation.error
-                ? `<div class="host-sw-validation-bar host-topo-val-bar"><span class="fi">&#xE7BA;</span><span>${esc(validation.error)}</span></div>`
-                : ''
-            }
             ${
               confirmingDelete
                 ? `<div class="host-topo-note is-warn"><span class="fi">&#xE7BA;</span><span>删除后已接入的虚拟机网卡将变为未连接状态，且无法撤销。</span></div>`
@@ -6124,7 +6243,7 @@ function renderHostNetworkOverview() {
               }
             </div>
             <div class="host-topo-foot-right">
-              <button type="button" class="winui-btn primary" data-sw-edit-save="${esc(sw.id)}" ${dirty && validation.valid ? '' : 'disabled'}>保存</button>
+              <button type="button" class="winui-btn primary" id="hostSwEditSaveBtn" data-sw-edit-save="${esc(sw.id)}" ${dirty && validation.valid ? '' : 'disabled'}>保存</button>
             </div>
           </div>
           `
@@ -6151,7 +6270,7 @@ function renderHostNetworkOverview() {
         y: n.portAnchorY,
         color: n.mediaColor || '#3898EC',
         connected: true,
-        title: `${n.nic.name}：拖拽端点连接到 WMI 交换机`
+        title: `${n.nic.name}：拖拽端点连接到虚拟交换机`
       });
     });
     const nicByIdMap = new Map((hostState.nics || []).map((n) => [n.id, n]));
@@ -6168,7 +6287,7 @@ function renderHostNetworkOverview() {
         y: p.anchorY,
         color: p.accentColor || '#3898EC',
         connected: false,
-        title: `${nic.name}：拖拽端点桥接到 WMI 交换机`
+        title: `${nic.name}：拖拽端点桥接到虚拟交换机`
       });
     });
     (topo.switchNodes || []).forEach((s) => {
@@ -6195,7 +6314,7 @@ function renderHostNetworkOverview() {
         y: s.portOutY,
         color: s.modeColor || '#3898EC',
         connected: (s.sw.endpoints || []).length > 0,
-        title: `${s.sw.name} 接入端点：拖拽连接到虚拟机网卡`
+        title: `${s.sw.name} 接入端点：拖拽连接到虚拟机网卡或宿主 OS`
       });
     });
     (topo.rightNodes || []).forEach((r) => {
@@ -6250,10 +6369,12 @@ function renderHostNetworkOverview() {
         ${rightHtml}
         ${placeholdersHtml}
         <svg class="host-topo-overlay-svg" id="hostTopoOverlaySvg" width="${topo.canvasW}" height="${topo.canvasH}">
+          <g class="host-topo-pending-layer" id="hostTopoPendingLayer"></g>
           <g class="host-topo-sockets-layer">${socketsSvg}</g>
           <path class="host-topo-drag-wire" id="hostTopoDragWire" d="" style="display:none" />
           <circle class="host-topo-drag-dot" id="hostTopoDragDot" cx="0" cy="0" r="4.5" style="display:none" />
           <polyline class="host-topo-knife-line" id="hostTopoKnifeLine" points="" style="display:none" />
+          <g class="host-topo-particle-layer" id="hostTopoParticleLayer"></g>
         </svg>
       </div>
       ${topoInspectorHtml}
@@ -6767,8 +6888,8 @@ function renderResourceTab() {
     const hlCls = `is-hl-${hostState.highlightStyle || 'elevated-card'}`;
 
     bodyHtml = renderHostMemoryOverview(mem, focusMemSet, hoveredMem, hlCls);
-  } else if (sel.kind === 'gpu') {
-    const gpuData = buildHostGpuBreakdown();
+  } else if (sel.kind === 'gpu' || sel.kind === 'npu') {
+    const gpuData = buildHostGpuBreakdown(sel.kind);
     const validGpuKeys = new Set(gpuData.orderedItems.map((it) => it.key));
     const hoveredGpu = hostState.hoveredGpuKey && validGpuKeys.has(hostState.hoveredGpuKey) ? hostState.hoveredGpuKey : null;
     const focusGpuSet = buildActiveFocusSet(hostState.selectedGpuKeys, hoveredGpu, validGpuKeys);
@@ -6783,13 +6904,30 @@ function renderResourceTab() {
     bodyHtml = renderHostNetworkOverview();
   }
 
-  const activeOverviewKey = ['env', 'cpu', 'mem', 'gpu', 'storage', 'net'].includes(sel.kind) ? sel.kind : 'env';
+  const overviewNav = [
+    { key: 'env', label: '环境', glyph: '&#xE9D5;' },
+    { key: 'cpu', label: 'CPU', glyph: '&#xF58E;', rotate: 90 },
+    { key: 'mem', label: '内存', glyph: '&#xEEA0;' },
+    { key: 'gpu', label: 'GPU', glyph: '&#xF211;' },
+    { key: 'npu', label: 'NPU', customIcon: 'npu' },
+    { key: 'storage', label: '存储', glyph: '&#xEDA2;' },
+    { key: 'net', label: '网络', glyph: '&#xE839;' }
+  ];
+  const activeOverviewKey = overviewNav.some((item) => item.key === sel.kind) ? sel.kind : 'env';
   const isTopo = activeOverviewKey === 'net';
+  const overviewNavHtml = overviewNav
+    .map((item) => {
+      const iconHtml = item.customIcon === 'npu'
+        ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;">${renderNpuIconSvg(16)}</span>`
+        : item.rotate
+          ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;"><span class="fi" style="transform:rotate(${item.rotate}deg);display:inline-block;">${item.glyph}</span></span>`
+          : `<span class="fi subnav-icon" style="flex-shrink:0;">${item.glyph}</span>`;
+      return `<button type="button" class="subnav-btn ${activeOverviewKey === item.key ? 'selected' : ''}" aria-pressed="${activeOverviewKey === item.key}" data-overview-resource="${item.key}">${iconHtml}<span>${item.label}</span></button>`;
+    })
+    .join('');
   return `
     <div class="vm-settings-area${isTopo ? ' is-host-topo-mode' : ''}">
-      <div class="settings-subnav">${[['env', '环境'], ['cpu', '处理器'], ['mem', '内存'], ['gpu', 'GPU'], ['storage', '存储'], ['net', '网络']].map(([key, label]) =>
-        `<button type="button" class="subnav-btn ${activeOverviewKey === key ? 'selected' : ''}" aria-pressed="${activeOverviewKey === key}" data-overview-resource="${key}"><span>${label}</span></button>`
-      ).join('')}</div>
+      <div class="settings-subnav">${overviewNavHtml}</div>
       <div class="vm-settings-right">
         <div class="settings-host-scroll">${bodyHtml}</div>
       </div>
@@ -6858,19 +6996,25 @@ function getOccupiedUpstreamSet(excludeSwitchId = null) {
 function getAvailableUpstreamNics(mode, excludeSwitchId = null) {
   if (mode !== 'Bridge' && mode !== 'NAT') return [];
   const occupied = getOccupiedUpstreamSet(excludeSwitchId);
-  return (hostState.nics || []).filter((nic) => {
+  const filtered = (hostState.nics || []).filter((nic) => {
     if (!nic || nic.media === 'tunnel') return false;
     if (mode === 'Bridge' && !nic.canBridge) return false;
     const desc = String(nic.description || '').trim();
     const name = String(nic.name || '').trim();
     return !occupied.has(desc) && !occupied.has(name);
   });
+  if (!hostState.isLive) return filtered;
+  return [...filtered].sort((a, b) =>
+    (b.isPrimaryExit ? 1 : 0) - (a.isPrimaryExit ? 1 : 0) ||
+    (b.linkUp ? 1 : 0) - (a.linkUp ? 1 : 0)
+  );
 }
 
 function getSwitchDraftFor(sw) {
   if (!sw) return null;
   if (!hostState.switchEditDrafts[sw.id]) {
     hostState.switchEditDrafts[sw.id] = {
+      name: String(sw.name || ''),
       mode: sw.mode || 'Isolated',
       upstream: sw.mode === 'Bridge' || sw.mode === 'NAT' ? String(sw.upstream || '') : '',
       allowManagementOs: Boolean(sw.allowManagementOs)
@@ -6883,8 +7027,8 @@ function isSwitchDraftDirty(sw) {
   if (!sw) return false;
   const draft = hostState.switchEditDrafts[sw.id];
   if (!draft) return false;
+  if (String(draft.name ?? sw.name ?? '').trim() !== String(sw.name || '')) return true;
   if (draft.mode !== (sw.mode || 'Isolated')) return true;
-  if (Boolean(draft.allowManagementOs) !== Boolean(sw.allowManagementOs)) return true;
   const keepWinNat = sw.natEngine === 'WinNat' && draft.mode === 'NAT';
   if (!keepWinNat && (draft.mode === 'Bridge' || draft.mode === 'NAT') && String(draft.upstream || '') !== String(sw.upstream || '')) return true;
   return false;
@@ -6893,10 +7037,14 @@ function isSwitchDraftDirty(sw) {
 function validateSwitchConfig(draft, { isCreate = false, targetId = null, targetSwitch = null } = {}) {
   const mode = draft.mode || 'Isolated';
   const keepWinNat = Boolean(targetSwitch && targetSwitch.natEngine === 'WinNat' && mode === 'NAT');
-  if (isCreate) {
-    const trimmed = String(draft.name || '').trim();
+  if (isCreate || targetSwitch) {
+    const trimmed = String(draft.name ?? targetSwitch?.name ?? '').trim();
     if (!trimmed) return { valid: false, error: '请输入交换机名称。' };
-    if ((hostState.switches || []).some((s) => String(s.name || '').trim().toLowerCase() === trimmed.toLowerCase())) {
+    if (
+      (hostState.switches || []).some(
+        (s) => s.id !== targetId && String(s.name || '').trim().toLowerCase() === trimmed.toLowerCase()
+      )
+    ) {
       return { valid: false, error: `已存在同名交换机「${trimmed}」。` };
     }
   }
@@ -6925,6 +7073,16 @@ function validateSwitchConfig(draft, { isCreate = false, targetId = null, target
   return { valid: true, error: '' };
 }
 
+function generateDefaultSwitchName() {
+  const baseName = 'NewSwitch';
+  const existing = new Set((hostState.switches || []).map((s) => String(s.name || '').trim().toLowerCase()));
+  if (!existing.has(baseName.toLowerCase())) return baseName;
+  for (let i = 2; ; i++) {
+    const candidate = `${baseName} (${i})`;
+    if (!existing.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
 function resetSwitchCreateDraft(preferredMode = 'Bridge') {
   const availBridge = getAvailableUpstreamNics('Bridge', null);
   const availNat = getAvailableUpstreamNics('NAT', null);
@@ -6932,7 +7090,7 @@ function resetSwitchCreateDraft(preferredMode = 'Bridge') {
   if (mode === 'Bridge' && availBridge.length === 0) mode = 'Isolated';
   const list = mode === 'Bridge' ? availBridge : mode === 'NAT' ? availNat : [];
   hostState.switchCreateDraft = {
-    name: '',
+    name: generateDefaultSwitchName(),
     mode,
     upstream: list[0]?.description || '',
     allowManagementOs: mode === 'Bridge'
@@ -7398,20 +7556,23 @@ function policySwitchCardHtml(key, title, desc, { disabled = false } = {}) {
 
 function renderPolicyTab() {
   const subnav = [
-    { key: 'general', label: '常规' },
-    { key: 'scheduler', label: '处理器调度' },
-    { key: 'compat', label: '高级' }
+    { key: 'general', label: '常规', glyph: '&#xE713;' },
+    { key: 'scheduler', label: 'CPU 调度', glyph: '&#xF58E;', rotate: 90 },
+    { key: 'compat', label: '高级', glyph: '&#xEC7A;' }
   ];
 
   const activeSub = subnav.some((s) => s.key === hostState.policySub) ? hostState.policySub : 'general';
   const subHtml = subnav
-    .map(
-      (s) => `
+    .map((s) => {
+      const iconHtml = s.rotate
+        ? `<span class="subnav-icon" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;"><span class="fi" style="transform:rotate(${s.rotate}deg);display:inline-block;">${s.glyph}</span></span>`
+        : `<span class="fi subnav-icon" style="flex-shrink:0;">${s.glyph}</span>`;
+      return `
       <button type="button" class="subnav-btn ${activeSub === s.key ? 'selected' : ''}" aria-pressed="${activeSub === s.key}" data-host-policy-sub="${s.key}">
-        <span>${esc(s.label)}</span>
+        ${iconHtml}<span>${esc(s.label)}</span>
       </button>
-    `
-    )
+    `;
+    })
     .join('');
 
   let contentHtml = '';
@@ -7709,6 +7870,7 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       netStressChanged = true;
     }
     if (netStressChanged) {
+      resetHostTopoLayoutOrder();
       syncHostMockNetworkStress();
       hostState.selectedTopoNode = null;
       hostState.hoveredTopoNode = null;
@@ -7786,7 +7948,7 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       hostState.selectedStorageKeys = [];
       hostState.hoveredStorageKey = null;
       hostState.activeTab = 'overview';
-      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+      if (!['cpu', 'mem', 'gpu', 'npu', 'storage', 'net'].includes(hostState.overviewResource)) {
         hostState.overviewResource = 'gpu';
       }
     }
@@ -7887,21 +8049,22 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
     if (payloadOrPlacement.colorScheme && HOST_COLOR_SCHEMES[payloadOrPlacement.colorScheme]) {
       hostState.colorScheme = payloadOrPlacement.colorScheme;
       hostState.activeTab = 'overview';
-      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+      if (!['cpu', 'mem', 'gpu', 'npu', 'storage', 'net'].includes(hostState.overviewResource)) {
         hostState.overviewResource = 'storage';
       }
     }
     if (payloadOrPlacement.colorOrder && HOST_COLOR_ORDER_MODES.includes(payloadOrPlacement.colorOrder)) {
       hostState.colorOrder = payloadOrPlacement.colorOrder;
       hostState.activeTab = 'overview';
-      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+      if (!['cpu', 'mem', 'gpu', 'npu', 'storage', 'net'].includes(hostState.overviewResource)) {
         hostState.overviewResource = 'storage';
       }
     }
-    if (['env', 'cpu', 'mem', 'gpu', 'storage', 'net'].includes(payloadOrPlacement.overviewResource)) {
+    if (['env', 'cpu', 'mem', 'gpu', 'npu', 'storage', 'net'].includes(payloadOrPlacement.overviewResource)) {
       hostState.activeTab = 'overview';
       hostState.overviewResource = payloadOrPlacement.overviewResource;
-      if (hostState.overviewResource !== 'gpu') hostState.selectedGpuEngine = null;
+      hostState.selectedGpuKeys = [];
+      hostState.selectedGpuEngine = null;
       if (hostState.overviewResource !== 'net') hostState.topoFullscreen = false;
       else hostState.topoAutoFit = true;
     }
@@ -7912,7 +8075,7 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
     }
     if (payloadOrPlacement.uiTheme === 'dark' || payloadOrPlacement.uiTheme === 'light') {
       hostState.activeTab = 'overview';
-      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+      if (!['cpu', 'mem', 'gpu', 'npu', 'storage', 'net'].includes(hostState.overviewResource)) {
         hostState.overviewResource = 'storage';
       }
     }
@@ -7931,7 +8094,7 @@ export function setHostOverviewCandidate(payloadOrPlacement) {
       hostState.selectedStorageKeys = [];
       hostState.hoveredStorageKey = null;
       hostState.activeTab = 'overview';
-      if (!['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+      if (!['cpu', 'mem', 'gpu', 'npu', 'storage', 'net'].includes(hostState.overviewResource)) {
         hostState.overviewResource = 'storage';
       }
     }
@@ -8113,13 +8276,13 @@ function renderLedTooltipRowsHtml(slices, activeKeys = null, labelProp = 'name',
 function syncHostLedTooltip(page) {
   const tip = getHostLedTooltipEl();
   if (!tip) return;
-  if (hostState.activeTab !== 'overview' || !['cpu', 'mem', 'gpu', 'storage', 'net'].includes(hostState.overviewResource)) {
+  if (hostState.activeTab !== 'overview' || !['cpu', 'mem', 'gpu', 'npu', 'storage', 'net'].includes(hostState.overviewResource)) {
     tip.hidden = true;
     tip.classList.remove('is-pinned');
     return;
   }
 
-  if (hostState.overviewResource === 'gpu') {
+  if (hostState.overviewResource === 'gpu' || hostState.overviewResource === 'npu') {
     const activeEng = hostState.hoveredGpuEngine !== null ? hostState.hoveredGpuEngine : hostState.selectedGpuEngine;
     if (!activeEng) {
       tip.hidden = true;
@@ -8416,22 +8579,156 @@ export function initHostPage(options = {}) {
         (s) => !isHcnSwitch(s.sw) && s.sw.mode === 'Bridge' && cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h
       );
       if (swNode) return validTargets.find((t) => t.switchId === swNode.sw.id) || null;
-    } else if (sourceSock.role === 'sw-out') {
-      for (const r of latestHostTopo?.rightNodes || []) {
-        if (cx < r.x || cx > r.x + r.w || cy < r.y || cy > r.y + r.h) continue;
-        let closestPort = null;
-        let minDy = 36;
-        for (const p of r.ports || []) {
-          const dy = Math.abs(p.anchorY - cy);
-          if (dy < minDy) {
-            minDy = dy;
-            closestPort = p;
+    } else if (sourceSock.role === 'sw-out' || sourceSock.role === 'sw-in') {
+      if (sourceSock.role === 'sw-out') {
+        for (const r of latestHostTopo?.rightNodes || []) {
+          if (cx < r.x || cx > r.x + r.w || cy < r.y || cy > r.y + r.h) continue;
+          let closestPort = null;
+          let minDy = 36;
+          for (const p of r.ports || []) {
+            const dy = Math.abs(p.anchorY - cy);
+            if (dy < minDy) {
+              minDy = dy;
+              closestPort = p;
+            }
           }
+          if (closestPort) return validTargets.find((t) => t.portId === closestPort.id) || null;
         }
-        if (closestPort) return validTargets.find((t) => t.portId === closestPort.id) || null;
+      }
+      const hostNode = latestHostTopo?.hostNode;
+      if (hostNode && canSwitchAttachHost(sourceSock.switchId)) {
+        const pad = 14;
+        if (cx >= hostNode.x - pad && cx <= hostNode.x + hostNode.w + pad && cy >= hostNode.y - pad && cy <= hostNode.y + hostNode.h + pad) {
+          const clampedY = Math.max(hostNode.y + 46, Math.min(hostNode.y + hostNode.h - 16, cy));
+          return {
+            id: 'host:drop',
+            role: 'host-drop',
+            x: hostNode.x + hostNode.w,
+            y: clampedY,
+            color: hostNode.color || '#3898EC'
+          };
+        }
       }
     }
     return null;
+  };
+
+  const canSwitchAttachHost = (switchId) => {
+    const sw = (hostState.switches || []).find((s) => s.id === switchId);
+    return Boolean(sw && !isHcnSwitch(sw) && sw.mode !== 'NAT' && !sw.allowManagementOs);
+  };
+
+  const spawnTopoWirePowderDissolve = (stage, pathD, baseColor = '#3898EC') => {
+    if (!stage || !pathD) return;
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const layer = stage.querySelector('#hostTopoParticleLayer');
+    if (!layer) return;
+
+    const crit = document.documentElement.classList.contains('theme-light') ? '#c42b1c' : '#f87171';
+    const ember = document.documentElement.classList.contains('theme-light') ? '#e05252' : '#fca5a5';
+    const flash = document.createElementNS(svgNs, 'path');
+    flash.setAttribute('d', pathD);
+    flash.setAttribute('fill', 'none');
+    flash.setAttribute('stroke', crit);
+    flash.setAttribute('stroke-width', '2.6');
+    flash.setAttribute('stroke-dasharray', '4 3');
+    flash.setAttribute('stroke-linecap', 'round');
+    layer.appendChild(flash);
+
+    let totalLen = 0;
+    try {
+      totalLen = flash.getTotalLength();
+    } catch {
+      totalLen = 0;
+    }
+    if (!Number.isFinite(totalLen) || totalLen < 4) {
+      flash.remove();
+      return;
+    }
+
+    const count = Math.max(48, Math.min(105, Math.round(totalLen / 3.8)));
+    const particles = [];
+    for (let i = 0; i < count; i++) {
+      const u = count === 1 ? 0.5 : i / (count - 1);
+      const dist = u * totalLen;
+      const p0 = flash.getPointAtLength(Math.max(0, dist - 1));
+      const p1 = flash.getPointAtLength(Math.min(totalLen, dist + 1));
+      const segLen = Math.max(0.001, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+      const tx = (p1.x - p0.x) / segLen;
+      const ty = (p1.y - p0.y) / segLen;
+      const nx = -ty;
+      const ny = tx;
+      const side = (Math.random() - 0.5) * 2;
+      const burst = 22 + Math.random() * 68;
+      const roll = Math.random();
+      const fill = roll < 0.48 ? crit : roll < 0.78 ? baseColor : ember;
+      const r = 0.8 + Math.random() * 1.25;
+      const el = document.createElementNS(svgNs, 'circle');
+      el.setAttribute('r', r.toFixed(2));
+      el.setAttribute('fill', fill);
+      el.setAttribute('opacity', '0');
+      layer.appendChild(el);
+      particles.push({
+        el,
+        x: p0.x + (Math.random() - 0.5) * 3.6,
+        y: p0.y + (Math.random() - 0.5) * 3.6,
+        vx: nx * side * burst + tx * (Math.random() - 0.5) * 26 + (Math.random() - 0.5) * 14,
+        vy: ny * side * burst + ty * (Math.random() - 0.5) * 26 - (6 + Math.random() * 24),
+        r,
+        delay: Math.abs(u - 0.5) * 0.28 + Math.random() * 0.06,
+        life: 0.48 + Math.random() * 0.34,
+        age: 0,
+        wobblePhase: Math.random() * Math.PI * 2,
+        wobbleAmp: 6 + Math.random() * 14
+      });
+    }
+
+    let flashAge = 0;
+    let lastTs = performance.now();
+    const step = (ts) => {
+      if (!layer.isConnected) return;
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      let alive = false;
+      if (flash.parentNode) {
+        flashAge += dt;
+        const fp = flashAge / 0.16;
+        if (fp >= 1) flash.remove();
+        else {
+          flash.setAttribute('opacity', ((1 - fp) * 0.9).toFixed(3));
+          flash.setAttribute('stroke-width', (2.6 * (1 - fp * 0.65)).toFixed(2));
+          alive = true;
+        }
+      }
+      const drag = Math.exp(-2.4 * dt);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.age += dt;
+        if (pt.age < pt.delay) {
+          alive = true;
+          continue;
+        }
+        const liveAge = pt.age - pt.delay;
+        const prog = liveAge / pt.life;
+        if (prog >= 1) {
+          pt.el.remove();
+          particles.splice(i, 1);
+          continue;
+        }
+        alive = true;
+        pt.vx *= drag;
+        pt.vy = pt.vy * drag + 18 * dt;
+        pt.x += pt.vx * dt + Math.sin(pt.wobblePhase + liveAge * 9) * pt.wobbleAmp * dt;
+        pt.y += pt.vy * dt;
+        const ease = 1 - prog;
+        pt.el.setAttribute('cx', pt.x.toFixed(1));
+        pt.el.setAttribute('cy', pt.y.toFixed(1));
+        pt.el.setAttribute('r', Math.max(0.35, pt.r * (0.35 + 0.65 * ease)).toFixed(2));
+        pt.el.setAttribute('opacity', (ease * ease * 0.94).toFixed(3));
+      }
+      if (alive) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   };
 
   const distPointToSeg = (px, py, x1, y1, x2, y2) => {
@@ -8484,9 +8781,22 @@ export function initHostPage(options = {}) {
       dragDot.style.display = 'none';
     }
     stage.querySelectorAll('.is-detaching').forEach((el) => el.classList.remove('is-detaching'));
+    stage.querySelectorAll('.is-host-drop-ready, .is-host-drop-target').forEach((el) => {
+      el.classList.remove('is-host-drop-ready', 'is-host-drop-target');
+    });
     stage.querySelectorAll('[data-topo-socket]').forEach((el) => {
       el.classList.remove('is-source', 'is-valid-target', 'is-snap-target');
     });
+  };
+
+  const buildHostAttachDragPath = (swNode, tx, ty) => {
+    if (!swNode) return '';
+    const ax = swNode.x;
+    const ay = swNode.sw?.mode === 'Bridge'
+      ? swNode.y + Math.round(swNode.h * 0.78)
+      : swNode.y + swNode.h / 2;
+    const dx = Math.max(40, Math.abs(ax - tx) * 0.48);
+    return `M ${tx} ${ty} C ${tx + dx} ${ty}, ${ax - dx} ${ay}, ${ax} ${ay}`;
   };
 
   const updateTopoWireVisuals = (stage, drag, clientX, clientY) => {
@@ -8497,14 +8807,29 @@ export function initHostPage(options = {}) {
     const ty = snap ? snap.y : pt.y;
     const sx = drag.sourceSock.x;
     const sy = drag.sourceSock.y;
-    const isLeftward = drag.sourceSock.role === 'vm-in' || drag.sourceSock.role === 'sw-in';
-    const dx = Math.max(42, Math.abs(tx - sx) * 0.48);
-    const c1x = isLeftward ? sx - dx : sx + dx;
-    const c2x = isLeftward ? tx + dx : tx - dx;
+    let d;
+    if (snap?.role === 'host-drop') {
+      const swNode = (latestHostTopo?.switchNodes || []).find((s) => s.sw.id === drag.sourceSock.switchId);
+      d = buildHostAttachDragPath(swNode, tx, ty);
+    } else if (drag.sourceSock.role === 'sw-out' && drag.canDropHost) {
+      const swNode = (latestHostTopo?.switchNodes || []).find((s) => s.sw.id === drag.sourceSock.switchId);
+      if (swNode && tx < swNode.x) {
+        d = buildHostAttachDragPath(swNode, tx, ty);
+      }
+    }
+    if (!d) {
+      const isLeftward = drag.sourceSock.role === 'vm-in' || drag.sourceSock.role === 'sw-in';
+      const dx = Math.max(42, Math.abs(tx - sx) * 0.48);
+      const c1x = isLeftward ? sx - dx : sx + dx;
+      const c2x = isLeftward ? tx + dx : tx - dx;
+      d = `M ${sx} ${sy} C ${c1x} ${sy}, ${c2x} ${ty}, ${tx} ${ty}`;
+    }
+    drag.lastPathD = d;
     const wireColor = snap ? snap.color || drag.sourceSock.color : drag.sourceSock.color;
+    drag.lastWireColor = wireColor;
     const dragWire = stage.querySelector('#hostTopoDragWire');
     if (dragWire) {
-      dragWire.setAttribute('d', `M ${sx} ${sy} C ${c1x} ${sy}, ${c2x} ${ty}, ${tx} ${ty}`);
+      dragWire.setAttribute('d', d);
       dragWire.setAttribute('stroke', wireColor);
       dragWire.classList.toggle('is-snapped', Boolean(snap));
       dragWire.style.display = '';
@@ -8516,6 +8841,7 @@ export function initHostPage(options = {}) {
       dragDot.setAttribute('fill', wireColor);
       dragDot.style.display = '';
     }
+    stage.querySelector('[data-topo-node="host-os"]')?.classList.toggle('is-host-drop-target', snap?.role === 'host-drop');
     stage.querySelectorAll('[data-topo-socket]').forEach((el) => {
       el.classList.toggle('is-snap-target', Boolean(snap && el.getAttribute('data-topo-socket') === snap.id));
     });
@@ -8575,16 +8901,23 @@ export function initHostPage(options = {}) {
         e.stopPropagation();
         const validTargets = getValidTargetSockets(sourceSock);
         const validSet = new Set(validTargets.map((s) => s.id));
+        const canDropHost = (sourceSock.role === 'sw-out' || sourceSock.role === 'sw-in') && canSwitchAttachHost(sourceSock.switchId);
         topoWireDrag = {
           sourceSock,
           validTargets,
+          canDropHost,
           pointerId: e.pointerId,
           startClientX: e.clientX,
           startClientY: e.clientY,
           moved: false,
-          snapTarget: null
+          snapTarget: null,
+          lastPathD: '',
+          lastWireColor: sourceSock.color || '#3898EC'
         };
         stage.classList.add('is-wiring');
+        if (canDropHost) {
+          stage.querySelector('[data-topo-node="host-os"]')?.classList.add('is-host-drop-ready');
+        }
         stage.querySelectorAll('[data-topo-socket]').forEach((el) => {
           const id = el.getAttribute('data-topo-socket');
           el.classList.toggle('is-source', id === sourceSock.id);
@@ -8789,7 +9122,21 @@ export function initHostPage(options = {}) {
       const src = drag.sourceSock;
       const dst = drag.snapTarget;
       if (dst) {
-        if ((src.role === 'vm-in' && dst.role === 'sw-out') || (src.role === 'sw-out' && dst.role === 'vm-in')) {
+        if (dst.role === 'host-drop' && (src.role === 'sw-out' || src.role === 'sw-in')) {
+          const res = attachWmiSwitchToHost(src.switchId);
+          if (res.ok) {
+            hostState.notice = {
+              severity: 'success',
+              text: `已将「${res.sw.name}」接入宿主 OS`
+            };
+            renderHostAndNetworkPages();
+          } else if (res.reason) {
+            hostState.notice = { severity: 'error', text: res.reason };
+            renderHostPage();
+            const freshStage = page.querySelector?.('#hostTopoStage');
+            spawnTopoWirePowderDissolve(freshStage, drag.lastPathD, drag.lastWireColor);
+          }
+        } else if ((src.role === 'vm-in' && dst.role === 'sw-out') || (src.role === 'sw-out' && dst.role === 'vm-in')) {
           const vmSock = src.role === 'vm-in' ? src : dst;
           const swSock = src.role === 'sw-out' ? src : dst;
           if (connectVmPortToSwitch(vmSock.portId, swSock.switchId)) {
@@ -8812,6 +9159,8 @@ export function initHostPage(options = {}) {
           } else if (res.reason) {
             hostState.notice = { severity: 'error', text: res.reason };
             renderHostPage();
+            const freshStage = page.querySelector?.('#hostTopoStage');
+            spawnTopoWirePowderDissolve(freshStage, drag.lastPathD, drag.lastWireColor);
           }
         }
       } else if (drag.moved && src.role === 'vm-in' && src.connected) {
@@ -9105,7 +9454,9 @@ export function initHostPage(options = {}) {
       hostState.topoRightInset = 316;
       renderHostPage();
       requestAnimationFrame(() => {
-        page.querySelector('#hostSwCreateNameInput')?.focus();
+        const input = page.querySelector('#hostSwCreateNameInput');
+        input?.focus();
+        input?.select();
       });
       return;
     }
@@ -9283,7 +9634,7 @@ export function initHostPage(options = {}) {
 
     if (
       hostState.activeTab === 'overview' &&
-      hostState.overviewResource === 'gpu' &&
+      (hostState.overviewResource === 'gpu' || hostState.overviewResource === 'npu') &&
       (hostState.selectedGpuEngine !== null || (hostState.selectedGpuKeys || []).length > 0) &&
       !e.target.closest('button') &&
       !e.target.closest('[data-gpu-key]') &&
@@ -9337,7 +9688,8 @@ export function initHostPage(options = {}) {
       hostState.hoveredMemSeg = null;
       hostState.hoveredGpuKey = null;
       hostState.hoveredGpuEngine = null;
-      if (hostState.overviewResource !== 'gpu') hostState.selectedGpuEngine = null;
+      hostState.selectedGpuKeys = [];
+      hostState.selectedGpuEngine = null;
       hostState.hoveredStorageKey = null;
       hostState.hoveredStorageSeg = null;
       hostState.hoveredTopoNode = null;
@@ -9649,7 +10001,9 @@ export function initHostPage(options = {}) {
         resetSwitchCreateDraft('Bridge');
         renderHostAndNetworkPages();
         requestAnimationFrame(() => {
-          rootEl.querySelector('#hostSwCreateNameInput')?.focus();
+          const input = rootEl.querySelector('#hostSwCreateNameInput');
+          input?.focus();
+          input?.select();
         });
         return;
       }
@@ -9690,7 +10044,7 @@ export function initHostPage(options = {}) {
         const swName = String(draft.name || '').trim();
         const mode = draft.mode;
         const newId = `sw-custom-${Date.now()}`;
-        const allowMgmt = mode === 'NAT' ? true : Boolean(draft.allowManagementOs);
+        const allowMgmt = mode === 'Bridge' || mode === 'NAT';
         dispatchHostMutation(
           'createSwitch',
           { name: swName, mode, upstream: draft.upstream, allowManagementOs: allowMgmt },
@@ -9747,6 +10101,8 @@ export function initHostPage(options = {}) {
             draft.upstream = avail[0]?.description || '';
           }
           if (nextMode === 'NAT') draft.allowManagementOs = true;
+          else if (nextMode === 'Bridge' && sw.mode !== 'Bridge') draft.allowManagementOs = true;
+          else draft.allowManagementOs = Boolean(sw.allowManagementOs);
           renderHostAndNetworkPages();
         }
         return;
@@ -9784,26 +10140,50 @@ export function initHostPage(options = {}) {
           renderHostAndNetworkPages();
           return;
         }
+        const trimmedName = String(draft.name ?? sw.name ?? '').trim();
+        const nameChanged = trimmedName !== String(sw.name || '');
+        const keepWinNat = sw.natEngine === 'WinNat' && draft.mode === 'NAT';
+        const configChanged =
+          draft.mode !== (sw.mode || 'Isolated') ||
+          (!keepWinNat && (draft.mode === 'Bridge' || draft.mode === 'NAT') && String(draft.upstream || '') !== String(sw.upstream || ''));
+        const targetMgmt =
+          draft.mode === 'NAT'
+            ? true
+            : draft.mode === 'Bridge' && sw.mode !== 'Bridge'
+              ? true
+              : Boolean(sw.allowManagementOs);
         dispatchHostMutation(
           'updateSwitch',
-          { id: sw.id, mode: draft.mode, upstream: draft.upstream, allowManagementOs: draft.allowManagementOs },
-          () => {
-            sw.mode = draft.mode;
-            sw.allowManagementOs = draft.mode === 'NAT' ? true : Boolean(draft.allowManagementOs);
-            sw.switchKind = sw.mode === 'Bridge' ? 'External' : sw.allowManagementOs ? 'Internal' : 'Private';
-            sw.natEngine = sw.mode === 'NAT' ? 'IcsShared' : 'None';
-            sw.subnetPrefix = sw.mode === 'NAT' ? '192.168.137.0/24' : null;
-            sw.upstream =
-              sw.mode === 'Bridge'
-                ? draft.upstream
-                : sw.mode === 'NAT'
-                  ? draft.upstream || '宿主 ICS 共享出口转发'
-                  : sw.allowManagementOs
-                    ? '宿主与虚拟机二层互通'
-                    : '仅虚拟机之间二层互通';
-            delete hostState.switchEditDrafts[sw.id];
+          {
+            id: sw.id,
+            name: trimmedName,
+            nameChanged,
+            configChanged,
+            mode: draft.mode,
+            upstream: draft.upstream,
+            allowManagementOs: targetMgmt
           },
-          { severity: 'success', text: `已保存「${sw.name}」的连接配置` }
+          () => {
+            sw.name = trimmedName;
+            if (configChanged) {
+              sw.mode = draft.mode;
+              sw.allowManagementOs = targetMgmt;
+              sw.switchKind = sw.mode === 'Bridge' ? 'External' : sw.allowManagementOs ? 'Internal' : 'Private';
+              sw.natEngine = sw.mode === 'NAT' ? 'IcsShared' : 'None';
+              sw.subnetPrefix = sw.mode === 'NAT' ? '192.168.137.0/24' : null;
+              sw.upstream =
+                sw.mode === 'Bridge'
+                  ? draft.upstream
+                  : sw.mode === 'NAT'
+                    ? draft.upstream || '宿主 ICS 共享出口转发'
+                    : sw.allowManagementOs
+                      ? '宿主与虚拟机二层互通'
+                      : '仅虚拟机之间二层互通';
+            }
+            delete hostState.switchEditDrafts[sw.id];
+            syncSwitchEndpointsFromAdapters();
+          },
+          { severity: 'success', text: '已保存' }
         );
         return;
       }
@@ -9924,6 +10304,22 @@ export function initHostPage(options = {}) {
         const errBox = rootEl.querySelector('#hostSwCreateError');
         const errText = rootEl.querySelector('#hostSwCreateErrorText');
         if (submitBtn) submitBtn.disabled = !v.valid;
+        if (errBox) errBox.hidden = !v.error;
+        if (errText) errText.textContent = v.error;
+        return;
+      }
+      if (e.target.id === 'hostSwEditNameInput') {
+        const swId = e.target.getAttribute('data-sw-edit-name');
+        const sw = (hostState.switches || []).find((x) => x.id === swId);
+        if (!sw) return;
+        const draft = getSwitchDraftFor(sw);
+        draft.name = e.target.value;
+        const v = validateSwitchConfig(draft, { isCreate: false, targetId: sw.id, targetSwitch: sw });
+        const dirty = isSwitchDraftDirty(sw);
+        const saveBtn = rootEl.querySelector('#hostSwEditSaveBtn');
+        const errBox = rootEl.querySelector('#hostSwEditError');
+        const errText = rootEl.querySelector('#hostSwEditErrorText');
+        if (saveBtn) saveBtn.disabled = !(dirty && v.valid);
         if (errBox) errBox.hidden = !v.error;
         if (errText) errText.textContent = v.error;
         return;
