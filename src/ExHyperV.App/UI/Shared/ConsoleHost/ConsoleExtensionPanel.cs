@@ -48,49 +48,32 @@ internal sealed partial class ConsoleExtensionPanel : StackPanel
         var catalog = ConsoleExtensionCatalog.Local;
         var s = catalog.Inspect(vmId);
         Children.Clear();
-        Row("Extension_Host", catalog.Registered ? Stage(s.Host) : L10n.Get("Extension_Offline"));
-        Row("Extension_Authorization", Stage(s.Authorization));
-        Row("Extension_Guest", catalog.Registered && vmName != null ? $"{vmName} / {Stage(s.Guest)}" : Stage(s.Guest));
-        Row("Extension_Session", Stage(s.Transport));
-        if (s.TransportKind is ConsoleTransportKind.CpuShared or ConsoleTransportKind.GpuShared)
-            Row("Extension_Path", s.TransportKind.ToString());
-        string? diagnostic = ConsoleExtensionCatalog.Diagnostic(s.DiagnosticId);
-        Row("Extension_Diagnostic", diagnostic ?? "—", diagnostic);
-        if (!string.IsNullOrWhiteSpace(s.Reason))
-            Children.Add(new TextBlock { Text = s.Reason, TextWrapping = TextWrapping.Wrap });
+        string status = !catalog.Registered
+            ? L10n.Get("Extension_Offline")
+            : s.Host.Code switch
+            {
+                ConsoleExtensionStateCode.Ready => L10n.Get("Extension_Ready"),
+                ConsoleExtensionStateCode.Incompatible => L10n.Get("Extension_Incompatible"),
+                ConsoleExtensionStateCode.AccessDenied => L10n.Get("Extension_AccessDenied"),
+                _ => L10n.Get("Extension_Offline")
+            };
+        Row("Extension_Service", status);
     }
 
-    private void Row(string key, string value, string? copy = null)
+    private void Row(string key, string value)
     {
         var grid = new Grid { ColumnSpacing = 12, MinHeight = 32 };
         grid.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         grid.Children.Add(new TextBlock { Text = L10n.Get(key), FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
-        FrameworkElement readout;
-        if (copy == null)
+        var readout = new TextBlock
         {
-            readout = new TextBlock
-            {
-                Text = value,
-                FontSize = 13.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
-                IsTextSelectionEnabled = true
-            };
-        }
-        else
-        {
-            var button = new Button { Content = value, FontSize = 13, Height = 28, Padding = new(10, 0, 10, 0), CornerRadius = new(4) };
-            ToolTipService.SetToolTip(button, L10n.Get("Common_CopyLabel"));
-            button.Click += async (_, _) => await UiEvent.RunAsync(() =>
-            {
-                var data = new DataPackage();
-                data.SetText(copy);
-                Clipboard.SetContent(data);
-                return Task.CompletedTask;
-            });
-            readout = button;
-        }
+            Text = value,
+            FontSize = 13.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+            IsTextSelectionEnabled = true
+        };
         Grid.SetColumn(readout, 1);
         grid.Children.Add(readout);
         Children.Add(grid);

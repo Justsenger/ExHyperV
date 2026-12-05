@@ -6,11 +6,14 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 internal sealed unsafe partial class ConsoleSwapChainRenderer
 {
+    private const uint KeyedMutexAcquireTimeoutMs = 100;
     private long adapterLuid;
     private ulong sharedEpoch;
     private long sharedSequence;
     private readonly ExHyperV.ConsoleIpc.ConsoleGpuReadFence readFence = new();
     private readonly Dictionary<int, (nint Texture, nint Mutex)> sharedSlots = [];
+
+    internal int LastSharedPresentHr { get; private set; }
 
     private struct AdapterDesc
     {
@@ -36,8 +39,13 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     internal bool TryPresent(ConsoleGpuFrame frame, double dipWidth, double dipHeight)
     {
         using var guard = renderGate.EnterScope();
-        if (IsDisabled) return false;
+        if (IsDisabled)
+        {
+            LastSharedPresentHr = unchecked((int)0x80004004);
+            return false;
+        }
         int hr = PresentShared(frame, dipWidth, dipHeight);
+        LastSharedPresentHr = hr;
         if (hr == 0 || hr == DxgiStatusOccluded) return true;
         ClearSharedSlots();
         if (hr is DxgiErrorDeviceRemoved or DxgiErrorDeviceReset) TearDownDevice();
@@ -55,7 +63,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         nint texture = slot.Texture, mutex = slot.Mutex;
         try
         {
-            return ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, frame.ReadKey, 16) == 0 &&
+            return ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, frame.ReadKey, KeyedMutexAcquireTimeoutMs) == 0 &&
                 ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, frame.ReturnKey) == 0;
         }
         finally { Release(ref mutex); Release(ref texture); }
@@ -133,7 +141,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
             frame.CompleteRead();
             return 0;
         }
-        int hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(slot.Mutex, 8))(slot.Mutex, frame.ReadKey, 16);
+        int hr = ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(slot.Mutex, 8))(slot.Mutex, frame.ReadKey, KeyedMutexAcquireTimeoutMs);
         if (hr != 0) return hr;
         try { CopyResource(destination, slot.Texture); }
         finally { hr = ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(slot.Mutex, 9))(slot.Mutex, frame.ReturnKey); }

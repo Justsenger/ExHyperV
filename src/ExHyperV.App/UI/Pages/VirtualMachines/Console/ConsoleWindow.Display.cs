@@ -322,7 +322,12 @@ public sealed partial class ConsoleWindow
         }
         var (dipWidth, dipHeight) = PrepareRenderTarget(frame.Width, frame.Height, out _);
         gpuRenderer ??= CreateRenderer();
-        if (!gpuRenderer.TryPresent(frame, dipWidth, dipHeight)) return false;
+        if (!gpuRenderer.TryPresent(frame, dipWidth, dipHeight))
+        {
+            AppDiagnostics.Write("Console", "GpuSharedPresentFailed",
+                $"hr=0x{gpuRenderer.LastSharedPresentHr:X8} slot={frame.Slot} seq={frame.Sequence} size={frame.Width}x{frame.Height} leased={frame.IsLeased}");
+            return false;
+        }
         RecordPresentedFrame();
         NotifyResizeFrameActivity();
         if (!renderUiSwapChain)
@@ -375,6 +380,8 @@ public sealed partial class ConsoleWindow
 
     private void OnCpuRequested()
     {
+        AppDiagnostics.Write("Console", "GpuFallbackToCpu",
+            $"vmId={vm.Id:D} prevPath={renderPath} lastHr=0x{(gpuRenderer?.LastSharedPresentHr ?? 0):X8}");
         void ClearOnRenderThread()
         {
             gpuRenderer?.Clear();
@@ -798,7 +805,18 @@ public sealed partial class ConsoleWindow
     private ConsoleCursor? cursorShape;
     private ConsoleCursorState? cursorState;
     private bool hasNativeShape, receivedShape;
+#if DEBUG
+    private bool? lastLoggedCursorVisible;
+#endif
     private double cursorHostScale, cursorGuestScale;
+
+    private static bool SameCursorShape(ConsoleCursor? a, ConsoleCursor? b)
+    {
+        if (ReferenceEquals(a, b)) return true;
+        if (a is null || b is null) return false;
+        return a.Width == b.Width && a.Height == b.Height && a.HotX == b.HotX && a.HotY == b.HotY &&
+            a.Pixels.AsSpan().SequenceEqual(b.Pixels);
+    }
 
     private double CurrentGuestCursorScale() => IsEnhanced ? appliedGuestScale / 100.0 : 1.0;
 
@@ -824,8 +842,13 @@ public sealed partial class ConsoleWindow
         }
         UpdateCursor();
 #if DEBUG
-        AppDiagnostics.Write("RelativeMouse", "CursorShape",
-            $"shape={(cursorShape is { } cs ? $"{cs.Width}x{cs.Height}" : "null")} rel={relativeMouseActive} active={active} kbd={keyboardCaptured} sup={relativeAutoSuppressed}");
+        bool cursorVisible = cursorShape != null;
+        if (lastLoggedCursorVisible != cursorVisible)
+        {
+            lastLoggedCursorVisible = cursorVisible;
+            AppDiagnostics.Write("RelativeMouse", "CursorShape",
+                $"shape={(cursorShape is { } cs ? $"{cs.Width}x{cs.Height}" : "null")} rel={relativeMouseActive} active={active} kbd={keyboardCaptured} sup={relativeAutoSuppressed}");
+        }
 #endif
         SyncAutoRelativeMouse(fromCursorChange: true);
     }
@@ -1089,10 +1112,16 @@ public sealed partial class ConsoleWindow
         x = y = 0;
         if (liveSize is not { } size || (Input == null && (!allowStandby || !CanRequestTakeover)) || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0) return false;
         dip = e.GetCurrentPoint(Surface).Position;
-        if (!allowOutside && capturedPointer != e.Pointer.PointerId &&
+        return TryMapGuestPoint(size.Width, size.Height, dip, e.Pointer.PointerId, out x, out y, allowOutside);
+    }
+
+    private bool TryMapGuestPoint(int width, int height, Windows.Foundation.Point dip, uint pointerId, out ushort x, out ushort y, bool allowOutside)
+    {
+        x = y = 0;
+        if (!allowOutside && capturedPointer != pointerId &&
             (dip.X < 0 || dip.Y < 0 || dip.X >= Surface.ActualWidth || dip.Y >= Surface.ActualHeight)) return false;
-        x = (ushort)Math.Clamp(dip.X * size.Width / Surface.ActualWidth, 0, size.Width - 1);
-        y = (ushort)Math.Clamp(dip.Y * size.Height / Surface.ActualHeight, 0, size.Height - 1);
+        x = (ushort)Math.Clamp(dip.X * width / Surface.ActualWidth, 0, width - 1);
+        y = (ushort)Math.Clamp(dip.Y * height / Surface.ActualHeight, 0, height - 1);
         return true;
     }
 
@@ -1119,7 +1148,8 @@ public sealed partial class ConsoleWindow
             return;
         }
         // WinUI reports additional button transitions during a chord as movements.
-        var kind = e.GetCurrentPoint(Surface).Properties.PointerUpdateKind;
+        var point = e.GetCurrentPoint(Surface);
+        var kind = point.Properties.PointerUpdateKind;
         if (PointerButton(kind) != ConsolePointerButton.None)
         {
             PointerButtonChanged(e, kind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.RightButtonPressed);
@@ -1130,9 +1160,13 @@ public sealed partial class ConsoleWindow
             e.Handled = true;
             return;
         }
+        var input = Input;
+        if (input == null || liveSize is not { } size || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0)
+            return;
+        if (!TryMapGuestPoint(size.Width, size.Height, point.Position, e.Pointer.PointerId, out var x, out var y, allowOutside: false))
+            return;
         if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && receivedShape && cursorShape == null &&
-            keyboardCaptured && !relativeAutoSuppressed && Input is { SupportsRelativePointer: true } &&
-            PointOnScreen(e, out _, out _))
+            keyboardCaptured && !relativeAutoSuppressed && input.SupportsRelativePointer)
         {
             if (++hiddenCursorMouseMoves >= 2)
             {
@@ -1140,7 +1174,7 @@ public sealed partial class ConsoleWindow
                 if (relativeMouseActive) { e.Handled = true; return; }
             }
         }
-        if (PointOnScreen(e, out var x, out var y)) Input?.SendPointer(x, y);
+        input.SendPointer(x, y);
     }
 
     private static ConsolePointerButton PointerButton(PointerUpdateKind kind) => kind switch

@@ -3,6 +3,7 @@ using ExHyperV.ConsoleIpc;
 using ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -37,17 +38,21 @@ public sealed partial class ConsoleWindow
         Root.Language = System.Globalization.CultureInfo.CurrentUICulture.Name;
         Tip(PowerDrop, L10n.Get("Dash_MorePowerActions"));
         Tip(Resolution, L10n.Get("Console_Resolution"));
+        Tip(CapsuleResolution, L10n.Get("Console_Resolution"));
         Tip(Zoom, L10n.Get("Console_Zoom"));
+        Tip(CapsuleZoom, L10n.Get("Console_Zoom"));
         Tip(SessionMode, L10n.Get("Console_SessionMode"));
         Tip(CapsuleMode, L10n.Get("Console_SessionMode"));
+        Tip(CapsulePower, L10n.Get("Console_FsItem_Power"));
         Tip(Sas, L10n.Get("Console_SendSas"));
         Tip(CapsuleSas, L10n.Get("Console_SendSas"));
         Tip(Screenshot, L10n.Get("Console_Capture"));
+        Tip(CapsuleScreenshot, L10n.Get("Console_Capture"));
+        Tip(LeaveFullscreen, L10n.Get("Console_ExitFullscreen"));
         Tip(Fps, L10n.Get("Console_FpsTip"));
+        Tip(CapsuleFps, L10n.Get("Console_FpsTip"));
         Tip(Pin, L10n.Get("Console_Pin"));
-        FpsButtonLabel.Text = L10n.Get("Console_Fps");
-        SasLabel.Text = L10n.Get("Console_Sas");
-        ExitLabel.Text = L10n.Get("Console_ExitFullscreen");
+        FpsButtonLabel.Text = CapsuleFpsLabel.Text = L10n.Get("Console_Fps");
         ConnectingText.Text = L10n.Get("Console_Connecting");
     }
 
@@ -62,52 +67,76 @@ public sealed partial class ConsoleWindow
         SwitchName.Text = CapsuleName.Text = vm.Name;
         SwitchIcon.Source = StateIcon.Source = OsIconSource.Get(vm.OsIconName);
         Tip(Switcher, vm.Name);
-        PowerIcon.FontFamily = running ? AppFonts.FluentSystem : AppFonts.FluentFilled;
-        PowerIcon.Glyph = !running ? "\uF610" : SavePrimary ? "\uF680" : "\uF60F";
+        Tip(CapsuleSwitcher, vm.Name);
+        PowerIcon.FontFamily = CapsulePowerIcon.FontFamily = running ? AppFonts.FluentSystem : AppFonts.FluentFilled;
+        PowerIcon.Glyph = CapsulePowerIcon.Glyph = !running ? "\uF610" : SavePrimary ? "\uF680" : "\uF60F";
         bool turnOffPending = busyPower && activePowerAction == VmPowerAction.TurnOff;
         Power.IsEnabled = !busyPower && powerState is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.Running;
         PowerDrop.IsEnabled = running && !turnOffPending;
-        Tip(Power, L10n.Get(!running ? "Dash_Power_Start" : SavePrimary ? "Dash_Power_SaveState" : "Dash_Power_ShutDown"));
+        CapsulePower.IsEnabled = running ? PowerDrop.IsEnabled : Power.IsEnabled;
+        string powerTip = L10n.Get(!running ? "Dash_Power_Start" : SavePrimary ? "Dash_Power_SaveState" : "Dash_Power_ShutDown");
+        Tip(Power, powerTip);
+        Tip(CapsulePower, !running ? powerTip : L10n.Get("Console_FsItem_Power"));
         var displayedSize = connected ? liveSize ?? (IsEnhanced ? ResolvePreferredEnhancedSize() : null) : (IsEnhanced ? ResolvePreferredEnhancedSize() : null);
-        ResolutionLabel.Text = displayedSize is { } size ? L10n.Format("Console_Size", size.Width, size.Height) : "-";
+        if (displayedSize is { } size)
+        {
+            ResolutionLabel.Text = CapsuleResolutionLabel.Text = L10n.Format("Console_Size", size.Width, size.Height);
+            ResolutionLabel.Visibility = CapsuleResolutionLabel.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ResolutionLabel.Text = CapsuleResolutionLabel.Text = "";
+            ResolutionLabel.Visibility = CapsuleResolutionLabel.Visibility = Visibility.Collapsed;
+        }
         bool canResize = running && connected && CanChangeDisplay && (DisplayModes != null || connection?.Video?.SupportsResize == true);
-        Resolution.IsEnabled = canResize;
-        if (!canResize && displayedSize != null) ResolutionLabel.Foreground = ReadoutForeground;
-        else ResolutionLabel.ClearValue(TextBlock.ForegroundProperty);
-        Tip(Resolution, L10n.Get(sessionState.ActiveBackend != "RdpBasic" || displayedSize == null ? "Console_Resolution" : "Console_BasicResolution"));
-        ZoomLabel.Text = ZoomText(IsEnhanced ? desktopScale : zoom);
-        Tip(Zoom, L10n.Get(IsEnhanced ? "Console_EnhancedScale" : "Console_Zoom"));
+        Resolution.IsEnabled = CapsuleResolution.IsEnabled = canResize;
+        if (!canResize && displayedSize != null)
+        {
+            ResolutionLabel.Foreground = CapsuleResolutionLabel.Foreground = ReadoutForeground;
+        }
+        else
+        {
+            ResolutionLabel.ClearValue(TextBlock.ForegroundProperty);
+            CapsuleResolutionLabel.ClearValue(TextBlock.ForegroundProperty);
+        }
+        string resolutionTip = L10n.Get(sessionState.ActiveBackend != "RdpBasic" || displayedSize == null ? "Console_Resolution" : "Console_BasicResolution");
+        Tip(Resolution, resolutionTip);
+        Tip(CapsuleResolution, resolutionTip);
+        ZoomLabel.Text = CapsuleZoomLabel.Text = ZoomText(IsEnhanced ? desktopScale : zoom);
+        string zoomTip = L10n.Get(IsEnhanced ? "Console_EnhancedScale" : "Console_Zoom");
+        Tip(Zoom, zoomTip);
+        Tip(CapsuleZoom, zoomTip);
         string modeText = L10n.Get((sessionState.ActiveBackend ?? sessionState.Target.ToString()) switch
         {
             ConsoleExtensionCatalog.External => "Settings_SuperSession", "RdpEnhanced" => "Settings_Enhanced", _ => "Settings_Basic"
         });
-        SessionMode.IsEnabled = running && !disabled;
-        SessionModeLabel.Text = modeText;
+        SessionMode.IsEnabled = CapsuleMode.IsEnabled = running && !disabled;
+        SessionModeLabel.Text = CapsuleModeLabel.Text = modeText;
         Tip(SessionMode, L10n.Get("Console_SessionMode") + " / " + modeText);
-        CapsuleMode.IsEnabled = running && !disabled;
-        CapsuleModeLabel.Text = modeText;
-        CapsuleMode.Background = sessionState.ActiveBackend is "RdpEnhanced" or ConsoleExtensionCatalog.External ? SelectedFill : null;
         Tip(CapsuleMode, L10n.Get("Console_SessionMode") + " / " + modeText);
+        CapsuleMode.Background = sessionState.ActiveBackend is "RdpEnhanced" or ConsoleExtensionCatalog.External ? SelectedFill : null;
         bool external = sessionState.ActiveBackend == ConsoleExtensionCatalog.External;
         bool basic = sessionState.ActiveBackend == ConsoleService.RdpBasicBackendId;
-        Audio.IsEnabled = connected && playback != null;
-        AudioIcon.Glyph = PlaybackMuted ? "\uEB4B" : "\uEB43";
-        Audio.Background = Audio.IsEnabled && !PlaybackMuted ? SelectedFill : null;
-        Tip(Audio, L10n.Get(!connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
-            : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute"));
+        Audio.IsEnabled = CapsuleAudio.IsEnabled = connected && playback != null;
+        AudioIcon.Glyph = CapsuleAudioIcon.Glyph = PlaybackMuted ? "\uEB4B" : "\uEB43";
+        Audio.Background = CapsuleAudio.Background = Audio.IsEnabled && !PlaybackMuted ? SelectedFill : null;
+        string audioTip = L10n.Get(!connected || basic || (external && playback == null) ? "Console_AudioSessionUnavailable"
+            : playback == null ? "Console_AudioDisabledInSettings" : PlaybackMuted ? "Console_Unmute" : "Console_Mute");
+        Tip(Audio, audioTip);
+        Tip(CapsuleAudio, audioTip);
         bool micReady = connected && CanSendMicrophone && capture != null;
         bool micLive = micReady && capture!.IsEnabled;
-        Mic.IsEnabled = micReady;
-        MicIcon.Glyph = micLive ? "\uE720" : "\uF781";
-        Mic.Background = micLive ? SelectedFill : null;
-        Tip(Mic, L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
-            : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute"));
+        Mic.IsEnabled = CapsuleMic.IsEnabled = micReady;
+        MicIcon.Glyph = CapsuleMicIcon.Glyph = micLive ? "\uE720" : "\uF781";
+        Mic.Background = CapsuleMic.Background = micLive ? SelectedFill : null;
+        string micTip = L10n.Get(!connected || basic || (external && !micReady) ? "Console_MicSessionUnavailable"
+            : capture == null ? "Console_MicDisabledInSettings" : micLive ? "Console_MicMute" : "Console_MicUnmute");
+        Tip(Mic, micTip);
+        Tip(CapsuleMic, micTip);
+        CapsuleFps.Background = fpsVisible ? SelectedFill : null;
+        ApplyFullscreenBarVisibility();
         Sas.IsEnabled = CapsuleSas.IsEnabled = connected && CanOperateInput;
-        Screenshot.IsEnabled = connected && sessionState.Allows(ConsoleCapabilities.Video);
-        bool viewOnly = connected && (!sessionState.Allows(ConsoleCapabilities.Input) ||
-            (!sessionState.CanInput && connection is not ConsoleIpcSession { CanTakeControl: true }));
-        AccessText.Text = viewOnly ? L10n.Get("Console_ViewOnly") : "";
-        AccessBadge.Visibility = ShowWhen(viewOnly);
+        Screenshot.IsEnabled = CapsuleScreenshot.IsEnabled = connected && sessionState.Allows(ConsoleCapabilities.Video);
         Surface.IsTabStop = Sas.IsEnabled;
         FullscreenIcon.Glyph = fullscreen ? "\uE688" : "\uE685";
         Tip(Fullscreen, L10n.Get(fullscreen ? "Console_ExitFullscreen" : "Console_Fullscreen"));
@@ -217,21 +246,9 @@ public sealed partial class ConsoleWindow
 
     private sealed record CompactMenuOption(string Label, bool Selected, bool Enabled, Action OnClick, string? Tooltip = null, bool SeparatorAfter = false);
 
-    private static void ShowCompactFlyout(FrameworkElement anchor, IEnumerable<CompactMenuOption> options)
+    private static StackPanel BuildCompactMenuPanel(IEnumerable<CompactMenuOption> options, Action? dismiss = null)
     {
         var panel = new StackPanel { Spacing = 2 };
-        var presenterStyle = new Style(typeof(FlyoutPresenter));
-        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(4)));
-        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 0.0));
-        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0.0));
-        presenterStyle.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(8)));
-        var flyout = new Flyout
-        {
-            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
-            ShouldConstrainToRootBounds = false,
-            FlyoutPresenterStyle = presenterStyle,
-            Content = panel
-        };
         var itemStyle = Application.Current.Resources["VmSelectorButtonStyle"] as Style;
         var dividerBrush = Application.Current.Resources["DividerStrokeColorDefaultBrush"] as Brush;
         foreach (var option in options)
@@ -255,11 +272,29 @@ public sealed partial class ConsoleWindow
                 HorizontalContentAlignment = HorizontalAlignment.Left
             };
             if (!string.IsNullOrWhiteSpace(option.Tooltip)) Tip(button, option.Tooltip);
-            button.Click += (_, _) => { flyout.Hide(); option.OnClick(); };
+            button.Click += (_, _) => { dismiss?.Invoke(); option.OnClick(); };
             panel.Children.Add(button);
             if (option.SeparatorAfter)
                 panel.Children.Add(new Border { Height = 1, Margin = new Thickness(4, 2, 4, 2), Background = dividerBrush });
         }
+        return panel;
+    }
+
+    private static void ShowCompactFlyout(FrameworkElement anchor, IEnumerable<CompactMenuOption> options)
+    {
+        var presenterStyle = new Style(typeof(FlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(4)));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 0.0));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0.0));
+        presenterStyle.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(8)));
+        Flyout? flyout = null;
+        flyout = new Flyout
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+            ShouldConstrainToRootBounds = false,
+            FlyoutPresenterStyle = presenterStyle,
+            Content = BuildCompactMenuPanel(options, () => flyout?.Hide())
+        };
         flyout.ShowAt(anchor);
     }
 
@@ -281,7 +316,7 @@ public sealed partial class ConsoleWindow
             IReadOnlyList<ConsoleDisplayMode> choices;
             try { choices = modes.GetModes(); }
             catch (Exception) { ResizeRejected(); return; }
-            ShowCompactFlyout(Resolution, choices.DistinctBy(mode => (mode.Width, mode.Height)).Select(mode => new CompactMenuOption(
+            ShowCompactFlyout(sender as FrameworkElement ?? Resolution, choices.DistinctBy(mode => (mode.Width, mode.Height)).Select(mode => new CompactMenuOption(
                 L10n.Format("Console_SizeChoice", mode.Width, mode.Height),
                 (mode.Width, mode.Height) == current, true, async () =>
                 {
@@ -351,14 +386,14 @@ public sealed partial class ConsoleWindow
                     FocusGuestSurface();
                 }));
         }
-        ShowCompactFlyout(Resolution, menuOptions);
+        ShowCompactFlyout(sender as FrameworkElement ?? Resolution, menuOptions);
     }
 
     private void OnZoomMenu(object sender, RoutedEventArgs args)
     {
         if (IsEnhanced)
         {
-            ShowCompactFlyout(Zoom, ((int[])[0, 300, 250, 200, 175, 150, 125, 100]).Select(value => new CompactMenuOption(
+            ShowCompactFlyout(sender as FrameworkElement ?? Zoom, ((int[])[0, 300, 250, 200, 175, 150, 125, 100]).Select(value => new CompactMenuOption(
                 ZoomText(value),
                 value == desktopScale,
                 true,
@@ -388,7 +423,7 @@ public sealed partial class ConsoleWindow
                 SeparatorAfter: value == 0)));
             return;
         }
-        ShowCompactFlyout(Zoom, ((int[])[0, 200, 150, 125, 100, 75, 50]).Select(value => new CompactMenuOption(
+        ShowCompactFlyout(sender as FrameworkElement ?? Zoom, ((int[])[0, 200, 150, 125, 100, 75, 50]).Select(value => new CompactMenuOption(
             ZoomText(value),
             value == zoom,
             true,
@@ -413,7 +448,6 @@ public sealed partial class ConsoleWindow
         ShowCompactFlyout((FrameworkElement)sender, options);
     }
 
-    private void OnCapsuleModeToggle(object sender, RoutedEventArgs args) => OnSessionModeMenu(sender, args);
 
     private bool CanRunPower(VmPowerAction action) =>
         !busyPower || (activePowerAction != VmPowerAction.TurnOff
@@ -422,6 +456,11 @@ public sealed partial class ConsoleWindow
 
     private void OnPowerMenu(object sender, RoutedEventArgs args)
     {
+        if (ReferenceEquals(sender, CapsulePower) && powerState != VmState.Running)
+        {
+            RunPower(VmPowerAction.Start);
+            return;
+        }
         var menu = new MenuFlyout();
         void Add(VmPowerAction action, string key, string glyph, bool filled = false)
         {
@@ -433,11 +472,78 @@ public sealed partial class ConsoleWindow
         }
         if (SavePrimary) Add(VmPowerAction.Stop, "Dash_Power_ShutDown", "\uF60F");
         else Add(VmPowerAction.Save, "Dash_Power_SaveState", "\uF680");
+        if (ReferenceEquals(sender, CapsulePower))
+        {
+            if (SavePrimary) Add(VmPowerAction.Save, "Dash_Power_SaveState", "\uF680");
+            else Add(VmPowerAction.Stop, "Dash_Power_ShutDown", "\uF60F");
+        }
         Add(VmPowerAction.Restart, "Dash_Power_Restart", "\uF13E");
         Add(VmPowerAction.Suspend, "Dash_Power_Pause", "\uF5AC", true);
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(VmPowerAction.TurnOff, "Dash_Power_ForceTurnOff", "\uF60F");
-        menu.ShowAt(PowerDrop);
+        menu.ShowAt(sender as FrameworkElement ?? PowerDrop);
+    }
+
+    private void ApplyFullscreenBarVisibility()
+    {
+        var items = Appearance.Settings.FullscreenBarItems;
+        bool showName = items.HasFlag(ConsoleFullscreenBarItems.VmName);
+        CapsuleSwitcher.Visibility = ShowWhen(showName);
+        CapsuleSep.Visibility = ShowWhen(showName);
+        CapsulePower.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Power));
+        CapsuleResolution.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Resolution));
+        CapsuleZoom.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Zoom));
+        CapsuleMode.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.SessionMode));
+        CapsuleAudio.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Audio));
+        CapsuleMic.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Mic));
+        CapsuleSas.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Sas));
+        CapsuleFps.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Fps));
+        CapsuleScreenshot.Visibility = ShowWhen(items.HasFlag(ConsoleFullscreenBarItems.Screenshot));
+    }
+
+    private void OnCapsuleContextRequested(object sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs args)
+    {
+        args.Handled = true;
+        var current = Appearance.Settings.FullscreenBarItems;
+        var menu = ContextMenuHelper.CreateMenu();
+        menu.Opened += (_, _) => capsuleTimer.Stop();
+        menu.Closed += (_, _) =>
+        {
+            if (fullscreen && !pinned && !capsuleTimer.IsEnabled)
+                capsuleTimer.Start();
+        };
+
+        void AddToggle(ConsoleFullscreenBarItems flag, string labelKey)
+        {
+            var item = new ToggleMenuFlyoutItem
+            {
+                Text = L10n.Get(labelKey),
+                IsChecked = current.HasFlag(flag)
+            };
+            item.Click += (_, _) =>
+            {
+                var latest = Appearance.Settings.FullscreenBarItems;
+                var next = latest.HasFlag(flag) ? latest & ~flag : latest | flag;
+                Appearance.Set(Appearance.Settings with { ConsoleFullscreenBarMask = (int)next });
+            };
+            menu.Items.Add(item);
+        }
+
+        AddToggle(ConsoleFullscreenBarItems.VmName, "Console_FsItem_VmName");
+        AddToggle(ConsoleFullscreenBarItems.Power, "Console_FsItem_Power");
+        AddToggle(ConsoleFullscreenBarItems.Resolution, "Console_FsItem_Resolution");
+        AddToggle(ConsoleFullscreenBarItems.Zoom, "Console_FsItem_Zoom");
+        AddToggle(ConsoleFullscreenBarItems.SessionMode, "Console_FsItem_SessionMode");
+        AddToggle(ConsoleFullscreenBarItems.Audio, "Console_FsItem_Audio");
+        AddToggle(ConsoleFullscreenBarItems.Mic, "Console_FsItem_Mic");
+        AddToggle(ConsoleFullscreenBarItems.Sas, "Console_Sas");
+        AddToggle(ConsoleFullscreenBarItems.Fps, "Console_Fps");
+        AddToggle(ConsoleFullscreenBarItems.Screenshot, "Console_FsItem_Screenshot");
+
+        if (args.TryGetPosition(Capsule, out var pos))
+            ContextMenuHelper.ShowAtPointer(menu, Capsule, pos);
+        else
+            menu.ShowAt(Capsule);
     }
 
     private void OnStateAction(object sender, RoutedEventArgs e)
@@ -649,6 +755,6 @@ public sealed partial class ConsoleWindow
             }
             list.Children.Add(grid);
         }
-        flyout.ShowAt(Switcher);
+        flyout.ShowAt(sender as FrameworkElement ?? Switcher);
     }, Notify);
 }

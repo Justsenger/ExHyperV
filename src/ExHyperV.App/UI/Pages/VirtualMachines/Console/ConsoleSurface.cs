@@ -17,13 +17,34 @@ internal sealed partial class ConsoleSurface : UserControl
         protected override bool ReleaseHandle() => icon ? DestroyIcon(handle) : DestroyCursor(handle);
     }
 
-    private CursorHandle? blankHandle, remoteCursorHandle;
+    private const int CursorCacheCapacity = 24;
+    private const long CursorBaseSizeTtlMs = 5000;
+    private static long cachedCursorBaseTick = long.MinValue;
+    private static int cachedCursorBaseSize = 32;
+
+    private readonly record struct CursorCacheKey(
+        int Width, int Height, int HotX, int HotY,
+        int ScaledWidth, int ScaledHeight, int ScaledHotX, int ScaledHotY,
+        ulong PixelHash, int PixelLength);
+
+    private sealed class CachedCursor(CursorCacheKey key, byte[] sourcePixels, CursorHandle handle, InputCursor cursor)
+    {
+        internal CursorCacheKey Key { get; } = key;
+        internal byte[] SourcePixels { get; } = sourcePixels;
+        internal CursorHandle Handle { get; } = handle;
+        internal InputCursor Cursor { get; } = cursor;
+    }
+
+    private CursorHandle? blankHandle;
+    private readonly List<CachedCursor> cursorCache = new(CursorCacheCapacity);
 
     public ConsoleSurface()
     {
         Unloaded += (_, _) =>
         {
             ResetCursor();
+            DisposeCursorCache();
+            blankCursor?.Dispose();
             blankCursor = null;
             blankHandle?.Dispose();
             blankHandle = null;
@@ -35,7 +56,6 @@ internal sealed partial class ConsoleSurface : UserControl
         var target = enabled ? (blankCursor ??= CreateBlankCursor()) : viewerCursor;
         if (!ReferenceEquals(ProtectedCursor, target))
             ProtectedCursor = target;
-        DestroyRemoteHandle();
     }
 
     internal static double GetDpiScaleForWindow(nint hwnd)
@@ -56,14 +76,33 @@ internal sealed partial class ConsoleSurface : UserControl
 
     private static int ReadCursorBaseSize()
     {
+        long now = Environment.TickCount64;
+        long last = Volatile.Read(ref cachedCursorBaseTick);
+        if (last != long.MinValue && unchecked(now - last) < CursorBaseSizeTtlMs)
+            return Volatile.Read(ref cachedCursorBaseSize);
+
         const uint RrfRtRegDword = 0x00000010;
         nint hKeyCurrentUser = unchecked((nint)0x80000001u);
         uint value = 0;
         uint size = sizeof(uint);
-        return RegGetValueW(hKeyCurrentUser, @"Control Panel\Cursors", "CursorBaseSize",
+        int result = RegGetValueW(hKeyCurrentUser, @"Control Panel\Cursors", "CursorBaseSize",
             RrfRtRegDword, out _, out value, ref size) == 0
             ? unchecked((int)value)
             : 32;
+        Volatile.Write(ref cachedCursorBaseSize, result);
+        Volatile.Write(ref cachedCursorBaseTick, now);
+        return result;
+    }
+
+    private static ulong ComputePixelHash(byte[] pixels)
+    {
+        ulong hash = 14695981039346656037ul;
+        foreach (byte b in pixels)
+        {
+            hash ^= b;
+            hash *= 1099511628211ul;
+        }
+        return hash;
     }
 
     public void SetRemoteCursor(int width, int height, int hotX, int hotY, byte[]? bgraPixels,
@@ -79,6 +118,25 @@ internal sealed partial class ConsoleSurface : UserControl
 
         var metrics = ConsoleDisplayPolicy.ComputeCursorMetrics(
             width, height, hotX, hotY, hostRasterScale, GetHostCursorFactor(hostRasterScale), guestScale);
+        var key = new CursorCacheKey(
+            width, height, hotX, hotY,
+            metrics.Width, metrics.Height, metrics.HotX, metrics.HotY,
+            ComputePixelHash(bgraPixels), bgraPixels.Length);
+
+        for (int i = 0; i < cursorCache.Count; i++)
+        {
+            var entry = cursorCache[i];
+            if (entry.Key != key || !entry.SourcePixels.AsSpan().SequenceEqual(bgraPixels)) continue;
+            if (i > 0)
+            {
+                cursorCache.RemoveAt(i);
+                cursorCache.Insert(0, entry);
+            }
+            if (!ReferenceEquals(ProtectedCursor, entry.Cursor))
+                ProtectedCursor = entry.Cursor;
+            return;
+        }
+
         byte[] scaled = ConsoleDisplayPolicy.ScaleBgraCursor(width, height, bgraPixels, metrics.Width, metrics.Height);
 
         var (handle, cursor) = CreateRemoteCursor(metrics.Width, metrics.Height, metrics.HotX, metrics.HotY, scaled);
@@ -92,20 +150,38 @@ internal sealed partial class ConsoleSurface : UserControl
         var owner = new CursorHandle(handle, true);
         try { ProtectedCursor = cursor; }
         catch { owner.Dispose(); throw; }
-        DestroyRemoteHandle();
-        remoteCursorHandle = owner;
+
+        byte[] copy = GC.AllocateUninitializedArray<byte>(bgraPixels.Length);
+        Buffer.BlockCopy(bgraPixels, 0, copy, 0, bgraPixels.Length);
+        cursorCache.Insert(0, new CachedCursor(key, copy, owner, cursor));
+        while (cursorCache.Count > CursorCacheCapacity)
+        {
+            int tail = cursorCache.Count - 1;
+            var evicted = cursorCache[tail];
+            cursorCache.RemoveAt(tail);
+            if (!ReferenceEquals(ProtectedCursor, evicted.Cursor))
+            {
+                evicted.Cursor.Dispose();
+                evicted.Handle.Dispose();
+            }
+        }
     }
 
     public void ResetCursor()
     {
-        ProtectedCursor = viewerCursor;
-        DestroyRemoteHandle();
+        if (!ReferenceEquals(ProtectedCursor, viewerCursor))
+            ProtectedCursor = viewerCursor;
     }
 
-    private void DestroyRemoteHandle()
+    private void DisposeCursorCache()
     {
-        remoteCursorHandle?.Dispose();
-        remoteCursorHandle = null;
+        foreach (var entry in cursorCache)
+        {
+            if (!ReferenceEquals(ProtectedCursor, entry.Cursor))
+                entry.Cursor.Dispose();
+            entry.Handle.Dispose();
+        }
+        cursorCache.Clear();
     }
 
     private InputCursor? CreateBlankCursor()

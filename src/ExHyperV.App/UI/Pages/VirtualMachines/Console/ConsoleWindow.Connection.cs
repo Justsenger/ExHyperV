@@ -92,11 +92,16 @@ public sealed partial class ConsoleWindow
         ClearResizeFreeze();
     }
 
+    internal static void SyncPreferredMode(Guid id, ConsoleSessionMode mode)
+    {
+        if (Preferences.TryGetValue(id, out var remembered))
+            Preferences[id] = remembered with { Mode = mode };
+    }
+
     private static ConsoleSessionMode PreferredMode(Guid id)
     {
         if (Preferences.TryGetValue(id, out var remembered)) return remembered.Mode;
-        var mode = Appearance.Settings.DefaultConsoleSession;
-        return mode == ConsoleSessionMode.External && !Appearance.Settings.ShowExtensionEntries ? ConsoleSessionMode.RdpBasic : mode;
+        return Appearance.Settings.GetDefaultConsoleSession(id);
     }
 
     private void BeginMonitoring()
@@ -503,6 +508,7 @@ public sealed partial class ConsoleWindow
                 }
                 if (mode == ConsoleSessionMode.RdpEnhanced)
                     disconnectHint = info.ErrorCode == 0xfffffffe ? "Console_EnhancedTimeout" :
+                        info.ErrorCode == 0x00010005 ? "Console_EnhancedTakenOver" :
                         guestEstablished ? "Console_EnhancedEnded" : null;
                 extensionStatus = snapshot != null;
                 if (snapshot != null && !retryPending)
@@ -527,7 +533,13 @@ public sealed partial class ConsoleWindow
 
         var video = session.Video;
         var cursorSource = session as IConsoleCursorStateSource ?? video as IConsoleCursorStateSource;
-        void CursorShape(ConsoleCursor? shape) => Post(() => { cursorShape = shape; receivedShape = true; UpdateCursorShape(); });
+        void CursorShape(ConsoleCursor? shape) => Post(() =>
+        {
+            if (receivedShape && SameCursorShape(cursorShape, shape)) return;
+            cursorShape = shape;
+            receivedShape = true;
+            UpdateCursorShape();
+        });
         void CursorPosition(ConsoleCursorState state) => Post(() => { cursorState = state; UpdateCursor(); });
         void Rejected(uint _) => Post(ResizeRejected);
         void InputReadiness() => Post(() =>
@@ -627,6 +639,9 @@ public sealed partial class ConsoleWindow
         cursorState = null;
         cursorShape = null;
         receivedShape = false;
+#if DEBUG
+        lastLoggedCursorVisible = null;
+#endif
         UpdateCursorShape();
         ClearFrame();
         return sessions.CloseAsync(session);

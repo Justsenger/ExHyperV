@@ -146,6 +146,38 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
+    public void VmConsolePreferencesRoundTripAndInheritGlobalDefaults()
+    {
+        var type = DesktopJson.Default.AppearanceSettings;
+        Guid vmA = Guid.Parse("3b92533f-bb6a-42a1-abb2-52ed18fd7974");
+        Guid vmB = Guid.Parse("911f5d4d-b477-445b-bf5f-28e17cdecab4");
+
+        var basePrefs = new AppearanceSettings
+        {
+            AutoOpenConsole = true,
+            DefaultConsoleSession = ConsoleSessionMode.RdpEnhanced,
+            ShowExtensionEntries = true
+        };
+        Assert.IsTrue(basePrefs.GetAutoOpenConsole(vmA));
+        Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, basePrefs.GetDefaultConsoleSession(vmA));
+
+        var updated = basePrefs
+            .WithVmAutoOpenConsole(vmA, false)
+            .WithVmDefaultConsoleSession(vmA, ConsoleSessionMode.External);
+        Assert.AreSame(updated, updated.WithVmAutoOpenConsole(vmA, false));
+
+        var roundTrip = JsonSerializer.Deserialize(JsonSerializer.Serialize(updated, type), type)!;
+        Assert.IsFalse(roundTrip.GetAutoOpenConsole(vmA));
+        Assert.AreEqual(ConsoleSessionMode.External, roundTrip.GetDefaultConsoleSession(vmA));
+        Assert.IsTrue(roundTrip.GetAutoOpenConsole(vmB));
+        Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, roundTrip.GetDefaultConsoleSession(vmB));
+
+        var clamped = (roundTrip with { ShowExtensionEntries = false }).WithoutExternalConsoleDefaults();
+        Assert.AreEqual(ConsoleSessionMode.RdpBasic, clamped.GetDefaultConsoleSession(vmA));
+        Assert.AreEqual(ConsoleSessionMode.RdpEnhanced, clamped.GetDefaultConsoleSession(vmB));
+    }
+
+    [TestMethod]
     public async Task RenderWorkerRunsFramesOnDedicatedBackgroundThread()
     {
         int callerThread = Environment.CurrentManagedThreadId;
