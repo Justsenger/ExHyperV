@@ -56,7 +56,7 @@ public sealed partial class HostPage
             UpdateLayout();
             return "sample";
         }
-        if (target is "host-env" or "host-mem" or "host-gpu" or "host-storage")
+        if (target is "host-env" or "host-mem" or "host-gpu" or "host-npu" or "host-storage")
         {
             activeTabIndex = 0;
             PageTabs.Select(0);
@@ -64,22 +64,64 @@ public sealed partial class HostPage
             {
                 "host-mem" => (HostOverviewSection.Memory, HostInventorySlices.Compute),
                 "host-gpu" => (HostOverviewSection.Gpu, HostInventorySlices.Gpu),
+                "host-npu" => (HostOverviewSection.Npu, HostInventorySlices.Gpu),
                 "host-storage" => (HostOverviewSection.Storage, HostInventorySlices.Storage),
                 _ => (HostOverviewSection.Env, HostInventorySlices.Environment)
             };
             try
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 var tok = cts.Token;
                 inventory = await Task.Run(() => sampler.LoadSlicesAsync(inventory, slices, tok), tok).WaitAsync(tok);
+                overviewView.ApplyInventory(inventory);
+                LoadingBar.Visibility = Visibility.Collapsed;
+                UpdateVisibleTab();
+                overviewView.SelectSectionForSnapshot(section);
+
+                if (section == HostOverviewSection.Memory)
+                {
+                    var memSample = await Task.Run(() =>
+                    {
+                        var mem = HostSystemInfoService.TryReadHostMemoryMiB();
+                        var nodes = HostSystemInfoService.TryReadHostMemoryNodes();
+                        return new HostLiveSample
+                        {
+                            Memory = mem is { TotalMiB: > 0 } m && m.AvailableMiB <= m.TotalMiB
+                                ? new((m.TotalMiB - m.AvailableMiB) / 1024d, m.TotalMiB / 1024d, m.AvailableMiB / 1024d,
+                                    (int)Math.Round(100d * (m.TotalMiB - m.AvailableMiB) / m.TotalMiB))
+                                : null,
+                            MemoryNodes = nodes.Count > 0 ? nodes : null
+                        };
+                    }, tok).WaitAsync(tok);
+                    overviewView.ApplyProcessorAndMemory(memSample);
+                }
+
+                if (section is HostOverviewSection.Memory or HostOverviewSection.Gpu or HostOverviewSection.Npu or HostOverviewSection.Storage)
+                {
+                    var scope = overviewView.GetTelemetryScope();
+                    using var devices = new HostDeviceTelemetryService();
+                    using var network = new HostNetworkTelemetryService();
+                    await using var vmQuery = new VmQueryService();
+                    var devSample = await Task.Run(
+                        () => HostTelemetrySampler.SampleDevicesAsync(inventory, devices, network, scope, refreshVms: true, tok, vmQuery),
+                        tok).WaitAsync(tok);
+                    if (section is HostOverviewSection.Gpu or HostOverviewSection.Npu)
+                    {
+                        await Task.Delay(300, tok);
+                        devSample = await Task.Run(
+                            () => HostTelemetrySampler.SampleDevicesAsync(inventory, devices, network, scope, refreshVms: false, tok, vmQuery),
+                            tok).WaitAsync(tok);
+                    }
+                    overviewView.ApplyDeviceSample(devSample);
+                }
             }
             catch
             {
+                overviewView.ApplyInventory(inventory);
+                LoadingBar.Visibility = Visibility.Collapsed;
+                UpdateVisibleTab();
+                overviewView.SelectSectionForSnapshot(section);
             }
-            overviewView.ApplyInventory(inventory);
-            LoadingBar.Visibility = Visibility.Collapsed;
-            UpdateVisibleTab();
-            overviewView.SelectSectionForSnapshot(section);
             UpdateLayout();
             return "live";
         }

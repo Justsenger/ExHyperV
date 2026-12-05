@@ -51,6 +51,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
         string HeaderTitle,
         bool ShowIndex,
         string IndexText,
+        bool IsNpu,
         bool IsUma,
         string VramTitle,
         double TotalVramGb,
@@ -143,8 +144,11 @@ internal sealed partial class HostGpuOverviewView : UserControl
     private string? hoveredKey;
     private string? selectedKey;
 
-    public HostGpuOverviewView()
+    private readonly GpuDeviceKind deviceKindFilter;
+
+    public HostGpuOverviewView(GpuDeviceKind deviceKindFilter = GpuDeviceKind.Gpu)
     {
+        this.deviceKindFilter = deviceKindFilter;
         stageScroll.Content = stageStack;
         stageScroll.AttachScrollbarClearance(stageStack, bottomSpacing: 12);
 
@@ -242,7 +246,12 @@ internal sealed partial class HostGpuOverviewView : UserControl
     private void Render(bool forceTree)
     {
         Color hostColor = HostUiHelpers.GetHostConsumerColor(ActualTheme);
-        var gpus = inventory?.Gpus ?? [];
+        var allDevices = inventory?.Gpus ?? [];
+        var gpus = allDevices
+            .Where(g => deviceKindFilter == GpuDeviceKind.Npu
+                ? g.DeviceKind == GpuDeviceKind.Npu
+                : g.DeviceKind != GpuDeviceKind.Npu)
+            .ToList();
         if (gpus.Count == 0)
         {
             stageStack.Children.Clear();
@@ -253,7 +262,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
             lastLegendSignature = string.Empty;
             stageStack.Children.Add(CreateSectionCard(ActualTheme, new TextBlock
             {
-                Text = L10n.Get("Host_Gpu_NotDetected"),
+                Text = L10n.Get(deviceKindFilter == GpuDeviceKind.Npu ? "Host_Npu_NotDetected" : "Host_Gpu_NotDetected"),
                 FontSize = 13,
                 Foreground = ThemeHelper.ThemeBrush(ActualTheme, "HostOverviewSecondaryBrush")
             }));
@@ -264,12 +273,16 @@ internal sealed partial class HostGpuOverviewView : UserControl
         var gpuActs = lastSample?.Gpus;
         var vmGpus = lastSample?.VmGpus ?? [];
         bool multiGpu = gpus.Count > 1;
+        bool hasMultipleAccelerators = allDevices.Count > 1;
 
         var cards = new List<GpuCardModel>(gpus.Count);
         var vmLegendMap = new Dictionary<string, (string Name, Color Color, double? Peak, double VramGb, List<string> Labels)>(StringComparer.Ordinal);
         double? hostPeakAll = null;
         double hostVramAll = 0;
 
+        int gpuCount = gpus.Count(g => g.DeviceKind != GpuDeviceKind.Npu);
+        int npuCount = gpus.Count(g => g.DeviceKind == GpuDeviceKind.Npu);
+        int gpuIdx = 0, npuIdx = 0;
         for (int i = 0; i < gpus.Count; i++)
         {
             var gpu = gpus[i];
@@ -310,9 +323,12 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 }
             }
 
-            string indexText = L10n.Format("Host_Gpu_GpuPrefix", i);
+            string indexText = gpu.DeviceKind == GpuDeviceKind.Npu
+                ? (npuCount > 1 ? L10n.Format("Host_Gpu_NpuPrefix", npuIdx++) : "NPU")
+                : (gpuCount > 1 ? L10n.Format("Host_Gpu_GpuPrefix", gpuIdx++) : "GPU");
             string cardDisplayTitle = string.IsNullOrWhiteSpace(gpu.Name) ? indexText : gpu.Name;
 
+            bool isNpu = gpu.DeviceKind == GpuDeviceKind.Npu;
             var vmLoads = new List<VmGpuAdapterLoad>();
             foreach (var vm in vmGpus)
             {
@@ -323,28 +339,30 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 double? d3 = null, copy = null, enc = null, dec = null, vramGb = null;
                 if (matchedAdapters.Count > 0)
                 {
-                    d3 = SumNullable(matchedAdapters.Select(a => a.Gpu3dPct));
-                    copy = SumNullable(matchedAdapters.Select(a => a.GpuCopyPct));
-                    enc = SumNullable(matchedAdapters.Select(a => a.GpuEncPct));
-                    dec = SumNullable(matchedAdapters.Select(a => a.GpuDecPct));
+                    d3 = isNpu
+                        ? SumNullable(matchedAdapters.Select(a => a.GpuComputePct))
+                        : SumNullable(matchedAdapters.Select(a => a.Gpu3dPct));
+                    copy = isNpu ? null : SumNullable(matchedAdapters.Select(a => a.GpuCopyPct));
+                    enc = isNpu ? null : SumNullable(matchedAdapters.Select(a => a.GpuEncPct));
+                    dec = isNpu ? null : SumNullable(matchedAdapters.Select(a => a.GpuDecPct));
                     ulong? adVramBytes = SumNullableBytes(matchedAdapters.Select(a => isUma
                         ? (a.SharedMemoryUsedBytes ?? a.CommittedMemoryBytes)
                         : (a.DedicatedMemoryUsedBytes ?? a.LocalMemoryUsedBytes)));
                     if (adVramBytes.HasValue) vramGb = adVramBytes.Value / 1073741824.0;
                 }
-                else if (!multiGpu && (assignedToCard || (vm.AssignedDeviceInstanceIds.Count == 0 && vm.HasEngineInstance)))
+                else if (!hasMultipleAccelerators && (assignedToCard || (!isNpu && vm.AssignedDeviceInstanceIds.Count == 0 && vm.HasEngineInstance)))
                 {
-                    d3 = vm.Gpu3dPct;
-                    copy = vm.GpuCopyPct;
-                    enc = vm.GpuEncPct;
-                    dec = vm.GpuDecPct;
+                    d3 = isNpu ? vm.GpuComputePct : vm.Gpu3dPct;
+                    copy = isNpu ? null : vm.GpuCopyPct;
+                    enc = isNpu ? null : vm.GpuEncPct;
+                    dec = isNpu ? null : vm.GpuDecPct;
                     ulong? vmVramBytes = isUma
                         ? (vm.SharedMemoryUsedBytes ?? vm.CommittedMemoryBytes)
                         : (vm.DedicatedMemoryUsedBytes ?? vm.LocalMemoryUsedBytes);
                     if (vmVramBytes.HasValue) vramGb = vmVramBytes.Value / 1073741824.0;
                 }
 
-                if (!assignedToCard && matchedAdapters.Count == 0 && (multiGpu || !vm.HasEngineInstance))
+                if (!assignedToCard && matchedAdapters.Count == 0 && (hasMultipleAccelerators || isNpu || !vm.HasEngineInstance))
                     continue;
 
                 string vmKey = vm.VmId != Guid.Empty ? $"vm:{vm.VmId:N}" : $"vm:{vm.Name}";
@@ -371,7 +389,8 @@ internal sealed partial class HostGpuOverviewView : UserControl
             double hostVramGb = cardVramUsedGb is { } cv ? Math.Max(0, cv - vmVramSum) : 0;
             hostVramAll += hostVramGb;
 
-            double? card3d = MaxCardReading(act?.Pct3D, vmLoads.Sum(v => v.D3 ?? 0), vmLoads.Any(v => v.D3.HasValue));
+            double? primaryReading = gpu.DeviceKind == GpuDeviceKind.Npu ? (act?.PctCompute ?? act?.Pct3D) : act?.Pct3D;
+            double? card3d = MaxCardReading(primaryReading, vmLoads.Sum(v => v.D3 ?? 0), vmLoads.Any(v => v.D3.HasValue));
             double? cardCopy = MaxCardReading(act?.PctCopy, vmLoads.Sum(v => v.Copy ?? 0), vmLoads.Any(v => v.Copy.HasValue));
             double? cardEnc = MaxCardReading(act?.PctEnc, vmLoads.Sum(v => v.Enc ?? 0), vmLoads.Any(v => v.Enc.HasValue));
             double? cardDec = MaxCardReading(act?.PctDec, vmLoads.Sum(v => v.Dec ?? 0), vmLoads.Any(v => v.Dec.HasValue));
@@ -381,7 +400,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 MaxNullable(SubtractVm(cardEnc, vmLoads.Sum(v => v.Enc ?? 0)), SubtractVm(cardDec, vmLoads.Sum(v => v.Dec ?? 0))));
             hostPeakAll = MaxNullable(hostPeakAll, hostCardPeak);
 
-            bool hasCounters = act != null && (act.Pct3D.HasValue || act.PctCopy.HasValue || act.PctEnc.HasValue || act.PctDec.HasValue || cardVramUsedGb.HasValue);
+            bool hasCounters = act != null && (act.Pct3D.HasValue || act.PctCopy.HasValue || act.PctEnc.HasValue || act.PctDec.HasValue || act.PctCompute.HasValue || cardVramUsedGb.HasValue);
 
             cards.Add(new GpuCardModel(
                 i,
@@ -389,8 +408,9 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 cardDisplayTitle,
                 true,
                 indexText,
+                isNpu,
                 isUma,
-                isUma ? L10n.Get("Host_Gpu_SharedVramTitle") : L10n.Get("Host_Gpu_DedicatedVramTitle"),
+                isNpu ? L10n.Get("Overview_NpuSharedMemory") : (isUma ? L10n.Get("Host_Gpu_SharedVramTitle") : L10n.Get("Host_Gpu_DedicatedVramTitle")),
                 totalVramGb,
                 cardVramUsedGb,
                 hostVramGb,
@@ -459,7 +479,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
             var head = new Grid { ColumnSpacing = 10 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(CreateIconBox(ActualTheme, "\uF211"));
+            head.Children.Add(card.IsNpu ? CreateNpuIconBox(ActualTheme) : CreateIconBox(ActualTheme, "\uF211"));
             bool showIndex = card.ShowIndex && card.HeaderTitle != card.IndexText;
             if (showIndex)
             {
@@ -529,15 +549,16 @@ internal sealed partial class HostGpuOverviewView : UserControl
             }
 
             var engineGrid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
-            var engines = new List<EngineTileVisual>(4);
-            for (int e = 0; e < 4; e++)
+            int engineCount = card.IsNpu ? 1 : 4;
+            var engines = new List<EngineTileVisual>(engineCount);
+            for (int e = 0; e < engineCount; e++)
             {
                 var tileHead = new Grid { ColumnSpacing = 6 };
                 tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 tileHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 tileHead.Children.Add(new TextBlock
                 {
-                    Text = engineTitles[e],
+                    Text = card.IsNpu ? L10n.Get("Overview_GpuCompute") : engineTitles[e],
                     FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = secondary,
@@ -608,18 +629,20 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
         foreach (var cv in cardVisuals)
         {
+            int cardCols = cv.Engines.Count == 1 ? 1 : cols;
+            int cardRows = cv.Engines.Count == 1 ? 1 : rows;
             cv.EngineGrid.ColumnDefinitions.Clear();
-            for (int c = 0; c < cols; c++)
+            for (int c = 0; c < cardCols; c++)
                 cv.EngineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             cv.EngineGrid.RowDefinitions.Clear();
-            for (int r = 0; r < rows; r++)
+            for (int r = 0; r < cardRows; r++)
                 cv.EngineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             for (int i = 0; i < cv.Engines.Count; i++)
             {
-                Grid.SetRow(cv.Engines[i].Root, i / cols);
-                Grid.SetColumn(cv.Engines[i].Root, i % cols);
+                Grid.SetRow(cv.Engines[i].Root, i / cardCols);
+                Grid.SetColumn(cv.Engines[i].Root, i % cardCols);
             }
         }
     }
@@ -633,7 +656,6 @@ internal sealed partial class HostGpuOverviewView : UserControl
         legendBox.BorderBrush = divider;
         hostPinBox.BorderBrush = divider;
         emptyVmNote.Foreground = secondary;
-        emptyVmNote.Text = L10n.Get("Host_Gpu_NoAssignedVms");
 
         hostPinStack.Children.Clear();
         legendGrid.Children.Clear();
@@ -655,8 +677,9 @@ internal sealed partial class HostGpuOverviewView : UserControl
         }
 
         bool hasVmChips = legendChips.Any(c => !c.IsPinned);
+        hostPinBox.BorderThickness = hasVmChips ? new Thickness(0, 0, 0, 1) : new Thickness(0);
         legendGrid.Visibility = hasVmChips ? Visibility.Visible : Visibility.Collapsed;
-        emptyVmNote.Visibility = !hasVmChips && currentCards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        emptyVmNote.Visibility = Visibility.Collapsed;
 
         lastLegendColumns = -1;
         ArrangeLegendColumns();
@@ -669,7 +692,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
         {
             var it = currentLegend[i];
             var chip = legendChips[i];
-            string readout = it.PeakPct is { } p ? $"{p:0.0}%" : "--";
+            string readout = it.PeakPct is { } p ? $"{p:0.0}%" : "—";
             var parts = new List<string> { $"{it.Name} ({readout})" };
             if (it.TotalVramGb > 0.05)
                 parts.Add($"{it.TotalVramGb:0.0} GB");
@@ -778,8 +801,8 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     focus);
             }
 
-            // Update 4 Engine Tiles
-            for (int e = 0; e < 4; e++)
+            // Update Engine Tiles (4 for GPU, 1 Compute tile for NPU)
+            for (int e = 0; e < vis.Engines.Count; e++)
             {
                 double? cardVal = e switch
                 {
@@ -818,7 +841,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     ? "HostOverviewHoverStrokeBrush" : "HostOverviewStrokeBrush");
                 vis.Engines[e].ValueText.Text = (cardVal.HasValue || vmEngineEntries.Count > 0)
                     ? $"{Math.Clamp(displayEngVal, 0, 100):0.0}%"
-                    : "--";
+                    : "—";
 
                 double totalOccupied = hostPct + vmSum;
                 double scale = Math.Max(100.0, totalOccupied);
@@ -843,8 +866,8 @@ internal sealed partial class HostGpuOverviewView : UserControl
 
                 vis.Engines[e].Bar.UpdateToolTip(
                     ActualTheme,
-                    engineTitles[e],
-                    (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : "--",
+                    card.IsNpu ? L10n.Get("Overview_GpuCompute") : engineTitles[e],
+                    (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : "—",
                     engTipRows,
                     focus);
             }

@@ -657,18 +657,23 @@ internal static class HostTelemetryBarHelpers
             icon.RenderTransformOrigin = new Point(0.5, 0.5);
             icon.RenderTransform = new RotateTransform { Angle = rotateAngle };
         }
-        return new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(6),
-            Background = ThemeHelper.ThemeBrush(theme, "HostTopologyIconPlateBrush"),
-            BorderBrush = ThemeHelper.ThemeBrush(theme, "HostTopologyIconStrokeBrush"),
-            BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = icon
-        };
+        return CreateIconBox(theme, icon);
     }
+
+    internal static Border CreateNpuIconBox(ElementTheme theme)
+        => CreateIconBox(theme, AppVectorIcons.CreateNpuIcon(16, ThemeHelper.ThemeBrush(theme, "HostTopologyIconBrush")));
+
+    internal static Border CreateIconBox(ElementTheme theme, UIElement icon) => new()
+    {
+        Width = 30,
+        Height = 30,
+        CornerRadius = new CornerRadius(6),
+        Background = ThemeHelper.ThemeBrush(theme, "HostTopologyIconPlateBrush"),
+        BorderBrush = ThemeHelper.ThemeBrush(theme, "HostTopologyIconStrokeBrush"),
+        BorderThickness = new Thickness(1),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = icon
+    };
 
     internal static string FormatStorageSizeGb(double gb)
     {

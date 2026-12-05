@@ -9,7 +9,7 @@
     </Page.KeyboardAccelerators>
 
     <Grid x:Name="OuterGrid" Margin="0">
-        <Border x:Name="OuterFrame" Background="{ThemeResource HostOverviewStageBrush}" BorderBrush="{ThemeResource HostOverviewStageStrokeBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+        <Border x:Name="OuterFrame" Background="Transparent" BorderThickness="0" CornerRadius="0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

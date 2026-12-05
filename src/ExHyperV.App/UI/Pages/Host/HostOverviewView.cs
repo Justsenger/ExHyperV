@@ -1,23 +1,33 @@
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed partial class HostOverviewView : UserControl
 {
-    private sealed record OverviewNavItem(HostOverviewSection Section, string ResourceKey, string AutoId);
+    private sealed record OverviewNavItem(
+        HostOverviewSection Section,
+        string ResourceKey,
+        string AutoId,
+        string? Glyph = null,
+        double Rotation = 0,
+        bool IsNpuIcon = false);
 
     private static readonly OverviewNavItem[] Items =
     [
-        new(HostOverviewSection.Env, "Host_Tab_Env", "HostOverviewNav_Env"),
-        new(HostOverviewSection.Cpu, "Dash_Tab_Processor", "HostOverviewNav_Cpu"),
-        new(HostOverviewSection.Memory, "Overview_Memory", "HostOverviewNav_Mem"),
-        new(HostOverviewSection.Gpu, "Overview_Gpu", "HostOverviewNav_Gpu"),
-        new(HostOverviewSection.Storage, "Host_Overview_Sub_Storage", "HostOverviewNav_Storage"),
-        new(HostOverviewSection.Network, "Host_Overview_Sub_Network", "HostOverviewNav_Net")
+        new(HostOverviewSection.Env, "Host_Tab_Env", "HostOverviewNav_Env", "\uE9D5"),
+        new(HostOverviewSection.Cpu, "Overview_Cpu", "HostOverviewNav_Cpu", "\uF58E", Rotation: 90),
+        new(HostOverviewSection.Memory, "Overview_Memory", "HostOverviewNav_Mem", "\uEEA0"),
+        new(HostOverviewSection.Gpu, "Overview_Gpu", "HostOverviewNav_Gpu", "\uF211"),
+        new(HostOverviewSection.Npu, "Dash_Sub_Npu", "HostOverviewNav_Npu", IsNpuIcon: true),
+        new(HostOverviewSection.Storage, "Host_Overview_Sub_Storage", "HostOverviewNav_Storage", "\uEDA2"),
+        new(HostOverviewSection.Network, "Host_Overview_Sub_Network", "HostOverviewNav_Net", "\uE839")
     ];
 
     private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 0), ColumnSpacing = 12 };
@@ -29,6 +39,7 @@ internal sealed partial class HostOverviewView : UserControl
     private HostCpuThreadMatrixView? cpuView;
     private HostMemoryRingView? memView;
     private HostGpuOverviewView? gpuView;
+    private HostGpuOverviewView? npuView;
     private HostStorageOverviewView? storageView;
     private HostNetworkOverviewView? networkView;
 
@@ -53,15 +64,51 @@ internal sealed partial class HostOverviewView : UserControl
         subNav.ItemContainerTransitions.Clear();
         foreach (var item in Items)
         {
-            var label = new TextBlock
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 10,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (item.IsNpuIcon)
+            {
+                var iconHost = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+                iconHost.Children.Add(AppVectorIcons.CreateNpuIcon(16));
+                row.Children.Add(iconHost);
+            }
+            else if (item.Rotation != 0)
+            {
+                var iconHost = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+                iconHost.Children.Add(new FontIcon
+                {
+                    Glyph = item.Glyph!,
+                    FontSize = 16,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
+                    RenderTransform = new RotateTransform { Angle = item.Rotation }
+                });
+                row.Children.Add(iconHost);
+            }
+            else if (!string.IsNullOrEmpty(item.Glyph))
+            {
+                row.Children.Add(new FontIcon
+                {
+                    Glyph = item.Glyph,
+                    FontSize = 16,
+                    Width = 18,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+            }
+            row.Children.Add(new TextBlock
             {
                 Text = L10n.Get(item.ResourceKey),
                 FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center
-            };
+            });
             var lvi = new ListViewItem
             {
-                Content = label,
+                Content = row,
                 Tag = item.Section,
                 MinHeight = 44,
                 Margin = new Thickness(0, 1, 0, 1),
@@ -109,6 +156,7 @@ internal sealed partial class HostOverviewView : UserControl
         HostOverviewSection.Cpu => HostInventorySlices.Compute,
         HostOverviewSection.Memory => HostInventorySlices.Compute,
         HostOverviewSection.Gpu => HostInventorySlices.Gpu,
+        HostOverviewSection.Npu => HostInventorySlices.Gpu,
         HostOverviewSection.Storage => HostInventorySlices.Storage,
         HostOverviewSection.Network => HostInventorySlices.Network,
         _ => HostInventorySlices.None
@@ -119,6 +167,7 @@ internal sealed partial class HostOverviewView : UserControl
         HostOverviewSection.Cpu => new(IncludeProcessor: true, IncludeDevices: false, IncludeVmMemory: false, IncludeVmGpu: false, IncludeVmStorage: false, IncludeVmNetwork: false, IncludeVmList: true),
         HostOverviewSection.Memory => new(IncludeProcessor: true, IncludeDevices: false, IncludeVmMemory: true, IncludeVmGpu: false, IncludeVmStorage: false, IncludeVmNetwork: false),
         HostOverviewSection.Gpu => new(IncludeProcessor: false, IncludeDevices: true, IncludeVmMemory: false, IncludeVmGpu: true, IncludeVmStorage: false, IncludeVmNetwork: false),
+        HostOverviewSection.Npu => new(IncludeProcessor: false, IncludeDevices: true, IncludeVmMemory: false, IncludeVmGpu: true, IncludeVmStorage: false, IncludeVmNetwork: false),
         HostOverviewSection.Storage => new(IncludeProcessor: false, IncludeDevices: true, IncludeVmMemory: false, IncludeVmGpu: false, IncludeVmStorage: true, IncludeVmNetwork: false),
         HostOverviewSection.Network => new(false, false, false, false, false, false, IncludeNetworkRates: true),
         _ => default
@@ -167,7 +216,10 @@ internal sealed partial class HostOverviewView : UserControl
         cpuView?.InitializeTopology(snapshot.LogicalProcessorCount, snapshot.CpuModel);
         memView?.UpdateTelemetry(snapshot, merged);
         if (snapshot.HasSlices(HostInventorySlices.Gpu))
+        {
             gpuView?.UpdateTelemetry(snapshot, merged);
+            npuView?.UpdateTelemetry(snapshot, merged);
+        }
         if (snapshot.HasSlices(HostInventorySlices.Storage))
             storageView?.UpdateTelemetry(snapshot, merged);
         if (snapshot.Network != null)
@@ -215,6 +267,7 @@ internal sealed partial class HostOverviewView : UserControl
         if (sample.VmSummary != null)
             memView?.UpdateTelemetry(currentInventory, merged);
         if (activeSection == HostOverviewSection.Gpu) gpuView?.UpdateTelemetry(currentInventory, merged);
+        if (activeSection == HostOverviewSection.Npu) npuView?.UpdateTelemetry(currentInventory, merged);
         if (activeSection == HostOverviewSection.Storage) storageView?.UpdateTelemetry(currentInventory, merged);
         if (activeSection == HostOverviewSection.Network) networkView?.UpdateTelemetry(currentInventory, merged);
     }
@@ -224,6 +277,7 @@ internal sealed partial class HostOverviewView : UserControl
         cpuView?.RefreshTheme();
         memView?.RefreshTheme();
         gpuView?.RefreshTheme();
+        npuView?.RefreshTheme();
         storageView?.RefreshTheme();
         networkView?.RefreshTheme();
     }
@@ -278,9 +332,15 @@ internal sealed partial class HostOverviewView : UserControl
                 break;
 
             case HostOverviewSection.Gpu when gpuView == null && hasGpu:
-                gpuView = new HostGpuOverviewView();
+                gpuView = new HostGpuOverviewView(GpuDeviceKind.Gpu);
                 gpuView.UpdateTelemetry(currentInventory, merged);
                 rightHost.Children.Add(gpuView);
+                break;
+
+            case HostOverviewSection.Npu when npuView == null && hasGpu:
+                npuView = new HostGpuOverviewView(GpuDeviceKind.Npu);
+                npuView.UpdateTelemetry(currentInventory, merged);
+                rightHost.Children.Add(npuView);
                 break;
 
             case HostOverviewSection.Storage when storageView == null && hasStorage:
@@ -307,12 +367,14 @@ internal sealed partial class HostOverviewView : UserControl
         if (cpuView != null) cpuView.Visibility = activeSection == HostOverviewSection.Cpu ? Visibility.Visible : Visibility.Collapsed;
         if (memView != null) memView.Visibility = activeSection == HostOverviewSection.Memory ? Visibility.Visible : Visibility.Collapsed;
         if (gpuView != null) gpuView.Visibility = activeSection == HostOverviewSection.Gpu && hasGpu ? Visibility.Visible : Visibility.Collapsed;
+        if (npuView != null) npuView.Visibility = activeSection == HostOverviewSection.Npu && hasGpu ? Visibility.Visible : Visibility.Collapsed;
         if (storageView != null) storageView.Visibility = activeSection == HostOverviewSection.Storage && hasStorage ? Visibility.Visible : Visibility.Collapsed;
         if (networkView != null) networkView.Visibility = activeSection == HostOverviewSection.Network && hasNetwork ? Visibility.Visible : Visibility.Collapsed;
         UpdateRootMargin();
 
         // Re-sync layout & latest telemetry for cached subviews immediately when switched into view.
         if (activeSection == HostOverviewSection.Gpu && hasGpu) gpuView?.UpdateTelemetry(currentInventory, merged);
+        else if (activeSection == HostOverviewSection.Npu && hasGpu) npuView?.UpdateTelemetry(currentInventory, merged);
         else if (activeSection == HostOverviewSection.Storage && hasStorage) storageView?.UpdateTelemetry(currentInventory, merged);
         else if (activeSection == HostOverviewSection.Network && hasNetwork) networkView?.UpdateTelemetry(currentInventory, merged);
         else if (activeSection == HostOverviewSection.Memory) memView?.UpdateTelemetry(currentInventory, merged);

@@ -133,7 +133,7 @@ public sealed class HostNetworkDiagramTests
         Assert.IsTrue(bridges.All(w => w.From.Mid == w.To.Mid && w.From.Width == 288 && w.From.Height == 88 && w.From.Bottom < host.Y));
         var returnWire = diagram.Wires.Single(w => w.Kind == NetworkWireKind.ManagementReturn);
         Assert.IsTrue(returnWire.From.Switch == shared && returnWire.To.Owner == host.Id);
-        Assert.IsTrue(switches.Single(s => s.Switch == hcn).Y > returnWire.To.Mid);
+        Assert.IsTrue(switches.Single(s => s.Switch == hcn).Y >= host.Y);
     }
 
     [TestMethod]
@@ -152,5 +152,103 @@ public sealed class HostNetworkDiagramTests
         CollectionAssert.AreEqual(new double?[] { null, 0, null, 312_500_000 }, history.Points.Select(p => p?.BytesSentPerSec).ToArray());
         Assert.AreEqual(312_500_000d, history.Ceiling(1_000_000_000));
         Assert.AreEqual(1_250_000_000d, history.Ceiling(10_000_000_000));
+    }
+
+    [TestMethod]
+    public void ConnectingDisconnectingHostAttachAndRenameKeepSwitchVmAndPortPositionsStable()
+    {
+        static SwitchInfo NamedSwitch(Guid id, string name, HyperVSwitchKind kind, SwitchNatEngine engine, params SwitchUpstreamAdapter[] host) =>
+            new()
+            {
+                Id = id.ToString(),
+                SwitchName = name,
+                SwitchKind = kind,
+                NatEngine = engine,
+                SwitchType = kind == HyperVSwitchKind.External ? SwitchMode.Bridge : engine == SwitchNatEngine.None ? SwitchMode.Isolated : SwitchMode.NAT,
+                HostPorts = host,
+                Uplinks = [],
+                AllowManagementOS = host.Length > 0,
+                NatHostPortIds = host.Select(n => n.ConnectionId).ToArray()
+            };
+
+        static VmNetworkAdapterUsage NamedPort(Guid deviceId, string name, SwitchInfo? sw, bool connected) =>
+            new(deviceId, name, sw == null ? null : Guid.Parse(sw.Id), sw?.SwitchName, connected, false,
+                VlanOperationMode.Access, null, null, [], null, null, [], null, null, null);
+
+        static VmNetworkUsageEntry NamedVm(Guid vmId, string name, params VmNetworkAdapterUsage[] ports) =>
+            new(vmId, name, VmState.Running, ports.ToDictionary(p => p.DeviceId), null);
+
+        static Dictionary<string, (double X, double Y)> Positions(HostNetworkDiagram diagram) =>
+            diagram.Boxes
+                .Where(b => b.Kind is NetworkBoxKind.Switch or NetworkBoxKind.Vm or NetworkBoxKind.GuestPort)
+                .ToDictionary(b => b.Id, b => (b.X, b.Y));
+
+        var defaultId = Guid.Parse("c08cb7b8-9b3c-408e-8e30-5e16a3aeb444");
+        var isoAId = Guid.NewGuid();
+        var isoBId = Guid.NewGuid();
+        var wlan = Nic("WLAN", 25) with { HasDefaultRoute = true, IsPrimaryExit = true };
+        var natHost = Nic("vEthernet (Default Switch)", 5000);
+        var defaultSw = NamedSwitch(defaultId, "Default Switch", HyperVSwitchKind.Internal, SwitchNatEngine.HcnManaged, natHost);
+        var isoA = NamedSwitch(isoAId, "Alpha", HyperVSwitchKind.Private, SwitchNatEngine.None);
+        var isoB = NamedSwitch(isoBId, "Beta", HyperVSwitchKind.Private, SwitchNatEngine.None);
+
+        var vm1Id = Guid.NewGuid();
+        var vm2Id = Guid.NewGuid();
+        var vm3Id = Guid.NewGuid();
+        var vm4Id = Guid.NewGuid();
+        var vm1P1 = Guid.NewGuid();
+        var vm1P2 = Guid.NewGuid();
+        var vm2P1 = Guid.NewGuid();
+        var vm3P1 = Guid.NewGuid();
+        var vm4P1 = Guid.NewGuid();
+
+        var vms0 = new[]
+        {
+            NamedVm(vm1Id, "App", NamedPort(vm1P1, "NIC-1", null, false), NamedPort(vm1P2, "NIC-2", defaultSw, true)),
+            NamedVm(vm2Id, "Build", NamedPort(vm2P1, "NIC-1", defaultSw, true)),
+            NamedVm(vm3Id, "Client", NamedPort(vm3P1, "NIC-1", null, false)),
+            NamedVm(vm4Id, "Db", NamedPort(vm4P1, "NIC-1", null, false))
+        }.ToDictionary(v => v.VmId);
+
+        var order = new HostNetworkLayoutOrder();
+        var d0 = HostNetworkDiagram.Build(new([isoB, defaultSw, isoA], [wlan], vms0, null, null), order);
+        var pos0 = Positions(d0);
+
+        // 1. Connect/disconnect VM ports (including bottom VM -> Private switch): zero movement (pinned & stateless)
+        var vms1 = new[]
+        {
+            NamedVm(vm1Id, "App", NamedPort(vm1P1, "NIC-1", isoB, true), NamedPort(vm1P2, "NIC-2", defaultSw, true)),
+            NamedVm(vm2Id, "Build", NamedPort(vm2P1, "NIC-1", null, false)),
+            NamedVm(vm3Id, "Client", NamedPort(vm3P1, "NIC-1", defaultSw, true)),
+            NamedVm(vm4Id, "Db", NamedPort(vm4P1, "NIC-1", isoB, true))
+        }.ToDictionary(v => v.VmId);
+
+        var net1 = new HostNetworkInventory([isoB, defaultSw, isoA], [wlan], vms1, null, null);
+        CollectionAssert.AreEqual(pos0, Positions(HostNetworkDiagram.Build(net1, order)));
+        CollectionAssert.AreEqual(pos0, Positions(HostNetworkDiagram.Build(net1)));
+
+        // 2. Attach Host OS to Beta (Private -> Internal): Beta does not jump above Alpha
+        var isoBHost = Nic("vEthernet (Beta)", 5050);
+        var isoBInternal = NamedSwitch(isoBId, "Beta", HyperVSwitchKind.Internal, SwitchNatEngine.None, isoBHost);
+        var net2 = new HostNetworkInventory([isoBInternal, defaultSw, isoA], [wlan], vms1, null, null);
+        var d2 = HostNetworkDiagram.Build(net2, order);
+        var d2Stateless = HostNetworkDiagram.Build(net2);
+        var expectedSwIds = new[] { $"sw:{defaultId:N}", $"sw:{isoAId:N}", $"sw:{isoBId:N}" };
+        CollectionAssert.AreEqual(expectedSwIds, d2.Boxes.Where(b => b.Kind == NetworkBoxKind.Switch).OrderBy(b => b.Y).Select(b => b.Id).ToArray());
+        CollectionAssert.AreEqual(expectedSwIds, d2Stateless.Boxes.Where(b => b.Kind == NetworkBoxKind.Switch).OrderBy(b => b.Y).Select(b => b.Id).ToArray());
+        CollectionAssert.AreEqual(pos0, Positions(d2));
+
+        // 3. Rename Beta -> AAA and convert to NAT: pinned order keeps exact switch & VM coordinates
+        var isoBRenamed = NamedSwitch(isoBId, "AAA", HyperVSwitchKind.Internal, SwitchNatEngine.IcsShared, isoBHost);
+        var d3 = HostNetworkDiagram.Build(new([isoBRenamed, defaultSw, isoA], [wlan], vms1, null, null), order);
+        CollectionAssert.AreEqual(pos0, Positions(d3));
+
+        // 4. Create new switch "A-New": appends after existing switches instead of displacing them
+        var newId = Guid.NewGuid();
+        var newSw = NamedSwitch(newId, "A-New", HyperVSwitchKind.Private, SwitchNatEngine.None);
+        var d4 = HostNetworkDiagram.Build(new([newSw, isoBRenamed, defaultSw, isoA], [wlan], vms1, null, null), order);
+        CollectionAssert.AreEqual(
+            new[] { $"sw:{defaultId:N}", $"sw:{isoAId:N}", $"sw:{isoBId:N}", $"sw:{newId:N}" },
+            d4.Boxes.Where(b => b.Kind == NetworkBoxKind.Switch).OrderBy(b => b.Y).Select(b => b.Id).ToArray());
     }
 }

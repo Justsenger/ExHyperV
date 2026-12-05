@@ -284,7 +284,7 @@ internal sealed class HostTelemetrySampler
         try
         {
             var vm = await vmTask.ConfigureAwait(false);
-            if (vm?.Networks == null) throw new InvalidDataException(L10n.Get("Common_Unavailable"));
+            if (vm?.Networks == null) throw new InvalidDataException(L10n.Get("Err_NoValidData"));
             return new(switches, adapters, vm.Networks, error, null);
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
@@ -365,6 +365,7 @@ internal sealed class HostTelemetrySampler
                 fields.Add(VmGpuPerformanceFields.GpuCopy);
                 fields.Add(VmGpuPerformanceFields.GpuEncode);
                 fields.Add(VmGpuPerformanceFields.GpuDecode);
+                fields.Add(VmGpuPerformanceFields.GpuCompute);
                 fields.Add(VmGpuPerformanceFields.HasGpuEngineInstance);
                 fields.Add(VmGpuPerformanceFields.DedicatedMemoryUsedBytes);
                 fields.Add(VmGpuPerformanceFields.SharedMemoryUsedBytes);
@@ -374,6 +375,7 @@ internal sealed class HostTelemetrySampler
                 fields.Add(VmGpuPerformanceFields.AdapterGpuCopy);
                 fields.Add(VmGpuPerformanceFields.AdapterGpuEncode);
                 fields.Add(VmGpuPerformanceFields.AdapterGpuDecode);
+                fields.Add(VmGpuPerformanceFields.AdapterGpuCompute);
                 fields.Add(VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes);
                 fields.Add(VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes);
                 fields.Add(VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes);
@@ -504,7 +506,8 @@ internal sealed class HostTelemetrySampler
                                 ReadAdMem(VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes),
                                 ReadAdMem(VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes),
                                 ReadAdMem(VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes),
-                                ReadAdMem(VmGpuPerformanceFields.AdapterCommittedMemoryBytes)));
+                                ReadAdMem(VmGpuPerformanceFields.AdapterCommittedMemoryBytes),
+                                ReadAdPct(VmGpuPerformanceFields.AdapterGpuCompute)));
                         }
                     }
 
@@ -526,7 +529,8 @@ internal sealed class HostTelemetrySampler
                             ReadMem(VmGpuPerformanceFields.SharedMemoryUsedBytes),
                             ReadMem(VmGpuPerformanceFields.LocalMemoryUsedBytes),
                             ReadMem(VmGpuPerformanceFields.CommittedMemoryBytes),
-                            adapterList));
+                            adapterList,
+                            ReadPct(VmGpuPerformanceFields.GpuCompute)));
                     }
                 }
 
@@ -581,13 +585,13 @@ internal sealed class HostTelemetrySampler
                 if (netList != null)
                 {
                     var nics = row.GetCollection(VmQueryCollection.NetworkAdapters);
-                    var portError = nics.State == VmQueryValueState.Available ? null : nics.Error ?? L10n.Get("Common_Unavailable");
+                    var portError = nics.State == VmQueryValueState.Available ? null : nics.Error ?? L10n.Get("Err_NoValidData");
                     var adapters = new List<VmNetworkAdapterUsage>();
                     foreach (var nRow in nics.Rows)
                     {
                         if (nRow.Get(VmNetworkFields.DeviceId) is not { HasValue: true } device || device.Value == Guid.Empty)
                         {
-                            portError = L10n.Get("Common_Unavailable");
+                            portError = L10n.Get("Err_NoValidData");
                             continue;
                         }
                         T? Value<T>(VmQueryField<T> field) where T : struct => nRow.Get(field) is { HasValue: true } value ? value.Value : null;
@@ -599,7 +603,7 @@ internal sealed class HostTelemetrySampler
                             nRow.Get(VmNetworkFields.IpAddressSource).Value, isRunning ? Value(VmNetworkFields.SendBytesPerSecond) : null,
                             isRunning ? Value(VmNetworkFields.ReceiveBytesPerSecond) : null));
                     }
-                    if (id == Guid.Empty && !Guid.TryParse(row.Key, out id)) throw new InvalidDataException(L10n.Get("Common_Unavailable"));
+                    if (id == Guid.Empty && !Guid.TryParse(row.Key, out id)) throw new InvalidDataException(L10n.Get("Err_NoValidData"));
                     netList.Add(id, new(id, name, state.HasValue ? state.Value : null, adapters.ToDictionary(p => p.DeviceId), portError));
                 }
             }

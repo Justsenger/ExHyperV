@@ -463,7 +463,6 @@ internal sealed partial class HostStorageOverviewView : UserControl
         legendBox.BorderBrush = divider;
         hostPinBox.BorderBrush = divider;
         emptyVmNote.Foreground = secondary;
-        emptyVmNote.Text = L10n.Get("Host_Storage_NoDiskVms");
 
         hostPinStack.Children.Clear();
         legendGrid.Children.Clear();
@@ -485,8 +484,9 @@ internal sealed partial class HostStorageOverviewView : UserControl
         }
 
         bool hasVmChips = legendChips.Any(c => !c.IsPinned);
+        hostPinBox.BorderThickness = hasVmChips ? new Thickness(0, 0, 0, 1) : new Thickness(0);
         legendGrid.Visibility = hasVmChips ? Visibility.Visible : Visibility.Collapsed;
-        emptyVmNote.Visibility = !hasVmChips && currentCards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        emptyVmNote.Visibility = Visibility.Collapsed;
 
         lastLegendColumns = -1;
         ArrangeLegendColumns();

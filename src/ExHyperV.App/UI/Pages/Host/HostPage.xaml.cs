@@ -11,6 +11,7 @@ namespace ExHyperV.App.UI.Pages.Host;
 public sealed partial class HostPage : Page, IDashboardFeedbackHost
 {
     private static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan TelemetryGracePeriod = TimeSpan.FromSeconds(45);
 
     private readonly HostTelemetrySampler sampler = new();
     private readonly HostOverviewView overviewView = new();
@@ -18,6 +19,19 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
 
     private readonly DispatcherTimer networkInventoryTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer successToastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
+    private readonly DispatcherTimer telemetryGraceTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+
+    private HostDeviceTelemetryService? deviceTelemetry;
+    private HostNetworkTelemetryService? networkTelemetry;
+    private VmQueryService? hostVmQuery;
+    private long processorGraceUntil;
+    private long deviceGraceUntil;
+    private HostTelemetryScope lastDeviceScope;
+    private readonly object telemetryWakeGate = new();
+    private TaskCompletionSource? processorWake;
+    private bool processorWakePending;
+    private TaskCompletionSource? deviceWake;
+    private bool deviceWakePending;
 
     private HostInventorySnapshot inventory = HostTelemetrySampler.CreateInitialSnapshot();
     private CancellationTokenSource? inventoryCts;
@@ -43,7 +57,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         if (windowVisible == visible) return;
         windowVisible = visible;
-        EnsureTelemetryState();
+        EnsureTelemetryState(wakeRunning: visible);
     }
 
     internal async Task RunHostOperationAsync(Func<Task> action)
@@ -83,6 +97,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
                 _ = EnsureRequiredSlicesAsync(HostInventorySlices.Network, showProgress: false);
         };
         successToastTimer.Tick += (_, _) => HideSuccessToast();
+        telemetryGraceTimer.Tick += (_, _) => EnsureTelemetryState();
         HostNoticeBanner.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncNoticeBannerClearance());
         HostNoticeBanner.SizeChanged += (_, _) => SyncNoticeBannerClearance();
 
@@ -99,11 +114,23 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         DetachAppearance();
         stopping = true;
         pageActive = false;
+        processorGraceUntil = 0;
+        deviceGraceUntil = 0;
+        telemetryGraceTimer.Stop();
         networkInventoryTimer.Stop();
         inventoryCts?.Cancel();
         processorCts?.Cancel();
         deviceCts?.Cancel();
         await Task.WhenAll(pendingOperations.Append(processorTask).Append(deviceTask).Append(inventoryTask).ToArray());
+        deviceTelemetry?.Dispose();
+        deviceTelemetry = null;
+        networkTelemetry?.Dispose();
+        networkTelemetry = null;
+        if (hostVmQuery is { } vmQuery)
+        {
+            hostVmQuery = null;
+            await vmQuery.DisposeAsync();
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs args) => await UiEvent.RunAsync(async () =>
@@ -135,8 +162,7 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         pageActive = false;
         networkInventoryTimer.Stop();
         inventoryCts?.Cancel();
-        processorCts?.Cancel();
-        deviceCts?.Cancel();
+        EnsureTelemetryState();
     }
 
     private async void OnTabSelectionRequested(int index) => await UiEvent.RunAsync(async () =>
@@ -147,16 +173,16 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         activeTabIndex = index;
         PageTabs.Select(index);
         UpdateVisibleTab();
-        EnsureTelemetryState();
+        EnsureTelemetryState(wakeRunning: index == 0);
         await EnsureRequiredSlicesAsync();
     }, message => ShowSettingsNotice(message));
 
     private async void OnOverviewSectionChanged(HostOverviewSection section) => await UiEvent.RunAsync(async () =>
     {
-        if (section is HostOverviewSection.Cpu or HostOverviewSection.Memory or HostOverviewSection.Gpu or HostOverviewSection.Storage or HostOverviewSection.Network)
+        if (section is HostOverviewSection.Cpu or HostOverviewSection.Memory or HostOverviewSection.Gpu or HostOverviewSection.Npu or HostOverviewSection.Storage or HostOverviewSection.Network)
             Interlocked.Exchange(ref forceNextVmRefresh, 1);
         UpdateVisibleTab();
-        EnsureTelemetryState();
+        EnsureTelemetryState(wakeRunning: true);
         await EnsureRequiredSlicesAsync();
     }, message => ShowSettingsNotice(message));
 
@@ -165,8 +191,6 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (isImmersive == immersive) return;
         isImmersive = immersive;
         PageTabs.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        OuterFrame.BorderThickness = immersive ? new Thickness(0) : new Thickness(1, 1, 0, 0);
-        OuterFrame.CornerRadius = immersive ? new CornerRadius(0) : new CornerRadius(8, 0, 0, 0);
         ImmersiveRequested?.Invoke(immersive);
     }
 
@@ -216,10 +240,10 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         if (activeSlices == HostInventorySlices.None)
             activeSlices = HostInventorySlices.Environment | HostInventorySlices.Compute;
 
-        return EnsureRequiredSlicesAsync(activeSlices);
+        return EnsureRequiredSlicesAsync(activeSlices, forceRestart: true);
     }
 
-    private Task EnsureRequiredSlicesAsync(HostInventorySlices? explicitSlices = null, bool showProgress = true)
+    private Task EnsureRequiredSlicesAsync(HostInventorySlices? explicitSlices = null, bool showProgress = true, bool forceRestart = false)
     {
         if (!pageActive || stopping) return Task.CompletedTask;
         var required = explicitSlices ?? RequiredSlicesForActiveView();
@@ -229,12 +253,12 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
             if ((RequiredSlicesForActiveView() & ~inventory.LoadedSlices) == HostInventorySlices.None)
                 LoadingBar.Visibility = Visibility.Collapsed;
             UpdateVisibleTab();
-            EnsureTelemetryState();
+            EnsureTelemetryState(wakeRunning: true);
             ScheduleBackgroundPreload();
             return Task.CompletedTask;
         }
 
-        if (inventoryCts is { IsCancellationRequested: false } && (missing & ~inFlightSlices) == HostInventorySlices.None)
+        if (!forceRestart && inventoryCts is { IsCancellationRequested: false } && (missing & ~inFlightSlices) == HostInventorySlices.None)
         {
             if (showProgress)
                 LoadingBar.Visibility = Visibility.Visible;
@@ -353,33 +377,152 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         return default;
     }
 
-    private void EnsureTelemetryState()
+    private static bool HasDeviceScope(HostTelemetryScope scope) =>
+        scope.IncludeDevices || scope.IncludeVmMemory || scope.IncludeVmList || scope.IncludeNetworkRates;
+
+    private HostTelemetryScope GetEffectiveDeviceScope()
     {
+        var active = GetActiveTelemetryScope();
+        return HasDeviceScope(active) ? active : lastDeviceScope;
+    }
+
+    private void SignalWake(ref bool pending, ref TaskCompletionSource? tcs)
+    {
+        TaskCompletionSource? toComplete;
+        lock (telemetryWakeGate)
+        {
+            pending = true;
+            toComplete = tcs;
+            tcs = null;
+        }
+        toComplete?.TrySetResult();
+    }
+
+    private async Task WaitHostIntervalOrWakeAsync(bool isProcessor, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Task wakeTask;
+        lock (telemetryWakeGate)
+        {
+            if (isProcessor)
+            {
+                if (processorWakePending) { processorWakePending = false; return; }
+                processorWake ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                wakeTask = processorWake.Task;
+            }
+            else
+            {
+                if (deviceWakePending) { deviceWakePending = false; return; }
+                deviceWake ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                wakeTask = deviceWake.Task;
+            }
+        }
+
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task delayTask = Task.Delay(SampleInterval, delayCts.Token);
+        Task completed = await Task.WhenAny(delayTask, wakeTask);
+        if (ReferenceEquals(completed, wakeTask))
+        {
+            delayCts.Cancel();
+            token.ThrowIfCancellationRequested();
+            lock (telemetryWakeGate)
+            {
+                if (isProcessor) processorWakePending = false;
+                else deviceWakePending = false;
+            }
+            return;
+        }
+        await delayTask;
+    }
+
+    private void EnsureTelemetryState(bool wakeRunning = false)
+    {
+        if (!windowVisible || stopping)
+        {
+            processorGraceUntil = 0;
+            deviceGraceUntil = 0;
+            telemetryGraceTimer.Stop();
+            processorCts?.Cancel();
+            deviceCts?.Cancel();
+            return;
+        }
+
+        long now = Stopwatch.GetTimestamp();
+        long graceTicks = (long)(TelemetryGracePeriod.TotalSeconds * Stopwatch.Frequency);
         var scope = GetActiveTelemetryScope();
-        bool wantProcessor = scope.IncludeProcessor;
-        bool wantDevices = scope.IncludeDevices || scope.IncludeVmMemory || scope.IncludeVmList || scope.IncludeNetworkRates;
+        bool needProcessorNow = scope.IncludeProcessor;
+        bool needDevicesNow = HasDeviceScope(scope);
+        if (needDevicesNow) lastDeviceScope = scope;
+
+        bool procRunning = processorCts is { IsCancellationRequested: false };
+        bool wantProcessor = needProcessorNow;
+        if (needProcessorNow)
+        {
+            processorGraceUntil = 0;
+        }
+        else if (procRunning)
+        {
+            if (processorGraceUntil == 0) processorGraceUntil = now + graceTicks;
+            wantProcessor = now < processorGraceUntil;
+        }
+        else
+        {
+            processorGraceUntil = 0;
+        }
+
+        bool devRunning = deviceCts is { IsCancellationRequested: false };
+        bool wantDevices = needDevicesNow;
+        if (needDevicesNow)
+        {
+            deviceGraceUntil = 0;
+        }
+        else if (devRunning && HasDeviceScope(lastDeviceScope))
+        {
+            if (deviceGraceUntil == 0) deviceGraceUntil = now + graceTicks;
+            wantDevices = now < deviceGraceUntil;
+        }
+        else
+        {
+            deviceGraceUntil = 0;
+        }
 
         if (!wantProcessor)
         {
+            processorGraceUntil = 0;
             processorCts?.Cancel();
         }
-        else if (processorCts is not { IsCancellationRequested: false })
+        else if (!procRunning)
         {
+            lock (telemetryWakeGate) processorWakePending = false;
             var cts = new CancellationTokenSource();
             processorCts = cts;
             processorTask = RunProcessorLoopAsync(processorTask, cts);
         }
+        else if (wakeRunning && needProcessorNow)
+        {
+            SignalWake(ref processorWakePending, ref processorWake);
+        }
 
         if (!wantDevices)
         {
+            deviceGraceUntil = 0;
             deviceCts?.Cancel();
         }
-        else if (deviceCts is not { IsCancellationRequested: false })
+        else if (!devRunning)
         {
+            lock (telemetryWakeGate) deviceWakePending = false;
             var cts = new CancellationTokenSource();
             deviceCts = cts;
             deviceTask = RunDeviceLoopAsync(deviceTask, cts);
         }
+        else if (wakeRunning && needDevicesNow)
+        {
+            SignalWake(ref deviceWakePending, ref deviceWake);
+        }
+
+        bool anyGrace = processorGraceUntil > 0 || deviceGraceUntil > 0;
+        if (anyGrace && !telemetryGraceTimer.IsEnabled) telemetryGraceTimer.Start();
+        else if (!anyGrace && telemetryGraceTimer.IsEnabled) telemetryGraceTimer.Stop();
     }
 
     private async Task RunProcessorLoopAsync(Task previous, CancellationTokenSource cts)
@@ -438,45 +581,47 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     {
         await using var cpu = await Task.Run(() => new HostCpuThreadMonitorService(), token);
         var warmup = Stopwatch.StartNew();
-        using var timer = new PeriodicTimer(SampleInterval);
         do
         {
             var sample = await Task.Run(() => HostTelemetrySampler.SampleProcessorAndMemory(cpu), token);
             token.ThrowIfCancellationRequested();
-            overviewView.ApplyProcessorAndMemory(sample);
+            if (!stopping) overviewView.ApplyProcessorAndMemory(sample);
             if (sample.CpuReport?.Sample.State == ExHyperV.Models.PerformanceSampleState.WarmingUp &&
                 warmup.Elapsed < SampleInterval)
             {
                 await Task.Delay(150, token);
                 continue;
             }
-            await timer.WaitForNextTickAsync(token);
+            await WaitHostIntervalOrWakeAsync(isProcessor: true, token);
         } while (!token.IsCancellationRequested);
     }
 
     private async Task SampleDeviceLoopAsync(CancellationToken token)
     {
-        using var devices = new HostDeviceTelemetryService();
-        using var network = new HostNetworkTelemetryService();
-        await using var vmQuery = new VmQueryService();
-        using var timer = new PeriodicTimer(SampleInterval);
+        var devices = deviceTelemetry ??= new HostDeviceTelemetryService();
+        var network = networkTelemetry ??= new HostNetworkTelemetryService();
+        var vmQuery = hostVmQuery ??= new VmQueryService();
         int tick = 0;
-        do
+        while (!token.IsCancellationRequested)
         {
             if (inventory is { } currentInv)
             {
-                var scope = GetActiveTelemetryScope();
-                bool forced = Interlocked.Exchange(ref forceNextVmRefresh, 0) != 0;
-                bool refreshVms = forced || (tick++ % 2 == 0);
-                var sample = await Task.Run(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token);
-                token.ThrowIfCancellationRequested();
-                if (ReferenceEquals(currentInv, inventory))
+                var scope = GetEffectiveDeviceScope();
+                if (HasDeviceScope(scope))
                 {
-                    Diagnostics.AppDiagnostics.Write("HostMonitor", "Sample", level: TraceEventType.Verbose);
-                    if (activeTabIndex == 0) overviewView.ApplyDeviceSample(sample);
+                    bool forced = Interlocked.Exchange(ref forceNextVmRefresh, 0) != 0;
+                    bool refreshVms = forced || (tick++ % 2 == 0);
+                    var sample = await Task.Run(() => HostTelemetrySampler.SampleDevicesAsync(currentInv, devices, network, scope, refreshVms, token, vmQuery), token);
+                    token.ThrowIfCancellationRequested();
+                    if (!stopping && ReferenceEquals(currentInv, inventory))
+                    {
+                        Diagnostics.AppDiagnostics.Write("HostMonitor", "Sample", level: TraceEventType.Verbose);
+                        overviewView.ApplyDeviceSample(sample);
+                    }
                 }
             }
-        } while (await timer.WaitForNextTickAsync(token));
+            await WaitHostIntervalOrWakeAsync(isProcessor: false, token);
+        }
     }
 
     private void RefreshChildThemes()
