@@ -48,6 +48,8 @@ public partial class VmPcieDeviceSetting
     public string Path { get; init; } = string.Empty;
     /// <summary>设备制造商的显示名称。</summary>
     public string Vendor { get; init; } = string.Empty;
+    /// <summary>宿主机当前在位观测到的主要非 PCI 硬件子设备，设备卸除或分配后不可观测时为空。</summary>
+    public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [];
     /// <summary>本地编辑的来宾设备呈现模式。</summary>
     public VmPcieGuestMode GuestMode { get => _guestMode; set => _guestMode = value; }
         private VmPcieGuestMode _guestMode;

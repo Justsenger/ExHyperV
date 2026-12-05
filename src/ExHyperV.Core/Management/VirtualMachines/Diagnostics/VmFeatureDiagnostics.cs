@@ -16,6 +16,7 @@ public static class VmFeatureDiagnostics
         RequiresX64,
         RequiresArm64,
         RequiresIntel,
+        RequiresAmd,
         RequiresHardwareIsolation,
         NestedVirtualizationX64Only
     }
@@ -43,13 +44,13 @@ public static class VmFeatureDiagnostics
         ["ApicMode"] = new(20348, "10.0", PlatformRequirement.RequiresX64),
         ["CpuBrandString"] = new(20348, "10.0", PlatformRequirement.RequiresX64),
         ["PerfCpuFreqCapMhz"] = new(20348, "10.0"),
-        ["MaxProcessorCountPerL3"] = new(20348, "10.0"),
-        ["MaxClusterCountPerSocket"] = new(20348, "10.0"),
+        ["MaxProcessorCountPerL3"] = new(20348, "10.0", PlatformRequirement.RequiresAmd),
+        ["MaxClusterCountPerSocket"] = new(20348, "10.0", PlatformRequirement.RequiresAmd),
         ["L3CacheWays"] = new(22000, "10.0"),
         ["EnableSocketTopology"] = new(22000, "10.0"),
         ["ExtendedVirtualizationExtensions"] = new(22621, "11.0", PlatformRequirement.RequiresHardwareIsolation),
         ["MaxHwIsolatedGuests"] = new(22621, "11.0", PlatformRequirement.RequiresHardwareIsolation),
-        ["L3ProcessorDistributionPolicy"] = new(22621, "11.0"),
+        ["L3ProcessorDistributionPolicy"] = new(22621, "11.0", PlatformRequirement.RequiresAmd),
         ["PhysicalAddressWidth"] = new(26100, "12.0"),
         ["PerfCpuFreqMinMhz"] = new(28000, "12.3"),
         ["PerfCpuFreqDesiredMhz"] = new(28000, "12.3"),
@@ -163,6 +164,7 @@ public static class VmFeatureDiagnostics
         PlatformRequirement.RequiresX64 => host.IsX64 ? VmModificationCondition.Allowed : VmModificationCondition.RequiresX64(),
         PlatformRequirement.RequiresArm64 => host.IsArm64 ? VmModificationCondition.Allowed : VmModificationCondition.RequiresArm64(),
         PlatformRequirement.RequiresIntel => host.IsIntel ? VmModificationCondition.Allowed : VmModificationCondition.RequiresIntel(),
+        PlatformRequirement.RequiresAmd => host.IsX64 && !host.IsIntel ? VmModificationCondition.Allowed : VmModificationCondition.RequiresAmd(),
         PlatformRequirement.RequiresHardwareIsolation => host.HardwareIsolationSupported ? VmModificationCondition.Allowed : VmModificationCondition.RequiresHardwareIsolation(),
         PlatformRequirement.NestedVirtualizationX64Only => host.IsArm64 ? VmModificationCondition.NestedVirtualizationUnsupportedOnArm64() : VmModificationCondition.Allowed,
         _ => VmModificationCondition.Allowed

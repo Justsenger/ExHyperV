@@ -126,29 +126,65 @@
                         Background="#DF222222" BorderBrush="#28FFFFFF" BorderThickness="1" CornerRadius="5" Visibility="Collapsed">
                     <TextBlock x:Name="FpsText" Foreground="White" FontSize="12" Typography.NumeralAlignment="Tabular"/>
                 </Border>
-                <Border x:Name="AccessBadge" Padding="8,3"
-                        Background="#DF222222" CornerRadius="5" Visibility="Collapsed">
-                    <TextBlock x:Name="AccessText" Foreground="White" FontSize="12"/>
-                </Border>
             </StackPanel>
-            <Border x:Name="Notice" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="12,12" Padding="14,6"
-                    CornerRadius="16" Background="#EF222222" IsHitTestVisible="False">
+            <Border x:Name="Notice" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12,0,12,18" Padding="14,6"
+                    CornerRadius="16" Background="#EF222222" BorderBrush="#28FFFFFF" BorderThickness="1" IsHitTestVisible="False">
                 <TextBlock x:Name="NoticeText" TextWrapping="Wrap" FontSize="12" Foreground="White"/>
             </Border>
-            <Border x:Name="Capsule" Visibility="Collapsed" Height="34" Padding="8,0" Margin="0" VerticalAlignment="Top"
-                    HorizontalAlignment="Center" CornerRadius="0,0,8,8" BorderThickness="1,0,1,1" BorderBrush="#28FFFFFF" Background="#EB222222">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button x:Name="Pin" Style="{StaticResource Tool}" Height="31" Width="30" CornerRadius="0,0,5,5" VerticalAlignment="Top" Click="OnPin"><FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE718;" FontSize="15"/></Button>
-                    <TextBlock x:Name="CapsuleName" Foreground="White" FontSize="12.5" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,0,2"/>
-                    <Border Width="1" Height="16" Margin="0,0,0,2" Background="#44FFFFFF"/>
-                    <Button x:Name="CapsuleSas" Style="{StaticResource Tool}" Height="31" Padding="8,0" CornerRadius="0,0,5,5" VerticalAlignment="Top" Click="OnSas">
-                        <StackPanel Orientation="Horizontal" Spacing="5"><FontIcon Style="{StaticResource Filled}" Glyph="&#xF4C3;"/><TextBlock x:Name="SasLabel" FontSize="12"/></StackPanel>
+            <Border x:Name="Capsule" Visibility="Collapsed" Height="36" Padding="6,0" Margin="0" VerticalAlignment="Top"
+                    HorizontalAlignment="Center" CornerRadius="0,0,10,10" BorderThickness="1,0,1,1" BorderBrush="#26FFFFFF" Background="#E81C1C1C"
+                    ContextRequested="OnCapsuleContextRequested">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button x:Name="Pin" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Click="OnPin">
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE718;" FontSize="14"/>
                     </Button>
-                    <Button x:Name="CapsuleMode" Style="{StaticResource Tool}" Height="31" Padding="8,0" CornerRadius="0,0,5,5" VerticalAlignment="Top" Click="OnCapsuleModeToggle">
-                        <TextBlock x:Name="CapsuleModeLabel" FontSize="12"/>
+                    <Button x:Name="CapsuleSwitcher" Style="{StaticResource Tool}" Height="26" Padding="6,0" CornerRadius="5" VerticalAlignment="Center" Click="OnSwitcher">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <TextBlock x:Name="CapsuleName" Foreground="White" FontSize="12.5" FontWeight="SemiBold" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            <FontIcon Style="{StaticResource Caret}"/>
+                        </StackPanel>
                     </Button>
-                    <Button x:Name="LeaveFullscreen" Style="{StaticResource Tool}" Height="31" Padding="8,0" CornerRadius="0,0,5,5" VerticalAlignment="Top" Click="OnFullscreen">
-                        <StackPanel Orientation="Horizontal" Spacing="5"><FontIcon Style="{StaticResource Regular}" Glyph="&#xE688;"/><TextBlock x:Name="ExitLabel" FontSize="12"/></StackPanel>
+                    <Border x:Name="CapsuleSep" Width="1" Height="16" Margin="2,0" VerticalAlignment="Center" Background="#2EFFFFFF"/>
+                    <Button x:Name="CapsulePower" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnPowerMenu">
+                        <FontIcon x:Name="CapsulePowerIcon" Style="{StaticResource Regular}"/>
+                    </Button>
+                    <Button x:Name="CapsuleResolution" Style="{StaticResource Tool}" Height="26" Padding="6,0" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnResolutionMenu">
+                        <StackPanel Orientation="Horizontal" Spacing="3">
+                            <FontIcon Style="{StaticResource Regular}" Glyph="&#xEB26;"/>
+                            <TextBlock x:Name="CapsuleResolutionLabel" FontSize="12" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                            <FontIcon Style="{StaticResource Caret}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CapsuleZoom" Style="{StaticResource Tool}" Height="26" Padding="6,0" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnZoomMenu">
+                        <StackPanel Orientation="Horizontal" Spacing="3">
+                            <FontIcon Style="{StaticResource Regular}" Glyph="&#xF8C5;"/>
+                            <TextBlock x:Name="CapsuleZoomLabel" FontSize="12" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                            <FontIcon Style="{StaticResource Caret}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CapsuleMode" Style="{StaticResource Tool}" Height="26" Padding="7,0" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnSessionModeMenu">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock x:Name="CapsuleModeLabel" FontSize="12" VerticalAlignment="Center"/>
+                            <FontIcon Style="{StaticResource Caret}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CapsuleAudio" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnMute">
+                        <FontIcon x:Name="CapsuleAudioIcon" Style="{StaticResource Regular}"/>
+                    </Button>
+                    <Button x:Name="CapsuleMic" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnMicToggle">
+                        <FontIcon x:Name="CapsuleMicIcon" Style="{StaticResource SegoeIcon}" Glyph="&#xF781;"/>
+                    </Button>
+                    <Button x:Name="CapsuleSas" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Click="OnSas">
+                        <FontIcon Style="{StaticResource Filled}" Glyph="&#xF4C3;"/>
+                    </Button>
+                    <Button x:Name="CapsuleFps" Style="{StaticResource Tool}" Height="26" Padding="6,0" CornerRadius="5" VerticalAlignment="Center" Visibility="Collapsed" Click="OnFpsToggle">
+                        <TextBlock x:Name="CapsuleFpsLabel" FontSize="12" VerticalAlignment="Center"/>
+                    </Button>
+                    <Button x:Name="CapsuleScreenshot" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Click="OnScreenshot">
+                        <FontIcon Style="{StaticResource Regular}" Glyph="&#xF331;"/>
+                    </Button>
+                    <Button x:Name="LeaveFullscreen" Style="{StaticResource Tool}" Height="26" Width="26" CornerRadius="5" VerticalAlignment="Center" Click="OnFullscreen">
+                        <FontIcon Style="{StaticResource Regular}" Glyph="&#xE688;"/>
                     </Button>
                 </StackPanel>
             </Border>

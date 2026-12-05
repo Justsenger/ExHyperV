@@ -4,6 +4,7 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Processor;
@@ -12,6 +13,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
 {
     private readonly List<(SettingFieldEditor Editor, VmProcessorCapability Capability)> fields = [];
     private readonly List<(string Title, Border Content)> sections = [];
+    private readonly List<UIElement?> sectionTrailingActions = [];
     private readonly List<(SettingFieldEditor[] Fields, Button Apply, Button Revert)> groupActions = [];
     private readonly Border affinitySection = new();
     private VmCpuAffinitySettingsView? affinityView;
@@ -40,6 +42,7 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
                 description: L10n.Get("Cpu_Weight_Desc")));
 
         sections.Add((L10n.Get("Cpu_Group_Affinity"), affinitySection));
+        sectionTrailingActions.Add(null);
 
         BuildIsaGroup();
 
@@ -89,17 +92,21 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
                 description: L10n.Get("Cpu_HwIsoLimit_Desc")));
 
         SetSectionedBody(sections);
-        BusyChanged += busy => { if (!busy && !IsStopped && snapshot != null) UpdateGroupActions(); };
+        BusyChanged += _ => { if (!IsStopped && snapshot != null) UpdateGroupActions(); };
     }
 
     protected override void OnSectionShown(int index)
     {
-        if (index != 1 || affinityView != null || IsStopped) return;
-        affinityView = new VmCpuAffinitySettingsView(VmId);
-        BindChildFeedback(affinityView);
-        affinityView.Changed += (_, _) => NotifyChanged();
-        affinityView.BusyChanged += SetNestedBusy;
-        affinitySection.Child = affinityView;
+        if (index == 1 && affinityView == null && !IsStopped)
+        {
+            affinityView = new VmCpuAffinitySettingsView(VmId);
+            BindChildFeedback(affinityView);
+            affinityView.Changed += (_, _) => NotifyChanged();
+            affinityView.BusyChanged += SetNestedBusy;
+            affinitySection.Child = affinityView;
+            sectionTrailingActions[1] = affinityView.TrailingActions;
+        }
+        SetHeaderTrailingAction(index >= 0 && index < sectionTrailingActions.Count ? sectionTrailingActions[index] : null);
     }
 
     public override async Task StopAsync()
@@ -119,8 +126,8 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         SyncIsaMigrationPill();
         foreach (var group in groupActions)
         {
-            group.Apply.IsEnabled = snapshot != null && !uncertain && group.Fields.Any(f => f.HasPendingEdit);
-            group.Revert.IsEnabled = group.Fields.Any(f => f.HasPendingEdit);
+            group.Apply.IsEnabled = !IsBusy && snapshot != null && !uncertain && group.Fields.Any(f => f.HasPendingEdit);
+            group.Revert.IsEnabled = !IsBusy && group.Fields.Any(f => f.HasPendingEdit);
         }
     }
 

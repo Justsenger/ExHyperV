@@ -93,6 +93,8 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
 
         int numaCount = Math.Max(1, (totalVp + perNumaCap - 1) / perNumaCap);
         int socketCount = Math.Max(1, (numaCount + numaPerSocketCap - 1) / numaPerSocketCap);
+        if (smt == SmtMode.MultiThread)
+            socketCount = Math.Min(socketCount, Math.Max(1, (totalVp + 1) / 2));
         int l3Cap = maxPerL3 is > 0 ? maxPerL3.Value : 0;
 
         var res = Application.Current.Resources;
@@ -126,6 +128,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
             stageGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         int vpCursor = 0;
+        int coreCursor = 0;
         int numaCursor = 0;
         string clusterBadge = maxClusters is > 0 ? L10n.Format("Topo_ClusterBadge", maxClusters) : string.Empty;
 
@@ -140,6 +143,7 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
                 {
                     int start = vpCursor;
                     vpCursor += count;
+                    coreCursor += smt == SmtMode.MultiThread ? (count + 1) / 2 : count;
                     wrap.Children.Add(BuildPlainChip(L10n.Format("Topo_PlainRange", count, start, start + count - 1), chipBg, chipBorder, primaryBrush, monoFont));
                     return wrap;
                 }
@@ -150,14 +154,24 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
                     while (vpCursor < end)
                     {
                         int t0 = vpCursor++;
-                        int? t1 = vpCursor < end ? vpCursor++ : null;
-                        wrap.Children.Add(BuildSmtChip(L10n.Format("Topo_CoreLabel", t0 / 2), t0, t1, smtChipBg, smtChipBorder, threadTagBg, primaryBrush, accentBrush, monoFont));
+                        if ((t0 & 1) == 0 && vpCursor < end)
+                        {
+                            int t1 = vpCursor++;
+                            wrap.Children.Add(BuildSmtChip(L10n.Format("Topo_CoreLabel", coreCursor++), t0, t1, smtChipBg, smtChipBorder, threadTagBg, primaryBrush, accentBrush, monoFont));
+                        }
+                        else
+                        {
+                            wrap.Children.Add(BuildPlainChip(L10n.Format("Topo_CoreLabel", coreCursor++), chipBg, chipBorder, primaryBrush, monoFont));
+                        }
                     }
                 }
                 else if (smt == SmtMode.SingleThread)
                 {
                     for (int k = 0; k < count; k++)
-                        wrap.Children.Add(BuildPlainChip(L10n.Format("Topo_CoreLabel", vpCursor++), chipBg, chipBorder, primaryBrush, monoFont));
+                    {
+                        vpCursor++;
+                        wrap.Children.Add(BuildPlainChip(L10n.Format("Topo_CoreLabel", coreCursor++), chipBg, chipBorder, primaryBrush, monoFont));
+                    }
                 }
                 else
                 {

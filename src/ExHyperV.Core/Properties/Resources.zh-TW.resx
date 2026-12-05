@@ -1306,8 +1306,14 @@
   <data name="Task_Gpu_Assign" xml:space="preserve">
     <value>添加顯示卡</value>
   </data>
+  <data name="Task_Npu_Assign" xml:space="preserve">
+    <value>新增 NPU</value>
+  </data>
   <data name="Msg_Gpu_Creating" xml:space="preserve">
     <value>正在建立 GPU 分區...</value>
+  </data>
+  <data name="Msg_Npu_Creating" xml:space="preserve">
+    <value>正在建立 NPU 分區...</value>
   </data>
   <data name="Task_Gpu_Driver" xml:space="preserve">
     <value>安裝驅動</value>
@@ -1335,6 +1341,9 @@
   </data>
   <data name="Msg_Gpu_AssignOk" xml:space="preserve">
     <value>GPU 分區已成功建立。</value>
+  </data>
+  <data name="Msg_Npu_AssignOk" xml:space="preserve">
+    <value>NPU 分區已成功建立。</value>
   </data>
   <data name="Warn_Gpu_RollbackAdapterNotIdentified" xml:space="preserve">
     <value>[警告] 無法識別本次建立的 GPU 分區；如果后續步驟失敗，將跳過自動回滾。</value>

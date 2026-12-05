@@ -24,6 +24,7 @@ public abstract partial class VmSettingsView : UserControl
     private readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private IDashboardFeedbackHost? feedbackHost;
+    private UIElement? headerTrailingAction;
     private FloatingNoticeBanner? standaloneNotice;
     private FloatingSuccessToast? standaloneToast;
     private Task running = Task.CompletedTask;
@@ -126,9 +127,18 @@ public abstract partial class VmSettingsView : UserControl
         backgroundReads.Add(ObserveAsync());
     }
 
-    internal void BindFeedbackHost(IDashboardFeedbackHost host) => feedbackHost = host;
+    internal void BindFeedbackHost(IDashboardFeedbackHost host)
+    {
+        feedbackHost = host;
+        if (headerTrailingAction != null)
+            feedbackHost.SetPageTabsTrailingAction(headerTrailingAction);
+    }
     protected void BindChildFeedback(VmSettingsView child) => child.feedbackHost = feedbackHost;
-    protected void SetHeaderTrailingAction(UIElement? content) => feedbackHost?.SetPageTabsTrailingAction(content);
+    protected void SetHeaderTrailingAction(UIElement? content)
+    {
+        headerTrailingAction = content;
+        feedbackHost?.SetPageTabsTrailingAction(content);
+    }
 
     public Guid VmId { get; }
     internal bool HandlesScrolling { get; private set; }
@@ -437,7 +447,7 @@ public abstract partial class VmSettingsView : UserControl
         OnContent = string.Empty,
         OffContent = string.Empty,
         VerticalAlignment = VerticalAlignment.Center,
-        MinWidth = 0,
+        MinWidth = 42,
         IsEnabled = false
     };
 

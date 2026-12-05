@@ -203,6 +203,7 @@ internal unsafe class ManagementObject : ManagementBaseObject
     }
     protected override WbemHandle Resolve() => Scope.GetObject(path!.RelativePath);
     internal void Get() => Replace(Scope.GetObject(Path.RelativePath));
+    internal void Put(int flags = 0) => Scope.PutInstance(Native, flags);
 
     internal static (ManagementBaseObject? Input, ManagementBaseObject? Output) GetSignatures(WbemHandle schema, string methodName)
         => schema.Use(p =>

@@ -71,5 +71,15 @@ public static class VmGpuFields
     /// </fielddoc>
     public static readonly VmQueryField<ulong> SharedSystemMemoryBytes = new("Gpu.SharedSystemMemoryBytes", "宿主共享显存上限", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "SharedSystemMemoryBytes");
 
-    internal static readonly VmQueryField[] Items = [HostDeviceInstanceId, Name, Manu, Vendor, DriverVersion, MemoryBytes, SharedSystemMemoryBytes];
+    /// <summary>设备类别：区分图形显示适配器（Gpu）与可分区 NPU / 计算加速器（Npu）。</summary>
+    /// <fielddoc>
+    /// <meaning>当前分区设备对应的宿主硬件类别，区分 GPU-PV 与 NPU-PV。</meaning>
+    /// <source>GpuPartitionSettingData 与宿主设备清单，读取或派生 DeviceKind。</source>
+    /// <references><see cref="VmGpuService"/>。</references>
+    /// <modification kind="readonly" />
+    /// <values kind="options"><c>Gpu</c> 表示显示适配器，<c>Npu</c> 表示计算加速器（NPU-PV）。</values>
+    /// </fielddoc>
+    public static readonly VmQueryField<GpuDeviceKind> DeviceKind = new("Gpu.DeviceKind", "设备类别", "GPU", VmQueryCollection.GpuAssignments, "Gpu", "DeviceKind");
+
+    internal static readonly VmQueryField[] Items = [HostDeviceInstanceId, Name, Manu, Vendor, DriverVersion, MemoryBytes, SharedSystemMemoryBytes, DeviceKind];
 }

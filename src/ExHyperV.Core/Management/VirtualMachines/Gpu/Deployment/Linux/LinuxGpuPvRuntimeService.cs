@@ -14,7 +14,6 @@ namespace ExHyperV.Services;
 
 internal static class LinuxGpuPvRuntimeService
 {
-    private const string DisplayClassGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
     private static readonly SecurityIdentifier HyperVVirtualMachinesSid = new("S-1-5-83-0");
     private static readonly object IsoAclLock = new();
     private static readonly Regex ElfSoRegex = new(@"\.so(?:\.\d+)*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -51,9 +50,9 @@ internal static class LinuxGpuPvRuntimeService
         foreach (string pkgName in plan.PackageNames)
             AddPackageDir(Path.Combine(storeRoot, pkgName));
 
-        // 1. 宿主显示类注册表中声明的 WSL / Compute / OpenCL Linux 运行库
+        // 1. 宿主设备类注册表（Display 或 ComputeAccelerator）中声明的 WSL / Compute / OpenCL Linux 运行库
         using RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using RegistryKey? adapterKey = baseKey.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Class\{DisplayClassGuid}\{plan.DisplayClassSubKeyName}");
+        using RegistryKey? adapterKey = baseKey.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Class\{plan.ResolvedDeviceClassGuid}\{plan.DisplayClassSubKeyName}");
         if (adapterKey != null)
         {
             foreach (string valueName in adapterKey.GetValueNames())

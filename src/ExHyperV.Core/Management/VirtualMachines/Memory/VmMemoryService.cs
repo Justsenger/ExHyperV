@@ -434,6 +434,17 @@ public static class VmMemoryService
                     result = result.WithDiagnostic(CoreErrorCode.RuntimeMemoryResizeFailed);
                 return MemoryWriteFailure(result, numaDisabled).WithSteps(steps);
             }
+            if (dynamicChanged && !isVmRunning && !plan.Data.Target.DynamicMemoryEnabled)
+            {
+                var numa = await WmiApi.QueryFirstAsync(
+                    $"SELECT VirtualNumaEnabled FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                    obj => obj.TryGet<bool>("VirtualNumaEnabled"));
+                if (numa.HasData && numa.Data == false)
+                {
+                    var enabled = await SetVirtualNumaEnabledAsync(vmId, true);
+                    steps.Add(OperationStepResult.From("EnableVirtualNuma", enabled));
+                }
+            }
             return ApiResponse.Ok().WithSteps(steps);
         }
         catch (Exception ex)
@@ -600,7 +611,7 @@ public static class VmMemoryService
                 failure.DiagnosticCode == CoreErrorCode.None ? [failure.Error] : failure.DiagnosticArgs.ToArray());
     }
 
-    private static Task<ApiResponse> SetVirtualNumaEnabledAsync(Guid vmId, bool enabled)
+    internal static Task<ApiResponse> SetVirtualNumaEnabledAsync(Guid vmId, bool enabled)
         => WmiApi.WithObjectAsync(
             wql: $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
             modifier: obj => { if (obj.HasProperty("VirtualNumaEnabled")) obj["VirtualNumaEnabled"] = enabled; },

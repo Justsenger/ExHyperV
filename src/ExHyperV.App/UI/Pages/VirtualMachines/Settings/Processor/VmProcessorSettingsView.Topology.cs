@@ -33,6 +33,7 @@ public sealed partial class VmProcessorSettingsView
     private SettingInfoButton? topoWaysInfo;
     private SettingInfoButton? topoL3PolicyInfo;
     private bool updatingTopologySliders;
+    private bool dynamicMemoryEnabled;
 
     private void BuildTopologyGroup()
     {
@@ -213,12 +214,12 @@ public sealed partial class VmProcessorSettingsView
         grid.Children.Add(l3WaysRow);
         grid.Children.Add(topologyPreview);
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10, Margin = new Thickness(0, 2, 0, 0) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(revert);
         actions.Children.Add(apply);
-        var content = new StackPanel { Spacing = 10 };
+        sectionTrailingActions.Add(actions);
+        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
         content.Children.Add(grid);
-        content.Children.Add(actions);
         sections.Add((L10n.Get("Cpu_Group_Topology"), new Border { Child = content }));
     }
 
@@ -301,8 +302,12 @@ public sealed partial class VmProcessorSettingsView
         int l3Ways = l3WaysEditor?.Read() is uint lw && lw > 0 ? (int)lw : 0;
         var l3Policy = l3PolicyEditor?.Read() is L3DistributionPolicy p ? p : L3DistributionPolicy.SmallToLarge;
 
-        int numaCount = Math.Max(1, (vcpu + maxPerNuma - 1) / maxPerNuma);
-        int socketCount = Math.Max(1, (numaCount + maxNumaPerSocket - 1) / maxNumaPerSocket);
+        int effectiveMaxPerNuma = dynamicMemoryEnabled ? vcpu : maxPerNuma;
+        int effectiveMaxNumaPerSocket = dynamicMemoryEnabled ? 1 : maxNumaPerSocket;
+        int numaCount = Math.Max(1, (vcpu + effectiveMaxPerNuma - 1) / effectiveMaxPerNuma);
+        int socketCount = Math.Max(1, (numaCount + effectiveMaxNumaPerSocket - 1) / effectiveMaxNumaPerSocket);
+        if (smt == SmtMode.MultiThread)
+            socketCount = Math.Min(socketCount, Math.Max(1, (vcpu + 1) / 2));
         int vpPerNode = Math.Max(1, (vcpu + numaCount - 1) / numaCount);
         int l3PerNode = maxPerL3 is > 0 ? Math.Max(1, (vpPerNode + maxPerL3.Value - 1) / maxPerL3.Value) : 1;
 
@@ -316,9 +321,11 @@ public sealed partial class VmProcessorSettingsView
         {
             static string? GetDisabledTip(SettingFieldEditor? ed) => ed != null ? ToolTipService.GetToolTip(ed) as string : null;
 
-            bool baseSocketsOk = !uncertain && (procPerNumaEditor?.IsFieldEnabled ?? false) && (numaPerSocketEditor?.IsFieldEnabled ?? false);
+            const string dynamicMemTopoTip = "开启动态内存时，虚拟 NUMA 与插槽拓扑会被 Hyper-V 自动折叠为单路单节点。";
+            bool baseSocketsOk = !uncertain && !dynamicMemoryEnabled && (procPerNumaEditor?.IsFieldEnabled ?? false) && (numaPerSocketEditor?.IsFieldEnabled ?? false);
             bool socketsEnabled = baseSocketsOk && counts.Length > 1;
             string? socketsReason = uncertain ? null
+                : dynamicMemoryEnabled ? dynamicMemTopoTip
                 : !baseSocketsOk ? (procPerNumaEditor is { IsFieldEnabled: false } ? GetDisabledTip(procPerNumaEditor) : GetDisabledTip(numaPerSocketEditor))
                 : (counts.Length <= 1 ? L10n.Get("Cpu_Cond_Only1Vcpu") : null);
             if (topoSocketsSlider != null)
@@ -329,9 +336,10 @@ public sealed partial class VmProcessorSettingsView
             SyncTopoCardAvailability(topoSocketsSlider, topoSocketsHeader, topoSocketsInfo, L10n.Get("Cpu_Sockets_Desc"), socketsEnabled, socketsReason);
             if (topoSocketsValText != null) topoSocketsValText.Text = L10n.Format("Cpu_Sockets_Value", socketCount);
 
-            bool baseNumaOk = !uncertain && (procPerNumaEditor?.IsFieldEnabled ?? false);
+            bool baseNumaOk = !uncertain && !dynamicMemoryEnabled && (procPerNumaEditor?.IsFieldEnabled ?? false);
             bool numaEnabled = baseNumaOk && counts.Length > 1;
             string? numaReason = uncertain ? null
+                : dynamicMemoryEnabled ? dynamicMemTopoTip
                 : !baseNumaOk ? GetDisabledTip(procPerNumaEditor)
                 : (counts.Length <= 1 ? L10n.Get("Cpu_Cond_Only1Vcpu") : null);
             if (topoNumaSlider != null)
@@ -394,7 +402,7 @@ public sealed partial class VmProcessorSettingsView
         }
         finally { updatingTopologySliders = false; }
 
-        topologyPreview.Update(vcpu, smt, maxPerNuma, maxNumaPerSocket, maxPerL3, maxClusters, l3Policy);
+        topologyPreview.Update(vcpu, smt, effectiveMaxPerNuma, effectiveMaxNumaPerSocket, maxPerL3, maxClusters, l3Policy);
     }
 
     private static void SyncTopoCardAvailability(

@@ -1,6 +1,9 @@
 #if DEBUG
+using ExHyperV.App.Localization;
 using ExHyperV.Models;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 #endif
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
@@ -121,7 +124,7 @@ public sealed partial class VirtualMachinesPage
             await Dashboard.ShowTabForSnapshotAsync("memory", "0");
             return;
         }
-        if (key.StartsWith("vm-adv-", StringComparison.Ordinal) && key != "vm-adv-console-enhanced")
+        if (key.StartsWith("vm-adv-", StringComparison.Ordinal) && key is not ("vm-adv-console-basic" or "vm-adv-console-enhanced" or "vm-adv-console-extreme"))
         {
             Dashboard.EnsureDebugOverviewBaseline();
             await Dashboard.ShowTabForSnapshotAsync("advanced", key["vm-adv-".Length..]);
@@ -134,7 +137,89 @@ public sealed partial class VirtualMachinesPage
             return;
         }
 
+        if (key == "vm-list-create-group" && XamlRoot != null)
+        {
+            Dashboard.EnsureDebugOverviewBaseline();
+            await Dashboard.ApplyDebugTopologyTargetAsync("virtual-machines");
+            var input = new TextBox
+            {
+                PlaceholderText = L10n.Get("VmList_GroupName"),
+                Text = L10n.Format("VmList_DefaultGroup", ViewModel.Groups.Count + 1)
+            };
+            var dlg = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
+                Title = L10n.Get("VmList_CreateGroup"),
+                Content = input,
+                PrimaryButtonText = L10n.Get("Host_Switches_CreateConfirm"),
+                CloseButtonText = L10n.Get("Common_Cancel"),
+                DefaultButton = ContentDialogButton.Primary
+            };
+            _ = dlg.ShowAsync();
+            await Task.Delay(180);
+            return;
+        }
+
+        if (key is "vm-list-delete-confirm" or "vm-list-purge-confirm" && XamlRoot != null)
+        {
+            Dashboard.EnsureDebugOverviewBaseline();
+            await Dashboard.ApplyDebugTopologyTargetAsync("virtual-machines");
+            bool purge = key == "vm-list-purge-confirm";
+            string vmName = ViewModel.Selected?.Name ?? "test";
+            var deleteDisksCheck = new CheckBox
+            {
+                Content = L10n.Get("VmList_DeleteFiles"),
+                IsChecked = purge
+            };
+            var body = new StackPanel { Spacing = 12, MinWidth = 380 };
+            body.Children.Add(deleteDisksCheck);
+            if (purge)
+            {
+                var list = new StackPanel { Spacing = 4 };
+                list.Children.Add(new TextBlock { Text = @"C:\ProgramData\Microsoft\Windows\Hyper-V\test.vhdx", FontSize = 12, Opacity = 0.85 });
+                list.Children.Add(new TextBlock { Text = @"C:\ProgramData\Microsoft\Windows\Hyper-V\Virtual Machines\3B92533F.vmcx", FontSize = 12, Opacity = 0.85 });
+                var border = new Border
+                {
+                    CornerRadius = new CornerRadius(6),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(10, 8, 10, 8),
+                    Child = list
+                };
+                if (Application.Current.Resources.TryGetValue("VmStrokeBrush", out var stroke) && stroke is Brush sb)
+                    border.BorderBrush = sb;
+                if (Application.Current.Resources.TryGetValue("SubtleFillColorSecondaryBrush", out var bg) && bg is Brush bgb)
+                    border.Background = bgb;
+                body.Children.Add(border);
+            }
+            var dlg = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
+                Title = L10n.Format("VmList_DeleteVmTitle", vmName),
+                Content = body,
+                PrimaryButtonText = L10n.Get(purge ? "VmList_ConfirmPurge" : "VmList_ConfirmDelete"),
+                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                CloseButtonText = L10n.Get("Common_Cancel"),
+                DefaultButton = ContentDialogButton.None
+            };
+            _ = dlg.ShowAsync();
+            await Task.Delay(180);
+            return;
+        }
+
         await Dashboard.ApplyDebugTopologyTargetAsync(key);
+    }
+
+    internal void ShowDebugFeedbackForSnapshot(string kind, string text, bool openDetails, bool hidePower)
+    {
+        Dashboard.ShowDebugFeedbackForSnapshot(kind, text, openDetails, hidePower);
+    }
+
+    internal void ClearDebugFeedbackForSnapshot()
+    {
+        ListNoticeBanner.Hide();
+        Dashboard.ClearDebugFeedbackForSnapshot();
     }
 }
 #endif

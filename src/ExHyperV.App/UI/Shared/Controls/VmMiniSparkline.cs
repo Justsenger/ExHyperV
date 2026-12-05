@@ -88,13 +88,27 @@ internal sealed partial class VmMiniSparkline : Grid
 
     internal void RestoreFrom(VmMiniSparkline previous)
     {
-        inactive = previous.inactive;
+        RestoreHistory(previous.samples.ToArray(), previous.inactive);
+    }
+
+    internal (double[] Samples, bool Inactive) CaptureHistory()
+        => (samples.ToArray(), inactive);
+
+    internal void RestoreHistory(double[] history, bool isInactive)
+    {
+        inactive = isInactive;
         samples.Clear();
-        int skip = Math.Max(0, previous.samples.Count - HistoryLength);
-        foreach (double sample in previous.samples.Skip(skip))
-            samples.Enqueue(sample);
+        int skip = Math.Max(0, history.Length - HistoryLength);
+        for (int i = skip; i < history.Length; i++)
+        {
+            double sample = history[i];
+            if (!double.IsFinite(sample)) continue;
+            samples.Enqueue(transfer ? Math.Max(0, sample) : Math.Clamp(sample, 0, 100));
+        }
         Draw();
     }
+
+    internal void Redraw() => Draw();
 
     public void SetInactive()
     {

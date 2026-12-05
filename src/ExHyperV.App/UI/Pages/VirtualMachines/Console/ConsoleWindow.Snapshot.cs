@@ -58,10 +58,10 @@ public sealed partial class ConsoleWindow
         manualHandshake.Stop();
         firstFrameTimer.Stop();
 
+        TitleStrip.Visibility = Visibility.Visible;
         Capsule.Visibility = Visibility.Collapsed;
         Notice.Visibility = Visibility.Collapsed;
         FpsBadge.Visibility = Visibility.Collapsed;
-        AccessBadge.Visibility = Visibility.Collapsed;
         Screen.Visibility = Visibility.Collapsed;
         GpuScreen.Visibility = Visibility.Collapsed;
 
@@ -70,6 +70,7 @@ public sealed partial class ConsoleWindow
         {
             powerState = VmState.Running;
             view = View.Connecting;
+            liveSize = null;
             Render();
             return;
         }
@@ -78,6 +79,7 @@ public sealed partial class ConsoleWindow
         {
             powerState = VmState.PoweredOff;
             view = View.Stopped;
+            liveSize = null;
             Render();
             return;
         }
@@ -95,6 +97,7 @@ public sealed partial class ConsoleWindow
         StateCard.Visibility = Visibility.Collapsed;
 
         ResolutionLabel.Text = L10n.Format("Console_Size", 1920, 1080);
+        ResolutionLabel.Visibility = Visibility.Visible;
         Resolution.IsEnabled = true;
         ZoomLabel.Text = L10n.Get("Common_Auto");
         SessionMode.IsEnabled = true;
@@ -111,11 +114,10 @@ public sealed partial class ConsoleWindow
 
         if (key == "console-fps-notice")
         {
+            TitleStrip.Visibility = Visibility.Collapsed;
             FpsBadge.Visibility = Visibility.Visible;
             FpsText.Text = L10n.Format("Console_FpsReadout", 60);
-            AccessBadge.Visibility = Visibility.Visible;
-            AccessText.Text = L10n.Get("Console_ViewOnly");
-            NoticeText.Text = L10n.Get("Common_Applied");
+            NoticeText.Text = L10n.Get("Console_Copied");
             Notice.Visibility = Visibility.Visible;
             Capsule.Visibility = Visibility.Visible;
         }
@@ -123,26 +125,12 @@ public sealed partial class ConsoleWindow
         {
             Activate();
             Root.UpdateLayout();
-            var panel = new StackPanel { Spacing = 2 };
-            var itemStyle = Application.Current.Resources["VmSelectorButtonStyle"] as Style;
-            foreach (var (labelKey, selected) in new[]
-            {
-                ("Settings_Basic", false),
-                ("Settings_Enhanced", true),
-                ("Settings_SuperSession", false)
-            })
-            {
-                panel.Children.Add(new Button
-                {
-                    Content = new TextBlock { Text = L10n.Get(labelKey), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center },
-                    Style = itemStyle,
-                    Height = 30,
-                    Padding = new Thickness(12, 0, 12, 0),
-                    Background = selected ? SelectedFill : null,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Left
-                });
-            }
+            var panel = BuildCompactMenuPanel(
+            [
+                new(L10n.Get("Settings_Basic"), false, true, static () => { }),
+                new(L10n.Get("Settings_Enhanced"), true, true, static () => { }),
+                new(L10n.Get("Settings_SuperSession"), false, true, static () => { })
+            ]);
             var card = new Border
             {
                 Background = ThemeHelper.ThemeBrush(Root.ActualTheme, "SolidBackgroundFillColorQuarternaryBrush"),
@@ -150,7 +138,6 @@ public sealed partial class ConsoleWindow
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(4),
-                MinWidth = 116,
                 Child = panel
             };
             var anchorPos = SessionMode.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, SessionMode.ActualHeight + 4));
@@ -166,6 +153,36 @@ public sealed partial class ConsoleWindow
             _ = popup;
             await Task.Delay(140);
         }
+        else if (key == "console-power-confirm" && Root.XamlRoot != null)
+        {
+            string label = L10n.Get("Dash_Power_ForceTurnOff");
+            var dlg = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = Root.ActualTheme,
+                Title = L10n.Format("Dash_PowerConfirmTitle", label, vm.Name),
+                Content = L10n.Get("Dash_PowerConfirm_TurnOffBody"),
+                PrimaryButtonText = label,
+                PrimaryButtonStyle = (Style)Application.Current.Resources["DangerDialogButtonStyle"],
+                CloseButtonText = L10n.Get("Common_Cancel"),
+                DefaultButton = ContentDialogButton.None
+            };
+            _ = dlg.ShowAsync();
+            await Task.Delay(180);
+        }
+    }
+
+    internal void ShowDebugFeedbackForSnapshot(string text)
+    {
+        noticeTimer.Stop();
+        NoticeText.Text = text;
+        Notice.Visibility = Visibility.Visible;
+    }
+
+    internal void ClearDebugFeedbackForSnapshot()
+    {
+        noticeTimer.Stop();
+        Notice.Visibility = Visibility.Collapsed;
     }
 
     internal async Task ShutdownDebugSnapshotWindowAsync()

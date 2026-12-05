@@ -72,6 +72,8 @@ namespace ExHyperV.Services
             public double GpuCopy;
             public double GpuEncode;
             public double GpuDecode;
+            public double GpuCompute;
+            public bool HasEngineInstance;
             public ulong DedicatedMemoryUsedBytes;
             public ulong SharedMemoryUsedBytes;
             public ulong LocalMemoryUsedBytes;
@@ -90,6 +92,8 @@ namespace ExHyperV.Services
             public double GpuEncode;
             /// <summary>视频解码引擎占用百分比。</summary>
             public double GpuDecode;
+            /// <summary>计算引擎占用百分比。</summary>
+            public double GpuCompute;
             /// <summary>本次是否检测到该虚拟机进程的 GPU 引擎实例，使用率为零也可为 true，不证明来宾驱动状态或正在执行负载，仅 EnginePresenceSample.IsValid 时有本次结论。</summary>
             public bool HasGpuEngineInstance;
             /// <summary>GPU 专用显存占用，单位为字节。</summary>
@@ -741,15 +745,21 @@ namespace ExHyperV.Services
             try
             {
                 var perfTask = ReadDiskCountersAsync(requestedMetrics);
+                var realizedSettingsTask = WmiApi.QueryAsync(
+                    "SELECT InstanceID FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'",
+                    obj => obj["InstanceID"]?.ToString() ?? "", WmiScope.HyperV);
                 var identitiesTask = WmiApi.QueryAsync(
-                    "SELECT HostResource FROM Msvm_StorageAllocationSettingData WHERE ResourceType = 31 OR ResourceType = 16",
-                    obj => obj["HostResource"] as string[]
-                        ?? (obj["HostResource"] is string path ? [path] : Array.Empty<string>()), WmiScope.HyperV);
+                    "SELECT InstanceID, HostResource FROM Msvm_StorageAllocationSettingData WHERE ResourceType = 31 OR ResourceType = 16",
+                    obj => (
+                        InstanceId: obj["InstanceID"]?.ToString() ?? "",
+                        Paths: obj["HostResource"] as string[]
+                            ?? (obj["HostResource"] is string path ? [path] : Array.Empty<string>())), WmiScope.HyperV);
                 var physicalIdentitiesTask = machines.Any(vm => vm.IsRunning && vm.Disks.Any(disk => disk.DiskType == "Physical"))
                     ? WmiApi.QueryAsync("SELECT PNPDeviceID FROM Win32_DiskDrive", obj => obj["PNPDeviceID"]?.ToString() ?? "", WmiScope.CimV2)
                     : Task.FromResult(ApiResponse<List<string>>.Ok([]));
-                await Task.WhenAll(perfTask, identitiesTask, physicalIdentitiesTask).ConfigureAwait(false);
+                await Task.WhenAll(perfTask, realizedSettingsTask, identitiesTask, physicalIdentitiesTask).ConfigureAwait(false);
                 var perf = await perfTask;
+                var realizedSettings = await realizedSettingsTask;
                 var identities = await identitiesTask;
                 var physicalIdentities = await physicalIdentitiesTask;
                 if (!perf.Success)
@@ -760,8 +770,20 @@ namespace ExHyperV.Services
                         perf.Error);
                     return;
                 }
+                var identityRows = identities.Data ?? [];
+                string[] realizedPaths = [];
+                if (realizedSettings.Success && identities.Success)
+                {
+                    var realizedIds = new HashSet<string>(
+                        (realizedSettings.Data ?? []).Where(id => !string.IsNullOrWhiteSpace(id)),
+                        StringComparer.OrdinalIgnoreCase);
+                    realizedPaths = identityRows
+                        .Where(row => realizedIds.Contains(ExtractSettingPrefix(row.InstanceId)))
+                        .SelectMany(row => row.Paths)
+                        .ToArray();
+                }
                 ApplyDiskPerformance(machines, perf.Data ?? [],
-                    (identities.Data ?? []).SelectMany(paths => paths), observedAt, physicalIdentities.Data ?? []);
+                    identityRows.SelectMany(row => row.Paths), observedAt, physicalIdentities.Data ?? [], realizedPaths);
                 foreach (var disk in machines.Where(vm => vm.IsRunning).SelectMany(vm => vm.Disks))
                 {
                     if (disk.DiskType == "Physical" && !physicalIdentities.Success)
@@ -805,14 +827,41 @@ namespace ExHyperV.Services
         }
 
         internal static void ApplyDiskPerformance(IEnumerable<VmInstance> machines, IReadOnlyList<PerfItem> samples,
-            IEnumerable<string> registeredPaths, DateTimeOffset observedAt, IEnumerable<string>? physicalIdentities = null)
+            IEnumerable<string> registeredPaths, DateTimeOffset observedAt, IEnumerable<string>? physicalIdentities = null,
+            IEnumerable<string>? realizedPaths = null)
         {
-            var paths = registeredPaths.Select(CanonicalDiskPath).Where(path => path != null)
-                .Select(path => path!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var registeredList = registeredPaths.Select(CanonicalDiskPath).Where(path => path != null)
+                .Select(path => path!).ToArray();
+            var paths = registeredList.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var owners = paths.SelectMany(path => DiskCounterNames(path).Select(name => (Name: name, Path: path)))
                 .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.Select(item => item.Path)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), StringComparer.OrdinalIgnoreCase);
+
+            var realizedList = (realizedPaths ?? registeredList).Select(CanonicalDiskPath)
+                .Where(path => path != null).Select(path => path!).ToArray();
+            var realizedExactNames = new HashSet<string>(
+                realizedList.SelectMany(DiskCounterNames), StringComparer.OrdinalIgnoreCase);
+            var encodedFamilyBases = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (string regPath in paths)
+            {
+                if (!TryParseCheckpointFamily(regPath, out string regBase, out string regExt, out _)) continue;
+                foreach (string encBase in DiskCounterNames(regBase))
+                {
+                    string key = CheckpointFamilyKey(encBase, regExt);
+                    if (!encodedFamilyBases.TryGetValue(key, out var set))
+                        encodedFamilyBases[key] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    set.Add(regBase);
+                }
+            }
+            var realizedFamilyCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (string activePath in realizedList)
+            {
+                if (!TryParseCheckpointFamily(activePath, out string activeBase, out string activeExt, out _)) continue;
+                string key = CheckpointFamilyKey(activeBase, activeExt);
+                realizedFamilyCounts[key] = realizedFamilyCounts.GetValueOrDefault(key) + 1;
+            }
+
             var devices = (physicalIdentities ?? []).Where(id => !string.IsNullOrWhiteSpace(id))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var deviceOwners = devices.GroupBy(EncodeDiskCounterName, StringComparer.OrdinalIgnoreCase)
@@ -827,14 +876,44 @@ namespace ExHyperV.Services
                         continue;
                     }
                     string? path = disk.DiskType == "Physical" ? null : CanonicalDiskPath(disk.Path);
+                    bool pathRegistered = path != null && paths.Contains(path, StringComparer.OrdinalIgnoreCase);
                     var names = disk.DiskType == "Physical"
                         ? !devices.Contains(disk.PnpDeviceId, StringComparer.OrdinalIgnoreCase) ? [] : new[] { EncodeDiskCounterName(disk.PnpDeviceId) }
-                        : path == null || !paths.Contains(path, StringComparer.OrdinalIgnoreCase) ? [] : DiskCounterNames(path);
+                        : !pathRegistered ? [] : DiskCounterNames(path!);
                     var matches = samples.Where(sample => names.Contains(sample.WmiName, StringComparer.OrdinalIgnoreCase)).ToArray();
                     bool ambiguous = matches.Length > 1
                         || samples.Any(sample => names.Any(name => HasCounterDuplicateSuffix(sample.WmiName, name)))
                         || path != null && names.Any(name => owners.TryGetValue(name, out var candidates) && candidates.Length > 1)
                         || disk.DiskType == "Physical" && names.Any(name => deviceOwners.GetValueOrDefault(name) > 1);
+                    if (!ambiguous && matches.Length == 0 && pathRegistered && realizedList.Length > 0
+                        && TryParseCheckpointFamily(path!, out string familyBase, out string baseExt, out string avhdExt))
+                    {
+                        // Hyper-V retains the open-time .vhd(x)/.avhd(x) counter instance name across online checkpoint
+                        // create/merge until the VM restarts. Match strictly when one realized attachment and one live
+                        // counter instance exist in the collision-free checkpoint family.
+                        string[] encodedBases = DiskCounterNames(familyBase);
+                        bool familyCollision = encodedBases.Any(enc =>
+                            encodedFamilyBases.TryGetValue(CheckpointFamilyKey(enc, baseExt), out var set) && set.Count > 1);
+                        int realizedCount = realizedFamilyCounts.GetValueOrDefault(CheckpointFamilyKey(familyBase, baseExt));
+                        var familyMatches = new List<PerfItem>();
+                        bool hasFamilyDuplicate = false;
+                        foreach (var candidate in samples)
+                        {
+                            if (realizedExactNames.Contains(candidate.WmiName)) continue;
+                            if (!IsCheckpointFamilyCounterName(candidate.WmiName, encodedBases, baseExt, avhdExt, out bool isDup)) continue;
+                            if (isDup) hasFamilyDuplicate = true;
+                            else familyMatches.Add(candidate);
+                        }
+                        if (hasFamilyDuplicate || familyMatches.Count > 1
+                            || (familyMatches.Count > 0 && (familyCollision || realizedCount != 1)))
+                        {
+                            ambiguous = true;
+                        }
+                        else if (familyMatches.Count == 1)
+                        {
+                            matches = [familyMatches[0]];
+                        }
+                    }
                     if (ambiguous)
                     {
                         disk.SetPerformanceState(new(PerformanceSampleState.Ambiguous, observedAt, "存储计数器身份不能唯一对应到当前磁盘。"));
@@ -889,6 +968,79 @@ namespace ExHyperV.Services
 
         private static bool HasCounterDuplicateSuffix(string instance, string candidate)
             => PerfCounterInstanceName.HasDuplicateSuffix(instance, candidate);
+
+        private static string ExtractSettingPrefix(string instanceId)
+        {
+            int sep = instanceId.IndexOf('\\');
+            return sep > 0 ? instanceId[..sep] : instanceId;
+        }
+
+        private static string CheckpointFamilyKey(string basePath, string baseExt) => basePath + "\0" + baseExt;
+
+        private static bool TryParseCheckpointFamily(string canonicalPath, out string canonicalBase, out string baseExt, out string avhdExt)
+        {
+            canonicalBase = baseExt = avhdExt = "";
+            if (canonicalPath.EndsWith(".vhdx", StringComparison.OrdinalIgnoreCase))
+            {
+                canonicalBase = canonicalPath[..^5];
+                baseExt = ".vhdx";
+                avhdExt = ".avhdx";
+                return canonicalBase.Length > 0 && canonicalBase[^1] is not ('\\' or '/');
+            }
+            if (canonicalPath.EndsWith(".vhd", StringComparison.OrdinalIgnoreCase))
+            {
+                canonicalBase = canonicalPath[..^4];
+                baseExt = ".vhd";
+                avhdExt = ".avhd";
+                return canonicalBase.Length > 0 && canonicalBase[^1] is not ('\\' or '/');
+            }
+            int extLen = canonicalPath.EndsWith(".avhdx", StringComparison.OrdinalIgnoreCase) ? 6
+                : canonicalPath.EndsWith(".avhd", StringComparison.OrdinalIgnoreCase) ? 5 : 0;
+            if (extLen == 0) return false;
+            string withoutExt = canonicalPath[..^extLen];
+            const int guidLen = 36;
+            if (withoutExt.Length <= guidLen + 1 || withoutExt[^(guidLen + 1)] != '_') return false;
+            if (!Guid.TryParseExact(withoutExt.AsSpan(^guidLen), "D", out _)) return false;
+            canonicalBase = withoutExt[..^(guidLen + 1)];
+            if (canonicalBase.Length == 0 || canonicalBase[^1] is '\\' or '/') return false;
+            baseExt = extLen == 6 ? ".vhdx" : ".vhd";
+            avhdExt = extLen == 6 ? ".avhdx" : ".avhd";
+            return true;
+        }
+
+        private static bool IsCheckpointFamilyCounterName(
+            string instanceName,
+            string[] encodedBasePrefixes,
+            string baseExt,
+            string avhdExt,
+            out bool hasDuplicateSuffix)
+        {
+            hasDuplicateSuffix = false;
+            if (string.IsNullOrEmpty(instanceName)) return false;
+            ReadOnlySpan<char> span = instanceName.AsSpan();
+            int hash = instanceName.LastIndexOf('#');
+            if (hash > 0 && hash < instanceName.Length - 1 && uint.TryParse(span[(hash + 1)..], out _))
+            {
+                span = span[..hash];
+                hasDuplicateSuffix = true;
+            }
+            const int guidLen = 36;
+            foreach (string prefix in encodedBasePrefixes)
+            {
+                if (span.Length == prefix.Length + baseExt.Length
+                    && span.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && span.EndsWith(baseExt, StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (span.Length == prefix.Length + 1 + guidLen + avhdExt.Length
+                    && span.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && span[prefix.Length] == '_'
+                    && span.EndsWith(avhdExt, StringComparison.OrdinalIgnoreCase)
+                    && Guid.TryParseExact(span.Slice(prefix.Length + 1, guidLen), "D", out _))
+                    return true;
+            }
+            hasDuplicateSuffix = false;
+            return false;
+        }
 
         private static PerformanceSampleState InactivePerformanceState(VmInstance vm)
             => vm.State is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved
@@ -1002,6 +1154,21 @@ namespace ExHyperV.Services
                             && pids.Contains(pid)).ToArray();
                         data.HasGpuEngineInstance = matching.Length > 0;
                         data.EnginePresenceSample = new(PerformanceSampleState.Valid, observedAt);
+                        if (includePerAdapter && matching.Length > 0)
+                        {
+                            var vmAdapters = GetVmAdapters(vmId);
+                            foreach (string instName in matching)
+                            {
+                                if (GpuPerformanceCounterParser.TryParseEngineInstance(instName, out _, out var instLuid, out _, out _, out _)
+                                    && ResolveDeviceKey(instLuid) is { } instDevKey)
+                                {
+                                    var ad = vmAdapters.GetValueOrDefault(instDevKey);
+                                    ad.HasEngineInstance = true;
+                                    vmAdapters[instDevKey] = ad;
+                                }
+                            }
+                            data.ByDeviceId = vmAdapters;
+                        }
                         var measured = matching.Where(name => TryGpuInstance(name, out _, out var category)
                             && category != GpuEngineCategory.Unknown).ToArray();
                         if (measured.Distinct(StringComparer.OrdinalIgnoreCase).Count() != measured.Length)
@@ -1070,6 +1237,7 @@ namespace ExHyperV.Services
                                 case GpuEngineCategory.Copy: data.GpuCopy += value; break;
                                 case GpuEngineCategory.Encode: data.GpuEncode += value; break;
                                 case GpuEngineCategory.Decode: data.GpuDecode += value; break;
+                                case GpuEngineCategory.Compute: data.GpuCompute += value; break;
                             }
                             if (includePerAdapter && ResolveDeviceKey(luid) is { } devKey)
                             {
@@ -1081,6 +1249,7 @@ namespace ExHyperV.Services
                                     case GpuEngineCategory.Copy: ad.GpuCopy += value; break;
                                     case GpuEngineCategory.Encode: ad.GpuEncode += value; break;
                                     case GpuEngineCategory.Decode: ad.GpuDecode += value; break;
+                                    case GpuEngineCategory.Compute: ad.GpuCompute += value; break;
                                 }
                                 vmAdapters[devKey] = ad;
                                 data.ByDeviceId = vmAdapters;
@@ -1378,12 +1547,16 @@ namespace ExHyperV.Services
                     data.GpuCopy = state.Loads.GpuCopy;
                     data.GpuEncode = state.Loads.GpuEncode;
                     data.GpuDecode = state.Loads.GpuDecode;
-                    if (state.Adapters != null)
-                    {
-                        var adapters = getAdapters(vm);
-                        foreach (var pair in state.Adapters) adapters.Add(pair.Key, pair.Value);
-                        data.ByDeviceId = adapters;
-                    }
+                    data.GpuCompute = state.Loads.GpuCompute;
+                }
+                if (state.Adapters != null)
+                {
+                    var adapters = getAdapters(vm);
+                    foreach (var pair in state.Adapters)
+                        adapters[pair.Key] = data.Sample.IsValid
+                            ? pair.Value
+                            : new GpuAdapterUsageData { HasEngineInstance = pair.Value.HasEngineInstance };
+                    data.ByDeviceId = adapters;
                 }
                 results[vm] = data;
             }
@@ -1395,6 +1568,14 @@ namespace ExHyperV.Services
                     || parsed != pid) return;
                 var state = states[vm];
                 state.HasAnyEngine = true;
+                string? device = resolveDevice(luid);
+                if (device != null)
+                {
+                    var adapters = state.Adapters ??= new(StringComparer.OrdinalIgnoreCase);
+                    var existing = adapters.GetValueOrDefault(device);
+                    existing.HasEngineInstance = true;
+                    adapters[device] = existing;
+                }
                 if (kind == GpuEngineCategory.Unknown) return;
                 state.MeasuredCount++;
                 Span<char> buffer = stackalloc char[256];
@@ -1421,9 +1602,9 @@ namespace ExHyperV.Services
                 {
                     lookup[key] = entry with { Raw = raw, Generation = tick };
                     AddLoad(ref state.Loads, kind, value);
-                    if (resolveDevice(luid) is { } device)
+                    if (device != null)
                     {
-                        var adapters = state.Adapters ??= new(StringComparer.OrdinalIgnoreCase);
+                        var adapters = state.Adapters!;
                         var loads = adapters.GetValueOrDefault(device);
                         AddLoad(ref loads, kind, value);
                         adapters[device] = loads;
@@ -1444,6 +1625,7 @@ namespace ExHyperV.Services
                 case GpuEngineCategory.Copy: data.GpuCopy += value; break;
                 case GpuEngineCategory.Encode: data.GpuEncode += value; break;
                 case GpuEngineCategory.Decode: data.GpuDecode += value; break;
+                case GpuEngineCategory.Compute: data.GpuCompute += value; break;
             }
         }
 

@@ -34,7 +34,7 @@ internal static class GpuWindowsHostCollector
         }
 
         GpuNvidiaServiceSpec? nvidiaService = null;
-        if (packagePlan.Vendor == GpuDriverVendor.Nvidia)
+        if (!packagePlan.IsComputeAccelerator && packagePlan.Vendor == GpuDriverVendor.Nvidia)
         {
             try
             {
@@ -47,7 +47,7 @@ internal static class GpuWindowsHostCollector
         }
 
         GpuIntelRuntimeSpec? intelRuntime = null;
-        if (packagePlan.Vendor == GpuDriverVendor.Intel)
+        if (!packagePlan.IsComputeAccelerator && packagePlan.Vendor == GpuDriverVendor.Intel)
         {
             try
             {
@@ -374,7 +374,7 @@ internal static class GpuWindowsHostCollector
         {
             using var machine64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
             using var adapterKey = machine64.OpenSubKey(
-                $@"SYSTEM\CurrentControlSet\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\{packagePlan.DisplayClassSubKeyName}",
+                $@"SYSTEM\CurrentControlSet\Control\Class\{packagePlan.ResolvedDeviceClassGuid}\{packagePlan.DisplayClassSubKeyName}",
                 writable: false);
             if (adapterKey != null)
             {
@@ -539,7 +539,7 @@ internal static class GpuWindowsHostCollector
             if (!string.IsNullOrWhiteSpace(packagePlan.DisplayClassSubKeyName))
             {
                 using var adapterKey = machine64.OpenSubKey(
-                    $@"SYSTEM\CurrentControlSet\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\{packagePlan.DisplayClassSubKeyName}",
+                    $@"SYSTEM\CurrentControlSet\Control\Class\{packagePlan.ResolvedDeviceClassGuid}\{packagePlan.DisplayClassSubKeyName}",
                     writable: false);
                 if (adapterKey != null)
                 {
@@ -571,12 +571,17 @@ internal static class GpuWindowsHostCollector
             ("VulkanImplicitLayersWow", GpuRegistryView.Wow64X86)
         })
         {
+            // Qualcomm's driver values belong to this adapter in both registry views.
+            // SOFTWARE registrations and implicit layers have separate discovery paths.
+            if (packagePlan.Vendor == GpuDriverVendor.Qualcomm &&
+                valueName is "VulkanDriverName" or "VulkanDriverNameWow") continue;
             foreach (string candidate in ReadStringOrMultiStringValues(adapterKey, valueName))
             {
                 TryAddVerifiedVulkanManifest(candidate, view, packagePlan, vulkanMap, disabledKeys);
             }
         }
 
+        if (packagePlan.Vendor == GpuDriverVendor.Qualcomm) return;
         foreach (var (valueName, view) in new[]
         {
             ("OpenCLDriverName", GpuRegistryView.Native64),

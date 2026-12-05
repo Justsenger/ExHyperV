@@ -74,12 +74,17 @@ public sealed partial class VmStorageSettingsView
             new("New", d.Dvd ? L10n.Get("Storage_CreateIso") : L10n.Get("Storage_CreateDisk")),
             new("Physical", d.Dvd ? L10n.Get("Dev_PhysicalOpticalDrive") : L10n.Get("Dev_PhysicalDisk"), !d.Dvd || generation == 1));
         var rows = new List<UIElement> { SettingRow(L10n.Get("Storage_AddMethod"), null, source) };
-        var feedback = new Border();
-        var parentFeedback = new Border();
+        var feedback = new Border { Visibility = Visibility.Collapsed };
+        var parentFeedback = new Border { Visibility = Visibility.Collapsed };
         var listFeedback = Stack();
-        var listSpinner = new ProgressRing { Width = 14, Height = 14, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-        var sizeFeedback = new Border();
-        var batchFeedback = new Border();
+        var listSpinner = new ProgressRing { Width = 14, Height = 14, IsActive = false, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        var sizeFeedback = new Border { Visibility = Visibility.Collapsed };
+        var batchFeedback = new Border { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 8, 0, 0) };
+        static void SetSlot(Border slot, UIElement? child)
+        {
+            slot.Child = child;
+            slot.Visibility = child != null ? Visibility.Visible : Visibility.Collapsed;
+        }
         bool sourceValid = false;
         StopPassthroughPoll();
 
@@ -91,19 +96,19 @@ public sealed partial class VmStorageSettingsView
             if (!create || d.Dvd || diff) return true;
             int max = d.Path.EndsWith(".vhd", StringComparison.OrdinalIgnoreCase) ? 2040 : 65536;
             bool valid = int.TryParse(d.Capacity, out var n) && n >= 1 && n <= max;
-            sizeFeedback.Child = valid ? null : max == 2040 && n > max
+            SetSlot(sizeFeedback, valid ? null : max == 2040 && n > max
                 ? Banner(L10n.Get("Storage_VhdCapacityLimit"), InfoBarSeverity.Warning,
                     InlineCommand(L10n.Get("Storage_UseVhdx"), () => { d.Path = Path.ChangeExtension(d.Path, ".vhdx"); Render(); }))
-                : Banner(L10n.Format("Storage_CapacityRange", max), InfoBarSeverity.Warning);
+                : Banner(L10n.Format("Storage_CapacityRange", max), InfoBarSeverity.Warning));
             return valid;
         }
         void Validate()
         {
             bool sizeValid = CapacityValid();
             bool enoughSlots = !physical || d.Selected.Count <= 1 || PhysicalSlots(d).Count == d.Selected.Count;
-            batchFeedback.Child = physical && d.Selected.Count > 1 ? Banner(enoughSlots
+            SetSlot(batchFeedback, physical && d.Selected.Count > 1 ? Banner(enoughSlots
                 ? L10n.Format("Storage_SequentialSlots", d.Selected.Count) : L10n.Get("Storage_NotEnoughSlots"),
-                enoughSlots ? InfoBarSeverity.Informational : InfoBarSeverity.Warning) : null;
+                enoughSlots ? InfoBarSeverity.Informational : InfoBarSeverity.Warning) : null);
             confirm.IsEnabled = CanWrite && powerState is (VmState.PoweredOff or VmState.Running)
                 && !gen2Optical && !gen1RunningOptical
                 && d.Slot.Error == null && sizeValid && sourceValid && enoughSlots && (!physical || d.Selected.Count > 0);
@@ -181,7 +186,7 @@ public sealed partial class VmStorageSettingsView
             }
             else
             {
-                feedback.Child = check.Message.Length > 0 ? Banner(check.Message, check.Severity) : null;
+                SetSlot(feedback, check.Message.Length > 0 ? Banner(check.Message, check.Severity) : null);
             }
             Validate();
         }
@@ -199,8 +204,8 @@ public sealed partial class VmStorageSettingsView
             if (gen2Optical || (!physical && string.IsNullOrWhiteSpace(d.Path) && (!d.Dvd || create)))
             {
                 draftProbe.Cancel();
-                feedback.Child = null;
-                parentFeedback.Child = null;
+                SetSlot(feedback, null);
+                SetSlot(parentFeedback, null);
                 listFeedback.Children.Clear();
                 return;
             }
@@ -215,12 +220,13 @@ public sealed partial class VmStorageSettingsView
                 listFeedback.Children.Clear();
                 listSpinner.IsActive = true;
                 listSpinner.Visibility = Visibility.Visible;
+                listFeedback.Children.Add(listSpinner);
             }
             else
             {
-                feedback.Child = null;
-                if (diff) parentFeedback.Child = Path.IsPathFullyQualified(d.Parent)
-                    ? null : Banner(L10n.Get("Storage_NoParentSelected"));
+                SetSlot(feedback, null);
+                SetSlot(parentFeedback, diff && !Path.IsPathFullyQualified(d.Parent)
+                    ? Banner(L10n.Get("Storage_NoParentSelected")) : null);
             }
             string path = d.Path, parent = d.Parent, folder = d.Folder;
             bool dvd = d.Dvd;
@@ -247,8 +253,8 @@ public sealed partial class VmStorageSettingsView
                     {
                         await Task.Delay(250, delayToken);
                         if (delayToken.IsCancellationRequested) return;
-                        if (showPath) feedback.Child = Banner(L10n.Get("Storage_CheckingPath"));
-                        if (showParent) parentFeedback.Child = Banner(L10n.Get("Storage_CheckingParentChain"));
+                        if (showPath) SetSlot(feedback, Banner(L10n.Get("Storage_CheckingPath")));
+                        if (showParent) SetSlot(parentFeedback, Banner(L10n.Get("Storage_CheckingParentChain")));
                     }
                     catch (OperationCanceledException) { }
                 }
@@ -270,15 +276,14 @@ public sealed partial class VmStorageSettingsView
                 SetFeedback(result);
                 if (diff)
                 {
-                    if (chain == null) parentFeedback.Child = Banner(L10n.Get("Storage_NoParentSelected"));
-                    else parentFeedback.Child = ChainSummary(chain);
+                    SetSlot(parentFeedback, chain == null ? Banner(L10n.Get("Storage_NoParentSelected")) : ChainSummary(chain));
                     sourceValid &= chain?.IsComplete == true;
                     if (chain?.Nodes.FirstOrDefault()?.Format is string format && Path.IsPathFullyQualified(path)
                         && !SamePath(Path.GetExtension(path), format))
                     {
                         sourceValid = false;
-                        parentFeedback.Child = Banner(L10n.Format("Storage_ParentExtensionMismatch", format.TrimStart('.').ToUpperInvariant()), InfoBarSeverity.Warning,
-                            InlineCommand(L10n.Format("Storage_ChangeExtension", format), () => { d.Path = Path.ChangeExtension(path, format); Render(); }));
+                        SetSlot(parentFeedback, Banner(L10n.Format("Storage_ParentExtensionMismatch", format.TrimStart('.').ToUpperInvariant()), InfoBarSeverity.Warning,
+                            InlineCommand(L10n.Format("Storage_ChangeExtension", format), () => { d.Path = Path.ChangeExtension(path, format); Render(); })));
                     }
                     Validate();
                 }
@@ -294,7 +299,8 @@ public sealed partial class VmStorageSettingsView
             }
             else
             {
-                rows.Add(CardRow(Stack(listSpinner, listFeedback, batchFeedback)));
+                var physContainer = new StackPanel { Spacing = 0, Children = { listFeedback, batchFeedback } };
+                rows.Add(CardRow(physContainer, padding: new Thickness(16, 12, 16, 12)));
             }
         }
         else if (create && d.Dvd)
@@ -477,8 +483,23 @@ public sealed partial class VmStorageSettingsView
             Opacity = available ? 1.0 : 0.72,
             VerticalAlignment = VerticalAlignment.Center
         });
+        var iconBadge = new Border
+        {
+            Width = 38, Height = 38, CornerRadius = new(7),
+            Opacity = available ? 1.0 : 0.55,
+            Background = ThemeHelper.ThemeBrush(this, "SubtleFillColorSecondaryBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush"),
+            BorderThickness = new(1),
+            Child = new FontIcon
+            {
+                Glyph = c.Disk != null ? "\uEC59" : "\uE958",
+                FontFamily = AppFonts.SegoeFluent,
+                FontSize = 17,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush")
+            }
+        };
         var right = Actions(8, [.. rightItems]);
-        var rowContent = Split(WithLeading(checkbox, info), right);
+        var rowContent = Split(WithLeading(checkbox, WithLeading(iconBadge, info)), right);
 
         if (!available)
         {

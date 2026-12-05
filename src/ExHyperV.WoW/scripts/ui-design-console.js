@@ -143,8 +143,12 @@ export function createConsoleController({
 
   const fsBar = document.getElementById('consoleFsBar');
   const fsPinBtn = document.getElementById('consoleFsPinBtn');
+  const fsOsIcon = document.getElementById('consoleFsOsIcon');
   const fsVmName = document.getElementById('consoleFsVmName');
   const fsCadBtn = document.getElementById('consoleFsCadBtn');
+  const fsAudioBtn = document.getElementById('consoleFsAudioBtn');
+  const fsAudioIcon = document.getElementById('consoleFsAudioIcon');
+  const fsShotBtn = document.getElementById('consoleFsShotBtn');
   const fsModeBtn = document.getElementById('consoleFsModeBtn');
   const fsModeLabel = document.getElementById('consoleFsModeLabel');
   const fsExitBtn = document.getElementById('consoleFsExitBtn');
@@ -1136,6 +1140,7 @@ export function createConsoleController({
     if (switcherBtn) switcherBtn.title = `${vmName}（切换虚拟机或在新窗口打开）`;
 
     if (emptyOs) emptyOs.src = osPath;
+    if (fsOsIcon) fsOsIcon.src = osPath;
     if (fsVmName) fsVmName.textContent = vmName;
     if (guestHostname) guestHostname.textContent = vmName.toUpperCase().replace(/[^A-Z0-9-]/g, '-');
 
@@ -1143,7 +1148,7 @@ export function createConsoleController({
     const isEnhanced = session.mode !== 'basic';
     const control = session.control;
     const path = session.extension?.transportKind;
-    const labels = [control && !control.hasControl ? '仅观看' : '', path === 1 ? 'CPU 共享' : path === 2 ? 'GPU 共享' : ''].filter(Boolean);
+    const labels = [control && !control.hasControl ? (control.canTake ? '其他连接控制中' : '仅观看') : '', path === 1 ? 'CPU 共享' : path === 2 ? 'GPU 共享' : ''].filter(Boolean);
     if (accessStatus) { accessStatus.textContent = labels.join(' / '); accessStatus.hidden = !labels.length; }
     if (watchOnly) watchOnly.setAttribute('aria-pressed', String(Boolean(session.watchOnly)));
     if (takeControl) takeControl.hidden = !control?.canTake || control.hasControl;
@@ -1224,7 +1229,11 @@ export function createConsoleController({
     const displayedRes = showLiveCanvas && session.frameWidth > 0 && session.frameHeight > 0
       ? `${session.frameWidth}x${session.frameHeight}`
       : session.resolution;
-    if (resLabel) resLabel.textContent = (isEnhanced && !isGen1) ? formatHeaderResText(displayedRes) : '-';
+    const hasHeaderRes = isEnhanced && !isGen1 && Boolean(displayedRes);
+    if (resLabel) {
+      resLabel.textContent = hasHeaderRes ? formatHeaderResText(displayedRes) : '';
+      resLabel.hidden = !hasHeaderRes;
+    }
     resFlyout?.querySelectorAll('[data-console-res]').forEach((item) => {
       item.classList.toggle('is-selected', item.getAttribute('data-console-res') === session.resolution);
     });
@@ -1285,10 +1294,16 @@ export function createConsoleController({
       fsCadBtn.disabled = !connected || !hasLiveFrame || control?.hasControl === false;
     }
     if (shotBtn) shotBtn.disabled = !connected || !hasLiveFrame;
+    if (fsShotBtn) fsShotBtn.disabled = !connected || !hasLiveFrame;
 
     const features = resolveSessionConsoleFeatures(session);
     const caps = session.capabilities;
     const audioOutBlocked = !connected || !isEnhanced || !features.audioOutput;
+    if (fsAudioBtn) {
+      fsAudioBtn.disabled = audioOutBlocked;
+      fsAudioBtn.classList.toggle('is-active', !audioOutBlocked && !isMuted);
+    }
+    if (fsAudioIcon) fsAudioIcon.innerHTML = isMuted ? '&#xEB4B;' : '&#xEB43;';
     if (audioBtn) {
       audioBtn.disabled = audioOutBlocked;
       audioBtn.classList.toggle('is-checked', !audioOutBlocked && !isMuted);
@@ -2101,9 +2116,32 @@ export function createConsoleController({
   }
   fullscreenBtn?.addEventListener('click', () => setFullscreen(true));
   fsExitBtn?.addEventListener('click', () => setFullscreen(false));
+  fsAudioBtn?.addEventListener('click', () => audioBtn?.click());
+  fsShotBtn?.addEventListener('click', () => shotBtn?.click());
   fsPinBtn?.addEventListener('click', () => {
     consoleState.fsPinned = !consoleState.fsPinned;
     render();
+  });
+
+  const VALID_FS_VARIANTS = new Set(['compact-dock', 'minimal-dock', 'floating-pill', 'split-islands', 'mstsc-wide']);
+  window.addEventListener('exhyperv:console-fs-candidate', (event) => {
+    const detail = event?.detail;
+    if (!detail || typeof detail !== 'object') return;
+    if (typeof detail.consoleFsVariant === 'string' && VALID_FS_VARIANTS.has(detail.consoleFsVariant)) {
+      if (fsBar) fsBar.setAttribute('data-fs-variant', detail.consoleFsVariant);
+      consoleState.fsPinned = true;
+      setFullscreen(true);
+    }
+    if (detail.consoleFsPreview === 'enter') {
+      consoleState.fsPinned = true;
+      setFullscreen(true);
+    } else if (detail.consoleFsPreview === 'toast') {
+      if (!consoleState.isFullscreen) {
+        consoleState.fsPinned = true;
+        setFullscreen(true);
+      }
+      showToast('已应用', '&#xE73E;');
+    }
   });
 
   win.addEventListener('mousemove', (e) => {

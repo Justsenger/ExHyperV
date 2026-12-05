@@ -26,10 +26,9 @@ public sealed partial class SettingsPage
         int catIdx = key switch
         {
             "settings-system" => 1,
-            "settings-prefs" => 2,
-            "settings-ext" => 3,
-            "settings-logs" or "settings-logs-confirm" => 4,
-            "settings-about" => 5,
+            "settings-ext" => 2,
+            "settings-logs" or "settings-logs-confirm" => 3,
+            "settings-about" => 4,
             _ => 0
         };
 
@@ -40,8 +39,9 @@ public sealed partial class SettingsPage
         if (key == "settings-color-picker")
         {
             ColorFlyout.ShouldConstrainToRootBounds = true;
+            ColorFlyout.AreOpenCloseAnimationsEnabled = false;
             ColorFlyout.ShowAt(CustomColor);
-            await Task.Delay(160);
+            await Task.Delay(180);
         }
         else if (key == "settings-logs-confirm" && XamlRoot != null)
         {
@@ -59,6 +59,33 @@ public sealed partial class SettingsPage
             _ = debugSnapshotDialog.ShowAsync();
             await Task.Delay(180);
         }
+    }
+
+    internal void ShowDebugFeedbackForSnapshot(string kind, string text, bool openDetails)
+    {
+        Notice.Hide();
+        Success.Hide();
+        if (kind == "toast")
+        {
+            Success.Show(text, elevated: true);
+            return;
+        }
+        var severity = kind switch
+        {
+            "banner-warning" => InfoBarSeverity.Warning,
+            "banner-info" => InfoBarSeverity.Informational,
+            _ => InfoBarSeverity.Error
+        };
+        if (openDetails)
+            Notice.ShowDebugDetailsDialog(text, severity);
+        else
+            Notice.Show(text, severity);
+    }
+
+    internal void ClearDebugFeedbackForSnapshot()
+    {
+        Notice.Hide();
+        Success.Hide();
     }
 }
 #endif

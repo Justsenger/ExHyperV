@@ -89,7 +89,9 @@ internal static class CoreMessageResolver
             case CoreErrorCode.NotFound:
                 return L10n.Get("Err_NotFound");
             case CoreErrorCode.Unsupported:
-                return L10n.Get("Err_Unsupported");
+                return !string.IsNullOrWhiteSpace(rawError)
+                    ? rawError.Trim()
+                    : L10n.Get("Err_Unsupported");
             case CoreErrorCode.InvalidState:
                 return L10n.Get("Err_InvalidState");
             case CoreErrorCode.OperationTimedOut:
@@ -107,7 +109,9 @@ internal static class CoreMessageResolver
             case CoreErrorCode.FileInUse:
                 return L10n.Get("Err_FileInUse");
             case CoreErrorCode.FileNotFound:
-                return L10n.Get("Err_FileNotFound");
+                return !string.IsNullOrWhiteSpace(rawError)
+                    ? rawError.Trim()
+                    : L10n.Get("Err_FileNotFound");
             case CoreErrorCode.DiskFull:
                 return L10n.Get("Err_DiskFull");
             case CoreErrorCode.DifferencingParentNotFound:
@@ -144,11 +148,11 @@ internal static class CoreMessageResolver
             case CoreErrorCode.InvalidParameter:
                 return args.Count > 0 && !string.IsNullOrWhiteSpace(args[0])
                     ? args[0]
-                    : L10n.Get("Err_InvalidParameter");
+                    : (!string.IsNullOrWhiteSpace(rawError) ? rawError.Trim() : L10n.Get("Err_InvalidParameter"));
             case CoreErrorCode.MethodFailed:
                 return args.Count > 0 && !string.IsNullOrWhiteSpace(args[0])
                     ? args[0]
-                    : L10n.Get("Err_MethodFailed");
+                    : (!string.IsNullOrWhiteSpace(rawError) ? rawError.Trim() : L10n.Get("Err_MethodFailed"));
             default:
                 return Innermost(rawError, exception);
         }

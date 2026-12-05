@@ -35,6 +35,8 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     private readonly QuickToggleButton effOnlyBtn = new(L10n.Get("Affinity_EffOnly"));
     private readonly Button save = SettingsActionButton.CreateRect(L10n.Get("Common_Apply"), primary: true);
     private readonly Button revert = SettingsActionButton.CreateRect(L10n.Get("Common_Revert"));
+    private readonly StackPanel trailingActions = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+    internal UIElement TrailingActions => trailingActions;
     private HashSet<int> initialSelection = [];
     private bool initialReselectionRequired;
     private bool validRead;
@@ -56,14 +58,12 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
     public VmCpuAffinitySettingsView(Guid vmId) : base(vmId)
     {
         save.IsEnabled = revert.IsEnabled = false;
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
-        actions.Children.Add(revert);
-        actions.Children.Add(save);
+        trailingActions.Children.Add(revert);
+        trailingActions.Children.Add(save);
 
-        var content = new Grid { RowSpacing = 14 };
+        var content = new Grid { RowSpacing = 14, Padding = new Thickness(0, 0, 0, 12) };
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var heading = new Grid { ColumnSpacing = 12 };
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -89,11 +89,10 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
 
         Grid.SetRow(heading, 0);
         Grid.SetRow(processors, 1);
-        Grid.SetRow(actions, 2);
         content.Children.Add(heading);
         content.Children.Add(processors);
-        content.Children.Add(actions);
         SetBody(content);
+        BusyChanged += _ => { if (!IsStopped) UpdateActions(); };
 
         processors.SizeChanged += (_, _) => ArrangeProcessors();
         processors.PointerMoved += MoveSelection;
@@ -174,7 +173,7 @@ public sealed partial class VmCpuAffinitySettingsView : VmSettingsView
 
     private void UpdateActions()
     {
-        bool editable = validRead && !HasUnknownOperation(VmId) && !IsStopped;
+        bool editable = validRead && !IsBusy && !HasUnknownOperation(VmId) && !IsStopped;
         int selectedCount = choices.Count(p => p.Choice.Selected);
         statusText.Text = choices.Count == 0
             ? string.Empty

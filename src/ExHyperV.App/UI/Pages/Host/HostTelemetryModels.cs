@@ -10,6 +10,7 @@ internal enum HostOverviewSection
     Cpu,
     Memory,
     Gpu,
+    Npu,
     Storage,
     Network
 }
@@ -50,7 +51,8 @@ internal sealed record VmGpuAdapterTelemetry(
     ulong? DedicatedMemoryUsedBytes,
     ulong? SharedMemoryUsedBytes,
     ulong? LocalMemoryUsedBytes,
-    ulong? CommittedMemoryBytes);
+    ulong? CommittedMemoryBytes,
+    double? GpuComputePct = null);
 
 internal sealed record VmGpuUsageEntry(
     Guid VmId,
@@ -66,7 +68,8 @@ internal sealed record VmGpuUsageEntry(
     ulong? SharedMemoryUsedBytes = null,
     ulong? LocalMemoryUsedBytes = null,
     ulong? CommittedMemoryBytes = null,
-    IReadOnlyList<VmGpuAdapterTelemetry>? Adapters = null);
+    IReadOnlyList<VmGpuAdapterTelemetry>? Adapters = null,
+    double? GpuComputePct = null);
 
 internal sealed record VmPassthroughDiskEntry(
     Guid VmId,

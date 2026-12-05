@@ -71,7 +71,7 @@ public sealed partial class GpuDeploymentSession
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
         this.backend = backend;
         this.mode = mode;
-        steps = BuildSteps(mode);
+        steps = BuildSteps(mode, backend.IsNpuOnly);
         Publish();
     }
 
@@ -88,9 +88,9 @@ public sealed partial class GpuDeploymentSession
 
         // 在多卡 Hyper-V GPU-PV 批量部署中，首个创建的 Msvm_GpuPartitionSettingData 会成为来宾默认无头渲染适配器（DXGI Adapter 0）。
         // NVIDIA 用户态编码 MFT（nvEncMFThevcx/nvEncMFTH264x）及 Win10 OpenGL/Vulkan ICD 在初始化时固定检查 Adapter 0 为 VEN_10DE，
-        // 而 Intel/AMD/Qualcomm 运行时原生支持跨适配器枚举。稳定将 NVIDIA 排在前面可令 [Intel, NVIDIA] 与 [NVIDIA, Intel] 产出一致拓扑。
+        // 而 Intel/AMD/Qualcomm 运行时原生支持跨适配器枚举。同时 NPU-PV（ComputeAccelerator）应始终排在显示 GPU 之后，避免抢占 Adapter 0。
         return gpus
-            .OrderBy(g => IsNvidiaHostGpu(g) ? 0 : 1)
+            .OrderBy(g => g.DeviceKind == GpuDeviceKind.Npu ? 2 : IsNvidiaHostGpu(g) ? 0 : 1)
             .ToArray();
     }
 
@@ -373,7 +373,7 @@ public sealed partial class GpuDeploymentSession
                     break;
                 case GpuDeploymentStepKind.Assign:
                     await AssignAsync();
-                    description = R.Msg_Gpu_AssignOk;
+                    description = backend.IsNpuOnly ? R.Msg_Npu_AssignOk : R.Msg_Gpu_AssignOk;
                     break;
                 case GpuDeploymentStepKind.Driver:
                     await ScanPartitionsAsync();
@@ -696,7 +696,7 @@ public sealed partial class GpuDeploymentSession
     private static DiskPartitionInfo ClonePartition(DiskPartitionInfo p) => new(p.PartitionNumber, p.SizeInBytes, p.OsType, p.TypeDescription)
         { DiskPath = p.DiskPath, DiskDisplayName = p.DiskDisplayName, IsPhysicalDisk = p.IsPhysicalDisk, IsBitLocker = p.IsBitLocker, ScannedVmId = p.ScannedVmId, ScannedDiskPath = p.ScannedDiskPath, ScannedPhysical = p.ScannedPhysical, ScannedDiskIdentity = p.ScannedDiskIdentity };
 
-    private static List<GpuDeploymentStep> BuildSteps(GpuDeploymentMode mode)
+    private static List<GpuDeploymentStep> BuildSteps(GpuDeploymentMode mode, bool isNpuOnly)
     {
         var result = new List<GpuDeploymentStep>();
         void Add(GpuDeploymentStepKind type, string name, string description) => result.Add(new(type, name, description, GpuDeploymentStepStatus.Pending));
@@ -705,7 +705,7 @@ public sealed partial class GpuDeploymentSession
         if (mode != GpuDeploymentMode.UpdateDrivers)
         {
             Add(GpuDeploymentStepKind.Optimization, R.Task_Gpu_Opt, R.Msg_Gpu_Mmio);
-            Add(GpuDeploymentStepKind.Assign, R.Task_Gpu_Assign, R.Msg_Gpu_Creating);
+            Add(GpuDeploymentStepKind.Assign, isNpuOnly ? R.Task_Npu_Assign : R.Task_Gpu_Assign, isNpuOnly ? R.Msg_Npu_Creating : R.Msg_Gpu_Creating);
         }
         if (mode != GpuDeploymentMode.AddWithoutDrivers)
             Add(GpuDeploymentStepKind.Driver, R.Task_Gpu_SelectPartition, R.Msg_Gpu_WaitingScan);
@@ -716,6 +716,7 @@ public sealed partial class GpuDeploymentSession
 internal interface IGpuDeploymentBackend
 {
     int GpuCount => 1;
+    bool IsNpuOnly => false;
     bool HasRecovery => false;
     bool HasPendingRecovery => false;
     Task<ApiResponse> ReconcileRecoveryAsync() => Task.FromResult(ApiResponse.Ok());
@@ -757,6 +758,7 @@ internal sealed class NativeGpuDeploymentBackend(
     private WmiCreationTrace? lastAssignmentTrace;
 
     public int GpuCount => selectedGpus.Count;
+    public bool IsNpuOnly => selectedGpus.Count > 0 && selectedGpus.All(g => g.DeviceKind == GpuDeviceKind.Npu);
     public bool HasRecovery => recovery.HasRecords;
     public bool HasPendingRecovery => recovery.NeedsCleanup;
     public Task<ApiResponse> ReconcileRecoveryAsync() => recovery.ReconcileAsync();

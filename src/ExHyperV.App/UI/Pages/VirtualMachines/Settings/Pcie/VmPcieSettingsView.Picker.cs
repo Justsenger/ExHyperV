@@ -43,11 +43,12 @@ public sealed partial class VmPcieSettingsView
                 var state = snapshot.Owners.GetValueOrDefault(id, VmState.Unknown);
                 if (state == VmState.Unknown) return new(device, T("Unavailable"), false, T("OwnerUnknown"));
                 bool off = state == VmState.PoweredOff;
+                bool running = state == VmState.Running;
                 string name = owner.VirtualMachineName ?? id.ToString("D");
-                if (!off && state != VmState.Running) return new(device, T("Unavailable"), false, F("OwnerMustStop", name));
-                return new(device, T(off ? "OtherVm" : "OtherRunning"), off, Hint: F(off ? "TransferFrom" : "OwnerMustStop", name));
+                if (!off && !running) return new(device, T("Unavailable"), false, F("OwnerMustStop", name));
+                return new(device, T("OtherVm"), true, Hint: F("TransferFrom", name));
             }
-            return new(device, T(owner.Kind == PcieAssignmentKind.Host ? "Host" : "Unassigned"), true);
+            return new(device, T("Available"), true);
         }
 
         var sort = StringComparer.Create(CultureInfo.GetCultureInfo("en-US"), CompareOptions.IgnoreCase | CompareOptions.NumericOrdering);
@@ -99,19 +100,16 @@ public sealed partial class VmPcieSettingsView
                 RenderPicker();
             }));
             var header = Split(check, actions);
-            header.Padding = new(16, 10, 12, 10);
-            var card = CardShell(this, header, open ? Details(string.IsNullOrWhiteSpace(d.DisplayClassType) ? d.ClassType : d.DisplayClassType,
-                d.Vendor, d.InstanceId, d.Path) : null);
+            header.Padding = new(16, 12, 16, 12);
+            header.MinHeight = 62;
+            var card = CardShell(this, header, open ? Details(string.IsNullOrWhiteSpace(d.ClassType) ? d.DisplayClassType : d.ClassType,
+                d.Vendor, d.InstanceId, d.Path, d.IncludedDevices) : null);
             card.Opacity = item.Selectable ? 1 : 0.48;
-            var normalBorder = card.BorderBrush;
-            void Highlight() => card.BorderBrush = check.IsChecked == true ? ThemeHelper.ThemeBrush(this, "VmAccentBrush") : normalBorder;
-            Highlight();
             check.Click += (_, _) =>
             {
                 if (check.IsChecked == true) selected.Add(d);
                 else selected.Remove(d);
                 add.IsEnabled = selected.Count != 0;
-                Highlight();
             };
             body.Children.Add(card);
         }

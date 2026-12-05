@@ -6,23 +6,54 @@ export const OS_TYPES = [
 
 export const PAGE_TABS = [
   { key: 'overview', title: '性能', titleEn: 'Performance', titleEnShort: 'Performance', glyph: '\uE9D9', fluent: false, rotate: 0, file: 'VmDashboardView.xaml + Monitoring.cs + Devices.cs' },
-  { key: 'processor', title: '处理器', titleEn: 'Processor', titleEnShort: 'CPU', glyph: '\uF58E', fluent: false, rotate: 90, file: 'Settings/VmProcessorSettingsView.cs + VmCpuAffinitySettingsView.cs' },
+  { key: 'processor', title: 'CPU', titleEn: 'CPU', titleEnShort: 'CPU', glyph: '\uF58E', fluent: false, rotate: 90, file: 'Settings/VmProcessorSettingsView.cs + VmCpuAffinitySettingsView.cs' },
   { key: 'memory', title: '内存', titleEn: 'Memory', titleEnShort: 'RAM', glyph: '\uEEA0', fluent: false, rotate: 0, file: 'Settings/VmMemorySettingsView.cs' },
   { key: 'devices', title: '设备', titleEn: 'Devices', titleEnShort: 'Devices', glyph: '\uF0E2', fluent: false, rotate: 0, file: 'Settings/VmGpuSettingsView.cs + Storage + Network' },
   { key: 'checkpoints', title: '快照', titleEn: 'Snapshots', titleEnShort: 'Snapshots', glyph: '\uE1DF', fluent: true, rotate: 0, file: 'Settings/VmCheckpointSettingsView.cs' },
   { key: 'advanced', title: '高级', titleEn: 'Advanced', titleEnShort: 'Adv', glyph: '\uEC7A', fluent: false, rotate: 0, file: 'Settings/VmBootSettingsView.cs + Security + Console + Power + StoragePolicy' }
 ];
 
+export const NPU_ICON_SVG_PATH =
+  'M 7.00 3.75 H 17.00 A 3.25 3.25 0 0 1 20.25 7.00 V 17.00 A 3.25 3.25 0 0 1 17.00 20.25 H 7.00 A 3.25 3.25 0 0 1 3.75 17.00 V 7.00 A 3.25 3.25 0 0 1 7.00 3.75 Z ' +
+  'M 7.00 5.25 A 1.75 1.75 0 0 0 5.25 7.00 V 17.00 A 1.75 1.75 0 0 0 7.00 18.75 H 17.00 A 1.75 1.75 0 0 0 18.75 17.00 V 7.00 A 1.75 1.75 0 0 0 17.00 5.25 Z ' +
+  'M 9.25 1.75 L 9.25 4.40 A 0.75 0.75 0 0 1 7.75 4.40 L 7.75 1.75 A 0.75 0.75 0 0 1 9.25 1.75 Z ' +
+  'M 9.25 19.60 L 9.25 22.25 A 0.75 0.75 0 0 1 7.75 22.25 L 7.75 19.60 A 0.75 0.75 0 0 1 9.25 19.60 Z ' +
+  'M 1.75 7.75 L 4.40 7.75 A 0.75 0.75 0 0 1 4.40 9.25 L 1.75 9.25 A 0.75 0.75 0 0 1 1.75 7.75 Z ' +
+  'M 19.60 7.75 L 22.25 7.75 A 0.75 0.75 0 0 1 22.25 9.25 L 19.60 9.25 A 0.75 0.75 0 0 1 19.60 7.75 Z ' +
+  'M 12.75 1.75 L 12.75 4.40 A 0.75 0.75 0 0 1 11.25 4.40 L 11.25 1.75 A 0.75 0.75 0 0 1 12.75 1.75 Z ' +
+  'M 12.75 19.60 L 12.75 22.25 A 0.75 0.75 0 0 1 11.25 22.25 L 11.25 19.60 A 0.75 0.75 0 0 1 12.75 19.60 Z ' +
+  'M 1.75 11.25 L 4.40 11.25 A 0.75 0.75 0 0 1 4.40 12.75 L 1.75 12.75 A 0.75 0.75 0 0 1 1.75 11.25 Z ' +
+  'M 19.60 11.25 L 22.25 11.25 A 0.75 0.75 0 0 1 22.25 12.75 L 19.60 12.75 A 0.75 0.75 0 0 1 19.60 11.25 Z ' +
+  'M 16.25 1.75 L 16.25 4.40 A 0.75 0.75 0 0 1 14.75 4.40 L 14.75 1.75 A 0.75 0.75 0 0 1 16.25 1.75 Z ' +
+  'M 16.25 19.60 L 16.25 22.25 A 0.75 0.75 0 0 1 14.75 22.25 L 14.75 19.60 A 0.75 0.75 0 0 1 16.25 19.60 Z ' +
+  'M 1.75 14.75 L 4.40 14.75 A 0.75 0.75 0 0 1 4.40 16.25 L 1.75 16.25 A 0.75 0.75 0 0 1 1.75 14.75 Z ' +
+  'M 19.60 14.75 L 22.25 14.75 A 0.75 0.75 0 0 1 22.25 16.25 L 19.60 16.25 A 0.75 0.75 0 0 1 19.60 14.75 Z ' +
+  'M 12.35 6.99 L 16.15 9.19 A 0.70 0.70 0 0 1 15.45 10.41 L 11.65 8.21 A 0.70 0.70 0 0 1 12.35 6.99 Z ' +
+  'M 16.50 9.80 L 16.50 14.20 A 0.70 0.70 0 0 1 15.10 14.20 L 15.10 9.80 A 0.70 0.70 0 0 1 16.50 9.80 Z ' +
+  'M 16.15 14.81 L 12.35 17.01 A 0.70 0.70 0 0 1 11.65 15.79 L 15.45 13.59 A 0.70 0.70 0 0 1 16.15 14.81 Z ' +
+  'M 11.65 17.01 L 7.85 14.81 A 0.70 0.70 0 0 1 8.55 13.59 L 12.35 15.79 A 0.70 0.70 0 0 1 11.65 17.01 Z ' +
+  'M 7.50 14.20 L 7.50 9.80 A 0.70 0.70 0 0 1 8.90 9.80 L 8.90 14.20 A 0.70 0.70 0 0 1 7.50 14.20 Z ' +
+  'M 7.85 9.19 L 11.65 6.99 A 0.70 0.70 0 0 1 12.35 8.21 L 8.55 10.41 A 0.70 0.70 0 0 1 7.85 9.19 Z ' +
+  'M 11.35 12.00 L 11.35 7.60 A 0.65 0.65 0 0 1 12.65 7.60 L 12.65 12.00 A 0.65 0.65 0 0 1 11.35 12.00 Z ' +
+  'M 12.33 11.44 L 16.13 13.64 A 0.65 0.65 0 0 1 15.47 14.76 L 11.67 12.56 A 0.65 0.65 0 0 1 12.33 11.44 Z ' +
+  'M 12.33 12.56 L 8.53 14.76 A 0.65 0.65 0 0 1 7.87 13.64 L 11.67 11.44 A 0.65 0.65 0 0 1 12.33 12.56 Z';
+
+export function renderNpuIconSvg(size = 16, extraClass = '') {
+  const cls = extraClass ? ` class="${extraClass}"` : '';
+  return `<svg${cls} width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block;flex-shrink:0;" aria-hidden="true"><path d="${NPU_ICON_SVG_PATH}"/></svg>`;
+}
+
 export const MERGED_SUBNAV_GROUPS = {
   devices: [
-    { key: 'gpu', title: '显卡', titleEn: 'Graphics', titleEnShort: 'GPU', glyph: '\uF211', file: 'Settings/VmGpuSettingsView.cs + Workflow.cs + Decisions.cs' },
+    { key: 'gpu', title: 'GPU', titleEn: 'GPU', titleEnShort: 'GPU', glyph: '\uF211', file: 'Settings/VmGpuSettingsView.cs + Workflow.cs + Decisions.cs' },
+    { key: 'npu', title: 'NPU', titleEn: 'NPU', titleEnShort: 'NPU', customIcon: 'npu', file: 'Settings/VmGpuSettingsView.cs (NPU-PV)' },
     { key: 'storage', title: '存储', titleEn: 'Storage', titleEnShort: 'Storage', glyph: '\uEDA2', file: 'Settings/VmStorageSettingsView.cs + Add.cs' },
-    { key: 'network', title: '网卡', titleEn: 'Adapter', titleEnShort: 'NIC', glyph: '\uE839', file: 'Settings/VmNetworkSettingsView.cs' },
-    { key: 'serial', title: '串口', titleEn: 'Serial', titleEnShort: 'COM', glyph: '\uF6A3', fluent: true, file: 'Settings/VmSerialPortSettingsView.cs' },
-    { key: 'vtpm', title: 'vTPM', titleEn: 'vTPM', titleEnShort: 'TPM', glyph: '\uEAD1', fluent: true, file: 'Settings/VmSecuritySettingsView.cs' },
+    { key: 'network', title: '网络', titleEn: 'Network', titleEnShort: 'Network', glyph: '\uE839', file: 'Settings/VmNetworkSettingsView.cs' },
     { key: 'pcie', title: 'PCIe', titleEn: 'PCIe', titleEnShort: 'PCIe', glyph: '\uF0F5', fluent: true, file: 'Settings/VmPcieSettingsView.cs' },
-    { key: 'camera', title: '摄像头', titleEn: 'Camera', glyph: '\uE714', extension: true, file: 'Settings/VmDeviceOperationsView.cs' },
-    { key: 'usb', title: 'USB', titleEn: 'USB', glyph: '\uECF0', extension: true, file: 'Settings/VmDeviceOperationsView.Usb.cs' }
+    { key: 'vtpm', title: 'vTPM', titleEn: 'vTPM', titleEnShort: 'TPM', glyph: '\uEAD1', fluent: true, file: 'Settings/VmSecuritySettingsView.cs' },
+    { key: 'serial', title: '串口', titleEn: 'Serial', titleEnShort: 'COM', glyph: '\uF6A3', fluent: true, file: 'Settings/VmSerialPortSettingsView.cs' },
+    { key: 'usb', title: 'USB', titleEn: 'USB', glyph: '\uECF0', extension: true, dividerBefore: true, file: 'Settings/VmDeviceOperationsView.Usb.cs' },
+    { key: 'camera', title: '摄像头', titleEn: 'Camera', glyph: '\uE714', extension: true, file: 'Settings/VmDeviceOperationsView.cs' }
   ],
   advanced: [
     { key: 'power', title: '电源', titleEn: 'Power', titleEnShort: 'Power', file: 'Settings/VmAdvancedSettingsView.cs' },
@@ -128,7 +159,7 @@ export function storageItemsToVmDisks(items = [], prevDisks = []) {
         ? item.physicalInfo || prev.physicalInfo || {
             model: item.displayName || `PhysicalDrive${item.diskNumber ?? idx}`,
             diskNumber: item.diskNumber ?? idx,
-            serialNumber: item.serialNumber || '未取得',
+            serialNumber: item.serialNumber || '—',
             capacityText: item.sizeText || item.capacityText || '---',
             readRate: item.readRate || prev.readRate || '18.4 MB/s',
             writeRate: item.writeRate || prev.writeRate || '6.2 MB/s',
@@ -237,12 +268,27 @@ export const VM_ITEMS = [
     gpus: [
       {
         key: 'gpu-0',
+        deviceKind: 'gpu',
         title: 'Qualcomm(R) Adreno(TM) X1-85 GPU',
         manu: 'Qualcomm Incorporated',
         vendor: 'Qualcomm Incorporated',
         memoryText: '128 MB',
+        sharedMemoryText: '7.8 GB',
+        memoryUsedText: '1.1 GB',
         driverVersion: '31.0.170.0',
         instanceId: 'ACPI\\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088\\0'
+      },
+      {
+        key: 'npu-0',
+        deviceKind: 'npu',
+        title: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
+        manu: 'Qualcomm Technologies, Inc.',
+        vendor: 'Qualcomm Technologies, Inc.',
+        memoryText: '—',
+        sharedMemoryText: '7.8 GB',
+        memoryUsedText: '128 MB',
+        driverVersion: '30.0.225.10000',
+        instanceId: 'ACPI\\QCOM0D0A\\2&DABA3FF&0'
       }
     ],
     disks: [
@@ -327,12 +373,27 @@ export const VM_ITEMS = [
     gpus: [
       {
         key: 'gpu-0',
+        deviceKind: 'gpu',
         title: 'Qualcomm(R) Adreno(TM) X1-85 GPU',
         manu: 'Qualcomm Incorporated',
         vendor: 'Qualcomm Incorporated',
         memoryText: '128 MB',
+        sharedMemoryText: '7.8 GB',
+        memoryUsedText: '1.1 GB',
         driverVersion: '31.0.170.0',
         instanceId: 'ACPI\\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088\\0'
+      },
+      {
+        key: 'npu-0',
+        deviceKind: 'npu',
+        title: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
+        manu: 'Qualcomm Technologies, Inc.',
+        vendor: 'Qualcomm Technologies, Inc.',
+        memoryText: '—',
+        sharedMemoryText: '7.8 GB',
+        memoryUsedText: '128 MB',
+        driverVersion: '30.0.225.10000',
+        instanceId: 'ACPI\\QCOM0D0A\\2&DABA3FF&0'
       }
     ],
     disks: [
@@ -844,17 +905,34 @@ export const HOST_OPTICAL_DRIVES = [
   }
 ];
 
-/* 1:1 VmGpuSettingsView.cs (GPU-PV) */
+/* 1:1 VmGpuSettingsView.cs (GPU-PV / NPU-PV) */
 export const INITIAL_GPU_ASSIGNMENTS = [
   {
     id: 'gpu-1',
+    deviceKind: 'gpu',
     name: 'Qualcomm(R) Adreno(TM) X1-85 GPU',
     manu: 'Qualcomm Incorporated',
     vendor: 'Qualcomm Incorporated',
     memoryText: '128 MB',
+    sharedMemoryText: '7.8 GB',
+    memoryUsedText: '1.1 GB',
     driverVersion: '31.0.170.0',
     instanceId: 'ACPI\\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088\\0',
     partitionPath: '\\\\?\\ACPI#VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088#0#{064092b3-625e-43bf-9eb5-dc845897dd59}\\GPUPARAV',
+    expanded: false
+  },
+  {
+    id: 'gpu-npu-1',
+    deviceKind: 'npu',
+    name: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
+    manu: 'Qualcomm Technologies, Inc.',
+    vendor: 'Qualcomm Technologies, Inc.',
+    memoryText: '—',
+    sharedMemoryText: '7.8 GB',
+    memoryUsedText: '128 MB',
+    driverVersion: '30.0.225.10000',
+    instanceId: 'ACPI\\QCOM0D0A\\2&DABA3FF&0',
+    partitionPath: '\\\\?\\ACPI#QCOM0D0A#2&daba3ff&0#{064092b3-625e-43bf-9eb5-dc845897dd59}\\GPUPARAV',
     expanded: false
   }
 ];
@@ -862,10 +940,13 @@ export const INITIAL_GPU_ASSIGNMENTS = [
 export const HOST_GPUS = [
   {
     id: 'host-gpu-1',
+    deviceKind: 'gpu',
     name: 'Qualcomm(R) Adreno(TM) X1-85 GPU',
     manu: 'Qualcomm Incorporated',
     vendor: 'Qualcomm Incorporated',
     memoryText: '128 MB',
+    sharedMemoryText: '7.8 GB',
+    memoryUsedText: '1.1 GB',
     driverVersion: '31.0.170.0',
     instanceId: 'ACPI\\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088\\0',
     partitionPath: '\\\\?\\ACPI#VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088#0#{064092b3-625e-43bf-9eb5-dc845897dd59}\\GPUPARAV',
@@ -873,10 +954,12 @@ export const HOST_GPUS = [
   },
   {
     id: 'host-gpu-nvidia',
+    deviceKind: 'gpu',
     name: 'NVIDIA GeForce RTX 4090',
     manu: 'NVIDIA',
     vendor: 'Asustek Computer Inc.',
-    memoryText: '24564 MB',
+    memoryText: '24 GB',
+    memoryUsedText: '3.2 GB',
     driverVersion: '32.0.15.6636',
     instanceId: 'PCI\\VEN_10DE&DEV_2684&SUBSYS_889C1043&REV_A1\\4&2C8B14A&0&0008',
     partitionPath: '\\\\?\\PCI#VEN_10DE&DEV_2684&SUBSYS_889C1043&REV_A1#4&2c8b14a&0&0008#{064092b3-625e-43bf-9eb5-dc845897dd95}\\GPUPARAV',
@@ -884,21 +967,38 @@ export const HOST_GPUS = [
   },
   {
     id: 'host-gpu-2',
+    deviceKind: 'gpu',
     name: 'AMD Radeon(TM) Graphics',
     manu: 'AMD',
     vendor: 'AMD',
     memoryText: '2048 MB',
+    memoryUsedText: '512 MB',
     driverVersion: '31.0.24002.92',
     instanceId: 'PCI\\VEN_1002&DEV_164E&SUBSYS_88771043&REV_C1\\4&1A990C2&0&0041',
     partitionPath: '\\\\?\\PCI#VEN_1002&DEV_164E&SUBSYS_88771043&REV_C1#4&1a990c2&0&0041#{064092b3-625e-43bf-9eb5-dc845897dd95}\\GPUPARAV',
     partitionable: true
   },
   {
+    id: 'host-npu-1',
+    deviceKind: 'npu',
+    name: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
+    manu: 'Qualcomm Technologies, Inc.',
+    vendor: 'Qualcomm Technologies, Inc.',
+    memoryText: '—',
+    sharedMemoryText: '7.8 GB',
+    memoryUsedText: '128 MB',
+    driverVersion: '30.0.225.10000',
+    instanceId: 'ACPI\\QCOM0D0A\\2&DABA3FF&0',
+    partitionPath: '\\\\?\\ACPI#QCOM0D0A#2&daba3ff&0#{064092b3-625e-43bf-9eb5-dc845897dd59}\\GPUPARAV',
+    partitionable: true
+  },
+  {
     id: 'host-gpu-3',
+    deviceKind: 'gpu',
     name: 'Intel(R) Arc(TM) A770 Graphics',
     manu: 'Intel',
     vendor: 'Intel',
-    memoryText: '16384 MB',
+    memoryText: '16 GB',
     driverVersion: '32.0.101.6256',
     instanceId: 'PCI\\VEN_8086&DEV_56A0&SUBSYS_10298086&REV_08\\4&3F91C0B&0&0010',
     partitionPath: '',
@@ -1085,7 +1185,7 @@ export const HOST_PCIE_DEVICES = [
     id: 'host-pcie-nic',
     name: 'Intel(R) Ethernet Controller I226-V',
     classType: 'Net',
-    glyph: '\uE774',
+    glyph: '\uE839',
     vendor: 'Intel Corporation',
     instanceId: 'PCI\\VEN_8086&DEV_125C&SUBSYS_00008086\\6&3B912A&0&0010',
     path: 'PCIROOT(0)#PCI(0201)#PCI(0000)',
@@ -1099,7 +1199,7 @@ export const HOST_PCIE_DEVICES = [
     id: 'host-pcie-wifi',
     name: 'Intel(R) Wi-Fi 6E AX211 160MHz',
     classType: 'Net',
-    glyph: '\uE774',
+    glyph: '\uE839',
     vendor: 'Intel Corporation',
     instanceId: 'PCI\\VEN_8086&DEV_51F0&SUBSYS_00948086\\3&11583659&0&A3',
     path: 'PCIROOT(0)#PCI(1403)',
@@ -1123,6 +1223,24 @@ export const HOST_PCIE_DEVICES = [
     ownerVmName: '',
     canPassthrough: false,
     unavailabilityReason: '关联宿主机系统盘或启动盘，不能从宿主卸下'
+  },
+  {
+    id: 'host-pcie-sdx65',
+    name: 'SDX65',
+    classType: 'System',
+    glyph: '\uF0F5',
+    vendor: 'Qualcomm Technologies, Inc.',
+    instanceId: 'PCI\\VEN_17CB&DEV_0308&SUBSYS_030817CB&REV_00\\4&2F7DE55&0&0000',
+    path: 'PCIROOT(0)#PCI(0100)#PCI(0000)',
+    ownerKind: 'host',
+    ownerVmId: '',
+    ownerVmName: '',
+    canPassthrough: true,
+    unavailabilityReason: '',
+    includedDevices: [
+      { name: 'Surface 5G Mobile Broadband', classType: 'Net' },
+      { name: 'Qualcomm UDE Device SDX62', classType: 'USB' }
+    ]
   }
 ];
 

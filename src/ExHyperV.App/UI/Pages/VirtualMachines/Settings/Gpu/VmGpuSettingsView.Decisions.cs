@@ -2,6 +2,7 @@
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -90,14 +91,6 @@ public sealed partial class VmGpuSettingsView
             !p.IsBitLocker && p.OsType is OperatingSystemType.Windows or OperatingSystemType.Linux)
             ?? request.Partitions.FirstOrDefault();
 
-        var hintText = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = Brush("TextFillColorSecondaryBrush"),
-            TextWrapping = TextWrapping.Wrap,
-            Visibility = Visibility.Collapsed
-        };
-
         var actionRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -117,22 +110,7 @@ public sealed partial class VmGpuSettingsView
 
         void UpdateActionButtons()
         {
-            bool canProceed = CanSelectForDeployment(selectedPartition);
-            primaryBtn.IsEnabled = canProceed;
-            if (canProceed)
-            {
-                hintText.Text = string.Empty;
-                hintText.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                hintText.Text = selectedPartition switch
-                {
-                    { IsBitLocker: true } => L10n.Get("Gpu_SelectBitLockerNotice"),
-                    _ => L10n.Get("Gpu_SelectUnsupportedNotice")
-                };
-                hintText.Visibility = Visibility.Visible;
-            }
+            primaryBtn.IsEnabled = CanSelectForDeployment(selectedPartition);
         }
 
         var backBtn = new Button
@@ -185,54 +163,23 @@ public sealed partial class VmGpuSettingsView
                 VerticalAlignment = VerticalAlignment.Center
             };
 
-            var titleLine = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                VerticalAlignment = VerticalAlignment.Center
-            };
             string partTitle = partition.IsBitLocker
                 ? L10n.Get("Gpu_BitLockerPartition")
                 : (!string.IsNullOrWhiteSpace(partition.TypeDescription)
                     ? partition.TypeDescription
                     : partition.OsType.ToString());
-            titleLine.Children.Add(new TextBlock
+            var titleText = new TextBlock
             {
                 Text = partTitle,
                 FontSize = 13.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Brush("TextFillColorPrimaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center
-            });
-            if (partition.IsBitLocker)
-            {
-                string helpText = L10n.Get("Gpu_BitLockerHelp");
-                var infoBtn = new Button
-                {
-                    Content = new FontIcon
-                    {
-                        Glyph = "\uE946",
-                        FontFamily = AppFonts.SegoeFluent,
-                        FontSize = 13.5,
-                        Foreground = Brush("TextFillColorSecondaryBrush")
-                    },
-                    Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["VmSelectorButtonStyle"],
-                    Width = 24,
-                    Height = 24,
-                    MinWidth = 24,
-                    MinHeight = 24,
-                    CornerRadius = new CornerRadius(12),
-                    Padding = new Thickness(0),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                ToolTipService.SetToolTip(infoBtn, helpText);
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(infoBtn, helpText);
-                titleLine.Children.Add(infoBtn);
-            }
+            };
 
             string diskLabel = !string.IsNullOrWhiteSpace(partition.DiskDisplayName)
                 ? partition.DiskDisplayName
-                : (!string.IsNullOrWhiteSpace(partition.DiskPath) ? System.IO.Path.GetFileName(partition.DiskPath) : "---");
+                : (!string.IsNullOrWhiteSpace(partition.DiskPath) ? System.IO.Path.GetFileName(partition.DiskPath) : "—");
             string subDesc = L10n.Format("Gpu_PartitionSubtitleFormat", diskLabel, partition.PartitionNumber);
             var subText = new TextBlock
             {
@@ -244,7 +191,7 @@ public sealed partial class VmGpuSettingsView
             if (!string.IsNullOrWhiteSpace(partition.DiskPath))
                 ToolTipService.SetToolTip(subText, partition.DiskPath);
             var infoStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            infoStack.Children.Add(titleLine);
+            infoStack.Children.Add(titleText);
             infoStack.Children.Add(subText);
 
             var rightMeta = new StackPanel
@@ -253,9 +200,23 @@ public sealed partial class VmGpuSettingsView
                 Spacing = 8,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            if (partition.IsBitLocker)
+            bool isUnsupportedOs = !partition.IsBitLocker &&
+                partition.OsType is not (OperatingSystemType.Windows or OperatingSystemType.Linux);
+            string? badgeText = partition.IsBitLocker
+                ? L10n.Get("Gpu_BitLockerBadge")
+                : (isUnsupportedOs ? L10n.Get("Gpu_UnsupportedBadge") : null);
+            string? helpText = partition.IsBitLocker
+                ? L10n.Get("Gpu_BitLockerHelp")
+                : (isUnsupportedOs ? L10n.Get("Gpu_SelectUnsupportedNotice") : null);
+            if (!string.IsNullOrEmpty(badgeText))
             {
-                rightMeta.Children.Add(new Border
+                var tagWrap = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 4,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                tagWrap.Children.Add(new Border
                 {
                     Background = ThemeHelper.TryBrush("VmBadgeBrush", Color.FromArgb(14, 255, 255, 255)),
                     BorderBrush = Brush("VmKvWellBorderBrush"),
@@ -265,11 +226,28 @@ public sealed partial class VmGpuSettingsView
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock
                     {
-                        Text = L10n.Get("Gpu_BitLockerBadge"),
+                        Text = badgeText,
                         FontSize = 11,
                         Foreground = Brush("TextFillColorSecondaryBrush")
                     }
                 });
+                var infoBtn = new SettingInfoButton(badgeText, helpText)
+                {
+                    Width = 22,
+                    Height = 22,
+                    MinWidth = 22,
+                    MinHeight = 22,
+                    CornerRadius = new CornerRadius(11),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                if (infoBtn.Content is FontIcon infoIcon)
+                {
+                    infoIcon.FontFamily = AppFonts.SegoeFluent;
+                    infoIcon.FontSize = 13.5;
+                    infoIcon.Foreground = Brush("TextFillColorSecondaryBrush");
+                }
+                tagWrap.Children.Add(infoBtn);
+                rightMeta.Children.Add(tagWrap);
             }
             rightMeta.Children.Add(new TextBlock
             {
@@ -362,9 +340,16 @@ public sealed partial class VmGpuSettingsView
             entry.SetSelected(ReferenceEquals(entry.Partition, selectedPartition));
         UpdateActionButtons();
 
-        var decisionBody = new StackPanel { Spacing = 10 };
-        decisionBody.Children.Add(list);
-        decisionBody.Children.Add(hintText);
+        if (request.Partitions.Count == 0)
+        {
+            list.Children.Add(new TextBlock
+            {
+                Text = L10n.Get("Gpu_SelectUnsupportedNotice"),
+                FontSize = 12,
+                Foreground = Brush("TextFillColorSecondaryBrush"),
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
 
         var body = new Border
         {
@@ -374,7 +359,7 @@ public sealed partial class VmGpuSettingsView
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(14, 12, 14, 12),
             Margin = new Thickness(0, 2, 0, 4),
-            Child = decisionBody
+            Child = list
         };
         return (body, actionRow);
     }

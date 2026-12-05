@@ -19,6 +19,7 @@ public sealed record HostDiskActivity(double ActivePercent, double ReadBytesPerS
 /// <param name="SharedMemoryUsedBytes">该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。</param>
 /// <param name="LocalMemoryUsedBytes">该物理适配器本地段当前已占用显存字节数，缺测时为 null。</param>
 /// <param name="CommittedMemoryBytes">该物理适配器当前总提交显存字节数，缺测时为 null。</param>
+/// <param name="PctCompute">最忙计算引擎（含 NPU）的占用百分比，缺测时为 null。</param>
 public sealed record HostGpuActivity(
     double? Pct3D,
     double? PctCopy,
@@ -27,7 +28,8 @@ public sealed record HostGpuActivity(
     ulong? DedicatedMemoryUsedBytes = null,
     ulong? SharedMemoryUsedBytes = null,
     ulong? LocalMemoryUsedBytes = null,
-    ulong? CommittedMemoryBytes = null);
+    ulong? CommittedMemoryBytes = null,
+    double? PctCompute = null);
 
 /// <summary>单个 GPU 物理适配器上的实时显存计数聚合（单位为字节）。</summary>
 internal sealed record HostGpuMemoryReading(
@@ -222,10 +224,10 @@ public sealed class HostDeviceTelemetryService : IDisposable
         var result = new Dictionary<string, HostGpuActivity>(StringComparer.OrdinalIgnoreCase);
         foreach (var gpu in readings.GroupBy(r => r.Device, StringComparer.OrdinalIgnoreCase))
         {
-            var loads = new double?[4];
+            var loads = new double?[5];
             foreach (var kind in gpu.GroupBy(r => r.Kind))
             {
-                if (kind.Any(r => !r.Percent.HasValue)) continue;
+                if (kind.Key < 0 || kind.Key >= loads.Length || kind.Any(r => !r.Percent.HasValue)) continue;
                 // Instances are per process. Sum a physical engine's users, then show the busiest engine of this kind.
                 loads[kind.Key] = kind.GroupBy(r => r.Engine).Max(engine => Math.Min(100, engine.Sum(r => r.Percent!.Value)));
             }
@@ -233,7 +235,7 @@ public sealed class HostDeviceTelemetryService : IDisposable
             memoryReadings?.TryGetValue(gpu.Key, out mem);
             if (loads.Any(v => v.HasValue) || mem != null)
                 result[gpu.Key] = new(loads[0], loads[1], loads[2], loads[3],
-                    mem?.DedicatedBytes, mem?.SharedBytes, mem?.LocalBytes, mem?.CommittedBytes);
+                    mem?.DedicatedBytes, mem?.SharedBytes, mem?.LocalBytes, mem?.CommittedBytes, loads[4]);
         }
         if (memoryReadings != null)
         {

@@ -395,9 +395,9 @@ public sealed partial class VmStorageSettingsView
 
         var summary = new TextBlock
         {
-            FontSize = 12,
+            FontSize = 12.5,
             Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
-            TextWrapping = TextWrapping.Wrap
+            VerticalAlignment = VerticalAlignment.Center
         };
         int[] currentNums = [];
         int[] currentLocs = [];
@@ -426,7 +426,8 @@ public sealed partial class VmStorageSettingsView
                 if (original == null) fieldsRow.Visibility = slot.Automatic ? Visibility.Collapsed : Visibility.Visible;
                 summary.Text = slot.Automatic && slot.Location >= 0
                     ? L10n.Format("Storage_AutoSlotSummary", slot.Type, slot.Number, slot.Location)
-                    : L10n.Get("Storage_ManualSlotHelp");
+                    : "";
+                summary.Visibility = string.IsNullOrEmpty(summary.Text) ? Visibility.Collapsed : Visibility.Visible;
                 slot.Error = plan?.Error ?? VmStorageService.GetAddSlotError(generation, active, new()
                 {
                     DriveType = driveType, ControllerType = slot.Type, ControllerNumber = slot.Number, Location = slot.Location
@@ -443,12 +444,14 @@ public sealed partial class VmStorageSettingsView
         automatic.Toggled += (_, _) => { slot.Automatic = automatic.IsOn; Sync(); };
         Sync();
         if (original != null) return fieldsRow;
-        var autoHeader = CardRow(Split(new StackPanel
+        var autoRight = new StackPanel
         {
-            Spacing = 3,
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { new TextBlock { Text = L10n.Get("Storage_AutoSlot"), FontSize = 14 }, summary }
-        }, automatic));
+            Children = { summary, automatic }
+        };
+        var autoHeader = CardRow(Split(SettingLabel(L10n.Get("Storage_AutoSlot"), L10n.Get("Storage_AutoSlotHelp")), autoRight));
         return GroupedCard(autoHeader, fieldsRow);
     }
 }

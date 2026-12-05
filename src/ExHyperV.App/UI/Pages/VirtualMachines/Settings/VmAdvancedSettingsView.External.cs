@@ -1,7 +1,11 @@
 using System.Security.Principal;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.ConsoleHost;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.ConsoleIpc;
+using ExHyperV.Models;
+using ExHyperV.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -13,45 +17,175 @@ public sealed partial class VmAdvancedSettingsView
     private readonly StackPanel displayCards = new() { Spacing = 12, Visibility = Visibility.Collapsed };
     private static bool ShowExternalTab => (Application.Current as App)?.Appearance.Settings.ShowExtensionEntries == true;
 
+    private void RefreshGeneralConsolePreferences()
+    {
+        if (Application.Current is not App { Appearance: { } appearance }) return;
+        updatingConsolePrefs = true;
+        try
+        {
+            var prefs = appearance.Settings;
+            var mode = prefs.GetDefaultConsoleSession(VmId);
+            bool includeExternal = prefs.ShowExtensionEntries || mode == ConsoleSessionMode.External;
+            if (includeExternal != defaultSessionIncludesExternal)
+            {
+                defaultSessionIncludesExternal = includeExternal;
+                SettingOption[] modes = includeExternal
+                    ? [
+                        new(ConsoleSessionMode.RdpBasic, L10n.Get("Settings_Basic")),
+                        new(ConsoleSessionMode.RdpEnhanced, L10n.Get("Settings_Enhanced")),
+                        new(ConsoleSessionMode.External, L10n.Get("Settings_SuperSession"))
+                    ]
+                    : [
+                        new(ConsoleSessionMode.RdpBasic, L10n.Get("Settings_Basic")),
+                        new(ConsoleSessionMode.RdpEnhanced, L10n.Get("Settings_Enhanced"))
+                    ];
+                defaultSessionPill.SetOptions(modes);
+                defaultSessionPill.Width = includeExternal ? 288 : 220;
+            }
+            autoConsole.IsOn = prefs.GetAutoOpenConsole(VmId);
+            defaultSessionPill.SelectedValue = mode;
+        }
+        finally
+        {
+            updatingConsolePrefs = false;
+        }
+    }
+
+    private void SaveConsolePreference(Func<AppearanceSettings, AppearanceSettings> update, Action? onSaved = null)
+    {
+        if (updatingConsolePrefs || IsStopped) return;
+        if (Application.Current is not App { Appearance: { } appearance }) return;
+        var next = update(appearance.Settings);
+        if (ReferenceEquals(next, appearance.Settings) || next == appearance.Settings) return;
+        if (appearance.Set(next) is { } error)
+            ShowError(error);
+        else
+            onSaved?.Invoke();
+        RefreshGeneralConsolePreferences();
+    }
+
     private void OnConsoleAppearanceChanged(object? sender, EventArgs args) => DispatcherQueue.TryEnqueue(() =>
     {
-        if (!IsStopped && IsLoaded) RenderConsoleTabs();
+        if (IsStopped || !IsLoaded) return;
+        RefreshGeneralConsolePreferences();
+        RenderConsoleTabs();
     });
 
-    private void RenderConsoleTabs()
+    private void OnExternalExtensionChanged(Guid changedVmId)
     {
-        bool showExternal = ShowExternalTab;
-        if (!showExternal && consoleTab == ConsoleSessionMode.External) consoleTab = ConsoleSessionMode.RdpBasic;
-        List<(string, string, bool, Action)> tabs =
+        if (changedVmId != Guid.Empty && changedVmId != VmId) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsStopped || !IsLoaded) return;
+            RenderConsoleTabs();
+            if (consoleTab == ConsoleSubTab.External && !IsBusy)
+                _ = RunAsync(() => ReadDisplay(null));
+        });
+    }
+
+    private (bool Enabled, string? DisabledReason, ConsoleExtensionSnapshot Snapshot) EvaluateExternalTabAccess()
+    {
+        var snap = ConsoleExtensionCatalog.Local.Inspect(VmId);
+        if (!ConsoleExtensionCatalog.Local.Registered)
+            return (false, DisplayText("ExtensionNotAvailable"), snap);
+
+        if (snap.Host.Code != ConsoleExtensionStateCode.Ready)
+        {
+            string reason = snap.Host.Code switch
+            {
+                ConsoleExtensionStateCode.AccessDenied => DisplayText("SessionDenied"),
+                ConsoleExtensionStateCode.Incompatible => DisplayText("ExtensionIncompatible"),
+                _ => !string.IsNullOrWhiteSpace(snap.Reason) ? snap.Reason : DisplayText("ExtensionNotAvailable")
+            };
+            return (false, reason, snap);
+        }
+
+        if (snap.Authorization.Code != ConsoleExtensionStateCode.Ready)
+        {
+            string reason = !string.IsNullOrWhiteSpace(snap.Reason)
+                ? snap.Reason
+                : DisplayText("SessionDenied");
+            return (false, reason, snap);
+        }
+
+        return (true, null, snap);
+    }
+
+    private void RenderConsoleTabs(bool forceShowExternal = false)
+    {
+        bool showExternal = forceShowExternal || ShowExternalTab;
+        var (extEnabled, extDisabledReason, _) = forceShowExternal
+            ? (true, (string?)null, ConsoleExtensionCatalog.Local.Inspect(VmId))
+            : EvaluateExternalTabAccess();
+
+        if ((!showExternal || !extEnabled) && consoleTab == ConsoleSubTab.External)
+            consoleTab = ConsoleSubTab.General;
+
+        List<DeviceWorkbench.PivotTabSpec> tabs =
         [
-            ("\uE7F4", L10n.Get("Console_TabBasic"), consoleTab == ConsoleSessionMode.RdpBasic, () => SelectConsoleTab(ConsoleSessionMode.RdpBasic)),
-            ("\uE839", L10n.Get("Console_TabEnhanced"), consoleTab == ConsoleSessionMode.RdpEnhanced, () => SelectConsoleTab(ConsoleSessionMode.RdpEnhanced))
+            new("\uE713", L10n.Get("Console_TabGeneral"), consoleTab == ConsoleSubTab.General, () => SelectConsoleTab(ConsoleSubTab.General)),
+            new("\uE7F4", L10n.Get("Console_TabBasic"), consoleTab == ConsoleSubTab.Basic, () => SelectConsoleTab(ConsoleSubTab.Basic)),
+            new("\uE839", L10n.Get("Console_TabEnhanced"), consoleTab == ConsoleSubTab.Enhanced, () => SelectConsoleTab(ConsoleSubTab.Enhanced))
         ];
         if (showExternal)
-            tabs.Add(("\uE9D9", L10n.Get("Settings_SuperSession"), consoleTab == ConsoleSessionMode.External, () => SelectConsoleTab(ConsoleSessionMode.External)));
+            tabs.Add(new("\uEC4A", L10n.Get("Settings_SuperSession"), consoleTab == ConsoleSubTab.External, () => SelectConsoleTab(ConsoleSubTab.External), extEnabled, extDisabledReason));
 
         var header = DeviceWorkbench.PivotHeader(this, tabs);
         header.Padding = new Thickness(0, 0, 0, 1);
         consoleTabsHost.Content = header;
-        basicConsolePanel.Visibility = consoleTab == ConsoleSessionMode.RdpBasic ? Visibility.Visible : Visibility.Collapsed;
-        enhancedConsoleHost.Visibility = consoleTab == ConsoleSessionMode.RdpEnhanced ? Visibility.Visible : Visibility.Collapsed;
-        displayCards.Visibility = consoleTab == ConsoleSessionMode.External ? Visibility.Visible : Visibility.Collapsed;
+        generalConsolePanel.Visibility = consoleTab == ConsoleSubTab.General ? Visibility.Visible : Visibility.Collapsed;
+        basicConsolePanel.Visibility = consoleTab == ConsoleSubTab.Basic ? Visibility.Visible : Visibility.Collapsed;
+        enhancedConsoleHost.Visibility = consoleTab == ConsoleSubTab.Enhanced ? Visibility.Visible : Visibility.Collapsed;
+        displayCards.Visibility = consoleTab == ConsoleSubTab.External ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void SelectConsoleTab(ConsoleSessionMode selected)
+    private void SelectConsoleTab(ConsoleSubTab selected)
     {
         if (consoleTab == selected || IsStopped || IsBusy) return;
+        if (selected == ConsoleSubTab.External && !EvaluateExternalTabAccess().Enabled) return;
         consoleTab = selected;
         RenderConsoleTabs();
-        if (consoleTab == ConsoleSessionMode.External) _ = RunAsync(() => ReadDisplay(null));
+        if (consoleTab == ConsoleSubTab.External) _ = RunAsync(() => ReadDisplay(null));
     }
 
     private static string DisplayText(string key) => L10n.Get("Extreme_" + key);
-    private void AddDisplayRow(string title, FrameworkElement editor) =>
-        displayCards.Children.Add(UniformCard(title, null, editor, out _, out _, span2: true));
 
-    private void AddDisplayStatus(string label, string message) =>
-        AddDisplayRow(DisplayText(label), new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 330 });
+    private void AddDisplayRow(string title, Control editor, bool available = true, string? unavailableReason = null)
+    {
+        var card = UniformCard(title, null, editor, out var label, out var info, span2: true);
+        if (!available)
+        {
+            ApplyCardState(label, info, editor, null, available: false, editable: false, unavailableReason, null);
+        }
+        displayCards.Children.Add(card);
+    }
+
+    private static ComboBox BuildDisabledDisplayCombo() => new()
+    {
+        MinWidth = 140,
+        PlaceholderText = "—",
+        IsEnabled = false
+    };
+
+    private (string Message, InfoBarSeverity Severity) ResolveExtremeStateReason(Exception ex, ConsoleExtensionSnapshot snap, bool isDisplayModes)
+    {
+        if (ex is UnauthorizedAccessException || snap.Authorization.Code == ConsoleExtensionStateCode.AccessDenied)
+            return (DisplayText("SessionDenied"), InfoBarSeverity.Warning);
+
+        if (lastVmState != VmState.Unknown && lastVmState != VmState.Running)
+            return (DisplayText(isDisplayModes ? "RefreshRequiresRunning" : "SettingsRequireRunning"), InfoBarSeverity.Informational);
+
+        if (snap.Guest.Code != ConsoleExtensionStateCode.Ready && snap.Guest.Code != ConsoleExtensionStateCode.Unknown)
+        {
+            string guestMsg = !string.IsNullOrWhiteSpace(snap.Reason) ? snap.Reason : DisplayText("GuestNotReady");
+            return (guestMsg, InfoBarSeverity.Informational);
+        }
+
+        if (!string.IsNullOrWhiteSpace(snap.Reason))
+            return (snap.Reason, InfoBarSeverity.Informational);
+
+        return (DisplayText(isDisplayModes ? "RefreshUnavailable" : "SessionUnavailable"), InfoBarSeverity.Informational);
+    }
 
     private sealed record ModeChoice(string Id, string Resolution, int Hz, bool Active);
     private async Task ReadDisplay(string? selection, string? transportSelection = null)
@@ -59,84 +193,152 @@ public sealed partial class VmAdvancedSettingsView
         using var user = WindowsIdentity.GetCurrent();
         var who = user.User!.Value;
         displayCards.IsHitTestVisible = false;
-        string? problem = null;
         try
         {
-            ConsoleDeviceList list;
-            try
-            {
-                list = await ConsoleDeviceClient.Call(VmId, who, 1, selection == null ? IpcMessage.DisplayModes : IpcMessage.DisplayRefresh, selection, CancellationToken);
-            }
-            catch (Exception) when (selection != null && !IsStopped)
-            {
-                problem = DisplayText("ModeRejected");
-                list = await ConsoleDeviceClient.Call(VmId, who, 1, IpcMessage.DisplayModes, null, CancellationToken);
-            }
-            if (IsStopped) return;
-            var modes = list.Items.Select(item => {
-                var parts = item.Label.Split('@');
-                if (parts.Length != 2 || !int.TryParse(parts[1], out int hz)) throw new InvalidDataException();
-                return new ModeChoice(item.Id, parts[0].Replace("x", " × "), hz, item.Active);
-            }).ToArray();
-            var active = modes.Single(m => m.Active);
-            var rates = new ComboBox { ItemsSource = modes.Where(m => m.Resolution == active.Resolution).Select(m => $"{m.Hz} Hz").ToArray(), SelectedItem = $"{active.Hz} Hz", IsEnabled = list.CanChange };
-            displayCards.Children.Clear();
-            AddDisplayRow(DisplayText("RefreshRate"), rates);
-            AutomationProperties.SetName(rates, DisplayText("RefreshRate"));
-            if (problem != null) displayCards.Children.Add(new TextBlock { Text = problem });
-            rates.SelectionChanged += async (_, _) => {
-                if (rates.SelectedItem is string rate && rate != $"{active.Hz} Hz") {
-                    var next = modes.Single(m => m.Resolution == active.Resolution && $"{m.Hz} Hz" == rate);
-                    await RunAsync(() => ReadDisplay(next.Id));
-                }
-            };
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException && !IsStopped)
-        {
-            displayCards.Children.Clear();
-            var message = L10n.Get(ex is UnauthorizedAccessException ? "DevicePage_Denied" : "DevicePage_Unavailable");
-            AddDisplayStatus("RefreshRate", message);
-        }
-        finally { displayCards.IsHitTestVisible = true; }
-        if (!IsStopped) await ReadTransport(who, transportSelection);
-    }
+            var snap = ConsoleExtensionCatalog.Local.Inspect(VmId);
+            ConsoleDeviceList? displayList = null;
+            ModeChoice[]? modes = null;
+            ModeChoice? activeMode = null;
+            string? displayProblem = null;
+            (string Message, InfoBarSeverity Severity)? displayError = null;
 
-    private async Task ReadTransport(string who, string? selection)
-    {
-        try
-        {
-            ConsoleDeviceList list;
-            string? error = null;
             try
             {
-                list = await ConsoleDeviceClient.Call(VmId, who, 1,
-                    selection == null ? IpcMessage.TransportModes : IpcMessage.TransportApply, selection, CancellationToken);
+                try
+                {
+                    displayList = await ConsoleDeviceClient.Call(VmId, who, 1,
+                        selection == null ? IpcMessage.DisplayModes : IpcMessage.DisplayRefresh, selection, CancellationToken);
+                }
+                catch (Exception) when (selection != null && !IsStopped)
+                {
+                    displayProblem = DisplayText("ModeRejected");
+                    displayList = await ConsoleDeviceClient.Call(VmId, who, 1, IpcMessage.DisplayModes, null, CancellationToken);
+                }
+                if (IsStopped) return;
+                modes = displayList.Items.Select(item =>
+                {
+                    var parts = item.Label.Split('@');
+                    if (parts.Length != 2 || !int.TryParse(parts[1], out int hz)) throw new InvalidDataException();
+                    return new ModeChoice(item.Id, parts[0].Replace("x", " × "), hz, item.Active);
+                }).ToArray();
+                activeMode = modes.Single(m => m.Active);
             }
-            catch (Exception ex) when (selection != null && !IsStopped && ex is not OutOfMemoryException)
+            catch (Exception ex) when (ex is not OutOfMemoryException && !IsStopped)
             {
-                error = DisplayText("TransportRejected");
-                list = await ConsoleDeviceClient.Call(VmId, who, 1, IpcMessage.TransportModes, null, CancellationToken);
+                displayError = ResolveExtremeStateReason(ex, snap, isDisplayModes: true);
             }
+
             if (IsStopped) return;
-            int active = Array.FindIndex(list.Items, item => item.Active);
-            if (active < 0) throw new InvalidDataException();
-            var picker = new ComboBox {
-                ItemsSource = list.Items.Select(item => item.Label switch {
-                    "Auto" => DisplayText("TransportAuto"), "Cpu" => "CPU", "Gpu" => "GPU", _ => item.Label
-                }).ToArray(),
-                SelectedIndex = active, IsEnabled = list.CanChange
-            };
-            AddDisplayRow(DisplayText("TransportMode"), picker);
-            AutomationProperties.SetName(picker, DisplayText("TransportMode"));
-            if (error != null) displayCards.Children.Add(new TextBlock { Text = error });
-            picker.SelectionChanged += async (_, _) => {
-                int index = picker.SelectedIndex;
-                if (index >= 0 && index != active) await RunAsync(() => ReadDisplay(null, list.Items[index].Id));
-            };
+
+            ConsoleDeviceList? transportList = null;
+            int activeTransport = -1;
+            string? transportProblem = null;
+            (string Message, InfoBarSeverity Severity)? transportError = null;
+
+            try
+            {
+                try
+                {
+                    transportList = await ConsoleDeviceClient.Call(VmId, who, 1,
+                        transportSelection == null ? IpcMessage.TransportModes : IpcMessage.TransportApply, transportSelection, CancellationToken);
+                }
+                catch (Exception ex) when (transportSelection != null && !IsStopped && ex is not OutOfMemoryException)
+                {
+                    transportProblem = DisplayText("TransportRejected");
+                    transportList = await ConsoleDeviceClient.Call(VmId, who, 1, IpcMessage.TransportModes, null, CancellationToken);
+                }
+                if (IsStopped) return;
+                activeTransport = Array.FindIndex(transportList.Items, item => item.Active);
+                if (activeTransport < 0) throw new InvalidDataException();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException && !IsStopped)
+            {
+                transportError = ResolveExtremeStateReason(ex, snap, isDisplayModes: false);
+            }
+
+            if (IsStopped) return;
+            displayCards.Children.Clear();
+
+            bool hasDisplay = displayList != null && modes != null && activeMode != null;
+            bool hasTransport = transportList != null && activeTransport >= 0;
+
+            // Direction 2: when neither setting is readable (e.g. VM powered off or guest component not ready),
+            // render one concise status card instead of stacking empty disabled dropdowns.
+            if (!hasDisplay && !hasTransport)
+            {
+                var summary = transportError ?? displayError ?? (DisplayText("SessionUnavailable"), InfoBarSeverity.Informational);
+                displayCards.Children.Add(DeviceWorkbench.InlineBanner(this, summary.Message, summary.Severity));
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(displayProblem))
+                displayCards.Children.Add(DeviceWorkbench.InlineBanner(this, displayProblem, InfoBarSeverity.Warning));
+            if (!string.IsNullOrEmpty(transportProblem))
+                displayCards.Children.Add(DeviceWorkbench.InlineBanner(this, transportProblem, InfoBarSeverity.Warning));
+
+            if (hasDisplay)
+            {
+                var capturedModes = modes!;
+                var capturedActive = activeMode!;
+                var rates = new ComboBox
+                {
+                    MinWidth = 140,
+                    ItemsSource = capturedModes.Where(m => m.Resolution == capturedActive.Resolution).Select(m => $"{m.Hz} Hz").ToArray(),
+                    SelectedItem = $"{capturedActive.Hz} Hz",
+                    IsEnabled = displayList!.CanChange
+                };
+                AddDisplayRow(DisplayText("RefreshRate"), rates);
+                AutomationProperties.SetName(rates, DisplayText("RefreshRate"));
+                rates.SelectionChanged += async (_, _) =>
+                {
+                    if (rates.SelectedItem is string rate && rate != $"{capturedActive.Hz} Hz")
+                    {
+                        var next = capturedModes.Single(m => m.Resolution == capturedActive.Resolution && $"{m.Hz} Hz" == rate);
+                        await RunAsync(() => ReadDisplay(next.Id));
+                    }
+                };
+            }
+            else
+            {
+                var disabledRates = BuildDisabledDisplayCombo();
+                AddDisplayRow(DisplayText("RefreshRate"), disabledRates, available: false, unavailableReason: displayError?.Message);
+                AutomationProperties.SetName(disabledRates, DisplayText("RefreshRate"));
+            }
+
+            if (hasTransport)
+            {
+                var picker = new ComboBox
+                {
+                    MinWidth = 140,
+                    ItemsSource = transportList!.Items.Select(item => item.Label switch
+                    {
+                        "Auto" => DisplayText("TransportAuto"),
+                        "Cpu" => "CPU",
+                        "Gpu" => "GPU",
+                        _ => item.Label
+                    }).ToArray(),
+                    SelectedIndex = activeTransport,
+                    IsEnabled = transportList.CanChange
+                };
+                AddDisplayRow(DisplayText("TransportMode"), picker);
+                AutomationProperties.SetName(picker, DisplayText("TransportMode"));
+                picker.SelectionChanged += async (_, _) =>
+                {
+                    int index = picker.SelectedIndex;
+                    if (index >= 0 && index != activeTransport)
+                        await RunAsync(() => ReadDisplay(null, transportList.Items[index].Id));
+                };
+            }
+            else
+            {
+                var disabledPicker = BuildDisabledDisplayCombo();
+                AddDisplayRow(DisplayText("TransportMode"), disabledPicker, available: false, unavailableReason: transportError?.Message);
+                AutomationProperties.SetName(disabledPicker, DisplayText("TransportMode"));
+            }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException && !IsStopped)
+        finally
         {
-            AddDisplayStatus("TransportMode", L10n.Get(ex is UnauthorizedAccessException ? "DevicePage_Denied" : "DevicePage_Unavailable"));
+            displayCards.IsHitTestVisible = true;
         }
     }
 }

@@ -1,6 +1,7 @@
 
 using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.ConsoleIpc;
@@ -47,13 +48,21 @@ public partial class App : Microsoft.UI.Xaml.Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         // Application.Current's resource projection is available once application construction has finished.
-        bool login = Environment.GetCommandLineArgs().Contains(StartupRegistration.LoginArgument, StringComparer.Ordinal);
+        string[] commandLineArgs = Environment.GetCommandLineArgs();
+        bool login = commandLineArgs.Contains(StartupRegistration.LoginArgument, StringComparer.Ordinal);
         if (login && settings.AutoStart == StartupMode.Off) { Shutdown(); return; }
+        bool silentLogin = login && settings.AutoStart == StartupMode.Silent;
+#if DEBUG
+        bool isDebugSnapshot = DebugUiSnapshot.TryParse(commandLineArgs, out var snapshotOptions);
+        if (!isDebugSnapshot && !silentLogin) PerfCounterWarmup.Start();
+#else
+        if (!silentLogin) PerfCounterWarmup.Start();
+#endif
         Appearance = new AppAppearance(settings);
         NativeTheme.Sync(0, settings.Theme);
         window = new MainWindow();
 #if DEBUG
-        if (DebugUiSnapshot.TryParse(Environment.GetCommandLineArgs(), out var snapshotOptions))
+        if (isDebugSnapshot && snapshotOptions != null)
         {
             window.PrepareDebugSnapshotViewport(snapshotOptions.Width, snapshotOptions.Height, snapshotOptions.Theme);
             window.Activate();
@@ -62,7 +71,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         }
 #endif
         _ = WindowsInstallCoordinator.RecoverOnLaunchAsync();
-        if (!login || settings.AutoStart != StartupMode.Silent || !window.TryHideToTray())
+        if (!silentLogin || !window.TryHideToTray())
             window.Activate();
         if (Appearance.Settings.AutoCheckUpdate) window.CheckForStartupUpdate();
     }

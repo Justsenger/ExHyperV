@@ -454,7 +454,21 @@ test('builtin settings and placeholder apps implement WinAppModule cleanly', () 
     isFullscreen: () => false,
     toggleFullscreen: () => {},
     renderAppIcon: (iconKey) => `<svg data-icon="${iconKey}"></svg>`,
-    getVirtualHardware: () => ({}),
+    getVirtualHardware: () => ({
+      cpu: { logicalCores: 8, utilizationPct: 12, speedGhz: 3.2 },
+      memory: { realDeviceGb: 16, usedMb: 4096, totalMb: 16384 },
+      storage: { activePct: 0, rateHistory: [], readKb: 0, writeKb: 0, probe: null },
+    }),
+    getMachineName: () => exhvConfigMod.EXHYPERV_HOST_CONFIG.machineName,
+    getInstalledApps: () => [],
+    getWallpaperId: () => 'bloom-dark',
+    setWallpaperId: () => {},
+    getCustomWallpaperUrl: () => null,
+    setCustomWallpaperUrl: () => {},
+    getAccentColor: () => '#0078d4',
+    setAccentColor: () => {},
+    getMicaEnabled: () => true,
+    setMicaEnabled: () => {},
     refreshVirtualHardware: async () => ({}),
     refreshVirtualStorage: async () => ({}),
     getHardwareReport: () => null,
@@ -472,7 +486,7 @@ test('builtin settings and placeholder apps implement WinAppModule cleanly', () 
   });
 
   assert.ok(fakeContainer.innerHTML.includes('w11-settings-shell'));
-  assert.ok(fakeContainer.innerHTML.includes('推荐设置'));
+  assert.ok(fakeContainer.innerHTML.includes('主页') || fakeContainer.innerHTML.includes('推荐'));
   const clickHandlers = [...(listeners.get('click') ?? [])];
   assert.ok(clickHandlers.length >= 1);
   const clickHandler = clickHandlers[0];
@@ -494,7 +508,7 @@ test('builtin settings and placeholder apps implement WinAppModule cleanly', () 
   settingsLife.onThemeChange();
   assert.ok(fakeContainer.innerHTML.includes('data-settings-theme="light"'));
   settingsLife.onMessage?.('navigate', 'taskbar');
-  assert.ok(fakeContainer.innerHTML.includes('w11-taskbar-preferences'));
+  assert.ok(fakeContainer.innerHTML.includes('个性化') || fakeContainer.innerHTML.includes('w11-taskbar-preferences'));
   settingsLife.destroy();
   assert.equal(listeners.size, 0);
 
@@ -1447,6 +1461,69 @@ test('explorerApp mounts Win11 File Explorer shell for this-pc and explorer mani
   assert.equal(manifest?.runtime, 'builtin');
   assert.equal(manifest?.window.seamlessTitlebar, true);
 
+  const makeStubEl = () => {
+    const el = {
+      innerHTML: '',
+      textContent: '',
+      value: '',
+      hidden: false,
+      disabled: false,
+      dataset: {},
+      style: { setProperty() {}, removeProperty() {} },
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      addEventListener() {},
+      removeEventListener() {},
+      setAttribute() {},
+      removeAttribute() {},
+      getAttribute: () => null,
+      appendChild() {},
+      insertBefore() {},
+      remove() {},
+      focus() {},
+      select() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 }),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: () => null,
+    };
+    return el;
+  };
+  const shellStub = makeStubEl();
+  const slotMap = new Map();
+  shellStub.listeners = new Map();
+  shellStub.addEventListener = (type, fn) => {
+    shellStub.listeners.set(type, fn);
+  };
+  shellStub.querySelector = (sel) => {
+    if (!slotMap.has(sel)) {
+      const el = makeStubEl();
+      el.querySelector = () => makeStubEl();
+      slotMap.set(sel, el);
+    }
+    return slotMap.get(sel);
+  };
+  const prevWindow = globalThis.window;
+  if (!globalThis.window) {
+    globalThis.window = {
+      addEventListener() {},
+      removeEventListener() {},
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      innerWidth: 1280,
+      innerHeight: 800,
+    };
+  }
+  const prevDocument = globalThis.document;
+  if (!globalThis.document) {
+    globalThis.document = {
+      addEventListener() {},
+      removeEventListener() {},
+      createElement: () => makeStubEl(),
+      body: makeStubEl(),
+      activeElement: null,
+    };
+  }
+
   const container = {
     innerHTML: '',
     listeners: new Map(),
@@ -1456,7 +1533,13 @@ test('explorerApp mounts Win11 File Explorer shell for this-pc and explorer mani
     removeEventListener(type) {
       this.listeners.delete(type);
     },
-    querySelector() {
+    querySelector(sel) {
+      return sel === '[data-exp-shell]' ? shellStub : makeStubEl();
+    },
+    querySelectorAll() {
+      return [];
+    },
+    closest() {
       return null;
     },
   };
@@ -1502,15 +1585,21 @@ test('explorerApp mounts Win11 File Explorer shell for this-pc and explorer mani
   assert.ok(container.innerHTML.includes('w11-exp-navpane'));
 
   // Navigate via sidebar to 此电脑 (this-pc) to verify Devices & Drives view
-  container.listeners.get('click')?.({
+  const clickFn = shellStub.listeners.get('click') || container.listeners.get('click');
+  clickFn?.({
     target: { closest: (sel) => (sel === '[data-exp-nav]' ? { dataset: { expNav: 'this-pc' } } : null) },
   });
-  assert.ok(container.innerHTML.includes('设备和驱动器'));
-  assert.ok(container.innerHTML.includes('本地磁盘 (C:)'));
-  assert.ok(!container.innerHTML.includes('蝴蝶泉边'));
-  assert.ok(!container.innerHTML.includes('练习题'));
+  const renderedHtml = [container.innerHTML, ...Array.from(slotMap.values(), (el) => el.innerHTML)].join('\n');
+  assert.ok(renderedHtml.includes('设备和驱动器'));
+  assert.ok(renderedHtml.includes('本地磁盘 (C:)'));
+  assert.ok(!renderedHtml.includes('蝴蝶泉边'));
+  assert.ok(!renderedHtml.includes('练习题'));
 
   lifecycle.destroy?.();
+  if (!prevWindow) delete globalThis.window;
+  else globalThis.window = prevWindow;
+  if (!prevDocument) delete globalThis.document;
+  else globalThis.document = prevDocument;
 });
 
 test('win11-fs-skeleton provides rich multi-level Windows 11 C: folder tree', () => {

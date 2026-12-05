@@ -22,9 +22,13 @@ internal sealed record DebugUiSnapshotOptions(
     IReadOnlyList<string> Targets,
     ElementTheme? Theme,
     int Width,
-    int Height);
+    int Height,
+    bool CaptureFlyouts = false,
+    string? NoticesManifestPath = null,
+    string? MetaOutputPath = null,
+    bool SkipManifest = false);
 
-internal static class DebugUiSnapshot
+internal static partial class DebugUiSnapshot
 {
     private static readonly string[] WizardTargets =
     [
@@ -46,13 +50,16 @@ internal static class DebugUiSnapshot
         "host-cpu-shared",
         "host-mem",
         "host-gpu",
+        "host-npu",
         "host-storage",
         "host-network",
         "host-network-edit",
         "host-network-focused",
         "host-settings",
         "host-settings-scheduler",
-        "host-settings-compat"
+        "host-settings-compat",
+        "host-settings-spoof-confirm",
+        "host-settings-spoof-client-confirm"
     ];
 
     internal static bool IsNetworkTarget(string target) => NetworkTargets.Contains(target, StringComparer.OrdinalIgnoreCase);
@@ -70,12 +77,17 @@ internal static class DebugUiSnapshot
         // 0. Shell Chrome
         "shell-nav-expanded",
         "shell-notice-error",
+        "shell-close-failed",
 
         // 1. Virtual Machines: List & Overview States
         "vm-empty",
         "vm-search-empty",
         "virtual-machines",
+        "vm-list-create-group",
+        "vm-list-delete-confirm",
+        "vm-list-purge-confirm",
         "vm-memory",
+        "vm-memory-fixed",
         "vm-overview-disk",
         "vm-overview-net",
         "vm-overview-gpu",
@@ -84,6 +96,7 @@ internal static class DebugUiSnapshot
         "vm-os-picker",
         "vm-power-menu",
         "vm-power-force-confirm",
+        "vm-power-repair-gpu",
         "vm-banner-error",
         "vm-notice-details",
         "vm-toast-success",
@@ -151,30 +164,39 @@ internal static class DebugUiSnapshot
         "vm-net-policy-vlan",
         "vm-net-policy-sec",
 
-        // 8. VM Devices: Serial, vTPM, PCIe, Camera & USB (10 stages)
+        // 8. VM Devices: Serial, vTPM, PCIe, Camera & USB (11 stages)
         "vm-dev-serial",
         "vm-serial-edit",
         "vm-dev-vtpm",
         "vm-vtpm-keys",
+        "vm-vtpm-pfx-dialog",
+        "vm-vtpm-guardian-dialog",
         "vm-vtpm-policy",
         "vm-dev-pcie",
         "vm-pcie-picker",
+        "vm-pcie-poweroff",
         "vm-pcie-workflow",
+        "vm-pcie-permanent-confirm",
         "vm-dev-camera",
         "vm-dev-usb",
+        "vm-usb-picker",
 
-        // 9. VM Checkpoints DAG (4 stages)
+        // 9. VM Checkpoints DAG (6 stages)
         "vm-tab-checkpoints",
         "vm-checkpoints-menu",
         "vm-checkpoints-disabled",
         "vm-checkpoints-fullscreen",
+        "vm-checkpoints-delete-confirm",
+        "vm-checkpoints-recheck-confirm",
 
-        // 10. VM Advanced Settings (6 stages)
+        // 10. VM Advanced Settings (8 stages)
         "vm-adv-power",
         "vm-adv-security",
         "vm-adv-boot",
         "vm-adv-console",
+        "vm-adv-console-basic",
         "vm-adv-console-enhanced",
+        "vm-adv-console-extreme",
         "vm-adv-compat",
 
         // 11. Host Inventory, Topology & Settings (11 stages)
@@ -182,6 +204,7 @@ internal static class DebugUiSnapshot
         "host-cpu-shared",
         "host-mem",
         "host-gpu",
+        "host-npu",
         "host-storage",
         "host-network",
         "host-network-focused",
@@ -189,12 +212,13 @@ internal static class DebugUiSnapshot
         "host-settings",
         "host-settings-scheduler",
         "host-settings-compat",
+        "host-settings-spoof-confirm",
+        "host-settings-spoof-client-confirm",
 
-        // 12. Application Settings (8 stages)
+        // 12. Application Settings (7 stages)
         "settings",
         "settings-color-picker",
         "settings-system",
-        "settings-prefs",
         "settings-ext",
         "settings-logs",
         "settings-logs-confirm",
@@ -205,7 +229,8 @@ internal static class DebugUiSnapshot
         "console-connecting",
         "console-stopped",
         "console-session-menu",
-        "console-fps-notice"
+        "console-fps-notice",
+        "console-power-confirm"
     ];
 
     internal static bool TryParse(string[] args, out DebugUiSnapshotOptions options)
@@ -216,6 +241,10 @@ internal static class DebugUiSnapshot
         ElementTheme? theme = null;
         int width = 1140;
         int height = 800;
+        bool captureFlyouts = false;
+        string? noticesPath = null;
+        string? metaOutPath = null;
+        bool skipManifest = false;
 
         foreach (string arg in args.Skip(1))
         {
@@ -254,6 +283,22 @@ internal static class DebugUiSnapshot
             {
                 height = h;
             }
+            else if (string.Equals(arg, "--snapshot-flyouts", StringComparison.OrdinalIgnoreCase))
+            {
+                captureFlyouts = true;
+            }
+            else if (arg.StartsWith("--snapshot-notices=", StringComparison.OrdinalIgnoreCase))
+            {
+                noticesPath = arg["--snapshot-notices=".Length..].Trim('"');
+            }
+            else if (arg.StartsWith("--snapshot-meta-out=", StringComparison.OrdinalIgnoreCase))
+            {
+                metaOutPath = arg["--snapshot-meta-out=".Length..].Trim('"');
+            }
+            else if (string.Equals(arg, "--snapshot-skip-manifest", StringComparison.OrdinalIgnoreCase))
+            {
+                skipManifest = true;
+            }
         }
 
         if (!requested)
@@ -266,7 +311,16 @@ internal static class DebugUiSnapshot
             ? ResolveDefaultOutputDirectory()
             : Path.GetFullPath(outputDir);
         IReadOnlyList<string> targets = ExpandTargets(targetSpec);
-        options = new DebugUiSnapshotOptions(resolvedOutput, targets, theme, width, height);
+        options = new DebugUiSnapshotOptions(
+            resolvedOutput,
+            targets,
+            theme,
+            width,
+            height,
+            captureFlyouts,
+            string.IsNullOrWhiteSpace(noticesPath) ? null : Path.GetFullPath(noticesPath),
+            string.IsNullOrWhiteSpace(metaOutPath) ? null : Path.GetFullPath(metaOutPath),
+            skipManifest);
         return true;
     }
 
@@ -274,6 +328,8 @@ internal static class DebugUiSnapshot
     {
         Directory.CreateDirectory(options.OutputDirectory);
         var entries = new List<(string Target, string Path, string LayoutPath, int PixelWidth, int PixelHeight, string? NetworkData, DebugSnapshotFrameMetrics Metrics)>();
+        var extraShots = new List<DebugCopyReviewShot>();
+        var noticesByTarget = LoadNoticeSpecs(options.NoticesManifestPath);
         ConsoleWindow? debugConsoleWindow = null;
         try
         {
@@ -326,12 +382,27 @@ internal static class DebugUiSnapshot
                 if (!hasOpenPopup)
                     await CaptureScrollFramesAsync(captureRoot, options.OutputDirectory, target);
 
+                if (!hasOpenPopup && options.CaptureFlyouts)
+                    await CaptureSettingInfoFlyoutsAsync(captureRoot, options.OutputDirectory, target, extraShots);
+
+                if (noticesByTarget.TryGetValue(target, out var targetNotices) && targetNotices.Count > 0)
+                    await CaptureVerifiedNoticesAsync(window, debugConsoleWindow, captureRoot, options.OutputDirectory, target, targetNotices, extraShots);
+
                 CloseOpenPopups(captureRoot);
+                window.ClearDebugFeedbackForSnapshot();
+                debugConsoleWindow?.ClearDebugFeedbackForSnapshot();
             }
 
-            WriteManifest(options, window.DebugSnapshotRoot.ActualTheme, entries);
-            WriteL10nCatalog(options.OutputDirectory);
-            AppDiagnostics.Write("Diagnostics", "UiSnapshotCompleted", $"count={entries.Count} dir={options.OutputDirectory}");
+            if (!options.SkipManifest)
+            {
+                WriteManifest(options, window.DebugSnapshotRoot.ActualTheme, entries);
+                WriteL10nCatalog(options.OutputDirectory);
+            }
+            if (!string.IsNullOrWhiteSpace(options.MetaOutputPath))
+                WriteCopyReviewShots(options.MetaOutputPath, extraShots);
+            else if (options.CaptureFlyouts || noticesByTarget.Count > 0)
+                WriteCopyReviewShots(Path.Combine(options.OutputDirectory, "review-shots.json"), extraShots);
+            AppDiagnostics.Write("Diagnostics", "UiSnapshotCompleted", $"count={entries.Count} extra={extraShots.Count} dir={options.OutputDirectory}");
         }
         catch (Exception ex)
         {
@@ -555,29 +626,70 @@ internal static class DebugUiSnapshot
                 try
                 {
                     child.UpdateLayout();
+                    if (restoredBrushes.Count > 0)
+                    {
+                        await AwaitNextFrameAsync();
+                        child.UpdateLayout();
+                    }
+
+                    FrameworkElement renderTarget = child;
                     var popBitmap = new RenderTargetBitmap();
-                    await popBitmap.RenderAsync(child);
+                    await popBitmap.RenderAsync(renderTarget);
                     int popW = popBitmap.PixelWidth;
                     int popH = popBitmap.PixelHeight;
-                    if (popW <= 0 || popH <= 0) continue;
-                    byte[] popPixels = (await popBitmap.GetPixelsAsync()).ToArray();
+                    byte[] popPixels = popW > 0 && popH > 0 ? (await popBitmap.GetPixelsAsync()).ToArray() : [];
+
+                    if (!HasVisiblePixels(popPixels) && VisualTreeHelper.GetChildrenCount(child) > 0 &&
+                        VisualTreeHelper.GetChild(child, 0) is FrameworkElement innerBorder &&
+                        innerBorder.ActualWidth > 1 && innerBorder.ActualHeight > 1)
+                    {
+                        await Task.Delay(60);
+                        await AwaitNextFrameAsync();
+                        innerBorder.UpdateLayout();
+                        var fallbackBitmap = new RenderTargetBitmap();
+                        await fallbackBitmap.RenderAsync(innerBorder);
+                        if (fallbackBitmap.PixelWidth > 0 && fallbackBitmap.PixelHeight > 0)
+                        {
+                            byte[] fbPixels = (await fallbackBitmap.GetPixelsAsync()).ToArray();
+                            if (HasVisiblePixels(fbPixels))
+                            {
+                                popW = fallbackBitmap.PixelWidth;
+                                popH = fallbackBitmap.PixelHeight;
+                                popPixels = fbPixels;
+                                renderTarget = innerBorder;
+                            }
+                        }
+                    }
+
+                    if (popW <= 0 || popH <= 0 || !HasVisiblePixels(popPixels))
+                    {
+                        AppDiagnostics.Write("Diagnostics", "PopupCaptureEmpty",
+                            $"type={child.GetType().Name} size={child.ActualWidth:F0}x{child.ActualHeight:F0} pop={popW}x{popH} off=({popup.HorizontalOffset:F1},{popup.VerticalOffset:F1}) opacity={child.Opacity:F2}");
+                        continue;
+                    }
 
                     Rect dipBounds;
                     try
                     {
-                        dipBounds = child.TransformToVisual(element).TransformBounds(new Rect(0, 0, child.ActualWidth, child.ActualHeight));
+                        dipBounds = renderTarget.TransformToVisual(element).TransformBounds(new Rect(0, 0, renderTarget.ActualWidth, renderTarget.ActualHeight));
+                        if (Math.Abs(dipBounds.X) < 0.1 && Math.Abs(dipBounds.Y) < 0.1 &&
+                            (Math.Abs(popup.HorizontalOffset) > 0.5 || Math.Abs(popup.VerticalOffset) > 0.5))
+                        {
+                            dipBounds = new Rect(popup.HorizontalOffset, popup.VerticalOffset, renderTarget.ActualWidth, renderTarget.ActualHeight);
+                        }
                     }
                     catch
                     {
-                        dipBounds = new Rect(popup.HorizontalOffset, popup.VerticalOffset, child.ActualWidth, child.ActualHeight);
+                        dipBounds = new Rect(popup.HorizontalOffset, popup.VerticalOffset, renderTarget.ActualWidth, renderTarget.ActualHeight);
                     }
 
                     int ox = (int)Math.Round(dipBounds.X * scale);
                     int oy = (int)Math.Round(dipBounds.Y * scale);
                     BlendPremultipliedBgra(raw, mainW, mainH, popPixels, popW, popH, ox, oy);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    AppDiagnostics.Write("Diagnostics", "PopupCaptureError", $"type={child.GetType().Name} err={ex.GetType().Name}: {ex.Message}");
                 }
                 finally
                 {
@@ -616,8 +728,25 @@ internal static class DebugUiSnapshot
                 var ctrl = (Control)node;
                 var orig = ctrl.Background;
                 var c = orig is AcrylicBrush ab && ab.FallbackColor.A > 0 ? ab.FallbackColor : defaultColor;
-                ctrl.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, c.R, c.G, c.B));
+                var solid = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, c.R, c.G, c.B));
+                ctrl.Background = solid;
                 restorations.Add(() => ctrl.Background = orig);
+                if (VisualTreeHelper.GetChildrenCount(ctrl) > 0 && VisualTreeHelper.GetChild(ctrl, 0) is Border rootBorder)
+                {
+                    var bOrig = rootBorder.Background;
+                    rootBorder.Background = solid;
+                    restorations.Add(() => rootBorder.Background = bOrig);
+                    if (rootBorder.BorderThickness == default)
+                    {
+                        var tOrig = rootBorder.BorderThickness;
+                        var brOrig = rootBorder.BorderBrush;
+                        rootBorder.BorderThickness = new Thickness(1);
+                        rootBorder.BorderBrush = new SolidColorBrush(theme == ElementTheme.Light
+                            ? Windows.UI.Color.FromArgb(0x22, 0x00, 0x00, 0x00)
+                            : Windows.UI.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+                        restorations.Add(() => { rootBorder.BorderThickness = tOrig; rootBorder.BorderBrush = brOrig; });
+                    }
+                }
             }
             else if (node is Control ctrl && ctrl.Background is AcrylicBrush ctrlAcrylic)
             {

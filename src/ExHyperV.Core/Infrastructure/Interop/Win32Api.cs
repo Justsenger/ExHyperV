@@ -241,8 +241,15 @@ internal static class Win32Api
     /// <summary>枚举当前在位的显示类设备及驱动信息。</summary>
     /// <returns>设备实例 ID、名称、厂商和驱动版本元组列表。</returns>
     public static List<(string InstanceId, string Name, string Manufacturer, string DriverVersion)> GetPresentDisplayAdapters()
+        => GetPresentDisplayAndComputeAdapters()
+            .Where(item => !item.IsComputeAccelerator)
+            .Select(item => (item.InstanceId, item.Name, item.Manufacturer, item.DriverVersion))
+            .ToList();
+
+    /// <summary>枚举当前在位的显示类（Display）与计算加速器类（ComputeAccelerator，如 NPU）设备及驱动信息。</summary>
+    internal static List<(string InstanceId, string Name, string Manufacturer, string DriverVersion, bool IsComputeAccelerator)> GetPresentDisplayAndComputeAdapters()
     {
-        var result = new List<(string, string, string, string)>();
+        var result = new List<(string, string, string, string, bool)>();
         var ids = GetDeviceIdList(NativeMethods.CM_GETIDLIST_FILTER_PRESENT);
 
         var common = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"); // DEVPKEY_Device_* 公共 fmtid
@@ -251,13 +258,16 @@ internal static class Win32Api
             string u = instanceId.ToUpperInvariant();
             if (!u.StartsWith("PCI\\") && !u.Contains("ACPI")) continue;
             if (NativeMethods.CM_Locate_DevNode(out uint devInst, instanceId, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS) continue;
-            if (GetDevNodeStringProperty(devInst, instanceId, common, 9) != "Display") continue;          // Class
+            string pnpClass = GetDevNodeStringProperty(devInst, instanceId, common, 9); // Class
+            bool isDisplay = string.Equals(pnpClass, "Display", StringComparison.OrdinalIgnoreCase);
+            bool isCompute = !isDisplay && string.Equals(pnpClass, "ComputeAccelerator", StringComparison.OrdinalIgnoreCase);
+            if (!isDisplay && !isCompute) continue;
             string name = GetDevNodeStringProperty(devInst, instanceId, common, 14);                       // FriendlyName
             if (string.IsNullOrEmpty(name)) name = GetDevNodeStringProperty(devInst, instanceId, common, 2); // DeviceDesc
             string manu = GetDevNodeStringProperty(devInst, instanceId, common, 13);                       // Manufacturer
             string driverVersion = GetDevNodeStringProperty(devInst, instanceId,
                 new Guid("A8B865DD-2E3D-4094-AD97-E593A70C75D6"), 3);                                      // DEVPKEY_Device_DriverVersion
-            result.Add((instanceId, name, manu, driverVersion));
+            result.Add((instanceId, name, manu, driverVersion, isCompute));
         }
         return result;
     }

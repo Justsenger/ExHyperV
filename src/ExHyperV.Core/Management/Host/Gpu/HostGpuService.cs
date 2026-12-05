@@ -43,55 +43,72 @@ public static partial class HostGpuService
             var pciInfoProvider = new PciIds();
             var pciInitTask = pciInfoProvider.EnsureInitializedAsync();
 
-            // 设备列表 + 完整 InstanceId + 厂商 + 驱动版本：走原生 CfgMgr 的"在位"枚举(Win32Api.GetPresentDisplayAdapters)。
-            //    替代偶发数秒慢的 Win32_VideoController(它实探显示驱动、GPU 空闲会被唤醒)；FILTER_PRESENT 天然排除幻影设备。
-            //    通过 CM_* 枚举在位 GPU，并从 DEVPKEY 读取 DriverVersion。
-            var displayAdaptersTask = Task.Run(() => Win32Api.GetPresentDisplayAdapters());
+            // 设备列表 + 完整 InstanceId + 厂商 + 驱动版本：走原生 CfgMgr 的"在位"枚举(Win32Api.GetPresentDisplayAndComputeAdapters)。
+            //    覆盖 Display（GPU-PV）与 ComputeAccelerator（NPU-PV，仅纳入已在 Msvm_PartitionableGpu 暴露的设备）。
+            var adaptersTask = Task.Run(() => Win32Api.GetPresentDisplayAndComputeAdapters());
             var memoryInfoTask = Task.Run(DxgiGpuMemory.ReadAdapterMemoryInfo);
             var partRespTask = WmiApi.QueryAsync(
                 "SELECT Name FROM Msvm_PartitionableGpu",
                 obj => obj["Name"]?.ToString() ?? "");
 
-            await Task.WhenAll(pciInitTask, displayAdaptersTask, memoryInfoTask, partRespTask);
-            var displayAdapters = await displayAdaptersTask;
+            await Task.WhenAll(pciInitTask, adaptersTask, memoryInfoTask, partRespTask);
+            var adapters = await adaptersTask;
             var memoryInfo = await memoryInfoTask;
             var partResp = await partRespTask;
 
+            if (!partResp.Success) throw new InvalidOperationException(partResp.Error, partResp.Exception);
+
+            var partitionableByNormalizedId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (partResp.HasData)
+            {
+                foreach (var partitionableGpuPath in partResp.Data)
+                {
+                    if (string.IsNullOrEmpty(partitionableGpuPath)) continue;
+                    string normalized = NormalizeDeviceId(partitionableGpuPath);
+                    if (!string.IsNullOrEmpty(normalized) && !partitionableByNormalizedId.ContainsKey(normalized))
+                        partitionableByNormalizedId[normalized] = partitionableGpuPath;
+                }
+            }
+
             var gpuList = new List<HostGpuInfo>();
-            foreach (var (instanceId, name, manu, driverVersion) in displayAdapters)
+            foreach (var (instanceId, name, manu, driverVersion, isComputeAccelerator) in adapters)
             {
                 if (string.IsNullOrEmpty(name)) continue;
+                string normalizedId = NormalizeDeviceId(instanceId);
+                partitionableByNormalizedId.TryGetValue(normalizedId, out var partitionablePath);
+
+                // ComputeAccelerator（如 NPU）仅在 Hyper-V 实际暴露为可分区资源（NPU-PV）时纳入清单，避免普通非可分区加速设备污染显卡列表。
+                if (isComputeAccelerator && string.IsNullOrEmpty(partitionablePath)) continue;
+
                 string vendor = pciInfoProvider.GetVendorFromInstanceId(instanceId, manu);
                 string chipVendor = string.IsNullOrWhiteSpace(manu)
                     ? pciInfoProvider.GetChipVendorFromInstanceId(instanceId)
                     : manu;
                 memoryInfo.TryGetValue(instanceId, out var memCaps);
+                ulong? sharedSystemMemory = memCaps?.SharedSystemMemory;
+                if (isComputeAccelerator && sharedSystemMemory is null or 0
+                    && HostSystemInfoService.TryReadHostMemoryMiB() is { TotalMiB: > 0 } hostRam)
+                {
+                    // Windows MCDM 计算加速器默认共享上限为物理内存的 50%（与任务管理器 NPU 共享内存一致）。
+                    sharedSystemMemory = (ulong)hostRam.TotalMiB * 1024UL * 1024UL / 2UL;
+                }
                 gpuList.Add(new HostGpuInfo
                 {
+                    DeviceKind = isComputeAccelerator ? GpuDeviceKind.Npu : GpuDeviceKind.Gpu,
                     Name = name,
                     Manu = chipVendor,
                     InstanceId = instanceId,
                     DriverVersion = driverVersion,
                     Vendor = vendor,
                     MemoryBytes = memCaps?.DedicatedVideoMemory,
-                    SharedSystemMemoryBytes = memCaps?.SharedSystemMemory
+                    SharedSystemMemoryBytes = sharedSystemMemory,
+                    PartitionableGpuPath = partitionablePath ?? string.Empty
                 });
             }
 
-            if (!partResp.Success) throw new InvalidOperationException(partResp.Error, partResp.Exception);
-            if (partResp.HasData)
-            {
-                foreach (var partitionableGpuPath in partResp.Data)
-                {
-                    if (string.IsNullOrEmpty(partitionableGpuPath)) continue;
-                    string normalizedPartitionableGpuPath = NormalizeDeviceId(partitionableGpuPath);
-                    var existingGpu = gpuList.FirstOrDefault(g =>
-                        NormalizeDeviceId(g.InstanceId) == normalizedPartitionableGpuPath);
-                    if (existingGpu != null) existingGpu.PartitionableGpuPath = partitionableGpuPath;
-                }
-            }
-
-            return gpuList;
+            return gpuList
+                .OrderBy(g => g.DeviceKind == GpuDeviceKind.Npu ? 1 : 0)
+                .ToList();
         }
 
         // ── 环境检测 ────────────────────────────────────────────────

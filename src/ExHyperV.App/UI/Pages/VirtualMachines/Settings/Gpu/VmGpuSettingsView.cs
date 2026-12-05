@@ -25,6 +25,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private readonly VmQueryService query = new();
     private readonly VmGpuService service;
+    private readonly GpuDeviceKind deviceKind;
+    private bool IsNpu => deviceKind == GpuDeviceKind.Npu;
     private readonly StackPanel panel = new() { Spacing = 12, Margin = new Thickness(0, 0, 0, 20) };
     private readonly ContentControl overview = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel assignedList = new() { Spacing = 10 };
@@ -48,8 +50,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private readonly HashSet<string> selectedHostGpuIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> expandedCardKeys = new(StringComparer.OrdinalIgnoreCase);
 
-    public VmGpuSettingsView(Guid vmId) : base(vmId)
+    public VmGpuSettingsView(Guid vmId, GpuDeviceKind deviceKind = GpuDeviceKind.Gpu) : base(vmId)
     {
+        this.deviceKind = deviceKind;
         service = new VmGpuService(query);
         var accentStyle = (Style)Microsoft.UI.Xaml.Application.Current.Resources["AccentButtonStyle"];
 
@@ -70,7 +73,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         var assignOnlyItem = new MenuFlyoutItem
         {
-            Text = L10n.Get("Gpu_AssignOnly"),
+            Text = L10n.Get(IsNpu ? "Npu_AssignOnly" : "Gpu_AssignOnly"),
             Icon = new FontIcon
             {
                 Glyph = "\uE710",
@@ -143,7 +146,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private void ApplyAssignments(IReadOnlyList<VmGpuAssignment> assignments)
     {
         if (closing || IsStopped) return;
-        currentAssignments = assignments;
+        currentAssignments = assignments.Where(a => a.DeviceKind == deviceKind).ToList();
         assignedList.Children.Clear();
         assignedList.Children.Add(BuildAddGpuRowCard(isEmpty: currentAssignments.Count == 0));
         foreach (VmGpuAssignment gpu in currentAssignments)
@@ -204,8 +207,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["RoundIconButtonStyle"],
             IsEnabled = !unconfirmedRemovals.ContainsKey(VmId)
         };
-        ToolTipService.SetToolTip(removeBtn, L10n.Get("Gpu_Remove"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(removeBtn, L10n.Get("Gpu_Remove"));
+        string removeLabel = L10n.Get(IsNpu ? "Npu_Remove" : "Gpu_Remove");
+        ToolTipService.SetToolTip(removeBtn, removeLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(removeBtn, removeLabel);
         removeBtn.Tapped += (_, e) => e.Handled = true;
         removeBtn.Click += async (_, _) => await RunGpuOperationAsync(() => RemoveAssignmentAsync(gpu));
         actions.Children.Add(removeBtn);
@@ -238,13 +242,22 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         string manu = string.IsNullOrWhiteSpace(gpu.Manu) ? "Default" : gpu.Manu;
         string vendor = string.IsNullOrWhiteSpace(gpu.Vendor) ? "Default" : gpu.Vendor;
-        string memoryText = gpu.MemoryBytes is ulong bytes ? $"{bytes / 1048576d:F0} MiB" : L10n.Get("Common_Unavailable");
+        string memoryLabel = gpu.DeviceKind == GpuDeviceKind.Npu
+            ? L10n.Get("Overview_NpuSharedMemory")
+            : L10n.Get("Overview_GpuMemory");
+        bool isUma = gpu.DeviceKind == GpuDeviceKind.Npu || gpu.MemoryBytes is <= 512UL * 1024 * 1024;
+        ulong? displayMemoryBytes = isUma
+            ? (gpu.SharedSystemMemoryBytes is > 0 ? gpu.SharedSystemMemoryBytes : gpu.MemoryBytes)
+            : (gpu.MemoryBytes is > 0 ? gpu.MemoryBytes : gpu.SharedSystemMemoryBytes);
+        string memoryText = displayMemoryBytes is > 0
+            ? FormatMemoryCapacityBytes(displayMemoryBytes.Value)
+            : "—";
         string? guestDriver = string.IsNullOrWhiteSpace(gpu.GuestDriverVersion) ? null : gpu.GuestDriverVersion;
-        string hostDriver = string.IsNullOrWhiteSpace(gpu.DriverVersion) ? "---" : gpu.DriverVersion;
+        string hostDriver = string.IsNullOrWhiteSpace(gpu.DriverVersion) ? "—" : gpu.DriverVersion;
         string driverText = guestDriver != null
             ? (gpu.HasDriverUpdate ? L10n.Format("Gpu_HostVersion", guestDriver, hostDriver) : guestDriver)
-            : (hostDriver != "---" ? L10n.Format("Gpu_NotDeployed", hostDriver) : "---");
-        string driverCopy = guestDriver ?? (hostDriver != "---" ? hostDriver : string.Empty);
+            : (hostDriver != "—" ? L10n.Format("Gpu_NotDeployed", hostDriver) : "—");
+        string driverCopy = guestDriver ?? (hostDriver != "—" ? hostDriver : string.Empty);
 
         var c0 = BuildKvCell(L10n.Get("Overview_GpuChipVendor"), manu, manu);
         Grid.SetColumn(c0, 0);
@@ -256,17 +269,17 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         Grid.SetRow(c1, 0);
         detailsGrid.Children.Add(c1);
 
-        var c2 = BuildKvCell(L10n.Get("Gpu_HostDedicatedMemory"), memoryText, gpu.MemoryBytes.HasValue ? memoryText : string.Empty);
+        var c2 = BuildKvCell(L10n.Get("Overview_GpuDriverVersion"), driverText, driverCopy);
         Grid.SetColumn(c2, 0);
         Grid.SetRow(c2, 1);
         detailsGrid.Children.Add(c2);
 
-        var c3 = BuildKvCell(L10n.Get("Overview_GpuDriverVersion"), driverText, driverCopy);
+        var c3 = BuildKvCell(memoryLabel, memoryText, displayMemoryBytes is > 0 ? memoryText : string.Empty);
         Grid.SetColumn(c3, 1);
         Grid.SetRow(c3, 1);
         detailsGrid.Children.Add(c3);
 
-        string instanceText = string.IsNullOrWhiteSpace(gpu.HostDeviceInstanceId) ? "---" : gpu.HostDeviceInstanceId;
+        string instanceText = string.IsNullOrWhiteSpace(gpu.HostDeviceInstanceId) ? "—" : gpu.HostDeviceInstanceId;
         var c4 = BuildKvCell(L10n.Get("Overview_GpuDevicePath"), instanceText, gpu.HostDeviceInstanceId);
         Grid.SetColumn(c4, 0);
         Grid.SetRow(c4, 2);
@@ -278,6 +291,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         var headerHost = new Border
         {
             Padding = new Thickness(16, 12, 16, 12),
+            MinHeight = 62,
             Background = transparent,
             CornerRadius = isExpanded ? new CornerRadius(7, 7, 0, 0) : new CornerRadius(7),
             Child = headerGrid
@@ -395,40 +409,6 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             VerticalAlignment = VerticalAlignment.Center
         });
 
-        if (!string.IsNullOrWhiteSpace(copyValue))
-        {
-            var copyIcon = new FontIcon
-            {
-                Glyph = "\uE8C8",
-                FontFamily = AppFonts.SegoeFluent,
-                FontSize = 11.5,
-                Foreground = Brush("TextFillColorSecondaryBrush")
-            };
-            var copyBtn = new Button
-            {
-                Content = copyIcon,
-                Width = 22,
-                Height = 20,
-                MinWidth = 22,
-                MinHeight = 20,
-                Padding = new Thickness(0),
-                Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["VmSelectorButtonStyle"],
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            ToolTipService.SetToolTip(copyBtn, L10n.Format("Dev_CopyValueTooltip", copyValue));
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copyBtn, L10n.Format("Dev_CopyLabeledValue", title, copyValue));
-            copyBtn.Click += async (_, _) => await UiEvent.RunAsync(async () =>
-            {
-                if (!CopyTextToClipboard(copyValue, title)) return;
-                copyIcon.Glyph = "\uE73E";
-                ToolTipService.SetToolTip(copyBtn, L10n.Get("Dev_Copied"));
-                await Task.Delay(1600);
-                copyIcon.Glyph = "\uE8C8";
-                ToolTipService.SetToolTip(copyBtn, L10n.Format("Dev_CopyValueTooltip", copyValue));
-            });
-            headRow.Children.Add(copyBtn);
-        }
-
         var valueText = new TextBlock
         {
             Text = value,
@@ -439,7 +419,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             MaxLines = 1,
             IsTextSelectionEnabled = true
         };
-        if (!string.IsNullOrWhiteSpace(value) && value != "---")
+        if (!string.IsNullOrWhiteSpace(value) && value != "—")
             ToolTipService.SetToolTip(valueText, value);
 
         var stack = new StackPanel { Spacing = 2 };
@@ -484,7 +464,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         var title = new TextBlock
         {
-            Text = L10n.Get("Gpu_Add"),
+            Text = L10n.Get(IsNpu ? "Npu_Add" : "Gpu_Add"),
             VerticalAlignment = VerticalAlignment.Center,
             FontSize = 13.5,
             FontWeight = FontWeights.Medium,
@@ -504,8 +484,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             BorderBrush = ThemeHelper.TryBrush("CardStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, isEmpty ? 14 : 12, 16, isEmpty ? 14 : 12),
-            MinHeight = isEmpty ? 68 : 60,
+            Padding = new Thickness(16, 12, 16, 12),
+            MinHeight = 64,
             IsEnabled = !unconfirmedRemovals.ContainsKey(VmId)
         };
         button.Click += async (_, _) =>
@@ -528,7 +508,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private void ApplyHostGpus(IReadOnlyList<HostGpuInfo> catalog)
     {
         if (closing || IsStopped) return;
-        hostGpuCatalog = catalog;
+        hostGpuCatalog = catalog.Where(g => g.DeviceKind == deviceKind).ToList();
         hostGpuList.Children.Clear();
 
         var existingKeys = currentAssignments
@@ -536,10 +516,10 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             .Where(k => !string.IsNullOrEmpty(k))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        selectedHostGpuIds.IntersectWith(catalog.Where(gpu => gpu.IsPartitionable && !existingKeys.Contains(gpu.InstanceId))
+        selectedHostGpuIds.IntersectWith(hostGpuCatalog.Where(gpu => gpu.IsPartitionable && !existingKeys.Contains(gpu.InstanceId))
             .Select(gpu => gpu.InstanceId));
         if (hostGpuCatalog.Count == 0)
-            Notice(L10n.Get("Gpu_NoHostAdapters"), InfoBarSeverity.Informational);
+            Notice(L10n.Get(IsNpu ? "Npu_NoHostAdapters" : "Gpu_NoHostAdapters"), InfoBarSeverity.Informational);
 
         var sortedGpus = hostGpuCatalog
             .OrderBy(g => !g.IsPartitionable ? 2 : (!string.IsNullOrEmpty(g.InstanceId) && existingKeys.Contains(g.InstanceId) ? 1 : 0))
@@ -596,7 +576,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         rowGrid.Children.Add(icon);
 
         string boardVendor = string.IsNullOrWhiteSpace(gpu.Vendor)
-            ? (string.IsNullOrWhiteSpace(gpu.Manu) ? "---" : gpu.Manu)
+            ? (string.IsNullOrWhiteSpace(gpu.Manu) ? "—" : gpu.Manu)
             : gpu.Vendor;
 
         var infoStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
@@ -619,9 +599,10 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         Grid.SetColumn(infoStack, 2);
         rowGrid.Children.Add(infoStack);
 
+        var badgeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         if (!gpu.IsPartitionable || alreadyAdded)
         {
-            var tag = new Border
+            badgeRow.Children.Add(new Border
             {
                 Background = ThemeHelper.TryBrush("VmBadgeBrush", Color.FromArgb(14, 255, 255, 255)),
                 BorderBrush = Brush("VmKvWellBorderBrush"),
@@ -635,9 +616,12 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
                     FontSize = 11,
                     Foreground = Brush("TextFillColorSecondaryBrush")
                 }
-            };
-            Grid.SetColumn(tag, 3);
-            rowGrid.Children.Add(tag);
+            });
+        }
+        if (badgeRow.Children.Count > 0)
+        {
+            Grid.SetColumn(badgeRow, 3);
+            rowGrid.Children.Add(badgeRow);
         }
 
         var containerGrid = new Grid();
@@ -735,7 +719,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         if (closing || IsStopped) return;
         var gpu = catalog.SingleOrDefault(item =>
             string.Equals(item.InstanceId, assignment.HostDeviceInstanceId, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException(L10n.Get("Gpu_HostGpuMissing"));
+            ?? throw new InvalidOperationException(L10n.Get(IsNpu ? "Npu_HostMissing" : "Gpu_HostGpuMissing"));
         await StartDeploymentAsync((HostGpuInfo[])[gpu], GpuDeploymentMode.UpdateDrivers);
     }
 
@@ -764,7 +748,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             return;
         }
         string gpuName = string.IsNullOrWhiteSpace(assignment.Name) ? "Unknown Device" : assignment.Name;
-        Notice(L10n.Format("Gpu_AssignmentRemoved", gpuName) + (refreshError == null ? string.Empty : "\n" + refreshError),
+        Notice(L10n.Format(IsNpu ? "Npu_AssignmentRemoved" : "Gpu_AssignmentRemoved", gpuName) + (refreshError == null ? string.Empty : "\n" + refreshError),
             refreshError == null ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
     }
 
@@ -831,72 +815,44 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private static FrameworkElement BuildGpuIconBadge(string? manu, string? name, double size)
     {
-        var imageSource = GpuIconSource.Get(manu, name, out string? fileName);
-        if (imageSource == null)
-        {
-            return new Border
-            {
-                Width = size,
-                Height = size,
-                CornerRadius = new CornerRadius(6),
-                Background = ThemeHelper.TryBrush("SubtleFillColorSecondaryBrush", Color.FromArgb(14, 255, 255, 255)),
-                BorderBrush = ThemeHelper.TryBrush("DividerStrokeColorDefaultBrush", Color.FromArgb(20, 255, 255, 255)),
-                BorderThickness = new Thickness(1),
-                Child = new FontIcon
-                {
-                    Glyph = "\uF211",
-                    FontFamily = AppFonts.SegoeFluent,
-                    FontSize = Math.Max(14, Math.Round(size * 0.45)),
-                    Foreground = Brush("TextFillColorPrimaryBrush")
-                }
-            };
-        }
-
-        bool transparentBackdrop = GpuIconSource.IsTransparentBackdrop(fileName);
+        GpuIconVisual visual = GpuIconSource.GetVisual(manu, name);
         var host = new Grid { Width = size, Height = size };
         host.Children.Add(new Border
         {
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(6),
-            Background = new SolidColorBrush(Color.FromArgb(10, 255, 255, 255))
+            Background = new SolidColorBrush(visual.Background)
         });
 
-        double imgSize = transparentBackdrop ? Math.Max(16, size - 6) : size;
         var img = new Image
         {
-            Source = imageSource,
-            Width = imgSize,
-            Height = imgSize,
-            Stretch = transparentBackdrop ? Stretch.Uniform : Stretch.UniformToFill,
+            Source = visual.Image,
+            Width = size,
+            Height = size,
+            Stretch = Stretch.UniformToFill,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (!transparentBackdrop)
+
+        var clipHost = new Grid
         {
-            var clipHost = new Grid
-            {
-                Width = size,
-                Height = size,
-                Background = new SolidColorBrush(Colors.Transparent),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            clipHost.Children.Add(img);
-            AttachRoundedClip(clipHost, (float)size, 6f);
-            host.Children.Add(clipHost);
-        }
-        else
-        {
-            host.Children.Add(img);
-        }
+            Width = size,
+            Height = size,
+            Background = new SolidColorBrush(Colors.Transparent),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        clipHost.Children.Add(img);
+        AttachRoundedClip(clipHost, (float)size, 6f);
+        host.Children.Add(clipHost);
 
         host.Children.Add(new Border
         {
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(6),
-            BorderBrush = ThemeHelper.TryBrush("ControlStrokeColorDefaultBrush", Color.FromArgb(28, 255, 255, 255)),
+            BorderBrush = new SolidColorBrush(visual.BorderColor),
             BorderThickness = new Thickness(1),
             IsHitTestVisible = false
         });
@@ -946,6 +902,16 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             return new SolidColorBrush(Color.FromArgb(a, accent.Color.R, accent.Color.G, accent.Color.B));
         }
         return Brush("VmAccentBrush");
+    }
+
+    private static string FormatMemoryCapacityBytes(ulong bytes)
+    {
+        if (bytes >= 1024UL * 1024 * 1024)
+        {
+            double gb = bytes / (1024d * 1024 * 1024);
+            return gb >= 10 || Math.Abs(gb - Math.Round(gb)) < 0.05 ? $"{gb:0} GB" : $"{gb:0.0} GB";
+        }
+        return $"{bytes / (1024d * 1024):0} MB";
     }
 
     private static TextBlock Label(string text, double size = 14, bool secondary = false) => new()

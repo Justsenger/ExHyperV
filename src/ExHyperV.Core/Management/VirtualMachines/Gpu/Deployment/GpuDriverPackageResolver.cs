@@ -22,6 +22,7 @@ internal enum GpuDriverVendor
 internal sealed class GpuDriverPackagePlan
 {
     public required GpuDriverVendor Vendor { get; init; }
+    public string DeviceClassGuid { get; init; } = GpuDriverPackageResolver.DisplayClassGuid;
     public required string DisplayClassSubKeyName { get; init; }
     public required string HostFileRepository { get; init; }
     public required string PrimaryPackageName { get; init; }
@@ -30,22 +31,29 @@ internal sealed class GpuDriverPackagePlan
     public IReadOnlyList<string> AmdWinPackageNames { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 
+    internal string ResolvedDeviceClassGuid =>
+        string.IsNullOrWhiteSpace(DeviceClassGuid) ? GpuDriverPackageResolver.DisplayClassGuid : DeviceClassGuid;
+
+    internal bool IsComputeAccelerator =>
+        string.Equals(ResolvedDeviceClassGuid, GpuDriverPackageResolver.ComputeAcceleratorClassGuid, StringComparison.OrdinalIgnoreCase);
+
     public IReadOnlyList<string> PrimaryPackageNames => new[] { PrimaryPackageName };
 }
 
 internal static class GpuDriverPackageResolver
 {
-    private const string DisplayClassGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
+    internal const string DisplayClassGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
+    internal const string ComputeAcceleratorClassGuid = "{f01a9d53-3ff6-48d2-9f97-c8a7004be10c}";
 
     public static GpuDriverPackagePlan Resolve(string gpuInstancePath, string gpuManufacturer)
     {
         using RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        string classSubKeyName = GetSelectedDisplayClassSubKeyName(baseKey, gpuInstancePath);
+        var (classGuid, classSubKeyName) = GetSelectedClassKey(baseKey, gpuInstancePath);
         if (string.IsNullOrWhiteSpace(classSubKeyName))
             throw new InvalidOperationException(Properties.Resources.GpuDriverPackage_InstanceMapFailed);
 
         using RegistryKey adapterKey = baseKey.OpenSubKey(
-            $@"SYSTEM\CurrentControlSet\Control\Class\{DisplayClassGuid}\{classSubKeyName}")
+            $@"SYSTEM\CurrentControlSet\Control\Class\{classGuid}\{classSubKeyName}")
             ?? throw new InvalidOperationException(Properties.Resources.GpuDriverPackage_DisplayClassKeyMissing);
 
         string publishedInfName = adapterKey.GetValue("InfPath")?.ToString() ?? string.Empty;
@@ -63,10 +71,11 @@ internal static class GpuDriverPackageResolver
                 Properties.Resources.GpuDriverPackage_OutsideFileRepository,
                 primaryInfPath));
 
+        string? matchingDeviceId = adapterKey.GetValue("MatchingDeviceId") as string;
         GpuDriverVendor vendor = ResolveVendor(
             gpuInstancePath,
             gpuManufacturer,
-            adapterKey.GetValue("MatchingDeviceId")?.ToString(),
+            matchingDeviceId,
             adapterKey.GetValue("ProviderName")?.ToString());
 
         var packages = new List<DriverPackage>
@@ -131,6 +140,7 @@ internal static class GpuDriverPackageResolver
         return new GpuDriverPackagePlan
         {
             Vendor = vendor,
+            DeviceClassGuid = classGuid,
             DisplayClassSubKeyName = classSubKeyName,
             HostFileRepository = fileRepository.FullName,
             PrimaryPackageName = primaryDirectory.Name,
@@ -253,24 +263,28 @@ internal static class GpuDriverPackageResolver
         return GpuDriverVendor.Unknown;
     }
 
-    private static string GetSelectedDisplayClassSubKeyName(RegistryKey baseKey, string gpuInstancePath)
+    private static (string ClassGuid, string SubKeyName) GetSelectedClassKey(RegistryKey baseKey, string gpuInstancePath)
     {
-        if (string.IsNullOrWhiteSpace(gpuInstancePath)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(gpuInstancePath)) return (DisplayClassGuid, string.Empty);
 
         string normalized = gpuInstancePath.Trim();
         if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal)) normalized = normalized[4..];
         int suffixIndex = normalized.IndexOf('{');
         if (suffixIndex >= 0) normalized = normalized[..suffixIndex];
         string deviceId = normalized.Replace('#', '\\').TrimEnd('\\');
-        if (string.IsNullOrWhiteSpace(deviceId)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(deviceId)) return (DisplayClassGuid, string.Empty);
 
         using RegistryKey? deviceKey = baseKey.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\{deviceId}");
         string driverKey = deviceKey?.GetValue("Driver")?.ToString() ?? string.Empty;
-        string displayClassPrefix = $@"{DisplayClassGuid}\";
-        if (!driverKey.StartsWith(displayClassPrefix, StringComparison.OrdinalIgnoreCase)) return string.Empty;
+        foreach (string candidateGuid in new[] { DisplayClassGuid, ComputeAcceleratorClassGuid })
+        {
+            string classPrefix = $@"{candidateGuid}\";
+            if (!driverKey.StartsWith(classPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+            string subKeyName = driverKey[classPrefix.Length..];
+            if (!subKeyName.Contains('\\')) return (candidateGuid, subKeyName);
+        }
 
-        string subKeyName = driverKey[displayClassPrefix.Length..];
-        return subKeyName.Contains('\\') ? string.Empty : subKeyName;
+        return (DisplayClassGuid, string.Empty);
     }
 
     private sealed record DriverPackage(DirectoryInfo Directory, FileInfo Inf);

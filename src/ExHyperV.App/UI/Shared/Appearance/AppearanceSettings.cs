@@ -11,6 +11,12 @@ internal sealed partial record AppearanceSettings
     [System.Text.Json.Serialization.JsonIgnore]
     public ElementTheme Theme { get => (ElementTheme)ThemeValue; init => ThemeValue = (int)value; }
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ConsoleFullscreenBarItems FullscreenBarItems =>
+        ConsoleFullscreenBarMask.HasValue
+            ? (ConsoleFullscreenBarItems)(ConsoleFullscreenBarMask.Value & (int)ConsoleFullscreenBarItems.All)
+            : ConsoleFullscreenBarItems.Default;
+
     internal static string NormalizePowerAction(string? value)
         => string.Equals(value, "Save", StringComparison.OrdinalIgnoreCase) ? "Save" : "Shutdown";
 
@@ -39,7 +45,8 @@ internal sealed partial record AppearanceSettings
                 CloseBehavior = Enum.IsDefined(value.CloseBehavior) ? value.CloseBehavior : WindowCloseBehavior.Exit,
                 DefaultConsoleSession = defaultSession,
                 VerboseDiagnostics = value.LoggingEnabled && value.VerboseDiagnostics,
-                DefaultPowerAction = NormalizePowerAction(value.DefaultPowerAction)
+                DefaultPowerAction = NormalizePowerAction(value.DefaultPowerAction),
+                VmConsolePreferences = NormalizeVmConsolePreferences(value.VmConsolePreferences, value.ShowExtensionEntries)
             };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)

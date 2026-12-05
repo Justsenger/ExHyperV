@@ -9,7 +9,15 @@ public static partial class HyperVSwitchService
 {
     // A DeviceID-only projection on this provider can omit __PATH, which is the bridge HostResource.
     private const string ExternalEthernetPortClass = "Msvm_ExternalEthernetPort";
-    internal const string ExternalEthernetPortQuery = "SELECT * FROM " + ExternalEthernetPortClass;
+    private const string WiFiPortClass = "Msvm_WiFiPort";
+    internal static readonly string[] ExternalPortQueries =
+    [
+        "SELECT * FROM " + ExternalEthernetPortClass,
+        "SELECT * FROM " + WiFiPortClass
+    ];
+    internal static bool IsExternalPortClass(string? className) =>
+        string.Equals(className, ExternalEthernetPortClass, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(className, WiFiPortClass, StringComparison.OrdinalIgnoreCase);
     internal sealed record InterfaceCost(uint Index, ushort Family, uint Metric);
     internal sealed record DefaultRoute(uint Index, ushort Family, uint Metric, string NextHop);
 
@@ -54,12 +62,15 @@ public static partial class HyperVSwitchService
                 Address: p["IPAddress"]?.ToString() ?? "", Prefix: Convert.ToInt32(p["PrefixLength"])), WmiScope.StdCimV2);
         RequireSuccess(addresses);
         var byIndex = addresses.Data!.ToLookup(a => a.Index, a => (a.Family, a.Address, a.Prefix));
-        var response = await WmiApi.QueryAsync(ExternalEthernetPortQuery, p =>
-            (Id: ParsePortId(p["DeviceID"]?.ToString()), Path: p.Path.Path), WmiScope.HyperV);
-        RequireSuccess(response);
         var ports = new Dictionary<Guid, string>();
-        foreach (var port in response.Data!)
-            if (port.Id != Guid.Empty && !string.IsNullOrWhiteSpace(port.Path)) ports[port.Id] = port.Path;
+        foreach (var query in ExternalPortQueries)
+        {
+            var response = await WmiApi.QueryAsync(query, p =>
+                (Id: ParsePortId(p["DeviceID"]?.ToString()), Path: p.Path.Path), WmiScope.HyperV);
+            RequireSuccess(response);
+            foreach (var port in response.Data!)
+                if (port.Id != Guid.Empty && !string.IsNullOrWhiteSpace(port.Path)) ports.TryAdd(port.Id, port.Path);
+        }
         var adapters = ProjectHostInterfaces(HostInterfaceTable.Read(), metadata, ports, byIndex, profiles);
         return ApplyRoutes(adapters, costs.Data ?? [], routes.Success ? routes.Data : null);
     }

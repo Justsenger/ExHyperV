@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -88,6 +88,15 @@ linkOrCopyDir(path.join(winOnWebDir, 'src', 'wow'), path.join(WEBSITE_ROOT, 'src
 linkOrCopyDir(path.join(winOnWebDir, 'public', 'win11'), path.join(WEBSITE_ROOT, 'public', 'win11'), preferCopy);
 linkOrCopyDir(path.join(winOnWebDir, 'public', 'wow'), path.join(WEBSITE_ROOT, 'public', 'wow'), preferCopy);
 rmSync(path.join(WEBSITE_ROOT, 'public', 'wow-bundles'), { recursive: true, force: true });
-linkOrCopyDir(path.join(winOnWebDir, 'public', 'packages'), path.join(WEBSITE_ROOT, 'public', 'packages'), preferCopy);
+// Copy public/packages excluding static .wow game archives (Survivalcraft is served from R2 via worker.js)
+const packagesSrc = path.join(winOnWebDir, 'public', 'packages');
+const packagesDst = path.join(WEBSITE_ROOT, 'public', 'packages');
+rmSync(packagesDst, { recursive: true, force: true });
+mkdirSync(packagesDst, { recursive: true });
+cpSync(packagesSrc, packagesDst, {
+  recursive: true,
+  filter: (src) => !src.toLowerCase().endsWith('.wow'),
+});
+writeFileSync(path.join(packagesDst, 'catalog.json'), '[]\n', 'utf8');
 
 console.log(`[sync-winonweb] Ready (${mode}): ${winOnWebDir}`);

@@ -20,13 +20,13 @@ internal sealed partial class HostSettingsView : UserControl
     private const string DefaultMacMin = "00-15-5D-01-00-00";
     private const string DefaultMacMax = "00-15-5D-01-FF-FF";
 
-    private sealed record SubSectionItem(string Key, string Title);
+    private sealed record SubSectionItem(string Key, string Title, string Glyph, double Rotation = 0);
 
     private readonly SubSectionItem[] sections =
     [
-        new("general", L10n.Get("Host_Set_Sub_General")),
-        new("scheduler", L10n.Get("Host_Set_Sub_Scheduler")),
-        new("compat", L10n.Get("Host_Set_Sub_Advanced"))
+        new("general", L10n.Get("Host_Set_Sub_General"), "\uE713"),
+        new("scheduler", L10n.Get("Host_Set_Sub_Scheduler"), "\uF58E", Rotation: 90),
+        new("compat", L10n.Get("Host_Set_Sub_Advanced"), "\uEC7A")
     ];
 
     private readonly Grid rootGrid = new() { Margin = new Thickness(16, 0, 16, 16), ColumnSpacing = 12 };
@@ -63,9 +63,40 @@ internal sealed partial class HostSettingsView : UserControl
         subNav.ItemContainerTransitions.Clear();
         foreach (var item in sections)
         {
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 10,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (item.Rotation != 0)
+            {
+                var iconHost = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+                iconHost.Children.Add(new FontIcon
+                {
+                    Glyph = item.Glyph,
+                    FontSize = 16,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
+                    RenderTransform = new RotateTransform { Angle = item.Rotation }
+                });
+                row.Children.Add(iconHost);
+            }
+            else
+            {
+                row.Children.Add(new FontIcon
+                {
+                    Glyph = item.Glyph,
+                    FontSize = 16,
+                    Width = 18,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+            }
+            row.Children.Add(new TextBlock { Text = item.Title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
             subNav.Items.Add(new ListViewItem
             {
-                Content = new TextBlock { Text = item.Title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center },
+                Content = row,
                 Tag = item.Key,
                 MinHeight = 44,
                 Margin = new Thickness(0, 1, 0, 1),
@@ -507,7 +538,7 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 var res = await HostNetworkService.SetDynamicMacAddressRangeAsync(minBox.Text, maxBox.Text);
                 HandleApiResponse(res);
-                await RefreshInventoryAsync();
+                if (res.Success) await RefreshInventoryAsync();
             });
         };
 

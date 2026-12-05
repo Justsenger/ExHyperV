@@ -6,9 +6,13 @@ namespace ExHyperV.Services;
 public static partial class HyperVSwitchService
 {
     internal const string ConfigurationResource = "host:network-configuration";
+    private static int activeConfigurationCount;
+
+    internal static bool IsConfigurationInProgress => Volatile.Read(ref activeConfigurationCount) > 0;
 
     internal static async Task RunConfigurationAsync(Func<Task> action)
     {
+        Interlocked.Increment(ref activeConfigurationCount);
         try
         {
             await HostResourceLock.RunAsync(ConfigurationResource, async () =>
@@ -24,6 +28,10 @@ public static partial class HyperVSwitchService
                 exception: error, kind: ApiErrorKind.Conflict));
         }
         catch (Exception error) { throw ConfigurationFailure(error); }
+        finally
+        {
+            Interlocked.Decrement(ref activeConfigurationCount);
+        }
     }
 
     private static async Task<Guid> ResolveSwitchIdAsync(string name)

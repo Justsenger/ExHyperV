@@ -1,4 +1,5 @@
 using ExHyperV.Models;
+using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.Host;
 
@@ -17,6 +18,30 @@ internal sealed record NetworkBox(string Id, NetworkBoxKind Kind, double X, doub
 
 internal sealed record NetworkWire(NetworkBox From, NetworkBox To, NetworkWireKind Kind, bool Online, bool Backup = false, int Lane = 0);
 
+internal sealed class HostNetworkLayoutOrder
+{
+    internal Dictionary<Guid, int> Switches { get; } = [];
+    internal Dictionary<Guid, int> Vms { get; } = [];
+    internal Dictionary<(Guid VmId, Guid DeviceId), int> Ports { get; } = [];
+
+    internal int GetSwitch(Guid id) => Switches.TryGetValue(id, out int index) ? index : int.MaxValue;
+    internal int GetVm(Guid id) => Vms.TryGetValue(id, out int index) ? index : int.MaxValue;
+    internal int GetPort(Guid vmId, Guid deviceId) => Ports.TryGetValue((vmId, deviceId), out int index) ? index : int.MaxValue;
+
+    internal void Record(IEnumerable<SwitchInfo> switches, IEnumerable<(VmNetworkUsageEntry Vm, VmNetworkAdapterUsage[] Ports)> guests)
+    {
+        foreach (var sw in switches)
+            if (Guid.TryParse(sw.Id, out var id) && !Switches.ContainsKey(id))
+                Switches[id] = Switches.Count;
+        foreach (var (vm, ports) in guests)
+        {
+            if (!Vms.ContainsKey(vm.VmId)) Vms[vm.VmId] = Vms.Count;
+            foreach (var port in ports)
+                if (!Ports.ContainsKey((vm.VmId, port.DeviceId))) Ports[(vm.VmId, port.DeviceId)] = Ports.Count;
+        }
+    }
+}
+
 internal sealed class HostNetworkDiagram
 {
     internal List<NetworkBox> Boxes { get; } = [];
@@ -26,16 +51,27 @@ internal sealed class HostNetworkDiagram
     private const double Header = 43, Step = 96, Top = 24;
     private static double ContainerHeight(int ports) => Header + Math.Max(1, ports) * Step + 3;
 
-    internal static HostNetworkDiagram Build(HostNetworkInventory network)
+    internal static HostNetworkDiagram Build(HostNetworkInventory network, HostNetworkLayoutOrder? order = null)
     {
         var diagram = new HostNetworkDiagram();
         var boxes = diagram.Boxes;
         var wires = diagram.Wires;
-        var switches = network.Switches.Where(s => Guid.TryParse(s.Id, out _)).OrderBy(s => s.SwitchKind switch
-        {
-            HyperVSwitchKind.External => 0, HyperVSwitchKind.Internal when s.NatEngine != SwitchNatEngine.None => 1,
-            HyperVSwitchKind.Internal => 2, _ => 3
-        }).ToArray();
+        var switches = network.Switches
+            .Select(s => (Switch: s, Valid: Guid.TryParse(s.Id, out var id), Id: id))
+            .Where(x => x.Valid)
+            .OrderBy(x => x.Switch.SwitchKind == HyperVSwitchKind.External ? 0 : 1)
+            .ThenBy(x => order?.GetSwitch(x.Id) ?? int.MaxValue)
+            .ThenBy(x => x.Switch.SwitchKind switch
+            {
+                HyperVSwitchKind.External => 0,
+                HyperVSwitchKind.Internal when x.Switch.NatEngine != SwitchNatEngine.None => 1,
+                _ => 2
+            })
+            .ThenBy(x => SwitchConfigurationRules.IsDefaultSwitch(x.Switch.Id) ? 0 : 1)
+            .ThenBy(x => x.Switch.SwitchName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.Id)
+            .Select(x => x.Switch)
+            .ToArray();
         var external = switches.Where(s => s.SwitchKind == HyperVSwitchKind.External).ToArray();
         var bound = external.SelectMany(s => s.Uplinks).Select(n => n.ConnectionId).ToHashSet();
         var management = switches.SelectMany(s => s.HostPorts.Select(n => (Nic: n, Switch: (SwitchInfo?)s))).ToArray();
@@ -87,7 +123,7 @@ internal sealed class HostNetworkDiagram
             y = Math.Max(y, box.Bottom + 18);
         }
         diagram.BridgeBottom = swBoxes.Values.Select(b => b.Bottom).DefaultIfEmpty(Top).Max();
-        double hostY = external.Length == 0 ? Top : Math.Max(y + 6, diagram.BridgeBottom + (returns > 0 ? 38 + (returns - 1) * 16 : 18));
+        double hostY = external.Length == 0 ? Top : Math.Max(y + 6, diagram.BridgeBottom + 18);
         var host = new NetworkBox("host-os", NetworkBoxKind.Host, 20, hostWidth, ContainerHeight(hostNics.Length)) { Y = hostY };
         boxes.Add(host);
         var hostPorts = new List<NetworkBox>();
@@ -102,8 +138,7 @@ internal sealed class HostNetworkDiagram
             if (sw?.SwitchKind == HyperVSwitchKind.External)
                 wires.Add(new(swBoxes[Guid.Parse(sw.Id)], port, NetworkWireKind.ManagementReturn, nic.LinkUp, Lane: lane++));
         }
-        y = external.Length == 0 ? Top : Math.Max(diagram.BridgeBottom + 56,
-            hostPorts.Where(p => p.Switch?.SwitchKind == HyperVSwitchKind.External).Select(p => p.Mid + 26).DefaultIfEmpty(hostY).Max());
+        y = external.Length == 0 ? Top : Math.Max(diagram.BridgeBottom + 28, hostY + Header);
         foreach (var sw in switches.Where(s => s.SwitchKind != HyperVSwitchKind.External))
         {
             var box = SwitchBox(sw, y);
@@ -116,15 +151,20 @@ internal sealed class HostNetworkDiagram
             foreach (var exit in hostPorts.Where(e => Routes(e.Interface!, source.Switch, source.Interface!)))
                 wires.Add(new(exit, source, NetworkWireKind.Route, true, !exit.Interface!.IsPrimaryExit));
 
-        var guests = network.Vms.Values.Select(vm =>
-        {
-            var ports = vm.Adapters.Values.OrderBy(p => p.SwitchId is Guid id && swBoxes.TryGetValue(id, out var box) ? box.Mid : double.MaxValue)
-                .ThenBy(p => p.DeviceId).ToArray();
-            double center = ports.Where(p => p.IsConnected == true && p.SwitchId.HasValue && swBoxes.ContainsKey(p.SwitchId.Value))
-                .Select(p => swBoxes[p.SwitchId!.Value].Mid).DefaultIfEmpty(double.MaxValue).Average();
-            return (vm, ports, center);
-        }).OrderBy(v => v.center).ThenBy(v => v.vm.Name).ThenBy(v => v.vm.VmId).ToArray();
-        double guestSpan = guests.Length == 0 ? 88 : guests.Sum(g => ContainerHeight(g.ports.Length) + 14) - 14;
+        var guests = network.Vms.Values
+            .OrderBy(vm => order?.GetVm(vm.VmId) ?? int.MaxValue)
+            .ThenBy(vm => vm.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(vm => vm.VmId)
+            .Select(vm => (
+                Vm: vm,
+                Ports: vm.Adapters.Values
+                    .OrderBy(p => order?.GetPort(vm.VmId, p.DeviceId) ?? int.MaxValue)
+                    .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(p => p.DeviceId)
+                    .ToArray()))
+            .ToArray();
+        order?.Record(switches, guests);
+        double guestSpan = guests.Length == 0 ? 88 : guests.Sum(g => ContainerHeight(g.Ports.Length) + 14) - 14;
         double leftSpan = boxes.Max(b => b.Bottom) - Top;
         double span = Math.Max(leftSpan, guestSpan);
         if (external.Length == 0)
@@ -142,7 +182,7 @@ internal sealed class HostNetworkDiagram
             diagram.BridgeBottom += shift;
         }
         y = Top + (span - guestSpan) / 2;
-        foreach (var (vm, ports, _) in guests)
+        foreach (var (vm, ports) in guests)
         {
             var guest = new NetworkBox($"vm:{vm.VmId:N}", NetworkBoxKind.Vm, vmX, 310, ContainerHeight(ports.Length), Vm: vm) { Y = y };
             boxes.Add(guest);
@@ -156,18 +196,6 @@ internal sealed class HostNetworkDiagram
                     wires.Add(new(sw, port, NetworkWireKind.GuestAttachment, vm.State == VmState.Running));
             }
             y = guest.Bottom + 14;
-        }
-        var ordered = swBoxes.Values.OrderBy(b => b.Y).ToArray();
-        double floor = boxes.Max(b => b.Bottom);
-        for (int i = ordered.Length - 1; i >= 0; i--)
-        {
-            var box = ordered[i];
-            if (box.Switch!.SwitchKind != HyperVSwitchKind.Private) continue;
-            var targets = wires.Where(w => w.From == box && w.Kind == NetworkWireKind.GuestAttachment).ToArray();
-            if (targets.Length == 0) continue;
-            double target = targets.Sum(w => w.To.Mid * (w.Online ? 1 : .25)) / targets.Sum(w => w.Online ? 1 : .25);
-            double ceiling = (i + 1 < ordered.Length ? ordered[i + 1].Y - 18 : floor) - box.Height;
-            box.Y = Math.Clamp(target - box.Height / 2, box.Y, Math.Max(box.Y, ceiling));
         }
         if (switches.Length == 0) boxes.Add(new("empty-switch", NetworkBoxKind.EmptySwitches, switchX, 256, 88) { Y = host.Mid - 44 });
         if (guests.Length == 0) boxes.Add(new("empty-vm", NetworkBoxKind.EmptyVms, vmX, 310, 88) { Y = host.Mid - 44 });

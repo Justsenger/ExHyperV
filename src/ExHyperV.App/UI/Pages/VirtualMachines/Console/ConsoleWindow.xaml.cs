@@ -632,7 +632,6 @@ public sealed partial class ConsoleWindow : Window
     {
         if (closing) return;
         NoticeText.Text = text;
-        Notice.Margin = new Thickness(12, fullscreen ? 44 : 12, 12, 0);
         Notice.Visibility = Visibility.Visible;
         noticeTimer.Stop();
         noticeTimer.Start();

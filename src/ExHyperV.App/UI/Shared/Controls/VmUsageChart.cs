@@ -129,17 +129,36 @@ public sealed partial class VmUsageChart : Grid
         ToolTipService.SetToolTip(this, string.IsNullOrEmpty(captionText) ? label : $"{captionText}: {label}");
         Draw();
     }
+    public void SetUnavailable(string placeholder = "—")
+    {
+        if (samples.Count > 0) return;
+        value.Text = placeholder;
+        ToolTipService.SetToolTip(this, string.IsNullOrEmpty(captionText) ? placeholder : $"{captionText}: {placeholder}");
+        Draw();
+    }
     public void SetInactive() { samples.Clear(); value.Text = ""; ToolTipService.SetToolTip(this, null); Draw(); }
     public void Clear() { samples.Clear(); value.Text = ""; ToolTipService.SetToolTip(this, null); Draw(); }
     internal void RestoreFrom(VmUsageChart previous)
     {
+        RestoreHistory(previous.samples.ToArray(), previous.value.Text);
+    }
+    internal (double[] Samples, string Label) CaptureHistory()
+        => (samples.ToArray(), value.Text);
+    internal void RestoreHistory(double[] history, string label)
+    {
         samples.Clear();
-        int skip = Math.Max(0, previous.samples.Count - HistoryLength);
-        foreach (double sample in previous.samples.Skip(skip)) samples.Enqueue(sample);
-        value.Text = previous.value.Text;
+        int skip = Math.Max(0, history.Length - HistoryLength);
+        for (int i = skip; i < history.Length; i++)
+        {
+            double sample = history[i];
+            if (!double.IsFinite(sample)) continue;
+            samples.Enqueue(kind == VmUsageChartKind.Transfer ? Math.Max(0, sample) : Math.Clamp(sample, 0, 100));
+        }
+        value.Text = label ?? string.Empty;
         ToolTipService.SetToolTip(this, string.IsNullOrWhiteSpace(value.Text) ? null : (string.IsNullOrEmpty(captionText) ? value.Text : $"{captionText}: {value.Text}"));
         Draw();
     }
+    internal void Redraw() => Draw();
     private static SolidColorBrush Brush(byte alpha, byte red, byte green, byte blue)
         => new(Windows.UI.Color.FromArgb(alpha, red, green, blue));
     private Windows.UI.Color? ResolveStrokeColor()

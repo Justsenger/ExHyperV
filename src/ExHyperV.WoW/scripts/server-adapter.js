@@ -409,7 +409,7 @@ export function createServerAdapter(hooks = {}) {
         ? {
             model: diskModel || fileName,
             diskNumber: diskNum ?? 0,
-            serialNumber: serialNumber || '未取得',
+            serialNumber: serialNumber || '—',
             capacityText: capText,
             readRate,
             writeRate,
@@ -511,7 +511,7 @@ export function createServerAdapter(hooks = {}) {
         ? {
             model: rawName || `PhysicalDrive${diskNumber}`,
             diskNumber,
-            serialNumber: String(pickField(stat, 'PnpDeviceId', 'pnpDeviceId') || '未取得'),
+            serialNumber: String(pickField(stat, 'PnpDeviceId', 'pnpDeviceId') || '—'),
             capacityText: capText,
             readRate,
             writeRate,
@@ -662,19 +662,32 @@ export function createServerAdapter(hooks = {}) {
     const rawNets = pickField(rawVm, 'NetworkAdapters');
     const adapters = mapVmAdapters(rawNets, existingVm?.adapters || cachedDetail?.networkAdapters || []);
 
+    const normalizeDeviceKind = (rawKind) => {
+      if (rawKind === 1 || String(rawKind || '').toLowerCase() === 'npu') return 'npu';
+      return 'gpu';
+    };
     const rawGpus = Array.isArray(pickField(rawVm, 'AssignedGpus', 'assignedGpus'))
       ? pickField(rawVm, 'AssignedGpus', 'assignedGpus')
       : [];
     const gpus = rawGpus.map((gpu, idx) => {
       const memBytes = pickField(gpu, 'MemoryBytes', 'memoryBytes');
+      const sharedBytes = pickField(gpu, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes');
+      const kind = normalizeDeviceKind(pickField(gpu, 'DeviceKind', 'deviceKind'));
+      const name = String(pickField(gpu, 'Name', 'name') || (kind === 'npu' ? 'NPU 分区' : 'GPU 分区'));
       return {
-        key: String(pickField(gpu, 'AdapterId', 'adapterId') || `gpu-${idx}`),
-        title: String(pickField(gpu, 'Name', 'name') || 'GPU 分区'),
+        id: String(pickField(gpu, 'AdapterId', 'adapterId') || `${kind}-${idx}`),
+        key: String(pickField(gpu, 'AdapterId', 'adapterId') || `${kind}-${idx}`),
+        deviceKind: kind,
+        name,
+        title: name,
         manu: String(pickField(gpu, 'Manu', 'manu', 'Vendor', 'vendor') || ''),
         vendor: String(pickField(gpu, 'Vendor', 'vendor') || ''),
-        memoryText: memBytes != null ? formatBytesCompact(memBytes) : '未知显存',
-        driverVersion: String(pickField(gpu, 'DriverVersion', 'driverVersion') || '---'),
+        memoryText: memBytes != null ? formatBytesCompact(memBytes) : (kind === 'npu' ? '—' : '未知显存'),
+        sharedMemoryText: sharedBytes != null ? formatBytesCompact(sharedBytes) : '',
+        driverVersion: String(pickField(gpu, 'GuestDriverVersion', 'guestDriverVersion', 'DriverVersion', 'driverVersion') || '---'),
+        hostDriverVersion: String(pickField(gpu, 'DriverVersion', 'driverVersion') || ''),
         instanceId: String(pickField(gpu, 'HostDeviceInstanceId', 'hostDeviceInstanceId') || ''),
+        partitionPath: String(pickField(gpu, 'PartitionableGpuPath', 'partitionableGpuPath') || ''),
         _raw: gpu
       };
     });
@@ -728,10 +741,12 @@ export function createServerAdapter(hooks = {}) {
         gpuCopyPct: prev?.telemetry?.gpuCopyPct || 0,
         gpuEncPct: prev?.telemetry?.gpuEncPct || 0,
         gpuDecPct: prev?.telemetry?.gpuDecPct || 0,
+        gpuComputePct: prev?.telemetry?.gpuComputePct || 0,
         gpu3dHistory: prev?.telemetry?.gpu3dHistory || [0, 0, 0, 0, 0, 0, 0],
         gpuCopyHistory: prev?.telemetry?.gpuCopyHistory || [0, 0, 0, 0, 0, 0, 0],
         gpuEncHistory: prev?.telemetry?.gpuEncHistory || [0, 0, 0, 0, 0, 0, 0],
         gpuDecHistory: prev?.telemetry?.gpuDecHistory || [0, 0, 0, 0, 0, 0, 0],
+        gpuComputeHistory: prev?.telemetry?.gpuComputeHistory || [0, 0, 0, 0, 0, 0, 0],
         gpuHistory: prev?.telemetry?.gpuHistory || [0, 0, 0, 0, 0, 0, 0]
       },
       _raw: rawVm
@@ -834,11 +849,13 @@ export function createServerAdapter(hooks = {}) {
   }
 
   let networkPoll;
+  let networkPollGeneration = 0;
   function pollNetworkInventory() {
     const snapshot = adapterState.liveHostSnapshot;
     if (!snapshot || networkPoll || !hasToolset('host')) return;
+    const gen = networkPollGeneration;
     networkPoll = readNetworkInventory().then(raw => {
-      if (adapterState.mode !== 'live' || snapshot !== adapterState.liveHostSnapshot) return;
+      if (gen !== networkPollGeneration || adapterState.mode !== 'live' || snapshot !== adapterState.liveHostSnapshot) return;
       Object.assign(snapshot, mapNetworkInventory(raw));
       hooks.onHostTelemetryTick?.(snapshot);
     }).finally(() => { networkPoll = null; });
@@ -914,7 +931,10 @@ export function createServerAdapter(hooks = {}) {
 
     const mappedGpus = (Array.isArray(gpusRaw) ? gpusRaw : []).map((g, idx) => {
       const memBytes = pickField(g, 'MemoryBytes', 'memoryBytes');
-      const instanceId = String(pickField(g, 'InstanceId', 'instanceId') || `gpu-${idx}`);
+      const sharedBytes = pickField(g, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes');
+      const rawKind = pickField(g, 'DeviceKind', 'deviceKind');
+      const deviceKind = rawKind === 1 || String(rawKind || '').toLowerCase() === 'npu' ? 'npu' : 'gpu';
+      const instanceId = String(pickField(g, 'InstanceId', 'instanceId') || `${deviceKind}-${idx}`);
       const assignedVms = adapterState.liveVms
         .filter((vm) =>
           (vm.gpus || []).some((vg) => (vg.instanceId || '').toLowerCase() === instanceId.toLowerCase())
@@ -922,13 +942,19 @@ export function createServerAdapter(hooks = {}) {
         .map((vm) => vm.name);
       return {
         id: instanceId,
-        name: String(pickField(g, 'Name', 'name') || '显卡'),
+        deviceKind,
+        name: String(pickField(g, 'Name', 'name') || (deviceKind === 'npu' ? 'NPU' : '显卡')),
         manu: String(pickField(g, 'Manu', 'manu', 'Vendor', 'vendor') || ''),
         vendor: String(pickField(g, 'Vendor', 'vendor', 'Manu', 'manu') || ''),
-        vram: memBytes != null ? formatBytesCompact(memBytes) : '未知显存',
+        vram: memBytes != null ? formatBytesCompact(memBytes) : (deviceKind === 'npu' ? '0 MB' : '未知显存'),
         vramBytes: memBytes != null ? Number(memBytes) : null,
+        sharedVramBytes: sharedBytes != null ? Number(sharedBytes) : null,
+        memoryText: memBytes != null ? formatBytesCompact(memBytes) : (deviceKind === 'npu' ? '—' : '未知显存'),
+        sharedMemoryText: sharedBytes != null ? formatBytesCompact(sharedBytes) : '',
         driver: String(pickField(g, 'DriverVersion', 'driverVersion') || '---'),
+        driverVersion: String(pickField(g, 'DriverVersion', 'driverVersion') || '---'),
         instanceId,
+        partitionPath: String(pickField(g, 'PartitionableGpuPath', 'partitionableGpuPath') || ''),
         partitionable: Boolean(pickField(g, 'IsPartitionable', 'isPartitionable')),
         assignedVms,
         pct: 0,
@@ -988,10 +1014,21 @@ export function createServerAdapter(hooks = {}) {
     const mapPcieGlyph = (cls) => {
       const c = String(cls || '').toLowerCase();
       if (c.includes('display')) return '\uF211';
-      if (c.includes('net')) return '\uE774';
+      if (c.includes('net')) return '\uE839';
       if (c.includes('scsi') || c.includes('disk')) return '\uEC59';
       if (c.includes('usb')) return '\uECF0';
       return '\uE964';
+    };
+
+    const mapIncludedPcieDevices = (raw) => {
+      const list = pickField(raw, 'IncludedDevices', 'includedDevices');
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((item) => ({
+          name: String(pickField(item, 'Name', 'name') || '').trim(),
+          classType: String(pickField(item, 'ClassType', 'classType') || '').trim()
+        }))
+        .filter((item) => item.name.length > 0);
     };
 
     const pcieRawDevs = Array.isArray(pickField(pcieInfoRes, 'Devices', 'devices'))
@@ -1004,12 +1041,13 @@ export function createServerAdapter(hooks = {}) {
       const ownerVmName = String(pickField(assign, 'VirtualMachineName', 'virtualMachineName') || '');
       const ownerKind = assignKind === 'VirtualMachine' ? 'vm' : assignKind === 'Host' ? 'host' : 'unassigned';
       const instId = String(pickField(pd, 'InstanceId', 'instanceId') || `host-pcie-${idx}`);
-      const cls = String(pickField(pd, 'ClassType', 'classType') || 'System');
+      const cls = String(pickField(pd, 'ClassType', 'classType') || '');
       return {
         id: instId,
         name: String(pickField(pd, 'FriendlyName', 'friendlyName') || 'PCIe 设备'),
         classType: cls,
         displayClassType: String(pickField(pd, 'DisplayClassType', 'displayClassType') || cls),
+        includedDevices: mapIncludedPcieDevices(pd),
         glyph: mapPcieGlyph(cls),
         vendor: String(pickField(pd, 'Vendor', 'vendor') || ''),
         instanceId: instId,
@@ -1183,11 +1221,12 @@ export function createServerAdapter(hooks = {}) {
         snap.gpus.forEach((gpu) => {
           const reading = h.gpu[gpu.id] || Object.entries(h.gpu).find(([k]) => k.toLowerCase() === gpu.id.toLowerCase())?.[1];
           if (reading && !reading.issue) {
-            const p3d = Math.round(Number(reading.pct3D ?? 0));
+            const pCompute = Math.round(Number(reading.pctCompute ?? 0));
+            const p3d = gpu.deviceKind === 'npu' ? pCompute : Math.round(Number(reading.pct3D ?? 0));
             const pCopy = Math.round(Number(reading.pctCopy ?? 0));
             const pEnc = Math.round(Number(reading.pctEnc ?? 0));
             const pDec = Math.round(Number(reading.pctDec ?? 0));
-            const peak = Math.max(p3d, pCopy, pEnc, pDec);
+            const peak = gpu.deviceKind === 'npu' ? pCompute : Math.max(p3d, pCopy, pEnc, pDec);
             gpu.pct = peak;
             gpu.pts3d = pushSeries(gpu.pts3d, p3d);
             gpu.ptsCopy = pushSeries(gpu.ptsCopy, pCopy);
@@ -1269,14 +1308,24 @@ export function createServerAdapter(hooks = {}) {
         const assignedEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('assigned'));
         const demandEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('demand'));
         const guestAvailEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('guestavailable'));
+        const pressureEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('pressure'));
+        const smartPagingEntry = Object.entries(memVals).find(([k]) => k.toLowerCase().includes('smartpaging'));
         const assignedMiB = isValidSample(assignedEntry?.[1]) ? assignedEntry[1].value : null;
         const demandMiB = isValidSample(demandEntry?.[1]) ? demandEntry[1].value : null;
         const guestAvailMiB = isValidSample(guestAvailEntry?.[1]) ? guestAvailEntry[1].value : null;
+        const pressurePct = isValidSample(pressureEntry?.[1]) ? Number(pressureEntry[1].value) : null;
+        const smartPagingMiB = isValidSample(smartPagingEntry?.[1]) ? Number(smartPagingEntry[1].value) : null;
         if (assignedMiB !== null && assignedMiB > 0) {
           vm.memoryGb = Number((assignedMiB / 1024).toFixed(2));
         }
         if (demandMiB !== null) {
           vm.demandMemoryGb = Number((demandMiB / 1024).toFixed(2));
+        }
+        if (pressurePct !== null && Number.isFinite(pressurePct)) {
+          vm.pressurePct = Math.round(pressurePct);
+        }
+        if (smartPagingMiB !== null && Number.isFinite(smartPagingMiB)) {
+          vm.smartPagingMiB = Math.max(0, Math.round(smartPagingMiB));
         }
         if (guestAvailMiB !== null && vm.memoryGb > 0) {
           const usedGiB = Math.max(0, Math.min(vm.memoryGb, vm.memoryGb - guestAvailMiB / 1024));
@@ -1350,19 +1399,23 @@ export function createServerAdapter(hooks = {}) {
         const gCopyEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('copy'))?.[1];
         const gEncEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('encode'))?.[1];
         const gDecEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('decode'))?.[1];
-        if (isValidSample(g3dEntry) || isValidSample(gCopyEntry) || isValidSample(gEncEntry) || isValidSample(gDecEntry)) {
+        const gCompEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('compute'))?.[1];
+        if (isValidSample(g3dEntry) || isValidSample(gCopyEntry) || isValidSample(gEncEntry) || isValidSample(gDecEntry) || isValidSample(gCompEntry)) {
           const g3d = isValidSample(g3dEntry) ? Math.round(Math.max(0, Math.min(100, g3dEntry.value))) : vm.telemetry.gpu3dPct;
           const gCopy = isValidSample(gCopyEntry) ? Math.round(Math.max(0, Math.min(100, gCopyEntry.value))) : vm.telemetry.gpuCopyPct;
           const gEnc = isValidSample(gEncEntry) ? Math.round(Math.max(0, Math.min(100, gEncEntry.value))) : vm.telemetry.gpuEncPct;
           const gDec = isValidSample(gDecEntry) ? Math.round(Math.max(0, Math.min(100, gDecEntry.value))) : vm.telemetry.gpuDecPct;
+          const gComp = isValidSample(gCompEntry) ? Math.round(Math.max(0, Math.min(100, gCompEntry.value))) : (vm.telemetry.gpuComputePct || 0);
           vm.telemetry.gpu3dPct = g3d;
           vm.telemetry.gpuCopyPct = gCopy;
           vm.telemetry.gpuEncPct = gEnc;
           vm.telemetry.gpuDecPct = gDec;
+          vm.telemetry.gpuComputePct = gComp;
           vm.telemetry.gpu3dHistory = pushSeries(vm.telemetry.gpu3dHistory, g3d);
           vm.telemetry.gpuCopyHistory = pushSeries(vm.telemetry.gpuCopyHistory, gCopy);
           vm.telemetry.gpuEncHistory = pushSeries(vm.telemetry.gpuEncHistory, gEnc);
           vm.telemetry.gpuDecHistory = pushSeries(vm.telemetry.gpuDecHistory, gDec);
+          vm.telemetry.gpuComputeHistory = pushSeries(vm.telemetry.gpuComputeHistory || [0, 0, 0, 0, 0, 0, 0], gComp);
           vm.telemetry.gpuHistory = vm.telemetry.gpu3dHistory;
         }
       }
@@ -1634,6 +1687,31 @@ export function createServerAdapter(hooks = {}) {
           { name: payload.name, mode: payload.mode || 'Isolated', upstream: payload.upstream || null }
         );
         break;
+      case 'updateSwitch':
+        if (payload.nameChanged && payload.name) {
+          await client.call(
+            'M:ExHyperV.Services.HyperVSwitchService.RenameSwitchAsync(System.Guid,System.String)',
+            { switchId: payload.id, newName: payload.name }
+          );
+        }
+        if (payload.configChanged) {
+          await client.call(
+            'M:ExHyperV.Services.HyperVSwitchService.UpdateSwitchConfigurationAsync(System.Guid,ExHyperV.Models.SwitchMode,ExHyperV.Models.SwitchUpstreamAdapter,System.Boolean)',
+            {
+              switchId: payload.id,
+              mode: payload.mode || 'Isolated',
+              upstream: payload.upstream || null,
+              allowManagementOS: Boolean(payload.allowManagementOs)
+            }
+          );
+        }
+        break;
+      case 'deleteSwitch':
+        await client.call(
+          'M:ExHyperV.Services.HyperVSwitchService.DeleteSwitchAsync(System.Guid)',
+          { switchId: payload.id }
+        );
+        break;
       case 'toggleHyperV':
         await client.call('M:ExHyperV.Services.HyperVHostService.SetHyperVEnabledAsync(System.Boolean)', {
           enabled: Boolean(payload.enabled)
@@ -1642,6 +1720,7 @@ export function createServerAdapter(hooks = {}) {
       default:
         return false;
     }
+    networkPollGeneration++;
     await refreshHostSnapshot();
     return true;
   }
@@ -2007,6 +2086,12 @@ export function createServerAdapter(hooks = {}) {
         name: String(pickField(d, 'Name', 'name') || 'PCIe 设备'),
         classType: String(pickField(d, 'ClassType', 'classType') || ''),
         vendor: String(pickField(d, 'Vendor', 'vendor') || ''),
+        includedDevices: (Array.isArray(pickField(d, 'IncludedDevices', 'includedDevices')) ? pickField(d, 'IncludedDevices', 'includedDevices') : [])
+          .map((item) => ({
+            name: String(pickField(item, 'Name', 'name') || '').trim(),
+            classType: String(pickField(item, 'ClassType', 'classType') || '').trim()
+          }))
+          .filter((item) => item.name.length > 0),
         instanceId: String(pickField(d, 'DeviceInstanceId', 'deviceInstanceId') || ''),
         path: String(pickField(d, 'Path', 'path') || ''),
         guestMode: String(pickField(d, 'GuestMode', 'guestMode') ?? '0'),

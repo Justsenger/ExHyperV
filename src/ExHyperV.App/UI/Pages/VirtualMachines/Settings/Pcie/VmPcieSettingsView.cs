@@ -16,7 +16,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Pcie;
 public sealed partial class VmPcieSettingsView : VmSettingsView
 {
     private enum Page { List, Picker, Workflow }
-    private readonly StackPanel body = new() { Spacing = 10, Margin = new(0, 4, 0, 20) };
+    private readonly StackPanel body = new() { Spacing = 10, Margin = new(0, 0, 0, 20) };
     private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly HashSet<string> expanded = new(StringComparer.OrdinalIgnoreCase);
     private VmPcieSettings? settings;
@@ -73,7 +73,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         bool empty = settings.Devices.Count == 0;
         var add = AddDeviceCard(this, T("AddDevice"), empty);
         add.Click += async (_, _) => await RunAsync(OpenPickerAsync);
-        body.Children.Add(WithLock(add, power == VmState.PoweredOff ? null : T("AddOff")));
+        body.Children.Add(add);
 
         foreach (var device in settings.Devices)
         {
@@ -82,8 +82,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
             void Toggle() { if (!expanded.Remove(key)) expanded.Add(key); RenderList(); }
             var disconnect = IconButton(this, "\uF60A", T("Disconnect"), () => _ = RunAsync(() => DisconnectAsync(device)), useFluentFont: true);
             var actions = Actions(4,
-                WithLock(disconnect, power != VmState.PoweredOff ? T("DisconnectOff") :
-                    string.IsNullOrEmpty(device.Path) || string.IsNullOrEmpty(device.DeviceInstanceId) ? T("IdentityChanged") : null),
+                WithLock(disconnect, string.IsNullOrEmpty(device.Path) || string.IsNullOrEmpty(device.DeviceInstanceId) ? T("IdentityChanged") : null),
                 ExpandButton(this, open, Toggle));
             var title = Identity(device.Name, device.ClassType);
             var headerButton = new Button
@@ -93,15 +92,14 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
             };
             headerButton.Click += (_, _) => Toggle();
             var header = Split(headerButton, actions);
-            header.Padding = new(16, 12, 12, 12);
-            body.Children.Add(CardShell(this, header, open ? Details(device.ClassType, device.Vendor, device.DeviceInstanceId, device.Path) : null));
+            header.Padding = new(16, 12, 16, 12);
+            header.MinHeight = 62;
+            body.Children.Add(CardShell(this, header, open ? Details(device.ClassType, device.Vendor, device.DeviceInstanceId, device.Path, device.IncludedDevices) : null));
         }
     }
 
     private async Task DisconnectAsync(VmPcieDeviceSetting device)
     {
-        power = (await ReadContextAsync()).State;
-        if (power != VmState.PoweredOff) { RenderList(); ShowError(T("DisconnectOff")); return; }
         var inventory = Data(await HostPcieService.GetPCIeInfoAsync().WaitAsync(CancellationToken));
         var physical = inventory.Devices.SingleOrDefault(d => d.Assignment.VirtualMachineId == VmId
             && SameId(d.InstanceId, device.DeviceInstanceId) && SameId(d.Path, device.Path));
@@ -122,13 +120,172 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         else ShowError(result.Message);
     }
 
-    private Grid Details(string type, string vendor, string id, string path)
+    private Grid Details(string type, string vendor, string id, string path, IReadOnlyList<PcieIncludedDevice>? includedDevices = null)
     {
         (FrameworkElement, bool) Tile(string key, string value, bool wide = false) =>
             (KvTile(this, T(key), string.IsNullOrWhiteSpace(value) ? "—" : value, wide ? value : null,
                 L10n.Format("Dev_CopyValueTooltip", value), ShowError), wide);
-        return KvGrid(Tile("Class", type), Tile("Vendor", vendor), Tile("InstanceId", id, true), Tile("Path", path, true));
+
+        var items = new List<(FrameworkElement, bool)>
+        {
+            Tile("Class", ResolveClassLabel(type)),
+            Tile("Vendor", vendor),
+        };
+        var included = includedDevices?.Where(item => !string.IsNullOrWhiteSpace(item.Name)).ToArray();
+        if (included is { Length: > 0 })
+            items.Add((IncludedDevicesTile(included), true));
+        items.Add(Tile("InstanceId", id, true));
+        items.Add(Tile("Path", path, true));
+        return KvGrid([.. items]);
     }
+
+    private Border IncludedDevicesTile(IReadOnlyList<PcieIncludedDevice> items)
+    {
+        var title = new TextBlock
+        {
+            Text = T("IncludedDevices"),
+            FontSize = 13.5,
+            FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var grouped = new List<(string Name, string ClassType, int Count)>();
+        var groupIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in items)
+        {
+            string trimmedName = raw.Name.Trim();
+            string trimmedClass = raw.ClassType?.Trim() ?? string.Empty;
+            if (trimmedName.Length == 0) continue;
+            string key = $"{trimmedClass}\0{trimmedName}";
+            if (groupIndex.TryGetValue(key, out int idx))
+            {
+                var cur = grouped[idx];
+                grouped[idx] = (cur.Name, cur.ClassType, cur.Count + 1);
+            }
+            else
+            {
+                groupIndex[key] = grouped.Count;
+                grouped.Add((trimmedName, trimmedClass, 1));
+            }
+        }
+
+        var list = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        for (int i = 0; i < grouped.Count; i++)
+        {
+            if (i > 0)
+            {
+                list.Children.Add(new Border
+                {
+                    Height = 1,
+                    Background = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush")
+                });
+            }
+
+            var item = grouped[i];
+            var (glyph, fluent) = DeviceGlyph(item.ClassType, item.Name);
+            var icon = new FontIcon
+            {
+                Glyph = glyph,
+                FontFamily = fluent ? AppFonts.FluentSystem : AppFonts.SegoeFluent,
+                FontSize = 13,
+                Width = 16,
+                Height = 16,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            string name = item.Count > 1 ? $"{item.Name} × {item.Count}" : item.Name;
+            var nameText = new TextBlock
+            {
+                Text = name,
+                FontSize = 12,
+                FontWeight = Microsoft.UI.Text.FontWeights.Normal,
+                Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxLines = 1,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsTextSelectionEnabled = true
+            };
+            ToolTipService.SetToolTip(nameText, name);
+
+            var row = new Grid
+            {
+                ColumnSpacing = 8,
+                Padding = new Thickness(0, i == 0 ? 0 : 5, 0, i == grouped.Count - 1 ? 0 : 5)
+            };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(icon);
+            Grid.SetColumn(nameText, 1);
+            row.Children.Add(nameText);
+
+            string shortLabel = ResolveShortClassLabel(item.ClassType);
+            if (!string.IsNullOrWhiteSpace(shortLabel))
+            {
+                var badge = Badge(this, shortLabel);
+                Grid.SetColumn(badge, 2);
+                row.Children.Add(badge);
+            }
+
+            list.Children.Add(row);
+        }
+
+        return new Border
+        {
+            Background = ThemeHelper.ThemeBrush(this, "VmKvWellBrush"),
+            BorderBrush = ThemeHelper.ThemeBrush(this, "VmKvWellBorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(14, 10, 14, 10),
+            Child = new StackPanel
+            {
+                Spacing = 2,
+                Children = { title, list }
+            }
+        };
+    }
+
+    private static string ResolveClassLabel(string? type)
+    {
+        string raw = type?.Trim() ?? string.Empty;
+        if (raw.Length == 0) return string.Empty;
+        string? suffix = ClassResourceSuffix(raw);
+        return suffix != null ? T("Class_" + suffix) : raw;
+    }
+
+    private static string ResolveShortClassLabel(string? type)
+    {
+        string raw = type?.Trim() ?? string.Empty;
+        if (raw.Length == 0) return string.Empty;
+        string? suffix = ClassResourceSuffix(raw);
+        return suffix != null ? T("ShortClass_" + suffix) : raw;
+    }
+
+    private static string? ClassResourceSuffix(string raw) => raw.ToUpperInvariant() switch
+    {
+        "DISPLAY" => "Display",
+        "COMPUTEACCELERATOR" => "ComputeAccelerator",
+        "NET" or "NETCLIENT" => "Net",
+        "MODEM" => "Modem",
+        "BLUETOOTH" => "Bluetooth",
+        "USB" or "USBDEVICE" => "Usb",
+        "DISKDRIVE" => "DiskDrive",
+        "SCSIADAPTER" or "HDC" => "Storage",
+        "MEDIA" or "SOUND" or "AUDIOENDPOINT" => "Media",
+        "CAMERA" or "IMAGE" => "Camera",
+        "HIDCLASS" or "KEYBOARD" or "MOUSE" => "Input",
+        "PORTS" => "Ports",
+        "MULTIPORTSERIAL" => "MultiportSerial",
+        "MULTIFUNCTION" => "Multifunction",
+        "SENSOR" => "Sensor",
+        "SECURITYDEVICES" => "SecurityDevices",
+        "SMARTCARDREADER" => "SmartCardReader",
+        "SYSTEM" => "System",
+        _ => null
+    };
 
     private Grid Identity(string name, string type, string? glyph = null)
         => DeviceIdentity(this, name, BuildDeviceIcon(type, name, glyph), 15);
@@ -141,15 +298,23 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
         return new FontIcon { FontFamily = fluent ? AppFonts.FluentSystem : AppFonts.SegoeFluent, FontSize = 17, Glyph = resolved };
     }
 
-    private static (string Glyph, bool Fluent) DeviceGlyph(string type, string name) => type.ToUpperInvariant() switch
+    private static (string Glyph, bool Fluent) DeviceGlyph(string type, string name) => type.Trim().ToUpperInvariant() switch
     {
         "DISPLAY" => ("\uF211", false),
-        "NET" => ("\uE774", false),
-        "USB" => (name.Contains("USB4", StringComparison.OrdinalIgnoreCase) ? "\uE945" : "\uECF0", false),
-        "HIDCLASS" => ("\uE928", false),
-        "SCSIADAPTER" or "HDC" or "DISKDRIVE" => ("\uEC59", false),
         "COMPUTEACCELERATOR" => ("\uEEA1", false),
-        "MEDIA" => ("\uE995", false),
+        "NET" or "NETCLIENT" => ("\uE839", false),
+        "MODEM" => ("\uE701", false),
+        "BLUETOOTH" => ("\uE702", false),
+        "USB" or "USBDEVICE" => (name.Contains("USB4", StringComparison.OrdinalIgnoreCase) ? "\uE945" : "\uECF0", false),
+        "DISKDRIVE" => ("\uEDA2", false),
+        "SCSIADAPTER" or "HDC" => ("\uEC59", false),
+        "MEDIA" or "SOUND" or "AUDIOENDPOINT" => ("\uE995", false),
+        "CAMERA" or "IMAGE" => ("\uE714", false),
+        "HIDCLASS" or "KEYBOARD" or "MOUSE" => ("\uE928", false),
+        "PORTS" or "MULTIPORTSERIAL" => ("\uF6A3", true),
+        "SENSOR" => ("\uE957", false),
+        "SECURITYDEVICES" => ("\uE83D", false),
+        "SMARTCARDREADER" => ("\uE8C7", false),
         _ => ("\uF0F5", true)
     };
 

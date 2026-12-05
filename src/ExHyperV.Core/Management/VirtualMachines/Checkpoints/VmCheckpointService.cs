@@ -662,11 +662,21 @@ public static class VmCheckpointService
     private static async Task<ApiResponse> ApplySnapshotCoreAsync(CheckpointNode node, Guid vmId)
     {
         string vmWql = $"SELECT EnabledState FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}";
+        IReadOnlyList<VmGpuPartitionHotSwap.CapturedGpuPartition> detachedGpus = Array.Empty<VmGpuPartitionHotSwap.CapturedGpuPartition>();
         var backend = new SnapshotApplyBackend(
             () => WmiApi.QueryFirstAsync(vmWql, obj => Convert.ToUInt16(obj["EnabledState"])),
             action => VmPowerService.ExecuteControlActionAsync(vmId, action),
             () => WmiApi.InvokeAsync(SnapshotServiceWql, "ApplySnapshot", p => p["Snapshot"] = node.Path),
-            milliseconds => Task.Delay(milliseconds));
+            milliseconds => Task.Delay(milliseconds),
+            async () =>
+            {
+                var (result, detached) = await VmGpuPartitionHotSwap.DetachAllAsync(vmId).ConfigureAwait(false);
+                if (!result.Success)
+                    return ApiResponse<int>.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
+                detachedGpus = detached;
+                return ApiResponse<int>.Ok(detached.Count);
+            },
+            skipIfAlreadyAttached => VmGpuPartitionHotSwap.ReattachAllAsync(vmId, detachedGpus, skipIfAlreadyAttached));
         return await ExecuteApplySnapshotAsync(backend);
     }
 
@@ -674,16 +684,41 @@ public static class VmCheckpointService
         Func<Task<ApiResponse<ushort>>> ReadState,
         Func<VmPowerAction, Task<ApiResponse>> Power,
         Func<Task<ApiResponse>> Apply,
-        Func<int, Task> Delay);
+        Func<int, Task> Delay,
+        Func<Task<ApiResponse<int>>>? DetachGpuPartitions = null,
+        Func<bool, Task<ApiResponse>>? ReattachGpuPartitions = null);
 
     internal static async Task<ApiResponse> ExecuteApplySnapshotAsync(SnapshotApplyBackend backend)
     {
         var steps = new List<OperationStepResult>();
         string stage = "StateBeforeApply";
+        int detachedGpuCount = 0;
         ApiResponse Finish(ApiResponse result, string name)
         {
             steps.Add(OperationStepResult.From(name, result));
             return result.WithSteps(steps);
+        }
+        async Task TryRestoreDetachedGpusAsync(bool skipIfAlreadyAttached, bool resumeIfSaved)
+        {
+            if (detachedGpuCount <= 0 || backend.ReattachGpuPartitions == null) return;
+            if (resumeIfSaved)
+            {
+                await backend.Delay(1500);
+                bool startedBack = false;
+                for (int attempt = 0; attempt < 3; attempt++)
+                {
+                    var stateNow = await backend.ReadState();
+                    if (!stateNow.HasData) return;
+                    if (stateNow.Data is not (3 or 6)) { startedBack = true; break; }
+                    var resumed = await backend.Power(VmPowerAction.Start);
+                    steps.Add(OperationStepResult.From("RestoreStart", resumed));
+                    if (resumed.Success) { startedBack = true; break; }
+                    await backend.Delay(1000);
+                }
+                if (!startedBack) return;
+            }
+            var reattached = await backend.ReattachGpuPartitions(skipIfAlreadyAttached);
+            steps.Add(OperationStepResult.From("ReattachGpuPartitions", reattached));
         }
         try
         {
@@ -692,10 +727,24 @@ public static class VmCheckpointService
             bool restart = initial.Data is 2 or 32768;
             if (initial.Data is not (3 or 6))
             {
+                if (backend.DetachGpuPartitions != null)
+                {
+                    stage = "DetachGpuPartitions";
+                    var detached = await backend.DetachGpuPartitions();
+                    if (!detached.Success)
+                        return Finish(ApiResponse.Fail(detached.Error, detached.Code, detached.ErrorSource, detached.Exception, detached.ErrorKind), stage);
+                    detachedGpuCount = detached.Data;
+                    if (detachedGpuCount > 0)
+                        steps.Add(OperationStepResult.From(stage, ApiResponse.Ok()));
+                }
                 stage = "Save";
                 var saved = await backend.Power(VmPowerAction.Save);
                 steps.Add(OperationStepResult.From(stage, saved));
-                if (!saved.Success) return saved.WithSteps(steps);
+                if (!saved.Success)
+                {
+                    await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: false);
+                    return saved.WithSteps(steps);
+                }
                 stage = "StateBeforeApply";
                 bool ready = false;
                 for (int i = 0; i < 30; i++)
@@ -705,12 +754,30 @@ public static class VmCheckpointService
                     if (!current.HasData) return Finish(SnapshotStateFailure(current), stage);
                     if (current.Data is 3 or 6) { ready = true; break; }
                 }
-                if (!ready) return Finish(ApiResponse.Fail("虚拟机未进入可应用快照的状态，未执行快照应用。", kind: ApiErrorKind.InvalidState), stage);
+                if (!ready)
+                {
+                    await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: false);
+                    return Finish(ApiResponse.Fail("虚拟机未进入可应用快照的状态，未执行快照应用。", kind: ApiErrorKind.InvalidState), stage);
+                }
             }
             stage = "Apply";
             var applied = await backend.Apply();
             steps.Add(OperationStepResult.From(stage, applied));
-            if (!applied.Success || !restart) return applied.WithSteps(steps);
+            if (!applied.Success)
+            {
+                await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: restart);
+                return applied.WithSteps(steps);
+            }
+            if (!restart)
+            {
+                if (detachedGpuCount > 0 && backend.ReattachGpuPartitions != null)
+                {
+                    stage = "ReattachGpuPartitions";
+                    var reattached = await backend.ReattachGpuPartitions(true);
+                    steps.Add(OperationStepResult.From(stage, reattached));
+                }
+                return applied.WithSteps(steps);
+            }
             stage = "StateBeforeRestart";
             await backend.Delay(2000);
             for (int i = 0; i < 10; i++)
@@ -726,8 +793,24 @@ public static class VmCheckpointService
                 {
                     stage = "Start";
                     var started = await backend.Power(VmPowerAction.Start);
-                    return Finish(started.Success ? started : ApiResponse.Fail("快照已应用，但重新启动失败：" + started.Error,
-                        started.Code, started.ErrorSource, started.Exception, started.ErrorKind), stage);
+                    steps.Add(OperationStepResult.From(stage, started));
+                    if (!started.Success)
+                    {
+                        return ApiResponse.Fail("快照已应用，但重新启动失败：" + started.Error,
+                            started.Code, started.ErrorSource, started.Exception, started.ErrorKind).WithSteps(steps);
+                    }
+                    if (detachedGpuCount > 0 && backend.ReattachGpuPartitions != null)
+                    {
+                        stage = "ReattachGpuPartitions";
+                        var reattached = await backend.ReattachGpuPartitions(true);
+                        steps.Add(OperationStepResult.From(stage, reattached));
+                        if (!reattached.Success)
+                        {
+                            return ApiResponse.Fail("快照已应用并重新启动，但重新挂载 GPU 分区失败：" + reattached.Error,
+                                reattached.Code, reattached.ErrorSource, reattached.Exception, reattached.ErrorKind).WithSteps(steps);
+                        }
+                    }
+                    return started.WithSteps(steps);
                 }
                 await backend.Delay(1000);
             }
@@ -736,7 +819,7 @@ public static class VmCheckpointService
         catch (Exception ex)
         {
             // 写入期间抛异常时不能推定请求没有提交，只读与等待阶段失败不重放此前步骤。
-            return Finish(WmiJobWaiter.FromException(ex, stage is "Save" or "Apply" or "Start"), stage);
+            return Finish(WmiJobWaiter.FromException(ex, stage is "Save" or "Apply" or "Start" or "DetachGpuPartitions" or "ReattachGpuPartitions"), stage);
         }
     }
 
@@ -774,18 +857,34 @@ public static class VmCheckpointService
             snapSettings["ElementName"] = snapshotName;
             string snapXml = snapSettings.GetText(TextFormat.WmiDtd20);
 
-            var createResult = await CreateWithPolicyAsync(policy,
-                async () =>
+            async Task<ApiResponse> InvokeCreateAsync()
+            {
+                var receipt = await WmiApi.InvokeCreationAsync(SnapshotServiceWql, "CreateSnapshot",
+                    "Msvm_VirtualSystemSettingData", input =>
+                    {
+                        input["AffectedSystem"] = vm.Path;
+                        input["SnapshotSettings"] = snapXml;
+                        input["SnapshotType"] = (ushort)2;
+                    }, resultField: "ResultingSnapshot");
+                return ConfirmSnapshotReceipt(receipt);
+            }
+
+            var createResult = await CreateWithPolicyAsync(policy, InvokeCreateAsync);
+            if (!createResult.Success && createResult.DiagnosticCode == CoreErrorCode.Unsupported)
+            {
+                var (detachResult, detachedGpus) = await VmGpuPartitionHotSwap.DetachAllAsync(vmId).ConfigureAwait(false);
+                if (detachResult.Success && detachedGpus.Count > 0)
                 {
-                    var receipt = await WmiApi.InvokeCreationAsync(SnapshotServiceWql, "CreateSnapshot",
-                        "Msvm_VirtualSystemSettingData", input =>
-                        {
-                            input["AffectedSystem"] = vm.Path;
-                            input["SnapshotSettings"] = snapXml;
-                            input["SnapshotType"] = (ushort)2;
-                        }, resultField: "ResultingSnapshot");
-                    return ConfirmSnapshotReceipt(receipt);
-                });
+                    try
+                    {
+                        createResult = await CreateWithPolicyAsync(policy, InvokeCreateAsync);
+                    }
+                    finally
+                    {
+                        await VmGpuPartitionHotSwap.ReattachAllAsync(vmId, detachedGpus, skipIfAlreadyAttached: false).ConfigureAwait(false);
+                    }
+                }
+            }
 
             RequireSuccess(createResult);
         }

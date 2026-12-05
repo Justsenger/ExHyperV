@@ -67,24 +67,24 @@ internal static class HostUiHelpers
     }
 
     internal static string DisplayRate(NetworkThroughputReading? reading) =>
-        reading is { Sample.IsValid: true, Throughput: { } rate } ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec) : "---";
+        reading is { Sample.IsValid: true, Throughput: { } rate } ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec) : "—";
 
     internal static string AddressText(SwitchUpstreamAdapter nic, bool all = false)
     {
         var addresses = nic.Ipv4Addresses.OrderBy(ip => ip.StartsWith("169.254.", StringComparison.Ordinal))
             .Select(ip => nic.MediaKind != AdapterMediaKind.Tunnel && ip.StartsWith("169.254.", StringComparison.Ordinal) ? $"{ip} (APIPA)" : ip);
-        return all ? string.Join(", ", addresses.DefaultIfEmpty("---")) : addresses.Concat(nic.Ipv6Addresses).FirstOrDefault() ?? "---";
+        return all ? string.Join(", ", addresses.DefaultIfEmpty("—")) : addresses.Concat(nic.Ipv6Addresses).FirstOrDefault() ?? "—";
     }
 
     internal static string EndpointCount(HostNetworkInventory network, Guid id, int hosts)
     {
         var ports = network.ConnectedPorts(id).ToList();
-        return L10n.Format("Host_Net_EndpointCounts", network.EndpointsKnown ? ports.Select(p => p.Vm.VmId).Distinct().Count().ToString() : "---",
-            network.EndpointsKnown ? ports.Count.ToString() : "---", hosts);
+        return L10n.Format("Host_Net_EndpointCounts", network.EndpointsKnown ? ports.Select(p => p.Vm.VmId).Distinct().Count().ToString() : "—",
+            network.EndpointsKnown ? ports.Count.ToString() : "—", hosts);
     }
 
     internal static string UpstreamText(SwitchInfo sw) => sw.Uplinks.Count > 0
-        ? string.Join(", ", sw.Uplinks.Select(a => a.Name)) : sw.Upstream?.Name ?? "---";
+        ? string.Join(", ", sw.Uplinks.Select(a => a.Name)) : sw.Upstream?.Name ?? "—";
 
     internal static string FormatMediaTitle(AdapterMediaKind kind) => kind switch
     {
@@ -225,19 +225,17 @@ internal static class HostUiHelpers
                 VerticalAlignment = VerticalAlignment.Center
             });
 
-            if (!string.IsNullOrWhiteSpace(item.CopyValue))
-                headRow.Children.Add(CreateInlineCopyButton(item.CopyValue, item.Title, secondaryBrush, onCopied, onCopyFailed));
-
             cell.Children.Add(headRow);
 
-            string displayVal = string.IsNullOrWhiteSpace(item.StateText) ? "---" : item.StateText;
+            string displayVal = string.IsNullOrWhiteSpace(item.StateText) ? "—" : item.StateText;
             var stateBlock = new TextBlock
             {
-                Text = item.Wide && displayVal.Length > 54 ? MiddleTrim(displayVal, 54) : displayVal,
+                Text = displayVal,
                 FontSize = 12,
                 FontWeight = item.Caution ? FontWeights.Medium : FontWeights.Normal,
                 Foreground = item.Caution ? cautionBrush : primaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                IsTextSelectionEnabled = true
             };
             if (item.Wide || displayVal.Length > 32)
                 ToolTipService.SetToolTip(stateBlock, displayVal);
@@ -452,7 +450,7 @@ internal static class HostUiHelpers
 
     internal static string FormatVramSize(ulong? memoryBytes)
     {
-        if (memoryBytes is not { } bytes) return "---";
+        if (memoryBytes is not { } bytes) return "—";
         return bytes >= 1024UL * 1024 * 1024 ? $"{bytes / 1073741824.0:0.#} GB" : $"{bytes / 1048576.0:0} MB";
     }
 }

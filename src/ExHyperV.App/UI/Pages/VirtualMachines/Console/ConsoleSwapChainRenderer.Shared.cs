@@ -6,6 +6,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 internal sealed unsafe partial class ConsoleSwapChainRenderer
 {
+    private const uint KeyedMutexAcquireTimeoutMs = 100;
     private long adapterLuid;
     private ulong sharedEpoch;
     private long sharedSequence;
@@ -17,6 +18,8 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     private RegisteredWaitHandle? pendingWait;
     private nint pendingTexture, pendingDevice;
     private int stalledResourcesReleased;
+
+    internal int LastSharedPresentHr { get; private set; }
 
     private void WatchLateRead(ConsoleGpuFrame frame)
     {
@@ -98,8 +101,13 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     internal ConsoleGpuPresentResult TryPresent(ConsoleGpuFrame frame, double dipWidth, double dipHeight)
     {
         using var guard = renderGate.EnterScope();
-        if (IsDisabled) return ConsoleGpuPresentResult.PermanentFailure;
+        if (IsDisabled)
+        {
+            LastSharedPresentHr = unchecked((int)0x80004004);
+            return ConsoleGpuPresentResult.PermanentFailure;
+        }
         int hr = PresentShared(frame, dipWidth, dipHeight, out string stage);
+        LastSharedPresentHr = hr;
         var result = ClassifyGpuPresentError(hr, stage, frame.IsLeased, readFence.LastDeviceRemovedHr);
         if (hr >= 0) return result;
         var output = OutputSize(frame, dipWidth, dipHeight);
@@ -141,7 +149,7 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
         nint texture = slot.Texture, mutex = slot.Mutex;
         try
         {
-            return ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, frame.ReadKey, 16) == 0 &&
+            return ((delegate* unmanaged[Stdcall]<nint, ulong, uint, int>)Slot(mutex, 8))(mutex, frame.ReadKey, KeyedMutexAcquireTimeoutMs) == 0 &&
                 ((delegate* unmanaged[Stdcall]<nint, ulong, int>)Slot(mutex, 9))(mutex, frame.ReturnKey) == 0;
         }
         finally { Release(ref mutex); Release(ref texture); }

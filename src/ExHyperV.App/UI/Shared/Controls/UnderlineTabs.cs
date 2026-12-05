@@ -38,7 +38,7 @@ public partial class UnderlineTabs : UserControl
     public UnderlineTabs()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        Height = 36;
+        Height = 40;
         buttons.Background = transparent;
         scroll.Content = buttons;
         Content = scroll;
@@ -64,7 +64,7 @@ public partial class UnderlineTabs : UserControl
         for (int i = 0; i < titles.Length; i++)
         {
             int index = i;
-            var button = new Button { Content = titles[i], MinWidth = 64, Height = 36, MinHeight = 36, Padding = new Thickness(12, 6, 12, 9),
+            var button = new Button { Content = titles[i], MinWidth = 64, Height = 40, MinHeight = 40, Padding = new Thickness(12, 8, 12, 10),
                 CornerRadius = new CornerRadius(6, 6, 0, 0),
                 Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"] };
             button.Click += (_, _) => SelectionRequested?.Invoke(index);

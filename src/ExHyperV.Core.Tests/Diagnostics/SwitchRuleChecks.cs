@@ -46,6 +46,14 @@ internal static class SwitchRuleChecks
                 Verify(SwitchConfigurationRules.GetUpdateConflict("other", SwitchMode.Isolated, wired, [owned]) == null, "isolated mode does not claim an upstream");
                 Verify(SwitchConfigurationRules.GetUpdateConflict(systemDefault.Id, SwitchMode.Isolated, null, [systemDefault]) == R.Warning_CannotModifyDefaultSwitch,
                     "service rules protect the system default switch");
+                Verify(SwitchConfigurationRules.GetRenameError(systemDefault.Id, "Other", [systemDefault, owned]) == R.Warning_CannotModifyDefaultSwitch,
+                    "rename protects default switch");
+                Verify(SwitchConfigurationRules.GetRenameError(owned.Id, " ", [owned]) == R.AddSwitch_Validation_NameCannotBeEmpty,
+                    "rename rejects empty name");
+                Verify(SwitchConfigurationRules.GetRenameError("other", "existing nat", [owned]) == string.Format(R.AddSwitch_Validation_NameExists, "existing nat"),
+                    "rename rejects duplicate ignoring case");
+                Verify(SwitchConfigurationRules.GetRenameError("{" + owned.Id.ToUpperInvariant() + "}", "EXISTING NAT", [owned]) == null,
+                    "rename allows case change on self");
                 Verify(!SwitchConfigurationRules.IsConfigurationComplete(SwitchMode.NAT, null) && SwitchConfigurationRules.IsConfigurationComplete(SwitchMode.Isolated, null),
                     "form completeness comes from Core");
             }

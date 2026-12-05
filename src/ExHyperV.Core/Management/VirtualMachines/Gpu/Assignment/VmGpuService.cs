@@ -140,6 +140,7 @@ namespace ExHyperV.Services
                 if (matchedHostGpu != null)
                 {
                     assignment.HostDeviceInstanceId = matchedHostGpu.InstanceId;
+                    assignment.DeviceKind = matchedHostGpu.DeviceKind;
                     assignment.Name = matchedHostGpu.Name;
                     assignment.Manu = matchedHostGpu.Manu;
                     assignment.Vendor = matchedHostGpu.Vendor;

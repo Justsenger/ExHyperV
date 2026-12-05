@@ -5,7 +5,8 @@ namespace ExHyperV.Services;
 internal enum GpuVendorVerificationTier
 {
     LegacyBaselinePendingSiliconAudit,
-    SiliconVerified
+    SiliconVerified,
+    SiliconAuditedPendingOfflineDeployment
 }
 
 internal interface IGpuWindowsVendorProfile
@@ -29,7 +30,7 @@ internal static class GpuWindowsVendorProfileRegistry
     internal static GpuWindowsVendorPlan CaptureHostPlan(GpuDriverPackagePlan packagePlan)
     {
         GpuWindowsHostSnapshot snapshot = GpuWindowsHostCollector.CaptureHostSnapshot(packagePlan);
-        if (Profiles.TryGetValue(packagePlan.Vendor, out IGpuWindowsVendorProfile? profile))
+        if (!packagePlan.IsComputeAccelerator && Profiles.TryGetValue(packagePlan.Vendor, out IGpuWindowsVendorProfile? profile))
             return profile.BuildVendorPlan(packagePlan, snapshot);
 
         return new GpuWindowsVendorPlan(
@@ -392,25 +393,39 @@ internal sealed class AmdWindowsGpuProfile : IGpuWindowsVendorProfile
 }
 
 /// <summary>
-/// Qualcomm Windows GPU-PV profile (legacy Arm64/CHPE mapping baseline preserved; pending physical Adreno GPU silicon audit).
+/// The X1-85 live partition and user-mode runtimes have been exercised on silicon.
+/// The elevated offline install and subsequent boot still need independent verification.
 /// </summary>
 internal sealed class QualcommWindowsGpuProfile : IGpuWindowsVendorProfile
 {
     public GpuDriverVendor Vendor => GpuDriverVendor.Qualcomm;
-    public GpuVendorVerificationTier VerificationTier => GpuVendorVerificationTier.LegacyBaselinePendingSiliconAudit;
+    public GpuVendorVerificationTier VerificationTier => GpuVendorVerificationTier.SiliconAuditedPendingOfflineDeployment;
 
-    public GpuWindowsVendorPlan BuildVendorPlan(GpuDriverPackagePlan packagePlan, GpuWindowsHostSnapshot hostSnapshot) =>
-        new(
+    public GpuWindowsVendorPlan BuildVendorPlan(GpuDriverPackagePlan packagePlan, GpuWindowsHostSnapshot hostSnapshot)
+    {
+        // The silicon-audited 8380 encoder family exports a class factory but failed IMFTransform
+        // creation on GPU-P (E_FAIL). Suppress only primary-package encoder-only 8380 transforms
+        // across driver versions without preemptively blocking unaudited future Qualcomm SoCs.
+        var mfts = hostSnapshot.MftSpecs.Where(m => !(
+            m.IsEncoder && !m.IsDecoder &&
+            m.PackageName.Equals(packagePlan.PrimaryPackageName, StringComparison.OrdinalIgnoreCase) &&
+            System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(
+                "qcvidenc*mft*8380.dll", Path.GetFileName(m.PackageRelativeDllPath), ignoreCase: true))).ToArray();
+
+        // The native ICDs are already discoverable through WDDM. Appx supplies the mapped
+        // runtimes independently in each view. Neither source needs a synthetic global ICD.
+        return new(
             packagePlan,
             hostSnapshot.RegistryFileRules,
             GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan),
             NvidiaServiceSpec: null,
             IntelRuntimeSpec: null,
-            hostSnapshot.MftSpecs,
+            mfts,
             hostSnapshot.VulkanSpecs,
             hostSnapshot.OpenClSpecs,
             NvidiaNgxSpec: null,
             NvidiaDrsSpec: null);
+    }
 }
 
 internal static class GpuVendorKhronosFallbackHelper

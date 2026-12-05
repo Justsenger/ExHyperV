@@ -169,7 +169,13 @@ public sealed class HostDeviceTelemetryTests
             "pid_400_luid_0x00000000_0x000191B6_phys_0_eng_5_engtype_Compute",
             out _, out _, out _, out string raw6, out var cat6));
         Assert.AreEqual("Compute", raw6);
-        Assert.AreEqual(GpuEngineCategory.Unknown, cat6);
+        Assert.AreEqual(GpuEngineCategory.Compute, cat6);
+
+        Assert.IsTrue(GpuPerformanceCounterParser.TryParseEngineInstance(
+            "pid_400_luid_0x00000000_0x000191B6_phys_0_eng_7_engtype_Reserved",
+            out _, out _, out _, out string raw7, out var cat7));
+        Assert.AreEqual("Reserved", raw7);
+        Assert.AreEqual(GpuEngineCategory.Unknown, cat7);
     }
 
     [TestMethod]
@@ -293,5 +299,43 @@ public sealed class HostDeviceTelemetryTests
         Assert.IsNull(readings["gpu-idle"].Pct3D);
         Assert.AreEqual(2048UL, readings["gpu-idle"].SharedMemoryUsedBytes);
         Assert.AreEqual(256UL, readings["gpu-idle"].LocalMemoryUsedBytes);
+    }
+
+    [TestMethod]
+    public void NpuPvComputeTelemetryAndOrderingDistinguishNpuFromGpu()
+    {
+        var readings = HostDeviceTelemetryService.GroupGpuReadings(
+            [("ACPI\\QCOM0D0A\\2&DABA3FF&0", 0, (int)GpuEngineCategory.Compute, 37.5d)]);
+        Assert.AreEqual(37.5d, readings["ACPI\\QCOM0D0A\\2&DABA3FF&0"].PctCompute);
+        Assert.IsNull(readings["ACPI\\QCOM0D0A\\2&DABA3FF&0"].Pct3D);
+
+        var npu = new ExHyperV.Models.HostGpuInfo
+        {
+            DeviceKind = ExHyperV.Models.GpuDeviceKind.Npu,
+            Name = "Qualcomm Hexagon NPU",
+            Manu = "Qualcomm Technologies, Inc.",
+            InstanceId = @"ACPI\QCOM0D0A\2&DABA3FF&0",
+            DriverVersion = "30.0.220.3000"
+        };
+        var gpu = new ExHyperV.Models.HostGpuInfo
+        {
+            DeviceKind = ExHyperV.Models.GpuDeviceKind.Gpu,
+            Name = "Qualcomm Adreno X1-85 GPU",
+            Manu = "Qualcomm Incorporated",
+            InstanceId = @"ACPI\VEN_QCOM&DEV_0C36&SUBSYS_CRD08380&REV_0088\0",
+            DriverVersion = "31.0.170.0"
+        };
+
+        var ordered = GpuDeploymentSession.OrderGpusForDeployment([npu, gpu]);
+        Assert.AreEqual(ExHyperV.Models.GpuDeviceKind.Gpu, ordered[0].DeviceKind);
+        Assert.AreEqual(ExHyperV.Models.GpuDeviceKind.Npu, ordered[1].DeviceKind);
+
+        var assignments = VmGpuService.BuildGpuAssignments(
+            [("npu-1", @"\\?\ACPI#QCOM0D0A#2&daba3ff&0#{064092b3-625e-43bf-9eb5-dc845897dd59}\GPUPARAV")],
+            [gpu, npu]);
+        Assert.AreEqual(1, assignments.Count);
+        Assert.AreEqual(ExHyperV.Models.GpuDeviceKind.Npu, assignments[0].DeviceKind);
+        Assert.AreEqual("Qualcomm Hexagon NPU", assignments[0].Name);
+        Assert.AreEqual(@"ACPI\QCOM0D0A\2&DABA3FF&0", assignments[0].HostDeviceInstanceId);
     }
 }

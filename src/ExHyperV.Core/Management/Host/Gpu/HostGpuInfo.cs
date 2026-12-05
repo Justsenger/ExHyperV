@@ -1,8 +1,23 @@
 namespace ExHyperV.Models
 {
-    /// <summary>宿主当前存在的显示适配器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。</summary>
+    /// <summary>宿主可分区显示适配器或计算加速器的硬件类别。</summary>
+    public enum GpuDeviceKind
+    {
+        /// <summary>图形显示适配器（Windows Display 类，GPU-PV）。</summary>
+        Gpu = 0,
+        /// <summary>神经处理单元或计算加速器（Windows ComputeAccelerator 类，NPU-PV）。</summary>
+        Npu = 1
+    }
+
+    /// <summary>宿主当前存在的显示适配器或可分区计算加速器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。</summary>
     public class HostGpuInfo
     {
+        /// <summary>硬件类别：区分图形显卡（Gpu）与可分区 NPU / 计算加速器（Npu）。</summary>
+        /// <fielddoc>
+        /// <meaning>区分图形显卡与可分区 NPU 或计算加速器。</meaning>
+        /// <values kind="options">Gpu：显示适配器；Npu：计算加速器（NPU-PV）。</values>
+        /// </fielddoc>
+        public GpuDeviceKind DeviceKind { get; init; } = GpuDeviceKind.Gpu;
         /// <summary>宿主显示适配器的设备名称。</summary>
         /// <fielddoc>
         /// <meaning>宿主显示适配器的设备名称。</meaning>

@@ -7,5 +7,7 @@ namespace ExHyperV.App;
     Converters = [typeof(JsonStringEnumConverter<StartupMode>), typeof(JsonStringEnumConverter<WindowCloseBehavior>),
         typeof(ConsoleSessionModeConverter)])]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(VmConsolePreference))]
+[JsonSerializable(typeof(Dictionary<string, VmConsolePreference>))]
 [JsonSerializable(typeof(AppearanceSettings))]
 internal sealed partial class DesktopJson : JsonSerializerContext;
