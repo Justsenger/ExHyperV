@@ -1,11 +1,13 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using System.Security.Principal;
 using System.Text;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.ConsoleIpc;
 using ExHyperV.ConsoleIpc.Tests;
 using ExHyperV.Services;
+using Microsoft.Win32.SafeHandles;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ExHyperV.Core.Tests;
@@ -13,6 +15,51 @@ namespace ExHyperV.Core.Tests;
 [TestClass, TestCategory("Regression")]
 public sealed partial class ConsoleFileClipboardTests
 {
+    [TestMethod]
+    public void UnelevatedCallerCapturesDirectlyRegardlessOfShell()
+    {
+        foreach (bool elevated in new[] { false, true })
+        foreach (bool system in new[] { false, true })
+        foreach (int type in new[] { 0, 1, 2, 3, 99 })
+            Assert.AreEqual(CaptureTokenPolicy.Direct, ConsoleFileDropHost.ResolveCapturePolicy(false, elevated, type, system));
+    }
+
+    [TestMethod]
+    [DataRow(false, 3, false, true)]
+    [DataRow(false, 1, false, true)]
+    [DataRow(true, 1, false, true)]
+    [DataRow(true, 2, false, false)]
+    [DataRow(true, 0, false, false)]
+    [DataRow(true, 3, false, false)]
+    [DataRow(true, 99, false, false)]
+    [DataRow(false, 3, true, false)]
+    [DataRow(true, 1, true, false)]
+    public void ElevatedCallerUsesOnlyPermittedShellTokens(bool elevated, int type, bool system, bool allow)
+    {
+        var expected = allow ? CaptureTokenPolicy.ImpersonateShell : CaptureTokenPolicy.Deny;
+        Assert.AreEqual(expected, ConsoleFileDropHost.ResolveCapturePolicy(true, elevated, type, system));
+    }
+
+    [TestMethod]
+    public void UnsplitElevatedTokenCapturesLocalFile()
+    {
+        using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query | TokenAccessLevels.Duplicate);
+        Assert.AreNotEqual(0, GetTokenInformation(identity.AccessToken, 20, out int elevated, sizeof(int), out _));
+        Assert.AreNotEqual(0, GetTokenInformation(identity.AccessToken, 18, out int type, sizeof(int), out _));
+        if (identity.IsSystem || elevated != 1 || type != 1)
+            Assert.Inconclusive("Requires an unsplit elevated user token.");
+
+        using var root = new TestFolder();
+        string path = Path.Combine(root.Path, "selection.bin");
+        byte[] payload = [1, 2, 3, 4];
+        File.WriteAllBytes(path, payload);
+        using var files = ConsoleFileDropHost.CaptureWithShellToken(identity.AccessToken, [path], default);
+        CollectionAssert.AreEqual(payload, files.Read(0, 2, 0, (uint)payload.Length));
+    }
+
+    [LibraryImport("advapi32.dll")]
+    private static partial int GetTokenInformation(SafeAccessTokenHandle token, int kind, out int value, int size, out int required);
+
     [TestMethod]
     public void DescriptorsMatchShellLayoutAndPreserveMetadata()
     {

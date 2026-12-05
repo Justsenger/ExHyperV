@@ -8,8 +8,11 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
+internal enum CaptureTokenPolicy { Direct, ImpersonateShell, Deny }
+
 internal sealed unsafe partial class ConsoleFileDropHost : IDisposable
 {
+    private const int TokenElevationType = 18, TokenElevation = 20, TokenElevationTypeDefault = 1;
     private const uint DropFiles = 0x0233, CopyData = 0x004a, CopyGlobalData = 0x0049;
     private readonly Action<string[]> dropped;
     private readonly List<uint> filters = [];
@@ -79,7 +82,7 @@ internal sealed unsafe partial class ConsoleFileDropHost : IDisposable
     internal static ConsoleLocalFiles Capture(string[] paths, CancellationToken token)
     {
         using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query | TokenAccessLevels.Duplicate);
-        if (!IsElevated(identity.AccessToken))
+        if (ReadTokenValue(identity.AccessToken, TokenElevation) == 0)
             return ConsoleLocalFiles.Capture(paths, token);
 
         nint shell = GetShellWindow();
@@ -88,18 +91,46 @@ internal sealed unsafe partial class ConsoleFileDropHost : IDisposable
         if (process.IsInvalid || OpenProcessToken(process, 0x000a, out var access) == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
         using (access)
-        {
-            if (IsElevated(access)) throw new UnauthorizedAccessException();
-            return WindowsIdentity.RunImpersonated(access, () => ConsoleLocalFiles.Capture(paths, token));
-        }
+            return CaptureWithShellToken(access, paths, token);
     }
 
-    private static bool IsElevated(SafeAccessTokenHandle token)
+    internal static CaptureTokenPolicy ResolveCapturePolicy(bool callerElevated, bool shellElevated, int shellElevationType, bool shellIsSystem)
     {
-        int elevated;
-        if (GetTokenInformation(token, 20, &elevated, sizeof(int), out _) == 0)
+        if (!callerElevated) return CaptureTokenPolicy.Direct;
+        if (shellIsSystem) return CaptureTokenPolicy.Deny;
+        // An elevated default token is the interactive user's unsplit token.
+        if (!shellElevated || shellElevationType == TokenElevationTypeDefault)
+            return CaptureTokenPolicy.ImpersonateShell;
+        return CaptureTokenPolicy.Deny;
+    }
+
+    internal static ConsoleLocalFiles CaptureWithShellToken(SafeAccessTokenHandle access, string[] paths, CancellationToken token)
+    {
+        bool referenced = false;
+        bool shellIsSystem;
+        try
+        {
+            access.DangerousAddRef(ref referenced);
+            using var shellIdentity = new WindowsIdentity(access.DangerousGetHandle());
+            shellIsSystem = shellIdentity.IsSystem;
+        }
+        finally
+        {
+            if (referenced) access.DangerousRelease();
+        }
+
+        var policy = ResolveCapturePolicy(true, ReadTokenValue(access, TokenElevation) != 0,
+            ReadTokenValue(access, TokenElevationType), shellIsSystem);
+        if (policy != CaptureTokenPolicy.ImpersonateShell) throw new UnauthorizedAccessException();
+        return WindowsIdentity.RunImpersonated(access, () => ConsoleLocalFiles.Capture(paths, token));
+    }
+
+    private static int ReadTokenValue(SafeAccessTokenHandle token, int kind)
+    {
+        int value;
+        if (GetTokenInformation(token, kind, &value, sizeof(int), out _) == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
-        return elevated != 0;
+        return value;
     }
 
     public void Dispose()
