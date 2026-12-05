@@ -60,6 +60,11 @@ public sealed partial class ConsoleWindow : Window
         L10n.LanguageChanged += OnLanguage;
         Root.RequestedTheme = Appearance.Settings.Theme;
         SyncNativeTheme();
+        TitleStrip.PointerEntered += (_, _) => HandlePointerLeftSurface();
+        Capsule.PointerEntered += (_, _) => HandlePointerLeftSurface();
+        var topBarPressed = new PointerEventHandler((_, _) => HandleTopBarPointerPressed());
+        TitleStrip.AddHandler(UIElement.PointerPressedEvent, topBarPressed, true);
+        Capsule.AddHandler(UIElement.PointerPressedEvent, topBarPressed, true);
         Root.Loaded += OnLoaded;
         TitleStrip.LayoutUpdated += OnTitleLayout;
         AppWindow.Closing += OnClosing;
@@ -195,6 +200,7 @@ public sealed partial class ConsoleWindow : Window
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         Root.Loaded -= OnLoaded;
+        EnsureCursorHost();
         fileDropHost = new(WinRT.Interop.WindowNative.GetWindowHandle(this), paths =>
         {
             if (!closing && dropWork.IsCompleted)
@@ -507,12 +513,18 @@ public sealed partial class ConsoleWindow : Window
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
         active = args.WindowActivationState != WindowActivationState.Deactivated;
+        pointerOverSurface = active && IsCursorPhysicallyInsideSurface();
+        if (!active)
+        {
+            lastMouseClickTick = 0;
+            ReleaseInput();
+        }
         UpdateCursor();
-        if (!active) ReleaseInput();
-        else
+        if (active)
         {
             if (!droppingFiles) clipboard?.Activated();
-            if (Surface.FocusState != FocusState.Unfocused && Input != null && confirmation == null)
+            bool activatedOnChrome = args.WindowActivationState == WindowActivationState.PointerActivated && !pointerOverSurface;
+            if (!activatedOnChrome && Surface.FocusState != FocusState.Unfocused && Input != null && confirmation == null)
             {
                 keyboardCaptured = true;
                 SyncLocks();

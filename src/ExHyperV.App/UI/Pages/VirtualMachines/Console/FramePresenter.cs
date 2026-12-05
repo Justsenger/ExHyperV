@@ -4,11 +4,13 @@ using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
+internal enum ConsoleGpuPresentResult { Presented, TransientFailure, PermanentFailure }
+
 internal sealed class FramePresenter : IDisposable
 {
     private readonly Func<Action, bool> enqueue;
     private readonly Action<ConsoleFrame, ConsoleFrameDamage> present;
-    private readonly Func<ConsoleGpuFrame, bool> presentGpu;
+    private readonly Func<ConsoleGpuFrame, ConsoleGpuPresentResult> presentGpu;
     private readonly Action cpuRequested;
     private readonly IConsoleGpuSource? source;
     private readonly bool allowGpuRecovery;
@@ -27,6 +29,13 @@ internal sealed class FramePresenter : IDisposable
 
     internal FramePresenter(Func<Action, bool> enqueue, Action<ConsoleFrame, ConsoleFrameDamage> present,
         IConsoleGpuSource? source, Func<ConsoleGpuFrame, bool> presentGpu, Action cpuRequested,
+        bool allowGpuRecovery = false, int[]? gpuRecoveryDelaysMs = null,
+        Func<int, Action, IDisposable>? scheduleRetry = null, int? steadyGpuRecoveryDelayMs = null)
+        : this(enqueue, present, source, frame => presentGpu(frame) ? ConsoleGpuPresentResult.Presented : ConsoleGpuPresentResult.PermanentFailure,
+            cpuRequested, allowGpuRecovery, gpuRecoveryDelaysMs, scheduleRetry, steadyGpuRecoveryDelayMs) { }
+
+    internal FramePresenter(Func<Action, bool> enqueue, Action<ConsoleFrame, ConsoleFrameDamage> present,
+        IConsoleGpuSource? source, Func<ConsoleGpuFrame, ConsoleGpuPresentResult> presentGpu, Action cpuRequested,
         bool allowGpuRecovery = false, int[]? gpuRecoveryDelaysMs = null,
         Func<int, Action, IDisposable>? scheduleRetry = null, int? steadyGpuRecoveryDelayMs = null)
     {
@@ -135,7 +144,8 @@ internal sealed class FramePresenter : IDisposable
                 {
                     using var shared = gpu.TakeLatest();
                     takingLatest = false;
-                    if (shared != null && presentGpu(shared))
+                    var result = shared == null ? (ConsoleGpuPresentResult?)null : presentGpu(shared);
+                    if (result == ConsoleGpuPresentResult.Presented)
                     {
                         lock (gate)
                         {
@@ -154,7 +164,7 @@ internal sealed class FramePresenter : IDisposable
                         }
                         return;
                     }
-                    if (shared != null) permanentFailure = true;
+                    if (result.HasValue) permanentFailure = result != ConsoleGpuPresentResult.TransientFailure || !allowGpuRecovery;
                 }
                 catch (IOException) when (takingLatest) { permanentFailure = !allowGpuRecovery; }
                 catch (Exception) { permanentFailure = true; }
@@ -163,6 +173,13 @@ internal sealed class FramePresenter : IDisposable
             lock (gate) { if (showingGpu) return; }
             if (frame != null) present(frame, update!);
         }
+    }
+
+    internal void NotifyGpuTransientFailure()
+    {
+        IConsoleGpuDelivery? gpu;
+        lock (gate) gpu = delivery;
+        if (gpu != null) HandleGpuFailure(gpu, permanent: !allowGpuRecovery);
     }
 
     private void HandleGpuFailure(IConsoleGpuDelivery gpu, bool permanent)

@@ -14,7 +14,7 @@ public sealed partial class ConsoleWindow
     private int viewState = (int)View.Connecting;
     private View view { get => (View)Volatile.Read(ref viewState); set => Volatile.Write(ref viewState, (int)value); }
     private volatile IConsoleConnection? connection;
-    private FramePresenter? frames;
+    private volatile FramePresenter? frames;
     private ConsoleClipboardBridge? clipboard;
     private ConsolePlayback? playback;
     private ConsoleCapture? capture;
@@ -415,7 +415,7 @@ public sealed partial class ConsoleWindow
             : snapshot.Granted & snapshot.Supported;
         policy &= sessionState.FallbackLimit;
         sessionState.Activate(backend, policy, caps, snapshot?.Control ?? new(true, true, 0));
-        if (snapshot != null) sessionState.SetTransport(snapshot.TransportKind);
+        if (snapshot != null) SetPath(snapshot.TransportKind);
         void Post(Action action) => DispatcherQueue.TryEnqueue(() =>
         {
             if (!token.IsCancellationRequested && version == switchVersion && connection == session) action();

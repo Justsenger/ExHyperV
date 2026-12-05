@@ -19,19 +19,31 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
     private readonly nint hwnd;
     private readonly Action<int, int> onDelta;
     private readonly Action onDeactivated;
+    private const int IdcArrow = 32512;
+    private readonly nint arrowCursor = LoadCursorW(0, IdcArrow);
+    private readonly Action? onNonClientInteraction, onNonClientHover;
+    private readonly Func<bool>? isPointerOverGuest;
+    private readonly Func<nint>? getBlankCursorHandle;
     private readonly GCHandle selfHandle;
     private readonly List<nint> childHwnds = [];
     private bool subclassed, active, disposed;
     private int cursorHideCount;
 
-    internal ConsoleRelativeMouseHost(nint hwnd, Action<int, int> onDelta, Action onDeactivated)
+    internal ConsoleRelativeMouseHost(nint hwnd, Action<int, int> onDelta, Action onDeactivated,
+        Action? onNonClientInteraction = null, Func<bool>? isPointerOverGuest = null,
+        Func<nint>? getBlankCursorHandle = null, Action? onNonClientHover = null)
     {
         this.hwnd = hwnd;
         this.onDelta = onDelta;
         this.onDeactivated = onDeactivated;
+        this.onNonClientInteraction = onNonClientInteraction;
+        this.onNonClientHover = onNonClientHover;
+        this.isPointerOverGuest = isPointerOverGuest;
+        this.getBlankCursorHandle = getBlankCursorHandle;
         selfHandle = GCHandle.Alloc(this);
         if (hwnd != 0)
             subclassed = SetWindowSubclass(hwnd, &SubclassProc, SubclassId, unchecked((nuint)GCHandle.ToIntPtr(selfHandle)));
+        if (subclassed) EnsureBridgeSubclassed();
     }
 
     internal bool IsActive => active && !disposed;
@@ -67,6 +79,7 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
             ShowCursor(true);
             cursorHideCount--;
         }
+        if (arrowCursor != 0) SetCursor(arrowCursor);
         return true;
     }
 
@@ -79,14 +92,18 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int EnumChildProc(nint child, nint lParam)
     {
-        if (lParam != 0 && GCHandle.FromIntPtr(lParam).Target is ConsoleRelativeMouseHost host && !host.disposed)
+        try
         {
-            if (child != 0 && !host.childHwnds.Contains(child) &&
-                SetWindowSubclass(child, &SubclassProc, SubclassId + 1, unchecked((nuint)GCHandle.ToIntPtr(host.selfHandle))))
+            if (lParam != 0 && GCHandle.FromIntPtr(lParam).Target is ConsoleRelativeMouseHost host && !host.disposed)
             {
-                host.childHwnds.Add(child);
+                if (child != 0 && !host.childHwnds.Contains(child) &&
+                    SetWindowSubclass(child, &SubclassProc, SubclassId + 1, unchecked((nuint)GCHandle.ToIntPtr(host.selfHandle))))
+                {
+                    host.childHwnds.Add(child);
+                }
             }
         }
+        catch { }
         return 1;
     }
 
@@ -101,6 +118,14 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
     {
         Point pt;
         if (GetCursorPos(&pt)) { x = pt.X; y = pt.Y; return true; }
+        x = y = 0;
+        return false;
+    }
+
+    internal static bool TryScreenToClient(nint hwnd, int screenX, int screenY, out int x, out int y)
+    {
+        var pt = new Point { X = screenX, Y = screenY };
+        if (hwnd != 0 && ScreenToClient(hwnd, &pt) != 0) { x = pt.X; y = pt.Y; return true; }
         x = y = 0;
         return false;
     }
@@ -138,27 +163,51 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint SubclassProc(nint hwnd, uint msg, nuint wParam, nint lParam, nuint uIdSubclass, nuint dwRefData)
     {
-        if (dwRefData != 0 && GCHandle.FromIntPtr((nint)dwRefData).Target is ConsoleRelativeMouseHost host && !host.disposed)
+        try
         {
-            if (msg == WmSetCursor && host.active)
+            if (dwRefData != 0 && GCHandle.FromIntPtr((nint)dwRefData).Target is ConsoleRelativeMouseHost host && !host.disposed)
             {
-                SetCursor(0);
-                return 1;
-            }
-            if (uIdSubclass == SubclassId)
-            {
-                if (msg == WmActivate && ((uint)wParam & 0xFFFF) == 0 && host.active)
+                if (msg == WmSetCursor)
                 {
-                    host.SetActive(false);
-                    host.onDeactivated();
+                    if (host.active) { SetCursor(0); return 1; }
+                    int hit = unchecked((short)(lParam & 0xffff));
+                    if (IsCaption(hit) && host.arrowCursor != 0) { SetCursor(host.arrowCursor); return 1; }
+                    if (hit == 1 && host.arrowCursor != 0 && host.isPointerOverGuest?.Invoke() == false)
+                    {
+                        nint blank = host.getBlankCursorHandle?.Invoke() ?? 0;
+                        nint handled = DefSubclassProc(hwnd, msg, wParam, lParam);
+                        nint current = GetCursor();
+                        if (current == 0 || current == blank) { SetCursor(host.arrowCursor); return 1; }
+                        return handled;
+                    }
                 }
-                else if (msg == WmInput && host.active)
+                if (uIdSubclass == SubclassId)
                 {
-                    host.HandleRawInput(lParam);
+                    if (msg == 0x0082) host.Dispose(); // WM_NCDESTROY
+                    else if (msg is 0x001F or 0x0231 || (msg is 0x00A1 or 0x00A4 && IsCaption((int)wParam)))
+                    {
+                        host.Deactivate();
+                        host.onNonClientInteraction?.Invoke();
+                    }
+                    else if (msg == 0x00A0 && IsCaption((int)wParam) && !host.active)
+                        host.onNonClientHover?.Invoke();
+                    else if (msg == WmActivate && ((uint)wParam & 0xffff) == 0) host.Deactivate();
+                    else if (msg == WmInput && host.active) host.HandleRawInput(lParam);
                 }
+                else if (msg == 0x0082) host.childHwnds.Remove(hwnd);
             }
         }
+        catch { }
         return DefSubclassProc(hwnd, msg, wParam, lParam);
+    }
+
+    private static bool IsCaption(int hit) => hit is 2 or 8 or 9 or 20;
+
+    private void Deactivate()
+    {
+        if (!active) return;
+        SetActive(false);
+        onDeactivated();
     }
 
     private void HandleRawInput(nint hRawInput)
@@ -261,6 +310,18 @@ internal sealed unsafe partial class ConsoleRelativeMouseHost : IDisposable
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ClientToScreen(nint hWnd, Point* lpPoint);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("user32.dll")]
+    private static partial int ScreenToClient(nint hwnd, Point* pt);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("user32.dll")]
+    private static partial nint LoadCursorW(nint instance, nint name);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("user32.dll")]
+    private static partial nint GetCursor();
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [LibraryImport("user32.dll")]

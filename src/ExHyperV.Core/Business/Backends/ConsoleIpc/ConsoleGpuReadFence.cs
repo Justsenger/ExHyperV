@@ -12,6 +12,7 @@ internal sealed unsafe class ConsoleGpuReadFence : IDisposable
 
     internal bool Wait(nint device, nint context)
     {
+        Failure = "";
         if (query == 0)
         {
             // D3D11_QUERY_EVENT, with no miscellaneous flags.
@@ -29,7 +30,7 @@ internal sealed unsafe class ConsoleGpuReadFence : IDisposable
             }
         }
         ((delegate* unmanaged[Stdcall]<nint, nint, void>)Slot(context, 28))(context, query);
-        int timeout = firstRead ? 500 : 100;
+        int timeout = firstRead ? 1000 : 350;
         long limit = Environment.TickCount64 + timeout;
         if (completedEvent is { } signal)
         {

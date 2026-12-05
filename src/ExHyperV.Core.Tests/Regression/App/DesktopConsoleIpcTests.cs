@@ -365,6 +365,39 @@ public sealed class DesktopConsoleIpcTests
     }
 
     [TestMethod]
+    public void RingReusesOnlyReleasedBuffersOfTheActiveLength()
+    {
+        const int size = 4096;
+        using var mapping = MemoryMappedFile.CreateNew(null, size);
+        using var view = mapping.CreateViewAccessor();
+        using var borrowed = new SafeFileHandle(mapping.SafeMemoryMappedFileHandle.DangerousGetHandle(), false);
+        using var ring = new ConsoleIpcCpuRing(borrowed, 4, size, 1, size);
+        ConsoleFrame Publish(int width, int sequence)
+        {
+            ConsoleIpcTestPeer.FullFrame(view, 4, width, 4, sequence, (byte)sequence);
+            return ring.Read(4, 0, sequence) ?? throw new AssertFailedException("Expected a committed frame");
+        }
+
+        using var first = Publish(8, 1);
+        using var retained = first.Retain();
+        first.Dispose();
+        using var second = Publish(8, 2);
+        Assert.IsFalse(retained.Pixels.Overlaps(second.Pixels));
+        var released = second.Pixels;
+        second.Dispose();
+        using var third = Publish(8, 3);
+        Assert.IsTrue(released.Overlaps(third.Pixels));
+        third.Dispose();
+        using var resized = Publish(4, 4);
+        Assert.AreEqual(64, resized.Pixels.Length);
+        using var restored = Publish(8, 5);
+        Assert.AreEqual(128, restored.Pixels.Length);
+        Assert.IsFalse(released.Overlaps(restored.Pixels));
+        ring.Dispose();
+        CollectionAssert.AreEqual(Enumerable.Repeat((byte)1, 128).ToArray(), retained.CopyPixels());
+    }
+
+    [TestMethod]
     public async Task RingRejectsTornWritesAndRetainedPixelsOutliveConcurrentSlotReuse()
     {
         const int size = 4096;
@@ -546,7 +579,7 @@ public sealed class DesktopConsoleIpcTests
         using var frame = delivery.TakeLatest();
         Assert.IsNotNull(frame);
         using var renderer = new ConsoleSwapChainRenderer(_ => 0, () => (1, 1), (_, _) => { });
-        Assert.IsTrue(renderer.TryPresent(frame, 64, 64));
+        Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(frame, 64, 64));
         CollectionAssert.AreEqual(texture.Pixels, DesktopConsoleGraphicsTests.Readback(renderer));
         ulong[] epochs = await Task.WhenAll(Task.Run(delivery.RequestCpu), Task.Run(delivery.RequestCpu)).WaitAsync(Timeout);
         CollectionAssert.AreEqual(new ulong[] { 8, 8 }, epochs);

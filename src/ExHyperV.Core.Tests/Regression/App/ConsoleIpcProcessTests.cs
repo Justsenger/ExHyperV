@@ -78,7 +78,7 @@ public sealed class ConsoleIpcProcessTests
             using var gpu = delivery.TakeLatest();
             Assert.IsNotNull(gpu);
             using var renderer = new ConsoleSwapChainRenderer(_ => 0, () => (1, 1), (_, _) => { });
-            Assert.IsTrue(renderer.TryPresent(gpu, 64, 64));
+            Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(gpu, 64, 64));
             byte[] expected = new byte[64 * 64 * 4];
             new Random(35).NextBytes(expected);
             CollectionAssert.AreEqual(expected, DesktopConsoleGraphicsTests.Readback(renderer));

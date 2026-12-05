@@ -5,6 +5,11 @@ using WinRT;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
+internal sealed partial class HostCursorGrid : Grid
+{
+    public HostCursorGrid() => ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Arrow);
+}
+
 internal sealed partial class ConsoleSurface : UserControl
 {
     private static readonly Guid InputCursorStaticsInteropIid = new("ac6f5065-90c4-46ce-beb7-05e138e54117");
@@ -19,11 +24,22 @@ internal sealed partial class ConsoleSurface : UserControl
 
     private CursorHandle? blankHandle, remoteCursorHandle;
 
+    private InputCursor? remoteCursor;
+    private (int W, int H, int HotX, int HotY, byte[] SourcePixels, double HostRaster, double GuestScale) remoteShape;
+    private readonly List<CursorHandle> retiredHandles = [];
+    internal nint BlankCursorHandle => blankHandle is { IsInvalid: false, IsClosed: false } h ? h.DangerousGetHandle() : 0;
+
     public ConsoleSurface()
     {
         Unloaded += (_, _) =>
         {
             ResetCursor();
+            remoteCursor = null;
+            remoteShape = default;
+            remoteCursorHandle?.Dispose();
+            remoteCursorHandle = null;
+            foreach (var handle in retiredHandles) handle.Dispose();
+            retiredHandles.Clear();
             blankCursor = null;
             blankHandle?.Dispose();
             blankHandle = null;
@@ -35,7 +51,6 @@ internal sealed partial class ConsoleSurface : UserControl
         var target = enabled ? (blankCursor ??= CreateBlankCursor()) : viewerCursor;
         if (!ReferenceEquals(ProtectedCursor, target))
             ProtectedCursor = target;
-        DestroyRemoteHandle();
     }
 
     internal static double GetDpiScaleForWindow(nint hwnd)
@@ -77,6 +92,13 @@ internal sealed partial class ConsoleSurface : UserControl
             return;
         }
 
+        var shape = (width, height, hotX, hotY, bgraPixels, hostRasterScale, guestScale);
+        if (remoteCursor != null && shape == remoteShape)
+        {
+            if (!ReferenceEquals(ProtectedCursor, remoteCursor)) ProtectedCursor = remoteCursor;
+            return;
+        }
+
         var metrics = ConsoleDisplayPolicy.ComputeCursorMetrics(
             width, height, hotX, hotY, hostRasterScale, GetHostCursorFactor(hostRasterScale), guestScale);
         byte[] scaled = ConsoleDisplayPolicy.ScaleBgraCursor(width, height, bgraPixels, metrics.Width, metrics.Height);
@@ -92,20 +114,22 @@ internal sealed partial class ConsoleSurface : UserControl
         var owner = new CursorHandle(handle, true);
         try { ProtectedCursor = cursor; }
         catch { owner.Dispose(); throw; }
-        DestroyRemoteHandle();
+        var old = remoteCursorHandle;
         remoteCursorHandle = owner;
+        remoteCursor = cursor;
+        remoteShape = shape;
+        if (old == null) return;
+        retiredHandles.Add(old);
+        void ReleaseOld()
+        {
+            if (retiredHandles.Remove(old)) old.Dispose();
+        }
+        if (DispatcherQueue?.TryEnqueue(() => ReleaseOld()) != true) ReleaseOld();
     }
 
     public void ResetCursor()
     {
         ProtectedCursor = viewerCursor;
-        DestroyRemoteHandle();
-    }
-
-    private void DestroyRemoteHandle()
-    {
-        remoteCursorHandle?.Dispose();
-        remoteCursorHandle = null;
     }
 
     private InputCursor? CreateBlankCursor()

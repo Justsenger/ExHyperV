@@ -13,6 +13,23 @@ namespace ExHyperV.Core.Tests;
 public sealed class DesktopConsoleTests
 {
     [TestMethod]
+    public void ClassifiesGpuStatusAndFailuresAtTheirReportedStage()
+    {
+        foreach (int hr in new[] { 0, 0x087A0001, 0x087A0002, 0x087A0008 })
+            Assert.AreEqual(ConsoleGpuPresentResult.Presented, ConsoleSwapChainRenderer.ClassifyGpuPresentError(hr, "Present"));
+
+        foreach (uint hr in new uint[] { 0x800705B4, 0x80070006, 0x887A0002, 0x887A0005, 0x887A0006,
+            0x887A0007, 0x887A000A, 0x887A0020, 0x887A0027, 0x887A0001 })
+            Assert.AreEqual(ConsoleGpuPresentResult.TransientFailure, ConsoleSwapChainRenderer.ClassifyGpuPresentError(unchecked((int)hr), "ResizeOutput"));
+
+        foreach (string stage in new[] { "Validate", "AdapterMismatch", "Sequence", "SlotLimit" })
+            Assert.AreEqual(ConsoleGpuPresentResult.PermanentFailure, ConsoleSwapChainRenderer.ClassifyGpuPresentError(unchecked((int)0x887A0001), stage));
+
+        foreach (uint hr in new uint[] { 0x80070057, 0x887A0004, 0x80004002, 0x80070005 })
+            Assert.AreEqual(ConsoleGpuPresentResult.PermanentFailure, ConsoleSwapChainRenderer.ClassifyGpuPresentError(unchecked((int)hr), "OpenSlot"));
+    }
+
+    [TestMethod]
     [DataRow("\"RdpBasic\"", 0)]
     [DataRow("\"RdpEnhanced\"", 1)]
     [DataRow("\"External\"", 2)]
@@ -241,6 +258,49 @@ public sealed class DesktopConsoleTests
         session.Drain();
         Assert.AreEqual(afterReopen ? 2 : 1, session.Opens);
         Assert.HasCount(afterReopen ? 1 : 0, session.Timers);
+    }
+
+    [TestMethod]
+    public void GpuTransientPresentFailureRecoversAutomatically()
+    {
+        using var session = new RecoverySession { PresentResult = ConsoleGpuPresentResult.TransientFailure };
+        session.SendGpuFrame();
+        Assert.AreEqual(1, session.Current.CpuRequests);
+        session.SendCpuFrame();
+        session.Retry();
+        session.PresentResult = ConsoleGpuPresentResult.Presented;
+        session.SendGpuFrame();
+        session.SendCpuFrame();
+        Assert.AreEqual(1, session.CpuFrames);
+        session.LoseDelivery();
+        CollectionAssert.AreEqual(new[] { 500, 500 }, session.Delays);
+    }
+
+    [TestMethod]
+    public void GpuTransientPresentFailureIsPermanentWhenRecoveryDisabled()
+    {
+        using var session = new RecoverySession(allowRecovery: false) { PresentResult = ConsoleGpuPresentResult.TransientFailure };
+        session.SendGpuFrame();
+        session.Presenter.NotifyGpuAvailable();
+        session.Drain();
+        Assert.AreEqual((1, 1, 1), (session.Opens, session.Current.CpuRequests, session.CpuNotifications));
+        Assert.IsEmpty(session.Timers);
+    }
+
+    [TestMethod]
+    public void NotifyGpuTransientFailureReopensGpuDelivery()
+    {
+        using var session = new RecoverySession();
+        session.SendGpuFrame();
+        session.Presenter.NotifyGpuTransientFailure();
+        session.Presenter.NotifyGpuTransientFailure();
+        Assert.AreEqual(1, session.Current.CpuRequests);
+        CollectionAssert.AreEqual(new[] { 500 }, session.Delays);
+        session.Presenter.NotifyGpuAvailable();
+        session.Drain();
+        session.SendGpuFrame();
+        session.SendCpuFrame();
+        Assert.AreEqual((2, 2, 0), (session.Opens, session.GpuFrames, session.CpuFrames));
     }
 
     [TestMethod]
@@ -601,12 +661,13 @@ public sealed class DesktopConsoleTests
         internal int Opens, CpuNotifications, CpuFrames, GpuFrames;
         internal Exception? OpenFailure;
         internal bool AcceptGpu = true;
+        internal ConsoleGpuPresentResult PresentResult = ConsoleGpuPresentResult.Presented;
 
-        internal RecoverySession(bool start = true, bool cpuStart = false, int? steadyDelay = null)
+        internal RecoverySession(bool start = true, bool cpuStart = false, int? steadyDelay = null, bool allowRecovery = true)
         {
             if (cpuStart) OpenFailure = new InvalidOperationException();
             Presenter = new(work => { queue.Enqueue(work); return true; }, (_, _) => CpuFrames++, this,
-                _ => { GpuFrames++; return AcceptGpu; }, () => CpuNotifications++, allowGpuRecovery: true,
+                _ => { GpuFrames++; return AcceptGpu ? PresentResult : ConsoleGpuPresentResult.PermanentFailure; }, () => CpuNotifications++, allowGpuRecovery: allowRecovery,
                 gpuRecoveryDelaysMs: [500, 1000, 2000, 4000], steadyGpuRecoveryDelayMs: steadyDelay,
                 scheduleRetry: (delay, callback) =>
                 {
