@@ -30,7 +30,8 @@
                           VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <TextBlock Grid.Column="2" FontSize="12.5" FontWeight="Medium" Text="{x:Bind Name, Mode=OneWay}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBox Grid.Column="2" Visibility="Collapsed" FontSize="12.5" Padding="6,2" MinHeight="24"
+                <TextBox Grid.Column="2" Visibility="Collapsed" FontSize="12.5" Padding="8,0,6,0" Height="28" MinHeight="28"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
                          Text="{x:Bind Name, Mode=OneWay}" KeyDown="OnInlineRenameKeyDown" LostFocus="OnInlineRenameLostFocus" />
                 <TextBlock Grid.Column="3" FontSize="11" Opacity="0.65" Margin="6,0,2,0" VerticalAlignment="Center"
                            Text="{x:Bind MemberCount, Mode=OneWay}" Visibility="{x:Bind ShowCount, Mode=OneWay}" />
@@ -53,7 +54,8 @@
                 <ContentControl Grid.Column="2" Margin="0,0,8,0" VerticalAlignment="Center" IsTabStop="False" IsHitTestVisible="False"
                                 Foreground="{ThemeResource TextFillColorPrimaryBrush}" ContentTemplate="{StaticResource VmDisplayIconTemplate}" />
                 <TextBlock Grid.Column="3" FontSize="13" Text="{x:Bind Vm.Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                <TextBox Grid.Column="3" Visibility="Collapsed" FontSize="13" Padding="6,2" MinHeight="24"
+                <TextBox Grid.Column="3" Visibility="Collapsed" FontSize="13" Padding="8,0,6,0" Height="28" MinHeight="28"
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"
                          Text="{x:Bind Vm.Name, Mode=OneWay}" KeyDown="OnInlineRenameKeyDown" LostFocus="OnInlineRenameLostFocus" />
             </Grid>
         </DataTemplate>

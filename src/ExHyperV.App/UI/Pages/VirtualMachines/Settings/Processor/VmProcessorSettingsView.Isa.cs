@@ -90,12 +90,12 @@ public sealed partial class VmProcessorSettingsView
         grid.Children.Add(migRow);
         grid.Children.Add(brandRow);
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10, Margin = new Thickness(0, 2, 0, 0) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(revert);
         actions.Children.Add(apply);
-        var content = new StackPanel { Spacing = 14 };
+        sectionTrailingActions.Add(actions);
+        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
         content.Children.Add(grid);
-        content.Children.Add(actions);
         sections.Add((L10n.Get("Cpu_Group_Isa"), new Border { Child = content }));
     }
 

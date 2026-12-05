@@ -493,6 +493,9 @@ public sealed partial class VmNetworkSettingsView
             }
             completed.Add(label);
         }
-        await FinishWriteAsync(L10n.Format("Net_PortPolicyApplied", a.Name), null, ApiErrorKind.None);
+        string successText = completed.Count is > 0 and <= 2
+            ? L10n.Format("Net_SettingsAppliedItems", a.Name, string.Join("、", completed))
+            : L10n.Format("Net_PortPolicyApplied", a.Name);
+        await FinishWriteAsync(successText, null, ApiErrorKind.None);
     }
 }

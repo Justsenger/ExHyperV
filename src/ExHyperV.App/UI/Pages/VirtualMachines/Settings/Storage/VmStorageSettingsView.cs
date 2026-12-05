@@ -56,7 +56,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         layout.RowDefinitions.Add(new());
         layout.Children.Add(pivot);
         scroll.Content = page;
-        scroll.Padding = new Thickness(0, 0, 16, 24);
+        scroll.Padding = new Thickness(0, 0, 16, 20);
         Grid.SetRow(scroll, 1);
         layout.Children.Add(scroll);
         SetBody(layout, handlesScrolling: true);
@@ -240,8 +240,8 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
             BorderThickness = new(1),
             CornerRadius = new(8),
-            Padding = new(16, empty ? 14 : 12, 16, empty ? 14 : 12),
-            MinHeight = empty ? 68 : 60,
+            Padding = new(16, 12, 16, 12),
+            MinHeight = 64,
             IsEnabled = CanWrite
         };
         AutomationProperties.SetName(add, L10n.Get("Storage_AddDevice"));
@@ -303,7 +303,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
                     Foreground = ThemeHelper.ThemeBrush(this, "SystemFillColorCautionBrush")
                 });
             }
-            var identity = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { title, subtitle } };
+            var identity = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { title, subtitle } };
 
             var gear = IconButton(this, "\uF6AA", L10n.Get("Storage_DeviceSettingsTools"), () => _ = UiEvent.RunAsync(() => OpenDetailsAsync(item), message => ShowError(message)), useFluentFont: true);
             var media = item.HasIsoMedia
@@ -344,6 +344,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             var headerHost = new Border
             {
                 Padding = new(16, 12, 16, 12),
+                MinHeight = 62,
                 Background = transparent,
                 CornerRadius = open ? new CornerRadius(7, 7, 0, 0) : new CornerRadius(7),
                 Child = headerGrid

@@ -19,6 +19,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     private readonly List<SettingFieldEditor> mmioFields = [];
     private readonly Dictionary<string, SettingFieldEditor> byName = new(StringComparer.Ordinal);
     private readonly List<(string Title, Border Content)> sections = [];
+    private readonly List<UIElement> sectionTrailingActions = [];
     private readonly List<(SettingFieldEditor[] Fields, Button Apply, Button Revert, bool IsMmio)> groupActions = [];
     private VmMemorySettings? snapshot;
     private VmMmioSettings? mmioSnapshot;
@@ -63,6 +64,12 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         BuildSecurityGroup();
         BuildExtensionsGroup();
         SetSectionedBody(sections);
+        BusyChanged += _ => { if (!IsStopped) UpdateGroupActions(); };
+    }
+
+    protected override void OnSectionShown(int index)
+    {
+        SetHeaderTrailingAction(index >= 0 && index < sectionTrailingActions.Count ? sectionTrailingActions[index] : null);
     }
 
     private static int GetHostMemorySliderMaxMiB()
@@ -309,16 +316,15 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 10,
-            Margin = new Thickness(0, 2, 0, 0)
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center
         };
         actions.Children.Add(revert);
         actions.Children.Add(apply);
+        sectionTrailingActions.Add(actions);
 
-        var content = new StackPanel { Spacing = 16 };
+        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
         content.Children.Add(bodyContent);
-        content.Children.Add(actions);
         sections.Add((title, new Border { Child = content }));
     }
 
@@ -505,9 +511,9 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         foreach (var group in groupActions)
         {
             bool dirty = group.Fields.Any(f => f.HasPendingEdit);
-            group.Revert.IsEnabled = !Updating && dirty;
+            group.Revert.IsEnabled = !Updating && !IsBusy && dirty;
             bool snapshotReady = group.IsMmio ? mmioSnapshot != null : snapshot != null;
-            group.Apply.IsEnabled = !Updating && snapshotReady && !uncertain && dirty;
+            group.Apply.IsEnabled = !Updating && !IsBusy && snapshotReady && !uncertain && dirty;
         }
     }
 

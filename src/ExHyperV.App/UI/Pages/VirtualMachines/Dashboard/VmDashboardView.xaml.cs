@@ -3,6 +3,7 @@ using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Network;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Pcie;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Processor;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
@@ -21,8 +22,15 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private readonly HashSet<CancellationTokenSource> activeSources = [];
     private bool stopped;
     private bool windowVisible = true;
+    private bool pageAttached = true;
+    private long overviewHiddenSinceTimestamp;
     private readonly object visibilityGate = new();
     private TaskCompletionSource? resumeWait;
+    private readonly object pollWakeGate = new();
+    private TaskCompletionSource? pollWake;
+    private bool pollWakePending;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? graceStopTimer;
+    private VmQueryService? sharedQuery;
 
     internal void SetWindowVisible(bool visible)
     {
@@ -42,11 +50,123 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             }
         }
         toComplete?.TrySetResult();
-        if (!visible)
+        if (visible)
+        {
+            WakeMetricPoll();
+        }
+        else
         {
             FreezeUptimeClock();
             HidePreviewHover();
         }
+    }
+
+    private void MarkOverviewHidden()
+    {
+        if (overviewHiddenSinceTimestamp == 0)
+            overviewHiddenSinceTimestamp = Stopwatch.GetTimestamp();
+    }
+
+    private void MarkOverviewVisible()
+    {
+        overviewHiddenSinceTimestamp = 0;
+        RedrawOverviewCharts();
+        WakeMetricPoll();
+    }
+
+    private bool ShouldCollectOverviewMetrics()
+    {
+        if (stateVerified && state == VmState.PoweredOff) return false;
+        if (activeTopKey == "overview") return true;
+        long hiddenAt = overviewHiddenSinceTimestamp;
+        return hiddenAt == 0 || Stopwatch.GetElapsedTime(hiddenAt) < BackgroundMetricGrace;
+    }
+
+    private void WakeMetricPoll()
+    {
+        TaskCompletionSource? toComplete;
+        lock (pollWakeGate)
+        {
+            pollWakePending = true;
+            toComplete = pollWake;
+            pollWake = null;
+        }
+        toComplete?.TrySetResult();
+    }
+
+    private async Task<long> WaitForNextMetricPollAsync(long previousDeadline, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Task wakeTask;
+        lock (pollWakeGate)
+        {
+            if (pollWakePending)
+            {
+                pollWakePending = false;
+                return Stopwatch.GetTimestamp();
+            }
+            pollWake ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            wakeTask = pollWake.Task;
+        }
+
+        long period = (long)(MetricInterval.TotalSeconds * Stopwatch.Frequency);
+        long next = previousDeadline + period;
+        long now = Stopwatch.GetTimestamp();
+        if (next <= now) next += ((now - next) / period + 1) * period;
+
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task delayTask = Task.Delay(Stopwatch.GetElapsedTime(now, next), delayCts.Token);
+        Task completed = await Task.WhenAny(delayTask, wakeTask);
+        if (ReferenceEquals(completed, wakeTask))
+        {
+            delayCts.Cancel();
+            token.ThrowIfCancellationRequested();
+            lock (pollWakeGate) pollWakePending = false;
+            return Stopwatch.GetTimestamp();
+        }
+
+        await delayTask;
+        return next;
+    }
+
+    private void CancelGraceStopTimer() => graceStopTimer?.Stop();
+
+    internal void PauseWithGrace()
+    {
+        StopDeviceAccess();
+        HidePreviewHover();
+        pageAttached = false;
+        SaveCurrentTelemetryHistory();
+        if (stopped || cancellation is not { IsCancellationRequested: false }) return;
+        if (graceStopTimer == null)
+        {
+            graceStopTimer = DispatcherQueue.CreateTimer();
+            graceStopTimer.IsRepeating = false;
+            graceStopTimer.Interval = BackgroundMetricGrace;
+            graceStopTimer.Tick += (_, _) =>
+            {
+                if (!pageAttached && !stopped)
+                    Stop();
+            };
+        }
+        graceStopTimer.Stop();
+        graceStopTimer.Start();
+    }
+
+    internal void ResumeMonitoring(Guid id)
+    {
+        CancelGraceStopTimer();
+        pageAttached = true;
+        if (stopped) return;
+        if (current?.Id == id && cancellation is { IsCancellationRequested: false })
+        {
+            RedrawOverviewCharts();
+            if (stateVerified && state == VmState.Running && Stopwatch.GetTimestamp() < uptimeExpires && !uptimeTimer.IsRunning)
+                uptimeTimer.Start();
+            WakeMetricPoll();
+            return;
+        }
+        StartMonitoring(id);
     }
 
     private async Task<bool> WaitWhileHiddenAsync(CancellationToken token)
@@ -104,7 +224,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         VmStorageFields.CapacityBytes, VmStorageFields.FileSizeBytes, VmStorageFields.DiskModel,
         VmStorageFields.ControllerType, VmStorageFields.ControllerNumber, VmStorageFields.ControllerLocation, VmStorageFields.DiskNumber,
         VmNetworkFields.Name, VmNetworkFields.SwitchName, VmNetworkFields.MacAddress, VmNetworkFields.IpAddresses, VmNetworkFields.IsConnected,
-        VmGpuFields.Name, VmGpuFields.Manu, VmGpuFields.Vendor, VmGpuFields.DriverVersion, VmGpuFields.MemoryBytes, VmGpuFields.HostDeviceInstanceId];
+        VmGpuFields.Name, VmGpuFields.Manu, VmGpuFields.Vendor, VmGpuFields.DriverVersion, VmGpuFields.MemoryBytes, VmGpuFields.SharedSystemMemoryBytes, VmGpuFields.HostDeviceInstanceId, VmGpuFields.DeviceKind];
 
     private static readonly VmQueryField[] IdentityFields = [VmIdentityFields.State, VmIdentityFields.Uptime];
     private static readonly VmQueryField[] FirstSampleFields = [
@@ -113,15 +233,35 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         VmMemoryFields.Startup, VmMemoryFields.DynamicMemoryEnabled, VmMemoryFields.Minimum, VmMemoryFields.Maximum,
         VmMemoryFields.AssignedMiB];
 
-    private static readonly VmQueryField[] MetricFields = [
+    private static readonly VmQueryField[] FastMetricFields = [
         VmIdentityFields.State, VmIdentityFields.Uptime, VmProcessorFields.UsagePercent,
         VmProcessorMetricFields.Index, VmProcessorMetricFields.UsagePercent,
         VmMemoryFields.AssignedMiB, VmMemoryFields.AvailablePercent, VmMemoryFields.PressurePercent, VmMemoryFields.DemandMiB, VmMemoryFields.SmartPagingMiB,
         VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond,
-        VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond,
-        VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.HasGpuEngineInstance,
-        VmGpuPerformanceFields.DedicatedMemoryUsedBytes, VmGpuPerformanceFields.SharedMemoryUsedBytes, VmGpuPerformanceFields.LocalMemoryUsedBytes];
+        VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond];
+    private static readonly VmQueryField[] FastNetworkMetricFields = [.. FastMetricFields, VmNetworkFields.IpAddresses];
+    private static readonly VmQueryField[] GpuMetricFields = [
+        VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.GpuCompute, VmGpuPerformanceFields.HasGpuEngineInstance,
+        VmGpuPerformanceFields.DedicatedMemoryUsedBytes, VmGpuPerformanceFields.SharedMemoryUsedBytes, VmGpuPerformanceFields.LocalMemoryUsedBytes,
+        VmGpuPerformanceFields.AdapterGpu3d, VmGpuPerformanceFields.AdapterGpuCopy, VmGpuPerformanceFields.AdapterGpuEncode, VmGpuPerformanceFields.AdapterGpuDecode, VmGpuPerformanceFields.AdapterGpuCompute, VmGpuPerformanceFields.AdapterHasEngineInstance,
+        VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes, VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes, VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes];
+    private static readonly VmQueryField[] GpuOnlyMetricFields = [.. IdentityFields, .. GpuMetricFields];
+    private static readonly VmQueryField[] MetricFields = [.. FastMetricFields, .. GpuMetricFields];
     private static readonly VmQueryField[] NetworkMetricFields = [.. MetricFields, VmNetworkFields.IpAddresses];
+
+    private static bool IsGpuWarmingUp(VmQueryRow sample)
+    {
+        if (sample.Get(VmGpuPerformanceFields.Gpu3d).State == VmQueryValueState.WarmingUp
+            || sample.Get(VmGpuPerformanceFields.GpuCompute).State == VmQueryValueState.WarmingUp)
+            return true;
+        foreach (var adapter in sample.GetCollection(VmQueryCollection.GpuAssignments).Rows)
+        {
+            if (adapter.Get(VmGpuPerformanceFields.AdapterGpu3d).State == VmQueryValueState.WarmingUp
+                || adapter.Get(VmGpuPerformanceFields.AdapterGpuCompute).State == VmQueryValueState.WarmingUp)
+                return true;
+        }
+        return false;
+    }
 
     public VmDashboardView()
     {
@@ -139,9 +279,12 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         DashboardNoticeBanner.SizeChanged += (_, _) => SyncNoticeBannerClearance();
         Loaded += (_, _) =>
         {
+            CancelGraceStopTimer();
+            pageAttached = true;
             AttachAppearanceEvents();
             if (deviceAccess == null && activeTopKey == "devices" && current != null) BeginDeviceAccess(current);
             UpdateOverviewTheme();
+            RedrawOverviewCharts();
         };
         ActualThemeChanged += (_, _) =>
         {
@@ -151,7 +294,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         Unloaded += (_, _) =>
         {
             DetachAppearanceEvents();
-            Stop();
+            PauseWithGrace();
         };
     }
 
@@ -162,6 +305,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     public void Stop()
     {
+        CancelGraceStopTimer();
+        SaveCurrentTelemetryHistory();
         StopDeviceAccess();
         FreezeUptimeClock();
         HidePreviewHover();
@@ -180,6 +325,12 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         stopped = true;
         Stop();
         await Task.WhenAll(work);
+        if (sharedQuery is { } query)
+        {
+            sharedQuery = null;
+            await query.DisposeAsync();
+        }
+        telemetryHistory.Clear();
     }
 
     internal event Action<bool>? ImmersiveRequested;
@@ -217,6 +368,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             else
             {
                 activeTopKey = "overview";
+                overviewHiddenSinceTimestamp = 0;
                 PageTabs.Select(0);
             }
         }
@@ -249,7 +401,6 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         VersionPanel.Visibility = Visibility.Collapsed;
         hasGpu = gpuDriverBound = null;
         GpuCharts.Visibility = Visibility.Collapsed;
-        GpuMessage.Text = "";
         lastPowerAppearance = null;
         lastMemoryKvState = null;
         ClearPreviewSignal();
@@ -268,19 +419,21 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         CoreCharts.Children.Clear();
         diskRates.Clear();
         networkRates.Clear();
-        Array.Clear(gpuValues);
-        foreach (var chart in gpuCharts) chart.Clear();
+        ClearAllGpuCharts();
         ResetDeviceSelection();
         ResetOverviewTelemetry();
         memoryChart.Clear();
 
+        pendingHistoryRestoreVmId = null;
         if (cache?.GetSnapshot(vm.Id) is { } cached)
         {
             ShowConfiguration(cached);
+            if (vm.IsRunning) TryRestoreTelemetryHistory(vm.Id);
             LoadingBar.Visibility = Visibility.Collapsed;
         }
         else
         {
+            if (vm.IsRunning) pendingHistoryRestoreVmId = vm.Id;
             RebuildOverviewRail();
         }
 
@@ -291,6 +444,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     {
         Stop();
         if (stopped) return;
+        lock (pollWakeGate) pollWakePending = false;
         var source = new CancellationTokenSource();
         activeSources.Add(source);
         cancellation = source;
@@ -311,37 +465,69 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         bool acquired = false;
         Task detailWork = Task.CompletedTask;
         Task previewWork = Task.CompletedTask;
+        IDisposable? warmupSubscription = null;
         bool previewStarted = false;
         try
         {
-            await using var query = new VmQueryService();
             long started = Stopwatch.GetTimestamp();
-            var first = await Task.Run(() => query.QueryAsync(new VmQueryRequest(FirstSampleFields, (Guid[])[id]), token), token);
-            token.ThrowIfCancellationRequested();
-            if (first.HasData && first.Data!.VirtualMachines.FirstOrDefault() is { } basic)
+            if (displayedConfiguration == null)
             {
-                ShowIdentity(basic, live: true, queryElapsed: Stopwatch.GetElapsedTime(started));
-                if (displayedConfiguration == null) ShowProcessorAndMemory(basic);
-                ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "FirstConfiguration", $"elapsedMs={Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0}");
-                if (stateVerified && state is VmState.PoweredOff or VmState.Saved or VmState.Suspended) SetOverviewInactive();
+                await using var initialQuery = new VmQueryService();
+                var first = await Task.Run(() => initialQuery.QueryAsync(new VmQueryRequest(FirstSampleFields, (Guid[])[id]), token), token);
+                token.ThrowIfCancellationRequested();
+                if (first.HasData && first.Data!.VirtualMachines.FirstOrDefault() is { } basic)
+                {
+                    ShowIdentity(basic, live: true, queryElapsed: Stopwatch.GetElapsedTime(started));
+                    if (displayedConfiguration == null) ShowProcessorAndMemory(basic);
+                    ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "FirstConfiguration", $"elapsedMs={Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0}");
+                    if (stateVerified && state is VmState.PoweredOff or VmState.Saved or VmState.Suspended) SetOverviewInactive();
+                }
             }
             await queryGate.WaitAsync(token);
             acquired = true;
+            var query = sharedQuery ??= new VmQueryService();
             detailWork = LoadDeviceConfigurationAsync(id, started, token);
             long nextPoll = Stopwatch.GetTimestamp();
             int consecutiveServiceMisses = 0;
             int consecutiveEmptyVmList = 0;
+            bool firstMetricsLogged = false;
+            bool firstGpuMetricsLogged = false;
+            bool gpuWarmupRetry = false;
+            int gpuWarmupRetries = 0;
+            if (!PerfCounterWarmup.IsReady)
+                warmupSubscription = PerfCounterWarmup.SubscribeReady(WakeMetricPoll);
             while (!token.IsCancellationRequested)
             {
                 if (await WaitWhileHiddenAsync(token))
                     nextPoll = Stopwatch.GetTimestamp();
                 long queryStarted = Stopwatch.GetTimestamp();
-                var fields = activeTopKey != "overview" || (stateVerified && state == VmState.PoweredOff)
-                    ? IdentityFields : MetricFields;
-                // Addresses only appear in the network details. Asking the guest for
-                // them on every CPU or GPU chart update also wakes its management service.
-                if (fields == MetricFields && selectedOverviewKey.StartsWith("net:", StringComparison.Ordinal))
-                    fields = NetworkMetricFields;
+                bool isGpuRetry = gpuWarmupRetry;
+                gpuWarmupRetry = false;
+                bool collectMetrics = ShouldCollectOverviewMetrics();
+                bool includeGpu = false;
+                VmQueryField[] fields;
+                if (!collectMetrics)
+                {
+                    isGpuRetry = false;
+                    fields = IdentityFields;
+                }
+                else if (isGpuRetry && hasGpu != false && PerfCounterWarmup.IsReady)
+                {
+                    includeGpu = true;
+                    fields = GpuOnlyMetricFields;
+                }
+                else
+                {
+                    isGpuRetry = false;
+                    if (hasGpu != false) PerfCounterWarmup.Start();
+                    includeGpu = hasGpu != false && PerfCounterWarmup.IsReady;
+                    // Addresses only appear in the network details. Asking the guest for
+                    // them on every CPU or GPU chart update also wakes its management service.
+                    bool includeIp = pageAttached && activeTopKey == "overview" && selectedOverviewKey.StartsWith("net:", StringComparison.Ordinal);
+                    fields = includeGpu
+                        ? (includeIp ? NetworkMetricFields : MetricFields)
+                        : (includeIp ? FastNetworkMetricFields : FastMetricFields);
+                }
                 var metrics = await Task.Run(() => query.QueryAsync(new VmQueryRequest(fields, (Guid[])[id]), token), token);
                 var queryElapsed = Stopwatch.GetElapsedTime(queryStarted);
                 token.ThrowIfCancellationRequested();
@@ -349,13 +535,15 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 {
                     if (Settings.VmSettingsView.HasActiveSettingsWrite || ++consecutiveEmptyVmList < 2)
                     {
-                        nextPoll = await WaitForNextPollAsync(nextPoll, MetricInterval, token);
+                        nextPoll = await WaitForNextMetricPollAsync(nextPoll, token);
                         continue;
                     }
+                    InvalidateTelemetryHistory(id);
                     state = null;
                     PowerButton.Visibility = PowerMenu.Visibility = Visibility.Collapsed;
                     throw new InvalidOperationException(L10n.Get("Dash_VmRemoved"));
                 }
+                bool retryGpuWarmup = false;
                 if (metrics.HasData && metrics.Data!.VirtualMachines.FirstOrDefault() is { } sample)
                 {
                     consecutiveServiceMisses = 0;
@@ -369,11 +557,48 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     ShowIdentity(sample, live: true, queryElapsed: queryElapsed);
                     if (stateVerified && state == VmState.Running)
                     {
-                        if (activeTopKey == "overview" && fields != IdentityFields) UpdateOverviewLiveMetrics(sample);
+                        if (isGpuRetry)
+                        {
+                            UpdateGpuCharts(sample);
+                            telemetryDirty = true;
+                        }
+                        else if (fields != IdentityFields)
+                        {
+                            UpdateOverviewLiveMetrics(sample, includeGpu);
+                            if (!firstMetricsLogged)
+                            {
+                                firstMetricsLogged = true;
+                                ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "FirstMetrics",
+                                    $"elapsedMs={Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} gpuIncluded={includeGpu}");
+                            }
+                        }
+                        if (includeGpu)
+                        {
+                            if (IsGpuWarmingUp(sample))
+                            {
+                                if (gpuWarmupRetries < 2)
+                                {
+                                    gpuWarmupRetries++;
+                                    retryGpuWarmup = true;
+                                }
+                            }
+                            else
+                            {
+                                gpuWarmupRetries = 0;
+                                if (!firstGpuMetricsLogged)
+                                {
+                                    firstGpuMetricsLogged = true;
+                                    ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "FirstGpuMetrics",
+                                        $"elapsedMs={Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0}");
+                                }
+                            }
+                        }
                     }
-                    else if (activeTopKey == "overview" && stateVerified && state is (VmState.PoweredOff or VmState.Saved or VmState.Suspended))
+                    else if (stateVerified && state is (VmState.PoweredOff or VmState.Saved or VmState.Suspended))
                     {
-                        SetOverviewInactive();
+                        gpuWarmupRetries = 0;
+                        InvalidateTelemetryHistory(id);
+                        if (activeTopKey == "overview") SetOverviewInactive();
                     }
                 }
                 else if (!metrics.HasData)
@@ -402,7 +627,13 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                     previewStarted = true;
                     previewWork = RunPreviewAsync(id, source);
                 }
-                nextPoll = await WaitForNextPollAsync(nextPoll, MetricInterval, token);
+                if (retryGpuWarmup)
+                {
+                    gpuWarmupRetry = true;
+                    await Task.Delay(GpuWarmupInterval, token);
+                    continue;
+                }
+                nextPoll = await WaitForNextMetricPollAsync(nextPoll, token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -419,6 +650,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         }
         finally
         {
+            warmupSubscription?.Dispose();
             source.Cancel();
             try { await Task.WhenAll(previewWork, detailWork); }
             finally
@@ -451,6 +683,11 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             }
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(displayedConfiguration, row)) ShowConfiguration(row, preserveLiveIdentity: stateVerified);
+            if (pendingHistoryRestoreVmId == id)
+            {
+                pendingHistoryRestoreVmId = null;
+                if (state == VmState.Running) TryRestoreTelemetryHistory(id);
+            }
             ExHyperV.App.Diagnostics.AppDiagnostics.Write("Dashboard", "DevicesReady", $"elapsedMs={Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0}");
             LoadingBar.Visibility = Visibility.Collapsed;
             OverviewPane.Visibility = Visibility.Visible;
@@ -482,10 +719,14 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         if (row.Get(VmIdentityFields.State) is { HasValue: true } status)
         {
             if (status.Value != state) runtimeVersion++;
-            if (status.Value == VmState.Running && state != VmState.Running)
+            if (status.Value == VmState.Running && state is not null and not VmState.Running)
             {
                 ClearOverviewMetricsOnStart();
                 ClearDashboardErrorBanner();
+            }
+            else if (status.Value is VmState.PoweredOff or VmState.Saved or VmState.Suspended && current != null)
+            {
+                InvalidateTelemetryHistory(current.Id);
             }
             state = status.Value;
             ShowVmArtwork(state == VmState.Running);
@@ -627,7 +868,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 if (!CurrentOperation()) return;
                 if (action == VmPowerAction.Start
                     && originalState == VmState.PoweredOff
-                    && (((App)Application.Current).Appearance?.Settings.AutoOpenConsole ?? false)
+                    && (((App)Application.Current).Appearance?.Settings.GetAutoOpenConsole(vm.Id) ?? false)
                     && CurrentVmOperation())
                 {
                     OnConnectClick(this, new RoutedEventArgs());
@@ -843,7 +1084,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
 
     private void SyncNoticeBannerClearance()
     {
-        double bottom = DashboardNoticeBanner.Visibility == Visibility.Visible && DashboardNoticeBanner.ActualHeight > 0
+        bool edgeToEdgeCanvas = SettingsHost.Content is Settings.VmCheckpointSettingsView;
+        double bottom = !edgeToEdgeCanvas && DashboardNoticeBanner.Visibility == Visibility.Visible && DashboardNoticeBanner.ActualHeight > 0
             ? Math.Ceiling(DashboardNoticeBanner.ActualHeight) + 12
             : 0;
         var settingsMargin = new Thickness(0, 0, 0, bottom);

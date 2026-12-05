@@ -121,14 +121,12 @@
          <FontIcon Glyph="&#xE70D;" FontSize="10" Opacity="0.72" VerticalAlignment="Center"/>
         </StackPanel>
        </Button>
-       <Button x:Name="GuidBadgeButton" Click="OnCopyGuidClick"
+       <Border x:Name="GuidBadgeButton"
                Background="{ThemeResource VmBadgeBrush}" BorderBrush="{ThemeResource VmStrokeBrush}"
-               BorderThickness="1" CornerRadius="4" Padding="10,4">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-         <TextBlock x:Name="GuidText" Style="{StaticResource BadgeText}" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis"/>
-         <FontIcon Glyph="&#xE8C8;" FontSize="10" Opacity="0.72" VerticalAlignment="Center"/>
-        </StackPanel>
-       </Button>
+               BorderThickness="1" CornerRadius="4" Padding="10,4" VerticalAlignment="Center">
+        <TextBlock x:Name="GuidText" Style="{StaticResource BadgeText}" Typography.NumeralAlignment="Tabular"
+                   TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True"/>
+       </Border>
       </StackPanel>
 
       <StackPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Spacing="8" VerticalAlignment="Center" MinWidth="110">
@@ -166,7 +164,7 @@
     </Grid>
    </Border>
 
-   <Grid x:Name="PageTabsRow" Grid.Row="1" Margin="16,12,16,12" MinHeight="44" ColumnSpacing="12">
+   <Grid x:Name="PageTabsRow" Grid.Row="1" Margin="16,10,16,8" ColumnSpacing="12">
     <Grid.ColumnDefinitions>
      <ColumnDefinition Width="*"/>
      <ColumnDefinition Width="Auto"/>
@@ -215,11 +213,15 @@
          <Border x:Name="OverviewDetailIconBox" Width="36" Height="36" CornerRadius="7" VerticalAlignment="Center"
                  Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
-          <FontIcon x:Name="OverviewDetailIcon" FontSize="16" RenderTransformOrigin="0.5,0.5">
-           <FontIcon.RenderTransform>
-            <RotateTransform x:Name="OverviewDetailIconRotation" Angle="0"/>
-           </FontIcon.RenderTransform>
-          </FontIcon>
+          <Grid>
+           <FontIcon x:Name="OverviewDetailIcon" FontSize="16" RenderTransformOrigin="0.5,0.5">
+            <FontIcon.RenderTransform>
+             <RotateTransform x:Name="OverviewDetailIconRotation" Angle="0"/>
+            </FontIcon.RenderTransform>
+           </FontIcon>
+           <ContentPresenter x:Name="OverviewDetailCustomIconHost" Visibility="Collapsed"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
          </Border>
          <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
           <Grid ColumnSpacing="8">
@@ -269,8 +271,7 @@
           <StackPanel x:Name="NetworkDetailContent" Spacing="10"/>
          </StackPanel>
          <StackPanel x:Name="GpuDetailPanel" Spacing="10" Visibility="Collapsed">
-          <TextBlock x:Name="GpuMessage" Opacity="0.6" TextWrapping="Wrap" Margin="2,0"/>
-          <Grid x:Name="GpuCharts" ColumnSpacing="8" RowSpacing="8" Visibility="Collapsed"/>
+          <Grid x:Name="GpuCharts" ColumnSpacing="8" RowSpacing="8"/>
           <Border x:Name="GpuKvCard"/>
          </StackPanel>
         </Grid>

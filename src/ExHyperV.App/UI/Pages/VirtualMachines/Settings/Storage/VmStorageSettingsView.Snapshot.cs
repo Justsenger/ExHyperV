@@ -177,8 +177,8 @@ public sealed partial class VmStorageSettingsView
 
             case "vm-storage-task":
                 taskView = new StorageTask(
-                    L10n.Get("Storage_ConvertFixed"),
-                    [L10n.Get("Storage_VerifySourceChain"), L10n.Get("Storage_ConvertFixed"), L10n.Get("Storage_VerifyExport")],
+                    L10n.Get("Storage_ApplyDeviceSettings"),
+                    [L10n.Format("Storage_ResizeStep", 256), L10n.Get("Storage_ConvertFixed"), L10n.Get("Storage_MoveSlot")],
                     diskSys.DeviceToken)
                 {
                     Step = 1,
@@ -190,11 +190,12 @@ public sealed partial class VmStorageSettingsView
 
             case "vm-storage-remove-confirm":
                 ShowList();
+                var diskWhat = L10n.Get("Storage_DiskFile");
                 _ = ConfirmAsync(
-                    L10n.Get("Storage_RemoveDevice"),
-                    L10n.Get("Storage_MergeWarning"),
-                    L10n.Get("Common_Remove"),
-                    diskSys.PathOrDiskNumber);
+                    L10n.Format("Storage_ConfirmDeleteFile", diskWhat),
+                    L10n.Format("Storage_ConfirmDeleteFileBody", diskWhat),
+                    diskSys.PathOrDiskNumber,
+                    L10n.Get("Host_Switches_Delete"));
                 await Task.Delay(180);
                 break;
 

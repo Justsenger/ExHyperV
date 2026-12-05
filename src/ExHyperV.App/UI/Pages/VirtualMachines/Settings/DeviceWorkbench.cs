@@ -20,14 +20,17 @@ internal static class DeviceWorkbench
 
     internal static Button AddDeviceCard(FrameworkElement scope, string label, bool empty)
     {
+        var identity = DeviceIdentity(scope, label, new FontIcon { FontFamily = AppFonts.SegoeFluent, FontSize = 16, Glyph = "\uE710" }, 13.5);
+        if (identity.Children.Count > 1 && identity.Children[1] is TextBlock title)
+            title.FontWeight = FontWeights.Medium;
         var button = new Button
         {
-            Content = DeviceIdentity(scope, label, "\uE710"),
+            Content = identity,
             Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = ThemeHelper.ThemeBrush(scope, empty ? "CardBackgroundFillColorDefaultBrush" : "SubtleFillColorTertiaryBrush"),
             BorderBrush = ThemeHelper.ThemeBrush(scope, "CardStrokeColorDefaultBrush"), BorderThickness = new(1),
-            Padding = new(16, 10, 16, 10), CornerRadius = new(8), MinHeight = empty ? 68 : 60
+            Padding = new(16, 12, 16, 12), CornerRadius = new(8), MinHeight = 64
         };
         AutomationProperties.SetName(button, label);
         return button;
@@ -258,6 +261,7 @@ internal static class DeviceWorkbench
         var header = new Grid
         {
             Padding = new Thickness(16, 12, 16, 12),
+            MinHeight = 62,
             ColumnSpacing = 12
         };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -356,35 +360,6 @@ internal static class DeviceWorkbench
             Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorPrimaryBrush"),
             VerticalAlignment = VerticalAlignment.Center
         });
-
-        if (!string.IsNullOrWhiteSpace(copyValue))
-        {
-            var copyIcon = new FontIcon
-            {
-                Glyph = "\uF32C",
-                FontFamily = AppFonts.FluentSystem,
-                FontSize = 14,
-                Foreground = ThemeHelper.ThemeBrush(scope, "TextFillColorSecondaryBrush")
-            };
-            var copyBtn = InlineMiniButton(copyIcon, copyLabel ?? L10n.Format("Dev_CopyLabeledValue", title, copyValue));
-            int copyGeneration = 0;
-            copyBtn.Click += async (_, _) => await UiEvent.RunAsync(async () =>
-            {
-                if (!TryCopyText(copyValue, onError)) return;
-                int token = ++copyGeneration;
-                copyIcon.FontFamily = AppFonts.SegoeFluent;
-                copyIcon.FontSize = 11.5;
-                copyIcon.Glyph = "\uE73E";
-                ToolTipService.SetToolTip(copyBtn, L10n.Get("Dev_Copied"));
-                await Task.Delay(1600);
-                if (copyGeneration != token || !copyBtn.IsLoaded) return;
-                copyIcon.FontFamily = AppFonts.FluentSystem;
-                copyIcon.FontSize = 14;
-                copyIcon.Glyph = "\uF32C";
-                ToolTipService.SetToolTip(copyBtn, copyLabel ?? L10n.Format("Dev_CopyValueTooltip", copyValue));
-            });
-            headRow.Children.Add(copyBtn);
-        }
 
         if (onReveal != null)
         {
@@ -593,6 +568,14 @@ internal static class DeviceWorkbench
         return card;
     }
 
+    internal sealed record PivotTabSpec(
+        string Glyph,
+        string Label,
+        bool Active,
+        Action OnSelect,
+        bool Enabled = true,
+        string? DisabledTooltip = null);
+
     internal static Border PivotHeader(
         FrameworkElement scope,
         IReadOnlyList<(string Glyph, string Label, bool Active, Action OnSelect)> tabs,
@@ -604,7 +587,19 @@ internal static class DeviceWorkbench
         IReadOnlyList<(string Glyph, string Label, bool Active, Action OnSelect)> tabs,
         Action? onBack,
         Button? trailingButton,
-        double actionBottomMargin)
+        double actionBottomMargin) => PivotHeader(
+            scope,
+            tabs.Select(t => new PivotTabSpec(t.Glyph, t.Label, t.Active, t.OnSelect)).ToArray(),
+            onBack,
+            trailingButton,
+            actionBottomMargin);
+
+    internal static Border PivotHeader(
+        FrameworkElement scope,
+        IReadOnlyList<PivotTabSpec> tabs,
+        Action? onBack = null,
+        Button? trailingButton = null,
+        double actionBottomMargin = 0)
     {
         var tabRow = new StackPanel
         {
@@ -613,25 +608,28 @@ internal static class DeviceWorkbench
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        foreach (var (glyph, label, active, onSelect) in tabs)
+        foreach (var tab in tabs)
         {
+            bool active = tab.Active && tab.Enabled;
             var fg = ThemeHelper.ThemeBrush(scope, active ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush");
             var button = new Button
             {
                 Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"],
                 Height = 40,
                 Padding = new Thickness(12, 0, 12, 2),
-                CornerRadius = new CornerRadius(6, 6, 0, 0),
+                CornerRadius = new CornerRadius(6),
+                IsEnabled = tab.Enabled,
+                Opacity = tab.Enabled ? 1.0 : 0.45,
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
                     Spacing = 7,
                     Children =
                     {
-                        new FontIcon { Glyph = glyph, FontFamily = AppFonts.SegoeFluent, FontSize = 15, Foreground = fg },
+                        new FontIcon { Glyph = tab.Glyph, FontFamily = AppFonts.SegoeFluent, FontSize = 15, Foreground = fg },
                         new TextBlock
                         {
-                            Text = label,
+                            Text = tab.Label,
                             FontSize = 13.5,
                             FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium,
                             Foreground = fg,
@@ -640,10 +638,12 @@ internal static class DeviceWorkbench
                     }
                 }
             };
-            button.Click += (_, _) => onSelect();
+            button.Click += (_, _) => tab.OnSelect();
 
-            var slot = new Grid();
+            var slot = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
             slot.Children.Add(button);
+            if (!tab.Enabled && !string.IsNullOrWhiteSpace(tab.DisabledTooltip))
+                ToolTipService.SetToolTip(slot, tab.DisabledTooltip);
             if (active)
             {
                 slot.Children.Add(new Border
@@ -699,8 +699,6 @@ internal static class DeviceWorkbench
 
         return new Border
         {
-            BorderBrush = ThemeHelper.ThemeBrush(scope, "DividerStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(0, 0, 0, 1),
             Child = headerChild
         };
     }

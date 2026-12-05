@@ -32,14 +32,14 @@ public sealed partial class VmProcessorSettingsView
             UpdateGroupActions();
         };
         groupActions.Add((grouped, apply, revert));
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 14, 0, 0) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(revert);
         actions.Children.Add(apply);
+        sectionTrailingActions.Add(actions);
         var grid = new SettingsFieldPanel();
         foreach (var row in rows) grid.Children.Add(row);
-        var content = new StackPanel { Spacing = 16, Padding = new Thickness(0, 0, 0, 12) };
+        var content = new StackPanel { Padding = new Thickness(0, 0, 0, 12) };
         content.Children.Add(grid);
-        content.Children.Add(actions);
         sections.Add((title, new Border { Child = content }));
     }
 

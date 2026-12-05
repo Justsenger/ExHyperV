@@ -11,7 +11,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 public sealed partial class VmDeviceOperationsView : VmSettingsView
 {
     private readonly string section;
-    private readonly StackPanel cards = new() { Spacing = 12, Margin = new Thickness(0, 4, 0, 24) };
+    private readonly StackPanel cards = new() { Spacing = 10, Margin = new Thickness(0, 0, 0, 20) };
 
     internal VmDeviceOperationsView(Guid vm, string section) : base(vm)
     {

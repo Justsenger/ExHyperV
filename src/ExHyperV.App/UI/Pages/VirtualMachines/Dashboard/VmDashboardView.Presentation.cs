@@ -19,14 +19,6 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 
 public sealed partial class VmDashboardView
 {
-    private readonly VmUsageChart[] gpuCharts =
-    [
-        new(L10n.Get("Overview_Gpu3d"), VmUsageChartKind.Gpu),
-        new(L10n.Get("Overview_GpuCopy"), VmUsageChartKind.Gpu),
-        new(L10n.Get("Overview_GpuEncode"), VmUsageChartKind.Gpu),
-        new(L10n.Get("Overview_GpuDecode"), VmUsageChartKind.Gpu)
-    ];
-    private readonly double?[] gpuValues = new double?[4];
     private readonly Dictionary<string, SolidColorBrush> themedBrushes = new();
     private readonly SolidColorBrush powerRunningBackground = new(Windows.UI.Color.FromArgb(255, 244, 67, 54));
     private readonly SolidColorBrush powerRunningForeground = new(Colors.White);
@@ -97,70 +89,167 @@ public sealed partial class VmDashboardView
     {
         GpuCharts.ColumnDefinitions.Add(new()); GpuCharts.ColumnDefinitions.Add(new());
         GpuCharts.RowDefinitions.Add(new()); GpuCharts.RowDefinitions.Add(new());
-        for (int i = 0; i < 4; i++)
+    }
+
+    private void MountSelectedGpuCharts(GpuEntry? entry)
+    {
+        GpuCharts.Children.Clear();
+        if (entry == null) return;
+        if (entry.Charts.Length == 1)
         {
-            Grid.SetColumn(gpuCharts[i], i % 2); Grid.SetRow(gpuCharts[i], i / 2);
-            GpuCharts.Children.Add(gpuCharts[i]);
+            var chart = entry.Charts[0];
+            Grid.SetRow(chart, 0);
+            Grid.SetColumn(chart, 0);
+            Grid.SetColumnSpan(chart, 2);
+            GpuCharts.Children.Add(chart);
+            return;
+        }
+        for (int i = 0; i < entry.Charts.Length; i++)
+        {
+            var chart = entry.Charts[i];
+            Grid.SetColumn(chart, i % 2);
+            Grid.SetRow(chart, i / 2);
+            Grid.SetColumnSpan(chart, 1);
+            GpuCharts.Children.Add(chart);
+        }
+    }
+
+    private void ClearAllGpuCharts()
+    {
+        foreach (var gpu in gpuEntries)
+        {
+            Array.Clear(gpu.Values);
+            foreach (var chart in gpu.Charts) chart.Clear();
+        }
+    }
+
+    private void SetAllGpuChartsInactive()
+    {
+        foreach (var gpu in gpuEntries)
+        {
+            Array.Clear(gpu.Values);
+            foreach (var chart in gpu.Charts) chart.SetInactive();
         }
     }
 
     private void UpdateGpuVisibility()
     {
-        bool perDevice = gpuEntries.Count == 1;
-        bool waitingDriver = state == VmState.Running && gpuDriverBound == false;
-        bool showCharts = perDevice && !waitingDriver;
-        GpuCharts.Visibility = showCharts ? Visibility.Visible : Visibility.Collapsed;
-        GpuMessage.Visibility = showCharts ? Visibility.Collapsed : Visibility.Visible;
-        GpuMessage.Text = hasGpu == false ? L10n.Get("Overview_NoGpu")
-            : gpuEntries.Count > 1 ? L10n.Get("Overview_GpuMultiWait")
-            : waitingDriver ? L10n.Get("Overview_GpuWaitingDriver") : "";
+        GpuCharts.Visibility = gpuEntries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateGpuCharts(VmQueryRow row)
     {
         if (row.Get(VmGpuPerformanceFields.HasGpuEngineInstance) is { HasValue: true } bound)
             gpuDriverBound = bound.Value;
-        UpdateGpuVisibility();
-        if (gpuEntries.Count != 1) return;
+        if (gpuEntries.Count == 0)
+        {
+            UpdateGpuVisibility();
+            return;
+        }
 
-        ulong? nextDedicated = row.Get(VmGpuPerformanceFields.DedicatedMemoryUsedBytes) is { HasValue: true } ded ? ded.Value : gpuDedicatedUsedBytes;
-        ulong? nextShared = row.Get(VmGpuPerformanceFields.SharedMemoryUsedBytes) is { HasValue: true } shared ? shared.Value : gpuSharedUsedBytes;
-        ulong? nextLocal = row.Get(VmGpuPerformanceFields.LocalMemoryUsedBytes) is { HasValue: true } local ? local.Value : gpuLocalUsedBytes;
-        bool memoryChanged = nextDedicated != gpuDedicatedUsedBytes
-            || nextShared != gpuSharedUsedBytes
-            || nextLocal != gpuLocalUsedBytes;
-        gpuDedicatedUsedBytes = nextDedicated;
-        gpuSharedUsedBytes = nextShared;
-        gpuLocalUsedBytes = nextLocal;
-        if (memoryChanged) RefreshSelectedGpuKvCard();
+        var adapterRows = row.GetCollection(VmQueryCollection.GpuAssignments).Rows
+            .ToDictionary(r => r.Key, StringComparer.OrdinalIgnoreCase);
 
-        VmQueryField<double>[] fields =
+        VmQueryField<double>[] adapterGpuFields =
+        [
+            VmGpuPerformanceFields.AdapterGpu3d,
+            VmGpuPerformanceFields.AdapterGpuCopy,
+            VmGpuPerformanceFields.AdapterGpuEncode,
+            VmGpuPerformanceFields.AdapterGpuDecode
+        ];
+        VmQueryField<double>[] vmGpuFields =
         [
             VmGpuPerformanceFields.Gpu3d,
             VmGpuPerformanceFields.GpuCopy,
             VmGpuPerformanceFields.GpuEncode,
             VmGpuPerformanceFields.GpuDecode
         ];
-        for (int i = 0; i < 4; i++)
+
+        bool anyMemoryChanged = false;
+        bool singleAdapterFallback = gpuEntries.Count == 1;
+
+        foreach (var gpu in gpuEntries)
         {
-            if (row.Get(fields[i]) is { HasValue: true } sample && double.IsFinite(sample.Value))
+            adapterRows.TryGetValue(gpu.Key, out var adRow);
+
+            if (adRow?.Get(VmGpuPerformanceFields.AdapterHasEngineInstance) is { HasValue: true } adBound)
+                gpu.EngineBound = adBound.Value;
+            else if (gpuDriverBound.HasValue)
+                gpu.EngineBound = gpuDriverBound.Value;
+
+            ulong? nextDedicated = adRow?.Get(VmGpuPerformanceFields.AdapterDedicatedMemoryUsedBytes) is { HasValue: true } adDed
+                ? adDed.Value
+                : (singleAdapterFallback && row.Get(VmGpuPerformanceFields.DedicatedMemoryUsedBytes) is { HasValue: true } vmDed ? vmDed.Value : gpu.DedicatedUsedBytes);
+            ulong? nextShared = adRow?.Get(VmGpuPerformanceFields.AdapterSharedMemoryUsedBytes) is { HasValue: true } adShared
+                ? adShared.Value
+                : (singleAdapterFallback && row.Get(VmGpuPerformanceFields.SharedMemoryUsedBytes) is { HasValue: true } vmShared ? vmShared.Value : gpu.SharedUsedBytes);
+            ulong? nextLocal = adRow?.Get(VmGpuPerformanceFields.AdapterLocalMemoryUsedBytes) is { HasValue: true } adLocal
+                ? adLocal.Value
+                : (singleAdapterFallback && row.Get(VmGpuPerformanceFields.LocalMemoryUsedBytes) is { HasValue: true } vmLocal ? vmLocal.Value : gpu.LocalUsedBytes);
+
+            if (nextDedicated != gpu.DedicatedUsedBytes || nextShared != gpu.SharedUsedBytes || nextLocal != gpu.LocalUsedBytes)
             {
-                double clamped = Math.Clamp(sample.Value, 0, 100);
-                gpuCharts[i].Add(clamped, $"{clamped:N1}%");
-                gpuValues[i] = clamped;
+                gpu.DedicatedUsedBytes = nextDedicated;
+                gpu.SharedUsedBytes = nextShared;
+                gpu.LocalUsedBytes = nextLocal;
+                anyMemoryChanged = true;
+            }
+
+            if (gpu.EngineBound == false)
+            {
+                foreach (var chart in gpu.Charts) chart.SetInactive();
+                continue;
+            }
+
+            if (gpu.DeviceKind == GpuDeviceKind.Npu)
+            {
+                double? computeVal = adRow?.Get(VmGpuPerformanceFields.AdapterGpuCompute) is { HasValue: true } adComp && double.IsFinite(adComp.Value)
+                    ? adComp.Value
+                    : (singleAdapterFallback && row.Get(VmGpuPerformanceFields.GpuCompute) is { HasValue: true } vmComp && double.IsFinite(vmComp.Value) ? vmComp.Value : null);
+                if (computeVal.HasValue && gpu.Charts.Length > 0)
+                {
+                    double clamped = Math.Clamp(computeVal.Value, 0, 100);
+                    gpu.Charts[0].Add(clamped, $"{clamped:N1}%");
+                    gpu.Values[0] = clamped;
+                    gpu.ReadingText = $"{clamped:N1}%";
+                    if (overviewRailByKey.TryGetValue("gpu:" + gpu.Key, out var rail))
+                    {
+                        rail.Sparkline.Add(clamped);
+                        rail.StatText.Text = gpu.ReadingText;
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 4 && i < gpu.Charts.Length; i++)
+                {
+                    double? sampleVal = adRow?.Get(adapterGpuFields[i]) is { HasValue: true } adSample && double.IsFinite(adSample.Value)
+                        ? adSample.Value
+                        : (singleAdapterFallback && row.Get(vmGpuFields[i]) is { HasValue: true } vmSample && double.IsFinite(vmSample.Value) ? vmSample.Value : null);
+                    if (sampleVal.HasValue)
+                    {
+                        double clamped = Math.Clamp(sampleVal.Value, 0, 100);
+                        gpu.Charts[i].Add(clamped, $"{clamped:N1}%");
+                        gpu.Values[i] = clamped;
+                    }
+                }
+                if (gpu.Values.Any(v => v.HasValue))
+                {
+                    double peak = gpu.Values.Where(v => v.HasValue).Max(v => v!.Value);
+                    gpu.ReadingText = $"{peak:N1}%";
+                    if (overviewRailByKey.TryGetValue("gpu:" + gpu.Key, out var rail))
+                    {
+                        rail.Sparkline.Add(peak);
+                        rail.StatText.Text = gpu.ReadingText;
+                    }
+                }
             }
         }
-        if (gpuValues.Any(value => value.HasValue))
-        {
-            double peak = gpuValues.Where(v => v.HasValue).Max(v => v!.Value);
-            gpuReadingText = $"{peak:N1}%";
-            gpuEntries[0].ReadingText = gpuReadingText;
-            if (overviewRailByKey.TryGetValue("gpu:" + gpuEntries[0].Key, out var rail))
-            {
-                rail.Sparkline.Add(peak);
-                rail.StatText.Text = gpuReadingText;
-            }
-        }
+
+        UpdateGpuVisibility();
+        if (anyMemoryChanged) RefreshSelectedGpuKvCard();
+        if (selectedOverviewKey.StartsWith("gpu:", StringComparison.Ordinal))
+            UpdateOverviewDetailHeader();
     }
 
     private void OnConnectClick(object sender, RoutedEventArgs e)

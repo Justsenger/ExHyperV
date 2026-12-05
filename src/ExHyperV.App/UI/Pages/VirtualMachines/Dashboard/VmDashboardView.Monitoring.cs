@@ -19,6 +19,8 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 public sealed partial class VmDashboardView
 {
     private static readonly TimeSpan MetricInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan GpuWarmupInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan BackgroundMetricGrace = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan PreviewInterval = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan UptimeFreshness = TimeSpan.FromSeconds(4);
     private DispatcherQueueTimer uptimeTimer = null!;
@@ -99,7 +101,7 @@ public sealed partial class VmDashboardView
     }
 
     private bool IsCurrentPreview(Guid id, CancellationTokenSource source, int version)
-        => !source.IsCancellationRequested && ReferenceEquals(cancellation, source) && current?.Id == id
+        => pageAttached && !source.IsCancellationRequested && ReferenceEquals(cancellation, source) && current?.Id == id
             && stateVerified && state == VmState.Running && runtimeVersion == version;
 
     private static readonly SolidColorBrush MonitorScreenFrameIdleBrush = new(Color.FromArgb(255, 38, 38, 38));
@@ -510,6 +512,20 @@ public sealed partial class VmDashboardView
         memMaxMiB = maxMiB;
         memPressurePercent ??= 83;
         memDemandMiB ??= 2458;
+        stateVerified = true;
+        state = VmState.Running;
+        lastMemoryKvState = null;
+        RenderMemoryKvCard();
+        UpdateOverviewDetailHeader();
+        return Task.CompletedTask;
+    }
+
+    internal Task ShowFixedMemorySnapshotAsync()
+    {
+        SelectOverviewResource("mem");
+        memDynamicEnabled = false;
+        memPressurePercent ??= 98;
+        memDemandMiB ??= 3011;
         stateVerified = true;
         state = VmState.Running;
         lastMemoryKvState = null;

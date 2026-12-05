@@ -59,7 +59,7 @@ public sealed partial class VmNetworkSettingsView
         foreach (var divider in ((StackPanel)group.Child).Children.OfType<Border>()) divider.Margin = new Thickness(0);
         page.Children.Add(group);
         var busy = new ProgressRing { Width = 18, Height = 18, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-        var submit = Command(L10n.Get("Net_AddAdapter"), async () => await RunAsync(async () =>
+        var submit = Command(L10n.Get("Pcie_Add"), async () => await RunAsync(async () =>
         {
             if (!CanWrite) return;
             string? mac = form.IsStaticMac ? RequireStaticMac(form.MacAddress) : null;
@@ -86,7 +86,6 @@ public sealed partial class VmNetworkSettingsView
     private static ToggleSwitch PortSwitch()
     {
         var toggle = Switch();
-        toggle.Width = 40;
         toggle.Resources["ToggleSwitchPreContentMargin"] = 6d;
         toggle.Resources["ToggleSwitchPostContentMargin"] = 6d;
         return toggle;
@@ -225,25 +224,14 @@ public sealed partial class VmNetworkSettingsView
         {
             Text = dynamicMac ?? (policy?.Saved.IsStaticMac == true ? L10n.Get("Net_AutoAssign") : L10n.Get("Net_Unassigned")),
             FontFamily = AppFonts.Monospace, FontSize = 12.5,
-            CharacterSpacing = 24, VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush")
-        };
-        var copy = InlineMiniButton(new FontIcon
-        {
-            Glyph = "\uE8C8", FontFamily = AppFonts.SegoeFluent, FontSize = 11.5,
-            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush")
-        }, L10n.Get("Net_CopyMac"));
-        string? CopyValue() => form.IsStaticMac ? VmNetworkService.NormalizeStaticMac(input.Text) : dynamicMac;
-        copy.Click += (_, _) =>
-        {
-            if (CopyValue() is string value && TryCopyText(FormatMac(value), ShowError))
-                ShowAppliedToast(L10n.Get("Net_CopiedMac"));
+            CharacterSpacing = 24, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
+            IsTextSelectionEnabled = true
         };
         void Sync()
         {
             input.Visibility = form.IsStaticMac ? Visibility.Visible : Visibility.Collapsed;
             preview.Visibility = !adding && !form.IsStaticMac ? Visibility.Visible : Visibility.Collapsed;
-            copy.Visibility = adding ? Visibility.Collapsed : Visibility.Visible;
-            copy.IsEnabled = CopyValue() != null;
         }
         input.TextChanged += (_, _) =>
         {
@@ -267,6 +255,6 @@ public sealed partial class VmNetworkSettingsView
         string help = adding
             ? L10n.Get("Net_AddStaticMacHelp")
             : L10n.Get("Net_ChangeStaticMacHelp");
-        return PortSetting(L10n.Get("Net_StaticMac"), help, Actions(10, input, preview, copy, toggle), MacLock);
+        return PortSetting(L10n.Get("Net_StaticMac"), help, Actions(10, input, preview, toggle), MacLock);
     }
 }

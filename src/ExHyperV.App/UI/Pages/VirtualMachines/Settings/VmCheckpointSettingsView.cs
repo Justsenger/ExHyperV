@@ -1,11 +1,13 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.UI;
+using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -15,6 +17,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
 using Windows.System;
+using Windows.UI.Core;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 
@@ -39,14 +42,22 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private readonly Canvas canvas = new() { Background = new SolidColorBrush(Colors.Transparent), RenderTransformOrigin = new Point(0, 0) };
     private readonly CompositeTransform viewportTransform = new();
     private readonly ContentControl interactiveHost = new() { IsEnabled = false, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-    private readonly Border disabledBanner = new()
+    private readonly StackPanel bottomControls = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = 10,
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(0, 0, 14, 14)
+    };
+    private readonly ToggleSwitch enabledToggle = new()
     {
         Visibility = Visibility.Collapsed,
-        HorizontalAlignment = HorizontalAlignment.Left,
-        VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new Thickness(14, 0, 0, 14),
-        CornerRadius = new CornerRadius(6),
-        Padding = new Thickness(12, 6, 8, 6)
+        OnContent = "",
+        OffContent = "",
+        MinWidth = 0,
+        Padding = new Thickness(0),
+        VerticalAlignment = VerticalAlignment.Center
     };
     private readonly Border pendingBanner = new()
     {
@@ -65,9 +76,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         Height = 34,
         Padding = new Thickness(0),
         CornerRadius = new CornerRadius(6),
-        HorizontalAlignment = HorizontalAlignment.Right,
-        VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new Thickness(0, 0, 14, 14)
+        VerticalAlignment = VerticalAlignment.Center
     };
     private readonly FontIcon fullscreenIcon = new()
     {
@@ -87,9 +96,13 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private readonly List<string> stopFailures = [];
     private ContentDialog? dialog;
     private Border? renameEditor;
-    private bool started, stopped, busy, checkpointsEnabled, dragging, stateAvailable, isFullscreen, hasUserTransform;
+    private bool started, stopped, busy, checkpointsEnabled, syncingEnabledToggle, dragging, pinching, suppressCardClick, stateAvailable, isFullscreen, hasUserTransform;
     private double zoom = 1.0;
+    private uint? panPointerId;
     private Point? pointerPosition;
+    private readonly Dictionary<uint, Point> activeTouchPointers = [];
+    private double lastPinchDistance;
+    private Point lastPinchCenter;
 
     internal event Action<bool>? BusyChanged;
     internal event Action<bool>? FullscreenChanged;
@@ -107,17 +120,18 @@ public sealed partial class VmCheckpointSettingsView : UserControl
             viewportClip.Rect = new Rect(0, 0, args.NewSize.Width, args.NewSize.Height);
             if (stateAvailable && !hasUserTransform) CenterView();
         };
-        viewport.PointerPressed += PanPressed;
-        viewport.PointerMoved += PanMoved;
-        viewport.PointerReleased += PanReleased;
-        viewport.PointerCanceled += PanReleased;
+        viewport.ManipulationMode = ManipulationModes.None;
+        viewport.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(PanPressed), handledEventsToo: true);
+        viewport.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(PanMoved), handledEventsToo: true);
+        viewport.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(PanReleased), handledEventsToo: true);
+        viewport.AddHandler(UIElement.PointerCanceledEvent, new PointerEventHandler(PanCanceled), handledEventsToo: true);
+        viewport.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(PanCaptureLost), handledEventsToo: true);
         viewport.PointerWheelChanged += ViewportWheelChanged;
 
         interactiveHost.Content = viewport;
         layout.Children.Add(interactiveHost);
 
-        InitializeDisabledBanner();
-        layout.Children.Add(disabledBanner);
+        InitializeEnabledToggle();
 
         pendingBanner.Background = Brush("CardBackgroundFillColorDefaultBrush");
         pendingBanner.BorderBrush = Brush("CardStrokeColorDefaultBrush");
@@ -128,11 +142,15 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         fullscreenButton.Content = fullscreenIcon;
         UpdateFullscreenButtonVisual();
         fullscreenButton.Click += (_, _) => SetFullscreen(!isFullscreen);
-        layout.Children.Add(fullscreenButton);
+        bottomControls.Children.Add(enabledToggle);
+        bottomControls.Children.Add(fullscreenButton);
+        layout.Children.Add(bottomControls);
 
         Content = layout;
+        ProtectedCursor = ContextMenuHelper.CreateArrowCursor();
         PreviewKeyDown += OnPreviewKeyDown;
         Loaded += (_, _) => { if (!started) { started = true; operation = RunAsync(() => LoadAsync()); } };
+        Unloaded += (_, _) => ResetPointerState();
     }
 
     internal void BindFeedbackHost(IDashboardFeedbackHost host) => feedbackHost = host;
@@ -144,37 +162,24 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         return stopping = StopCoreAsync();
     }
 
-    private void InitializeDisabledBanner()
+    private void InitializeEnabledToggle()
     {
-        disabledBanner.Background = Brush("CardBackgroundFillColorDefaultBrush");
-        disabledBanner.BorderBrush = Brush("CardStrokeColorDefaultBrush");
-        disabledBanner.BorderThickness = new Thickness(1);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        row.Children.Add(new TextBlock
+        ToolTipService.SetToolTip(enabledToggle, L10n.Get("Dash_Tab_Checkpoints"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(enabledToggle, L10n.Get("Dash_Tab_Checkpoints"));
+        enabledToggle.Toggled += (_, _) =>
         {
-            Text = L10n.Get("Cp_DisabledBanner"),
-            FontSize = 12.5,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        var enableBtn = new Button
-        {
-            Content = L10n.Get("Cp_EnableAction"),
-            Padding = new Thickness(10, 4, 10, 4),
-            FontSize = 12
+            if (syncingEnabledToggle || busy || stopped || !stateAvailable) return;
+            bool target = enabledToggle.IsOn;
+            if (target == checkpointsEnabled) return;
+            operation = RunAsync(() => MutateAsync(() => VmCheckpointService.SetCheckpointsEnabledAsync(vmId, target), selected?.Id));
         };
-        enableBtn.Click += (_, _) =>
-        {
-            if (busy || stopped || !stateAvailable) return;
-            operation = RunAsync(() => MutateAsync(() => VmCheckpointService.SetCheckpointsEnabledAsync(vmId, true), selected?.Id));
-        };
-        row.Children.Add(enableBtn);
-        disabledBanner.Child = row;
     }
 
     private async Task StopCoreAsync()
     {
         stopFailures.Clear();
         stopped = true;
+        ResetPointerState();
         SetFullscreen(false);
         CloseRenameEditor();
         dialog?.Hide();
@@ -218,6 +223,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private async Task RunAsync(Func<Task> action)
     {
         if (busy || stopped) return;
+        ResetPointerState();
         busy = true;
         IsEnabled = false;
         BusyChanged?.Invoke(true);
@@ -225,7 +231,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         feedbackHost?.ClearSettingsNotice();
         try { await action(); }
         catch (Exception ex) { ExHyperV.App.Diagnostics.AppDiagnostics.Failure(nameof(VmCheckpointSettingsView), "OperationFailed", ex); ShowError(CoreMessageResolver.ResolveException(ex)); }
-        finally { busy = false; IsEnabled = !stopped; BusyChanged?.Invoke(false); }
+        finally { busy = false; IsEnabled = !stopped; enabledToggle.IsEnabled = stateAvailable && !stopped; interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !stopped; BusyChanged?.Invoke(false); }
     }
 
     private async Task LoadAsync(string? selectedId = null)
@@ -259,7 +265,6 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         stateAvailable = true;
         DrawTree();
         RefreshOverlays();
-        interactiveHost.IsEnabled = true;
         if (!hasUserTransform) DispatcherQueue.TryEnqueue(CenterView);
     }
 
@@ -293,7 +298,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     {
         if (PendingWrites.TryGetValue(vmId, out var pending))
         {
-            disabledBanner.Visibility = Visibility.Collapsed;
+            enabledToggle.Visibility = Visibility.Collapsed;
+            interactiveHost.Opacity = 1.0;
             pendingContent.Children.Clear();
             pendingContent.Children.Add(new TextBlock { Text = pending.Detail, TextWrapping = TextWrapping.Wrap, FontSize = 12.5 });
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -312,7 +318,19 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
 
         pendingBanner.Visibility = Visibility.Collapsed;
-        disabledBanner.Visibility = stateAvailable && !checkpointsEnabled ? Visibility.Visible : Visibility.Collapsed;
+        syncingEnabledToggle = true;
+        try
+        {
+            enabledToggle.IsOn = checkpointsEnabled;
+            enabledToggle.IsEnabled = stateAvailable && !busy;
+            enabledToggle.Visibility = stateAvailable ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally
+        {
+            syncingEnabledToggle = false;
+        }
+        interactiveHost.Opacity = stateAvailable && !checkpointsEnabled ? 0.42 : 1.0;
+        interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !busy && !stopped;
     }
 
     private async Task RetryMountCleanupAsync(PendingWrite pending, CheckpointNode mount)
@@ -651,13 +669,22 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
         button.Click += (_, _) =>
         {
-            if (dragging || busy || stopped) return;
+            if (dragging || pinching || suppressCardClick || busy || stopped) return;
             SelectNodeInPlace(node);
         };
 
         if (isCurrent || VmCheckpointService.CanOperateHistoricalNode(node))
         {
-            button.ContextFlyout = BuildNodeContextMenu(node);
+            button.ContextRequested += (_, args) =>
+            {
+                if (busy || stopped || !checkpointsEnabled) return;
+                args.Handled = true;
+                var menu = BuildNodeContextMenu(node);
+                if (args.TryGetPosition(button, out var pos))
+                    ContextMenuHelper.ShowAtPointer(menu, button, pos);
+                else
+                    menu.ShowAt(button);
+            };
         }
 
         Canvas.SetLeft(button, point.X - CardWidth / 2);
@@ -692,7 +719,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
     private MenuFlyout BuildNodeContextMenu(CheckpointNode node)
     {
-        var menu = new MenuFlyout();
+        var menu = ContextMenuHelper.CreateMenu();
         menu.Opening += (_, _) =>
         {
             if (!busy && !stopped) SelectNodeInPlace(node);
@@ -829,15 +856,89 @@ public sealed partial class VmCheckpointSettingsView : UserControl
 
     private void PanPressed(object sender, PointerRoutedEventArgs args)
     {
-        if (!args.GetCurrentPoint(viewport).Properties.IsLeftButtonPressed) return;
-        pointerPosition = args.GetCurrentPoint(viewport).Position;
+        if (IsPointerInsideRenameEditor(args.OriginalSource as DependencyObject)) return;
+
+        var point = args.GetCurrentPoint(viewport);
+
+        // Multi-touch pinch-zoom & pan (also works when a finger starts on a snapshot card)
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch)
+        {
+            activeTouchPointers[point.PointerId] = point.Position;
+            if (activeTouchPointers.Count >= 2)
+            {
+                panPointerId = null;
+                pointerPosition = null;
+                dragging = false;
+                pinching = true;
+                suppressCardClick = true;
+                var (first, second) = GetActivePinchPair();
+                lastPinchDistance = Math.Max(1.0, double.Hypot(second.X - first.X, second.Y - first.Y));
+                lastPinchCenter = new Point((first.X + second.X) / 2.0, (first.Y + second.Y) / 2.0);
+                viewport.CapturePointer(args.Pointer);
+                args.Handled = true;
+                return;
+            }
+
+            suppressCardClick = false;
+            if (args.Handled) return;
+
+            panPointerId = point.PointerId;
+            pointerPosition = point.Position;
+            dragging = false;
+            viewport.CapturePointer(args.Pointer);
+            return;
+        }
+
+        if (args.Handled || !point.Properties.IsLeftButtonPressed) return;
+        suppressCardClick = false;
+        panPointerId = point.PointerId;
+        pointerPosition = point.Position;
         dragging = false;
     }
 
     private void PanMoved(object sender, PointerRoutedEventArgs args)
     {
-        if (pointerPosition is not { } previous || !args.GetCurrentPoint(viewport).Properties.IsLeftButtonPressed) return;
-        var current = args.GetCurrentPoint(viewport).Position;
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch && activeTouchPointers.ContainsKey(args.Pointer.PointerId))
+        {
+            var tpt = args.GetCurrentPoint(viewport);
+            activeTouchPointers[args.Pointer.PointerId] = tpt.Position;
+            if (activeTouchPointers.Count >= 2)
+            {
+                var (first, second) = GetActivePinchPair();
+                double dist = Math.Max(1.0, double.Hypot(second.X - first.X, second.Y - first.Y));
+                var center = new Point((first.X + second.X) / 2.0, (first.Y + second.Y) / 2.0);
+                if (lastPinchDistance > 0)
+                {
+                    double scaleFactor = dist / Math.Max(1.0, lastPinchDistance);
+                    double nextZoom = Math.Clamp(zoom * scaleFactor, MinZoom, MaxZoom);
+                    double ratio = nextZoom / zoom;
+                    viewportTransform.TranslateX = center.X - (lastPinchCenter.X - viewportTransform.TranslateX) * ratio;
+                    viewportTransform.TranslateY = center.Y - (lastPinchCenter.Y - viewportTransform.TranslateY) * ratio;
+                    viewportTransform.ScaleX = nextZoom;
+                    viewportTransform.ScaleY = nextZoom;
+                    zoom = nextZoom;
+                    hasUserTransform = true;
+                }
+                lastPinchDistance = dist;
+                lastPinchCenter = center;
+                args.Handled = true;
+                return;
+            }
+            if (pinching)
+            {
+                args.Handled = true;
+                return;
+            }
+        }
+
+        if (panPointerId is not uint id || args.Pointer.PointerId != id || pointerPosition is not { } previous) return;
+        var point = args.GetCurrentPoint(viewport);
+        bool pressed = args.Pointer.PointerDeviceType == PointerDeviceType.Touch
+            ? point.IsInContact
+            : point.Properties.IsLeftButtonPressed;
+        if (!pressed) return;
+
+        var current = point.Position;
         double dx = current.X - previous.X;
         double dy = current.Y - previous.Y;
         if (!dragging && Math.Abs(dx) + Math.Abs(dy) < 4) return;
@@ -851,32 +952,132 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     }
 
     private void PanReleased(object sender, PointerRoutedEventArgs args)
+        => EndPointerTracking(args, removeTouch: true);
+
+    private void PanCanceled(object sender, PointerRoutedEventArgs args)
+        => EndPointerTracking(args, removeTouch: true);
+
+    private void PanCaptureLost(object sender, PointerRoutedEventArgs args)
     {
-        pointerPosition = null;
-        viewport.ReleasePointerCapture(args.Pointer);
-        if (dragging) { args.Handled = true; dragging = false; }
+        bool removeTouch = ReferenceEquals(args.OriginalSource, viewport) || !args.Pointer.IsInContact;
+        EndPointerTracking(args, removeTouch);
+    }
+
+    private void EndPointerTracking(PointerRoutedEventArgs args, bool removeTouch)
+    {
+        bool wasPinching = pinching;
+        if (removeTouch && activeTouchPointers.Remove(args.Pointer.PointerId))
+        {
+            viewport.ReleasePointerCapture(args.Pointer);
+            if (activeTouchPointers.Count >= 2)
+            {
+                var (first, second) = GetActivePinchPair();
+                lastPinchDistance = Math.Max(1.0, double.Hypot(second.X - first.X, second.Y - first.Y));
+                lastPinchCenter = new Point((first.X + second.X) / 2.0, (first.Y + second.Y) / 2.0);
+            }
+            else
+            {
+                lastPinchDistance = 0;
+                if (activeTouchPointers.Count == 0)
+                {
+                    pinching = false;
+                    if (suppressCardClick)
+                    {
+                        DispatcherQueue.TryEnqueue(() =>
+                        {
+                            if (!pinching && activeTouchPointers.Count == 0) suppressCardClick = false;
+                        });
+                    }
+                }
+            }
+        }
+
+        if (panPointerId == args.Pointer.PointerId)
+        {
+            panPointerId = null;
+            pointerPosition = null;
+            viewport.ReleasePointerCapture(args.Pointer);
+            if (dragging)
+            {
+                args.Handled = true;
+                dragging = false;
+                return;
+            }
+        }
+
+        if (wasPinching) args.Handled = true;
     }
 
     private void ViewportWheelChanged(object sender, PointerRoutedEventArgs args)
     {
+        if (IsPointerInsideRenameEditor(args.OriginalSource as DependencyObject)) return;
         var point = args.GetCurrentPoint(viewport);
         int delta = point.Properties.MouseWheelDelta;
         if (delta == 0) return;
 
-        double step = delta > 0 ? 0.1 : -0.1;
-        double nextZoom = Math.Round(Math.Clamp(zoom + step, MinZoom, MaxZoom), 2);
-        if (Math.Abs(nextZoom - zoom) < 0.001) return;
+        bool ctrlDown = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+        if (point.Properties.IsHorizontalMouseWheel && !ctrlDown)
+        {
+            viewportTransform.TranslateX -= delta * 0.5;
+            hasUserTransform = true;
+            args.Handled = true;
+            return;
+        }
 
+        if (ctrlDown || Math.Abs(delta) < 120)
+        {
+            double factor = Math.Exp(delta * 0.0022);
+            ZoomTo(point.Position, Math.Clamp(zoom * factor, MinZoom, MaxZoom));
+        }
+        else
+        {
+            double step = delta > 0 ? 0.1 : -0.1;
+            ZoomTo(point.Position, Math.Round(Math.Clamp(zoom + step, MinZoom, MaxZoom), 2));
+        }
+        args.Handled = true;
+    }
+
+    private void ZoomTo(Point center, double nextZoom)
+    {
+        if (Math.Abs(nextZoom - zoom) < 0.0005) return;
         double ratio = nextZoom / zoom;
-        double mx = point.Position.X;
-        double my = point.Position.Y;
-        viewportTransform.TranslateX = mx - (mx - viewportTransform.TranslateX) * ratio;
-        viewportTransform.TranslateY = my - (my - viewportTransform.TranslateY) * ratio;
+        viewportTransform.TranslateX = center.X - (center.X - viewportTransform.TranslateX) * ratio;
+        viewportTransform.TranslateY = center.Y - (center.Y - viewportTransform.TranslateY) * ratio;
         viewportTransform.ScaleX = nextZoom;
         viewportTransform.ScaleY = nextZoom;
         zoom = nextZoom;
         hasUserTransform = true;
-        args.Handled = true;
+    }
+
+    private (Point First, Point Second) GetActivePinchPair()
+    {
+        using var enumerator = activeTouchPointers.Values.GetEnumerator();
+        enumerator.MoveNext();
+        var first = enumerator.Current;
+        enumerator.MoveNext();
+        var second = enumerator.Current;
+        return (first, second);
+    }
+
+    private bool IsPointerInsideRenameEditor(DependencyObject? source)
+    {
+        if (renameEditor == null) return false;
+        for (var current = source; current != null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, renameEditor)) return true;
+        }
+        return false;
+    }
+
+    private void ResetPointerState()
+    {
+        activeTouchPointers.Clear();
+        panPointerId = null;
+        pointerPosition = null;
+        dragging = false;
+        pinching = false;
+        suppressCardClick = false;
+        lastPinchDistance = 0;
     }
 
     private static WriteableBitmap GetBrandMatteBitmap()

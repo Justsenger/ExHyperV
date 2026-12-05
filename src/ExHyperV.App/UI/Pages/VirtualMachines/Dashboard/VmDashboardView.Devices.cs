@@ -50,13 +50,26 @@ public sealed partial class VmDashboardView
     {
         public required string Key { get; init; }
         public required string Title { get; init; }
+        public GpuDeviceKind DeviceKind { get; init; } = GpuDeviceKind.Gpu;
         public string Manu { get; init; } = "";
         public string Vendor { get; init; } = "";
         public string MemoryText { get; init; } = MissingText;
         public ulong? MemoryBytes { get; init; }
+        public ulong? SharedSystemMemoryBytes { get; init; }
         public string DriverVersion { get; init; } = MissingText;
+        public string? GuestDriverVersion { get; init; }
+        public bool HasDriverUpdate =>
+            !IsMissingText(DriverVersion)
+            && !string.IsNullOrWhiteSpace(GuestDriverVersion)
+            && !string.Equals(DriverVersion.Trim(), GuestDriverVersion.Trim(), StringComparison.OrdinalIgnoreCase);
         public string InstanceId { get; init; } = MissingText;
-        public string ReadingText { get; set; } = "---";
+        public string ReadingText { get; set; } = "—";
+        public bool? EngineBound { get; set; }
+        public ulong? DedicatedUsedBytes { get; set; }
+        public ulong? SharedUsedBytes { get; set; }
+        public ulong? LocalUsedBytes { get; set; }
+        public required VmUsageChart[] Charts { get; init; }
+        public double?[] Values { get; } = new double?[4];
     }
 
     private readonly List<DiskEntry> diskEntries = [];
@@ -86,6 +99,9 @@ public sealed partial class VmDashboardView
 
         var previousDiskRates = diskRates.Count == 0 ? null : new Dictionary<string, TransferRateView>(diskRates, StringComparer.OrdinalIgnoreCase);
         var previousNetworkRates = networkRates.Count == 0 ? null : new Dictionary<string, TransferRateView>(networkRates, StringComparer.OrdinalIgnoreCase);
+        var previousDisks = diskEntries.Count == 0 ? null : diskEntries.ToDictionary(d => d.Key, StringComparer.OrdinalIgnoreCase);
+        var previousNetworks = networkEntries.Count == 0 ? null : networkEntries.ToDictionary(n => n.Key, StringComparer.OrdinalIgnoreCase);
+        var previousGpus = gpuEntries.Count == 0 ? null : gpuEntries.ToDictionary(g => g.Key, StringComparer.OrdinalIgnoreCase);
 
         ResetDeviceSelection();
         diskRates.Clear();
@@ -94,7 +110,8 @@ public sealed partial class VmDashboardView
 
         foreach (var disk in storage.Rows) AddDisk(disk);
         foreach (var adapter in network.Rows) AddNetwork(adapter);
-        foreach (var item in gpu.Rows) AddGpu(item);
+        var guestDrivers = ReadGuestGpuDriverVersions(vm);
+        foreach (var item in gpu.Rows) AddGpu(item, previousGpus, guestDrivers);
 
         if (previousDiskRates != null)
         {
@@ -102,15 +119,31 @@ public sealed partial class VmDashboardView
                 if (previousDiskRates.TryGetValue(key, out var previous))
                     rate.RestoreFrom(previous);
         }
+        if (previousDisks != null)
+        {
+            foreach (var disk in diskEntries)
+            {
+                if (!previousDisks.TryGetValue(disk.Key, out var previous)) continue;
+                if (!string.IsNullOrEmpty(previous.HeaderReadingText)) disk.HeaderReadingText = previous.HeaderReadingText;
+                if (!string.IsNullOrEmpty(previous.RailStatText)) disk.RailStatText = previous.RailStatText;
+            }
+        }
         if (previousNetworkRates != null)
         {
             foreach (var (key, rate) in networkRates)
                 if (previousNetworkRates.TryGetValue(key, out var previous))
                     rate.RestoreFrom(previous);
         }
+        if (previousNetworks != null)
+        {
+            foreach (var net in networkEntries)
+            {
+                if (previousNetworks.TryGetValue(net.Key, out var previous) && !string.IsNullOrEmpty(previous.RailStatText))
+                    net.RailStatText = previous.RailStatText;
+            }
+        }
 
         hasGpu = gpu.State == VmQueryValueState.Available ? gpuEntries.Count > 0 : null;
-        if (gpu.State != VmQueryValueState.Available) GpuMessage.Text = gpu.Error ?? L10n.Get("Overview_GpuReadFailed");
 
         RebuildOverviewRail();
         UpdateGpuVisibility();
@@ -207,7 +240,7 @@ public sealed partial class VmDashboardView
             ControllerSummary = slot,
             Details = details,
             HeaderReadingText = headerReading,
-            RailStatText = state == VmState.Running ? L10n.Format("Dev_DiskRate", "0 B/s", "0 B/s") : ""
+            RailStatText = state == VmState.Running ? "—" : ""
         };
 
         var rate = new TransferRateView(network: false, singleReadOnly: optical, (a, b, combined) =>
@@ -231,6 +264,7 @@ public sealed partial class VmDashboardView
                 }
             }
         });
+        if (state == VmState.Running) rate.SetUnavailable();
         diskRates[row.Key] = rate;
         if (!optical && !isPhysical && capacity.HasValue && size.HasValue)
         {
@@ -250,8 +284,8 @@ public sealed partial class VmDashboardView
         var kvSpecs = new List<KvTileSpec> { new(L10n.Get("Dev_Source"), sourceText) };
         if (isPhysical)
         {
-            string serialDisplay = string.IsNullOrWhiteSpace(serial) ? "---" : serial;
-            kvSpecs.Add(new KvTileSpec(L10n.Get("Dev_Serial"), serialDisplay, CopyValue: serialDisplay != "---" ? serialDisplay : null));
+            string serialDisplay = string.IsNullOrWhiteSpace(serial) ? "—" : serial;
+            kvSpecs.Add(new KvTileSpec(L10n.Get("Dev_Serial"), serialDisplay));
         }
         else if (!optical)
         {
@@ -309,7 +343,7 @@ public sealed partial class VmDashboardView
             Details = details,
             KvCard = kvCard,
             Mac = mac,
-            RailStatText = state == VmState.Running && isConnected ? L10n.Format("Dev_NetRate", "0 B/s", "0 B/s") : ""
+            RailStatText = state == VmState.Running && isConnected ? "—" : ""
         };
 
         var rate = new TransferRateView(network: true, singleReadOnly: false, (a, b, combined) =>
@@ -333,6 +367,7 @@ public sealed partial class VmDashboardView
                 }
             }
         });
+        if (state == VmState.Running && isConnected) rate.SetUnavailable();
         networkRates[row.Key] = rate;
         details.Children.Add(rate.Charts);
         details.Children.Add(kvCard);
@@ -342,26 +377,93 @@ public sealed partial class VmDashboardView
         UpdateNetworkAddress(row, initial: true);
     }
 
-    private void AddGpu(VmQueryRow row)
+    private static VmUsageChart[] CreateChartsForGpu(GpuDeviceKind deviceKind) => deviceKind == GpuDeviceKind.Npu
+        ? [new VmUsageChart(L10n.Get("Overview_GpuCompute"), VmUsageChartKind.Gpu)]
+        :
+        [
+            new VmUsageChart(L10n.Get("Overview_Gpu3d"), VmUsageChartKind.Gpu),
+            new VmUsageChart(L10n.Get("Overview_GpuCopy"), VmUsageChartKind.Gpu),
+            new VmUsageChart(L10n.Get("Overview_GpuEncode"), VmUsageChartKind.Gpu),
+            new VmUsageChart(L10n.Get("Overview_GpuDecode"), VmUsageChartKind.Gpu)
+        ];
+
+    private static Dictionary<string, string> ReadGuestGpuDriverVersions(VmQueryRow vm)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var meta = vm.GetCollection(VmQueryCollection.Metadata);
+        if (meta.State != VmQueryValueState.Available) return map;
+        foreach (var row in meta.Rows)
+        {
+            string key = row.Get(VmMetadataFields.Key) is { HasValue: true } k ? k.Value ?? "" : "";
+            if (!string.Equals(key, VmMetadataService.GpuDriversKey, StringComparison.OrdinalIgnoreCase)) continue;
+            string raw = row.Get(VmMetadataFields.Value) is { HasValue: true } v ? v.Value ?? "" : "";
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(raw);
+                if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    string norm = NormalizeDriverLookupKey(prop.Name);
+                    string? ver = prop.Value.ValueKind == System.Text.Json.JsonValueKind.String ? prop.Value.GetString()?.Trim() : null;
+                    if (norm.Length > 0 && !string.IsNullOrWhiteSpace(ver))
+                        map[norm] = ver;
+                }
+            }
+            catch { }
+        }
+        return map;
+    }
+
+    private static string NormalizeDriverLookupKey(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId)) return string.Empty;
+        string s = instanceId.Trim().ToUpperInvariant();
+        if (s.StartsWith(@"\\?\", StringComparison.Ordinal)) s = s[4..];
+        int suffix = s.IndexOf("#{", StringComparison.Ordinal);
+        if (suffix >= 0) s = s[..suffix];
+        return s.Replace('\\', '#').Replace("#", string.Empty, StringComparison.Ordinal);
+    }
+
+    private void AddGpu(VmQueryRow row, Dictionary<string, GpuEntry>? previousGpus = null, Dictionary<string, string>? guestDrivers = null)
     {
         ulong? bytes = row.Get(VmGpuFields.MemoryBytes) is { HasValue: true } mem ? mem.Value : null;
+        ulong? sharedBytes = row.Get(VmGpuFields.SharedSystemMemoryBytes) is { HasValue: true } smem ? smem.Value : null;
         string memText = bytes switch
         {
             null => MissingText,
             _ => $"{bytes.Value / (1024d * 1024):0} MB"
         };
-        gpuEntries.Add(new GpuEntry
+        var deviceKind = row.Get(VmGpuFields.DeviceKind) is { HasValue: true } kind ? kind.Value : GpuDeviceKind.Gpu;
+        string instanceId = Text(row, VmGpuFields.HostDeviceInstanceId);
+        string? guestVer = null;
+        if (guestDrivers != null && guestDrivers.Count > 0 && !IsMissingText(instanceId))
+            guestDrivers.TryGetValue(NormalizeDriverLookupKey(instanceId), out guestVer);
+        GpuEntry? prev = previousGpus != null && previousGpus.TryGetValue(row.Key, out var existing) && existing.DeviceKind == deviceKind
+            ? existing
+            : null;
+        var entry = new GpuEntry
         {
             Key = row.Key,
             Title = Text(row, VmGpuFields.Name),
+            DeviceKind = deviceKind,
             Manu = row.Get(VmGpuFields.Manu) is { HasValue: true } manu ? manu.Value ?? "" : "",
             Vendor = row.Get(VmGpuFields.Vendor) is { HasValue: true } vendor ? vendor.Value ?? "" : "",
             MemoryText = memText,
             MemoryBytes = bytes,
+            SharedSystemMemoryBytes = sharedBytes,
             DriverVersion = Text(row, VmGpuFields.DriverVersion),
-            InstanceId = Text(row, VmGpuFields.HostDeviceInstanceId),
-            ReadingText = gpuReadingText
-        });
+            GuestDriverVersion = guestVer,
+            InstanceId = instanceId,
+            ReadingText = prev?.ReadingText ?? "—",
+            EngineBound = prev?.EngineBound,
+            DedicatedUsedBytes = prev?.DedicatedUsedBytes,
+            SharedUsedBytes = prev?.SharedUsedBytes,
+            LocalUsedBytes = prev?.LocalUsedBytes,
+            Charts = prev?.Charts ?? CreateChartsForGpu(deviceKind)
+        };
+        if (prev != null) Array.Copy(prev.Values, entry.Values, entry.Values.Length);
+        gpuEntries.Add(entry);
     }
 
     private static TextBlock Label(string text, double size = 12)
@@ -384,22 +486,12 @@ public sealed partial class VmDashboardView
 
     private static FrameworkElement CapacityMeter(long occupied, long capacity)
     {
-        double ratio = capacity > 0 ? Math.Clamp((double)occupied / capacity, 0, 1) : 0;
-        var meter = new Grid { Height = 6 };
-        var track = new Border { CornerRadius = new CornerRadius(3), Opacity = .08 };
-        var fill = new Border
-        {
-            CornerRadius = new CornerRadius(3),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Background = (Brush)Application.Current.Resources["VmAccentBrush"]
-        };
-        void ApplyTheme() => track.Background = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
-        ApplyTheme();
-        meter.ActualThemeChanged += (_, _) => ApplyTheme();
-        meter.Children.Add(track);
-        meter.Children.Add(fill);
-        meter.SizeChanged += (_, _) => fill.Width = meter.ActualWidth * ratio;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(meter, L10n.Format("Dev_DiskUsageAria", FormatDiskSize(occupied), FormatDiskSize(capacity)));
+        double pct = capacity > 0 ? Math.Clamp((double)occupied * 100.0 / capacity, 0, 100) : 0;
+        var meter = new EnergyProgressBar(trackHeight: 16, cornerRadius: 4);
+        meter.SetState(pct, active: pct > 0, snap: true);
+        string label = L10n.Format("Dev_DiskUsageAria", FormatDiskSize(occupied), FormatDiskSize(capacity));
+        ToolTipService.SetToolTip(meter, label);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(meter, label);
         return meter;
     }
 
@@ -542,6 +634,11 @@ public sealed partial class VmDashboardView
         foreach (var adapter in row.GetCollection(VmQueryCollection.NetworkAdapters).Rows)
             if (networkRates.TryGetValue(adapter.Key, out var rate))
             {
+                if (networkByKey.TryGetValue(adapter.Key, out var netEntry) && !netEntry.Connected)
+                {
+                    rate.SetInactive();
+                    continue;
+                }
                 var send = adapter.Get(VmNetworkFields.SendBytesPerSecond);
                 var receive = adapter.Get(VmNetworkFields.ReceiveBytesPerSecond);
                 rate.Update(send.HasValue ? send.Value : null, receive.HasValue ? receive.Value : null);
@@ -580,6 +677,7 @@ public sealed partial class VmDashboardView
         public void Update(double? a, double? b)
         {
             if (a.HasValue) { firstValue = a; first.Add(a.Value, FormatRate(a.Value)); }
+            else if (!firstValue.HasValue) first.SetUnavailable();
             if (second == null)
             {
                 if (firstValue.HasValue)
@@ -587,8 +685,15 @@ public sealed partial class VmDashboardView
                 return;
             }
             if (b.HasValue) { secondValue = b; second.Add(b.Value, FormatRate(b.Value)); }
+            else if (!secondValue.HasValue) second.SetUnavailable();
             if (firstValue.HasValue && secondValue.HasValue)
                 onUpdated?.Invoke(firstValue, secondValue, firstValue.Value + secondValue.Value);
+        }
+
+        public void SetUnavailable()
+        {
+            if (!firstValue.HasValue) first.SetUnavailable();
+            if (second != null && !secondValue.HasValue) second.SetUnavailable();
         }
 
         public void SetInactive()
@@ -613,6 +718,31 @@ public sealed partial class VmDashboardView
                 second.RestoreFrom(previous.second);
             firstValue = previous.firstValue;
             secondValue = previous.secondValue;
+        }
+
+        internal (double[] FirstSamples, string FirstLabel, double? FirstValue, double[]? SecondSamples, string? SecondLabel, double? SecondValue) CaptureHistory()
+        {
+            var (fSamples, fLabel) = first.CaptureHistory();
+            if (second == null) return (fSamples, fLabel, firstValue, null, null, null);
+            var (sSamples, sLabel) = second.CaptureHistory();
+            return (fSamples, fLabel, firstValue, sSamples, sLabel, secondValue);
+        }
+
+        internal void RestoreHistory(double[] firstSamples, string firstLabel, double? savedFirst, double[]? secondSamples, string? secondLabel, double? savedSecond)
+        {
+            first.RestoreHistory(firstSamples, firstLabel);
+            firstValue = savedFirst;
+            if (second != null && secondSamples != null)
+            {
+                second.RestoreHistory(secondSamples, secondLabel ?? string.Empty);
+                secondValue = savedSecond;
+            }
+        }
+
+        internal void Redraw()
+        {
+            first.Redraw();
+            second?.Redraw();
         }
     }
 

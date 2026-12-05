@@ -20,7 +20,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
 {
     private static readonly ConcurrentDictionary<Guid, string> UncertainOperations = new();
     private static readonly VmNetworkCardExpansion CardExpansion = new();
-    private readonly StackPanel page = new() { Padding = new(0, 0, 0, 18) };
+    private readonly StackPanel page = new() { Padding = new(0, 0, 0, 20) };
     private readonly ScrollViewer scroll = new()
     {
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -310,8 +310,8 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
             BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush"),
             BorderThickness = new(1),
             CornerRadius = new(8),
-            Padding = new(16, isEmpty ? 14 : 12, 16, isEmpty ? 14 : 12),
-            MinHeight = isEmpty ? 68 : 60,
+            Padding = new(16, 12, 16, 12),
+            MinHeight = 64,
             IsEnabled = CanWrite
         };
         button.Click += (_, _) => OpenAdd();
@@ -393,6 +393,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         var headerHost = new Border
         {
             Padding = new(16, 12, 16, 12),
+            MinHeight = 62,
             Background = transparent,
             CornerRadius = expanded ? new CornerRadius(7, 7, 0, 0) : new CornerRadius(7),
             Child = headerGrid

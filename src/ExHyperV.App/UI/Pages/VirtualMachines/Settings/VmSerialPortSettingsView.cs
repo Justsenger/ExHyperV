@@ -64,6 +64,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         }
 
         editing = null;
+        SetHeaderTrailingAction(null);
         var cards = new StackPanel { Spacing = 10 };
         foreach (var device in ports) cards.Children.Add(BuildCard(device));
         if (ports.Count == 0)
@@ -123,6 +124,27 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         return CardShell(this, header, body);
     }
 
+    private static void CenterPipeTextBox(TextBox box)
+    {
+        void Apply()
+        {
+            if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(box) == 0) return;
+            var root = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(box, 0);
+            var zeroMargin = new Thickness(0);
+            for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i) is FrameworkElement child
+                    && child.Name is "ContentElement" or "PlaceholderTextContentPresenter")
+                {
+                    if (child.VerticalAlignment != VerticalAlignment.Center) child.VerticalAlignment = VerticalAlignment.Center;
+                    if (child.Margin != zeroMargin) child.Margin = zeroMargin;
+                }
+            }
+        }
+        box.Loaded += (_, _) => Apply();
+        box.SizeChanged += (_, _) => Apply();
+    }
+
     private void BuildEditor(VmSerialPort port)
     {
         bool canModify = lockReason == null;
@@ -130,17 +152,32 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         {
             Text = draftPipePath,
             Width = 260,
+            Height = 32,
+            MinHeight = 32,
+            Padding = new Thickness(10, 0, 10, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
             FontFamily = AppFonts.Monospace,
-            FontSize = 12.5,
+            FontSize = 13,
             PlaceholderText = L10n.Get("Serial_PipePlaceholder"),
             IsEnabled = canModify
         };
+        CenterPipeTextBox(input);
         var debug = Switch();
         Updating = true;
         try { debug.IsOn = draftDebuggerMode; }
         finally { Updating = false; }
 
+        static void StyleHeaderButton(Button btn)
+        {
+            btn.Height = 32;
+            btn.MinHeight = 32;
+            btn.Padding = new Thickness(14, 0, 14, 0);
+            btn.FontSize = 13;
+        }
+
         var apply = new Button { Content = L10n.Get("Common_Apply"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        StyleHeaderButton(apply);
         bool PipeChanged() => !string.Equals(VmSerialPortService.NormalizePipePath(input.Text), port.PipePath, StringComparison.OrdinalIgnoreCase);
         bool DebugChanged() => port.DebuggerModeAvailable && debug.IsOn != port.DebuggerMode;
 
@@ -189,6 +226,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             disabledTooltip: L10n.Get("Cond_PoweredOff")));
 
         var back = new Button { Content = L10n.Get("Pcie_Back") };
+        StyleHeaderButton(back);
         back.Click += (_, _) => { editing = null; Render(); };
 
         async Task SubmitEditorAsync()
@@ -217,9 +255,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         };
         apply.Click += async (_, _) => await SubmitEditorAsync();
 
-        var actions = Actions(back, apply);
-        actions.HorizontalAlignment = HorizontalAlignment.Right;
-        panel.Children.Add(actions);
+        SetHeaderTrailingAction(Actions(back, apply));
     }
 
     private Task ApplyAsync(Func<Task<ApiResponse>> write, bool closeEditor = false) => RunAsync(async () =>

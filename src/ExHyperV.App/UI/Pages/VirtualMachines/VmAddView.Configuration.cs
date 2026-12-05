@@ -44,7 +44,7 @@ public sealed partial class VmAddView
     private bool HasDisk => mediaPath.Length > 0 && !IsIso;
     private int DiskMode => HasDisk ? 1 : mediaPath.Length == 0 && diskMode.SelectedIndex == 1 ? 2 : 0;
     private bool CanOfferInstall => IsIso && DiskMode == 0 && probe?.IsSupported == true;
-    private static ToggleSwitch Toggle() => new() { OffContent = "", OnContent = "", MinWidth = 0, Width = 40 };
+    private static ToggleSwitch Toggle() => new() { OffContent = "", OnContent = "", MinWidth = 42 };
 
     private UIElement BuildConfiguration()
     {

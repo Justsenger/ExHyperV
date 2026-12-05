@@ -20,7 +20,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
 public sealed partial class VmDashboardView
 {
 
-    private sealed record SubNavItem(string? Key, string Title, string? Glyph = null, string? FontFamily = null, bool IsSeparator = false);
+    private sealed record SubNavItem(string? Key, string Title, string? Glyph = null, string? FontFamily = null, bool IsSeparator = false, bool IsNpuIcon = false);
 
     private string[] topTabKeys = [];
     private bool ShowDevicePage => (Application.Current as App)?.Appearance.Settings.ShowExtensionEntries == true;
@@ -28,14 +28,16 @@ public sealed partial class VmDashboardView
     private SubNavItem[] GetDeviceSubItems() =>
     [
         new("gpu", L10n.Get("Dash_Sub_Gpu"), "\uF211"),
+        new("npu", L10n.Get("Dash_Sub_Npu"), IsNpuIcon: true),
         new("storage", L10n.Get("Dash_Sub_Storage"), "\uEDA2"),
         new("network", L10n.Get("Dash_Sub_Network"), "\uE839"),
-        new("serial", L10n.Get("Dash_Sub_Serial"), "\uF6A3", AppFonts.FluentSystemName),
-        new("vtpm", L10n.Get("Dash_Sub_Vtpm"), "\uEAD1", AppFonts.FluentSystemName),
         new("pcie", L10n.Get("Dash_Sub_Pcie"), "\uF0F5", AppFonts.FluentSystemName),
+        new("vtpm", L10n.Get("Dash_Sub_Vtpm"), "\uEAD1", AppFonts.FluentSystemName),
+        new("serial", L10n.Get("Dash_Sub_Serial"), "\uF6A3", AppFonts.FluentSystemName),
         .. (ShowDevicePage ? new SubNavItem[] {
-            new("camera", L10n.Get("DevicePage_Camera"), "\uE714"),
-            new("usb", L10n.Get("DevicePage_Usb"), "\uECF0")
+            new(null, string.Empty, IsSeparator: true),
+            new("usb", L10n.Get("DevicePage_Usb"), "\uECF0"),
+            new("camera", L10n.Get("DevicePage_Camera"), "\uE714")
         } : [])
     ];
 
@@ -100,7 +102,7 @@ public sealed partial class VmDashboardView
         public bool Busy { get; set; }
     }
 
-    private static readonly string[] PreloadableDeviceKeys = ["gpu", "storage", "network", "serial", "vtpm", "pcie"];
+    private static readonly string[] PreloadableDeviceKeys = ["gpu", "storage", "network", "serial", "vtpm", "pcie", "npu"];
     private readonly Dictionary<string, CachedSubView> subViewCache = new(StringComparer.Ordinal);
     private CachedSubView? activeSubView;
     private Guid subViewCacheVmId;
@@ -278,6 +280,8 @@ public sealed partial class VmDashboardView
     private void OpenTopTab(string topKey, string? explicitSubKey = null)
     {
         if (current is not { } vm || stopSettings != null) return;
+        if (activeTopKey == "overview" && topKey != "overview")
+            MarkOverviewHidden();
         activeTopKey = topKey;
 
         if (topKey == "devices")
@@ -336,6 +340,7 @@ public sealed partial class VmDashboardView
             "serial" => new VmSerialPortSettingsView(vm.Id),
             "vtpm" => new VmVtpmSettingsView(vm.Id),
             "pcie" => new VmPcieSettingsView(vm.Id),
+            "npu" => new VmGpuSettingsView(vm.Id, GpuDeviceKind.Npu),
             "boot" => new VmBootSettingsView(vm.Id),
             "security" => new VmSecuritySettingsView(vm.Id),
             "console" => new VmAdvancedSettingsView(vm.Id, VmAdvancedSettingsView.Section.Console),
@@ -502,6 +507,7 @@ public sealed partial class VmDashboardView
             "serial" => new VmSerialPortSettingsView(vm.Id),
             "vtpm" => new VmVtpmSettingsView(vm.Id),
             "pcie" => new VmPcieSettingsView(vm.Id),
+            "npu" => new VmGpuSettingsView(vm.Id, GpuDeviceKind.Npu),
             "checkpoints" => new VmCheckpointSettingsView(vm.Id),
             "boot" => new VmBootSettingsView(vm.Id),
             "security" => new VmSecuritySettingsView(vm.Id),
@@ -576,6 +582,7 @@ public sealed partial class VmDashboardView
     {
         bool edgeToEdge = settingsImmersive || string.Equals(activeTopKey, "checkpoints", StringComparison.Ordinal);
         SettingsArea.Margin = edgeToEdge ? new Thickness(0) : new Thickness(16, 0, 0, 16);
+        SyncNoticeBannerClearance();
     }
 
     private void SetSettingsImmersive(bool immersive)
@@ -659,12 +666,21 @@ public sealed partial class VmDashboardView
 
                 bool hasGlyph = !string.IsNullOrEmpty(entry.Glyph);
                 UIElement contentElement;
-                if (hasGlyph)
+                if (hasGlyph || entry.IsNpuIcon)
                 {
                     var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-                    var icon = new FontIcon { Glyph = entry.Glyph!, FontSize = 16, Width = 18, VerticalAlignment = VerticalAlignment.Center };
-                    if (!string.IsNullOrEmpty(entry.FontFamily)) icon.FontFamily = AppFonts.Resolve(entry.FontFamily);
-                    row.Children.Add(icon);
+                    if (entry.IsNpuIcon)
+                    {
+                        var iconHost = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+                        iconHost.Children.Add(AppVectorIcons.CreateNpuIcon(16));
+                        row.Children.Add(iconHost);
+                    }
+                    else
+                    {
+                        var icon = new FontIcon { Glyph = entry.Glyph!, FontSize = 16, Width = 18, VerticalAlignment = VerticalAlignment.Center };
+                        if (!string.IsNullOrEmpty(entry.FontFamily)) icon.FontFamily = AppFonts.Resolve(entry.FontFamily);
+                        row.Children.Add(icon);
+                    }
                     row.Children.Add(new TextBlock { Text = entry.Title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
                     contentElement = row;
                 }
@@ -757,6 +773,7 @@ public sealed partial class VmDashboardView
                 OverviewArea.Visibility = Visibility.Visible;
                 StopDeviceAccess();
                 activeTopKey = "overview";
+                MarkOverviewVisible();
                 UpdateSettingsAreaLayout();
             }
         }

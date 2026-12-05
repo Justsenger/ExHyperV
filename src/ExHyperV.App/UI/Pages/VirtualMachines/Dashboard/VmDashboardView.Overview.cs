@@ -154,10 +154,12 @@ public sealed partial class VmDashboardView
         RenderCpuKvCard();
         RenderMemoryKvCard();
         UpdateOverviewDetailHeader();
+        telemetryDirty = true;
     }
 
     private void ClearOverviewMetricsOnStart()
     {
+        telemetryDirty = false;
         cpuUsagePercent = null;
         memAssignedMiB = memDemandMiB = memSmartPagingMiB = null;
         memUsedPercent = null;
@@ -167,14 +169,31 @@ public sealed partial class VmDashboardView
         gpuReadingText = "—";
         foreach (var chart in charts.Values) chart.Clear();
         memoryChart.Clear();
-        foreach (var chart in gpuCharts) chart.Clear();
-        Array.Clear(gpuValues);
-        foreach (var rate in diskRates.Values.Concat(networkRates.Values)) rate.Clear();
+        ClearAllGpuCharts();
+        foreach (var rate in diskRates.Values)
+        {
+            rate.Clear();
+            rate.SetUnavailable();
+        }
+        foreach (var (key, rate) in networkRates)
+        {
+            rate.Clear();
+            if (networkByKey.TryGetValue(key, out var net) && net.Connected)
+                rate.SetUnavailable();
+        }
+        foreach (var disk in diskEntries) disk.RailStatText = "—";
+        foreach (var net in networkEntries) net.RailStatText = net.Connected ? "—" : "";
         foreach (var item in overviewRailItems)
         {
             item.Sparkline.Clear();
             if (item.Key == "cpu") item.StatText.Text = FormatCpuRailStat();
             else if (item.Key == "mem") item.StatText.Text = FormatMemoryRailStat();
+            else if (item.Key.StartsWith("disk:", StringComparison.Ordinal)) item.StatText.Text = "—";
+            else if (item.Key.StartsWith("net:", StringComparison.Ordinal))
+            {
+                string netKey = item.Key["net:".Length..];
+                item.StatText.Text = networkByKey.TryGetValue(netKey, out var net) && net.Connected ? "—" : "";
+            }
         }
         ClearGpuMemoryMetrics();
         RenderMemoryKvCard();
@@ -183,6 +202,7 @@ public sealed partial class VmDashboardView
 
     private void SetOverviewInactive()
     {
+        telemetryDirty = false;
         cpuUsagePercent = 0;
         cpuReadingText = "0%";
         memAssignedMiB = memDemandMiB = memSmartPagingMiB = null;
@@ -193,8 +213,7 @@ public sealed partial class VmDashboardView
 
         foreach (var chart in charts.Values) chart.SetInactive();
         memoryChart.SetInactive();
-        foreach (var chart in gpuCharts) chart.SetInactive();
-        Array.Clear(gpuValues);
+        SetAllGpuChartsInactive();
         foreach (var rate in diskRates.Values.Concat(networkRates.Values)) rate.SetInactive();
         ClearNetworkAddresses();
 
@@ -266,7 +285,7 @@ public sealed partial class VmDashboardView
         if (selectedOverviewKey is "cpu" or "mem") UpdateOverviewDetailHeader();
     }
 
-    private void UpdateOverviewLiveMetrics(VmQueryRow sample)
+    private void UpdateOverviewLiveMetrics(VmQueryRow sample, bool includeGpu = true)
     {
         if (sample.Get(VmProcessorFields.UsagePercent) is { HasValue: true } cpu && double.IsFinite(cpu.Value))
         {
@@ -316,11 +335,12 @@ public sealed partial class VmDashboardView
         if (overviewRailByKey.TryGetValue("mem", out var memItem))
             memItem.StatText.Text = FormatMemoryRailStat();
 
-        UpdateGpuCharts(sample);
+        if (includeGpu) UpdateGpuCharts(sample);
         UpdateDeviceRates(sample);
         UpdateNetworkAddresses(sample);
 
         RenderMemoryKvCard();
         UpdateOverviewDetailHeader();
+        telemetryDirty = true;
     }
 }

@@ -15,6 +15,17 @@ public sealed partial class VmPcieSettingsView
     private readonly List<string> failures = [];
     private ILookup<PcieDeviceInfo, PcieDeviceInfo>? confirmedRelated;
     private int activeStep, assigned, skipped;
+    private bool powerStepSkipped, needsStaticConfig;
+
+    private async Task<bool> NeedsStaticConfigAsync()
+    {
+        var mmio = Data(await Task.Run(() => VmMmioService.CheckMmioSpaceAsync(VmId)));
+        CancellationToken.ThrowIfCancellationRequested();
+        if (mmio == MmioCheckResultType.NeedsExpansion) return true;
+        var ready = Data(await Task.Run(() => new VmGpuService(new VmQueryService()).CheckVmForGpuAsync(VmId)));
+        CancellationToken.ThrowIfCancellationRequested();
+        return !ready;
+    }
 
     private Task RunFlowSegmentAsync(Func<Task> action) => RunAsync(async () =>
     {
@@ -37,16 +48,24 @@ public sealed partial class VmPcieSettingsView
         failures.Clear();
         confirmedRelated = null;
         assigned = skipped = activeStep = 0;
+        powerStepSkipped = false;
+        needsStaticConfig = false;
         foreach (var c in pool.Where(c => c.Selectable && selected.Contains(c.Device))) queue.Enqueue(c.Device);
         RenderSteps();
         power = (await ReadContextAsync()).State;
         if (IsStopped) return;
+        needsStaticConfig = await NeedsStaticConfigAsync();
+        if (IsStopped) return;
         if (power != VmState.PoweredOff)
         {
-            RenderSteps(hasHeaderAction: true);
-            SetHeaderTrailingAction(Actions(Command(T("Back"), RenderPicker),
-                Command(T("PowerContinue"), () => _ = RunFlowSegmentAsync(PowerOffAndPrepareAsync), true)));
-            return;
+            if (needsStaticConfig)
+            {
+                RenderSteps(hasHeaderAction: true);
+                SetHeaderTrailingAction(Actions(Command(T("Back"), RenderPicker),
+                    Command(L10n.Get("Gpu_ForceOffContinue"), () => _ = RunFlowSegmentAsync(PowerOffAndPrepareAsync), true)));
+                return;
+            }
+            powerStepSkipped = true;
         }
         await PrepareAsync();
     }
@@ -69,13 +88,12 @@ public sealed partial class VmPcieSettingsView
     {
         activeStep = 1;
         RenderSteps();
-        var mmio = Data(await Task.Run(() => VmMmioService.CheckMmioSpaceAsync(VmId)));
-        CancellationToken.ThrowIfCancellationRequested();
-        if (mmio == MmioCheckResultType.NeedsExpansion)
+        if (needsStaticConfig)
         {
             await EnsureOffAsync(VmId);
             RequireSuccess(await Task.Run(() => VmMmioService.UpdateMmioSpaceAsync(VmId)));
             NotifyChanged();
+            needsStaticConfig = false;
         }
         CancellationToken.ThrowIfCancellationRequested();
         activeStep = 2;
@@ -117,13 +135,9 @@ public sealed partial class VmPcieSettingsView
     {
         var panel = new StackPanel { Spacing = 8, Padding = new(16, 12, 16, 12) };
         panel.Children.Add(new TextBlock { Text = F("RelatedPrompt", targetName), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        foreach (var (device, source) in related)
+        foreach (var (device, _) in related)
         {
-            var info = new StackPanel { Spacing = 2 };
-            info.Children.Add(Identity(device.FriendlyName, device.ClassType));
-            info.Children.Add(new TextBlock { Text = F("SameDevice", source.FriendlyName), Margin = new(50, 0, 0, 0),
-                FontSize = 12, Foreground = Brush("TextFillColorSecondaryBrush"), TextWrapping = TextWrapping.Wrap });
-            var row = Split(info, Badge(this, T("Related")));
+            var row = Split(Identity(device.FriendlyName, device.ClassType), Badge(this, T("Related")));
             row.Padding = new(12, 8, 12, 8);
             panel.Children.Add(CardShell(this, row));
         }
@@ -160,9 +174,6 @@ public sealed partial class VmPcieSettingsView
                     if (current == null) throw new InvalidOperationException(T("IdentityChanged"));
                     session = new PcieAssignmentSession(current, inventory.Devices, PcieAssignmentTarget.ForVirtualMachine(VmId, targetName));
                 }
-                // Recheck both ends after a decision as well. A source VM must never be powered off for a transfer.
-                if (d.Assignment.VirtualMachineId is Guid owner) await EnsureOffAsync(owner);
-                await EnsureOffAsync(VmId);
                 while (!session.State.IsFinished)
                 {
                     CancellationToken.ThrowIfCancellationRequested();
@@ -178,17 +189,15 @@ public sealed partial class VmPcieSettingsView
                     switch (state.Step)
                     {
                         case PcieAssignmentStep.ConfirmLastGpu:
+                        case PcieAssignmentStep.ConfirmOfflineDisks:
                             void Continue(bool approve) => _ = RunFlowSegmentAsync(() => DrainQueueAsync(session, new(request, approve)));
                             var panel = new StackPanel { Padding = new(16, 12, 16, 12), Spacing = 8 };
                             panel.Children.Add(new TextBlock { Text = state.Message, TextWrapping = TextWrapping.Wrap });
                             var actions = Actions(Command(T("Skip"), () => Continue(false)), Command(L10n.Get("Common_Confirm"), () => Continue(true), true));
-                            actions.HorizontalAlignment = HorizontalAlignment.Right;
-                            panel.Children.Add(actions);
-                            RenderSteps(below: CardShell(this, panel));
+                            RenderSteps(below: CardShell(this, panel), hasHeaderAction: true);
+                            SetHeaderTrailingAction(actions);
                             return;
                         case PcieAssignmentStep.ConfirmMmio:
-                        case PcieAssignmentStep.ConfirmOfflineDisks:
-                            // The session offlines disks inside the same operation that can restore them on failure.
                             answer = new(request, true);
                             break;
                         case PcieAssignmentStep.ConfirmCompanions:
@@ -261,11 +270,12 @@ public sealed partial class VmPcieSettingsView
         for (int i = 0; i < labels.Length; i++)
         {
             bool current = i == activeStep;
+            bool isSkipped = i == 0 && powerStepSkipped && !current;
             bool isActive = current && !finished;
-            bool isDone = i < activeStep || (current && finished && !failed);
+            bool isDone = !isSkipped && (i < activeStep || (current && finished && !failed));
             bool isFailed = current && failed;
-            bool isPending = !isActive && !isDone && !isFailed;
-            var icon = BuildStepIcon(isSkipped: false, isDone: isDone, isFailed: isFailed, isActive: isActive);
+            bool isPending = !isSkipped && !isActive && !isDone && !isFailed;
+            var icon = BuildStepIcon(isSkipped: isSkipped, isDone: isDone, isFailed: isFailed, isActive: isActive, explicitTheme: ActualTheme);
             var iconHost = new Grid { Width = 28, Height = 28, Children = { icon } };
             var title = new TextBlock { Text = labels[i], FontSize = 14.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var row = new Grid { ColumnSpacing = 14, Padding = new(16, 12, 16, 12) };

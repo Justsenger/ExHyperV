@@ -44,7 +44,7 @@ public sealed partial class VmDashboardView
         state ??= VmState.Running;
         stateVerified = true;
         StateText.Text = VirtualMachinesPageViewModel.StateText(state.Value);
-        if (string.IsNullOrWhiteSpace(UptimeText.Text) || UptimeText.Text == "---")
+        if (string.IsNullOrWhiteSpace(UptimeText.Text) || UptimeText.Text == "—")
             UptimeText.Text = "02:18:45";
         if (string.IsNullOrWhiteSpace(OsText.Text))
             ApplyOperatingSystem("Windows");
@@ -77,7 +77,7 @@ public sealed partial class VmDashboardView
         cpuNestedVirt ??= true;
         cpuSmtMode ??= SmtMode.MultiThread;
         cpuUsagePercent ??= 28.4;
-        if (cpuReadingText is "---" or "0%" or "")
+        if (cpuReadingText is "—" or "0%" or "")
             cpuReadingText = $"{cpuUsagePercent.Value:N1}%";
 
         memStartupMiB ??= 8192;
@@ -95,6 +95,9 @@ public sealed partial class VmDashboardView
             const long capBytes = 128L * 1024 * 1024 * 1024;
             var diskPanel = new StackPanel { Spacing = 10 };
             var rate = new TransferRateView(network: false, singleReadOnly: false, (_, _, _) => { });
+            double[] readSamples = [620_000, 980_000, 1_450_000, 1_120_000, 1_258_291];
+            double[] writeSamples = [180_000, 340_000, 510_000, 390_000, 430_080];
+            for (int s = 0; s < readSamples.Length; s++) rate.Update(readSamples[s], writeSamples[s]);
             diskPanel.Children.Add(rate.Charts);
             diskPanel.Children.Add(BuildTitleFirstKvGrid((KvTileSpec[])[
                 new KvTileSpec(L10n.Get("Dev_Source"), L10n.Get("Dev_VirtualDisk")),
@@ -121,6 +124,9 @@ public sealed partial class VmDashboardView
         {
             var netPanel = new StackPanel { Spacing = 10 };
             var netRate = new TransferRateView(network: true, singleReadOnly: false, (_, _, _) => { });
+            double[] sendSamples = [85_000, 160_000, 140_000, 110_000, 122_880];
+            double[] recvSamples = [1_800_000, 2_900_000, 4_100_000, 3_200_000, 3_565_158];
+            for (int s = 0; s < sendSamples.Length; s++) netRate.Update(sendSamples[s], recvSamples[s]);
             var kvCard = new Border();
             netPanel.Children.Add(netRate.Charts);
             netPanel.Children.Add(kvCard);
@@ -148,23 +154,27 @@ public sealed partial class VmDashboardView
             hasGpu = true;
             gpuDriverBound = true;
             GpuCharts.Visibility = Visibility.Visible;
-            for (int g = 0; g < gpuCharts.Length; g++)
+            var snapshotCharts = CreateChartsForGpu(GpuDeviceKind.Gpu);
+            for (int g = 0; g < snapshotCharts.Length; g++)
             {
                 for (int s = 0; s < 40; s++)
-                    gpuCharts[g].Add(12 + ((g * 9 + s * 4) % 36), $"{18 + g * 6}%");
+                    snapshotCharts[g].Add(12 + ((g * 9 + s * 4) % 36), $"{18 + g * 6}%");
             }
             gpuReadingText = "24.0%";
             gpuEntries.Add(new GpuEntry
             {
                 Key = "0",
                 Title = "NVIDIA GeForce RTX 4080",
+                DeviceKind = GpuDeviceKind.Gpu,
                 Manu = "NVIDIA",
                 Vendor = "NVIDIA",
                 MemoryText = "16384 MB",
                 MemoryBytes = 16UL * 1024 * 1024 * 1024,
                 DriverVersion = "32.0.15.6636",
                 InstanceId = @"PCI\VEN_10DE&DEV_2704",
-                ReadingText = gpuReadingText
+                ReadingText = gpuReadingText,
+                EngineBound = true,
+                Charts = snapshotCharts
             });
         }
 
@@ -180,7 +190,7 @@ public sealed partial class VmDashboardView
             SetSettingsImmersive(false);
 
         // Return to overview first for overview-level targets
-        if (key is "virtual-machines" or "vm-memory" or "vm-overview-disk" or "vm-overview-net" or "vm-overview-gpu"
+        if (key is "virtual-machines" or "vm-memory" or "vm-memory-fixed" or "vm-overview-disk" or "vm-overview-net" or "vm-overview-gpu"
             or "vm-standby" or "dashboard-preview" or "vm-os-picker" or "vm-power-menu" or "vm-power-force-confirm"
             or "vm-banner-error" or "vm-notice-details" or "vm-toast-success")
         {
@@ -192,6 +202,9 @@ public sealed partial class VmDashboardView
             {
                 case "vm-memory":
                     await ShowMemorySnapshotAsync();
+                    break;
+                case "vm-memory-fixed":
+                    await ShowFixedMemorySnapshotAsync();
                     break;
                 case "vm-overview-disk":
                     if (diskEntries.Count > 0) SelectOverviewResource("disk:" + diskEntries[0].Key);
@@ -322,7 +335,7 @@ public sealed partial class VmDashboardView
         }
 
         // PCIe stages
-        if (key is "vm-dev-pcie" or "vm-pcie-picker" or "vm-pcie-workflow")
+        if (key is "vm-dev-pcie" or "vm-pcie-picker" or "vm-pcie-poweroff" or "vm-pcie-workflow")
         {
             await ShowTabForSnapshotAsync("devices", "pcie");
             if (UnwrapSettingsView<VmPcieSettingsView>() is { } pcieView)
@@ -331,9 +344,9 @@ public sealed partial class VmDashboardView
         }
 
         // Extension Camera & USB stages (force open even when ShowExtensionEntries is false)
-        if (key is "vm-dev-camera" or "vm-dev-usb")
+        if (key is "vm-dev-camera" or "vm-dev-usb" or "vm-usb-picker")
         {
-            string extKey = key == "vm-dev-usb" ? "usb" : "camera";
+            string extKey = key is "vm-dev-usb" or "vm-usb-picker" ? "usb" : "camera";
             await CloseSettingsCoreAsync(keepSettingsAreaVisible: true);
             activeTopKey = "devices";
             activeDeviceSubKey = extKey;
@@ -342,8 +355,9 @@ public sealed partial class VmDashboardView
                 .. GetDeviceSubItems(),
                 .. (ShowDevicePage ? Array.Empty<SubNavItem>() :
                 [
-                    new("camera", L10n.Get("DevicePage_Camera"), "\uE714"),
-                    new("usb", L10n.Get("DevicePage_Usb"), "\uECF0")
+                    new(null, string.Empty, IsSeparator: true),
+                    new("usb", L10n.Get("DevicePage_Usb"), "\uECF0"),
+                    new("camera", L10n.Get("DevicePage_Camera"), "\uE714")
                 ])
             ];
             ConfigureSubNavigation(allItems, extKey);
@@ -369,8 +383,8 @@ public sealed partial class VmDashboardView
             return;
         }
 
-        // Advanced Console Enhanced sub-tab
-        if (key == "vm-adv-console-enhanced")
+        // Advanced Console Basic / Enhanced / Extreme sub-tabs
+        if (key is "vm-adv-console-basic" or "vm-adv-console-enhanced" or "vm-adv-console-extreme")
         {
             await ShowTabForSnapshotAsync("advanced", "console");
             if (UnwrapSettingsView<VmAdvancedSettingsView>() is { } advView)

@@ -74,7 +74,7 @@ public sealed partial class VmCheckpointSettingsView
         DrawTree();
         canvas.UpdateLayout();
         await Task.Delay(80);
-        disabledBanner.Visibility = checkpointsEnabled ? Visibility.Collapsed : Visibility.Visible;
+        RefreshOverlays();
 
         if (key == "vm-checkpoints-menu" && cardVisuals.TryGetValue(devBranch.Id, out var entry))
         {
@@ -184,12 +184,37 @@ public sealed partial class VmAdvancedSettingsView
         for (int i = 0; i < 30 && IsBusy; i++)
             await Task.Delay(40);
 
-        if (string.Equals(stage, "vm-adv-console-enhanced", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(stage, "vm-adv-console-basic", StringComparison.OrdinalIgnoreCase))
         {
-            consoleTab = ConsoleSessionMode.RdpEnhanced;
-            basicConsolePanel.Visibility = Visibility.Collapsed;
-            enhancedConsoleHost.Visibility = Visibility.Visible;
-            RenderConsoleTabs();
+            consoleTab = ConsoleSubTab.Basic;
+            RenderConsoleTabs(forceShowExternal: true);
+        }
+        else if (string.Equals(stage, "vm-adv-console-enhanced", StringComparison.OrdinalIgnoreCase))
+        {
+            consoleTab = ConsoleSubTab.Enhanced;
+            RenderConsoleTabs(forceShowExternal: true);
+        }
+        else if (string.Equals(stage, "vm-adv-console-extreme", StringComparison.OrdinalIgnoreCase))
+        {
+            consoleTab = ConsoleSubTab.External;
+            displayCards.Children.Clear();
+            var rates = new ComboBox
+            {
+                MinWidth = 140,
+                ItemsSource = (string[])["60 Hz", "120 Hz", "144 Hz"],
+                SelectedItem = "120 Hz",
+                IsEnabled = true
+            };
+            AddDisplayRow(DisplayText("RefreshRate"), rates);
+            var transport = new ComboBox
+            {
+                MinWidth = 140,
+                ItemsSource = (string[])[DisplayText("TransportAuto"), "CPU", "GPU"],
+                SelectedIndex = 0,
+                IsEnabled = true
+            };
+            AddDisplayRow(DisplayText("TransportMode"), transport);
+            RenderConsoleTabs(forceShowExternal: true);
         }
     }
 }
@@ -202,17 +227,69 @@ public sealed partial class VmDeviceOperationsView
             await Task.Delay(40);
 
         cards.Children.Clear();
-        if (string.Equals(stage, "vm-dev-usb", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(stage, "vm-usb-picker", StringComparison.OrdinalIgnoreCase))
         {
+            cards.Spacing = 10;
+            var mockUsbPicker = new ConsoleDeviceList(
+                CanChange: true,
+                CanSelectFile: false,
+                Items:
+                [
+                    new ConsoleDeviceItem(
+                        "usb-2",
+                        "SanDisk Extreme PRO USB 3.2",
+                        false,
+                        new ConsoleUsbInfo("0781:5588", 8, 2, 4, "SanDisk Extreme PRO USB 3.2", 256L << 30, "EF"),
+                        UsbAvailability.Available),
+                    new ConsoleDeviceItem(
+                        "usb-3",
+                        "Logitech G Pro Wireless Receiver",
+                        false,
+                        new ConsoleUsbInfo("046D:C539", 3, 1, 3, "Logitech G Pro Wireless Receiver", 0, ""),
+                        UsbAvailability.Available),
+                    new ConsoleDeviceItem(
+                        "usb-5",
+                        "Sony WH-1000XM5 USB Audio",
+                        false,
+                        new ConsoleUsbInfo("054C:0E56", 1, 1, 5, "Sony WH-1000XM5 USB Audio", 0, ""),
+                        UsbAvailability.OtherVm),
+                    new ConsoleDeviceItem(
+                        "usb-1",
+                        "Yubico YubiKey OTP+FIDO+CCID",
+                        true,
+                        new ConsoleUsbInfo("1050:0407", 11, 1, 6, "Yubico YubiKey OTP+FIDO+CCID", 0, ""),
+                        UsbAvailability.AttachedHere),
+                    new ConsoleDeviceItem(
+                        "usb-4",
+                        "Samsung Portable SSD T7",
+                        false,
+                        new ConsoleUsbInfo("04E8:4001", 8, 3, 1, "Samsung Portable SSD T7", 1024L << 30, "C"),
+                        UsbAvailability.SystemDisk)
+                ]);
+            ShowUsbPicker(mockUsbPicker, preselectedId: "usb-2", expandedId: "usb-2");
+        }
+        else if (string.Equals(stage, "vm-dev-usb", StringComparison.OrdinalIgnoreCase))
+        {
+            cards.Spacing = 10;
             var mockUsb = new ConsoleDeviceList(
                 CanChange: true,
                 CanSelectFile: false,
                 Items:
                 [
-                    new ConsoleDeviceItem("usb-1", "Yubico YubiKey OTP+FIDO+CCID", true),
-                    new ConsoleDeviceItem("usb-2", "SanDisk Extreme PRO USB 3.2", false)
+                    new ConsoleDeviceItem(
+                        "usb-1",
+                        "Yubico YubiKey OTP+FIDO+CCID",
+                        true,
+                        new ConsoleUsbInfo("1050:0407", 11, 1, 6, "Yubico YubiKey OTP+FIDO+CCID", 0, ""),
+                        UsbAvailability.AttachedHere),
+                    new ConsoleDeviceItem(
+                        "usb-2",
+                        "SanDisk Extreme PRO USB 3.2",
+                        false,
+                        new ConsoleUsbInfo("0781:5588", 8, 2, 4, "SanDisk Extreme PRO USB 3.2", 256L << 30, "EF"),
+                        UsbAvailability.RecoverHere)
                 ]);
-            ShowAttachedUsb(mockUsb);
+            ShowAttachedUsb(mockUsb, expandedId: "usb-1");
         }
         else
         {

@@ -121,7 +121,7 @@ public sealed partial class VirtualMachinesPage
             await Dashboard.ShowTabForSnapshotAsync("memory", "0");
             return;
         }
-        if (key.StartsWith("vm-adv-", StringComparison.Ordinal) && key != "vm-adv-console-enhanced")
+        if (key.StartsWith("vm-adv-", StringComparison.Ordinal) && key is not ("vm-adv-console-basic" or "vm-adv-console-enhanced" or "vm-adv-console-extreme"))
         {
             Dashboard.EnsureDebugOverviewBaseline();
             await Dashboard.ShowTabForSnapshotAsync("advanced", key["vm-adv-".Length..]);

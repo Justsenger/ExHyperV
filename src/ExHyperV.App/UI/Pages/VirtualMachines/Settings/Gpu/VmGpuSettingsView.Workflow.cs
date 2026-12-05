@@ -54,6 +54,7 @@ public sealed partial class VmGpuSettingsView
         }
         EnsureNoUnfinishedDeployment();
         await RefreshAssignmentsAsync();
+        SetHeaderTrailingAction(null);
         overview.Visibility = Visibility.Visible;
         deployment.Visibility = selection.Visibility = Visibility.Collapsed;
     });
@@ -127,6 +128,7 @@ public sealed partial class VmGpuSettingsView
                 && !hasErrors
                 && !closing && !IsStopped && ReferenceEquals(workflow, session))
             {
+                SetHeaderTrailingAction(null);
                 overview.Visibility = Visibility.Visible;
                 deployment.Visibility = selection.Visibility = Visibility.Collapsed;
                 Notice(L10n.Get("Common_Applied"), InfoBarSeverity.Success);
@@ -482,6 +484,10 @@ public sealed partial class VmGpuSettingsView
             FrameworkElement? trailing = decisionHeaderActions
                 ?? (canReturnToList ? done : showCancel ? cancel : null);
             SetHeaderTrailingAction(trailing);
+        }
+        else if (overview.Visibility == Visibility.Visible)
+        {
+            SetHeaderTrailingAction(null);
         }
 
         bool runningStep = working || snapshot?.State == GpuDeploymentState.Running;

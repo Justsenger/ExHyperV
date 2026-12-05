@@ -1,6 +1,8 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.ConsoleHost;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
@@ -26,6 +28,17 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
 
     private sealed record CardMeta(string Title, string Description, Grid Label, SettingInfoButton Info);
 
+    private enum ConsoleSubTab { General, Basic, Enhanced, External }
+
+    private readonly ToggleSwitch autoConsole = new()
+    {
+        OnContent = string.Empty,
+        OffContent = string.Empty,
+        VerticalAlignment = VerticalAlignment.Center,
+        MinWidth = 42,
+        IsEnabled = true
+    };
+    private readonly SettingsSegmentedPill defaultSessionPill = new() { Width = 288 };
     private readonly ToggleSwitch console = Switch();
     private readonly ToggleSwitch numLock = Switch();
     private readonly ToggleSwitch lockOnDisconnect = Switch();
@@ -51,9 +64,13 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         Visibility = Visibility.Collapsed
     };
-    private readonly SettingsFieldPanel basicConsolePanel = new() { Spacing = 12 };
+    private readonly SettingsFieldPanel generalConsolePanel = new() { Spacing = 12 };
+    private readonly SettingsFieldPanel basicConsolePanel = new() { Spacing = 12, Visibility = Visibility.Collapsed };
     private readonly StackPanel enhancedConsoleHost = new() { Spacing = 10, Visibility = Visibility.Collapsed };
-    private ConsoleSessionMode consoleTab = ConsoleSessionMode.RdpBasic;
+    private ConsoleSubTab consoleTab = ConsoleSubTab.General;
+    private bool updatingConsolePrefs;
+    private bool? defaultSessionIncludesExternal;
+    private VmState lastVmState = VmState.Unknown;
     private readonly Dictionary<FrameworkElement, CardMeta> cardMeta = [];
     private VmDisplayResolution? appliedResolution;
     private string appliedResolutionText = string.Empty;
@@ -161,6 +178,24 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 break;
 
             case Section.Console:
+                generalConsolePanel.Children.Add(UniformCard(
+                    L10n.Get("Settings_AutoConsole"),
+                    L10n.Get("Host_Set_AutoConsole_Desc"),
+                    autoConsole,
+                    out _,
+                    out _,
+                    span2: true));
+                generalConsolePanel.Children.Add(UniformCard(
+                    L10n.Get("Settings_ConsoleSession"),
+                    L10n.Get("Settings_ConsoleHelp"),
+                    defaultSessionPill,
+                    out _,
+                    out _,
+                    span2: true));
+                AutomationProperties.SetName(autoConsole, L10n.Get("Settings_AutoConsole"));
+                AutomationProperties.SetName(defaultSessionPill, L10n.Get("Settings_ConsoleSession"));
+                RefreshGeneralConsolePreferences();
+
                 basicConsolePanel.Children.Add(MakeToggleCard(
                     L10n.Get("Advanced_EnableConsole"),
                     L10n.Get("Advanced_ConsoleHelp"),
@@ -181,13 +216,23 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 RenderConsoleTabs();
                 if (Application.Current is App { Appearance: { } appearance })
                 {
-                    Loaded += (_, _) => { appearance.Changed += OnConsoleAppearanceChanged; RenderConsoleTabs(); };
-                    Unloaded += (_, _) => appearance.Changed -= OnConsoleAppearanceChanged;
+                    Loaded += (_, _) =>
+                    {
+                        appearance.Changed += OnConsoleAppearanceChanged;
+                        ConsoleExtensionCatalog.Local.Changed += OnExternalExtensionChanged;
+                        RefreshGeneralConsolePreferences();
+                        RenderConsoleTabs();
+                    };
+                    Unloaded += (_, _) =>
+                    {
+                        appearance.Changed -= OnConsoleAppearanceChanged;
+                        ConsoleExtensionCatalog.Local.Changed -= OnExternalExtensionChanged;
+                    };
                 }
                 bodyRoot = new StackPanel
                 {
                     Spacing = 12,
-                    Children = { consoleTabsHost, basicConsolePanel, enhancedConsoleHost, displayCards }
+                    Children = { consoleTabsHost, generalConsolePanel, basicConsolePanel, enhancedConsoleHost, displayCards }
                 };
                 break;
 
@@ -216,6 +261,12 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         content.Children.Add(bodyRoot);
         SetBody(content);
 
+        autoConsole.Toggled += (_, _) => SaveConsolePreference(prefs => prefs.WithVmAutoOpenConsole(VmId, autoConsole.IsOn));
+        defaultSessionPill.SelectionChanged += value =>
+        {
+            if (value is not ConsoleSessionMode mode) return;
+            SaveConsolePreference(prefs => prefs.WithVmDefaultConsoleSession(VmId, mode), () => ConsoleWindow.SyncPreferredMode(VmId, mode));
+        };
         console.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetConsoleSupportAsync(VmId, console.IsOn));
         numLock.Toggled += async (_, _) => await ApplyAsync(() => VmBootService.SetBootNumLockAsync(VmId, numLock.IsOn));
         lockOnDisconnect.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetLockOnDisconnectAsync(VmId, lockOnDisconnect.IsOn));
@@ -312,6 +363,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         var context = await contextTask;
         var row = await queryTask;
         if (IsStopped) return;
+        lastVmState = context.State;
         Updating = true;
         try
         {
@@ -408,6 +460,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 SetSwitch(enhancedClipboard, row.Get(VmConsoleFields.EnhancedClipboard), enhancedLockedReason == null, errors, enhancedLockedReason);
                 SetSwitch(enhancedAudioOutput, row.Get(VmConsoleFields.EnhancedAudioOutput), enhancedLockedReason == null, errors, enhancedLockedReason);
                 SetSwitch(enhancedAudioInput, row.Get(VmConsoleFields.EnhancedAudioInput), enhancedLockedReason == null, errors, enhancedLockedReason);
+                RenderConsoleTabs();
             }
 
             if (activeSection is Section.All or Section.Other)

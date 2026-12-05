@@ -138,9 +138,7 @@ public sealed partial class VmStorageSettingsView
         {
             rows.Add(SlotCard(d.Slot, d.Item.DriveType, d.Item, CanWrite && access.CanEditSlot, () => UpdateApply(d)));
             page.Children.Add(GroupedCard([.. rows]));
-            var footer = Actions(Command(L10n.Get("Pcie_Back"), ShowList), apply);
-            footer.HorizontalAlignment = HorizontalAlignment.Right;
-            page.Children.Add(footer);
+            SetHeaderTrailingAction(Actions(Command(L10n.Get("Pcie_Back"), ShowList), apply));
         }
         else if (IsDvd(d.Item))
         {
@@ -148,9 +146,7 @@ public sealed partial class VmStorageSettingsView
             rows.Add(SlotCard(d.Slot, d.Item.DriveType, d.Item, CanWrite && access.CanEditSlot, () => UpdateApply(d)));
             if (d.Item.HasIsoMedia) AddDeleteRows(d, rows, disabledReason);
             page.Children.Add(GroupedCard([.. rows]));
-            var footer = Actions(Command(L10n.Get("Pcie_Back"), ShowList), apply);
-            footer.HorizontalAlignment = HorizontalAlignment.Right;
-            page.Children.Add(footer);
+            SetHeaderTrailingAction(Actions(Command(L10n.Get("Pcie_Back"), ShowList), apply));
         }
         else if (d.PathsTab)
         {
@@ -317,7 +313,11 @@ public sealed partial class VmStorageSettingsView
             canDelete);
         if (!canDelete && !string.IsNullOrEmpty(disabledReason))
             ToolTipService.SetToolTip(deleteBtn, disabledReason);
-        var label = new TextBlock { Text = L10n.Get("Storage_DeletePermanently") + what, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        string prefix = L10n.Get("Storage_DeletePermanently");
+        string deleteLabel = !string.IsNullOrEmpty(prefix) && !char.IsWhiteSpace(prefix[^1]) && what.Length > 0 && what[0] < 128
+            ? $"{prefix} {what}"
+            : prefix + what;
+        var label = new TextBlock { Text = deleteLabel, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
         if (!canDelete) label.Opacity = 0.45;
         rows.Add(CardRow(Split(label, deleteBtn)));
     }

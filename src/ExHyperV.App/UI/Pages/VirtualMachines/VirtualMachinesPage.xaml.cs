@@ -1,4 +1,5 @@
 using ExHyperV.App.UI.Shared;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
 using ExHyperV.App.UI.Shared.Feedback;
@@ -58,20 +59,11 @@ public sealed partial class VirtualMachinesPage : Page
     public VirtualMachinesPage()
     {
         InitializeComponent();
+        ProtectedCursor = ContextMenuHelper.CreateArrowCursor();
         EmptyVmHint.Text = L10n.Get("VmList_EmptyHint");
         NoMatchVmHint.Text = L10n.Get("VmList_NoMatchingVm");
         SearchBox.PlaceholderText = L10n.Get("VmList_SearchPlaceholder");
-        SearchBox.Loaded += (_, _) =>
-        {
-            if (VisualTreeHelper.GetChildrenCount(SearchBox) == 0) return;
-            var templateRoot = VisualTreeHelper.GetChild(SearchBox, 0);
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(templateRoot); i++)
-            {
-                if (VisualTreeHelper.GetChild(templateRoot, i) is FrameworkElement child
-                    && child.Name is "ContentElement" or "PlaceholderTextContentPresenter")
-                    child.VerticalAlignment = VerticalAlignment.Center;
-            }
-        };
+        SearchBox.Loaded += (_, _) => CenterTextBoxContent(SearchBox, hideDeleteButton: false);
         AutomationProperties.SetName(SearchBox, L10n.Get("VmList_SearchAria"));
         AutomationProperties.SetName(AddVmButton, L10n.Get("VmList_AddVmButton"));
         ToolTipService.SetToolTip(AddVmButton, L10n.Get("VmList_AddVmButton"));
@@ -90,7 +82,7 @@ public sealed partial class VirtualMachinesPage : Page
         {
             WindowsInstallCoordinator.Changed -= OnInstallChanged;
             ViewModel.Cancel();
-            Dashboard.Stop();
+            Dashboard.PauseWithGrace();
         };
         ViewModel.PropertyChanged += async (_, args) => await UiEvent.RunAsync(async () =>
         {
@@ -243,6 +235,29 @@ public sealed partial class VirtualMachinesPage : Page
         if (sender is Grid grid) BeginInlineRename(grid);
     }
 
+    private static void CenterTextBoxContent(TextBox box, bool hideDeleteButton)
+    {
+        if (VisualTreeHelper.GetChildrenCount(box) == 0) return;
+        var templateRoot = VisualTreeHelper.GetChild(box, 0);
+        var zeroMargin = new Thickness(0);
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(templateRoot); i++)
+        {
+            if (VisualTreeHelper.GetChild(templateRoot, i) is not FrameworkElement child) continue;
+            if (child.Name is "ContentElement" or "PlaceholderTextContentPresenter")
+            {
+                if (child.VerticalAlignment != VerticalAlignment.Center) child.VerticalAlignment = VerticalAlignment.Center;
+                if (child.Margin != zeroMargin) child.Margin = zeroMargin;
+            }
+            else if (hideDeleteButton && child.Name == "DeleteButton")
+            {
+                if (child.Width != 0) child.Width = child.MinWidth = child.MaxWidth = 0;
+                if (child.Visibility != Visibility.Collapsed) child.Visibility = Visibility.Collapsed;
+                if (child.IsHitTestVisible) child.IsHitTestVisible = false;
+                if (child is Control clearButton && clearButton.IsTabStop) clearButton.IsTabStop = false;
+            }
+        }
+    }
+
     private void BeginInlineRename(Grid rowGrid)
     {
         var label = rowGrid.Children.OfType<TextBlock>().FirstOrDefault(tb => Grid.GetColumn(tb) >= 2 && tb.FontSize >= 12);
@@ -255,9 +270,12 @@ public sealed partial class VirtualMachinesPage : Page
         box.Text = label.Text;
         label.Visibility = Visibility.Collapsed;
         box.Visibility = Visibility.Visible;
+        box.ApplyTemplate();
+        CenterTextBoxContent(box, hideDeleteButton: true);
         DispatcherQueue.TryEnqueue(() =>
         {
             if (box.Visibility != Visibility.Visible) return;
+            CenterTextBoxContent(box, hideDeleteButton: true);
             box.Focus(FocusState.Programmatic);
             box.SelectAll();
         });
@@ -335,7 +353,7 @@ public sealed partial class VirtualMachinesPage : Page
         if (sender is not FrameworkElement { DataContext: VmItemSidebarEntry entry } el) return;
         ViewModel.Selected = entry.Vm;
 
-        var flyout = new MenuFlyout();
+        var flyout = ContextMenuHelper.CreateMenu();
         if (WindowsInstallCoordinator.Current(entry.Vm.Id) is { } session)
         {
             var progress = new MenuFlyoutItem { Text = L10n.Get("Wizard_ViewInstall") };
@@ -408,10 +426,6 @@ public sealed partial class VirtualMachinesPage : Page
         folderItem.Click += async (_, _) => await UiEvent.RunAsync(() => OpenVmFolderAsync(entry.Vm.Id), ShowNotice);
         flyout.Items.Add(folderItem);
 
-        var exportItem = new MenuFlyoutItem { Text = L10n.Get("Settings_ExportLogs"), Icon = new FontIcon { Glyph = "\uEDE1" } };
-        exportItem.Click += (_, _) => ShowNotice(L10n.Get("VmList_ExportPending"), InfoBarSeverity.Informational);
-        flyout.Items.Add(exportItem);
-
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         var renameItem = new MenuFlyoutItem { Text = L10n.Get("Cp_MenuRename"), Icon = new FontIcon { Glyph = "\uE8AC" } };
@@ -430,7 +444,7 @@ public sealed partial class VirtualMachinesPage : Page
         deleteItem.Click += async (_, _) => await UiEvent.RunAsync(() => ShowDeleteVmDialogAsync(entry.Vm), ShowNotice);
         flyout.Items.Add(deleteItem);
 
-        flyout.ShowAt(el, e.GetPosition(el));
+        ContextMenuHelper.ShowAtPointer(flyout, el, e.GetPosition(el));
     }
 
     private void OnGroupRightTapped(object sender, RightTappedRoutedEventArgs e)
@@ -438,7 +452,7 @@ public sealed partial class VirtualMachinesPage : Page
         e.Handled = true;
         if (sender is not FrameworkElement { DataContext: VmGroupSidebarEntry grp } el) return;
 
-        var flyout = new MenuFlyout();
+        var flyout = ContextMenuHelper.CreateMenu();
         var renameItem = new MenuFlyoutItem { Text = L10n.Get("VmList_RenameGroup"), Icon = new FontIcon { Glyph = "\uE8AC" } };
         renameItem.Click += (_, _) => { if (sender is Grid g) BeginInlineRename(g); };
         flyout.Items.Add(renameItem);
@@ -459,13 +473,13 @@ public sealed partial class VirtualMachinesPage : Page
         }, ShowNotice);
         flyout.Items.Add(dissolveItem);
 
-        flyout.ShowAt(el, e.GetPosition(el));
+        ContextMenuHelper.ShowAtPointer(flyout, el, e.GetPosition(el));
     }
 
     private void OnVmListBlankRightTapped(object sender, RightTappedRoutedEventArgs e)
     {
         if (e.Handled) return;
-        var flyout = new MenuFlyout();
+        var flyout = ContextMenuHelper.CreateMenu();
         var newGroupItem = new MenuFlyoutItem { Text = L10n.Get("VmList_CreateGroupMenu"), Icon = new FontIcon { Glyph = "\uE8F4" } };
         newGroupItem.Click += async (_, _) => await UiEvent.RunAsync(() => PromptCreateGroupAsync(null, null), ShowNotice);
         flyout.Items.Add(newGroupItem);
@@ -481,7 +495,7 @@ public sealed partial class VirtualMachinesPage : Page
             flyout.Items.Add(collapseItem);
         }
 
-        flyout.ShowAt(VmList, e.GetPosition(VmList));
+        ContextMenuHelper.ShowAtPointer(flyout, VmList, e.GetPosition(VmList));
     }
 
     private void OnVmItemPointerPressed(object sender, PointerRoutedEventArgs e)
@@ -816,7 +830,7 @@ public sealed partial class VirtualMachinesPage : Page
             if (ViewModel.Selected is { } vm && ReferenceEquals(vm, Dashboard.SelectedVm))
             {
                 SetImmersiveMode(Dashboard.IsSettingsImmersive);
-                Dashboard.StartMonitoring(vm.Id);
+                Dashboard.ResumeMonitoring(vm.Id);
                 return;
             }
         }

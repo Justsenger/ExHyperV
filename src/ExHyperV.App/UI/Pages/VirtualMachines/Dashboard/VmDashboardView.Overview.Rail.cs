@@ -35,6 +35,20 @@ public sealed partial class VmDashboardView
         AddRailItem("cpu", OverviewCategory.Cpu, L10n.Get("Overview_Cpu"), null, FormatCpuRailStat(), transferSparkline: false);
         AddRailItem("mem", OverviewCategory.Memory, L10n.Get("Overview_Memory"), null, FormatMemoryRailStat(), transferSparkline: false);
 
+        int gpuCount = gpuEntries.Count(g => g.DeviceKind != GpuDeviceKind.Npu);
+        int npuCount = gpuEntries.Count(g => g.DeviceKind == GpuDeviceKind.Npu);
+        int gpuIdx = 0, npuIdx = 0;
+        foreach (var g in gpuEntries.Where(e => e.DeviceKind != GpuDeviceKind.Npu))
+        {
+            string title = gpuCount > 1 ? $"GPU {gpuIdx++}" : "GPU";
+            AddRailItem("gpu:" + g.Key, OverviewCategory.Gpu, title, g.Title, g.ReadingText, transferSparkline: false, tooltip: g.Title);
+        }
+        foreach (var g in gpuEntries.Where(e => e.DeviceKind == GpuDeviceKind.Npu))
+        {
+            string title = npuCount > 1 ? L10n.Format("Host_Gpu_NpuPrefix", npuIdx++) : "NPU";
+            AddRailItem("gpu:" + g.Key, OverviewCategory.Gpu, title, g.Title, g.ReadingText, transferSparkline: false, tooltip: g.Title);
+        }
+
         for (int i = 0; i < diskEntries.Count; i++)
         {
             var d = diskEntries[i];
@@ -47,13 +61,6 @@ public sealed partial class VmDashboardView
             var n = networkEntries[i];
             string title = networkEntries.Count > 1 ? L10n.Format("Overview_NetworkIndexed", i) : L10n.Get("Overview_Network");
             AddRailItem("net:" + n.Key, OverviewCategory.Network, title, n.SwitchDisplay, n.RailStatText, transferSparkline: true, tooltip: n.SwitchDisplay);
-        }
-
-        for (int i = 0; i < gpuEntries.Count; i++)
-        {
-            var g = gpuEntries[i];
-            string title = gpuEntries.Count > 1 ? $"GPU {i}" : "GPU";
-            AddRailItem("gpu:" + g.Key, OverviewCategory.Gpu, title, g.Title, g.ReadingText, transferSparkline: false, tooltip: g.Title);
         }
 
         if (previousSparklines != null)
@@ -238,7 +245,10 @@ public sealed partial class VmDashboardView
     private void SelectOverviewResource(string key)
     {
         if (!overviewRailByKey.ContainsKey(key)) key = "cpu";
+        bool switchedToNetwork = !string.Equals(selectedOverviewKey, key, StringComparison.Ordinal)
+            && key.StartsWith("net:", StringComparison.Ordinal);
         selectedOverviewKey = key;
+        if (switchedToNetwork) WakeMetricPoll();
         if (key == "cpu" && current != null && IsLoaded) cpuNameTask ??= LoadHostCpuDisplayNameAsync();
 
         CpuDetailPanel.Visibility = key == "cpu" ? Visibility.Visible : Visibility.Collapsed;
@@ -265,6 +275,7 @@ public sealed partial class VmDashboardView
         {
             string gpuKey = key["gpu:".Length..];
             var entry = gpuEntries.FirstOrDefault(g => string.Equals(g.Key, gpuKey, StringComparison.OrdinalIgnoreCase));
+            MountSelectedGpuCharts(entry);
             RenderGpuKvCard(entry);
             UpdateGpuVisibility();
         }
@@ -282,7 +293,10 @@ public sealed partial class VmDashboardView
         foreach (var item in overviewRailItems)
             item.ApplyVisuals(item.Key == selectedOverviewKey, accentMode, CategoryColor(item.Category));
 
-        OverviewDetailIcon.Foreground = ThemeHelper.ThemeBrush(ActualTheme, "VmAccentBrush");
+        var detailAccent = ThemeHelper.ThemeBrush(ActualTheme, "VmAccentBrush");
+        OverviewDetailIcon.Foreground = detailAccent;
+        if (OverviewDetailCustomIconHost.Content is PathIcon customIcon)
+            customIcon.Foreground = detailAccent;
 
         // 同步右侧所有详细图表的曲线主题色
         Color? cpuColor = accentMode ? null : CategoryColor(OverviewCategory.Cpu);
@@ -296,7 +310,9 @@ public sealed partial class VmDashboardView
         foreach (var rate in networkRates.Values) rate.SetAccentColor(netColor);
 
         Color? gpuColor = accentMode ? null : CategoryColor(OverviewCategory.Gpu);
-        foreach (var chart in gpuCharts) chart.SetAccentColor(gpuColor);
+        foreach (var gpu in gpuEntries)
+            foreach (var chart in gpu.Charts)
+                chart.SetAccentColor(gpuColor);
 
         RenderCpuKvCard();
         RenderMemoryKvCard();
