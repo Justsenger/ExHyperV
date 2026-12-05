@@ -13,7 +13,7 @@ public sealed partial class ConsoleWindow
     private enum View { Connecting, WaitingForFrame, Connected, Stopped, Disconnected, Disabled }
     private int viewState = (int)View.Connecting;
     private View view { get => (View)Volatile.Read(ref viewState); set => Volatile.Write(ref viewState, (int)value); }
-    private IConsoleConnection? connection;
+    private volatile IConsoleConnection? connection;
     private FramePresenter? frames;
     private ConsoleClipboardBridge? clipboard;
     private ConsolePlayback? playback;
@@ -48,7 +48,7 @@ public sealed partial class ConsoleWindow
     private int retryBudget;
     private static readonly TimeSpan EnhancedHandshakeLimit = TimeSpan.FromSeconds(3);
     private readonly DispatcherTimer manualHandshake = new() { Interval = EnhancedHandshakeLimit };
-    private int switchVersion;
+    private volatile int switchVersion;
     private string? disconnectHint;
     private (int Width, int Height) requestedSize = (1280, 720);
     private (int Width, int Height)? fixedSize;
@@ -194,6 +194,8 @@ public sealed partial class ConsoleWindow
                             SetView(View.Connecting);
                         }
                     }
+                    if (reconnect && sessionState.Target == ConsoleSessionMode.External)
+                        _ = Catalog.Inspect(id);
                     if (reconnect && connection != null)
                     {
                         await DropConnectionAsync();
@@ -202,10 +204,6 @@ public sealed partial class ConsoleWindow
                     // Console hardware cannot be changed on a running VM. Avoid re-reading
                     // configuration and security from WMI during a live connection.
                     bool live = view == View.Connected && !reconnect && !retryPending;
-                    // Begin the read-only inspection while Hyper-V checks the VM. The
-                    // connector joins this request when the real connection starts.
-                    if (reconnect && sessionState.Target == ConsoleSessionMode.External)
-                        _ = Catalog.Inspect(id);
                     var row = (await ReadRowsAsync(live ? stateOnly : request, token)).FirstOrDefault();
                     token.ThrowIfCancellationRequested();
                     if (version != switchVersion) continue;
@@ -593,8 +591,17 @@ public sealed partial class ConsoleWindow
             }
         };
         renderWorker ??= new();
+        if (snapshot is { TransportKind: ConsoleTransportKind.GpuShared } &&
+            lastGpuAdapterByVm.TryGetValue(id, out long knownAdapter) && knownAdapter != 0)
+        {
+            renderWorker.Enqueue(() =>
+            {
+                if (closing || version != switchVersion || connection != session) return;
+                (gpuRenderer ??= CreateRenderer()).Prewarm(knownAdapter);
+            });
+        }
         frames = new(renderWorker.Enqueue, (frame, damage) => ShowFrame(session, frame, damage),
-            ConsoleCoreGpuSource.Wrap(session) ?? ConsoleCoreGpuSource.Wrap(video), frame => ShowGpuFrame(session, frame), OnCpuRequested,
+            ConsoleCoreGpuSource.Wrap(session) ?? ConsoleCoreGpuSource.Wrap(video), frame => ShowGpuFrame(id, session, frame), OnCpuRequested,
             allowGpuRecovery: snapshot != null);
         if (video != null)
         {

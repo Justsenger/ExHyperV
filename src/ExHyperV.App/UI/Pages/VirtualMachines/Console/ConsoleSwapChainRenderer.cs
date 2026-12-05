@@ -56,6 +56,14 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private bool disabled;
     private bool disposed;
 
+    internal void Prewarm(long adapterLuid)
+    {
+        using var guard = renderGate.EnterScope();
+        if (disposed || disabled || adapterLuid == 0 ||
+            (device != 0 && context != 0 && factory != 0 && this.adapterLuid == adapterLuid)) return;
+        if (EnsureDevice(requiredAdapter: adapterLuid) < 0) TearDownDevice();
+    }
+
     internal bool IsDisabled => disabled || disposed;
     internal bool HasSurface(int sourceWidth, int sourceHeight) =>
         swapChain != 0 && width == sourceWidth && height == sourceHeight;

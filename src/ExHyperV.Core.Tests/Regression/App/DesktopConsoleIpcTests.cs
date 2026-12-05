@@ -88,6 +88,69 @@ public sealed class DesktopConsoleIpcTests
             ConsoleIpcTrust.VerifyImage(image, endpoint with { ProtectedPath = false })).Message);
     }
 
+    [TestMethod]
+    public void VerifiedSignatureRequiresTheSameProcessFileAndPolicy()
+    {
+        var cache = new ConsoleIpcTrust.SignatureCache();
+        var key = new ConsoleIpcTrust.SignatureIdentity(1, 2, "Image", "Final", 3, 4, 5, 6, 7, "Sid", "AB", true, 8, 9);
+        Assert.IsFalse(cache.Contains(key));
+        cache.AddVerified(key);
+        Assert.IsTrue(cache.Contains(key));
+        Assert.IsTrue(cache.Contains(key with { ImagePath = "IMAGE", FinalPath = "final", Thumbprint = "ab" }));
+        foreach (var changed in new[]
+        {
+            key with { Pid = 2 }, key with { ProcessCreated = 3 }, key with { ImagePath = "Other" },
+            key with { FinalPath = "Other" }, key with { VolumeSerialNumber = 4 }, key with { FileIndexHigh = 5 },
+            key with { FileIndexLow = 6 }, key with { FileLastWriteTime = 7 }, key with { FileSize = 8 },
+            key with { SidValue = "sid" }, key with { Thumbprint = "CD" }, key with { ProtectedPath = false },
+            key with { JournalId = 9 }, key with { FileUsn = 10 }
+        })
+            Assert.IsFalse(cache.Contains(changed), changed.ToString());
+
+        for (uint pid = 2; pid <= 16; pid++) cache.AddVerified(key with { Pid = pid });
+        cache.AddVerified(key);
+        Assert.IsTrue(cache.Contains(key));
+        cache.AddVerified(key with { Pid = 17 });
+        Assert.IsFalse(cache.Contains(key));
+        for (uint pid = 2; pid <= 17; pid++) Assert.IsTrue(cache.Contains(key with { Pid = pid }));
+    }
+
+    [TestMethod]
+    public void VerifyImageRechecksSignatureAfterSameSizeEdit()
+    {
+        string signed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
+        using var certificate = X509Certificate.CreateFromSignedFile(signed);
+        var endpoint = ConsoleIpcDiscovery.Validate("test", null, "S-1-5-18",
+            certificate.GetCertHashString(HashAlgorithmName.SHA256), false);
+        string copy = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid() + ".exe");
+        try
+        {
+            File.Copy(signed, copy);
+            ConsoleIpcTrust.VerifyImage(copy, endpoint);
+            bool hasRevision;
+            ulong journal;
+            long revision;
+            using (var file = File.OpenHandle(copy))
+                hasRevision = ConsoleIpcTrust.TryReadFileRevision(file, out journal, out revision);
+            var modified = File.GetLastWriteTimeUtc(copy);
+            using (var stream = File.Open(copy, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                stream.Position = 2; // A hashed DOS header byte outside the PE signature and section offsets.
+                int original = stream.ReadByte();
+                stream.Position = 2;
+                stream.WriteByte((byte)(original ^ 1));
+            }
+            File.SetLastWriteTimeUtc(copy, modified);
+            using (var file = File.OpenHandle(copy))
+            {
+                if (hasRevision && ConsoleIpcTrust.TryReadFileRevision(file, out var newJournal, out var newRevision))
+                    Assert.IsTrue(newJournal != journal || newRevision != revision);
+            }
+            Assert.ThrowsExactly<UnauthorizedAccessException>(() => ConsoleIpcTrust.VerifyImage(copy, endpoint));
+        }
+        finally { File.Delete(copy); }
+    }
+
     private sealed class Registration(bool missing) : ConsoleIpcDiscovery
     {
         internal int Attempts;

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices.WindowsRuntime;
 using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
@@ -21,7 +22,9 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Console;
 
 public sealed partial class ConsoleWindow
 {
-    private ConsoleSwapChainRenderer? gpuRenderer;
+    private static readonly ConcurrentDictionary<Guid, long> lastGpuAdapterByVm = new();
+    private static readonly Lock adapterCacheGate = new();
+    private volatile ConsoleSwapChainRenderer? gpuRenderer;
     private ConsoleRenderWorker? renderWorker;
     private readonly object renderMetricsGate = new();
     private double renderDipWidth, renderDipHeight;
@@ -313,7 +316,7 @@ public sealed partial class ConsoleWindow
         sequence = frame.Sequence;
     }
 
-    private bool ShowGpuFrame(IConsoleConnection source, ConsoleGpuFrame frame)
+    private bool ShowGpuFrame(Guid vmId, IConsoleConnection source, ConsoleGpuFrame frame)
     {
         if (source != connection || !CanDisplay)
         {
@@ -323,6 +326,16 @@ public sealed partial class ConsoleWindow
         var (dipWidth, dipHeight) = PrepareRenderTarget(frame.Width, frame.Height, out _);
         gpuRenderer ??= CreateRenderer();
         if (!gpuRenderer.TryPresent(frame, dipWidth, dipHeight)) return false;
+        if (frame.AdapterLuid != 0 &&
+            (!lastGpuAdapterByVm.TryGetValue(vmId, out long known) || known != frame.AdapterLuid))
+        {
+            lock (adapterCacheGate)
+            {
+                if (lastGpuAdapterByVm.Count >= 64 && !lastGpuAdapterByVm.ContainsKey(vmId))
+                    lastGpuAdapterByVm.TryRemove(lastGpuAdapterByVm.First().Key, out _);
+                lastGpuAdapterByVm[vmId] = frame.AdapterLuid;
+            }
+        }
         RecordPresentedFrame();
         NotifyResizeFrameActivity();
         if (!renderUiSwapChain)
@@ -470,10 +483,13 @@ public sealed partial class ConsoleWindow
         ClearFrame();
         var worker = renderWorker;
         renderWorker = null;
-        var renderer = gpuRenderer;
-        gpuRenderer = null;
-        if (worker != null) worker.DisposeWith(() => renderer?.Dispose());
-        else renderer?.Dispose();
+        void DisposeRenderer()
+        {
+            gpuRenderer?.Dispose();
+            gpuRenderer = null;
+        }
+        if (worker != null) worker.DisposeWith(DisposeRenderer);
+        else DisposeRenderer();
     }
 
     private void OnGpuScreenScaleChanged(SwapChainPanel sender, object args)
@@ -850,7 +866,7 @@ public sealed partial class ConsoleWindow
 
     private void StretchSwapChainForClientSize(int clientWidthPx, int clientHeightPx)
     {
-        if (closing || !ShouldAutoResizeGuest() || liveSize is not { } size || gpuRenderer == null || Root.XamlRoot == null)
+        if (closing || !ShouldAutoResizeGuest() || liveSize is not { } size || gpuRenderer is not { } renderer || Root.XamlRoot == null)
             return;
         double hostScale = HostScaleFactor();
         if (hostScale <= 0) return;
@@ -874,8 +890,8 @@ public sealed partial class ConsoleWindow
         }
         void UpdateNow()
         {
-            if (gpuRenderer?.HasSurface(size.Width, size.Height) == true)
-                _ = gpuRenderer.UpdateDisplaySize(dipW, dipH);
+            if (renderer.HasSurface(size.Width, size.Height))
+                _ = renderer.UpdateDisplaySize(dipW, dipH);
         }
         if (renderWorker?.InvokeSync(UpdateNow, 16) != true) UpdateNow();
     }
@@ -908,13 +924,13 @@ public sealed partial class ConsoleWindow
             renderFit = fit;
             renderPreferExact = UsesGuestDesktopScale;
         }
-        if (gpuRenderer != null)
+        if (gpuRenderer is { } renderer)
         {
             void UpdateSize()
             {
                 double dipW, dipH;
                 lock (renderMetricsGate) { dipW = renderDipWidth; dipH = renderDipHeight; }
-                if (gpuRenderer?.HasSurface(size.Width, size.Height) == true && !gpuRenderer.UpdateDisplaySize(dipW, dipH) &&
+                if (renderer.HasSurface(size.Width, size.Height) && !renderer.UpdateDisplaySize(dipW, dipH) &&
                     sessionState.Transport == ConsoleTransportKind.GpuShared)
                     frames?.RequestCpu();
             }

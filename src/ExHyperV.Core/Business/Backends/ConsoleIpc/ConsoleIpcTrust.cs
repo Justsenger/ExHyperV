@@ -6,14 +6,51 @@ namespace ExHyperV.ConsoleIpc;
 
 internal static unsafe class ConsoleIpcTrust
 {
+    internal readonly record struct SignatureIdentity(uint Pid, long ProcessCreated, string ImagePath, string FinalPath,
+        uint VolumeSerialNumber, uint FileIndexHigh, uint FileIndexLow, long FileLastWriteTime, long FileSize,
+        string SidValue, string Thumbprint, bool ProtectedPath, ulong JournalId, long FileUsn)
+    {
+        internal bool Matches(SignatureIdentity other) =>
+            JournalId == other.JournalId && FileUsn == other.FileUsn && Pid == other.Pid && ProcessCreated == other.ProcessCreated &&
+            VolumeSerialNumber == other.VolumeSerialNumber && FileIndexHigh == other.FileIndexHigh &&
+            FileIndexLow == other.FileIndexLow && FileLastWriteTime == other.FileLastWriteTime && FileSize == other.FileSize &&
+            ProtectedPath == other.ProtectedPath && SidValue == other.SidValue &&
+            StringComparer.OrdinalIgnoreCase.Equals(ImagePath, other.ImagePath) &&
+            StringComparer.OrdinalIgnoreCase.Equals(FinalPath, other.FinalPath) &&
+            StringComparer.OrdinalIgnoreCase.Equals(Thumbprint, other.Thumbprint);
+    }
+
+    internal sealed class SignatureCache
+    {
+        private readonly Lock gate = new();
+        private readonly Queue<SignatureIdentity> verified = new(16);
+
+        internal bool Contains(SignatureIdentity identity)
+        {
+            lock (gate) return verified.Any(identity.Matches);
+        }
+
+        internal void AddVerified(SignatureIdentity identity)
+        {
+            lock (gate)
+            {
+                if (verified.Any(identity.Matches)) return;
+                if (verified.Count == 16) verified.Dequeue();
+                verified.Enqueue(identity);
+            }
+        }
+    }
+
+    private static readonly SignatureCache signatures = new();
+
     internal static void Verify(SafePipeHandle pipe, ConsoleIpcEndpoint endpoint, long openedAfter)
     {
         try
         {
             if (!GetNamedPipeServerProcessId(pipe, out uint pid)) throw Denied();
             using var process = OpenProcess(0x1000, false, pid);
-            if (process.IsInvalid || !GetProcessTimes(process, out long created, out _, out _, out _)
-                || created > openedAfter || !OpenProcessToken(process, 8, out var token)) throw Denied();
+            if (process.IsInvalid || !GetProcessTimes(process, out long created, out long exited, out _, out _)
+                || exited != 0 || created > openedAfter || !OpenProcessToken(process, 8, out var token)) throw Denied();
             using (token)
             using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
             {
@@ -25,10 +62,19 @@ internal static unsafe class ConsoleIpcTrust
             uint length = 32768;
             if (!QueryFullProcessImageNameW(process, 0, buffer, ref length)) throw Denied();
             string image = new(buffer, 0, (int)length);
-            VerifyImage(image, endpoint);
+            using var file = File.OpenHandle(image, FileMode.Open, FileAccess.Read, FileShare.Read);
+            string finalPath = VerifyPath(file, image, endpoint);
+            if (!GetFileInformationByHandle(file, out var info)) throw Denied();
+            bool cacheable = TryReadFileRevision(file, out ulong journalId, out long fileUsn);
+            var signature = new SignatureIdentity(pid, created, image, finalPath, info.VolumeSerialNumber,
+                info.FileIndexHigh, info.FileIndexLow, Combine(info.LastWriteHigh, info.LastWriteLow),
+                Combine(info.SizeHigh, info.SizeLow), endpoint.Sid.Value, endpoint.Thumbprint, endpoint.ProtectedPath, journalId, fileUsn);
+            bool cached = cacheable && signatures.Contains(signature);
+            if (!cached && !VerifySignature(file, image, endpoint.Thumbprint)) throw Denied();
             if (!GetNamedPipeServerProcessId(pipe, out uint again) || again != pid
-                || !GetProcessTimes(process, out long same, out long exited, out _, out _) || same != created || exited != 0)
+                || !GetProcessTimes(process, out long same, out exited, out _, out _) || same != created || exited != 0)
                 throw Denied();
+            if (cacheable && !cached) signatures.AddVerified(signature);
         }
         catch (Exception) { throw Denied(); }
     }
@@ -36,14 +82,61 @@ internal static unsafe class ConsoleIpcTrust
     internal static void VerifyImage(string image, ConsoleIpcEndpoint endpoint)
     {
         using var file = File.OpenHandle(image, FileMode.Open, FileAccess.Read, FileShare.Read);
+        _ = VerifyPath(file, image, endpoint);
+        if (!VerifySignature(file, image, endpoint.Thumbprint)) throw Denied();
+    }
+
+    private static string VerifyPath(SafeFileHandle file, string image, ConsoleIpcEndpoint endpoint)
+    {
         char* buffer = stackalloc char[32768];
         uint length = GetFinalPathNameByHandleW(file, buffer, 32768, 0);
         if (length is 0 or >= 32768) throw Denied();
         string resolved = new(buffer, 0, (int)length);
         if (!resolved.StartsWith(@"\\?\", StringComparison.Ordinal) ||
             !image.Equals(resolved[4..], StringComparison.OrdinalIgnoreCase) ||
-            endpoint.ProtectedPath && !IsProtected(image) || !VerifySignature(file, image, endpoint.Thumbprint)) throw Denied();
+            endpoint.ProtectedPath && !IsProtected(image)) throw Denied();
+        return resolved;
     }
+
+    // File IDs survive in-place edits and last-write time can be restored. Require a file
+    // revision from the current volume journal before reusing a signature across opens.
+    internal static bool TryReadFileRevision(SafeFileHandle file, out ulong journalId, out long fileUsn)
+    {
+        journalId = 0;
+        fileUsn = 0;
+        const uint readFileUsnData = 0x900eb, queryUsnJournal = 0x900f4;
+        uint versionRange = 0x00020002; // READ_FILE_USN_DATA requesting USN_RECORD_V2.
+        byte* record = stackalloc byte[1024];
+        if (!DeviceIoControl(file, readFileUsnData, &versionRange, sizeof(uint), record, 1024, out uint bytes, 0) ||
+            bytes < 60 || *(ushort*)(record + 4) != 2) return false;
+        fileUsn = *(long*)(record + 24);
+        if (fileUsn <= 0) return false;
+
+        long* journal = stackalloc long[16];
+        if (!DeviceIoControl(file, queryUsnJournal, null, 0, journal, 128, out bytes, 0) ||
+            bytes < 56) return false;
+        journalId = (ulong)journal[0];
+        // USN_JOURNAL_DATA_V0: NextUsn and LowestValidUsn bound the current journal generation.
+        return journalId != 0 && fileUsn >= journal[3] && fileUsn < journal[2];
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern bool DeviceIoControl(SafeFileHandle file, uint code, void* input, uint inputSize,
+        void* output, uint outputSize, out uint returned, nint overlapped);
+
+    private static long Combine(uint high, uint low) => ((long)high << 32) | low;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileInformation
+    {
+        internal uint Attributes, CreatedLow, CreatedHigh, AccessLow, AccessHigh, LastWriteLow, LastWriteHigh;
+        internal uint VolumeSerialNumber, SizeHigh, SizeLow, Links, FileIndexHigh, FileIndexLow;
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle file, out FileInformation information);
 
     private static readonly Lazy<string[]> Roots = new(() =>
     {
