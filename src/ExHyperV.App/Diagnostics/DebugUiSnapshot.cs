@@ -46,6 +46,7 @@ internal static class DebugUiSnapshot
         "host-cpu-shared",
         "host-mem",
         "host-gpu",
+        "host-npu",
         "host-storage",
         "host-network",
         "host-network-edit",
@@ -76,6 +77,7 @@ internal static class DebugUiSnapshot
         "vm-search-empty",
         "virtual-machines",
         "vm-memory",
+        "vm-memory-fixed",
         "vm-overview-disk",
         "vm-overview-net",
         "vm-overview-gpu",
@@ -151,7 +153,7 @@ internal static class DebugUiSnapshot
         "vm-net-policy-vlan",
         "vm-net-policy-sec",
 
-        // 8. VM Devices: Serial, vTPM, PCIe, Camera & USB (10 stages)
+        // 8. VM Devices: Serial, vTPM, PCIe, Camera & USB (11 stages)
         "vm-dev-serial",
         "vm-serial-edit",
         "vm-dev-vtpm",
@@ -159,9 +161,11 @@ internal static class DebugUiSnapshot
         "vm-vtpm-policy",
         "vm-dev-pcie",
         "vm-pcie-picker",
+        "vm-pcie-poweroff",
         "vm-pcie-workflow",
         "vm-dev-camera",
         "vm-dev-usb",
+        "vm-usb-picker",
 
         // 9. VM Checkpoints DAG (4 stages)
         "vm-tab-checkpoints",
@@ -169,12 +173,14 @@ internal static class DebugUiSnapshot
         "vm-checkpoints-disabled",
         "vm-checkpoints-fullscreen",
 
-        // 10. VM Advanced Settings (6 stages)
+        // 10. VM Advanced Settings (8 stages)
         "vm-adv-power",
         "vm-adv-security",
         "vm-adv-boot",
         "vm-adv-console",
+        "vm-adv-console-basic",
         "vm-adv-console-enhanced",
+        "vm-adv-console-extreme",
         "vm-adv-compat",
 
         // 11. Host Inventory, Topology & Settings (11 stages)
@@ -182,6 +188,7 @@ internal static class DebugUiSnapshot
         "host-cpu-shared",
         "host-mem",
         "host-gpu",
+        "host-npu",
         "host-storage",
         "host-network",
         "host-network-focused",
@@ -190,11 +197,10 @@ internal static class DebugUiSnapshot
         "host-settings-scheduler",
         "host-settings-compat",
 
-        // 12. Application Settings (8 stages)
+        // 12. Application Settings (7 stages)
         "settings",
         "settings-color-picker",
         "settings-system",
-        "settings-prefs",
         "settings-ext",
         "settings-logs",
         "settings-logs-confirm",

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -49,7 +49,7 @@
     <value>Close</value>
   </data>
   <data name="Common_Unavailable" xml:space="preserve">
-    <value>Not available</value>
+    <value>—</value>
   </data>
   <data name="Action_RefreshStatus" xml:space="preserve">
     <value>Refresh status</value>
@@ -570,7 +570,7 @@ Reload failed: {1}</value>
     <value>Performance</value>
   </data>
   <data name="Dash_Gear_Processor" xml:space="preserve">
-    <value>Configure processor</value>
+    <value>Configure CPU</value>
   </data>
   <data name="Dash_Gear_Memory" xml:space="preserve">
     <value>Configure memory</value>
@@ -584,8 +584,11 @@ Reload failed: {1}</value>
   <data name="Dash_Gear_Gpu" xml:space="preserve">
     <value>Configure GPU</value>
   </data>
+  <data name="Dash_Gear_Npu" xml:space="preserve">
+    <value>Configure NPU</value>
+  </data>
   <data name="Dash_Tab_Processor" xml:space="preserve">
-    <value>Processor</value>
+    <value>CPU</value>
   </data>
   <data name="Dash_Tab_Memory" xml:space="preserve">
     <value>Memory</value>
@@ -616,6 +619,9 @@ Reload failed: {1}</value>
   </data>
   <data name="Dash_Sub_Pcie" xml:space="preserve">
     <value>PCIe</value>
+  </data>
+  <data name="Dash_Sub_Npu" xml:space="preserve">
+    <value>NPU</value>
   </data>
   <data name="Dash_Sub_Boot" xml:space="preserve">
     <value>Boot Order</value>
@@ -704,6 +710,117 @@ Reload failed: {1}</value>
   <data name="Pcie_Class" xml:space="preserve">
     <value>Class</value>
   </data>
+  <data name="Pcie_IncludedDevices" xml:space="preserve">
+    <value>Included devices</value>
+  </data>
+  <data name="Pcie_Class_Display" xml:space="preserve">
+    <value>Display adapter</value>
+  </data>
+  <data name="Pcie_Class_ComputeAccelerator" xml:space="preserve">
+    <value>Compute accelerator</value>
+  </data>
+  <data name="Pcie_Class_Net" xml:space="preserve">
+    <value>Network adapter</value>
+  </data>
+  <data name="Pcie_Class_Modem" xml:space="preserve">
+    <value>Modem</value>
+  </data>
+  <data name="Pcie_Class_Bluetooth" xml:space="preserve">
+    <value>Bluetooth device</value>
+  </data>
+  <data name="Pcie_Class_Usb" xml:space="preserve">
+    <value>USB controller</value>
+  </data>
+  <data name="Pcie_Class_DiskDrive" xml:space="preserve">
+    <value>Disk drive</value>
+  </data>
+  <data name="Pcie_Class_Storage" xml:space="preserve">
+    <value>Storage controller</value>
+  </data>
+  <data name="Pcie_Class_Media" xml:space="preserve">
+    <value>Audio and video device</value>
+  </data>
+  <data name="Pcie_Class_Camera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="Pcie_Class_Input" xml:space="preserve">
+    <value>Input device</value>
+  </data>
+  <data name="Pcie_Class_Ports" xml:space="preserve">
+    <value>Port device</value>
+  </data>
+  <data name="Pcie_Class_Sensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="Pcie_Class_SmartCardReader" xml:space="preserve">
+    <value>Smart card reader</value>
+  </data>
+  <data name="Pcie_Class_SecurityDevices" xml:space="preserve">
+    <value>Security device</value>
+  </data>
+  <data name="Pcie_Class_Multifunction" xml:space="preserve">
+    <value>Multifunction device</value>
+  </data>
+  <data name="Pcie_Class_MultiportSerial" xml:space="preserve">
+    <value>Multiport serial controller</value>
+  </data>
+  <data name="Pcie_Class_System" xml:space="preserve">
+    <value>System device</value>
+  </data>
+  <data name="Pcie_ShortClass_Display" xml:space="preserve">
+    <value>Display</value>
+  </data>
+  <data name="Pcie_ShortClass_ComputeAccelerator" xml:space="preserve">
+    <value>Compute</value>
+  </data>
+  <data name="Pcie_ShortClass_Net" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="Pcie_ShortClass_Modem" xml:space="preserve">
+    <value>Modem</value>
+  </data>
+  <data name="Pcie_ShortClass_Bluetooth" xml:space="preserve">
+    <value>Bluetooth</value>
+  </data>
+  <data name="Pcie_ShortClass_Usb" xml:space="preserve">
+    <value>USB</value>
+  </data>
+  <data name="Pcie_ShortClass_DiskDrive" xml:space="preserve">
+    <value>Disk</value>
+  </data>
+  <data name="Pcie_ShortClass_Storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="Pcie_ShortClass_Media" xml:space="preserve">
+    <value>Media</value>
+  </data>
+  <data name="Pcie_ShortClass_Camera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="Pcie_ShortClass_Input" xml:space="preserve">
+    <value>Input</value>
+  </data>
+  <data name="Pcie_ShortClass_Ports" xml:space="preserve">
+    <value>Ports</value>
+  </data>
+  <data name="Pcie_ShortClass_Sensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="Pcie_ShortClass_SmartCardReader" xml:space="preserve">
+    <value>Smart card</value>
+  </data>
+  <data name="Pcie_ShortClass_SecurityDevices" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="Pcie_ShortClass_Multifunction" xml:space="preserve">
+    <value>Multifunction</value>
+  </data>
+  <data name="Pcie_ShortClass_MultiportSerial" xml:space="preserve">
+    <value>Serial</value>
+  </data>
+  <data name="Pcie_ShortClass_System" xml:space="preserve">
+    <value>System</value>
+  </data>
   <data name="Pcie_Vendor" xml:space="preserve">
     <value>Manufacturer</value>
   </data>
@@ -731,23 +848,17 @@ Reload failed: {1}</value>
   <data name="Pcie_OtherVm" xml:space="preserve">
     <value>Used by another VM</value>
   </data>
-  <data name="Pcie_OtherRunning" xml:space="preserve">
-    <value>Used by another VM (running)</value>
-  </data>
   <data name="Pcie_TransferFrom" xml:space="preserve">
     <value>Used by {0}. Select to transfer it to this virtual machine.</value>
   </data>
   <data name="Pcie_OwnerMustStop" xml:space="preserve">
-    <value>Used by {0}. Shut down that virtual machine first.</value>
+    <value>Used by {0}, which is paused or saved. Resume or shut down that virtual machine first.</value>
   </data>
   <data name="Pcie_SourceChanged" xml:space="preserve">
-    <value>The owning virtual machine is no longer powered off. The device cannot be transferred.</value>
+    <value>The owning virtual machine's current state does not allow transferring this device.</value>
   </data>
-  <data name="Pcie_Host" xml:space="preserve">
-    <value>Used by host</value>
-  </data>
-  <data name="Pcie_Unassigned" xml:space="preserve">
-    <value>Unassigned</value>
+  <data name="Pcie_Available" xml:space="preserve">
+    <value>Available</value>
   </data>
   <data name="Pcie_SystemDisk" xml:space="preserve">
     <value>This controller connects a host system or boot disk and cannot be dismounted.</value>
@@ -775,9 +886,6 @@ Reload failed: {1}</value>
   </data>
   <data name="Pcie_RelatedPrompt" xml:space="preserve">
     <value>Assign the related devices to {0} as well?</value>
-  </data>
-  <data name="Pcie_SameDevice" xml:space="preserve">
-    <value>Another function of {0}</value>
   </data>
   <data name="Pcie_Related" xml:space="preserve">
     <value>Related device</value>
@@ -901,7 +1009,7 @@ Reload failed: {1}</value>
     <value>Memory pressure</value>
   </data>
   <data name="Overview_MemoryPressureTip" xml:space="preserve">
-    <value>Guest memory demand vs assigned pressure (%)</value>
+    <value>Guest memory demand relative to visible physical memory (%). Values over 100% indicate memory pressure.</value>
   </data>
   <data name="Overview_MemoryDemand" xml:space="preserve">
     <value>Memory demand</value>
@@ -930,11 +1038,11 @@ Reload failed: {1}</value>
   <data name="Overview_GpuBoardVendor" xml:space="preserve">
     <value>Board vendor</value>
   </data>
-  <data name="Overview_GpuDedicatedVram" xml:space="preserve">
-    <value>Dedicated memory</value>
+  <data name="Overview_GpuMemory" xml:space="preserve">
+    <value>GPU memory</value>
   </data>
-  <data name="Overview_GpuMemoryUsed" xml:space="preserve">
-    <value>Memory usage</value>
+  <data name="Overview_NpuSharedMemory" xml:space="preserve">
+    <value>Shared memory</value>
   </data>
   <data name="Overview_GpuDriverVersion" xml:space="preserve">
     <value>Driver version</value>
@@ -942,17 +1050,11 @@ Reload failed: {1}</value>
   <data name="Overview_GpuDevicePath" xml:space="preserve">
     <value>Device instance path</value>
   </data>
-  <data name="Overview_GpuMultiWait" xml:space="preserve">
-    <value>Multi-GPU per-adapter metrics are not separated in Core yet.</value>
-  </data>
-  <data name="Overview_GpuWaitingDriver" xml:space="preserve">
-    <value>Waiting for GPU engine counters</value>
-  </data>
   <data name="Overview_GpuReadFailed" xml:space="preserve">
     <value>Unable to read GPU details</value>
   </data>
   <data name="Overview_Gpu3d" xml:space="preserve">
-    <value>3D</value>
+    <value>3D Render</value>
   </data>
   <data name="Overview_GpuCopy" xml:space="preserve">
     <value>Copy</value>
@@ -962,6 +1064,12 @@ Reload failed: {1}</value>
   </data>
   <data name="Overview_GpuDecode" xml:space="preserve">
     <value>Video Decode</value>
+  </data>
+  <data name="Overview_GpuCompute" xml:space="preserve">
+    <value>Compute</value>
+  </data>
+  <data name="Host_Gpu_NpuPrefix" xml:space="preserve">
+    <value>NPU {0}</value>
   </data>
   <data name="Dev_ControllerLocation" xml:space="preserve">
     <value>{0} Controller {1}, Location {2}</value>
@@ -2317,7 +2425,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Native PCIe passthrough (DDA) requires Windows Server. The product type change to {0} takes effect when the host restarts.</value>
   </data>
   <data name="Host_Set_Sub_Scheduler" xml:space="preserve">
-    <value>Processor Scheduler</value>
+    <value>CPU Scheduler</value>
   </data>
   <data name="Host_Set_Sub_Power" xml:space="preserve">
     <value>Power Plan</value>
@@ -2556,9 +2664,6 @@ Fixed tries to hold the target MHz.</value>
   <data name="Host_Switches_UpstreamLabel" xml:space="preserve">
     <value>Upstream Physical Adapter</value>
   </data>
-  <data name="Host_Switches_UpstreamDesc" xml:space="preserve">
-    <value>Physical upstream adapter identified by HyperVSwitchService.</value>
-  </data>
   <data name="Host_Switches_NoUpstream" xml:space="preserve">
     <value>No upstream adapter is available for this mode.</value>
   </data>
@@ -2703,11 +2808,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <value>Retry cleanup of the original mount</value>
   </data>
   <data name="ApiFieldHelp_Missing" xml:space="preserve">
-    <value>缺少字段说明资源。</value>
+    <value>缺少字段说明资源</value>
     <comment>TODO: en</comment>
   </data>
   <data name="ApiFieldHelp_Empty" xml:space="preserve">
-    <value>字段说明资源为空。</value>
+    <value>字段说明资源为空</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Tabs_SelectedSuffix" xml:space="preserve">
@@ -2739,7 +2844,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_HibernationHelp" xml:space="preserve">
-    <value>向虚拟机开放 ACPI 休眠（S4）能力，允许来宾系统启用休眠或 Windows 快速启动</value>
+    <value>向虚拟机开放 ACPI 休眠（S4）能力，允许虚拟机系统启用休眠或 Windows 快速启动</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ShutdownOnRestart" xml:space="preserve">
@@ -2755,7 +2860,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_BatteryHelp" xml:space="preserve">
-    <value>将宿主电池电量与充电状态同步给虚拟机</value>
+    <value>将宿主机电池电量与充电状态同步给虚拟机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_EnableConsole" xml:space="preserve">
@@ -2763,7 +2868,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ConsoleHelp" xml:space="preserve">
-    <value>仅第 2 代虚拟机有效。关闭后会移除虚拟显示与键鼠，无法点击“连接”打开画面，适合纯 RDP、SSH 或显卡直通串流场景</value>
+    <value>仅第 2 代虚拟机有效。关闭后会移除虚拟显示与键鼠，无法点击“连接”打开画面，适合纯 RDP、SSH 或 GPU 直通串流场景。</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_LockOnDisconnect" xml:space="preserve">
@@ -2779,11 +2884,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_NumLockHelp" xml:space="preserve">
-    <value>开机时默认开启 NumLock，避免连接控制台时同步关闭宿主小键盘。第 1 代与第 2 代均支持（关机状态可修改）</value>
+    <value>开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘。第 1 代与第 2 代均支持（关机状态可修改）</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ConsoleShielded" xml:space="preserve">
-    <value>已在「安全」中开启受防护模式并锁定关闭，需先关闭受防护模式才能启用</value>
+    <value>已在“安全”中开启受防护模式并锁定关闭，需先关闭受防护模式才能启用</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_MaxResolution" xml:space="preserve">
@@ -2799,19 +2904,19 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ResolutionShielded" xml:space="preserve">
-    <value>已在「安全」中开启受防护模式并锁定关闭控制台，当前无基本会话显示控制器，需先关闭受防护模式并启用控制台</value>
+    <value>已在“安全”中开启受防护模式并锁定关闭控制台，当前无基本会话显示控制器，需先关闭受防护模式并启用控制台</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ResolutionConsoleDisabled" xml:space="preserve">
-    <value>已关闭「启用控制台」，当前无基本会话显示控制器，开启控制台后才可设置默认分辨率</value>
+    <value>已关闭“启用控制台”，当前无基本会话显示控制器，开启控制台后才可设置默认分辨率</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ResolutionUnavailable" xml:space="preserve">
-    <value>当前虚拟机没有可用的显示分辨率配置。</value>
+    <value>当前虚拟机没有可用的显示分辨率配置</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ResolutionPolicyUnsupported" xml:space="preserve">
-    <value>当前分辨率策略尚不支持编辑，已保留原值。</value>
+    <value>当前分辨率策略尚不支持编辑，已保留原值</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ResolutionPrefix" xml:space="preserve">
@@ -2823,7 +2928,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_InvalidResolution" xml:space="preserve">
-    <value>请输入有效分辨率，如 1280 x 720。</value>
+    <value>请输入有效分辨率，如 1280 x 720</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ResolutionPlaceholder" xml:space="preserve">
@@ -2836,15 +2941,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   </data>
   <data name="SettingsView_PageRetained" xml:space="preserve">
     <value>
-页面已保留，查看后可以再次返回。</value>
+页面已保留，查看后可以再次返回</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Cp_CyclicTree" xml:space="preserve">
-    <value>快照关系存在循环，无法绘制。</value>
+    <value>快照关系存在循环，无法绘制</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Cp_ReadWriteFailed" xml:space="preserve">
-    <value>无法读取或修改快照。</value>
+    <value>无法读取或修改快照</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Common_ReadAgain" xml:space="preserve">
@@ -2856,7 +2961,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Security_EncryptionHelp" xml:space="preserve">
-    <value>加密保存状态、快照内存文件以及跨宿主实时迁移数据，开启时会自动启用 vTPM 并签发宿主密钥</value>
+    <value>加密保存状态、快照内存文件以及跨宿主机实时迁移数据，开启时会自动启用 vTPM 并签发宿主机密钥</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Security_ShieldingHelp" xml:space="preserve">
@@ -2880,11 +2985,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Security_InvalidTemplate" xml:space="preserve">
-    <value>安全启动模板标识无效。</value>
+    <value>安全启动模板标识无效</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Security_TpmLocksTemplate" xml:space="preserve">
-    <value>若该虚拟机已启用并初始化 vTPM，Hyper-V 会锁定安全启动模板，如需更换请先在「设备」的「vTPM」关闭 vTPM</value>
+    <value>若该虚拟机已启用并初始化 vTPM，Hyper-V 会锁定安全启动模板，如需更换请先在“设备”的“vTPM”关闭 vTPM</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Security_SecureBootGeneration" xml:space="preserve">
@@ -2896,7 +3001,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Security_NoTemplates" xml:space="preserve">
-    <value>宿主机未提供可用的安全启动模板。</value>
+    <value>宿主机未提供可用的安全启动模板</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Security_EncryptionGeneration" xml:space="preserve">
@@ -2912,7 +3017,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_NoDevice" xml:space="preserve">
-    <value>未检测到虚拟串口设备。</value>
+    <value>未检测到虚拟串口设备</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_RunningLocked" xml:space="preserve">
@@ -2960,7 +3065,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_NoDebuggerMode" xml:space="preserve">
-    <value>当前宿主未提供 DebuggerMode 属性</value>
+    <value>当前宿主机未提供 DebuggerMode 属性</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_ToggleDebugger" xml:space="preserve">
@@ -2972,7 +3077,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_PipeHelp" xml:space="preserve">
-    <value>输入短名称会自动补全为 \\.\pipe\名称，供 PuTTY / WinDbg 连接，留空后应用可断开连接。</value>
+    <value>输入短名称会自动补全为 \\.\pipe\名称，供 PuTTY / WinDbg 连接，留空后应用可断开连接</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_DebuggerMode" xml:space="preserve">
@@ -2980,15 +3085,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_DebuggerHelp" xml:space="preserve">
-    <value>为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启，需配置命名管道后启用。</value>
+    <value>为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启，需配置命名管道后启用</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_DebuggerUnavailable" xml:space="preserve">
-    <value>当前宿主未提供 DebuggerMode 属性。</value>
+    <value>当前宿主机未提供 DebuggerMode 属性</value>
     <comment>TODO: en</comment>
   </data>
   <data name="SettingsView_UnsupportedByHost" xml:space="preserve">
-    <value>当前宿主未提供此设置。</value>
+    <value>当前宿主机未提供此设置</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_GenerationUnsupported" xml:space="preserve">
@@ -2996,7 +3101,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_MissingHostKey" xml:space="preserve">
-    <value>缺少当前宿主密钥</value>
+    <value>缺少当前宿主机密钥</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Common_NotEnabled" xml:space="preserve">
@@ -3004,7 +3109,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_AuthorizedHosts" xml:space="preserve">
-    <value>已授权 {0} 个宿主</value>
+    <value>已授权 {0} 个宿主机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_RequiresGen2" xml:space="preserve">
@@ -3028,11 +3133,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_DisableEncryptionWarning" xml:space="preserve">
-    <value>关闭将同时关闭「状态与迁移加密」，且系统内 BitLocker 可能要求恢复密钥。</value>
+    <value>关闭将同时关闭“状态与迁移加密”，且系统内 BitLocker 可能要求恢复密钥</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_BitLockerWarning" xml:space="preserve">
-    <value>关闭后系统内依赖 vTPM 的 BitLocker 或安全解锁功能将受影响。</value>
+    <value>关闭后系统内依赖 vTPM 的 BitLocker 或安全解锁功能将受影响</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_DisablePrompt" xml:space="preserve">
@@ -3044,7 +3149,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_CurrentHostLabel" xml:space="preserve">
-    <value>{0}（当前宿主）</value>
+    <value>{0}（当前宿主机）</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_NotGenerated" xml:space="preserve">
@@ -3052,7 +3157,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_BoundHosts" xml:space="preserve">
-    <value>绑定宿主</value>
+    <value>绑定宿主机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_CopyFingerprint" xml:space="preserve">
@@ -3080,11 +3185,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_RebindHint" xml:space="preserve">
-    <value>虚拟机可能从其他宿主拷贝而来，需重新绑定后才可启动</value>
+    <value>虚拟机可能从其他宿主机拷贝而来，需重新绑定后才可启动</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_RebindHost" xml:space="preserve">
-    <value>重新绑定当前宿主</value>
+    <value>重新绑定当前宿主机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_ShieldingLocksTpm" xml:space="preserve">
@@ -3092,7 +3197,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_DisableShieldingHint" xml:space="preserve">
-    <value>如需关闭请先前往「高级 → 安全」关闭受防护模式</value>
+    <value>如需关闭请先前往“高级 → 安全”关闭受防护模式</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_Keys" xml:space="preserve">
@@ -3112,7 +3217,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_ReissueHelp" xml:space="preserve">
-    <value>使用当前宿主证书重新生成 vTPM 解锁密钥，适用于从其他宿主迁移后无法开机时修复。若系统内启用了 BitLocker，下次开机需要输入恢复密钥</value>
+    <value>使用当前宿主机证书重新生成 vTPM 解锁密钥，适用于从其他宿主机迁移后无法开机时修复。若系统内启用了 BitLocker，下次开机需要输入恢复密钥。</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_Issue" xml:space="preserve">
@@ -3136,7 +3241,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_ExportCertificate" xml:space="preserve">
-    <value>导出宿主证书</value>
+    <value>导出宿主机证书</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_AddAuthorization" xml:space="preserve">
@@ -3144,7 +3249,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_CurrentHost" xml:space="preserve">
-    <value>当前宿主</value>
+    <value>当前宿主机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_UnboundHost" xml:space="preserve">
@@ -3160,11 +3265,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_AuthorizeOtherHost" xml:space="preserve">
-    <value>授权其他宿主启动</value>
+    <value>授权其他宿主机启动</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_AuthorizationHelp" xml:space="preserve">
-    <value>导出当前宿主证书供其他宿主导入，或选择其他宿主导出的证书文件以允许其直接启动此虚拟机</value>
+    <value>导出当前宿主机证书供其他宿主机导入，或选择其他宿主机导出的证书文件以允许其直接启动此虚拟机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_RunningPolicyLocked" xml:space="preserve">
@@ -3176,11 +3281,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_OpenFolderFailed" xml:space="preserve">
-    <value>无法打开状态文件所在文件夹。</value>
+    <value>无法打开状态文件所在文件夹</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_HostCertificate" xml:space="preserve">
-    <value>宿主证书</value>
+    <value>宿主机证书</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_CertificatePassword" xml:space="preserve">
@@ -3188,7 +3293,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_ReadCertificate" xml:space="preserve">
-    <value>读取宿主证书</value>
+    <value>读取宿主机证书</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Common_Continue" xml:space="preserve">
@@ -3196,19 +3301,19 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_VerifyCertificate" xml:space="preserve">
-    <value>核对宿主证书</value>
+    <value>核对宿主机证书</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_SelectHostXml" xml:space="preserve">
-    <value>选择宿主 XML</value>
+    <value>选择宿主机 XML</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_BindPhysicalTpm" xml:space="preserve">
-    <value>绑定宿主物理 TPM</value>
+    <value>绑定宿主机物理 TPM</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_BindPhysicalTpmHelp" xml:space="preserve">
-    <value>将解锁密钥绑定到当前宿主主板的物理 TPM 芯片，整机拷贝到其他宿主将无法启动，更换主板后也无法解锁</value>
+    <value>将解锁密钥绑定到当前宿主机主板的物理 TPM 芯片，整机拷贝到其他宿主机将无法启动，更换主板后也无法解锁</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_DisableVbs" xml:space="preserve">
@@ -3220,11 +3325,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_DisallowMigration" xml:space="preserve">
-    <value>禁止跨宿主迁移</value>
+    <value>禁止跨宿主机迁移</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_DisallowMigrationHelp" xml:space="preserve">
-    <value>限制此虚拟机禁止在多台 Hyper-V 宿主之间进行实时迁移或导出受保护状态</value>
+    <value>限制此虚拟机禁止在多台 Hyper-V 宿主机之间进行实时迁移或导出受保护状态</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_PolicyLocked" xml:space="preserve">
@@ -3232,7 +3337,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_PolicyRequiresGen2" xml:space="preserve">
-    <value>仅第 2 代虚拟机支持 vTPM 策略。</value>
+    <value>仅第 2 代虚拟机支持 vTPM 策略</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_ShieldedPolicyLocked" xml:space="preserve">
@@ -3240,7 +3345,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_PolicyUnlockHelp" xml:space="preserve">
-    <value>如需修改请先前往「高级 → 安全」关闭受防护模式，密钥修复不受影响</value>
+    <value>如需修改请先前往“高级 → 安全”关闭受防护模式，密钥修复不受影响</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_ShieldingLock" xml:space="preserve">
@@ -3248,7 +3353,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_UnknownPolicy" xml:space="preserve">
-    <value>当前宿主未提供可识别的策略值</value>
+    <value>当前宿主机未提供可识别的策略值</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Vtpm_EnableFirst" xml:space="preserve">
@@ -3264,8 +3369,10 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_AssignOnly" xml:space="preserve">
-    <value>仅添加显卡</value>
-    <comment>TODO: en</comment>
+    <value>Add GPU only</value>
+  </data>
+  <data name="Npu_AssignOnly" xml:space="preserve">
+    <value>Add NPU only</value>
   </data>
   <data name="Gpu_MoreSetupOptions" xml:space="preserve">
     <value>更多配置选项</value>
@@ -3284,44 +3391,46 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_Remove" xml:space="preserve">
-    <value>移除显卡</value>
-    <comment>TODO: en</comment>
+    <value>Remove GPU</value>
+  </data>
+  <data name="Npu_Remove" xml:space="preserve">
+    <value>Remove NPU</value>
   </data>
   <data name="Gpu_HostVersion" xml:space="preserve">
-    <value>{0}（宿主 {1}）</value>
+    <value>{0}（宿主机 {1}）</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_NotDeployed" xml:space="preserve">
-    <value>未部署（宿主 {0}）</value>
-    <comment>TODO: en</comment>
-  </data>
-  <data name="Gpu_HostDedicatedMemory" xml:space="preserve">
-    <value>宿主专用显存</value>
+    <value>未部署（宿主机 {0}）</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_UpdateDriverVersion" xml:space="preserve">
-    <value>更新驱动（宿主新版本 {0}）</value>
+    <value>更新驱动（宿主机新版本 {0}）</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_InstallDriverVersion" xml:space="preserve">
-    <value>安装/更新驱动（宿主版本 {0}）</value>
+    <value>安装/更新驱动（宿主机版本 {0}）</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_NoneAssigned" xml:space="preserve">
-    <value>未添加显卡</value>
-    <comment>TODO: en</comment>
+    <value>No GPU added</value>
   </data>
   <data name="Gpu_Add" xml:space="preserve">
-    <value>添加显卡</value>
-    <comment>TODO: en</comment>
+    <value>Add GPU</value>
+  </data>
+  <data name="Npu_Add" xml:space="preserve">
+    <value>Add NPU</value>
   </data>
   <data name="Gpu_SelectHostHelp" xml:space="preserve">
     <value>选择宿主机显卡以启用硬件图形加速</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_NoHostAdapters" xml:space="preserve">
-    <value>未找到宿主显卡。</value>
+    <value>未找到宿主机 GPU</value>
     <comment>TODO: en</comment>
+  </data>
+  <data name="Npu_NoHostAdapters" xml:space="preserve">
+    <value>No host NPU found.</value>
   </data>
   <data name="Gpu_PartitionUnsupported" xml:space="preserve">
     <value>不支持 GPU 分区</value>
@@ -3340,8 +3449,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_HostGpuMissing" xml:space="preserve">
-    <value>找不到对应的宿主 GPU，无法确认可同步的驱动版本。</value>
+    <value>找不到对应的宿主机 GPU，无法确认可同步的驱动版本</value>
     <comment>TODO: en</comment>
+  </data>
+  <data name="Npu_HostMissing" xml:space="preserve">
+    <value>Host NPU not found, unable to verify the driver version to sync.</value>
   </data>
   <data name="Gpu_RemoveAssignment" xml:space="preserve">
     <value>移除显卡分配</value>
@@ -3373,12 +3485,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_RefreshAssignmentsFailed" xml:space="preserve">
-    <value>分配清单刷新失败：{0}</value>
+    <value>刷新分配列表失败：{0}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_AssignmentRemoved" xml:space="preserve">
-    <value>已移除显卡：{0}</value>
+    <value>已移除 GPU“{0}”</value>
     <comment>TODO: en</comment>
+  </data>
+  <data name="Npu_AssignmentRemoved" xml:space="preserve">
+    <value>Removed NPU: {0}</value>
   </data>
   <data name="Common_OperationIncomplete" xml:space="preserve">
     <value>操作未完成</value>
@@ -3400,13 +3515,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <value>需先解除 BitLocker</value>
     <comment>TODO: en</comment>
   </data>
+  <data name="Gpu_UnsupportedBadge" xml:space="preserve">
+    <value>Unsupported</value>
+  </data>
   <data name="Gpu_LinuxUnsupportedBadge" xml:space="preserve">
     <value>暂不支持</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_BitLockerHelp" xml:space="preserve">
-    <value>已开启 BitLocker 保护，请先解除 BitLocker 后再继续部署驱动。</value>
-    <comment>TODO: en</comment>
+    <value>Encrypted partition. Turn off BitLocker in the VM and retry.</value>
   </data>
   <data name="Gpu_BitLockerPartition" xml:space="preserve">
     <value>BitLocker 加密分区</value>
@@ -3429,8 +3546,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_SelectUnsupportedNotice" xml:space="preserve">
-    <value>所选分区不支持部署驱动，请选择未加密的 Windows 或 Linux 系统分区。</value>
-    <comment>TODO: en</comment>
+    <value>Only unencrypted Windows or Linux partitions are supported.</value>
   </data>
   <data name="Gpu_BundleOnline" xml:space="preserve">
     <value>在线获取</value>
@@ -3457,7 +3573,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_BundleChecking" xml:space="preserve">
-    <value>正在校验部署包...</value>
+    <value>正在校验部署包…</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_BundleValidFormat" xml:space="preserve">
@@ -3505,15 +3621,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_ReadVmNameFailed" xml:space="preserve">
-    <value>无法读取虚拟机名称。</value>
+    <value>无法读取虚拟机名称</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_EmptyVmName" xml:space="preserve">
-    <value>虚拟机名称为空。</value>
+    <value>虚拟机名称为空</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_RefreshFailed" xml:space="preserve">
-    <value>GPU 清单刷新失败：{0}</value>
+    <value>刷新 GPU 列表失败：{0}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_DeploymentFailed" xml:space="preserve">
@@ -3541,11 +3657,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_UnfinishedDeployment" xml:space="preserve">
-    <value>当前已有尚未清理完成的 GPU 部署，请先处理清理结果。</value>
+    <value>当前已有尚未清理完成的 GPU 部署，请先处理清理结果</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_CleanupPending" xml:space="preserve">
-    <value>GPU 部署尚未完成清理。</value>
+    <value>GPU 部署尚未完成清理</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Gpu_DeploymentId" xml:space="preserve">
@@ -3569,27 +3685,27 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_InvalidVlanId" xml:space="preserve">
-    <value>VLAN ID 必须是 1 至 4094 之间的整数。</value>
+    <value>VLAN ID 必须是 1 至 4094 之间的整数</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_InvalidVlanList" xml:space="preserve">
-    <value>允许的 VLAN 列表须使用 1 至 4094 的编号或升序区间，例如 10,20-30。</value>
+    <value>允许的 VLAN 列表须使用 1 至 4094 的编号或升序区间，例如 10,20-30</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_InvalidSecondaryVlan" xml:space="preserve">
-    <value>辅助 VLAN ID 必须是 1 至 4094 之间的整数，并且与主 VLAN ID 不同。</value>
+    <value>辅助 VLAN ID 必须是 1 至 4094 之间的整数，并且与主 VLAN ID 不同</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_LegacyUnsupported" xml:space="preserve">
-    <value>第 2 代虚拟机不支持旧版网卡。</value>
+    <value>第 2 代虚拟机不支持旧版网卡</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_LegacyNeedsShutdown" xml:space="preserve">
-    <value>关闭第 1 代虚拟机后可添加旧版网卡。</value>
+    <value>关闭第 1 代虚拟机后可添加旧版网卡</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_LegacyUnknownGeneration" xml:space="preserve">
-    <value>无法确认虚拟机代数，旧版网卡不可用。</value>
+    <value>无法确认虚拟机代数，旧版网卡不可用</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_LegacyAdapter" xml:space="preserve">
@@ -3617,11 +3733,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_NoSwitchCanCreate" xml:space="preserve">
-    <value>宿主机没有可用的虚拟交换机，可以先创建未连接的网卡。</value>
+    <value>宿主机没有可用的虚拟交换机，可以先创建未连接的网卡</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_NoSwitch" xml:space="preserve">
-    <value>宿主机没有可用的虚拟交换机。</value>
+    <value>宿主机没有可用的虚拟交换机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_ChooseSwitchHelp" xml:space="preserve">
@@ -3637,11 +3753,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_InvalidStaticMac" xml:space="preserve">
-    <value>静态 MAC 地址须为 12 位十六进制字符。</value>
+    <value>静态 MAC 地址须为 12 位十六进制字符</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_InvalidStaticMacExample" xml:space="preserve">
-    <value>静态 MAC 地址须为 12 位十六进制字符，例如 {0}。</value>
+    <value>静态 MAC 地址须为 12 位十六进制字符，例如 {0}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_StaticMac" xml:space="preserve">
@@ -3681,7 +3797,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_StaticMacRequiresShutdown" xml:space="preserve">
-    <value>关闭虚拟机后可设置静态 MAC 地址。</value>
+    <value>关闭虚拟机后可设置静态 MAC 地址</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_Bridged" xml:space="preserve">
@@ -3729,7 +3845,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_ConfigurePort" xml:space="preserve">
-    <value>配置端口策略</value>
+    <value>配置网卡</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_RemoveAdapter" xml:space="preserve">
@@ -3745,12 +3861,10 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_Querying" xml:space="preserve">
-    <value>——</value>
-    <comment>TODO: en</comment>
+    <value>—</value>
   </data>
   <data name="Common_NotRetrieved" xml:space="preserve">
-    <value>未获取</value>
-    <comment>TODO: en</comment>
+    <value>—</value>
   </data>
   <data name="Net_CopyFirstIpv4" xml:space="preserve">
     <value>复制首个 IPv4 地址</value>
@@ -3769,7 +3883,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_PortPolicy" xml:space="preserve">
-    <value>端口策略</value>
+    <value>网卡设置</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_Legacy" xml:space="preserve">
@@ -3971,15 +4085,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_LegacyNoSriov" xml:space="preserve">
-    <value>旧版网卡不支持 SR-IOV。</value>
+    <value>旧版网卡不支持 SR-IOV</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_SriovSwitchRequired" xml:space="preserve">
-    <value>请先连接支持 SR-IOV 的虚拟交换机。</value>
+    <value>请先连接支持 SR-IOV 的虚拟交换机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_NoVirtualFunctions" xml:space="preserve">
-    <value>所选交换机报告的虚拟功能容量为 0，无法启用 SR-IOV。</value>
+    <value>所选交换机报告的虚拟功能容量为 0，无法启用 SR-IOV</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_MacSpoofingHelp" xml:space="preserve">
@@ -4035,19 +4149,19 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_EnterStaticMacExample" xml:space="preserve">
-    <value>请输入有效的静态 MAC 地址，例如 {0}。</value>
+    <value>请输入有效的静态 MAC 地址，例如 {0}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_InvalidBandwidth" xml:space="preserve">
-    <value>请输入有效的 Mbps 数值，出站带宽上限不能低于已配置的带宽保留值。</value>
+    <value>请输入有效的 Mbps 数值，出站带宽上限不能低于已配置的带宽保留值</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_InvalidStormLimit" xml:space="preserve">
-    <value>风暴限制须为 0 至 4294967295 之间的整数。</value>
+    <value>风暴限制须为 0 至 4294967295 之间的整数</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_SwitchConnection" xml:space="preserve">
-    <value>交换机连接</value>
+    <value>虚拟交换机</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_SecurityAndPassthrough" xml:space="preserve">
@@ -4068,7 +4182,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_PortPolicyApplied" xml:space="preserve">
-    <value>已应用“{0}”的端口策略</value>
+    <value>已保存“{0}”的网卡设置</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_HardDisk" xml:space="preserve">
@@ -4108,7 +4222,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_SequentialSlots" xml:space="preserve">
-    <value>已选 {0} 项，将从所选插槽起依次挂接</value>
+    <value>已选 {0} 项，将从所选插槽起依次挂载</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_NotEnoughSlots" xml:space="preserve">
@@ -4140,7 +4254,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_SelectIsoFolder" xml:space="preserve">
-    <value>请选择可读取的 ISO 来源目录。</value>
+    <value>请选择可读取的 ISO 来源目录</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ParentExtensionMismatch" xml:space="preserve">
@@ -4226,7 +4340,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_VirtualCapacityHelp" xml:space="preserve">
-    <value>暴露给来宾系统的逻辑容量（GiB），.vhd 上限 2040 GiB，.vhdx 上限 64 TiB。</value>
+    <value>暴露给虚拟机系统的逻辑容量（GiB），.vhd 上限 2040 GiB，.vhdx 上限 64 TiB</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AdvancedFormat" xml:space="preserve">
@@ -4262,7 +4376,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AddStateRequired" xml:space="preserve">
-    <value>请在虚拟机已关机或正在运行时添加设备。</value>
+    <value>请在虚拟机已关机或正在运行时添加设备</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AvailablePassthrough" xml:space="preserve">
@@ -4278,26 +4392,26 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_PackAttachIso" xml:space="preserve">
-    <value>打包并挂接 ISO</value>
+    <value>打包并挂载 ISO</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AddDevice" xml:space="preserve">
     <value>Add storage</value>
   </data>
   <data name="Storage_PassthroughChanged" xml:space="preserve">
-    <value>设备身份或分配状态已变化，请重新选择直通设备。</value>
+    <value>设备身份或分配状态已变化，请重新选择直通设备</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_SlotChanged" xml:space="preserve">
-    <value>可用插槽已变化，请核对位置后重新提交。</value>
+    <value>可用插槽已变化，请核对位置后重新提交</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AttachDiskStep" xml:space="preserve">
-    <value>挂接磁盘 {0}（{1}）</value>
+    <value>挂载物理磁盘 {0}（{1}）</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AttachDvdStep" xml:space="preserve">
-    <value>挂接光驱 {0}</value>
+    <value>挂载物理光驱 {0}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AddPhysicalDevice" xml:space="preserve">
@@ -4313,23 +4427,23 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ConvertFixed" xml:space="preserve">
-    <value>转换为固定大小</value>
+    <value>转换为固定磁盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ConvertDynamic" xml:space="preserve">
-    <value>转换为动态扩展</value>
+    <value>转换为动态磁盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ReconnectParent" xml:space="preserve">
-    <value>重新连接父盘</value>
+    <value>重新关联父盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_UpdateMediaPath" xml:space="preserve">
-    <value>更新介质路径</value>
+    <value>更新文件路径</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MoveSlot" xml:space="preserve">
-    <value>迁移控制器插槽</value>
+    <value>调整挂载插槽</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ApplyDeviceSettings" xml:space="preserve">
@@ -4337,11 +4451,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_EditedDeviceChanged" xml:space="preserve">
-    <value>编辑期间设备或介质已变化，请重新打开设置。</value>
+    <value>编辑期间设备或介质已变化，请重新打开设置</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AttachmentUnconfirmed" xml:space="preserve">
-    <value>已提交「{0}」，无法确认原设备的预期状态。请核对实际挂接。{1}</value>
+    <value>已提交“{0}”，无法确认原设备的预期状态，请核对实际挂载。{1}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Common_Browse" xml:space="preserve">
@@ -4357,47 +4471,47 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AttachEmptyDvd" xml:space="preserve">
-    <value>将连接空光驱。</value>
+    <value>将连接空光驱</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AbsolutePathRequired" xml:space="preserve">
-    <value>请输入完整的介质文件路径。</value>
+    <value>请输入完整的介质文件路径</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_IsoExtensionRequired" xml:space="preserve">
-    <value>请选择 .iso 文件。</value>
+    <value>请选择 .iso 文件</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_NewDiskExtensionRequired" xml:space="preserve">
-    <value>新磁盘须使用 .vhd 或 .vhdx 扩展名。</value>
+    <value>新磁盘须使用 .vhd 或 .vhdx 扩展名</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_SelectDiskFile" xml:space="preserve">
-    <value>请选择 VHD 或 VHDX 磁盘文件。</value>
+    <value>请选择 VHD 或 VHDX 磁盘文件</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_TargetExists" xml:space="preserve">
-    <value>目标路径已存在，请选择新的文件名。</value>
+    <value>目标路径已存在，请选择新的文件名</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_TargetFolderMissing" xml:space="preserve">
-    <value>目标文件夹不存在。</value>
+    <value>目标文件夹不存在</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_IsoDescriptorMissing" xml:space="preserve">
-    <value>未识别到 ISO 9660 或 UDF 卷描述符，请核对映像文件。</value>
+    <value>未识别到 ISO 9660 或 UDF 卷描述符，请核对映像文件</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_DiskFormatMismatch" xml:space="preserve">
-    <value>文件内容与磁盘扩展名不匹配。</value>
+    <value>文件内容与磁盘扩展名不匹配</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_FormatVerified" xml:space="preserve">
-    <value>文件可读取，介质格式检查通过。</value>
+    <value>文件可读取，介质格式检查通过</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MediaBusyVerification" xml:space="preserve">
-    <value>介质正在使用，暂时无法核验文件内容。请检查宿主挂载和其他进程。</value>
+    <value>介质正在使用，暂时无法核验文件内容。请检查宿主机挂载和其他进程。</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ControllerType" xml:space="preserve">
@@ -4426,7 +4540,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_AutoSlotSummary" xml:space="preserve">
-    <value>将挂载到 {0} 控制器 {1}（位置 {2}）</value>
+    <value>{0} 控制器 {1}（位置 {2}）</value>
+    <comment>TODO: en</comment>
+  </data>
+  <data name="Storage_AutoSlotHelp" xml:space="preserve">
+    <value>开启后自动分配可用控制器与位置，关闭后可手动指定控制器、编号和插槽位置</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_DiskOnline" xml:space="preserve">
@@ -4444,7 +4562,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_LoadDevicesFailed" xml:space="preserve">
-    <value>读取存储设备失败。</value>
+    <value>读取存储设备失败</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_Unmounted" xml:space="preserve">
@@ -4480,7 +4598,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_HostPhysicalDevice" xml:space="preserve">
-    <value>宿主物理设备</value>
+    <value>宿主机物理设备</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_EmptyDvd" xml:space="preserve">
@@ -4508,7 +4626,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_HostDiskNumber" xml:space="preserve">
-    <value>宿主磁盘 {0}</value>
+    <value>宿主机磁盘 {0}</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_Passthrough" xml:space="preserve">
@@ -4524,7 +4642,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_OpenFolderFailed" xml:space="preserve">
-    <value>无法打开介质所在的文件夹。</value>
+    <value>无法打开介质所在的文件夹</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Common_Edit" xml:space="preserve">
@@ -4568,7 +4686,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MoveSlotHint" xml:space="preserve">
-    <value>可在「路径」页签迁移控制器插槽</value>
+    <value>可在“路径”页签迁移控制器插槽</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MoveSlotRestricted" xml:space="preserve">
@@ -4576,15 +4694,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_FixedCannotCompactSentence" xml:space="preserve">
-    <value>固定大小磁盘不支持压缩体积。</value>
+    <value>固定大小磁盘不支持压缩体积</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MountedCompactHelp" xml:space="preserve">
-    <value>已在宿主机挂载，压缩将直接执行文件系统感知回收。</value>
+    <value>已在宿主机挂载，压缩将直接执行文件系统感知回收</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_CompactHelp" xml:space="preserve">
-    <value>回收未分配空闲块以缩小宿主机磁盘文件体积。</value>
+    <value>回收未分配空闲块以缩小宿主机磁盘文件体积</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ReclaimSpace" xml:space="preserve">
@@ -4608,7 +4726,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_UpgradeVhdxHelp" xml:space="preserve">
-    <value>转换为 .vhdx 容器以突破 2040 GB 容量限制并启用日志保护。</value>
+    <value>转换为 .vhdx 容器以突破 2040 GB 容量限制并启用日志保护</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ConvertFormat" xml:space="preserve">
@@ -4620,15 +4738,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ConvertAndSwitch" xml:space="preserve">
-    <value>转换并切换磁盘</value>
+    <value>转换为 VHDX 并切换挂载</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ConvertingVhdx" xml:space="preserve">
-    <value>正在转换并核验 VHDX。</value>
+    <value>正在转换并核验 VHDX</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_DismountHost" xml:space="preserve">
-    <value>卸载宿主挂载</value>
+    <value>卸载宿主机挂载</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_CheckingMedia" xml:space="preserve">
@@ -4664,7 +4782,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ResizeHelp" xml:space="preserve">
-    <value>自动检测分区末尾与安全收缩下限，.vhd 不支持收缩，SCSI .vhdx 支持联机扩展。</value>
+    <value>自动检测分区末尾与安全收缩下限，.vhd 不支持收缩，SCSI .vhdx 支持联机扩展</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ChangeType" xml:space="preserve">
@@ -4672,7 +4790,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ChangeTypeHelp" xml:space="preserve">
-    <value>动态扩展按需分配空间，固定大小一次性预分配全部空间。</value>
+    <value>动态扩展按需分配空间，固定大小一次性预分配全部空间</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ResizeUnavailableSentence" xml:space="preserve">
@@ -4763,7 +4881,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ChainMounted" xml:space="preserve">
-    <value>父盘或链上磁盘已在宿主挂载</value>
+    <value>父盘或链上磁盘已在宿主机挂载</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ParentBusy" xml:space="preserve">
@@ -4815,11 +4933,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ExportChainHelp" xml:space="preserve">
-    <value>将整条父盘链与当前增量合成为新的独立虚拟磁盘文件，不改动现有差异链与父盘。</value>
+    <value>将整条父盘链与当前增量合成为新的独立虚拟磁盘文件，不改动现有差异链与父盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_UnverifiedExport" xml:space="preserve">
-    <value>当前差异链未验证完整，暂不支持导出完整磁盘。</value>
+    <value>当前差异链未验证完整，暂不支持导出完整磁盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ExportStandaloneDisk" xml:space="preserve">
@@ -4831,11 +4949,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MergeParentHelp" xml:space="preserve">
-    <value>将增量写入所选父盘并清理已并入差异盘，同时自动切换当前磁盘挂载路径。</value>
+    <value>将增量写入所选父盘并清理已并入的差异磁盘，同时自动切换当前磁盘挂载路径</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_UnverifiedMerge" xml:space="preserve">
-    <value>当前差异链未验证完整，暂不支持合并操作。</value>
+    <value>当前差异链未验证完整，暂不支持合并操作</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MergeIntoParent" xml:space="preserve">
@@ -4847,15 +4965,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_VerifySourceChain" xml:space="preserve">
-    <value>验证源磁盘链</value>
+    <value>检查差异磁盘链</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ExportDynamicDisk" xml:space="preserve">
-    <value>导出独立动态磁盘</value>
+    <value>导出虚拟磁盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_VerifyExport" xml:space="preserve">
-    <value>核验导出文件</value>
+    <value>校验导出文件</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ExportTargetPath" xml:space="preserve">
@@ -4883,7 +5001,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_VerifyAncestors" xml:space="preserve">
-    <value>验证父链和目标祖先</value>
+    <value>检查差异磁盘链</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MergeDifferencingDisk" xml:space="preserve">
@@ -4891,15 +5009,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_SwitchAndVerify" xml:space="preserve">
-    <value>切换并核验挂接</value>
+    <value>切换磁盘挂载路径</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_CleanMergedFiles" xml:space="preserve">
-    <value>清理已并入的文件</value>
+    <value>清理已合并的差异磁盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_MergeWarning" xml:space="preserve">
-    <value>将改写「{0}」并删除原差异盘，完成后自动切换磁盘路径</value>
+    <value>将改写“{0}”并删除原差异磁盘，完成后自动切换磁盘路径</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_OutcomeUnknown" xml:space="preserve">
@@ -4916,7 +5034,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_ReadBackFailed" xml:space="preserve">
-    <value>回读存储状态失败。</value>
+    <value>回读存储状态失败</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Storage_BackToList" xml:space="preserve">
@@ -4970,13 +5088,15 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Settings_ConsoleHelp" xml:space="preserve"><value>Choose the session used for manual and automatic console connections.</value></data>
   <data name="Settings_Basic" xml:space="preserve"><value>Basic session</value></data>
   <data name="Settings_Enhanced" xml:space="preserve"><value>Enhanced session</value></data>
-  <data name="Settings_LoggingHelp" xml:space="preserve"><value>Keep a local record of app and Core operations and errors. Rolling log files use up to 12 MiB.</value></data>
+  <data name="Settings_LoggingHelp" xml:space="preserve"><value>Keep a local record of operations and errors. Rolling log files use up to 12 MiB.</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>Include routine monitoring samples to help investigate performance and sampling problems.</value></data>
   <data name="Settings_LogManagement" xml:space="preserve"><value>Log management</value></data>
   <data name="Settings_LogHelp" xml:space="preserve"><value>Open the log folder, export a diagnostic ZIP with sensitive data excluded, or clear the retained logs.</value></data>
   <data name="Settings_DataFolder" xml:space="preserve"><value>Configuration and data folder</value></data>
   <data name="Settings_DataHelp" xml:space="preserve"><value>Open the folder containing this user’s ExHyperV settings and data.</value></data>
   <data name="Settings_AboutDescription" xml:space="preserve"><value>A modern desktop experience for Hyper-V on Windows.</value></data>
+  <data name="Settings_CopyVersionTip" xml:space="preserve"><value>Click to copy version</value></data>
+  <data name="Settings_VersionCopied" xml:space="preserve"><value>Version copied</value></data>
   <data name="Settings_CheckUpdate" xml:space="preserve"><value>Check for updates</value></data>
   <data name="Settings_AutoUpdate" xml:space="preserve"><value>Check for updates at startup</value></data>
   <data name="Settings_Docs" xml:space="preserve"><value>Documentation</value></data>
@@ -4996,6 +5116,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Console_DisabledHint" xml:space="preserve"><value>Enable the console in the virtual machine’s advanced settings</value></data>
   <data name="Console_EnhancedTimeout" xml:space="preserve"><value>The enhanced session did not connect within 3 seconds. Retry or switch to a basic session.</value></data>
   <data name="Console_EnhancedEnded" xml:space="preserve"><value>The enhanced session connected and then disconnected. Retry or switch to a basic session.</value></data>
+  <data name="Console_EnhancedTakenOver" xml:space="preserve"><value>This session was taken over by another connection. Retry or switch to a basic session.</value></data>
   <data name="Console_Connecting" xml:space="preserve"><value>Connecting...</value></data>
   <data name="Console_ExternalUnavailable" xml:space="preserve"><value>Extreme session is currently unavailable.</value></data>
   <data name="Console_ExternalViewDenied" xml:space="preserve"><value>This account does not have permission to view this virtual machine.</value></data>
@@ -5012,7 +5133,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Console_SendSas" xml:space="preserve"><value>Send Ctrl + Alt + Del</value></data>
   <data name="Console_Sas" xml:space="preserve"><value>Ctrl+Alt+Del</value></data>
   <data name="Console_Capture" xml:space="preserve"><value>Copy a screenshot</value></data>
-  <data name="Console_Copied" xml:space="preserve"><value>Screenshot copied to clipboard</value></data>
+  <data name="Console_Copied" xml:space="preserve"><value>Copied to clipboard</value></data>
   <data name="Console_NoFrame" xml:space="preserve"><value>No frame is available yet</value></data>
   <data name="Console_Mute" xml:space="preserve"><value>Mute guest audio</value></data>
   <data name="Console_Unmute" xml:space="preserve"><value>Unmute guest audio</value></data>
@@ -5041,7 +5162,6 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Overview_Gpu" xml:space="preserve"><value>GPU</value></data>
   <data name="Host_Mem_Trend" xml:space="preserve"><value>Memory usage trend</value></data>
   <data name="Host_Gpu_NoPhysical" xml:space="preserve"><value>No physical graphics adapters reported by the host</value></data>
-  <data name="Host_Gpu_MultiGpuNote" xml:space="preserve"><value>With multiple physical GPUs present, VM GPU engine counters are reported per VM rather than per physical card and are not duplicated across cards</value></data>
   <data name="Host_Gpu_NoAssignedVms" xml:space="preserve"><value>No GPU-PV assigned VMs</value></data>
   <data name="Host_Gpu_RoleHost" xml:space="preserve"><value>Host desktop and system composition</value></data>
   <data name="Host_Gpu_RoleVm" xml:space="preserve"><value>GPU-PV partition</value></data>
@@ -5114,6 +5234,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Advanced_EnhancedAudioInputHelp" xml:space="preserve"><value>Allow sending local microphone input during enhanced sessions (stays muted by default until unmuted on the toolbar, takes effect on next connect or reconnect)</value></data>
   <data name="Advanced_EnhancedGen1Unsupported" xml:space="preserve"><value>Generation 1 virtual machines only support basic sessions</value></data>
   <data name="Advanced_EnhancedConsoleDisabled" xml:space="preserve"><value>Console support is disabled, enable Console first to configure enhanced session features</value></data>
+  <data name="Console_TabGeneral" xml:space="preserve"><value>General</value></data>
   <data name="Console_TabBasic" xml:space="preserve"><value>Basic session</value></data>
   <data name="Console_TabEnhanced" xml:space="preserve"><value>Enhanced session</value></data>
   <data name="Console_MicMute" xml:space="preserve"><value>Mute microphone input</value></data>
@@ -5128,6 +5249,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Console_AudioDisabledInSettings" xml:space="preserve"><value>Audio output is disabled in Advanced console settings for this VM</value></data>
   <data name="Settings_Extensions" xml:space="preserve"><value>Extensions</value></data>
   <data name="Settings_SuperSession" xml:space="preserve"><value>Extreme session</value></data>
+  <data name="Extension_Service" xml:space="preserve"><value>Extension service</value></data>
   <data name="Extension_Host" xml:space="preserve"><value>Host component</value></data>
   <data name="Extension_Authorization" xml:space="preserve"><value>Authorization</value></data>
   <data name="Extension_Guest" xml:space="preserve"><value>Virtual machine component</value></data>
@@ -5144,12 +5266,19 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Extension_Unknown" xml:space="preserve"><value>Unknown ({0})</value></data>
   <data name="Settings_ShowExtensionEntries" xml:space="preserve"><value>Show extension entries</value></data>
   <data name="Settings_ShowExtensionEntriesHelp" xml:space="preserve"><value>Show extension entries such as Extreme session in console and settings views. Turn off to hide them without affecting active connections</value></data>
-  <data name="Console_ViewOnly" xml:space="preserve"><value>View only</value></data>
   <data name="Console_DisplayMode" xml:space="preserve"><value>{0} × {1} / {2:0.##} Hz</value></data>
   <data name="Console_Fps" xml:space="preserve"><value>FPS</value></data>
   <data name="Console_FpsTip" xml:space="preserve"><value>Show or hide console output frame rate</value></data>
   <data name="Console_FpsReadout" xml:space="preserve"><value>{0} FPS</value></data>
   <data name="Console_FpsIdle" xml:space="preserve"><value>-- FPS</value></data>
+  <data name="Console_FsItem_VmName" xml:space="preserve"><value>Virtual machine name</value></data>
+  <data name="Console_FsItem_Power" xml:space="preserve"><value>Power</value></data>
+  <data name="Console_FsItem_Resolution" xml:space="preserve"><value>Resolution</value></data>
+  <data name="Console_FsItem_Zoom" xml:space="preserve"><value>Zoom</value></data>
+  <data name="Console_FsItem_SessionMode" xml:space="preserve"><value>Session mode</value></data>
+  <data name="Console_FsItem_Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Console_FsItem_Mic" xml:space="preserve"><value>Microphone</value></data>
+  <data name="Console_FsItem_Screenshot" xml:space="preserve"><value>Screenshot</value></data>
   <data name="VmList_AddVmButton" xml:space="preserve"><value>New virtual machine</value></data>
   <data name="VmAdd_PresetWin11Desc" xml:space="preserve"><value>Recommended with Secure Boot and TPM enabled</value></data>
   <data name="VmAdd_PresetLinuxTitle" xml:space="preserve"><value>Linux / General</value></data>
@@ -5213,7 +5342,6 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="VmAdd_ImportDesc" xml:space="preserve"><value>Import virtual machines from an export folder or .zip package with configuration preview, disk validation, and conflict handling.</value></data>
   <data name="VmAdd_ImportPickFolder" xml:space="preserve"><value>Select export folder...</value></data>
   <data name="VmAdd_ImportPickZip" xml:space="preserve"><value>Select .zip package...</value></data>
-  <data name="VmAdd_ImportPendingNotice" xml:space="preserve"><value>The import UI will be connected to VmImportService preview and import workflows next.</value></data>
   <data name="VmAdd_CpuReadoutFormat" xml:space="preserve"><value>{0} cores ({1} total on host)</value></data>
   <data name="VmAdd_NoSwitch" xml:space="preserve"><value>Not connected</value></data>
   <data name="VmAdd_CreateFailed" xml:space="preserve"><value>Failed to create virtual machine.</value></data>
@@ -5227,6 +5355,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Host_Mem_PressureFmt" xml:space="preserve"><value>Pressure {0}%</value></data>
   <data name="Host_Mem_PagingFmt" xml:space="preserve"><value>Paging {0} MB</value></data>
   <data name="Host_Gpu_NotDetected" xml:space="preserve"><value>No physical GPU detected</value></data>
+  <data name="Host_Npu_NotDetected" xml:space="preserve"><value>No physical NPU detected</value></data>
   <data name="Host_Gpu_NoPerfCounter" xml:space="preserve"><value>No active WDDM engine or memory performance counters reported for this GPU</value></data>
   <data name="Host_Gpu_SharedVramTitle" xml:space="preserve"><value>Shared GPU memory</value></data>
   <data name="Host_Gpu_DedicatedVramTitle" xml:space="preserve"><value>Dedicated GPU memory</value></data>
@@ -5310,7 +5439,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Wizard_ShowSimpleIconTip" xml:space="preserve"><value>Switch to icon view</value></data>
   <data name="Wizard_PickMedia" xml:space="preserve"><value>点击选择或将安装媒介拖到这里</value><comment>TODO: en</comment></data>
   <data name="Wizard_MediaTypes" xml:space="preserve"><value>支持 .iso、.vhd、.vhdx</value><comment>TODO: en</comment></data>
-  <data name="Wizard_InvalidMedia" xml:space="preserve"><value>请选择单个 .iso、.vhd 或 .vhdx 文件。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_InvalidMedia" xml:space="preserve"><value>请选择单个 .iso、.vhd 或 .vhdx 文件</value><comment>TODO: en</comment></data>
   <data name="Wizard_Skip" xml:space="preserve"><value>跳过</value><comment>TODO: en</comment></data>
   <data name="Wizard_Less" xml:space="preserve"><value>收起</value><comment>TODO: en</comment></data>
   <data name="Wizard_More" xml:space="preserve"><value>更多</value><comment>TODO: en</comment></data>
@@ -5325,12 +5454,12 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Wizard_EmptyDisk" xml:space="preserve"><value>暂不添加磁盘</value><comment>TODO: en</comment></data>
   <data name="Wizard_FixedDisk" xml:space="preserve"><value>预分配固定大小磁盘</value><comment>TODO: en</comment></data>
   <data name="Wizard_OsIcon" xml:space="preserve"><value>选择系统图标</value><comment>TODO: en</comment></data>
-  <data name="Wizard_Default" xml:space="preserve"><value>宿主默认</value><comment>TODO: en</comment></data>
+  <data name="Wizard_Default" xml:space="preserve"><value>宿主机默认</value><comment>TODO: en</comment></data>
   <data name="Wizard_BatchStage" xml:space="preserve"><value>第 {0}/{1} 台：{2}</value><comment>TODO: en</comment></data>
   <data name="Wizard_StagePreparing" xml:space="preserve"><value>正在准备创建…</value><comment>TODO: en</comment></data>
   <data name="Wizard_StageDirectory" xml:space="preserve"><value>正在预留目录…</value><comment>TODO: en</comment></data>
   <data name="Wizard_StageConfig" xml:space="preserve"><value>正在写入虚拟机配置…</value><comment>TODO: en</comment></data>
-  <data name="Wizard_StageHardware" xml:space="preserve"><value>正在应用处理器、内存与网卡…</value><comment>TODO: en</comment></data>
+  <data name="Wizard_StageHardware" xml:space="preserve"><value>正在应用 CPU、内存与网卡…</value><comment>TODO: en</comment></data>
   <data name="Wizard_StageDisk" xml:space="preserve"><value>正在创建 {0} GB 磁盘…</value><comment>TODO: en</comment></data>
   <data name="Wizard_StageDiskFixed" xml:space="preserve"><value>正在预分配 {0} GB 固定磁盘…</value><comment>TODO: en</comment></data>
   <data name="Wizard_StageDiskIso" xml:space="preserve"><value>正在创建磁盘并挂载 ISO…</value><comment>TODO: en</comment></data>
@@ -5349,12 +5478,12 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Wizard_User" xml:space="preserve"><value>用户名</value><comment>TODO: en</comment></data>
   <data name="Wizard_Password" xml:space="preserve"><value>登录密码</value><comment>TODO: en</comment></data>
   <data name="Wizard_Bypass" xml:space="preserve"><value>跳过硬件检查与 OOBE</value><comment>TODO: en</comment></data>
-  <data name="Wizard_BypassInfo" xml:space="preserve"><value>跳过 TPM、安全启动与内存等硬件检查，并在 OOBE 首次设置中跳过强制联网与在线账户要求，离线完成安装。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_BypassInfo" xml:space="preserve"><value>跳过 TPM、安全启动与内存等硬件检查，并在 OOBE 首次设置中跳过强制联网与在线账户要求，离线完成安装</value><comment>TODO: en</comment></data>
   <data name="Wizard_AutoLogon" xml:space="preserve"><value>自动登录桌面</value><comment>TODO: en</comment></data>
-  <data name="Wizard_AutoLogonInfo" xml:space="preserve"><value>首次配置完成后自动跳过锁屏并进入桌面。</value><comment>TODO: en</comment></data>
-  <data name="Wizard_ServerPassword" xml:space="preserve"><value>服务器版本必须设置登录密码。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_AutoLogonInfo" xml:space="preserve"><value>首次配置完成后自动跳过锁屏并进入桌面</value><comment>TODO: en</comment></data>
+  <data name="Wizard_ServerPassword" xml:space="preserve"><value>服务器版本必须设置登录密码</value><comment>TODO: en</comment></data>
   <data name="Wizard_BlankPassword" xml:space="preserve"><value>留空则免密登录</value><comment>TODO: en</comment></data>
-  <data name="Wizard_SelectEdition" xml:space="preserve"><value>请选择兼容的系统版本和语言。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_SelectEdition" xml:space="preserve"><value>请选择兼容的系统版本和语言</value><comment>TODO: en</comment></data>
   <data name="Wizard_InvalidUser" xml:space="preserve"><value>请输入有效的本地用户名，最多 20 个字符。请避开保留名称、非法字符及计算机名。</value><comment>TODO: en</comment></data>
   <data name="Wizard_Start" xml:space="preserve"><value>开始安装</value><comment>TODO: en</comment></data>
   <data name="Wizard_InstallFailed" xml:space="preserve"><value>自动安装启动失败</value><comment>TODO: en</comment></data>
@@ -5371,37 +5500,36 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Wizard_InstallDoneName" xml:space="preserve"><value>已完成 {0} 系统安装</value><comment>TODO: en</comment></data>
   <data name="Wizard_Exited" xml:space="preserve"><value>已退出系统安装</value><comment>TODO: en</comment></data>
   <data name="Wizard_Preparing" xml:space="preserve"><value>正在生成无人值守应答映像…</value><comment>TODO: en</comment></data>
-  <data name="Wizard_MediaChanged" xml:space="preserve"><value>检测到光驱介质已更换，已保留当前介质。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_MediaChanged" xml:space="preserve"><value>检测到光驱介质已更换，已保留当前介质</value><comment>TODO: en</comment></data>
   <data name="Wizard_Console" xml:space="preserve"><value>连接</value><comment>TODO: en</comment></data>
   <data name="Wizard_RetryCleanup" xml:space="preserve"><value>重试清理</value><comment>TODO: en</comment></data>
   <data name="Wizard_Reconnect" xml:space="preserve"><value>重新检查</value><comment>TODO: en</comment></data>
   <data name="Wizard_Background" xml:space="preserve"><value>后台继续</value><comment>TODO: en</comment></data>
   <data name="Wizard_ViewInstall" xml:space="preserve"><value>查看安装进度</value><comment>TODO: en</comment></data>
-  <data name="Wizard_VmMissing" xml:space="preserve"><value>未在当前虚拟机列表中找到此安装会话的目标。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_VmMissing" xml:space="preserve"><value>未在当前虚拟机列表中找到此安装会话的目标</value><comment>TODO: en</comment></data>
   <data name="VmList_MoveGroup" xml:space="preserve"><value>移动到分组</value><comment>TODO: en</comment></data>
   <data name="VmList_RemoveFromGroup" xml:space="preserve"><value>移出分组</value><comment>TODO: en</comment></data>
-  <data name="VmList_CreateGroupMenu" xml:space="preserve"><value>新建分组...</value><comment>TODO: en</comment></data>
+  <data name="VmList_CreateGroupMenu" xml:space="preserve"><value>新建分组…</value><comment>TODO: en</comment></data>
   <data name="VmList_OpenFolder" xml:space="preserve"><value>打开文件夹</value><comment>TODO: en</comment></data>
-  <data name="VmList_ExportPending" xml:space="preserve"><value>导出界面将在后续版本中接入。</value><comment>TODO: en</comment></data>
   <data name="VmList_RenameGroup" xml:space="preserve"><value>重命名分组</value><comment>TODO: en</comment></data>
   <data name="VmList_DissolveGroup" xml:space="preserve"><value>解散分组</value><comment>TODO: en</comment></data>
   <data name="VmList_GroupName" xml:space="preserve"><value>输入分组名称</value><comment>TODO: en</comment></data>
   <data name="VmList_CreateGroup" xml:space="preserve"><value>新建分组</value><comment>TODO: en</comment></data>
-  <data name="VmList_NoConfigPath" xml:space="preserve"><value>未找到虚拟机配置文件路径。</value><comment>TODO: en</comment></data>
+  <data name="VmList_NoConfigPath" xml:space="preserve"><value>未找到虚拟机配置文件路径</value><comment>TODO: en</comment></data>
   <data name="VmList_UnregisterOnly" xml:space="preserve"><value>将从 Hyper-V 中移除该虚拟机，虚拟磁盘和配置文件仍会保留在硬盘上。</value><comment>TODO: en</comment></data>
   <data name="VmList_DeleteFiles" xml:space="preserve"><value>同时删除关联的虚拟磁盘与配置文件（不可恢复）</value><comment>TODO: en</comment></data>
   <data name="VmList_ConfirmDelete" xml:space="preserve"><value>确认删除</value><comment>TODO: en</comment></data>
   <data name="VmList_PurgeDescription" xml:space="preserve"><value>将从 Hyper-V 移除该虚拟机，并永久删除以下关联的磁盘与配置文件（不可恢复）。</value><comment>TODO: en</comment></data>
   <data name="VmList_ConfirmPurge" xml:space="preserve"><value>确认彻底删除</value><comment>TODO: en</comment></data>
-  <data name="VmList_InspectingFiles" xml:space="preserve"><value>正在检查关联磁盘与配置文件...</value><comment>TODO: en</comment></data>
-  <data name="VmList_NoFiles" xml:space="preserve"><value>未检测到可删除的专属磁盘或配置文件。</value><comment>TODO: en</comment></data>
-  <data name="VmList_DeleteFailed" xml:space="preserve"><value>删除虚拟机失败。</value><comment>TODO: en</comment></data>
+  <data name="VmList_InspectingFiles" xml:space="preserve"><value>正在检查关联磁盘与配置文件…</value><comment>TODO: en</comment></data>
+  <data name="VmList_NoFiles" xml:space="preserve"><value>未检测到可删除的专属磁盘或配置文件</value><comment>TODO: en</comment></data>
+  <data name="VmList_DeleteFailed" xml:space="preserve"><value>删除虚拟机失败</value><comment>TODO: en</comment></data>
   <data name="VmList_EmptyHint" xml:space="preserve"><value>看起来还没有虚拟机，在左上角点击 + 添加吧！</value><comment>TODO: en</comment></data>
   <data name="VmList_DefaultGroup" xml:space="preserve"><value>新建分组 {0}</value><comment>TODO: en</comment></data>
-  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机「{0}」？</value><comment>TODO: en</comment></data>
+  <data name="VmList_DeleteVmTitle" xml:space="preserve"><value>删除虚拟机“{0}”？</value><comment>TODO: en</comment></data>
   <data name="Wizard_Skipped" xml:space="preserve"><value>已跳过</value><comment>TODO: en</comment></data>
   <data name="Wizard_AutoLogonShell" xml:space="preserve"><value>首次自动登录</value><comment>TODO: en</comment></data>
-  <data name="Wizard_AutoLogonShellInfo" xml:space="preserve"><value>首次配置完成后自动登录 Server Core 并进入命令行会话。</value><comment>TODO: en</comment></data>
+  <data name="Wizard_AutoLogonShellInfo" xml:space="preserve"><value>首次配置完成后自动登录 Server Core 并进入命令行会话</value><comment>TODO: en</comment></data>
   <data name="Wizard_EmptySlotPending" xml:space="preserve"><value>应答光盘已弹出。虚拟机关机后可继续清理辅助光驱槽位。</value><comment>TODO: en</comment></data>
   <data name="Wizard_CoreUnit" xml:space="preserve"><value>cores</value></data>
   <data name="Wizard_GbUnit" xml:space="preserve"><value>GB</value></data>
@@ -5467,6 +5595,14 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Extreme_TransportAuto" xml:space="preserve"><value>Automatic</value></data>
   <data name="Extreme_TransportRejected" xml:space="preserve"><value>The transfer mode could not be saved.</value></data>
   <data name="Extreme_RefreshRate" xml:space="preserve"><value>Refresh rate</value></data>
+  <data name="Extreme_SessionUnavailable" xml:space="preserve"><value>Extreme session display settings are temporarily unavailable.</value></data>
+  <data name="Extreme_SessionDenied" xml:space="preserve"><value>Extreme session access is not authorized for this account or virtual machine.</value></data>
+  <data name="Extreme_ExtensionNotAvailable" xml:space="preserve"><value>No available Extreme session extension service was detected.</value></data>
+  <data name="Extreme_ExtensionIncompatible" xml:space="preserve"><value>The installed Extreme session extension version is incompatible.</value></data>
+  <data name="Extreme_SettingsRequireRunning" xml:space="preserve"><value>Extreme session display and transfer settings are available while the virtual machine is running.</value></data>
+  <data name="Extreme_RefreshRequiresRunning" xml:space="preserve"><value>Refresh rate can be adjusted once the virtual machine is running with display output ready.</value></data>
+  <data name="Extreme_GuestNotReady" xml:space="preserve"><value>The Extreme session guest component is not ready yet.</value></data>
+  <data name="Extreme_RefreshUnavailable" xml:space="preserve"><value>Available refresh rates could not be read right now.</value></data>
   <data name="Extreme_ModeRejected" xml:space="preserve"><value>The VM could not apply that display mode.</value></data>
   <data name="Extreme_PlayGuest" xml:space="preserve"><value>Play virtual machine audio</value></data>
   <data name="Extreme_SendMic" xml:space="preserve"><value>Allow the host microphone</value></data>
@@ -5505,9 +5641,9 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Extreme_UsbReasonUnsupported" xml:space="preserve"><value>Unsupported by the current driver</value></data>
   <data name="Extreme_UsbReasonMissing" xml:space="preserve"><value>Device disconnected</value></data>
   <data name="Extreme_UsbReasonBusy" xml:space="preserve"><value>In use by the host</value></data>
-  <data name="Extreme_UsbReasonRecovery" xml:space="preserve"><value>Device recovery required</value></data>
-  <data name="Extreme_UsbReasonRecoverHere" xml:space="preserve"><value>Previously assigned to this VM, awaiting return</value></data>
-  <data name="Extreme_UsbRecover" xml:space="preserve"><value>Recover</value></data>
+  <data name="Extreme_UsbReasonRecovery" xml:space="preserve"><value>Previously assigned to another VM, awaiting return to host</value></data>
+  <data name="Extreme_UsbReasonRecoverHere" xml:space="preserve"><value>Pending return to host</value></data>
+  <data name="Extreme_UsbRecover" xml:space="preserve"><value>Return to host</value></data>
   <data name="Extreme_UsbRecoverHint" xml:space="preserve"><value>Close this device’s previous connection and return it to the host</value></data>
   <data name="Extreme_UsbRecoverUnconfirmed" xml:space="preserve"><value>Return to the host could not be confirmed. Check the updated device list.</value></data>
   <data name="Extreme_UsbReasonUnknown" xml:space="preserve"><value>Device status could not be verified</value></data>
@@ -5519,6 +5655,9 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Host_Net_CreateSwitch" xml:space="preserve"><value>New Switch</value></data>
   <data name="Host_Net_SwitchName" xml:space="preserve"><value>Name</value></data>
   <data name="Host_Net_SwitchNamePlaceholder" xml:space="preserve"><value>e.g. Lab Bridge</value></data>
+  <data name="Host_Switches_NameRequired" xml:space="preserve"><value>Please enter a switch name.</value></data>
+  <data name="Host_Switches_NameExists" xml:space="preserve"><value>A switch named "{0}" already exists.</value></data>
+  <data name="Host_Switches_OnlyOneNat" xml:space="preserve"><value>Only one custom ICS NAT switch is allowed at a time (currently used by "{0}").</value></data>
   <data name="Host_Net_UpstreamNic" xml:space="preserve"><value>Upstream Physical NIC</value></data>
   <data name="Host_Net_NoAvailNic" xml:space="preserve"><value>No available adapters</value></data>
   <data name="Host_Net_AllowHostShare" xml:space="preserve"><value>Allow Host OS Sharing</value></data>
@@ -5528,8 +5667,10 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Host_Net_WireConnected" xml:space="preserve"><value>Connected {0} / {1} to {2}</value></data>
   <data name="Host_Net_WireDisconnected" xml:space="preserve"><value>Disconnected {0} / {1}</value></data>
   <data name="Host_Net_SwitchBridged" xml:space="preserve"><value>Bridged {0} to {1}</value></data>
+  <data name="Host_Net_HostAttached" xml:space="preserve"><value>Connected {0} to Host OS</value></data>
+  <data name="Host_Net_DropAttachHost" xml:space="preserve"><value>Drop to connect to Host OS</value></data>
   <data name="Host_Net_SwitchCreated" xml:space="preserve"><value>Created switch {0}</value></data>
-  <data name="Host_Net_SwitchSaved" xml:space="preserve"><value>Saved configuration for {0}</value></data>
+  <data name="Host_Net_SwitchSaved" xml:space="preserve"><value>Saved</value></data>
   <data name="Host_Net_SwitchDeleted" xml:space="preserve"><value>Deleted switch {0}</value></data>
   <data name="Host_Net_ConfirmDelete" xml:space="preserve"><value>Confirm Delete</value></data>
   <data name="Host_Net_Create" xml:space="preserve"><value>Create</value></data>
@@ -5540,10 +5681,13 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Host_Net_NicOccupied" xml:space="preserve"><value>Adapter {0} is already used by {1}</value></data>
   <data name="Host_Net_NicNoBridge" xml:space="preserve"><value>This adapter does not support bridging</value></data>
   <data name="Host_Net_SocketVmTip" xml:space="preserve"><value>Drag to connect or switch, drop on canvas to disconnect</value></data>
-  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>Drag to connect to a VM adapter</value></data>
+  <data name="Host_Net_SocketSwOutTip" xml:space="preserve"><value>Drag to connect to a VM adapter or Host OS</value></data>
   <data name="Host_Net_SocketSwInTip" xml:space="preserve"><value>Drag to rebind upstream physical NIC</value></data>
-  <data name="Host_Net_SocketNicTip" xml:space="preserve"><value>Drag to bridge to a WMI switch</value></data>
+  <data name="Host_Net_SocketNicTip" xml:space="preserve"><value>Drag to bridge to a virtual switch</value></data>
   <data name="VmList_NoMatchingVm" xml:space="preserve"><value>No matching virtual machines</value></data>
   <data name="Console_DropEnhancedOnly" xml:space="preserve"><value>File drops require an enhanced session</value></data>
   <data name="Console_DropPasteSent" xml:space="preserve"><value>File paste requested</value></data>
+  <data name="Net_SettingsAppliedItems" xml:space="preserve">
+    <value>Applied {1} for “{0}”</value>
+  </data>
 </root>

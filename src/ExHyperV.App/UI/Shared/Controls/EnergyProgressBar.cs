@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ExHyperV.App.UI.Shared.Appearance;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -11,23 +12,10 @@ namespace ExHyperV.App.UI.Shared.Controls;
 /// <summary>Read-only energy progress bar with left-to-right fill, smooth easing, and animated bubbles.</summary>
 internal sealed partial class EnergyProgressBar : UserControl
 {
-    private const double TrackHeight = 12;
-
-    private readonly Grid root = new() { Height = TrackHeight };
-    private readonly Border track = new()
-    {
-        Height = TrackHeight,
-        CornerRadius = new CornerRadius(6),
-        VerticalAlignment = VerticalAlignment.Center
-    };
-    private readonly Border fill = new()
-    {
-        Height = TrackHeight,
-        CornerRadius = new CornerRadius(6),
-        HorizontalAlignment = HorizontalAlignment.Left,
-        VerticalAlignment = VerticalAlignment.Stretch,
-        Width = 0
-    };
+    private readonly double trackHeight;
+    private readonly Grid root;
+    private readonly Border track;
+    private readonly Border fill;
     private readonly Canvas bubbleCanvas = new() { IsHitTestVisible = false };
     private readonly RectangleGeometry fillClip = new();
     private readonly EnergyBubbleField bubbles = new();
@@ -39,8 +27,25 @@ internal sealed partial class EnergyProgressBar : UserControl
     private bool isRendering;
     private long lastRenderTicks;
 
-    public EnergyProgressBar()
+    public EnergyProgressBar(double trackHeight = 12, double cornerRadius = 6)
     {
+        this.trackHeight = trackHeight;
+        root = new Grid { Height = trackHeight };
+        track = new Border
+        {
+            Height = trackHeight,
+            CornerRadius = new CornerRadius(cornerRadius),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        fill = new Border
+        {
+            Height = trackHeight,
+            CornerRadius = new CornerRadius(cornerRadius),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Width = 0
+        };
+
         fill.Clip = fillClip;
         fill.Child = bubbleCanvas;
         track.Child = fill;
@@ -54,7 +59,7 @@ internal sealed partial class EnergyProgressBar : UserControl
         Loaded += (_, _) =>
         {
             ApplyDisplayRatio();
-            if (isActive) StartRendering();
+            if (isActive || Math.Abs(targetRatio - displayRatio) > 0.0003) StartRendering();
         };
         Unloaded += (_, _) => StopRendering();
     }
@@ -67,12 +72,12 @@ internal sealed partial class EnergyProgressBar : UserControl
         if (snap) displayRatio = targetRatio;
 
         ApplyThemeBrushes();
-        bubbles.SetVisible(isActive, fill.Width, TrackHeight);
+        bubbles.SetVisible(isActive, fill.Width, trackHeight);
         ApplyDisplayRatio();
 
-        if (isActive || Math.Abs(targetRatio - displayRatio) > 0.0003)
+        if (IsLoaded && (isActive || Math.Abs(targetRatio - displayRatio) > 0.0003))
             StartRendering();
-        else
+        else if (!isActive && Math.Abs(targetRatio - displayRatio) <= 0.0003)
             StopRendering();
     }
 
@@ -81,8 +86,8 @@ internal sealed partial class EnergyProgressBar : UserControl
         double trackW = root.ActualWidth > 0 ? root.ActualWidth : (!double.IsNaN(Width) && Width > 0 ? Width : 260);
         double fillW = Math.Clamp(trackW * displayRatio, 0, trackW);
         fill.Width = fillW;
-        fillClip.Rect = new Rect(0, 0, fillW, TrackHeight);
-        if (isActive) bubbles.SetVisible(true, fillW, TrackHeight);
+        fillClip.Rect = new Rect(0, 0, fillW, trackHeight);
+        if (isActive) bubbles.SetVisible(true, fillW, trackHeight);
     }
 
     private void StartRendering()
@@ -124,24 +129,18 @@ internal sealed partial class EnergyProgressBar : UserControl
         }
 
         if (isActive)
-            bubbles.Advance(dt, fill.Width, TrackHeight);
+            bubbles.Advance(dt, fill.Width, trackHeight);
     }
 
     private void ApplyThemeBrushes()
     {
-        var res = Application.Current.Resources;
         bool isLight = ActualTheme == ElementTheme.Light;
-        var primaryText = res.TryGetValue("TextFillColorPrimaryBrush", out var txt) && txt is Brush b ? b : null;
         Color trackColor = isLight
             ? Color.FromArgb(20, 0, 0, 0)
-            : primaryText is SolidColorBrush scb
-                ? Color.FromArgb(20, scb.Color.R, scb.Color.G, scb.Color.B)
-                : Color.FromArgb(20, 255, 255, 255);
+            : Color.FromArgb(20, 255, 255, 255);
         track.Background = new SolidColorBrush(trackColor);
         fill.Background = isError
             ? new SolidColorBrush(Color.FromArgb(255, 0xF8, 0x71, 0x71))
-            : res.TryGetValue("VmHeaderCheckedBrush", out var accent) && accent is Brush accentBrush
-                ? accentBrush
-                : new SolidColorBrush(Color.FromArgb(255, 0x4C, 0xC2, 0xFF));
+            : ThemeHelper.ThemeBrush(this, "VmHeaderCheckedBrush");
     }
 }

@@ -9,25 +9,13 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace ExHyperV.App.UI.Pages.Settings;
 
 public sealed partial class SettingsPage
 {
     internal Func<(Guid Id, string? Name)>? ExtensionTarget { get; init; }
-
-    private void UpdateSessionOptions(AppearanceSettings prefs)
-    {
-        bool includeExternal = prefs.ShowExtensionEntries || prefs.DefaultConsoleSession == ConsoleSessionMode.External;
-        if (includeExternal == sessionIncludesExternal) return;
-        sessionIncludesExternal = includeExternal;
-        SettingOption[] modes = includeExternal
-            ? [Option(ConsoleSessionMode.RdpBasic, "Settings_Basic"), Option(ConsoleSessionMode.RdpEnhanced, "Settings_Enhanced"),
-                Option(ConsoleSessionMode.External, "Settings_SuperSession")]
-            : [Option(ConsoleSessionMode.RdpBasic, "Settings_Basic"), Option(ConsoleSessionMode.RdpEnhanced, "Settings_Enhanced")];
-        session.SetOptions(modes);
-        session.Width = includeExternal ? 288 : 220;
-    }
 
     private void RefreshExtensions()
     {
@@ -123,33 +111,67 @@ public sealed partial class SettingsPage
     private void BuildAbout()
     {
         VersionBadge.Text = AppUpdates.CurrentVersion;
-        AboutDescription.Text = L10n.Get("Settings_AboutDescription");
+        ToolTipService.SetToolTip(VersionCopyButton, L10n.Get("Settings_CopyVersionTip"));
+        AutomationProperties.SetName(VersionCopyButton, L10n.Get("Settings_CopyVersionTip"));
         AutoUpdateLabel.Text = L10n.Get("Settings_AutoUpdate");
         AutomationProperties.SetName(AutoUpdate, AutoUpdateLabel.Text);
 
         var check = ActionButton("Settings_CheckUpdate", CheckUpdateAsync, "\uE72C");
         check.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-        AboutActions.Children.Add(check);
-        foreach (var (key, glyph, url) in new[] {
-            ("Settings_Docs", "\uE8A7", "https://exhyperv.com"),
-            ("Settings_Feedback", "\uE71B", AppUpdates.Repository + "/issues"),
-            ("Settings_GitHub", "\uE943", AppUpdates.Repository),
-            ("Settings_Sponsor", "\uEB52", "https://afdian.com/a/saniye") })
+        check.Height = 32;
+        check.CornerRadius = new(16);
+        check.Padding = new(16, 0, 16, 0);
+        AboutCheckUpdateHost.Child = check;
+
+        BindAboutBadge(AboutDocsButton, AboutDocsLabel, "Settings_Docs", "https://exhyperv.com");
+        BindAboutBadge(AboutGithubButton, AboutGithubLabel, "Settings_GitHub", AppUpdates.Repository);
+        BindAboutBadge(AboutFeedbackButton, AboutFeedbackLabel, "Settings_Feedback", AppUpdates.Repository + "/issues");
+        BindAboutBadge(AboutSponsorButton, AboutSponsorLabel, "Settings_Sponsor", "https://afdian.com/a/saniye");
+        RefreshAboutTheme();
+    }
+
+    private void BindAboutBadge(Button button, TextBlock label, string key, string url)
+    {
+        string title = L10n.Get(key);
+        label.Text = title;
+        AutomationProperties.SetName(button, title);
+        button.Click += async (_, _) =>
         {
-            var button = ActionButton(key, () => AppUpdates.OpenLinkAsync(url), glyph);
-            button.Background = ThemeHelper.ThemeBrush(this, "HostTopologyIconPlateBrush");
-            button.BorderBrush = ThemeHelper.ThemeBrush(this, "HostOverviewStrokeBrush");
-            button.BorderThickness = new(1);
-            if (key == "Settings_Sponsor" && button.Content is StackPanel content && content.Children[0] is FontIcon heart)
-                heart.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x4A, 0x4A));
-            AboutActions.Children.Add(button);
-        }
-        foreach (Button button in AboutActions.Children)
+            button.IsEnabled = false;
+            try { await UiEvent.RunAsync(() => AppUpdates.OpenLinkAsync(url), message => Notice.Show(message)); }
+            finally { button.IsEnabled = true; }
+        };
+    }
+
+    private void RefreshAboutTheme()
+    {
+        bool light = ActualTheme == ElementTheme.Light;
+        AboutDocsIcon.Foreground = new SolidColorBrush(light ? Windows.UI.Color.FromArgb(0xFF, 0x00, 0x67, 0xC0) : Windows.UI.Color.FromArgb(0xFF, 0x58, 0xB8, 0xFF));
+        AboutFeedbackIcon.Foreground = new SolidColorBrush(light ? Windows.UI.Color.FromArgb(0xFF, 0x9D, 0x5D, 0x00) : Windows.UI.Color.FromArgb(0xFF, 0xF6, 0xB8, 0x4C));
+        AboutSponsorIcon.Foreground = new SolidColorBrush(light ? Windows.UI.Color.FromArgb(0xFF, 0xD1, 0x34, 0x4B) : Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x5C, 0x6C));
+
+        var glow = new RadialGradientBrush
         {
-            button.Height = 34;
-            button.CornerRadius = new(4);
-            button.Padding = new(16, 0, 16, 0);
-        }
+            Center = new Windows.Foundation.Point(0.5, 0.5),
+            GradientOrigin = new Windows.Foundation.Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5
+        };
+        var tint = light ? Windows.UI.Color.FromArgb(0x24, 0x00, 0x78, 0xD4) : Windows.UI.Color.FromArgb(0x28, 0x38, 0x98, 0xFF);
+        var mid = light ? Windows.UI.Color.FromArgb(0x08, 0x00, 0x78, 0xD4) : Windows.UI.Color.FromArgb(0x0A, 0x38, 0x98, 0xFF);
+        var clear = light ? Windows.UI.Color.FromArgb(0x00, 0x00, 0x78, 0xD4) : Windows.UI.Color.FromArgb(0x00, 0x38, 0x98, 0xFF);
+        glow.GradientStops.Add(new GradientStop { Color = tint, Offset = 0.0 });
+        glow.GradientStops.Add(new GradientStop { Color = mid, Offset = 0.5 });
+        glow.GradientStops.Add(new GradientStop { Color = clear, Offset = 0.85 });
+        AboutLogoGlow.Fill = glow;
+    }
+
+    private void OnCopyVersion(object sender, RoutedEventArgs e)
+    {
+        var package = new DataPackage();
+        package.SetText($"ExHyperV {AppUpdates.CurrentVersion}");
+        Clipboard.SetContent(package);
+        ShowSuccess(L10n.Get("Settings_VersionCopied"));
     }
 
     private async Task CheckUpdateAsync()

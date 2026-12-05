@@ -174,8 +174,12 @@ public sealed partial class MainWindow : Window
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
         UpdateTitleBar();
-        if (PageContent.Content is HostPage host) host.SetWindowVisible(ContentVisible);
-        else if (PageContent.Content is VirtualMachinesPage vms) vms.SetWindowVisible(ContentVisible);
+        bool visible = ContentVisible;
+        foreach (var page in pages.Values)
+        {
+            if (page is HostPage host) host.SetWindowVisible(visible);
+            else if (page is VirtualMachinesPage vms) vms.SetWindowVisible(visible);
+        }
     }
     private void OnActivated(object sender, WindowActivatedEventArgs args)
         => TitleContent.Opacity = args.WindowActivationState == WindowActivationState.Deactivated ? .55 : 1;
@@ -271,6 +275,8 @@ public sealed partial class MainWindow : Window
                     rootSplitView.CompactPaneLength = 0;
                     rootSplitView.DisplayMode = SplitViewDisplayMode.Overlay;
                 }
+                ShellFrame.BorderThickness = new Thickness(0);
+                ShellFrame.CornerRadius = new CornerRadius(0);
             }
             else
             {
@@ -286,6 +292,8 @@ public sealed partial class MainWindow : Window
                         _ => SplitViewDisplayMode.CompactInline
                     };
                 }
+                ShellFrame.ClearValue(Border.BorderThicknessProperty);
+                ShellFrame.ClearValue(Border.CornerRadiusProperty);
                 Navigation.IsPaneOpen = paneOpenBeforeImmersive;
             }
             UpdateNavigationContentInset();
@@ -359,7 +367,7 @@ public sealed partial class MainWindow : Window
         if (page is HostPage host) host.SetWindowVisible(ContentVisible);
         else if (page is VirtualMachinesPage vms) vms.SetWindowVisible(ContentVisible);
         Diagnostics.AppDiagnostics.Write("Navigation", "PageSelected", $"page={page.GetType().Name}");
-        ShellFrame.Style = page is HostPage ? null : (Style)Root.Resources["ShellPageFrame"];
+        ShellFrame.Style = (Style)Root.Resources["ShellPageFrame"];
         PageContent.Content = page;
     }
 

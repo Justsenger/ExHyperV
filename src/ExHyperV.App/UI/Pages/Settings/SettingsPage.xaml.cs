@@ -17,13 +17,12 @@ public sealed partial class SettingsPage : Page
     private readonly AppAppearance appearance = ((App)Application.Current).Appearance;
     private readonly ComboBox language = new() { Width = 220 };
     private readonly ComboBox theme = new() { Width = 220 };
-    private readonly ToggleSwitch accent = Switch(), autoConsole = Switch(), showExtensions = Switch(), logging = Switch(), verbose = Switch();
-    private readonly SettingsSegmentedPill startup = new() { Width = 264 }, close = new() { Width = 220 }, session = new() { Width = 288 };
+    private readonly ToggleSwitch accent = Switch(), showExtensions = Switch(), logging = Switch(), verbose = Switch();
+    private readonly SettingsSegmentedPill startup = new() { Width = 264 }, close = new() { Width = 220 };
     private readonly List<(string Hex, Button Button, FontIcon Check)> colors = [];
     private readonly List<StackPanel> sections = [];
     private readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(2.6) };
     private bool updating = true;
-    private bool? sessionIncludesExternal;
     internal Func<Task>? PrepareLanguageChange { get; init; }
 
     public SettingsPage()
@@ -31,7 +30,6 @@ public sealed partial class SettingsPage : Page
         InitializeComponent();
         AddCategory("Settings_Appearance", "\uE790", AppearanceSection);
         AddCategory("Settings_System", "\uE770", SystemSection);
-        AddCategory("Settings_Preferences", "\uE9E9", PreferencesSection);
         AddCategory("Settings_Extensions", "\uE74C", ExtensionsSection);
         AddCategory("Settings_Diagnostics", "\uE9D9", LogsSection);
         AddCategory("Settings_About", "\uE946", AboutSection);
@@ -51,11 +49,8 @@ public sealed partial class SettingsPage : Page
         startup.SetOptions((SettingOption[])[Option(StartupMode.Off, "Common_Off"), Option(StartupMode.Normal, "Settings_NormalStart"),
             Option(StartupMode.Silent, "Settings_SilentStart")]);
         close.SetOptions((SettingOption[])[Option(WindowCloseBehavior.Exit, "Settings_Exit"), Option(WindowCloseBehavior.Tray, "Settings_ToTray")]);
-        UpdateSessionOptions(appearance.Settings);
         SystemSection.Children.Add(Card("Settings_AutoStart", "Settings_AutoStartHelp", startup));
         SystemSection.Children.Add(Card("Settings_OnClose", "Settings_OnCloseHelp", close));
-        PreferencesSection.Children.Add(Card("Settings_AutoConsole", "Host_Set_AutoConsole_Desc", autoConsole));
-        PreferencesSection.Children.Add(Card("Settings_ConsoleSession", "Settings_ConsoleHelp", session));
         ExtensionsSection.Children.Insert(0, Card("Settings_ShowExtensionEntries", "Settings_ShowExtensionEntriesHelp", showExtensions));
         BuildLogs();
         BuildAbout();
@@ -66,15 +61,11 @@ public sealed partial class SettingsPage : Page
         accent.Toggled += (_, _) => Apply(appearance.Settings with { AccentEnabled = accent.IsOn });
         startup.SelectionChanged += value => Apply(appearance.Settings with { AutoStart = (StartupMode)value! });
         close.SelectionChanged += value => Apply(appearance.Settings with { CloseBehavior = (WindowCloseBehavior)value! });
-        session.SelectionChanged += value => Apply(appearance.Settings with { DefaultConsoleSession = (ConsoleSessionMode)value! });
-        autoConsole.Toggled += (_, _) => Apply(appearance.Settings with { AutoOpenConsole = autoConsole.IsOn });
-        showExtensions.Toggled += (_, _) => Apply(appearance.Settings with
+        showExtensions.Toggled += (_, _) =>
         {
-            ShowExtensionEntries = showExtensions.IsOn,
-            DefaultConsoleSession = !showExtensions.IsOn && appearance.Settings.DefaultConsoleSession == ConsoleSessionMode.External
-                ? ConsoleSessionMode.RdpBasic
-                : appearance.Settings.DefaultConsoleSession
-        });
+            var next = appearance.Settings with { ShowExtensionEntries = showExtensions.IsOn };
+            Apply(showExtensions.IsOn ? next : next.WithoutExternalConsoleDefaults());
+        };
         logging.Toggled += (_, _) => Apply(appearance.Settings with
             { LoggingEnabled = logging.IsOn, VerboseDiagnostics = logging.IsOn && appearance.Settings.VerboseDiagnostics });
         verbose.Toggled += (_, _) => Apply(appearance.Settings with { VerboseDiagnostics = logging.IsOn && verbose.IsOn });
@@ -82,7 +73,7 @@ public sealed partial class SettingsPage : Page
         toastTimer.Tick += (_, _) => { toastTimer.Stop(); Success.Hide(); };
         Unloaded += (_, _) => { toastTimer.Stop(); Success.Hide(); };
         Loaded += (_, _) => { Refresh(); if (ExtensionsSection.Visibility == Visibility.Visible) RefreshExtensions(); };
-        ActualThemeChanged += (_, _) => RefreshPalette();
+        ActualThemeChanged += (_, _) => { RefreshPalette(); RefreshAboutTheme(); };
         Refresh();
     }
 
@@ -172,10 +163,7 @@ public sealed partial class SettingsPage : Page
         accent.IsOn = prefs.AccentEnabled;
         startup.SelectedValue = prefs.AutoStart;
         close.SelectedValue = prefs.CloseBehavior;
-        autoConsole.IsOn = prefs.AutoOpenConsole;
         showExtensions.IsOn = prefs.ShowExtensionEntries;
-        UpdateSessionOptions(prefs);
-        session.SelectedValue = prefs.DefaultConsoleSession;
         logging.IsOn = prefs.LoggingEnabled;
         verbose.IsOn = prefs.VerboseDiagnostics;
         verbose.IsEnabled = prefs.LoggingEnabled;
@@ -235,7 +223,6 @@ public sealed partial class SettingsPage : Page
         }
         AutomationProperties.SetName(Swatches, L10n.Get("Settings_ColorPaletteName"));
         NameButton(CustomColor, "Settings_CustomColor");
-        NameButton(CopyColor, "Settings_CopyColor");
         CancelColor.Content = L10n.Get("Common_Cancel");
         ApplyColor.Content = L10n.Get("Common_Apply");
     }
@@ -271,7 +258,7 @@ public sealed partial class SettingsPage : Page
         CustomColor.BorderThickness = new(preset ? 1 : 2);
         CustomColor.Background = preset ? CustomGradient() : fill;
         CustomGlyph.Foreground = new SolidColorBrush(preset ? Microsoft.UI.Colors.White : ThemeHelper.ContrastingForeground(color));
-        CustomColor.IsEnabled = CopyColor.IsEnabled = prefs.AccentEnabled;
+        CustomColor.IsEnabled = prefs.AccentEnabled;
         AutomationProperties.SetItemStatus(CustomColor, L10n.Get(preset ? "Settings_Unselected" : "Settings_Selected"));
         Hex.Text = prefs.AccentEnabled ? prefs.AccentColor.ToUpperInvariant() : L10n.Get("Settings_Gray");
         ColorDot.Fill = prefs.AccentEnabled ? fill : ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
@@ -300,19 +287,6 @@ public sealed partial class SettingsPage : Page
     }
 
     private void OnCancelColor(object sender, RoutedEventArgs e) => ColorFlyout.Hide();
-
-    private void OnCopyColor(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var data = new DataPackage();
-            data.SetText(Hex.Text);
-            Clipboard.SetContent(data);
-            Clipboard.Flush();
-            ShowSuccess(L10n.Format("Settings_ColorCopied", Hex.Text));
-        }
-        catch (Exception error) { Notice.Show(CoreMessageResolver.ResolveException(error)); }
-    }
 
 #if DEBUG
     internal void SelectCategoryForSnapshot(int index)

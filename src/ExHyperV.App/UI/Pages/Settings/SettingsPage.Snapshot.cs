@@ -26,10 +26,9 @@ public sealed partial class SettingsPage
         int catIdx = key switch
         {
             "settings-system" => 1,
-            "settings-prefs" => 2,
-            "settings-ext" => 3,
-            "settings-logs" or "settings-logs-confirm" => 4,
-            "settings-about" => 5,
+            "settings-ext" => 2,
+            "settings-logs" or "settings-logs-confirm" => 3,
+            "settings-about" => 4,
             _ => 0
         };
 

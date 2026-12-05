@@ -5,23 +5,24 @@
             <StaticResource x:Key="UnderlineTabSelectedBrush" ResourceKey="ControlFillColorSecondaryBrush"/>
             <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="#C5FFFFFF"/>
-            <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#1C1C1C"/>
+            <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#4C3A3A3A"/>
             <SolidColorBrush x:Key="HostOverviewStageStrokeBrush" Color="#14FFFFFF"/>
-            <SolidColorBrush x:Key="HostOverviewCardBrush" Color="#282828"/>
-            <SolidColorBrush x:Key="HostOverviewTileBrush" Color="#303030"/>
-            <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="#16FFFFFF"/>
-            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#222222"/>
-            <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="#18FFFFFF"/>
-            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#3F3F3F"/>
-            <SolidColorBrush x:Key="HostOverviewChipBrush" Color="#292929"/>
-            <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="#333333"/>
-            <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="#24FFFFFF"/>
-            <SolidColorBrush x:Key="HostTopologyStageBrush" Color="#232323"/>
-            <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="#12FFFFFF"/>
-            <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="#AA1D1D1D"/>
-            <SolidColorBrush x:Key="HostTopologyCardBrush" Color="#2E2E2E"/>
-            <SolidColorBrush x:Key="HostTopologyPortBrush" Color="#303030"/>
-            <SolidColorBrush x:Key="HostTopologyStrokeBrush" Color="#18FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewCardBrush" Color="#0DFFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewTileBrush" Color="#0AFFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="#14FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#2E000000"/>
+            <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="#16FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#1FFFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewChipBrush" Color="#0DFFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="#18FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="#28FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyStageBrush" Color="#2C2C2C"/>
+            <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="#14FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="#B8252525"/>
+            <SolidColorBrush x:Key="HostTopologyCardBrush" Color="#363636"/>
+            <SolidColorBrush x:Key="HostTopologyCardSelectedBrush" Color="#404040"/>
+            <SolidColorBrush x:Key="HostTopologyPortBrush" Color="#383838"/>
+            <SolidColorBrush x:Key="HostTopologyStrokeBrush" Color="#16FFFFFF"/>
             <SolidColorBrush x:Key="HostTopologyIconBrush" Color="#4CC2FF"/>
             <SolidColorBrush x:Key="HostTopologyIconPlateBrush" Color="#0FFFFFFF"/>
             <SolidColorBrush x:Key="HostTopologyIconStrokeBrush" Color="#16FFFFFF"/>
@@ -36,6 +37,14 @@
             <SolidColorBrush x:Key="VmKvWellBrush" Color="#09FFFFFF"/>
             <SolidColorBrush x:Key="VmKvWellBorderBrush" Color="#12FFFFFF"/>
             <SolidColorBrush x:Key="VmAccentBrush" Color="#287BB1"/>
+            <SolidColorBrush x:Key="SwitchOffBgBrush" Color="#0DFFFFFF"/>
+            <SolidColorBrush x:Key="SwitchOffStrokeBrush" Color="#57FFFFFF"/>
+            <SolidColorBrush x:Key="SwitchOffKnobBrush" Color="#CCFFFFFF"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffBgBrush" Color="#24808080"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffStrokeBrush" Color="#3DA0A0A0"/>
+            <SolidColorBrush x:Key="SwitchDisabledOnFillBrush" Color="#8C9B9B9B"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffKnobBrush" Color="#8CAFAFAF"/>
+            <SolidColorBrush x:Key="SwitchDisabledOnKnobBrush" Color="#B8232323"/>
             <SolidColorBrush x:Key="SystemFillColorSuccessBackgroundBrush" Color="#EB183A24"/>
             <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#EB183A24"/>
         </ResourceDictionary>
@@ -43,21 +52,22 @@
             <SolidColorBrush x:Key="UnderlineTabSelectedBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewPrimaryBrush" Color="#E4000000"/>
             <SolidColorBrush x:Key="HostOverviewSecondaryBrush" Color="#9E000000"/>
-            <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#F6F6F6"/>
+            <SolidColorBrush x:Key="HostOverviewStageBrush" Color="#80FFFFFF"/>
             <SolidColorBrush x:Key="HostOverviewStageStrokeBrush" Color="#12000000"/>
-            <SolidColorBrush x:Key="HostOverviewCardBrush" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="HostOverviewTileBrush" Color="#F8F9FA"/>
-            <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="#14000000"/>
-            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#ECEEF1"/>
-            <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="#16000000"/>
-            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#D8DCE2"/>
-            <SolidColorBrush x:Key="HostOverviewChipBrush" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="#F5F5F5"/>
-            <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="#22000000"/>
-            <SolidColorBrush x:Key="HostTopologyStageBrush" Color="#FAFAFA"/>
-            <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="#14000000"/>
-            <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="#B8FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewCardBrush" Color="#B3FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewTileBrush" Color="#06000000"/>
+            <SolidColorBrush x:Key="HostOverviewStrokeBrush" Color="#11000000"/>
+            <SolidColorBrush x:Key="HostOverviewWellBrush" Color="#0D000000"/>
+            <SolidColorBrush x:Key="HostOverviewWellStrokeBrush" Color="#14000000"/>
+            <SolidColorBrush x:Key="HostOverviewFreeSegmentBrush" Color="#1A000000"/>
+            <SolidColorBrush x:Key="HostOverviewChipBrush" Color="#B3FFFFFF"/>
+            <SolidColorBrush x:Key="HostOverviewHoverBrush" Color="#0A000000"/>
+            <SolidColorBrush x:Key="HostOverviewHoverStrokeBrush" Color="#20000000"/>
+            <SolidColorBrush x:Key="HostTopologyStageBrush" Color="#F7F7F7"/>
+            <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="#12000000"/>
+            <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="#CCFFFFFF"/>
             <SolidColorBrush x:Key="HostTopologyCardBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="HostTopologyCardSelectedBrush" Color="#F2F4F7"/>
             <SolidColorBrush x:Key="HostTopologyPortBrush" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="HostTopologyStrokeBrush" Color="#14000000"/>
             <SolidColorBrush x:Key="HostTopologyIconBrush" Color="#0067C0"/>
@@ -74,6 +84,14 @@
             <SolidColorBrush x:Key="VmKvWellBrush" Color="#06000000"/>
             <SolidColorBrush x:Key="VmKvWellBorderBrush" Color="#11000000"/>
             <SolidColorBrush x:Key="VmAccentBrush" Color="#0067C0"/>
+            <SolidColorBrush x:Key="SwitchOffBgBrush" Color="#0A000000"/>
+            <SolidColorBrush x:Key="SwitchOffStrokeBrush" Color="#61000000"/>
+            <SolidColorBrush x:Key="SwitchOffKnobBrush" Color="#9E000000"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffBgBrush" Color="#1F808080"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffStrokeBrush" Color="#3D606060"/>
+            <SolidColorBrush x:Key="SwitchDisabledOnFillBrush" Color="#8C9B9B9B"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffKnobBrush" Color="#8C787878"/>
+            <SolidColorBrush x:Key="SwitchDisabledOnKnobBrush" Color="#D9FFFFFF"/>
             <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#9B000000"/>
             <SolidColorBrush x:Key="ControlFillColorSecondaryBrush" Color="#0E000000"/>
             <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="#14000000"/>
@@ -100,6 +118,7 @@
             <SolidColorBrush x:Key="HostTopologyStageStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
             <SolidColorBrush x:Key="HostTopologyContainerBrush" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="HostTopologyCardBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="HostTopologyCardSelectedBrush" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="HostTopologyPortBrush" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="HostTopologyStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
             <SolidColorBrush x:Key="HostTopologyIconBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
@@ -116,6 +135,14 @@
             <SolidColorBrush x:Key="VmKvWellBrush" Color="{ThemeResource SystemColorWindowColor}"/>
             <SolidColorBrush x:Key="VmKvWellBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
             <SolidColorBrush x:Key="VmAccentBrush" Color="{ThemeResource SystemColorHighlightColor}"/>
+            <SolidColorBrush x:Key="SwitchOffBgBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="SwitchOffStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="SwitchOffKnobBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffBgBrush" Color="{ThemeResource SystemColorWindowColor}"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffStrokeBrush" Color="{ThemeResource SystemColorGrayTextColor}"/>
+            <SolidColorBrush x:Key="SwitchDisabledOnFillBrush" Color="{ThemeResource SystemColorGrayTextColor}"/>
+            <SolidColorBrush x:Key="SwitchDisabledOffKnobBrush" Color="{ThemeResource SystemColorGrayTextColor}"/>
+            <SolidColorBrush x:Key="SwitchDisabledOnKnobBrush" Color="{ThemeResource SystemColorWindowColor}"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <Style x:Key="PageTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
@@ -259,6 +286,162 @@
                                           Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ToggleSwitch">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}"/>
+        <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}"/>
+        <Setter Property="ManipulationMode" Value="System,TranslateX"/>
+        <Setter Property="UseSystemFocusVisuals" Value="True"/>
+        <Setter Property="FocusVisualMargin" Value="-4,-3,-4,-3"/>
+        <Setter Property="MinWidth" Value="42"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleSwitch">
+                    <Grid x:Name="LayoutRoot" Background="{TemplateBinding Background}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="SwitchHoverOverlay.Opacity" Value="0.08"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="SwitchHoverOverlay.Opacity" Value="0.14"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="SwitchAreaGrid.Opacity" Value="0.42"/>
+                                        <Setter Target="OuterBorder.Background" Value="{ThemeResource SwitchDisabledOffBgBrush}"/>
+                                        <Setter Target="OuterBorder.BorderBrush" Value="{ThemeResource SwitchDisabledOffStrokeBrush}"/>
+                                        <Setter Target="SwitchCurtainEnabled.Opacity" Value="0"/>
+                                        <Setter Target="SwitchCurtainDisabled.Opacity" Value="1"/>
+                                        <Setter Target="SwitchKnobOff.Fill" Value="{ThemeResource SwitchDisabledOffKnobBrush}"/>
+                                        <Setter Target="SwitchKnobOn.Fill" Value="{ThemeResource SwitchDisabledOnKnobBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ToggleStates">
+                                <VisualStateGroup.Transitions>
+                                    <VisualTransition x:Name="DraggingToOnTransition" From="Dragging" GeneratedDuration="0" To="On">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="22" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </VisualTransition>
+                                    <VisualTransition x:Name="DraggingToOffTransition" From="Dragging" GeneratedDuration="0" To="Off">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </VisualTransition>
+                                    <VisualTransition From="Off" GeneratedDuration="0" To="On">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="22" Duration="0:0:0.16">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </VisualTransition>
+                                    <VisualTransition From="On" GeneratedDuration="0" To="Off">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.16">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </VisualTransition>
+                                </VisualStateGroup.Transitions>
+                                <VisualState x:Name="Dragging"/>
+                                <VisualState x:Name="Off">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="0" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="On">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="22" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="SwitchCurtainBounds" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Opacity" To="0" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ContentStates">
+                                <VisualState x:Name="OffContent">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="OffContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OffContentPresenter" Storyboard.TargetProperty="IsHitTestVisible">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="True"/>
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="OnContent">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="OnContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="OnContentPresenter" Storyboard.TargetProperty="IsHitTestVisible">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="True"/>
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ContentPresenter x:Name="HeaderContentPresenter" Grid.Row="0" Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Top"
+                                          Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw"/>
+                        <Grid Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid x:Name="SwitchAreaGrid" Grid.Column="0" Width="42" Height="22" Background="Transparent" VerticalAlignment="Center">
+                                <Border x:Name="OuterBorder" Width="42" Height="22" CornerRadius="5" BorderThickness="1"
+                                        Background="{ThemeResource SwitchOffBgBrush}" BorderBrush="{ThemeResource SwitchOffStrokeBrush}"/>
+                                <Grid x:Name="SwitchCurtainBounds" Width="42" Height="22" Opacity="0">
+                                    <Border x:Name="SwitchCurtainEnabled" CornerRadius="5" Background="{ThemeResource ToggleSwitchFillOn}"/>
+                                    <Border x:Name="SwitchCurtainDisabled" CornerRadius="5" Opacity="0" Background="{ThemeResource SwitchDisabledOnFillBrush}"/>
+                                </Grid>
+                                <Border x:Name="SwitchHoverOverlay" Width="42" Height="22" CornerRadius="5" Background="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+                                <Grid x:Name="SwitchKnobBounds" Margin="3">
+                                    <Grid x:Name="SwitchKnob" Width="14" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <Grid.RenderTransform>
+                                            <TranslateTransform x:Name="KnobTranslateTransform"/>
+                                        </Grid.RenderTransform>
+                                        <Rectangle x:Name="SwitchKnobOff" Width="14" Height="16" RadiusX="3" RadiusY="3" Fill="{ThemeResource SwitchOffKnobBrush}"/>
+                                        <Rectangle x:Name="SwitchKnobOn" Width="14" Height="16" RadiusX="3" RadiusY="3" Opacity="0" Fill="{ThemeResource ToggleSwitchKnobFillOn}"/>
+                                    </Grid>
+                                </Grid>
+                                <Thumb x:Name="SwitchThumb" AutomationProperties.AccessibilityView="Raw">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Rectangle Fill="Transparent"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Grid>
+                            <ContentPresenter x:Name="OffContentPresenter" Grid.Column="1" Content="{TemplateBinding OffContent}"
+                                              ContentTemplate="{TemplateBinding OffContentTemplate}" Opacity="0" IsHitTestVisible="False"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"
+                                              AutomationProperties.AccessibilityView="Raw"/>
+                            <ContentPresenter x:Name="OnContentPresenter" Grid.Column="1" Content="{TemplateBinding OnContent}"
+                                              ContentTemplate="{TemplateBinding OnContentTemplate}" Opacity="0" IsHitTestVisible="False"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"
+                                              AutomationProperties.AccessibilityView="Raw"/>
+                        </Grid>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

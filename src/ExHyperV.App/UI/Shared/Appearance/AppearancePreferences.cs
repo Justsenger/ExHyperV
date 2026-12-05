@@ -6,6 +6,30 @@ internal enum StartupMode { Off, Normal, Silent }
 internal enum WindowCloseBehavior { Exit, Tray }
 internal enum ConsoleSessionMode { RdpBasic, RdpEnhanced, External }
 
+[Flags]
+internal enum ConsoleFullscreenBarItems
+{
+    None = 0,
+    VmName = 1 << 0,
+    Power = 1 << 1,
+    SessionMode = 1 << 2,
+    Audio = 1 << 3,
+    Mic = 1 << 4,
+    Sas = 1 << 5,
+    Fps = 1 << 6,
+    Screenshot = 1 << 7,
+    Resolution = 1 << 8,
+    Zoom = 1 << 9,
+    Default = VmName | Sas | Screenshot,
+    All = VmName | Power | Resolution | Zoom | SessionMode | Audio | Mic | Sas | Fps | Screenshot
+}
+
+internal sealed record VmConsolePreference
+{
+    public bool? AutoOpenConsole { get; init; }
+    public ConsoleSessionMode? DefaultConsoleSession { get; init; }
+}
+
 internal sealed partial record AppearanceSettings
 {
     [JsonPropertyName("Theme")]
@@ -22,4 +46,106 @@ internal sealed partial record AppearanceSettings
     public bool ShowExtensionEntries { get; init; } = true;
     public bool AutoCheckUpdate { get; init; } = true;
     public string DefaultPowerAction { get; init; } = "Shutdown";
+    public int? ConsoleFullscreenBarMask { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, VmConsolePreference>? VmConsolePreferences { get; init; }
+
+    internal static string FormatVmPreferenceKey(Guid vmId) => vmId.ToString("D").ToLowerInvariant();
+
+    internal bool GetAutoOpenConsole(Guid vmId)
+    {
+        if (vmId != Guid.Empty && TryGetVmConsolePreference(vmId, out var pref) && pref.AutoOpenConsole.HasValue)
+            return pref.AutoOpenConsole.Value;
+        return AutoOpenConsole;
+    }
+
+    internal ConsoleSessionMode GetDefaultConsoleSession(Guid vmId)
+    {
+        ConsoleSessionMode mode = DefaultConsoleSession;
+        if (vmId != Guid.Empty && TryGetVmConsolePreference(vmId, out var pref)
+            && pref.DefaultConsoleSession is { } vmMode && Enum.IsDefined(vmMode))
+        {
+            mode = vmMode;
+        }
+        if (!Enum.IsDefined(mode)) mode = ConsoleSessionMode.RdpBasic;
+        if (!ShowExtensionEntries && mode == ConsoleSessionMode.External) mode = ConsoleSessionMode.RdpBasic;
+        return mode;
+    }
+
+    internal AppearanceSettings WithVmAutoOpenConsole(Guid vmId, bool enabled)
+    {
+        if (vmId == Guid.Empty) return this with { AutoOpenConsole = enabled };
+        string key = FormatVmPreferenceKey(vmId);
+        if (TryGetVmConsolePreference(vmId, out var current) && current.AutoOpenConsole == enabled) return this;
+        var map = CloneVmPreferences();
+        map[key] = (current ?? new VmConsolePreference()) with { AutoOpenConsole = enabled };
+        return this with { VmConsolePreferences = map };
+    }
+
+    internal AppearanceSettings WithVmDefaultConsoleSession(Guid vmId, ConsoleSessionMode mode)
+    {
+        if (!Enum.IsDefined(mode)) mode = ConsoleSessionMode.RdpBasic;
+        if (vmId == Guid.Empty) return this with { DefaultConsoleSession = mode };
+        string key = FormatVmPreferenceKey(vmId);
+        if (TryGetVmConsolePreference(vmId, out var current) && current.DefaultConsoleSession == mode) return this;
+        var map = CloneVmPreferences();
+        map[key] = (current ?? new VmConsolePreference()) with { DefaultConsoleSession = mode };
+        return this with { VmConsolePreferences = map };
+    }
+
+    internal AppearanceSettings WithoutExternalConsoleDefaults()
+    {
+        var globalMode = DefaultConsoleSession == ConsoleSessionMode.External ? ConsoleSessionMode.RdpBasic : DefaultConsoleSession;
+        var map = NormalizeVmConsolePreferences(VmConsolePreferences, allowExternal: false);
+        return this with { DefaultConsoleSession = globalMode, VmConsolePreferences = map };
+    }
+
+    internal static Dictionary<string, VmConsolePreference>? NormalizeVmConsolePreferences(
+        Dictionary<string, VmConsolePreference>? source,
+        bool allowExternal)
+    {
+        if (source == null || source.Count == 0) return null;
+        Dictionary<string, VmConsolePreference>? result = null;
+        foreach (var (rawKey, rawValue) in source)
+        {
+            if (rawValue == null || !Guid.TryParse(rawKey, out var vmId) || vmId == Guid.Empty) continue;
+            ConsoleSessionMode? mode = rawValue.DefaultConsoleSession is { } m && Enum.IsDefined(m)
+                ? (!allowExternal && m == ConsoleSessionMode.External ? ConsoleSessionMode.RdpBasic : m)
+                : null;
+            if (!rawValue.AutoOpenConsole.HasValue && !mode.HasValue) continue;
+            result ??= new Dictionary<string, VmConsolePreference>(StringComparer.OrdinalIgnoreCase);
+            result[FormatVmPreferenceKey(vmId)] = new VmConsolePreference
+            {
+                AutoOpenConsole = rawValue.AutoOpenConsole,
+                DefaultConsoleSession = mode
+            };
+        }
+        return result;
+    }
+
+    private bool TryGetVmConsolePreference(Guid vmId, out VmConsolePreference preference)
+    {
+        preference = null!;
+        if (VmConsolePreferences == null || VmConsolePreferences.Count == 0) return false;
+        string key = FormatVmPreferenceKey(vmId);
+        if (VmConsolePreferences.TryGetValue(key, out var exact) && exact != null)
+        {
+            preference = exact;
+            return true;
+        }
+        foreach (var (entryKey, entryValue) in VmConsolePreferences)
+        {
+            if (entryValue != null && Guid.TryParse(entryKey, out var parsed) && parsed == vmId)
+            {
+                preference = entryValue;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Dictionary<string, VmConsolePreference> CloneVmPreferences()
+        => NormalizeVmConsolePreferences(VmConsolePreferences, allowExternal: true)
+            ?? new Dictionary<string, VmConsolePreference>(StringComparer.OrdinalIgnoreCase);
 }
