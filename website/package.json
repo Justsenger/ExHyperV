@@ -25,7 +25,7 @@
   "dependencies": {
     "@astrojs/starlight": "0.43.2",
     "@fontsource-variable/comfortaa": "5.3.0",
-    "astro": "7.4.2",
+    "astro": "7.4.14",
     "three": "0.187.0"
   }
 }
