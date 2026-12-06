@@ -123,6 +123,52 @@ internal sealed class GuestVolumeFiles : IDisposable
         if (readOnly) SetAttributes(target, info.Attributes | FileAttributes.ReadOnly);
     }
 
+    internal void WriteAllBytes(string destination, byte[] data, bool readOnly = false)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        CheckLeafName(destination);
+        using var parents = PinDirectory(Path.GetDirectoryName(destination)!, create: true);
+        bool unlinkedStale = false;
+        try
+        {
+            using var existing = Open(destination, 0x10180 /* DELETE | READ_ATTR | WRITE_ATTR */, 0, 3, directory: false);
+            var existingInfo = CheckLeafOnGuestVolume(existing, destination);
+            if ((existingInfo.Attributes & FileAttributes.ReparsePoint) != 0 || existingInfo.Links != 1)
+            {
+                DeleteByHandle(existing, existingInfo.Attributes);
+                unlinkedStale = true;
+            }
+            else if ((existingInfo.Attributes & FileAttributes.ReadOnly) != 0)
+            {
+                SetAttributes(existing, existingInfo.Attributes & ~FileAttributes.ReadOnly);
+            }
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == 2) { }
+
+        using var target = Open(destination, 0x40000180, 0, unlinkedStale ? 1u : 4u, directory: false);
+        var info = CheckVolume(target, directory: false, destination);
+        using var output = new FileStream(target, FileAccess.Write);
+        output.SetLength(0);
+        output.Write(data, 0, data.Length);
+        output.Flush();
+        if (readOnly) SetAttributes(target, info.Attributes | FileAttributes.ReadOnly);
+    }
+
+    internal void DeleteFileIfExists(string path)
+    {
+        CheckLeafName(path);
+        string parent = Path.GetDirectoryName(path)!;
+        if (!Directory.Exists(parent)) return;
+        using var parents = PinDirectory(parent, create: false);
+        try
+        {
+            using var existing = Open(path, 0x10180 /* DELETE | READ_ATTR | WRITE_ATTR */, 0, 3, directory: false);
+            var info = CheckLeafOnGuestVolume(existing, path);
+            DeleteByHandle(existing, info.Attributes);
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == 2) { }
+    }
+
     internal string StageExistingLeafForReplacement(string sourcePath, string backupPath)
     {
         CheckLeafName(sourcePath);

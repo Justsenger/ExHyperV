@@ -65,8 +65,15 @@ public static partial class HostGpuService
                 {
                     if (string.IsNullOrEmpty(partitionableGpuPath)) continue;
                     string normalized = NormalizeDeviceId(partitionableGpuPath);
-                    if (!string.IsNullOrEmpty(normalized) && !partitionableByNormalizedId.ContainsKey(normalized))
+                    if (string.IsNullOrEmpty(normalized)) continue;
+                    // 同一块显卡在部分驱动（如 Intel Iris Xe / Arc）下会同时暴露裸 SR-IOV 接口与 \GPUPARAV 半虚拟化接口；
+                    // 消费级平台未启用硬件 SR-IOV VF 时裸接口开机报 0x80070032，始终优先选用 \GPUPARAV 接口。
+                    if (!partitionableByNormalizedId.TryGetValue(normalized, out string? existingPath) ||
+                        (partitionableGpuPath.EndsWith(@"\GPUPARAV", StringComparison.OrdinalIgnoreCase) &&
+                         !existingPath.EndsWith(@"\GPUPARAV", StringComparison.OrdinalIgnoreCase)))
+                    {
                         partitionableByNormalizedId[normalized] = partitionableGpuPath;
+                    }
                 }
             }
 

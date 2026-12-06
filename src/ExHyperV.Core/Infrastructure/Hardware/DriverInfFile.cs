@@ -13,6 +13,7 @@ internal sealed class DriverInfFile : IDisposable
     private const int ErrorNoMoreItems = 259;
     private const int ErrorSectionNotFound = unchecked((int)0xe0000101);
     private const int ErrorLineNotFound = unchecked((int)0xe0000102);
+    private const int ErrorInvalidParameter = 87;
     private readonly string _path;
     private readonly SafeInfHandle _handle;
 
@@ -173,7 +174,7 @@ internal sealed class DriverInfFile : IDisposable
         if (!Native.SetupGetStringFieldW(ref context, index, null, 0, out uint needed))
         {
             int error = Marshal.GetLastPInvokeError();
-            if (index == 0 && error == ErrorLineNotFound) return string.Empty;
+            if (index == 0 && (error == ErrorLineNotFound || error == ErrorInvalidParameter)) return string.Empty;
             throw ReadError("SetupGetStringFieldW", error);
         }
 

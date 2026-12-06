@@ -26,11 +26,12 @@ internal static class LinuxGpuPvRuntimeService
     internal sealed record GpuLinuxRuntime(
         string PrimaryPackageName,
         IReadOnlyDictionary<string, string> Packages,
-        IReadOnlyList<string> LinuxFiles);
+        IReadOnlyList<Elf64ExportMapping> LinuxExports);
 
     internal static GpuLinuxRuntime ResolveHostGpuRuntime(HostGpuInfo card, string arch)
     {
         GpuDriverPackagePlan plan = GpuDriverPackageResolver.Resolve(card.InstanceId, card.Manu);
+        ushort expectedMachine = LinuxGpuPvBundleService.GetExpectedElfMachine(arch);
         string storeRoot = Path.GetFullPath(plan.HostFileRepository).TrimEnd(Path.DirectorySeparatorChar);
         var packages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -47,10 +48,11 @@ internal static class LinuxGpuPvRuntimeService
         }
 
         AddPackageDir(Path.Combine(storeRoot, plan.PrimaryPackageName));
-        foreach (string pkgName in plan.PackageNames)
+        foreach (string pkgName in plan.AllKnownPackageNames)
             AddPackageDir(Path.Combine(storeRoot, pkgName));
 
         // 1. 宿主设备类注册表（Display 或 ComputeAccelerator）中声明的 WSL / Compute / OpenCL Linux 运行库
+        string normalizedInstanceId = GpuDriverPackageResolver.NormalizeGpuInstanceId(card.InstanceId);
         using RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using RegistryKey? adapterKey = baseKey.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Class\{plan.ResolvedDeviceClassGuid}\{plan.DisplayClassSubKeyName}");
         if (adapterKey != null)
@@ -67,7 +69,7 @@ internal static class LinuxGpuPvRuntimeService
                 };
                 foreach (string entry in paths)
                 {
-                    if (string.IsNullOrWhiteSpace(entry) || !ElfSoRegex.IsMatch(entry) || !File.Exists(entry)) continue;
+                    if (string.IsNullOrWhiteSpace(entry) || !Elf64Inspector.IsSharedObjectFileName(Path.GetFileName(entry)) || !File.Exists(entry)) continue;
                     string actual = Path.GetFullPath(entry);
                     if (!actual.StartsWith(storeRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException(string.Format(R.Error_Gpu_LinuxOutsideStore, actual));
@@ -79,7 +81,7 @@ internal static class LinuxGpuPvRuntimeService
         }
 
         // 2. SoftwareComponent 子设备（Intel 等厂商常将 WSL UMD 置于独立组件驱动包中）
-        foreach (string childId in Win32Api.GetDeviceChildren(card.InstanceId))
+        foreach (string childId in Win32Api.GetDeviceChildren(normalizedInstanceId))
         {
             string compInfName = Win32Api.GetPresentSoftwareComponentInfPath(childId);
             if (string.IsNullOrWhiteSpace(compInfName)) continue;
@@ -88,15 +90,23 @@ internal static class LinuxGpuPvRuntimeService
             if (compDir == null || !compDir.Exists) continue;
             if (!string.Equals(compDir.Parent?.FullName.TrimEnd(Path.DirectorySeparatorChar), storeRoot, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(string.Format(R.GpuDriverPackage_OutsideFileRepository, compInfPath));
-            if (EnumerateElfSoFiles(compDir.FullName).Count > 0)
+            if (Elf64Inspector.DiscoverPackageExports([compDir.FullName], expectedMachine).Count > 0)
                 AddPackageDir(compDir.FullName);
         }
 
-        // 3. 主驱动 INF CopyINF 引用的伴随包（含 NVIDIA/AMD 独立计算包）
+        // 3. 主驱动 INF 激活安装节 CopyINF 引用的伴随包（含 NVIDIA/AMD 独立计算包）
         string primaryDirPath = Path.Combine(storeRoot, plan.PrimaryPackageName);
-        foreach (string primaryInf in Directory.EnumerateFiles(primaryDirPath, "*.inf", SearchOption.TopDirectoryOnly))
+        IEnumerable<string> primaryInfs = Directory.EnumerateFiles(primaryDirPath, "*.inf", SearchOption.TopDirectoryOnly);
+        if (!string.IsNullOrWhiteSpace(plan.PrimaryInfRelativePath))
         {
-            foreach (string refEntry in ReadCopyInfReferences(primaryInf))
+            string exactPrimaryInf = Path.Combine(primaryDirPath, plan.PrimaryInfRelativePath);
+            if (File.Exists(exactPrimaryInf))
+                primaryInfs = [exactPrimaryInf];
+        }
+
+        foreach (string primaryInf in primaryInfs)
+        {
+            foreach (string refEntry in ReadCopyInfReferences(primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, plan.PrimaryPackageName))
             {
                 string leaf = Path.GetFileName(refEntry);
                 string embeddedPath = Path.Combine(primaryDirPath, refEntry);
@@ -107,12 +117,24 @@ internal static class LinuxGpuPvRuntimeService
                 {
                     string infInCandidate = Path.Combine(dir, leaf);
                     if (!File.Exists(infInCandidate)) continue;
+                    if (GpuDriverClosureResolver.IsNonGpuHardwareClassInf(infInCandidate)) continue;
                     if (embeddedHash != null && !string.Equals(ComputeSha256Hex(infInCandidate), embeddedHash, StringComparison.OrdinalIgnoreCase))
                         continue;
                     candidates.Add(new DirectoryInfo(dir));
                 }
 
-                var withElf = candidates.Where(c => EnumerateElfSoFiles(c.FullName).Count > 0).ToList();
+                var withElf = candidates
+                    .Where(c => Elf64Inspector.DiscoverPackageExports([c.FullName], expectedMachine).Count > 0)
+                    .ToList();
+                if (withElf.Count > 1 && plan.AllKnownPackageNames.Count > 0)
+                {
+                    var known = withElf
+                        .Where(c => plan.AllKnownPackageNames.Contains(c.Name, StringComparer.OrdinalIgnoreCase))
+                        .ToList();
+                    if (known.Count == 1)
+                        withElf = known;
+                }
+
                 if (withElf.Count > 1)
                     throw new InvalidOperationException(string.Format(R.Error_Gpu_LinuxAmbiguousCompanion, refEntry));
                 if (withElf.Count == 1)
@@ -120,20 +142,11 @@ internal static class LinuxGpuPvRuntimeService
             }
         }
 
-        var allLinuxFiles = packages.Values
-            .SelectMany(EnumerateElfSoFiles)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        if (allLinuxFiles.Length == 0)
+        IReadOnlyList<Elf64ExportMapping> linuxExports = Elf64Inspector.DiscoverPackageExports(packages.Values, expectedMachine);
+        if (linuxExports.Count == 0)
             throw new InvalidOperationException(string.Format(R.Error_Gpu_LinuxNoHostUmd, card.Name));
 
-        ushort expectedMachine = LinuxGpuPvBundleService.GetExpectedElfMachine(arch);
-        foreach (string soFile in allLinuxFiles)
-            LinuxGpuPvBundleService.AssertValidElf64File(soFile, expectedMachine, [3], Path.GetFileName(soFile));
-
-        return new GpuLinuxRuntime(plan.PrimaryPackageName, packages, allLinuxFiles);
+        return new GpuLinuxRuntime(plan.PrimaryPackageName, packages, linuxExports);
     }
 
     internal static IReadOnlyDictionary<string, string> ReadWslFileMap(FileInfo infFile, string arch)
@@ -243,20 +256,21 @@ internal static class LinuxGpuPvRuntimeService
                                 string sourcePath = Path.Combine(pkgDir, srcName);
                                 if (!File.Exists(sourcePath))
                                     throw new FileNotFoundException(string.Format(R.Error_Gpu_LinuxMissingMappedFile, srcName, pkgName), sourcePath);
-                                if (ElfSoRegex.IsMatch(dstName))
+                                if (Elf64Inspector.IsSharedObjectFileName(dstName))
                                     LinuxGpuPvBundleService.AssertValidElf64File(sourcePath, expectedMachine, [3], dstName);
+                                else if (Elf64Inspector.IsCandidateLinuxPayloadFileName(dstName))
+                                    LinuxGpuPvBundleService.AssertValidElf64File(sourcePath, expectedMachine, [2, 3], dstName);
                                 claimed.Add(dstName);
                                 AddDriverFileStrict(sourcePath, libDir, dstName);
                             }
                         }
                     }
 
-                    foreach (string soFile in runtime.LinuxFiles)
+                    foreach (Elf64ExportMapping export in runtime.LinuxExports)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        string leaf = Path.GetFileName(soFile);
-                        if (!claimed.Contains(leaf))
-                            AddDriverFileStrict(soFile, libDir, leaf);
+                        if (!claimed.Contains(export.TargetFileName))
+                            AddDriverFileStrict(export.SourceFullPath, libDir, export.TargetFileName);
                     }
 
                     adapterManifests.Add(new LinuxIsoAdapterEntry
@@ -463,32 +477,40 @@ internal static class LinuxGpuPvRuntimeService
         File.Copy(sourcePath, dst);
     }
 
-    private static IReadOnlyList<string> EnumerateElfSoFiles(string packageDirectory)
-    {
-        var list = new List<string>();
-        foreach (string path in Directory.EnumerateFiles(packageDirectory, "*.so*", SearchOption.AllDirectories))
-        {
-            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
-            if (ElfSoRegex.IsMatch(Path.GetFileName(path)))
-                list.Add(path);
-        }
-        return list;
-    }
-
-    private static IReadOnlyList<string> ReadCopyInfReferences(string infPath)
+    private static IReadOnlyList<string> ReadCopyInfReferences(
+        string infPath,
+        string? activeSection = null,
+        string? activeSectionExt = null,
+        string? packageName = null)
     {
         var refs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using var document = new DriverInfFile(new FileInfo(infPath));
-        foreach (string[] fields in document.ReadAllFields("CopyINF"))
+        var localSections = document.ReadSectionNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyList<string> rootSections = GpuDriverPackageResolver.ResolveActiveInfSections(
+            localSections,
+            activeSection,
+            activeSectionExt,
+            packageName);
+        IReadOnlyList<string> sections = GpuDriverPackageResolver.ExpandSectionsWithLocalNeeds(
+            document,
+            rootSections,
+            packageName,
+            activeSectionExt);
+
+        foreach (string section in sections)
         {
-            foreach (string raw in fields)
+            foreach ((string key, string[] fields) in document.ReadKeyValueSection(section))
             {
-                string cleaned = raw.Trim().Replace('/', '\\');
-                if (cleaned.Length == 0 || Path.IsPathRooted(cleaned)
-                    || cleaned.Split('\\').Contains("..", StringComparer.Ordinal))
-                    continue;
-                if (CopyInfNameRegex.IsMatch(cleaned))
-                    refs.Add(cleaned);
+                if (!key.Equals("CopyINF", StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (string raw in fields)
+                {
+                    string cleaned = raw.Trim().Replace('/', '\\');
+                    if (cleaned.Length == 0 || Path.IsPathRooted(cleaned)
+                        || cleaned.Split('\\').Contains("..", StringComparer.Ordinal))
+                        continue;
+                    if (CopyInfNameRegex.IsMatch(cleaned))
+                        refs.Add(cleaned);
+                }
             }
         }
         return refs.ToArray();

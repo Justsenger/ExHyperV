@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -85,7 +86,79 @@ internal static class GpuWindowsHostCollector
             disabledKhronos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
-        return new GpuWindowsHostSnapshot(regRules, nvidiaService, intelRuntime, mfts, vulkan, openCl, disabledKhronos);
+        IReadOnlyList<GpuVgpuDriverMetadataSpec> vgpuMetadata = CollectVgpuDriverMetadata(packagePlan);
+        return new GpuWindowsHostSnapshot(regRules, nvidiaService, intelRuntime, mfts, vulkan, openCl, disabledKhronos, vgpuMetadata);
+    }
+
+    private static IReadOnlyList<GpuVgpuDriverMetadataSpec> CollectVgpuDriverMetadata(GpuDriverPackagePlan packagePlan)
+    {
+        if (packagePlan.IsComputeAccelerator || string.IsNullOrWhiteSpace(packagePlan.DisplayClassSubKeyName))
+            return Array.Empty<GpuVgpuDriverMetadataSpec>();
+
+        try
+        {
+            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var adapter = machine.OpenSubKey(
+                $@"SYSTEM\CurrentControlSet\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\{packagePlan.DisplayClassSubKeyName}",
+                writable: false);
+            if (adapter == null || adapter.GetValueKind("DriverDate") != RegistryValueKind.String ||
+                adapter.GetValueKind("DriverDateData") != RegistryValueKind.Binary ||
+                adapter.GetValueKind("DriverVersion") != RegistryValueKind.String)
+                return Array.Empty<GpuVgpuDriverMetadataSpec>();
+
+            string driverDate = adapter.GetValue("DriverDate", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? string.Empty;
+            string driverVersion = adapter.GetValue("DriverVersion", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? string.Empty;
+            byte[]? dateData = adapter.GetValue("DriverDateData", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as byte[];
+            if (!IsValidHostDriverDateAndVersion(driverDate, dateData, driverVersion))
+                return Array.Empty<GpuVgpuDriverMetadataSpec>();
+
+            return new[] { new GpuVgpuDriverMetadataSpec(
+                packagePlan.Vendor,
+                packagePlan.PrimaryPackageName,
+                driverDate.Trim(),
+                dateData!.ToArray(),
+                driverVersion.Trim(),
+                packagePlan.PartitionChannelGuid,
+                packagePlan.HostInstanceId) };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Tools.CoreDiagnostics.Report("VgpuDriverMetadataReadFailed", error: ex);
+            return Array.Empty<GpuVgpuDriverMetadataSpec>();
+        }
+    }
+
+    internal static bool IsValidHostDriverDateAndVersion(string? driverDate, byte[]? dateData, string? driverVersion)
+    {
+        if (string.IsNullOrWhiteSpace(driverDate) || string.IsNullOrWhiteSpace(driverVersion) ||
+            dateData is not { Length: 8 } || dateData.All(b => b == 0))
+            return false;
+
+        if (!Version.TryParse(driverVersion.Trim(), out _))
+            return false;
+
+        long fileTime = BitConverter.ToInt64(dateData, 0);
+        if (fileTime <= 0)
+            return false;
+
+        DateTime binaryUtcDate;
+        try
+        {
+            binaryUtcDate = DateTime.FromFileTimeUtc(fileTime).Date;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return false;
+        }
+
+        string[] formats = ["M-d-yyyy", "M/d/yyyy", "yyyy-M-d", "yyyy/M/d", "MM-dd-yyyy", "MM/dd/yyyy", "yyyy-MM-dd"];
+        if (DateTime.TryParseExact(driverDate.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedDate) ||
+            DateTime.TryParse(driverDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDate))
+        {
+            return parsedDate.Date == binaryUtcDate;
+        }
+
+        return false;
     }
 
     private static readonly string[] ControlledDriverStorePrefixes =
@@ -185,7 +258,7 @@ internal static class GpuWindowsHostCollector
             }
         }
 
-        string? canonicalPackageName = packagePlan.PackageNames
+        string? canonicalPackageName = packagePlan.AllKnownPackageNames
             .FirstOrDefault(pkg => pkg.Equals(parts[0], StringComparison.OrdinalIgnoreCase));
         if (canonicalPackageName == null)
             return false;
@@ -228,6 +301,32 @@ internal static class GpuWindowsHostCollector
         return TryVerifyTailInsidePackages($@"{packageName}\{cleaned}", packagePlan, requirePeBinary, out resolved);
     }
 
+    internal static bool TryFindPackageFile(
+        string packageName,
+        string fileName,
+        GpuDriverPackagePlan packagePlan,
+        bool requirePeBinary,
+        out VerifiedPackageFile resolved)
+    {
+        resolved = default;
+        if (!packagePlan.AllKnownPackageNames.Any(p => p.Equals(packageName, StringComparison.OrdinalIgnoreCase))) return false;
+        string root = Path.Combine(packagePlan.HostFileRepository, packageName);
+        if (!Directory.Exists(root) || HasReparsePoint(root)) return false;
+        try
+        {
+            FileInfo[] matches = new DirectoryInfo(root).GetFiles(fileName, new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                MatchCasing = MatchCasing.CaseInsensitive,
+                IgnoreInaccessible = true
+            });
+            return matches.Length == 1 && TryResolvePackageRelativeFile(packageName,
+                Path.GetRelativePath(root, matches[0].FullName), packagePlan, requirePeBinary, out resolved);
+        }
+        catch { return false; }
+    }
+
     private static bool TryVerifyTailInsidePackages(
         string tailAfterRepo,
         GpuDriverPackagePlan packagePlan,
@@ -251,7 +350,7 @@ internal static class GpuWindowsHostCollector
             }
         }
 
-        string? canonicalPackageName = packagePlan.PackageNames
+        string? canonicalPackageName = packagePlan.AllKnownPackageNames
             .FirstOrDefault(pkg => pkg.Equals(parts[0], StringComparison.OrdinalIgnoreCase));
         if (canonicalPackageName == null)
             return false;
@@ -450,9 +549,9 @@ internal static class GpuWindowsHostCollector
                 if (!TryResolveVerifiedPackageFile(rawDllPath, packagePlan, requirePeBinary: true, out VerifiedPackageFile dllFile))
                     continue;
 
-                if (view == GpuRegistryView.Wow64X86 && dllFile.Architecture != PeBinaryArchitecture.X86)
+                if (view == GpuRegistryView.Wow64X86 && !PeArchitectureInspector.IsX86Compatible(dllFile.Architecture))
                     continue;
-                if (view == GpuRegistryView.Native64 && dllFile.Architecture == PeBinaryArchitecture.X86)
+                if (view == GpuRegistryView.Native64 && PeArchitectureInspector.IsX86Compatible(dllFile.Architecture))
                     continue;
 
                 using var txEntry = transformsKey.OpenSubKey(rawTransformName, writable: false);
@@ -563,12 +662,16 @@ internal static class GpuWindowsHostCollector
         Dictionary<string, GpuOpenClIcdSpec> openClMap,
         ISet<string>? disabledKeys = null)
     {
-        foreach (var (valueName, view) in new[]
+        foreach (var (valueName, view, isVulkanSc) in new[]
         {
-            ("VulkanDriverName", GpuRegistryView.Native64),
-            ("VulkanImplicitLayers", GpuRegistryView.Native64),
-            ("VulkanDriverNameWow", GpuRegistryView.Wow64X86),
-            ("VulkanImplicitLayersWow", GpuRegistryView.Wow64X86)
+            ("VulkanDriverName", GpuRegistryView.Native64, false),
+            ("VulkanImplicitLayers", GpuRegistryView.Native64, false),
+            ("VulkanDriverNameWow", GpuRegistryView.Wow64X86, false),
+            ("VulkanImplicitLayersWow", GpuRegistryView.Wow64X86, false),
+            ("VulkanSCDriverName", GpuRegistryView.Native64, true),
+            ("VulkanSCImplicitLayers", GpuRegistryView.Native64, true),
+            ("VulkanSCDriverNameWow", GpuRegistryView.Wow64X86, true),
+            ("VulkanSCImplicitLayersWow", GpuRegistryView.Wow64X86, true)
         })
         {
             // Qualcomm's driver values belong to this adapter in both registry views.
@@ -577,7 +680,7 @@ internal static class GpuWindowsHostCollector
                 valueName is "VulkanDriverName" or "VulkanDriverNameWow") continue;
             foreach (string candidate in ReadStringOrMultiStringValues(adapterKey, valueName))
             {
-                TryAddVerifiedVulkanManifest(candidate, view, packagePlan, vulkanMap, disabledKeys);
+                TryAddVerifiedVulkanManifest(candidate, view, packagePlan, vulkanMap, disabledKeys, isVulkanSc);
             }
         }
 
@@ -764,7 +867,8 @@ internal static class GpuWindowsHostCollector
         GpuRegistryView view,
         GpuDriverPackagePlan packagePlan,
         Dictionary<string, GpuVulkanManifestSpec> vulkanMap,
-        ISet<string>? disabledKeys = null)
+        ISet<string>? disabledKeys = null,
+        bool isVulkanSc = false)
     {
         if (!rawJsonPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             return;
@@ -772,8 +876,8 @@ internal static class GpuWindowsHostCollector
         if (!TryResolveVerifiedPackageFile(rawJsonPath, packagePlan, requirePeBinary: false, out VerifiedPackageFile jsonFile))
             return;
 
-        string mapKey = $"{view}|{jsonFile.GuestRuntimePath}";
-        if (disabledKeys?.Contains(mapKey) == true)
+        string disabledLookupKey = $"{view}|{jsonFile.GuestRuntimePath}";
+        if (!isVulkanSc && disabledKeys?.Contains(disabledLookupKey) == true)
             return;
 
         if (!TryInspectVulkanJsonManifest(
@@ -786,17 +890,20 @@ internal static class GpuWindowsHostCollector
             return;
         }
 
-        if (view == GpuRegistryView.Wow64X86 && binaryArch != PeBinaryArchitecture.X86)
+        if (view == GpuRegistryView.Wow64X86 && !PeArchitectureInspector.IsX86Compatible(binaryArch))
             return;
-        if (view == GpuRegistryView.Native64 && binaryArch == PeBinaryArchitecture.X86)
+        if (view == GpuRegistryView.Native64 && PeArchitectureInspector.IsX86Compatible(binaryArch))
             return;
 
+        // Keep VulkanSC in a separate keyspace so adapter-scoped VulkanSC manifests never collide with or mutate global Khronos Vulkan entries.
+        string mapKey = $"{(isVulkanSc ? "VKSC" : "VK")}|{view}|{jsonFile.GuestRuntimePath}";
         if (vulkanMap.TryGetValue(mapKey, out var existing))
         {
             vulkanMap[mapKey] = existing with
             {
-                IsDriverIcd = existing.IsDriverIcd || isDriver,
-                IsImplicitLayer = existing.IsImplicitLayer || isImplicitLayer
+                IsDriverIcd = isVulkanSc ? false : (existing.IsDriverIcd || isDriver),
+                IsImplicitLayer = isVulkanSc ? false : (existing.IsImplicitLayer || isImplicitLayer),
+                IsVulkanSc = existing.IsVulkanSc || isVulkanSc
             };
         }
         else
@@ -807,8 +914,9 @@ internal static class GpuWindowsHostCollector
                 jsonFile.PackageRelativePath,
                 jsonFile.GuestRuntimePath,
                 binaryArch,
-                isDriver,
-                isImplicitLayer);
+                isVulkanSc ? false : isDriver,
+                isVulkanSc ? false : isImplicitLayer,
+                isVulkanSc);
         }
     }
 
@@ -829,9 +937,9 @@ internal static class GpuWindowsHostCollector
         if (disabledKeys?.Contains(mapKey) == true)
             return;
 
-        if (view == GpuRegistryView.Wow64X86 && dllFile.Architecture != PeBinaryArchitecture.X86)
+        if (view == GpuRegistryView.Wow64X86 && !PeArchitectureInspector.IsX86Compatible(dllFile.Architecture))
             return;
-        if (view == GpuRegistryView.Native64 && dllFile.Architecture == PeBinaryArchitecture.X86)
+        if (view == GpuRegistryView.Native64 && PeArchitectureInspector.IsX86Compatible(dllFile.Architecture))
             return;
 
         openClMap[mapKey] = new GpuOpenClIcdSpec(

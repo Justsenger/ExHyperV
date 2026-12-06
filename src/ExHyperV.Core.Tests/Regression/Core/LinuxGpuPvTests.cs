@@ -301,6 +301,117 @@ public sealed class LinuxGpuPvTests
         }
     }
 
+    private static byte[] MakeDynamicElf64(ushort type, ushort machine, string? soname, params string[] needed)
+    {
+        using var strTab = new MemoryStream();
+        strTab.WriteByte(0);
+        int AddStr(string s)
+        {
+            int off = (int)strTab.Position;
+            byte[] b = Encoding.ASCII.GetBytes(s);
+            strTab.Write(b, 0, b.Length);
+            strTab.WriteByte(0);
+            return off;
+        }
+
+        int? sonameOff = soname != null ? AddStr(soname) : null;
+        int[] neededOffs = needed.Select(AddStr).ToArray();
+        byte[] strBytes = strTab.ToArray();
+
+        using var dyn = new MemoryStream();
+        void AddDyn(long tag, ulong val)
+        {
+            dyn.Write(BitConverter.GetBytes(tag));
+            dyn.Write(BitConverter.GetBytes(val));
+        }
+
+        const ulong loadVaddr = 0x400000UL;
+        const ulong strFileOffset = 0x200UL;
+        ulong dynFileOffset = strFileOffset + (ulong)((strBytes.Length + 15) & ~15);
+        AddDyn(5, loadVaddr + strFileOffset); // DT_STRTAB
+        AddDyn(10, (ulong)strBytes.Length);   // DT_STRSZ
+        if (sonameOff.HasValue)
+            AddDyn(14, (ulong)sonameOff.Value); // DT_SONAME
+        foreach (int nOff in neededOffs)
+            AddDyn(1, (ulong)nOff); // DT_NEEDED
+        AddDyn(0, 0); // DT_NULL
+        byte[] dynBytes = dyn.ToArray();
+
+        int totalLen = (int)dynFileOffset + dynBytes.Length + 32;
+        byte[] img = new byte[totalLen];
+        img[0] = 0x7F; img[1] = (byte)'E'; img[2] = (byte)'L'; img[3] = (byte)'F';
+        img[4] = 2; img[5] = 1;
+        BitConverter.GetBytes(type).CopyTo(img, 16);
+        BitConverter.GetBytes(machine).CopyTo(img, 18);
+        BitConverter.GetBytes(64UL).CopyTo(img, 32); // e_phoff = 64
+        BitConverter.GetBytes((ushort)56).CopyTo(img, 54); // e_phentsize = 56
+        BitConverter.GetBytes((ushort)2).CopyTo(img, 56);  // e_phnum = 2 (PT_LOAD + PT_DYNAMIC)
+
+        // Program header 0: PT_LOAD covering entire file
+        int ph0 = 64;
+        BitConverter.GetBytes(1u).CopyTo(img, ph0); // PT_LOAD
+        BitConverter.GetBytes(0UL).CopyTo(img, ph0 + 8); // p_offset
+        BitConverter.GetBytes(loadVaddr).CopyTo(img, ph0 + 16); // p_vaddr
+        BitConverter.GetBytes((ulong)totalLen).CopyTo(img, ph0 + 32); // p_filesz
+        BitConverter.GetBytes((ulong)totalLen).CopyTo(img, ph0 + 40); // p_memsz
+
+        // Program header 1: PT_DYNAMIC
+        int ph1 = 64 + 56;
+        BitConverter.GetBytes(2u).CopyTo(img, ph1); // PT_DYNAMIC
+        BitConverter.GetBytes(dynFileOffset).CopyTo(img, ph1 + 8);
+        BitConverter.GetBytes(loadVaddr + dynFileOffset).CopyTo(img, ph1 + 16);
+        BitConverter.GetBytes((ulong)dynBytes.Length).CopyTo(img, ph1 + 32);
+        BitConverter.GetBytes((ulong)dynBytes.Length).CopyTo(img, ph1 + 40);
+
+        Buffer.BlockCopy(strBytes, 0, img, (int)strFileOffset, strBytes.Length);
+        Buffer.BlockCopy(dynBytes, 0, img, (int)dynFileOffset, dynBytes.Length);
+        return img;
+    }
+
+    [TestMethod]
+    public void Elf64Inspector_ResolvesDtSonamePrefersLoaderSkipsForeignArchAndIncludesExecTools()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "ExHyperV-Elf64InspectorTests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string cudaImpl = Path.Combine(tempDir, "libcuda.so.1.1");
+            string cudaLoader = Path.Combine(tempDir, "libcuda_loader.so");
+            string gpuComp = Path.Combine(tempDir, "libnvidia-gpucomp.so");
+            string optixLoader = Path.Combine(tempDir, "libnvoptix_loader.so.1");
+            string smiTool = Path.Combine(tempDir, "nvidia-smi");
+            string foreignRiscv = Path.Combine(tempDir, "libgsp_fw.so");
+
+            File.WriteAllBytes(cudaImpl, MakeDynamicElf64(3, 62, "libcuda.so.1", "libnvdxgdmal.so.1"));
+            File.WriteAllBytes(cudaLoader, MakeDynamicElf64(3, 62, "libcuda.so.1", "libdl.so.2"));
+            File.WriteAllBytes(gpuComp, MakeDynamicElf64(3, 62, "libnvidia-gpucomp.so.615.78.05"));
+            File.WriteAllBytes(optixLoader, MakeDynamicElf64(3, 62, "libnvoptix_loader.so.1"));
+            File.WriteAllBytes(smiTool, MakeElf64(2, 62));
+            File.WriteAllBytes(foreignRiscv, MakeDynamicElf64(3, 243, "libgsp_fw.so")); // EM_RISCV must be skipped cleanly
+
+            Assert.IsTrue(Elf64Inspector.TryInspect(cudaImpl, out Elf64BinaryInfo cudaInfo));
+            Assert.AreEqual("libcuda.so.1", cudaInfo.Soname);
+            CollectionAssert.Contains(cudaInfo.NeededLibraries.ToList(), "libnvdxgdmal.so.1");
+
+            var exports = Elf64Inspector.DiscoverPackageExports([tempDir], Elf64Inspector.EmX86_64)
+                .ToDictionary(e => e.TargetFileName, e => e, StringComparer.Ordinal);
+
+            Assert.AreEqual(cudaLoader, exports["libcuda.so.1"].SourceFullPath, "*_loader.so must win SONAME group.");
+            Assert.AreEqual(cudaLoader, exports["libcuda.so"].SourceFullPath, "Unversioned libcuda.so must point to loader.");
+            Assert.AreEqual(cudaLoader, exports["libcuda.so.1.1"].SourceFullPath, "Sibling versioned filename in loader group must also point to loader.");
+            Assert.AreEqual(gpuComp, exports["libnvidia-gpucomp.so"].SourceFullPath);
+            Assert.AreEqual(gpuComp, exports["libnvidia-gpucomp.so.615.78.05"].SourceFullPath, "Versioned DT_SONAME must be synthesized.");
+            Assert.AreEqual(optixLoader, exports["libnvoptix.so.1"].SourceFullPath, "Stripped _loader alias must be synthesized.");
+            Assert.AreEqual(smiTool, exports["nvidia-smi"].SourceFullPath);
+            Assert.IsTrue(exports["nvidia-smi"].IsExecutableTool);
+            Assert.IsFalse(exports.ContainsKey("libgsp_fw.so"), "Foreign-architecture ELF must be skipped without throwing.");
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
     private sealed class StubHttpHandler(Func<string, (HttpStatusCode Status, byte[] Body)> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

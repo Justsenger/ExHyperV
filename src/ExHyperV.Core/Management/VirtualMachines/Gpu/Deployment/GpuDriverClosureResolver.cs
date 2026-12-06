@@ -1,0 +1,554 @@
+using System.IO;
+using ExHyperV.Tools;
+
+namespace ExHyperV.Services;
+
+internal enum GpuDriverClosureMode
+{
+    MinimalClosure,
+    FullRepositoryFallback
+}
+
+internal sealed record GpuDriverClosureResult(
+    GpuDriverClosureMode Mode,
+    IReadOnlyList<string> SelectedPackageDirectories,
+    string ReasonCode,
+    string Reason,
+    IReadOnlyList<string> Diagnostics)
+{
+    internal bool IsMinimal => Mode == GpuDriverClosureMode.MinimalClosure;
+}
+
+/// <summary>从已验证的 Windows 驱动计划计算安全的 FileRepository 目录闭包，无法证全时回退全量。</summary>
+internal static class GpuDriverClosureResolver
+{
+    // Windows 内置系统 INF（随来宾操作系统提供，不位于宿主第三方 FileRepository 包内）。
+    private static readonly HashSet<string> InboxOsInfs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "basicdisplay.inf",
+        "basicrender.inf",
+        "c_display.inf",
+        "c_extension.inf",
+        "c_swcomponent.inf",
+        "display.inf",
+        "displayoverride.inf",
+        "hdaudbus.inf",
+        "hdaudio.inf",
+        "hidserv.inf",
+        "ks.inf",
+        "kscaptur.inf",
+        "ksfilter.inf",
+        "machine.inf",
+        "msdv.inf",
+        "msports.inf",
+        "ntprint.inf",
+        "pci.inf",
+        "umpass.inf",
+        "usb.inf",
+        "wdmaudio.inf",
+        "wdma_usb.inf",
+        "wpdmtp.inf"
+    };
+
+    internal static GpuDriverClosureResult Resolve(
+        string hostFileRepository,
+        IReadOnlyList<GpuDriverPackagePlan> packagePlans,
+        GpuWindowsMergedPlan mergedPlan)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(hostFileRepository);
+        ArgumentNullException.ThrowIfNull(packagePlans);
+        ArgumentNullException.ThrowIfNull(mergedPlan);
+
+        var diagnostics = new List<string>();
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var walkedInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string repository = Path.GetFullPath(hostFileRepository);
+        if (!Directory.Exists(repository))
+            return Fallback("REPOSITORY_MISSING", $"FileRepository 不存在: {repository}", diagnostics);
+        if (IsReparsePoint(repository))
+            return Fallback("REPARSE_POINT", $"FileRepository 是重解析点: {repository}", diagnostics);
+        if (packagePlans.Count == 0)
+            return Fallback("NO_GPU_PLAN", "没有可用于闭包计算的 GPU 驱动计划", diagnostics);
+
+        if (packagePlans.Any(plan => !plan.HostPnpExtensionsProbed))
+            return Fallback("HOST_EXTENSIONS_UNPROBED", "宿主 PnP 扩展和软件组件依赖尚未完成真实探测", diagnostics);
+
+        foreach (GpuDriverPackagePlan plan in packagePlans)
+        {
+            if (plan.Vendor == GpuDriverVendor.Unknown)
+                return Fallback("UNKNOWN_VENDOR", "GPU 厂商未知，拒绝进行精确复制", diagnostics);
+
+            string rootName = plan.PrimaryPackageName;
+            if (!TryGetPackageDirectory(repository, rootName, out DirectoryInfo? root, out string failure, out _))
+                return Fallback("PRIMARY_PACKAGE_INVALID", failure, diagnostics);
+
+            string primaryInf = FindPrimaryInf(root!, rootName);
+            if (primaryInf.Length == 0)
+                return Fallback("PRIMARY_INF_UNPARSEABLE", $"主包 {rootName} 中没有唯一可解析的主 INF", diagnostics);
+
+            var knownPackages = new HashSet<string>(
+                plan.PackageNames
+                    .Concat(plan.AmdOpenClPackageNames)
+                    .Concat(plan.AmdWinPackageNames)
+                    .Concat(plan.ExtensionPackageNames)
+                    .Concat(plan.SoftwareComponentPackageNames)
+                    .Where(x => !string.IsNullOrWhiteSpace(x)),
+                StringComparer.OrdinalIgnoreCase);
+
+            if (!WalkPackage(repository, root!, primaryInf, plan.PrimaryInfSection, plan.PrimaryInfSectionExt, knownPackages, selected, walkedInfs, diagnostics, out failure))
+                return Fallback(ClassifyWalkFailure(failure), failure, diagnostics);
+
+            foreach (string packageName in knownPackages)
+            {
+                if (packageName.Equals(rootName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out failure, out _))
+                    return Fallback("PACKAGE_INVALID", failure, diagnostics);
+                if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, knownPackages, selected, walkedInfs, diagnostics, out failure))
+                    return Fallback(ClassifyWalkFailure(failure), failure, diagnostics);
+            }
+        }
+
+        var emptyKnown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string packageName in GetMergedPackageNames(mergedPlan).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!TryGetPackageDirectory(repository, packageName, out DirectoryInfo? package, out string mergedFailure, out bool missingOnly))
+            {
+                if (missingOnly)
+                    return Fallback("STALE_UNVERIFIED", $"合并计划引用了不存在或升级残留的包目录: {packageName}", diagnostics);
+                return Fallback("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+            }
+
+            if (!WalkPackage(repository, package!, FindPrimaryInf(package!, packageName), null, null, emptyKnown, selected, walkedInfs, diagnostics, out mergedFailure))
+                return Fallback("MERGED_REFERENCE_UNSAFE", mergedFailure, diagnostics);
+        }
+
+        return new GpuDriverClosureResult(
+            GpuDriverClosureMode.MinimalClosure,
+            selected.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+            "CLOSURE_COMPLETE",
+            "所有选中 GPU 的驱动包闭包已闭合",
+            diagnostics);
+    }
+
+    private static string ClassifyWalkFailure(string failure) =>
+        failure.StartsWith("AMBIGUOUS", StringComparison.Ordinal)
+            ? "DEPENDENCY_AMBIGUOUS"
+            : failure.StartsWith("REPARSE", StringComparison.Ordinal)
+                ? "REPARSE_POINT"
+                : "DEPENDENCY_MISSING";
+
+    private static bool WalkPackage(
+        string repository,
+        DirectoryInfo package,
+        string infPath,
+        string? activeSection,
+        string? activeSectionExt,
+        IReadOnlySet<string> knownHostPackages,
+        HashSet<string> selected,
+        HashSet<string> walkedInfs,
+        List<string> diagnostics,
+        out string failure)
+    {
+        failure = string.Empty;
+        if (infPath.Length == 0)
+        {
+            failure = $"包 {package.Name} 的 INF 无法解析";
+            return false;
+        }
+        if (IsReparsePoint(package.FullName) || !IsWithin(repository, package.FullName))
+        {
+            failure = $"REPARSE: 包目录越界或为重解析点: {package.FullName}";
+            return false;
+        }
+
+        selected.Add(package.Name);
+        string fullInfPath = Path.GetFullPath(infPath);
+        if (!walkedInfs.Add(fullInfPath)) return true;
+
+        try
+        {
+            using var inf = new DriverInfFile(new FileInfo(fullInfPath));
+            string? sourceDriverVer = ReadNormalizedDriverVersion(inf);
+            var localSections = inf.ReadSectionNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var references = new List<(string Kind, string Value, bool OptionalIfInbox)>();
+            var seenReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // 若已知当前适配器激活安装节（含 InfSectionExt 装饰），沿激活节、其标准子节及同文件递归 Needs 节追踪，
+            // 避免把其他无关 SKU 节的 CopyINF（如笔记本专用组件或异架构节）误判为缺失依赖。
+            IReadOnlyList<string> rootSections = GpuDriverPackageResolver.ResolveActiveInfSections(
+                localSections,
+                activeSection,
+                activeSectionExt,
+                package.Name);
+            IReadOnlyList<string> sectionsToScan = GpuDriverPackageResolver.ExpandSectionsWithLocalNeeds(
+                inf,
+                rootSections,
+                package.Name,
+                activeSectionExt);
+
+            foreach (string section in sectionsToScan)
+            {
+                var sectionIncludes = new List<string>();
+                var sectionNeeds = new List<string>();
+                foreach ((string key, string[] fields) in inf.ReadKeyValueSection(section))
+                {
+                    if (key.Equals("CopyINF", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (string field in fields.Where(IsInf))
+                        {
+                            string norm = field.Trim().Trim('"').Replace('/', '\\');
+                            if (seenReferences.Add($"CopyINF|{norm}"))
+                                references.Add(("CopyINF", norm, false));
+                        }
+                    }
+                    else if (key.Equals("Include", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (string field in fields.Where(IsInf))
+                        {
+                            string norm = field.Trim().Trim('"').Replace('/', '\\');
+                            sectionIncludes.Add(norm);
+                            if (seenReferences.Add($"Include|{norm}"))
+                                references.Add(("Include", norm, true));
+                        }
+                    }
+                    else if (key.Equals("Needs", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (string need in fields.Where(x => !string.IsNullOrWhiteSpace(x)))
+                            sectionNeeds.Add(need.Trim().Trim('"'));
+                    }
+                }
+
+                // 在 INF 语义中 Needs 指向同节 Include 引入的目标节（或本文件内的节）；
+                // 仅当既不在本节 Include 对应 INF 范围内、也不在本文件内时才按未知未决边拒绝。
+                if (sectionNeeds.Count > 0 && sectionIncludes.Count == 0)
+                {
+                    foreach (string need in sectionNeeds)
+                    {
+                        bool matchedLocal = localSections.Contains(need) ||
+                                            localSections.Any(s => s.StartsWith(need + ".", StringComparison.OrdinalIgnoreCase));
+                        if (!matchedLocal && !need.Contains('%'))
+                        {
+                            failure = $"Needs 依赖缺少对应 Include: {package.Name}:{section}->{need}";
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            foreach ((string kind, string value, bool optionalIfInbox) in references)
+            {
+                string relativeValue = value.Trim().Trim('"').Replace('/', '\\');
+                string name = Path.GetFileName(relativeValue);
+                if (string.IsNullOrWhiteSpace(name)) continue;
+
+                // 内置系统 INF 属于来宾操作系统自身，不在 FileRepository 闭包范围内（先于 FileRepository 扫描过滤）。
+                if (optionalIfInbox && !name.StartsWith("oem", StringComparison.OrdinalIgnoreCase) &&
+                    (InboxOsInfs.Contains(name) || IsSystemInboxInfPresent(name)))
+                {
+                    diagnostics.Add($"跳过系统内置 Include INF: {name}");
+                    continue;
+                }
+
+                var candidates = new List<string>();
+                if (relativeValue.Contains('\\'))
+                {
+                    string relativePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(fullInfPath)!, relativeValue));
+                    if (IsWithin(repository, relativePath) && File.Exists(relativePath))
+                    {
+                        if (IsReparsePoint(relativePath))
+                        {
+                            failure = $"REPARSE: 依赖文件是重解析点: {relativePath}";
+                            return false;
+                        }
+                        candidates.Add(relativePath);
+                    }
+                }
+
+                if (candidates.Count == 0)
+                {
+                    // 先在当前包目录内查找同包伴随 INF，再向全 FileRepository 检索。
+                    candidates = FindInfCandidatesInDirectory(package.FullName, name);
+                }
+
+                if (candidates.Count == 0)
+                    candidates = FindInfCandidates(repository, name);
+
+                // CopyINF 声明中常包含伴随安装的独立硬件设备驱动（如 HDMI 音频 Class=MEDIA、USB-C 控制器 Class=UCM/USB 等），
+                // GPU-PV 仅虚拟化渲染设备，不会加载这类非显卡设备类包；仅当全部候选均明确属于非显卡独立硬件设备类时跳过。
+                if (kind.Equals("CopyINF", StringComparison.OrdinalIgnoreCase) &&
+                    candidates.Count > 0 &&
+                    candidates.All(IsNonGpuHardwareClassInf))
+                {
+                    diagnostics.Add($"跳过非显卡设备类 CopyINF: {name}");
+                    continue;
+                }
+
+                // 当宿主升级残留多个历史版本包时，优先用真实 PnP 探测到的激活包集合消歧，其次按同代 DriverVer 精确匹配。
+                if (candidates.Count > 1 && knownHostPackages.Count > 0)
+                {
+                    var pnpMatched = candidates
+                        .Where(c => TryGetTopLevelPackageDirectory(repository, c, out DirectoryInfo? pkg, out _) &&
+                                    knownHostPackages.Contains(pkg!.Name))
+                        .ToList();
+                    if (pnpMatched.Count == 1)
+                        candidates = pnpMatched;
+                }
+
+                if (candidates.Count > 1 && !string.IsNullOrWhiteSpace(sourceDriverVer))
+                {
+                    var verMatched = candidates
+                        .Where(c => string.Equals(ReadNormalizedDriverVersion(c), sourceDriverVer, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    if (verMatched.Count == 1)
+                        candidates = verMatched;
+                }
+
+                if (candidates.Count != 1)
+                {
+                    failure = $"{kind} {name} 候选数为 {candidates.Count}，无法唯一确定";
+                    if (candidates.Count > 1) failure = "AMBIGUOUS: " + failure;
+                    return false;
+                }
+
+                string targetInf = candidates[0];
+                if (!TryGetTopLevelPackageDirectory(repository, targetInf, out DirectoryInfo? targetPackage, out string topFailure))
+                {
+                    failure = topFailure;
+                    return false;
+                }
+
+                if (!WalkPackage(repository, targetPackage!, targetInf, null, null, knownHostPackages, selected, walkedInfs, diagnostics, out failure))
+                    return false;
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            failure = $"INF 解析失败 {fullInfPath}: {ex.Message}";
+            return false;
+        }
+    }
+
+    private static readonly HashSet<string> NonGpuHardwareClasses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "MEDIA",
+        "AudioEndpoint",
+        "USB",
+        "USBDevice",
+        "USBConnectorManager",
+        "UCM",
+        "HIDClass",
+        "Bluetooth",
+        "Sensor",
+        "Camera",
+        "Image",
+        "Monitor"
+    };
+
+    internal static bool IsNonGpuHardwareClassInf(string infPath)
+    {
+        try
+        {
+            using var inf = new DriverInfFile(new FileInfo(infPath));
+            string[]? cls = inf.ReadFields("Version", "Class");
+            if (cls == null || cls.Length == 0) return false;
+            string className = cls[0].Trim().Trim('"');
+            return NonGpuHardwareClasses.Contains(className);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? ReadNormalizedDriverVersion(string infPath)
+    {
+        try
+        {
+            using var inf = new DriverInfFile(new FileInfo(infPath));
+            return ReadNormalizedDriverVersion(inf);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string? ReadNormalizedDriverVersion(DriverInfFile inf)
+    {
+        string[]? fields = inf.ReadFields("Version", "DriverVer");
+        return fields == null ? null : string.Join(',', fields).Replace(" ", string.Empty).Replace("\t", string.Empty);
+    }
+
+    private static bool IsSystemInboxInfPresent(string infName)
+    {
+        if (Path.GetFileName(infName) != infName) return false;
+        string windowsInf = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "INF", infName);
+        return File.Exists(windowsInf);
+    }
+
+    private static List<string> FindInfCandidatesInDirectory(string directory, string infName)
+    {
+        if (IsReparsePoint(directory)) return [];
+        return Directory.EnumerateFiles(directory, infName, SearchOption.AllDirectories)
+            .Where(f => !IsReparsePoint(f))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static List<string> FindInfCandidates(string repository, string infName)
+    {
+        var results = new List<string>();
+        foreach (string dir in Directory.EnumerateDirectories(repository))
+        {
+            if (IsReparsePoint(dir)) continue;
+            try
+            {
+                foreach (string file in Directory.EnumerateFiles(dir, infName, SearchOption.AllDirectories))
+                {
+                    if (!IsReparsePoint(file)) results.Add(file);
+                }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // 跳过宿主无权读取的非关联驱动目录。
+            }
+        }
+        return results.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static bool TryGetTopLevelPackageDirectory(string repository, string filePath, out DirectoryInfo? packageDir, out string failure)
+    {
+        packageDir = null;
+        failure = string.Empty;
+        string fullRepo = Path.GetFullPath(repository).TrimEnd(Path.DirectorySeparatorChar);
+        string fullFile = Path.GetFullPath(filePath);
+        if (!IsWithin(fullRepo, fullFile))
+        {
+            failure = $"REPARSE: 依赖路径越界: {fullFile}";
+            return false;
+        }
+
+        string relative = Path.GetRelativePath(fullRepo, fullFile);
+        int firstSep = relative.IndexOf(Path.DirectorySeparatorChar);
+        if (firstSep <= 0)
+        {
+            failure = $"依赖文件未位于 FileRepository 包子目录内: {fullFile}";
+            return false;
+        }
+
+        string topPackageName = relative[..firstSep];
+        string topPackagePath = Path.Combine(fullRepo, topPackageName);
+        if (!Directory.Exists(topPackagePath) || IsReparsePoint(topPackagePath))
+        {
+            failure = $"REPARSE: 顶层包目录不存在或为重解析点: {topPackagePath}";
+            return false;
+        }
+
+        packageDir = new DirectoryInfo(topPackagePath);
+        return true;
+    }
+
+    private static string FindPrimaryInf(DirectoryInfo package, string packageName)
+    {
+        // FileRepository 包目录命名遵循 <infName>_<arch>_<hash>（如 nv_dispi.inf_amd64_xxxx），
+        // 不能按首个下划线拆分，必须精确截取到 ".inf_"。
+        int infMarker = packageName.IndexOf(".inf_", StringComparison.OrdinalIgnoreCase);
+        if (infMarker > 0)
+        {
+            string expectedInfName = packageName[..(infMarker + 4)];
+            string[] exact = Directory.EnumerateFiles(package.FullName, expectedInfName, SearchOption.AllDirectories)
+                .Where(f => !IsReparsePoint(f))
+                .ToArray();
+            if (exact.Length == 1) return exact[0];
+        }
+
+        string[] all = Directory.EnumerateFiles(package.FullName, "*.inf", SearchOption.AllDirectories)
+            .Where(f => !IsReparsePoint(f))
+            .ToArray();
+        return all.Length == 1 ? all[0] : string.Empty;
+    }
+
+    private static IEnumerable<string> GetMergedPackageNames(GpuWindowsMergedPlan plan)
+    {
+        foreach (GpuBoundFilePromotion x in plan.FilePromotions)
+            foreach (string p in x.Rule.PreferredPackageNames ?? Array.Empty<string>())
+                yield return p;
+        foreach (GpuMftRegistrationSpec x in plan.MftSpecs) yield return x.PackageName;
+        foreach (GpuVulkanManifestSpec x in plan.VulkanSpecs) yield return x.PackageName;
+        foreach (GpuOpenClIcdSpec x in plan.OpenClSpecs) yield return x.PackageName;
+        foreach (GpuIntelMdfSpec x in plan.IntelMdfSpecs ?? Array.Empty<GpuIntelMdfSpec>()) yield return x.PrimaryPackageName;
+        if (plan.NvidiaNgxSpec != null) yield return plan.NvidiaNgxSpec.PrimaryPackageName;
+        if (plan.NvidiaDrsSpec != null) yield return plan.NvidiaDrsSpec.PrimaryPackageName;
+        if (plan.NvidiaServiceSpec != null)
+        {
+            foreach (GpuRegistryValueSpec value in plan.NvidiaServiceSpec.Values)
+                if (value.StringValue != null && TryExtractPackageName(value.StringValue, out string servicePackage))
+                    yield return servicePackage;
+            foreach (GpuNvidiaServiceSubkeySpec subkey in plan.NvidiaServiceSpec.Subkeys ?? Array.Empty<GpuNvidiaServiceSubkeySpec>())
+                foreach (GpuRegistryValueSpec value in subkey.Values)
+                    if (value.StringValue != null && TryExtractPackageName(value.StringValue, out string subkeyPackage))
+                        yield return subkeyPackage;
+        }
+        foreach (GpuIntelRuntimeSpec runtime in plan.IntelRuntimeSpecs)
+            foreach (GpuRegistryValueSpec value in runtime.RuntimeValues)
+                if (value.StringValue != null && TryExtractPackageName(value.StringValue, out string runtimePackage))
+                    yield return runtimePackage;
+    }
+
+    private static bool TryExtractPackageName(string value, out string package)
+    {
+        package = string.Empty;
+        string normalized = value.Replace('/', '\\');
+        int marker = normalized.IndexOf(@"\FileRepository\", StringComparison.OrdinalIgnoreCase);
+        if (marker < 0) return false;
+        string remainder = normalized[(marker + @"\FileRepository\".Length)..];
+        int slash = remainder.IndexOf('\\');
+        package = slash < 0 ? remainder : remainder[..slash];
+        return !string.IsNullOrWhiteSpace(package);
+    }
+
+    private static bool TryGetPackageDirectory(
+        string repository,
+        string name,
+        out DirectoryInfo? directory,
+        out string failure,
+        out bool missingOnly)
+    {
+        directory = null;
+        failure = string.Empty;
+        missingOnly = false;
+        if (Path.GetFileName(name) != name || name.Contains("..", StringComparison.Ordinal))
+        {
+            failure = $"非法包目录名: {name}";
+            return false;
+        }
+        string path = Path.Combine(repository, name);
+        if (!IsWithin(repository, path))
+        {
+            failure = $"包目录越界: {path}";
+            return false;
+        }
+        if (!Directory.Exists(path))
+        {
+            missingOnly = true;
+            failure = $"包目录不存在: {path}";
+            return false;
+        }
+        if (IsReparsePoint(path))
+        {
+            failure = $"包目录为重解析点: {path}";
+            return false;
+        }
+        directory = new DirectoryInfo(path);
+        return true;
+    }
+
+    private static bool IsInf(string value) => value.Trim().Trim('"').EndsWith(".inf", StringComparison.OrdinalIgnoreCase);
+    private static bool IsReparsePoint(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+    private static bool IsWithin(string root, string path) =>
+        Path.GetFullPath(path).StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    private static GpuDriverClosureResult Fallback(string code, string reason, List<string> diagnostics) =>
+        new(GpuDriverClosureMode.FullRepositoryFallback, Array.Empty<string>(), code, reason, diagnostics);
+}

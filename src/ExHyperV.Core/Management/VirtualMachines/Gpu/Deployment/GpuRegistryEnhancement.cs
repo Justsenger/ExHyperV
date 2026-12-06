@@ -162,6 +162,7 @@ internal static class SafeOfflineRegistry
     private const int KeyQueryValue = 0x0001;
     private const int KeyRead = 0x20019;
     private const int KeyReadWrite = 0x2001F;
+    private const int RegOptionBackupRestore = 0x00000004;
     private const uint RegLinkType = 6;
     private const int KeyNameInformationClass = 3;
     private const int StatusBufferOverflow = unchecked((int)0x80000005);
@@ -288,6 +289,264 @@ internal static class SafeOfflineRegistry
         finally
         {
             current?.Dispose();
+        }
+    }
+
+    internal static void SetRawValue(
+        RegistryKey mountedRoot,
+        string mountKeyName,
+        string parentPath,
+        string childKeyName,
+        string valueName,
+        uint valueType,
+        byte[] data)
+    {
+        EnsureKeyInsideMountedHive(mountedRoot.Handle, mountKeyName, mountKeyName);
+        string fullRelativePath = string.IsNullOrWhiteSpace(parentPath)
+            ? childKeyName
+            : $"{parentPath}\\{childKeyName}";
+        string[] segments = SplitSegments(fullRelativePath);
+        if (segments.Length == 0)
+            throw new GuestVolumeBoundaryException($"离线注册表目标路径为空：{fullRelativePath}");
+
+        SafeRegistryHandle? current = null;
+        try
+        {
+            SafeRegistryHandle parent = mountedRoot.Handle;
+            string traversed = mountKeyName;
+            foreach (string segment in segments)
+            {
+                traversed = $"{traversed}\\{segment}";
+                RejectIfSymbolicLinkBackupAware(parent, segment, traversed);
+
+                int err = RegCreateKeyExW(
+                    parent,
+                    segment,
+                    0,
+                    null,
+                    RegOptionBackupRestore,
+                    KeyReadWrite,
+                    0,
+                    out SafeRegistryHandle next,
+                    out _);
+                if (err != 0)
+                {
+                    next.Dispose();
+                    err = RegCreateKeyExW(
+                        parent,
+                        segment,
+                        0,
+                        null,
+                        RegOptionNonVolatile,
+                        KeyReadWrite,
+                        0,
+                        out next,
+                        out _);
+                }
+
+                if (err != 0)
+                {
+                    next.Dispose();
+                    throw new Win32Exception(err, $"无法打开或创建离线注册表值键：{traversed}");
+                }
+
+                try
+                {
+                    EnsureKeyInsideMountedHive(next, mountKeyName, traversed);
+                }
+                catch
+                {
+                    next.Dispose();
+                    throw;
+                }
+
+                current?.Dispose();
+                current = next;
+                parent = current;
+            }
+
+            int setErr;
+            unsafe
+            {
+                fixed (byte* p = data)
+                {
+                    setErr = RegSetValueExW(current!, valueName, 0, valueType, (nint)p, (uint)data.Length);
+                }
+            }
+
+            if (setErr != 0)
+                throw new Win32Exception(setErr, $"无法写入离线注册表值：{fullRelativePath}\\{valueName}");
+        }
+        finally
+        {
+            current?.Dispose();
+        }
+    }
+
+    internal static RegistryKey? OpenProtectedVerifiedSubKey(
+        RegistryKey mountedRoot,
+        string mountKeyName,
+        string relativePath,
+        bool writable)
+    {
+        EnsureKeyInsideMountedHive(mountedRoot.Handle, mountKeyName, mountKeyName);
+        string[] segments = SplitSegments(relativePath);
+        if (segments.Length == 0)
+            return RegistryKey.FromHandle(DuplicateKeyHandle(mountedRoot.Handle, writable), RegistryView.Default);
+
+        SafeRegistryHandle? current = null;
+        try
+        {
+            SafeRegistryHandle parent = mountedRoot.Handle;
+            string traversed = mountKeyName;
+            for (int i = 0; i < segments.Length; i++)
+            {
+                string segment = segments[i];
+                traversed = $"{traversed}\\{segment}";
+                RejectIfSymbolicLinkBackupAware(parent, segment, traversed);
+
+                int access = (i == segments.Length - 1 && writable) ? KeyReadWrite : KeyRead;
+                int err = RegOpenKeyExW(parent, segment, RegOptionBackupRestore, access, out SafeRegistryHandle next);
+                if (err != 0 && err != 2 /* ERROR_FILE_NOT_FOUND */)
+                {
+                    next.Dispose();
+                    err = RegOpenKeyExW(parent, segment, 0, access, out next);
+                }
+
+                if (err == 2 /* ERROR_FILE_NOT_FOUND */)
+                {
+                    next.Dispose();
+                    current?.Dispose();
+                    return null;
+                }
+
+                if (err != 0)
+                {
+                    next.Dispose();
+                    throw new Win32Exception(err, $"无法打开受保护离线注册表子键：{traversed}");
+                }
+
+                try
+                {
+                    EnsureKeyInsideMountedHive(next, mountKeyName, traversed);
+                }
+                catch
+                {
+                    next.Dispose();
+                    throw;
+                }
+
+                current?.Dispose();
+                current = next;
+                parent = current;
+            }
+
+            var result = RegistryKey.FromHandle(current!, RegistryView.Default);
+            current = null;
+            return result;
+        }
+        finally
+        {
+            current?.Dispose();
+        }
+    }
+
+    internal static bool TryQueryRawValue(
+        RegistryKey mountedRoot,
+        string mountKeyName,
+        string relativeKeyPath,
+        string valueName,
+        out uint valueType,
+        out byte[] data)
+    {
+        valueType = 0;
+        data = Array.Empty<byte>();
+        using RegistryKey? key = OpenProtectedVerifiedSubKey(mountedRoot, mountKeyName, relativeKeyPath, writable: false);
+        if (key == null)
+            return false;
+
+        uint size = 0;
+        int err = RegQueryValueExW(key.Handle, valueName, 0, out valueType, 0, ref size);
+        if (err == 2 /* ERROR_FILE_NOT_FOUND */)
+            return false;
+        if (err != 0 && err != 234 /* ERROR_MORE_DATA */)
+            throw new Win32Exception(err, $"读取离线注册表原始值失败：{relativeKeyPath}\\{valueName}");
+        if (size == 0)
+        {
+            data = Array.Empty<byte>();
+            return true;
+        }
+
+        byte[] buffer = new byte[checked((int)size)];
+        unsafe
+        {
+            fixed (byte* p = buffer)
+            {
+                err = RegQueryValueExW(key.Handle, valueName, 0, out valueType, (nint)p, ref size);
+            }
+        }
+        if (err != 0)
+            throw new Win32Exception(err, $"读取离线注册表原始值内容失败：{relativeKeyPath}\\{valueName}");
+
+        if (size < buffer.Length)
+            Array.Resize(ref buffer, (int)size);
+        data = buffer;
+        return true;
+    }
+
+    internal static void DeleteRawValueOrEmptyChildKey(
+        RegistryKey mountedRoot,
+        string mountKeyName,
+        string parentPath,
+        string? childKeyName,
+        string valueName,
+        bool deleteChildKeyIfCreated)
+    {
+        string targetPath = string.IsNullOrWhiteSpace(childKeyName) ? parentPath : $"{parentPath}\\{childKeyName}";
+        using (RegistryKey? key = OpenProtectedVerifiedSubKey(mountedRoot, mountKeyName, targetPath, writable: true))
+        {
+            if (key != null)
+                _ = RegDeleteValueW(key.Handle, valueName);
+        }
+
+        if (deleteChildKeyIfCreated && !string.IsNullOrWhiteSpace(childKeyName))
+        {
+            using RegistryKey? parentKey = OpenProtectedVerifiedSubKey(mountedRoot, mountKeyName, parentPath, writable: true);
+            if (parentKey != null)
+                _ = RegDeleteKeyW(parentKey.Handle, childKeyName);
+        }
+    }
+
+    private static void RejectIfSymbolicLinkBackupAware(SafeRegistryHandle parent, string segment, string displayPath)
+    {
+        int err = RegOpenKeyExW(parent, segment, RegOptionOpenLink | RegOptionBackupRestore, KeyQueryValue, out SafeRegistryHandle probe);
+        if (err != 0 && err != 2 /* ERROR_FILE_NOT_FOUND */)
+        {
+            probe.Dispose();
+            err = RegOpenKeyExW(parent, segment, RegOptionOpenLink, KeyQueryValue, out probe);
+        }
+
+        using (probe)
+        {
+            if (err == 2 /* ERROR_FILE_NOT_FOUND */)
+                return;
+
+            if (err != 0)
+            {
+                CoreDiagnostics.Report("OfflineRegistryLinkProbeFailed", details: $"{displayPath} (Win32={err})");
+                throw new GuestVolumeBoundaryException($"无法核验离线注册表子键是否为符号链接：{displayPath}（Win32={err}）。");
+            }
+
+            uint dataSize = 0;
+            int qErr = RegQueryValueExW(probe, "SymbolicLinkValue", 0, out uint valueType, 0, ref dataSize);
+            if (qErr == 2 /* ERROR_FILE_NOT_FOUND */)
+                return;
+
+            if ((qErr == 0 || qErr == 234 /* ERROR_MORE_DATA */) && valueType != RegLinkType)
+                return;
+
+            CoreDiagnostics.Report("OfflineRegistrySymlinkRejected", details: $"{displayPath} (qErr={qErr}, type={valueType})");
+            throw new GuestVolumeBoundaryException($"拒绝穿越来宾离线注册表符号链接或异常链接键：{displayPath}");
         }
     }
 
@@ -425,6 +684,25 @@ internal static class SafeOfflineRegistry
         out uint lpType,
         nint lpData,
         ref uint lpcbData);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int RegSetValueExW(
+        SafeRegistryHandle hKey,
+        string lpValueName,
+        int reserved,
+        uint dwType,
+        nint lpData,
+        uint cbData);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int RegDeleteValueW(
+        SafeRegistryHandle hKey,
+        string lpValueName);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int RegDeleteKeyW(
+        SafeRegistryHandle hKey,
+        string lpSubKey);
 
     [DllImport("ntdll.dll", ExactSpelling = true)]
     private static extern int NtQueryKey(

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.RegularExpressions;
+using ExHyperV.Tools;
 using Microsoft.Win32;
 
 namespace ExHyperV.Services;
@@ -47,7 +48,10 @@ internal sealed record GpuRegistryValueSpec(
     };
 }
 
-internal sealed record GpuNvidiaServiceSpec(IReadOnlyList<GpuRegistryValueSpec> Values);
+internal sealed record GpuNvidiaServiceSubkeySpec(string RelativePath, IReadOnlyList<GpuRegistryValueSpec> Values);
+internal sealed record GpuNvidiaServiceSpec(
+    IReadOnlyList<GpuRegistryValueSpec> Values,
+    IReadOnlyList<GpuNvidiaServiceSubkeySpec>? Subkeys = null);
 
 internal sealed record GpuIntelRuntimeSpec(
     string DisplayClassSubKeyName,
@@ -64,6 +68,10 @@ internal static class GpuDriverPromotionBuilder
 
     private static readonly string[] IntelGpuRuntimeRegistryValueNames =
     {
+        "UserModeDriverName",
+        "UserModeDriverNameWow",
+        "UserModeDriverCompiler",
+        "UserModeDriverCompilerWow",
         "OpenCLDriverName",
         "OpenCLDriverNameWow",
         "LevelZeroDriverPath",
@@ -154,7 +162,7 @@ internal static class GpuDriverPromotionBuilder
 
         return packagePlan.Vendor switch
         {
-            GpuDriverVendor.Nvidia => GetNvidiaPromotions(),
+            GpuDriverVendor.Nvidia => GetNvidiaPromotions(packagePlan),
             GpuDriverVendor.Intel => GetIntelPromotions(),
             GpuDriverVendor.Amd => GetAmdPromotions(packagePlan),
             GpuDriverVendor.Qualcomm => GetQualcommPromotions(packagePlan),
@@ -162,13 +170,13 @@ internal static class GpuDriverPromotionBuilder
         };
     }
 
-    private static IReadOnlyList<GpuFilePromotionRule> GetNvidiaPromotions()
+    private static IReadOnlyList<GpuFilePromotionRule> GetNvidiaPromotions(GpuDriverPackagePlan packagePlan)
     {
         const string s32 = "System32";
         const string sw64 = "SysWOW64";
         const string lxss = @"System32\lxss\lib";
-        return
-        [
+        var baseline = new List<GpuFilePromotionRule>
+        {
             new("MCU.exe", "MCU.exe", s32, GpuFilePromotionMode.WhenNewer),
             new("nvapi64.dll", "nvapi64.dll", s32, GpuFilePromotionMode.WhenNewer),
             new("nvcpl.dll", "nvcpl.dll", s32, GpuFilePromotionMode.WhenNewer),
@@ -206,16 +214,20 @@ internal static class GpuDriverPromotionBuilder
             new("libnvcuvid.so.1", "libnvcuvid.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvcuvid.so.1", "libnvcuvid.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvdxdlkernels.so", "libnvdxdlkernels.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-allocator.so.1", "libnvidia-allocator.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-cfg.so.1", "libnvidia-cfg.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-encode.so.1", "libnvidia-encode.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-encode.so.1", "libnvidia-encode.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-ml_loader.so", "libnvidia-ml.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-ngx.so.1", "libnvidia-ngx.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-opticalflow.so.1", "libnvidia-opticalflow.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-opticalflow.so.1", "libnvidia-opticalflow.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-pkcs11-openssl3.so", "libnvidia-pkcs11-openssl3.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-ptxjitcompiler.so.1", "libnvidia-ptxjitcompiler.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
+            new("libnvidia-sandboxutils.so.1", "libnvidia-sandboxutils.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvoptix_loader.so.1", "libnvoptix.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvwgf2umx.so", "libnvwgf2umx.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-gpucomp.so", "libnvidia-gpucomp.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
-            new("libnvidia-ptxjitcompiler.so.1", "libnvidia-ptxjitcompiler.so.1", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-nvvm.so.4", "libnvidia-nvvm.so.4", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-nvvm70.so.4", "libnvidia-nvvm70.so.4", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("libnvidia-tileiras.so", "libnvidia-tileiras.so", lxss, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
@@ -241,7 +253,26 @@ internal static class GpuDriverPromotionBuilder
             new("nvEncMFThevc.dll", "nvEncMFThevc.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("nvEncMFTav1.dll", "nvEncMFTav1.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true),
             new("nvDecMFTMjpeg.dll", "nvDecMFTMjpeg.dll", sw64, GpuFilePromotionMode.WhenNewer, AllowAbsentInPackage: true)
-        ];
+        };
+
+        string primaryDir = Path.Combine(packagePlan.HostFileRepository, packagePlan.PrimaryPackageName);
+        if (Directory.Exists(primaryDir))
+        {
+            ushort expectedElfMachine = packagePlan.PrimaryPackageName.Contains("_arm64_", StringComparison.OrdinalIgnoreCase)
+                ? Elf64Inspector.EmAarch64
+                : Elf64Inspector.EmX86_64;
+            IReadOnlyList<Elf64ExportMapping> elfExports = Elf64Inspector.DiscoverPackageExports([primaryDir], expectedElfMachine);
+            AddInfSupplements(baseline, elfExports.Select(export => new GpuFilePromotionRule(
+                Path.GetRelativePath(primaryDir, export.SourceFullPath),
+                export.TargetFileName,
+                lxss,
+                GpuFilePromotionMode.WhenNewer,
+                packagePlan.PrimaryPackageNames,
+                RequirePreferredPackage: true,
+                AllowAbsentInPackage: true)));
+        }
+
+        return baseline;
     }
 
     private static IReadOnlyList<GpuFilePromotionRule> GetIntelPromotions()
@@ -294,8 +325,8 @@ internal static class GpuDriverPromotionBuilder
         IReadOnlyList<string> selectedPackageNames = packagePlan.PrimaryPackageNames.ToArray();
         IReadOnlyList<string> openClPackageNames = packagePlan.AmdOpenClPackageNames.ToArray();
         IReadOnlyList<string> amdWinPackageNames = packagePlan.AmdWinPackageNames.ToArray();
-        return
-        [
+        var baseline = new List<GpuFilePromotionRule>
+        {
             new("atidxxstub64.dll", "atidxx64.dll", s32),
             new("amdxcstub64.dll", "amdxc64.dll", s32),
             new("amdxc64.so", "amdxc64.so", s32),
@@ -368,7 +399,138 @@ internal static class GpuDriverPromotionBuilder
             new("vulkan32.dll", "vulkan-1-999-0-0-0.dll", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
             new("vulkaninfo32.exe", "vulkaninfo.exe", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
             new("vulkaninfo32.exe", "vulkaninfo-1-999-0-0-0.exe", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames)
-        ];
+        };
+        AddInfSupplements(baseline, ReadInfCopyFilePromotions(packagePlan));
+        return baseline;
+    }
+
+    internal static IReadOnlyList<GpuFilePromotionRule> ReadInfCopyFilePromotions(GpuDriverPackagePlan plan)
+    {
+        var rules = new List<GpuFilePromotionRule>();
+        foreach (string packageName in plan.AllKnownPackageNames)
+        {
+            string root = Path.Combine(plan.HostFileRepository, packageName);
+            if (!Directory.Exists(root)) continue;
+            var rootInfo = new DirectoryInfo(root);
+            if ((rootInfo.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+
+            bool isPrimary = packageName.Equals(plan.PrimaryPackageName, StringComparison.OrdinalIgnoreCase);
+            IEnumerable<FileInfo> infs = rootInfo.EnumerateFiles("*.inf", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = true
+            });
+            if (isPrimary && !string.IsNullOrWhiteSpace(plan.PrimaryInfRelativePath))
+            {
+                string exact = Path.Combine(root, plan.PrimaryInfRelativePath);
+                if (File.Exists(exact) && (File.GetAttributes(exact) & FileAttributes.ReparsePoint) == 0)
+                    infs = new[] { new FileInfo(exact) };
+            }
+            foreach (FileInfo inf in infs)
+            {
+                var parsed = new List<GpuFilePromotionRule>();
+                try
+                {
+                    ReadInfFile(
+                        inf,
+                        packageName,
+                        parsed,
+                        isPrimary ? plan.PrimaryInfSection : null,
+                        isPrimary ? plan.PrimaryInfSectionExt : null);
+                    rules.AddRange(parsed);
+                }
+                catch { }
+            }
+        }
+        return rules.GroupBy(r => $"{r.PreferredPackageNames?.SingleOrDefault()}|{r.TargetSubDir}|{r.TargetName}|{r.SourceName}", StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First()).ToArray();
+    }
+
+    private static void ReadInfFile(
+        FileInfo inf,
+        string packageName,
+        List<GpuFilePromotionRule> rules,
+        string? primaryInfSection,
+        string? primaryInfSectionExt)
+    {
+        using var doc = new DriverInfFile(inf);
+        IReadOnlyList<string> allSections = doc.ReadSectionNames();
+        var destinations = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (string destSec in GpuDriverPackageResolver.ResolveActiveInfSections(allSections, "DestinationDirs", primaryInfSectionExt, packageName))
+        {
+            foreach ((string key, string[] fields) in doc.ReadKeyValueSection(destSec))
+                if (!string.IsNullOrWhiteSpace(key) && fields.Length >= 1)
+                    destinations[key.Trim()] = fields;
+        }
+
+        var diskPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string section in allSections.Where(s => s.Equals("SourceDisksNames", StringComparison.OrdinalIgnoreCase) || s.StartsWith("SourceDisksNames.", StringComparison.OrdinalIgnoreCase)))
+            foreach ((string key, string[] fields) in doc.ReadKeyValueSection(section))
+                if (fields.Length >= 4 && !string.IsNullOrWhiteSpace(fields[0]))
+                    diskPaths[key.Trim()] = fields[^1].Trim().Trim('"').Replace('/', '\\').Trim('\\');
+        var sourcePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string section in allSections.Where(s => s.Equals("SourceDisksFiles", StringComparison.OrdinalIgnoreCase) || s.StartsWith("SourceDisksFiles.", StringComparison.OrdinalIgnoreCase)))
+            foreach ((string key, string[] fields) in doc.ReadKeyValueSection(section))
+            {
+                if (fields.Length == 0) continue;
+                string prefix = fields.Length >= 2 ? fields[1].Trim().Trim('"').Replace('/', '\\').Trim('\\') : string.Empty;
+                if (fields.Length >= 1 && diskPaths.TryGetValue(fields[0].Trim(), out string? diskPath) && !string.IsNullOrEmpty(diskPath))
+                    prefix = string.IsNullOrEmpty(prefix) ? diskPath : $"{diskPath}\\{prefix}";
+                if (prefix.Length > 0) sourcePaths[key.Trim()] = prefix;
+            }
+
+        IReadOnlyList<string> rootSections = GpuDriverPackageResolver.ResolveActiveInfSections(
+            allSections,
+            primaryInfSection,
+            primaryInfSectionExt,
+            packageName);
+        IReadOnlyList<string> sections = GpuDriverPackageResolver.ExpandSectionsWithLocalNeeds(
+            doc,
+            rootSections,
+            packageName,
+            primaryInfSectionExt);
+        foreach (string section in sections)
+        {
+            IReadOnlyList<string[]> copyRows = doc.ReadKeyValueSection(section)
+                .Where(row => row.Key.Equals("CopyFiles", StringComparison.OrdinalIgnoreCase))
+                .Select(row => row.Fields)
+                .ToArray();
+            foreach (string group in copyRows.SelectMany(fields => fields).Select(s => s.Trim()).Where(s => s.Length > 0))
+            {
+                string[] destination = destinations.TryGetValue(group.TrimStart('@'), out var d) ? d :
+                    destinations.TryGetValue("DefaultDestDir", out var dd) ? dd : Array.Empty<string>();
+                if (!TryMapDestination(destination, out string targetDir)) continue;
+                IReadOnlyList<string[]> rows = group.StartsWith("@", StringComparison.Ordinal)
+                    ? new[] { new[] { group } }
+                    : doc.ReadListSection(group);
+                foreach (string[] row in rows)
+                {
+                    if (row.Length == 0) continue;
+                    string target = row[0].Trim().TrimStart('@').Replace('/', '\\');
+                    string source = row.Length > 1 && !string.IsNullOrWhiteSpace(row[1]) ? row[1].Trim() : target;
+                    source = source.TrimStart('@').Replace('/', '\\');
+                    if (!source.Contains('\\') && sourcePaths.TryGetValue(source, out string sourcePrefix))
+                        source = $"{sourcePrefix}\\{source}";
+                    target = Path.GetFileName(target);
+                    if (target.Length == 0 || source.Length == 0) continue;
+                    rules.Add(new GpuFilePromotionRule(source, target, targetDir, GpuFilePromotionMode.PreserveExisting,
+                        new[] { packageName }, RequirePreferredPackage: true));
+                }
+            }
+        }
+    }
+
+    private static bool TryMapDestination(string[] fields, out string targetDir)
+    {
+        targetDir = string.Empty;
+        if (fields.Length == 0 || !int.TryParse(fields[0], out int dirId)) return false;
+        string subdir = fields.Length > 1 ? fields[1].Trim().Replace('/', '\\').Trim('\\') : string.Empty;
+        if (dirId == 11) targetDir = string.IsNullOrEmpty(subdir) ? "System32" : $"System32\\{subdir}";
+        else if (dirId == 16425) targetDir = string.IsNullOrEmpty(subdir) ? "SysWOW64" : $"SysWOW64\\{subdir}";
+        else if (dirId == 10 && (subdir.StartsWith("SysWOW64", StringComparison.OrdinalIgnoreCase) || subdir.StartsWith("SyChpe32", StringComparison.OrdinalIgnoreCase))) targetDir = subdir;
+        else return false;
+        return true;
     }
 
     private static IReadOnlyList<GpuFilePromotionRule> GetQualcommPromotions(GpuDriverPackagePlan packagePlan)
@@ -384,8 +546,8 @@ internal static class GpuDriverPromotionBuilder
 
         // The INF keeps native graphics UMDs and board data in DIRID 13. Only DIRID 11 and the
         // two x86 destinations below need links outside the selected display package.
-        return
-        [
+        var baseline = new List<GpuFilePromotionRule>
+        {
             Shared("OpenCL.dll", "OpenCL.dll"),
             Vendor("qcdxkmsuc8380.mbn", "qcdxkmsuc8380.mbn", s32),
             Vendor("qcdxkmsucpurwa.mbn", "qcdxkmsucpurwa.mbn", s32),
@@ -409,7 +571,24 @@ internal static class GpuDriverPromotionBuilder
             Vendor("qcdxsdchpe.dll", "qcdxsdx86.dll", sc32),
             Vendor("qcegpchpe.dll", "qcegpx86.dll", sc32),
             Vendor("qcgpuchpecompilercore.dll", "qcgpux86compilercore.DLL", sc32)
-        ];
+        };
+        AddInfSupplements(baseline, ReadInfCopyFilePromotions(packagePlan).Select(rule => rule with
+        {
+            Mode = rule.TargetSubDir.Equals(s32, StringComparison.OrdinalIgnoreCase)
+                ? GpuFilePromotionMode.WhenNewer : GpuFilePromotionMode.Overwrite,
+            PreferredPackageNames = rule.PreferredPackageNames ?? primary,
+            RequirePreferredPackage = true,
+            AllowAbsentInPackage = true
+        }));
+        return baseline;
+    }
+
+    private static void AddInfSupplements(List<GpuFilePromotionRule> baseline, IEnumerable<GpuFilePromotionRule> supplements)
+    {
+        var keys = baseline.Select(r => $"{r.TargetSubDir}|{r.TargetName}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (GpuFilePromotionRule rule in supplements)
+            if (keys.Add($"{rule.TargetSubDir}|{rule.TargetName}")) baseline.Add(rule);
     }
 
     internal static GpuNvidiaServiceSpec? ReadNvidiaServiceSpec(GpuDriverPackagePlan packagePlan)
@@ -419,7 +598,16 @@ internal static class GpuDriverPromotionBuilder
         if (hostServiceKey == null) return null;
 
         string packageDirectory = Path.Combine(packagePlan.HostFileRepository, packagePlan.PrimaryPackageName);
-        string[] driverFiles = Directory.GetFiles(packageDirectory, "nvlddmkm.sys", SearchOption.AllDirectories);
+        string[] driverFiles = new DirectoryInfo(packageDirectory)
+            .GetFiles("nvlddmkm.sys", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                MatchCasing = MatchCasing.CaseInsensitive,
+                IgnoreInaccessible = true
+            })
+            .Select(f => f.FullName)
+            .ToArray();
         if (driverFiles.Length != 1)
             throw new InvalidOperationException(
                 $"The selected NVIDIA package must contain exactly one nvlddmkm.sys. Found {driverFiles.Length}: {packageDirectory}");
@@ -439,7 +627,80 @@ internal static class GpuDriverPromotionBuilder
 
         string guestImagePath = $@"\SystemRoot\System32\HostDriverStore\FileRepository\{relativeDriverPath}";
         values.Add(new GpuRegistryValueSpec("ImagePath", nameof(RegistryValueKind.ExpandString), StringValue: guestImagePath));
-        return new GpuNvidiaServiceSpec(values);
+        var subkeys = new List<GpuNvidiaServiceSubkeySpec>();
+        foreach (string relativePath in new[] { "NGXCore", @"Global\DRS", @"Parameters\Global\DRS", @"Parameters\NGXCore" })
+        {
+            using RegistryKey? source = hostServiceKey.OpenSubKey(relativePath, writable: false);
+            if (source == null) continue;
+            var subkeyValues = new List<GpuRegistryValueSpec>();
+            foreach (string name in source.GetValueNames())
+            {
+                object? raw = source.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+                RegistryValueKind kind;
+                try { kind = source.GetValueKind(name); } catch { continue; }
+                if (raw is string text && IsNvidiaPathValue(name, text))
+                {
+                    if (!TryRebaseNvidiaServicePath(text, packagePlan, out string guestPath))
+                    {
+                        Tools.CoreDiagnostics.Report("NvidiaServicePathSkipped", details: $"{relativePath}:{name}");
+                        continue;
+                    }
+                    raw = guestPath;
+                    kind = RegistryValueKind.String;
+                }
+                subkeyValues.Add(ToSpec(name, raw!, kind));
+            }
+            if (subkeyValues.Count > 0) subkeys.Add(new GpuNvidiaServiceSubkeySpec(relativePath, subkeyValues));
+        }
+        return new GpuNvidiaServiceSpec(values, subkeys);
+    }
+
+    private static bool IsNvidiaPathValue(string name, string value) =>
+        name.EndsWith("Path", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("InstalledDisplayServers", StringComparison.OrdinalIgnoreCase) ||
+        value.Contains(@"\DriverStore\FileRepository\", StringComparison.OrdinalIgnoreCase) ||
+        Regex.IsMatch(value, @"[A-Za-z]:\\|\\SystemRoot\\|%SystemRoot%|%13%", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static bool TryRebaseNvidiaServicePath(string raw, GpuDriverPackagePlan plan, out string guestPath)
+    {
+        guestPath = string.Empty;
+        string normalized = raw.Trim().Trim('"').Replace('/', '\\');
+        int marker = normalized.IndexOf("FileRepository\\", StringComparison.OrdinalIgnoreCase);
+        if (marker >= 0)
+        {
+            string tail = normalized[(marker + "FileRepository\\".Length)..].TrimEnd('\\');
+            if (string.IsNullOrWhiteSpace(tail))
+                return false;
+            string synth = $@"C:\Windows\System32\DriverStore\FileRepository\{tail}";
+            if (GpuWindowsHostCollector.TryResolveVerifiedPackageDirectory(synth, plan, out guestPath))
+                return true;
+            if (GpuWindowsHostCollector.TryResolveVerifiedPackageFile(synth, plan, requirePeBinary: false, out VerifiedPackageFile file))
+            {
+                guestPath = file.GuestRuntimePath;
+                return true;
+            }
+            return false;
+        }
+
+        int dirId13 = normalized.IndexOf("%13%", StringComparison.OrdinalIgnoreCase);
+        if (dirId13 >= 0)
+        {
+            string suffix = normalized[(dirId13 + 4)..].Trim('\\');
+            string synthDir = string.IsNullOrEmpty(suffix)
+                ? $@"C:\Windows\System32\DriverStore\FileRepository\{plan.PrimaryPackageName}"
+                : $@"C:\Windows\System32\DriverStore\FileRepository\{plan.PrimaryPackageName}\{suffix}";
+            if (GpuWindowsHostCollector.TryResolveVerifiedPackageDirectory(synthDir, plan, out guestPath))
+                return true;
+            if (!string.IsNullOrEmpty(suffix) &&
+                GpuWindowsHostCollector.TryResolvePackageRelativeFile(plan.PrimaryPackageName, suffix, plan, requirePeBinary: false, out VerifiedPackageFile relFile))
+            {
+                guestPath = relFile.GuestRuntimePath;
+                return true;
+            }
+            return false;
+        }
+
+        return false;
     }
 
     internal static GpuIntelRuntimeSpec? ReadIntelRuntimeSpec(GpuDriverPackagePlan packagePlan)
@@ -520,24 +781,35 @@ internal static class GpuDriverPromotionBuilder
         bool TryVerifySingleFileEntry(string entry, out string guestFilePath)
         {
             guestFilePath = string.Empty;
+            string trimmedEntry = entry.Trim().Trim('"');
+            if (trimmedEntry.Length == 0)
+                return false;
+
+            bool isBareFileName = !trimmedEntry.Contains('\\') && !trimmedEntry.Contains('/') && !trimmedEntry.Contains(':');
             if (isVulkanJson)
             {
-                if (!GpuWindowsHostCollector.TryResolveVerifiedPackageFile(entry, packagePlan, requirePeBinary: false, out VerifiedPackageFile jsonFile) ||
+                bool foundJson = GpuWindowsHostCollector.TryResolveVerifiedPackageFile(trimmedEntry, packagePlan, requirePeBinary: false, out VerifiedPackageFile jsonFile) ||
+                    (isBareFileName && (GpuWindowsHostCollector.TryResolvePackageRelativeFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: false, out jsonFile) ||
+                                        GpuWindowsHostCollector.TryFindPackageFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: false, out jsonFile)));
+                if (!foundJson ||
                     !GpuWindowsHostCollector.TryInspectVulkanJsonManifest(jsonFile, packagePlan, out bool isIcd, out _, out PeBinaryArchitecture vkArch) ||
                     !isIcd)
                 {
                     return false;
                 }
-                if (isWow && vkArch != PeBinaryArchitecture.X86) return false;
-                if (!isWow && vkArch == PeBinaryArchitecture.X86) return false;
+                if (isWow && !PeArchitectureInspector.IsX86Compatible(vkArch)) return false;
+                if (!isWow && PeArchitectureInspector.IsX86Compatible(vkArch)) return false;
                 guestFilePath = jsonFile.GuestRuntimePath;
                 return true;
             }
 
-            if (!GpuWindowsHostCollector.TryResolveVerifiedPackageFile(entry, packagePlan, requirePeBinary: true, out VerifiedPackageFile peFile))
+            bool foundPe = GpuWindowsHostCollector.TryResolveVerifiedPackageFile(trimmedEntry, packagePlan, requirePeBinary: true, out VerifiedPackageFile peFile) ||
+                (isBareFileName && (GpuWindowsHostCollector.TryResolvePackageRelativeFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: true, out peFile) ||
+                                    GpuWindowsHostCollector.TryFindPackageFile(packagePlan.PrimaryPackageName, trimmedEntry, packagePlan, requirePeBinary: true, out peFile)));
+            if (!foundPe)
                 return false;
-            if (isWow && peFile.Architecture != PeBinaryArchitecture.X86) return false;
-            if (!isWow && peFile.Architecture == PeBinaryArchitecture.X86) return false;
+            if (isWow && !PeArchitectureInspector.IsX86Compatible(peFile.Architecture)) return false;
+            if (!isWow && PeArchitectureInspector.IsX86Compatible(peFile.Architecture)) return false;
             guestFilePath = peFile.GuestRuntimePath;
             return true;
         }
@@ -553,14 +825,20 @@ internal static class GpuDriverPromotionBuilder
         if (rawValue is string[] multiPaths && multiPaths.Length > 0)
         {
             var verifiedList = new List<string>(multiPaths.Length);
+            bool hasVerifiedRealEntry = false;
             foreach (string item in multiPaths)
             {
-                if (string.IsNullOrWhiteSpace(item)) continue;
+                if (string.IsNullOrWhiteSpace(item) || item.Trim() is "<>" or "< >")
+                {
+                    verifiedList.Add(item);
+                    continue;
+                }
                 if (!TryVerifySingleFileEntry(item, out string verifiedPath))
                     return false;
                 verifiedList.Add(verifiedPath);
+                hasVerifiedRealEntry = true;
             }
-            if (verifiedList.Count == 0)
+            if (!hasVerifiedRealEntry)
                 return false;
             verifiedSpec = new GpuRegistryValueSpec(valueName, nameof(RegistryValueKind.MultiString), MultiStringValue: verifiedList.ToArray());
             return true;

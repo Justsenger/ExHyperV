@@ -29,6 +29,76 @@ public sealed class WindowsGpuPvCustomizationTests
         return bytes;
     }
 
+    private static GpuWindowsMergedPlan EmptyMergedPlan() => new(
+        new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true),
+        Array.Empty<GpuBoundFilePromotion>(), null, Array.Empty<GpuIntelRuntimeSpec>(),
+        Array.Empty<GpuMftRegistrationSpec>(), Array.Empty<GpuVulkanManifestSpec>(),
+        Array.Empty<GpuOpenClIcdSpec>(), null, null, Array.Empty<GpuIntelMdfSpec>());
+
+    private static GpuDriverPackagePlan OfflinePlan(string repo, string package, GpuDriverVendor vendor = GpuDriverVendor.Intel) => new()
+    {
+        Vendor = vendor,
+        DisplayClassSubKeyName = "0000",
+        HostFileRepository = repo,
+        PrimaryPackageName = package,
+        PackageNames = new[] { package },
+        HostPnpExtensionsProbed = true
+    };
+
+    [TestMethod]
+    public void DriverClosure_OfflineSinglePackage_SelectsOnlyPrimary()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(root, "FileRepository");
+            string package = Path.Combine(repo, "main_1");
+            Directory.CreateDirectory(package);
+            File.WriteAllText(Path.Combine(package, "main.inf"), "[Version]\r\nSignature=\"$Windows NT$\"\r\n[DefaultInstall]\r\n");
+            GpuDriverClosureResult result = GpuDriverClosureResolver.Resolve(repo, new[] { OfflinePlan(repo, "main_1") }, EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.MinimalClosure, result.Mode);
+            CollectionAssert.AreEqual(new[] { "main_1" }, result.SelectedPackageDirectories.ToArray());
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
+    public void DriverClosure_OfflineCopyInf_ClosesDependency()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(root, "FileRepository");
+            Directory.CreateDirectory(Path.Combine(repo, "main_1"));
+            Directory.CreateDirectory(Path.Combine(repo, "dep_1"));
+            File.WriteAllText(Path.Combine(repo, "main_1", "main.inf"), "[Version]\r\nSignature=\"$Windows NT$\"\r\n[DefaultInstall]\r\nCopyINF=dep.inf\r\n");
+            File.WriteAllText(Path.Combine(repo, "dep_1", "dep.inf"), "[Version]\r\nSignature=\"$Windows NT$\"\r\n");
+            GpuDriverClosureResult result = GpuDriverClosureResolver.Resolve(repo, new[] { OfflinePlan(repo, "main_1") }, EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.MinimalClosure, result.Mode);
+            CollectionAssert.AreEquivalent(new[] { "main_1", "dep_1" }, result.SelectedPackageDirectories.ToArray());
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
+    public void DriverClosure_OfflineUnknownVendorOrMissingDependency_FallsBack()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(root, "FileRepository");
+            string package = Path.Combine(repo, "main_1");
+            Directory.CreateDirectory(package);
+            File.WriteAllText(Path.Combine(package, "main.inf"), "[Version]\r\nSignature=\"$Windows NT$\"\r\n[DefaultInstall]\r\nCopyINF=missing.inf\r\n");
+            GpuDriverClosureResult missing = GpuDriverClosureResolver.Resolve(repo, new[] { OfflinePlan(repo, "main_1") }, EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.FullRepositoryFallback, missing.Mode);
+            Assert.AreEqual("DEPENDENCY_MISSING", missing.ReasonCode);
+            GpuDriverClosureResult unknown = GpuDriverClosureResolver.Resolve(repo, new[] { OfflinePlan(repo, "main_1", GpuDriverVendor.Unknown) }, EmptyMergedPlan());
+            Assert.AreEqual("UNKNOWN_VENDOR", unknown.ReasonCode);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     private static string CreateTempDirectory()
     {
         string dir = Path.Combine(Path.GetTempPath(), "ExHyperV-WinGpuPvTests-" + Guid.NewGuid().ToString("N"));
@@ -1735,6 +1805,400 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    public void VgpuMetadata_SynchronizesDisplayClassAndDevicePropertiesWithoutChangingInfIdentity()
+    {
+        string scratch = $@"Software\ExHyperV-VgpuMetadata-{Guid.NewGuid():N}";
+        string kernel = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        const string displayGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
+        const string propertiesGuid = "{a8b865dd-2e3d-4094-ad97-e593a70c75d6}";
+        byte[] dateData = { 0x00, 0x00, 0xDD, 0xA2, 0x6E, 0x50, 0xDD, 0x01 };
+        try
+        {
+            using RegistryKey sys = Registry.CurrentUser.CreateSubKey(scratch)!;
+            using RegistryKey select = sys.CreateSubKey("Select")!;
+            select.SetValue("Current", 1);
+            using RegistryKey classKey = sys.CreateSubKey($@"ControlSet001\Control\Class\{displayGuid}\0001")!;
+            classKey.SetValue("InfPath", "vrd.inf");
+            classKey.SetValue("ProviderName", "Microsoft");
+            classKey.SetValue("DriverDate", "2006-06-21");
+            classKey.SetValue("DriverDateData", new byte[8], RegistryValueKind.Binary);
+            classKey.SetValue("DriverVersion", "10.0.26100.1");
+
+            using RegistryKey instance = sys.CreateSubKey($@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\slot0")!;
+            instance.SetValue("Driver", $@"{displayGuid}\0001");
+            sys.CreateSubKey($@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\slot0\Properties\{propertiesGuid}\0002")!.Dispose();
+            sys.CreateSubKey($@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\slot0\Properties\{propertiesGuid}\0003")!.Dispose();
+
+            using RegistryKey unrelated = sys.CreateSubKey($@"ControlSet001\Enum\PCI\VEN_1414&DEV_0001\other")!;
+            unrelated.SetValue("Driver", $@"{displayGuid}\0001");
+
+            var spec = new GpuVgpuDriverMetadataSpec(GpuDriverVendor.Nvidia, "nvidia.inf_amd64_test",
+                "9-30-2026", dateData, "32.0.16.1742");
+            var plan = new GpuWindowsMergedPlan(
+                new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true),
+                Array.Empty<GpuBoundFilePromotion>(), null, Array.Empty<GpuIntelRuntimeSpec>(),
+                Array.Empty<GpuMftRegistrationSpec>(), Array.Empty<GpuVulkanManifestSpec>(),
+                Array.Empty<GpuOpenClIcdSpec>(), null, null, Array.Empty<GpuIntelMdfSpec>(), new[] { spec });
+
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel, plan);
+
+            Assert.AreEqual("9-30-2026", classKey.GetValue("DriverDate"));
+            CollectionAssert.AreEqual(dateData, (byte[])classKey.GetValue("DriverDateData")!);
+            Assert.AreEqual("32.0.16.1742", classKey.GetValue("DriverVersion"));
+            Assert.AreEqual("vrd.inf", classKey.GetValue("InfPath"));
+            Assert.AreEqual("Microsoft", classKey.GetValue("ProviderName"));
+
+            (uint dateType, byte[] dateBytes) = ReadRawValue(sys, $@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\slot0\Properties\{propertiesGuid}\0002");
+            Assert.AreEqual(0xFFFF0010u, dateType);
+            CollectionAssert.AreEqual(dateData, dateBytes);
+            (uint versionType, byte[] versionBytes) = ReadRawValue(sys, $@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\slot0\Properties\{propertiesGuid}\0003");
+            Assert.AreEqual(0xFFFF0012u, versionType);
+            CollectionAssert.AreEqual(Encoding.Unicode.GetBytes("32.0.16.1742\0"), versionBytes);
+            Assert.IsNull(unrelated.GetValue("DriverDate"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+        }
+    }
+
+    [TestMethod]
+    public void VgpuMetadata_ChannelGuidResolvesDualGpusRejectsPhantomSlotsAndSchedulesFirstBootWhenPending()
+    {
+        string scratch = $@"Software\ExHyperV-VgpuDualChannel-{Guid.NewGuid():N}";
+        string kernel = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        string tempRoot = CreateTempDirectory();
+        const string displayGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
+        const string vmbusGuid = "{44c4f61d-4444-4400-9d52-802e27ede19f}";
+        const string propertiesGuid = "{a8b865dd-2e3d-4094-ad97-e593a70c75d6}";
+        const string nvChannel = "b5cf87a3-4ebc-4780-bc9b-b76ef1955cbf";
+        const string intelChannel = "e7796acf-7c79-4062-a81d-dc3be972c453";
+        byte[] nvDateData = { 0x00, 0x00, 0xDD, 0xA2, 0x6E, 0x50, 0xDD, 0x01 }; // 2026-09-30 UTC
+        byte[] intelDateData = { 0x00, 0x00, 0xEE, 0x72, 0x1A, 0xD4, 0xDB, 0x01 }; // 2025-06-03 UTC
+
+        Assert.IsTrue(GpuWindowsHostCollector.IsValidHostDriverDateAndVersion("9-30-2026", nvDateData, "32.0.16.1742"));
+        Assert.IsTrue(GpuWindowsHostCollector.IsValidHostDriverDateAndVersion("6-3-2025", intelDateData, "32.0.101.6876"));
+        Assert.IsFalse(GpuWindowsHostCollector.IsValidHostDriverDateAndVersion("2006-06-21", nvDateData, "32.0.16.1742"),
+            "Mismatched DriverDate vs FILETIME DriverDateData must be rejected.");
+
+        try
+        {
+            using RegistryKey sys = Registry.CurrentUser.CreateSubKey(scratch)!;
+            using (RegistryKey select = sys.CreateSubKey("Select")!)
+            {
+                select.SetValue("Current", 1);
+                select.SetValue("Default", 2);
+            }
+
+            void SeedVrdSlot(string cs, string slot, string pciInstanceSuffix, string? channelGuid, uint? serialOverride = null)
+            {
+                using RegistryKey cls = sys.CreateSubKey($@"{cs}\Control\Class\{displayGuid}\{slot}")!;
+                cls.SetValue("InfPath", "vrd.inf");
+                cls.SetValue("ProviderName", "Microsoft");
+                cls.SetValue("DriverDesc", "Microsoft Hyper-V Virtual Render Driver");
+                cls.SetValue("DriverDate", "6-21-2006");
+                cls.SetValue("DriverDateData", new byte[8], RegistryValueKind.Binary);
+                cls.SetValue("DriverVersion", "10.0.26100.1150");
+
+                string pciPath = $@"{cs}\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\{pciInstanceSuffix}";
+                using RegistryKey inst = sys.CreateSubKey(pciPath)!;
+                inst.SetValue("Driver", $@"{displayGuid}\{slot}");
+                if (serialOverride.HasValue)
+                    inst.SetValue("LocationInformation", $"Virtual PCI Bus Slot 0 Serial {serialOverride.Value}");
+                sys.CreateSubKey($@"{pciPath}\Properties\{propertiesGuid}\0002")!.Dispose();
+                sys.CreateSubKey($@"{pciPath}\Properties\{propertiesGuid}\0003")!.Dispose();
+
+                if (channelGuid != null)
+                {
+                    string prefix = pciInstanceSuffix[..^2]; // strip trailing &0
+                    using RegistryKey vmbus = sys.CreateSubKey($@"{cs}\Enum\VMBUS\{vmbusGuid}\{{{channelGuid}}}")!;
+                    vmbus.SetValue("ParentIdPrefix", prefix);
+                }
+            }
+
+            // ControlSet001: 0005 & 0006 are historical phantom vrd.inf slots; 0007 is RTX 2060 (serial 3050276771); 0008 is Iris Xe (serial 3883494095).
+            SeedVrdSlot("ControlSet001", "0005", "5&11111111&0&0", channelGuid: null);
+            SeedVrdSlot("ControlSet001", "0006", "5&22222222&0&0", channelGuid: "00000000-1111-2222-3333-444444444444");
+            SeedVrdSlot("ControlSet001", "0007", "5&37E00B78&0&0", nvChannel, 3050276771u);
+            SeedVrdSlot("ControlSet001", "0008", "5&CD10D5F&0&0", intelChannel, 3883494095u);
+
+            // ControlSet002: RTX 2060 is at a different slot number (0009), Iris Xe not yet enumerated in ControlSet002.
+            SeedVrdSlot("ControlSet002", "0009", "5&37E00B78&0&0", nvChannel, 3050276771u);
+
+            var nvSpec = new GpuVgpuDriverMetadataSpec(
+                GpuDriverVendor.Nvidia, "nvinsi.inf_amd64_test", "9-30-2026", nvDateData, "32.0.16.1742", nvChannel, @"PCI\VEN_10DE&DEV_1F15\0");
+            var intelSpec = new GpuVgpuDriverMetadataSpec(
+                GpuDriverVendor.Intel, "iigd_dch.inf_amd64_test", "6-3-2025", intelDateData, "32.0.101.6876", intelChannel, @"PCI\VEN_8086&DEV_9A49\0");
+
+            var plan = new GpuWindowsMergedPlan(
+                new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true),
+                Array.Empty<GpuBoundFilePromotion>(), null, Array.Empty<GpuIntelRuntimeSpec>(),
+                Array.Empty<GpuMftRegistrationSpec>(), Array.Empty<GpuVulkanManifestSpec>(),
+                Array.Empty<GpuOpenClIcdSpec>(), null, null, Array.Empty<GpuIntelMdfSpec>(),
+                new[] { nvSpec, intelSpec });
+
+            var warnings = new List<string>();
+            int updated1 = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel, plan, warnings.Add);
+            int updated2 = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel, plan, warnings.Add);
+            Assert.AreEqual(0, warnings.Count, string.Join(Environment.NewLine, warnings));
+            Assert.AreEqual(2, updated1);
+            Assert.AreEqual(2, updated2, "Idempotent second run must still report both active slots current.");
+
+            using RegistryKey phantom5 = sys.OpenSubKey($@"ControlSet001\Control\Class\{displayGuid}\0005")!;
+            using RegistryKey phantom6 = sys.OpenSubKey($@"ControlSet001\Control\Class\{displayGuid}\0006")!;
+            Assert.AreEqual("10.0.26100.1150", phantom5.GetValue("DriverVersion"));
+            Assert.AreEqual("10.0.26100.1150", phantom6.GetValue("DriverVersion"));
+
+            using RegistryKey cs1Nv = sys.OpenSubKey($@"ControlSet001\Control\Class\{displayGuid}\0007")!;
+            using RegistryKey cs1Intel = sys.OpenSubKey($@"ControlSet001\Control\Class\{displayGuid}\0008")!;
+            using RegistryKey cs2Nv = sys.OpenSubKey($@"ControlSet002\Control\Class\{displayGuid}\0009")!;
+            Assert.AreEqual("32.0.16.1742", cs1Nv.GetValue("DriverVersion"));
+            Assert.AreEqual("9-30-2026", cs1Nv.GetValue("DriverDate"));
+            Assert.AreEqual("32.0.101.6876", cs1Intel.GetValue("DriverVersion"));
+            Assert.AreEqual("6-3-2025", cs1Intel.GetValue("DriverDate"));
+            Assert.AreEqual("32.0.16.1742", cs2Nv.GetValue("DriverVersion"));
+
+            (uint intelVerType, byte[] intelVerBytes) = ReadRawValue(
+                sys, $@"ControlSet001\Enum\PCI\VEN_1414&DEV_008E&SUBSYS_00000000&REV_00\5&CD10D5F&0&0\Properties\{propertiesGuid}\0003");
+            Assert.AreEqual(0xFFFF0012u, intelVerType);
+            CollectionAssert.AreEqual(Encoding.Unicode.GetBytes("32.0.101.6876\0"), intelVerBytes);
+
+            // Verify first-boot scheduling via GuestVolumeFiles when <2 slots are enumerated vs cleanup when all 2 slots are synced.
+            Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore"));
+            using var volume = new GuestVolumeFiles(tempRoot);
+            string onceExe = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.exe");
+            string onceDat = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.dat");
+
+            VmGpuService.ScheduleVgpuMetadataOnce(volume, sys, kernel, new[] { nvSpec, intelSpec }, updatedSlots: 1);
+            Assert.IsTrue(File.Exists(onceExe), "Partial/unenumerated vGPU set must schedule first-boot compensation service binary.");
+            Assert.IsTrue(File.Exists(onceDat), "Partial/unenumerated vGPU set must schedule first-boot compensation payload.");
+            byte[] exeHeader = File.ReadAllBytes(onceExe);
+            Assert.IsTrue(exeHeader.Length > 2048 && exeHeader[0] == (byte)'M' && exeHeader[1] == (byte)'Z', "Service binary must be a valid PE executable.");
+            string dataText = File.ReadAllText(onceDat);
+            StringAssert.Contains(dataText, nvChannel);
+            StringAssert.Contains(dataText, intelChannel);
+            using (RegistryKey? svc = sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"))
+            {
+                Assert.IsNotNull(svc);
+                string img = svc!.GetValue("ImagePath", null, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? string.Empty;
+                StringAssert.Contains(img, ".exhyperv-vgpu-meta-once.exe");
+            }
+
+            VmGpuService.ScheduleVgpuMetadataOnce(volume, sys, kernel, new[] { nvSpec, intelSpec }, updatedSlots: 2);
+            Assert.IsFalse(File.Exists(onceExe), "Completed offline sync must remove stale once-service binary.");
+            Assert.IsFalse(File.Exists(onceDat), "Completed offline sync must remove stale once-service payload.");
+            Assert.IsNull(sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            Directory.Delete(tempRoot, true);
+        }
+    }
+
+    private static byte[] MakeHybridPeBinary(ushort machine, bool arm64XReloc, bool chpeMetadata, ulong arm64RelocSymbol = 6)
+    {
+        byte[] bytes = new byte[0x600];
+        bytes[0] = (byte)'M';
+        bytes[1] = (byte)'Z';
+        const int peOffset = 0x80;
+        BitConverter.GetBytes(peOffset).CopyTo(bytes, 60);
+        bytes[peOffset] = (byte)'P';
+        bytes[peOffset + 1] = (byte)'E';
+        BitConverter.GetBytes(machine).CopyTo(bytes, peOffset + 4);
+        BitConverter.GetBytes((ushort)1).CopyTo(bytes, peOffset + 6); // 1 section
+        bool isPe32Plus = machine != 0x014C;
+        ushort optSize = (ushort)(isPe32Plus ? 0xF0 : 0xE0);
+        BitConverter.GetBytes(optSize).CopyTo(bytes, peOffset + 20);
+
+        int opt = peOffset + 24;
+        BitConverter.GetBytes((ushort)(isPe32Plus ? 0x20B : 0x10B)).CopyTo(bytes, opt);
+        const ulong imageBase = 0x180000000UL;
+        const uint imageBase32 = 0x10000000u;
+        if (isPe32Plus)
+            BitConverter.GetBytes(imageBase).CopyTo(bytes, opt + 24);
+        else
+            BitConverter.GetBytes(imageBase32).CopyTo(bytes, opt + 28);
+
+        int ddLoadConfig = opt + (isPe32Plus ? 112 : 96) + 10 * 8;
+        BitConverter.GetBytes(0x1000u).CopyTo(bytes, ddLoadConfig); // LoadConfig RVA = 0x1000
+        BitConverter.GetBytes(0x100u).CopyTo(bytes, ddLoadConfig + 4);
+
+        int sec = opt + optSize;
+        Encoding.ASCII.GetBytes(".rdata").CopyTo(bytes, sec);
+        BitConverter.GetBytes(0x400u).CopyTo(bytes, sec + 8);  // VirtualSize
+        BitConverter.GetBytes(0x1000u).CopyTo(bytes, sec + 12); // VirtualAddress
+        BitConverter.GetBytes(0x400u).CopyTo(bytes, sec + 16); // SizeOfRawData
+        BitConverter.GetBytes(0x200u).CopyTo(bytes, sec + 20); // PointerToRawData
+
+        int lc = 0x200; // RVA 0x1000 -> file offset 0x200
+        BitConverter.GetBytes(0x100u).CopyTo(bytes, lc); // LoadConfig.Size
+        if (isPe32Plus && arm64XReloc)
+        {
+            BitConverter.GetBytes(imageBase + 0x1120UL).CopyTo(bytes, lc + 0xC0); // DynamicValueRelocTable VA
+            int dvrt = 0x320; // RVA 0x1120
+            BitConverter.GetBytes(1u).CopyTo(bytes, dvrt);      // version = 1
+            BitConverter.GetBytes(12u).CopyTo(bytes, dvrt + 4); // size = 12
+            BitConverter.GetBytes(arm64RelocSymbol).CopyTo(bytes, dvrt + 8);
+            BitConverter.GetBytes(0u).CopyTo(bytes, dvrt + 16); // BaseRelocSize = 0
+        }
+        else if (!isPe32Plus && chpeMetadata)
+        {
+            BitConverter.GetBytes(imageBase32 + 0x1120u).CopyTo(bytes, lc + 0x7C); // CHPEMetadataPointer
+        }
+
+        return bytes;
+    }
+
+    [TestMethod]
+    public void HybridPeVulkanScClosureAndIntelUmdGuards_PreserveExactContracts()
+    {
+        string tempRoot = CreateTempDirectory();
+        string scratch = $@"Software\ExHyperV-HybridAndGuards-{Guid.NewGuid():N}";
+        string kernel = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        try
+        {
+            // 1. Arm64X (DVRT symbol 6) vs non-Arm64X DVRT (symbol 3 -> plain Arm64) & CHPE (0x014C + CHPEMetadataPointer).
+            string arm64xPath = Path.Combine(tempRoot, "qcdxarm64x.dll");
+            string plainArm64DvrtPath = Path.Combine(tempRoot, "plain_arm64_retpoline.dll");
+            string chpePath = Path.Combine(tempRoot, "qcdxchpe.dll");
+            File.WriteAllBytes(arm64xPath, MakeHybridPeBinary(0xAA64, arm64XReloc: true, chpeMetadata: false, arm64RelocSymbol: 6));
+            File.WriteAllBytes(plainArm64DvrtPath, MakeHybridPeBinary(0xAA64, arm64XReloc: true, chpeMetadata: false, arm64RelocSymbol: 3));
+            File.WriteAllBytes(chpePath, MakeHybridPeBinary(0x014C, arm64XReloc: false, chpeMetadata: true));
+
+            Assert.AreEqual(PeBinaryArchitecture.Arm64X, PeArchitectureInspector.ReadMachine(arm64xPath));
+            Assert.AreEqual(PeBinaryArchitecture.Arm64, PeArchitectureInspector.ReadMachine(plainArm64DvrtPath));
+            Assert.AreEqual(PeBinaryArchitecture.Chpe, PeArchitectureInspector.ReadMachine(chpePath));
+            Assert.IsTrue(PeArchitectureInspector.IsX86Compatible(PeBinaryArchitecture.Chpe));
+
+            // 2. Closure InfSection + InfSectionExt + local Needs expansion + VulkanSC isolation + Intel UMD guard on Hyper-V Video.
+            string repo = Path.Combine(tempRoot, "FileRepository");
+            string intelPkg = "iigd_dch.inf_amd64_hybrid01";
+            string compPkg = "cui_dch.inf_amd64_comp01";
+            string intelDir = Directory.CreateDirectory(Path.Combine(repo, intelPkg)).FullName;
+            string compDir = Directory.CreateDirectory(Path.Combine(repo, compPkg)).FullName;
+
+            File.WriteAllText(Path.Combine(intelDir, "iigd_dch.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=Display
+                DriverVer=06/03/2025,32.0.101.6876
+
+                [iTGLD_w11_DS.NTamd64]
+                Needs=Common_DCH_Base
+
+                [Common_DCH_Base]
+                CopyINF=cui_dch.inf
+
+                [OtherLaptopSku_DS.NTamd64]
+                CopyINF=missing_laptop_only.inf
+                """);
+            File.WriteAllText(Path.Combine(compDir, "cui_dch.inf"), """
+                [Version]
+                Signature="$WINDOWS NT$"
+                Class=SoftwareComponent
+                DriverVer=06/03/2025,32.0.101.6876
+                """);
+            File.WriteAllBytes(Path.Combine(intelDir, "igd10iumd64.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(intelDir, "igd10iumd32.dll"), chpePath is var _ ? File.ReadAllBytes(chpePath) : MakePeBinary(0x014C));
+            File.WriteAllBytes(Path.Combine(intelDir, "nvvksc64.dll"), MakePeBinary(0x8664));
+            string vkScJson = Path.Combine(intelDir, "vksc64.json");
+            File.WriteAllText(vkScJson, """{"file_format_version":"1.0.0","ICD":{"library_path":".\\nvvksc64.dll"}}""");
+
+            var plan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Intel,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = repo,
+                PrimaryPackageName = intelPkg,
+                PrimaryInfRelativePath = "iigd_dch.inf",
+                PrimaryInfSection = "iTGLD_w11_DS",
+                PrimaryInfSectionExt = ".NTamd64",
+                PackageNames = new[] { intelPkg },
+                SoftwareComponentPackageNames = new[] { compPkg },
+                HostPnpExtensionsProbed = true
+            };
+
+            GpuDriverClosureResult closure = GpuDriverClosureResolver.Resolve(repo, new[] { plan }, EmptyMergedPlan());
+            Assert.AreEqual(GpuDriverClosureMode.MinimalClosure, closure.Mode, closure.Reason);
+            CollectionAssert.AreEquivalent(new[] { intelPkg, compPkg }, closure.SelectedPackageDirectories.ToArray());
+
+            using RegistryKey root = Registry.CurrentUser.CreateSubKey(scratch)!;
+            using RegistryKey adapter = root.CreateSubKey("Adapter")!;
+            adapter.SetValue("VulkanDriverName", vkScJson);
+            adapter.SetValue("VulkanSCDriverName", vkScJson);
+            var vkMap = new Dictionary<string, GpuVulkanManifestSpec>(StringComparer.OrdinalIgnoreCase);
+            var oclMap = new Dictionary<string, GpuOpenClIcdSpec>(StringComparer.OrdinalIgnoreCase);
+            GpuWindowsHostCollector.CollectKhronosFromDisplayClassKey(adapter, plan, vkMap, oclMap);
+            Assert.AreEqual(2, vkMap.Count, "Regular Vulkan and VulkanSC must occupy distinct keyspace entries.");
+            Assert.IsTrue(vkMap.Values.Any(v => !v.IsVulkanSc && v.IsDriverIcd));
+            Assert.IsTrue(vkMap.Values.Any(v => v.IsVulkanSc && !v.IsDriverIcd));
+
+            // Intel UMD guard: Hyper-V Video slot 0000 must NOT receive UserModeDriverName, while vrd.inf slot 0001 MUST receive it!
+            using RegistryKey sys = root.CreateSubKey("GuestSystem")!;
+            using (var sel = sys.CreateSubKey("Select")!) sel.SetValue("Current", 1);
+            using RegistryKey hv0000 = sys.CreateSubKey($@"ControlSet001\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\0000")!;
+            hv0000.SetValue("InfPath", "wvmbusvideo.inf");
+            hv0000.SetValue("DriverDesc", "Microsoft Hyper-V Video");
+            hv0000.SetValue("ProviderName", "Microsoft");
+            using RegistryKey vrd0001 = sys.CreateSubKey($@"ControlSet001\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\0001")!;
+            vrd0001.SetValue("InfPath", "vrd.inf");
+
+            var umdVal = new GpuRegistryValueSpec(
+                "UserModeDriverName",
+                nameof(RegistryValueKind.MultiString),
+                MultiStringValue: new[] { $@"C:\Windows\System32\HostDriverStore\FileRepository\{intelPkg}\igd10iumd64.dll", "<>" });
+            var oclVal = new GpuRegistryValueSpec(
+                "OpenCLDriverName",
+                nameof(RegistryValueKind.String),
+                StringValue: $@"C:\Windows\System32\HostDriverStore\FileRepository\{intelPkg}\igdrcl64.dll");
+            var intelMerged = new GpuWindowsMergedPlan(
+                new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true),
+                Array.Empty<GpuBoundFilePromotion>(),
+                null,
+                new[]
+                {
+                    new GpuIntelRuntimeSpec("0000", new[] { umdVal, oclVal }, null),
+                    new GpuIntelRuntimeSpec("0001", new[] { umdVal, oclVal }, null)
+                },
+                Array.Empty<GpuMftRegistrationSpec>(),
+                vkMap.Values.ToArray(),
+                Array.Empty<GpuOpenClIcdSpec>(),
+                null,
+                null);
+
+            GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(sys, kernel + @"\GuestSystem", intelMerged);
+            Assert.IsNull(hv0000.GetValue("UserModeDriverName"), "wvmbusvideo.inf synthetic display adapter must not have UserModeDriverName overwritten!");
+            Assert.IsNotNull(hv0000.GetValue("OpenCLDriverName"), "Compute runtime values must still be written to projected slot 0000.");
+            CollectionAssert.AreEqual(umdVal.MultiStringValue, (string[])vrd0001.GetValue("UserModeDriverName")!);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            Directory.Delete(tempRoot, true);
+        }
+    }
+
+    private static (uint Type, byte[] Data) ReadRawValue(RegistryKey root, string relativePath)
+    {
+        using RegistryKey? key = root.OpenSubKey(relativePath);
+        Assert.IsNotNull(key);
+        uint size = 0;
+        uint type;
+        int queryResult = RegQueryValueExW(key!.Handle, string.Empty, 0, out type, nint.Zero, ref size);
+        Assert.IsTrue(queryResult is 0 or 234);
+        nint buffer = Marshal.AllocHGlobal(checked((int)size));
+        try
+        {
+            Assert.AreEqual(0, RegQueryValueExW(key.Handle, string.Empty, 0, out type, buffer, ref size));
+            byte[] data = new byte[checked((int)size)];
+            Marshal.Copy(buffer, data, 0, checked((int)size));
+            return (type, data);
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
+    }
+
     [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int RegCreateKeyExW(
         SafeRegistryHandle hKey,
@@ -1763,6 +2227,15 @@ public sealed class WindowsGpuPvCustomizationTests
         uint dwType,
         nint lpData,
         uint cbData);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern int RegQueryValueExW(
+        SafeRegistryHandle hKey,
+        string lpValueName,
+        int lpReserved,
+        out uint lpType,
+        nint lpData,
+        ref uint lpcbData);
 
     [DllImport("advapi32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int RegSaveKeyW(
