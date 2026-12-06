@@ -254,23 +254,6 @@ public sealed class LinuxGpuPvTests
             Assert.AreEqual(downloaded, cachedHit);
             Assert.AreEqual(1, downloadRequests, "Cache hit matching SHA256SUMS should skip re-downloading");
 
-            // Failover from primary returning HTML/non-sums redirect to secondary CDN candidate
-            using var failoverHandler = new StubHttpHandler(url =>
-            {
-                if (url.StartsWith("https://exhyperv.com/", StringComparison.Ordinal))
-                    return (HttpStatusCode.OK, Encoding.UTF8.GetBytes("<html><body>redirect</body></html>"));
-                if (url.EndsWith("/SHA256SUMS", StringComparison.Ordinal))
-                    return (HttpStatusCode.OK, Encoding.UTF8.GetBytes(sumsBody));
-                return (HttpStatusCode.OK, zipBytes);
-            });
-            using var failoverClient = new HttpClient(failoverHandler);
-            string failoverPath = await LinuxGpuPvBundleService.DownloadLatestFromCandidatesCoreAsync(
-                failoverClient,
-                LinuxGpuPvBundleService.DefaultCdnBaseUrls,
-                Path.Combine(tempDir, "cache-failover"),
-                expectedArch);
-            Assert.IsTrue(File.Exists(failoverPath));
-
             using var failHandler = new StubHttpHandler(_ => (HttpStatusCode.BadGateway, Array.Empty<byte>()));
             using var failClient = new HttpClient(failHandler);
             var ex = await Assert.ThrowsExactlyAsync<LinuxBundleException>(() =>

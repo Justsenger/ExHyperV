@@ -17,11 +17,6 @@ internal static class LinuxGpuPvBundleService
     internal const string GuestSetupCommand = "sudo mount -L GPUPV /mnt && sudo sh /mnt/setup";
     internal const string IsoVolumeLabel = "GPUPV";
     internal const string DefaultCdnBaseUrl = "https://exhyperv.com/packages/linux-gpupv";
-    internal static readonly string[] DefaultCdnBaseUrls =
-    [
-        DefaultCdnBaseUrl,
-        "https://preview.exhyperv.com/packages/linux-gpupv"
-    ];
     private const string Sha256SumsAssetName = "SHA256SUMS";
     internal const string SolidModulesArchivePath = "prebuilt/modules.tar.xz";
     internal static readonly string[] RequiredLibraries = ["libdxcore.so", "libd3d12.so", "libd3d12core.so"];
@@ -106,7 +101,7 @@ internal static class LinuxGpuPvBundleService
     internal static Task<string> DownloadLatestAsync(
         Action<int, string>? progress = null,
         CancellationToken cancellationToken = default)
-        => DownloadLatestFromCandidatesCoreAsync(SharedHttpClient, DefaultCdnBaseUrls, GetDefaultCacheDirectory(), GetTargetArchitecture(), progress, cancellationToken);
+        => DownloadLatestCoreAsync(SharedHttpClient, DefaultCdnBaseUrl, GetDefaultCacheDirectory(), GetTargetArchitecture(), progress, cancellationToken);
 
     internal static Task<string> DownloadLatestCoreAsync(
         HttpClient httpClient,
@@ -116,37 +111,6 @@ internal static class LinuxGpuPvBundleService
         Action<int, string>? progress = null,
         CancellationToken cancellationToken = default) =>
         DownloadFromCdnInternalAsync(httpClient, cdnBaseUrl, cacheDirectory, expectedArch, progress, cancellationToken);
-
-    internal static async Task<string> DownloadLatestFromCandidatesCoreAsync(
-        HttpClient httpClient,
-        IReadOnlyList<string> cdnBaseUrls,
-        string cacheDirectory,
-        string expectedArch,
-        Action<int, string>? progress = null,
-        CancellationToken cancellationToken = default)
-    {
-        Exception? lastError = null;
-        for (int i = 0; i < cdnBaseUrls.Count; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                return await DownloadFromCdnInternalAsync(
-                    httpClient,
-                    cdnBaseUrls[i],
-                    cacheDirectory,
-                    expectedArch,
-                    progress,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex) when (i + 1 < cdnBaseUrls.Count)
-            {
-                lastError = ex;
-            }
-        }
-        throw lastError ?? new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleArchAssetMissing, expectedArch));
-    }
 
     private static async Task<string> DownloadFromCdnInternalAsync(
         HttpClient httpClient,
