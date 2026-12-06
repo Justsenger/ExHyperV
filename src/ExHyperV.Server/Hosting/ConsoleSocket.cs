@@ -21,7 +21,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     private ConsolePacket? pending;
     private ConsoleCursor? pendingCursor;
     private ConsoleCursorState? pendingPosition;
-    private bool cursorPending, stopped, needsKey = true;
+    private bool cursorPending, stopped, disconnectQueued, needsKey = true;
     private long baseline = -1, displayed = -1, lastMode = -1000;
     private string activeEncoding = Choose(request.Encoding);
     private bool hostCursor => request.Options.HostCursor;
@@ -74,6 +74,7 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         Bind(true);
         group = source.Subscribe(this, activeEncoding);
         if (connection.State == ConsoleConnectionState.Connected) Connected();
+        else if (source.IsDead) Disconnected(source.DisconnectInfo ?? new(0, null));
         if (V2 && connection.Video is IConsoleCursorStateSource { CursorState: { } cursor }) CursorState(cursor);
     }
 
@@ -153,7 +154,10 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
     }
     internal void Transport(ConsoleMediaGroup sender, string transportKind, ulong surfaceEpoch)
     {
-        if (V2 && group == sender) Control(new { type = "transport", transportKind, surfaceEpoch });
+        lock (gate)
+        {
+            if (V2 && group == sender) Control(new { type = "transport", transportKind, surfaceEpoch });
+        }
     }
     internal void MediaFailed() => peer.Stop();
     internal void EncodingChanged(ConsoleMediaGroup sender, string encoding)
@@ -225,6 +229,11 @@ internal sealed class ConsoleSocket(SocketPeer peer, ConsoleSource source, Conso
         {
             if (stopped) return;
             bool terminal = value is State { StateName: "Disconnected" };
+            if (terminal)
+            {
+                if (disconnectQueued) return;
+                disconnectQueued = true;
+            }
             if (value is State state) value = new { type = "state", state = state.StateName, state.ErrorCode, state.Error };
             var json = JsonSerializer.SerializeToUtf8Bytes(value, SocketPeer.Json);
             if (controls.Count >= 32 || json.Length > MaxControlBytes - controlBytes)

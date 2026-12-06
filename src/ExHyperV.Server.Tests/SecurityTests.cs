@@ -470,6 +470,88 @@ public sealed class SecurityTests
         Assert.Throws<UnauthorizedAccessException>(() => store.Load());
     }
 
+    [TestMethod]
+    public void CustomStateDirAndServerConfigEnforceProtectedAclAndRejectUntrustedWriters()
+    {
+        var cfgStore = new ServerConfigStore(directory);
+        var opts = LaunchOptions.Parse(["--state-dir", directory, "--read-only"]);
+        cfgStore.Save(opts);
+
+        var dirSec = new DirectoryInfo(directory).GetAccessControl();
+        Assert.IsTrue(dirSec.AreAccessRulesProtected);
+        var cfgFile = new FileInfo(Path.Combine(directory, "server.json"));
+        var cfgSec = cfgFile.GetAccessControl();
+        Assert.IsTrue(cfgSec.AreAccessRulesProtected);
+        Assert.IsTrue(cfgStore.Load()!.ReadOnly);
+
+        cfgSec.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.WorldSid, null), FileSystemRights.Write, AccessControlType.Allow));
+        cfgFile.SetAccessControl(cfgSec);
+        Assert.Throws<UnauthorizedAccessException>(() => cfgStore.Load());
+    }
+
+    [TestMethod]
+    public async Task ServerLocalFilePathsBlocksUncAdsAndDevicePathsWhileKeepingSerialPipes()
+    {
+        var catalog = new ExHyperV.Server.Api.ApiCatalog();
+        var objects = new ExHyperV.Server.Api.ApiObjects();
+        var codec = new ExHyperV.Server.Api.ApiCodec(catalog, objects);
+        var execution = new ExHyperV.Server.Api.ApiExecution(catalog, objects, codec, Microsoft.Extensions.Logging.Abstractions.NullLogger<ExHyperV.Server.Api.ApiExecution>.Instance);
+        using var feed = new ExHyperV.Server.Api.ApiFeed(codec);
+        var op = new ExHyperV.Server.Api.ApiOperation { Feed = feed };
+
+        var probeMethod = typeof(WindowsInstallationMedia).GetMethod(nameof(WindowsInstallationMedia.ProbeAsync))!;
+        foreach (string bad in new[] { @"\\10.0.0.1\share\win.iso", @"//127.0.0.1/share/win.iso", @"\\?\C:\win.iso", @"\\.\C:\win.iso", @"C:\win.iso:ads", @"C:relative.iso" })
+        {
+            var args = JsonSerializer.SerializeToElement(new { isoPath = bad, generation = 2 });
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                execution.InvokeAsync(ExHyperV.Server.Api.ApiCatalog.Id(probeMethod), args, null, null, null, op));
+        }
+
+        // Named pipe helper on VmSerialPortService must still accept \\.\pipe\ paths without being treated as a disk file.
+        var pipeCheck = typeof(VmSerialPortService).GetMethod(nameof(VmSerialPortService.GetPipePathError))!;
+        var pipeArgs = JsonSerializer.SerializeToElement(new { pipePath = @"\\.\pipe\exhyperv-com1" });
+        object? pipeErr = await execution.InvokeAsync(ExHyperV.Server.Api.ApiCatalog.Id(pipeCheck), pipeArgs, null, null, null, op);
+        Assert.IsNull(pipeErr);
+    }
+
+    [TestMethod]
+    public async Task ChangePasswordReleasesLoginSlotsBeforeAwaitingSlowSocketRevocation()
+    {
+        var auth = new Authentication(LaunchOptions.Parse(["--state-dir", directory]), Root, TimeProvider.System);
+        auth.SetPassword("old-password-123");
+        var session = auth.Login(new("old-password-123", null, "viewer"), "127.0.0.1");
+        var grant = auth.Principal(session.SessionId);
+
+        var unblockDrain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var abortEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ActiveSocket slowSocket = null!;
+        slowSocket = new ActiveSocket(() =>
+        {
+            abortEntered.TrySetResult();
+            _ = Task.Run(async () =>
+            {
+                await unblockDrain.Task;
+                auth.Unregister(slowSocket);
+            });
+        });
+        auth.Register(grant, slowSocket);
+
+        // Start 4 concurrent password rotations? No, 1 slow drain + verify all 4 loginSlots remain available!
+        var changeTask = auth.ChangePasswordAsync(grant, new("new-password-456", CurrentPassword: "old-password-123"), "127.0.0.1");
+        await abortEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Old session must already be rejected and zero frames deliverable, AND all 4 loginSlots must be free!
+        Assert.IsFalse(auth.Authenticate(session.Token, out _));
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await slowSocket.Deliver(() => ValueTask.CompletedTask, video: true));
+
+        var logins = await Task.WhenAll(Enumerable.Range(0, 4).Select(i =>
+            Task.Run(() => auth.Login(new("new-password-456", null, $"client-{i}"), $"10.0.0.{i + 1}"))));
+        Assert.HasCount(4, logins);
+
+        unblockDrain.TrySetResult();
+        await changeTask.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset now = DateTimeOffset.UnixEpoch;

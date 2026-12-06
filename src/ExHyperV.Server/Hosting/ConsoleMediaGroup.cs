@@ -39,6 +39,8 @@ internal sealed class ConsoleMediaGroup
     private long? activeAdapter;
     private bool cpuFallback;
     private long firstFrameDeadline;
+    private long lastSkippedSequence = -1;
+    private int consecutiveGpuSkips;
 
     internal void AwaitFirstFrame()
     {
@@ -183,7 +185,11 @@ internal sealed class ConsoleMediaGroup
         try
         {
             using var frame = gpu!.TakeLatest();
-            if (frame == null) return;
+            if (frame == null)
+            {
+                if (force) lock (gate) refresh = true;
+                return;
+            }
             if (ConsolePayload.IsDesktopSize(frame.Width, frame.Height))
             {
                 if (width != frame.Width || height != frame.Height || activeAdapter != frame.AdapterLuid)
@@ -197,7 +203,23 @@ internal sealed class ConsoleMediaGroup
                 {
                     using (annexB)
                     {
-                        if (annexB == null) return;
+                        if (annexB == null)
+                        {
+                            if (lastSkippedSequence == frame.Sequence) consecutiveGpuSkips++;
+                            else { lastSkippedSequence = frame.Sequence; consecutiveGpuSkips = 1; }
+                            lock (gate)
+                            {
+                                if (force) refresh = true;
+                                if (!closed && !cpuFallback && (force || targets.Any(v => v.NeedsKey)) && consecutiveGpuSkips <= 8)
+                                {
+                                    gpuReady = true;
+                                    wake.Writer.TryWrite(true);
+                                }
+                            }
+                            return;
+                        }
+                        consecutiveGpuSkips = 0;
+                        lastSkippedSequence = -1;
                         using var packet = ConsoleWire.H264(annexB.Bytes, frame.Sequence, timestamp, width, height, key, true);
                         foreach (var viewer in targets)
                         {
@@ -259,7 +281,18 @@ internal sealed class ConsoleMediaGroup
                 idlePending = true;
                 return;
             }
-            if (ok) return;
+            if (ok)
+            {
+                if (force)
+                {
+                    lock (gate)
+                    {
+                        refresh = true;
+                        if (!closed && pending != null) wake.Writer.TryWrite(true);
+                    }
+                }
+                return;
+            }
             failed = true;
             encoder?.Dispose(); encoder = null;
             foreach (var viewer in targets) viewer.EncodingChanged(this, "deflate");

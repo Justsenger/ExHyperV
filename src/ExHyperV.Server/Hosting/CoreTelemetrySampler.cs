@@ -66,7 +66,7 @@ internal sealed class CoreTelemetrySampler : ITelemetrySampler
         {
             "cpu" => [VmProcessorFields.UsagePercent, VmProcessorMetricFields.UsagePercent],
             "memory" => [VmMemoryFields.AssignedMiB, VmMemoryFields.DemandMiB, VmMemoryFields.GuestAvailableMiB, VmMemoryFields.PressurePercent, VmMemoryFields.SmartPagingMiB],
-            "disk" => [VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond],
+            "disk" => [VmStorageFields.ReadBytesPerSecond, VmStorageFields.WriteBytesPerSecond, VmStorageFields.FileSizeBytes],
             "network" => [VmNetworkFields.DeviceId, VmNetworkFields.MacAddress, VmNetworkFields.SendBytesPerSecond, VmNetworkFields.ReceiveBytesPerSecond],
             "gpu" => [VmGpuPerformanceFields.Gpu3d, VmGpuPerformanceFields.GpuCopy, VmGpuPerformanceFields.GpuEncode, VmGpuPerformanceFields.GpuDecode, VmGpuPerformanceFields.GpuCompute],
             _ => throw new ArgumentException("未知的虚拟机遥测指标。")

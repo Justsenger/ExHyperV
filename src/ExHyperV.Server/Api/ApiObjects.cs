@@ -89,7 +89,19 @@ internal sealed class ApiObjects
 
     private static long RetainedBytes(object value)
     {
-        try { return value switch { byte[] buffer => buffer.LongLength, MemoryStream stream => stream.Length, ConsoleFrame frame => frame.ByteLength, _ => 0L }; }
+        try
+        {
+            return value switch
+            {
+                byte[] buffer => buffer.LongLength,
+                MemoryStream stream => stream.Length,
+                ConsoleFrame frame => frame.ByteLength,
+                ExHyperV.Models.VmScreenshotImage image => image.Stride > 0
+                    ? (long)image.Stride * image.Height
+                    : (long)image.Width * image.Height * 2L,
+                _ => 0L
+            };
+        }
         catch (ObjectDisposedException) { return 0; }
     }
 

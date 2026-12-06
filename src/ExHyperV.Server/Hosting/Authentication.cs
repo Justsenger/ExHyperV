@@ -200,6 +200,12 @@ internal sealed class Authentication
 
     internal async Task SetPasswordAsync(string value)
     {
+        var sockets = RotatePassword(value);
+        await Task.WhenAll(sockets.Select(socket => socket.Revoke()));
+    }
+
+    private ActiveSocket[] RotatePassword(string value)
+    {
         var hash = PasswordHash.Create(value);
         ActiveSocket[] sockets;
         lock (gate)
@@ -211,7 +217,8 @@ internal sealed class Authentication
             version++;
             sockets = active.Keys.ToArray();
         }
-        await Task.WhenAll(sockets.Select(socket => socket.Revoke()));
+        foreach (var socket in sockets) _ = socket.Revoke();
+        return sockets;
     }
 
     internal void SetPassword(string value) => SetPasswordAsync(value).GetAwaiter().GetResult();
@@ -222,6 +229,7 @@ internal sealed class Authentication
             throw new UnauthorizedAccessException("匿名回环连接禁止设置持久化口令，请使用 --set-password 命令行或根令牌。");
         string clientKey = NormalizeClientKey(remote);
         if (!await loginSlots.WaitAsync(0)) throw new LoginLimitedException();
+        ActiveSocket[] sockets;
         try
         {
             if (caller.Subject != "root")
@@ -229,9 +237,10 @@ internal sealed class Authentication
                 bool verified = Verify(clientKey, request.CurrentPassword, request.Token, out var snapshot);
                 lock (gate) FinishAttempt(clientKey, verified && snapshot == password);
             }
-            await SetPasswordAsync(request.Password);
+            sockets = RotatePassword(request.Password);
         }
         finally { loginSlots.Release(); }
+        await Task.WhenAll(sockets.Select(socket => socket.Revoke()));
     }
 
     internal SocketAuthorization Principal(Guid? sessionId, bool anonymous = false)

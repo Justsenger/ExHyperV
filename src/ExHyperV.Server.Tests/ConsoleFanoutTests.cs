@@ -214,4 +214,79 @@ public sealed partial class ConsoleFanoutTests
         Assert.AreEqual(0, fake.LiveFrames);
         Assert.AreEqual(0, fake.FrameListeners);
     }
+
+    [TestMethod]
+    public async Task DisconnectedEnhancedConsoleCleansUpControllerAndRebuildsOnReconnect()
+    {
+        int createdCount = 0;
+        FakeConsole? activeFake = null;
+        await using var host = await SocketHost.Start(configure: s =>
+            s.AddSingleton<IConsoleSessionFactory>(new DelegatingConsoleFactory((opts, backend) =>
+            {
+                Interlocked.Increment(ref createdCount);
+                activeFake = new DisconnectingFakeConsole { Options = opts };
+                return activeFake;
+            })), root: Root);
+
+        var sources = host.App.Services.GetRequiredService<ConsoleSources>();
+        var login = await Login(host);
+        using (var ws1 = await Connect(host, login, "RdpEnhanced", "bgra", "Watch", "Control"))
+        {
+            await ws1.Json("control");
+            ((DisconnectingFakeConsole)activeFake!).PassiveDrop();
+            JsonElement disc;
+            do
+            {
+                disc = await ws1.Json("state");
+            } while (disc.GetProperty("state").GetString() != "Disconnected");
+            Assert.AreEqual("Disconnected", disc.GetProperty("state").GetString());
+            await ws1.Close();
+        }
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (sources.TrackedControllerCount != 0)
+            await Task.Delay(10, deadline.Token);
+        Assert.AreEqual(0, sources.TrackedControllerCount);
+        Assert.AreEqual(1, createdCount);
+
+        // Shared RdpBasic passive disconnect while viewer1 is still open must evict dead source when viewer2 connects.
+        var basicConnections = new List<DisconnectingFakeConsole>();
+        await using var sharedHost = await SocketHost.Start(configure: s =>
+            s.AddSingleton<IConsoleSessionFactory>(new DelegatingConsoleFactory((opts, _) =>
+            {
+                var conn = new DisconnectingFakeConsole { Options = opts };
+                lock (basicConnections) basicConnections.Add(conn);
+                return conn;
+            })), root: Root);
+        var loginA = await Login(sharedHost);
+        var loginB = await Login(sharedHost);
+        using var first = await Connect(sharedHost, loginA, "RdpBasic", "bgra", "Watch");
+        await first.Json("control");
+        basicConnections[0].PassiveDrop();
+
+        using var second = await Connect(sharedHost, loginB, "RdpBasic", "bgra", "Watch");
+        var secondCaps = await second.Json("capabilities");
+        Assert.AreEqual("RdpBasic", secondCaps.GetProperty("backendId").GetString());
+        Assert.HasCount(2, basicConnections);
+        await first.Close();
+        await second.Close();
+    }
+
+    private sealed class DelegatingConsoleFactory(Func<ConsoleConnectionOptions, string, IConsoleConnection> factory) : IConsoleSessionFactory
+    {
+        public Task<ConsoleVmPolicy> Inspect(Guid vm, CancellationToken token) =>
+            Task.FromResult(new ConsoleVmPolicy(ConsoleRights.All, ConsoleRights.All, true));
+        public IConsoleConnection Create(ConsoleConnectionOptions options, string backend) => factory(options, backend);
+    }
+
+    private sealed class DisconnectingFakeConsole : FakeConsole
+    {
+        private bool dropped;
+        public void PassiveDrop()
+        {
+            dropped = true;
+            End();
+        }
+        public new bool ReleaseAllInputs() => !dropped && base.ReleaseAllInputs();
+    }
 }

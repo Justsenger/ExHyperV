@@ -7,7 +7,14 @@ internal sealed class ConsoleIpcServerProvider(ConsoleIpcDiscovery discovery) : 
 {
     private readonly ConsoleIpcClient client = new(discovery, 2);
     public string BackendId => ConsoleDirectory.ExtensionSlot;
-    internal ConsoleExtensionSnapshot HostStatus => client.Inspect(Guid.Empty, "", wait: true).Snapshot;
+    internal ConsoleExtensionSnapshot HostStatus
+    {
+        get
+        {
+            try { return client.Inspect(Guid.Empty, "", wait: true).Snapshot; }
+            catch { return IpcAccess.Offline().Snapshot; }
+        }
+    }
 
     public ExtensionAccess Inspect(Guid vm, SocketAuthorization viewer)
     {

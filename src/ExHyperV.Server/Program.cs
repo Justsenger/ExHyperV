@@ -153,13 +153,12 @@ internal static class Program
         }
         var app = builder.Build();
         // Synchronous HTTP calls may be waiting for a Core decision while Kestrel drains requests.
-        app.Lifetime.ApplicationStopping.Register(app.Services.GetRequiredService<ApiExecution>().BeginStop);
+        var resources = app.Services.GetRequiredService<LoginResources>();
+        app.Lifetime.ApplicationStopping.Register(resources.BeginStop);
         app.Lifetime.ApplicationStopping.Register(app.Services.GetRequiredService<SocketSessions>().BeginStop);
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
         app.UseRouting();
         app.Use((context, next) => HttpAccess.Invoke(context, next, options, auth));
-        var resources = app.Services.GetRequiredService<LoginResources>();
-        app.Lifetime.ApplicationStopping.Register(resources.BeginStop);
         app.Use((context, next) => resources.Invoke(context, next));
         Endpoints.Map(app, options, auth);
         SocketRoutes.Map(app);

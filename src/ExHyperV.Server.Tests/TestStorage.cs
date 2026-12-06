@@ -1,8 +1,24 @@
+using System.Security.AccessControl;
+using ExHyperV.Server.Hosting;
+
 namespace ExHyperV.Server.Tests;
 
 internal static class TestStorage
 {
-    internal static string CreatePath() => Path.Combine(AppContext.BaseDirectory, "test-state", Guid.NewGuid().ToString("N"));
+    private static readonly object Gate = new();
+
+    internal static string CreatePath()
+    {
+        string baseRoot = Path.Combine(AppContext.BaseDirectory, "test-state");
+        lock (Gate)
+        {
+            var acl = StateFiles.CreateProtectedDirectoryAcl();
+            FileSystemAclExtensions.CreateDirectory(acl, baseRoot);
+            new DirectoryInfo(baseRoot).SetAccessControl(acl);
+        }
+        return Path.Combine(baseRoot, Guid.NewGuid().ToString("N"));
+    }
+
     internal static void Delete(string directory)
     {
         string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "test-state")) + Path.DirectorySeparatorChar;

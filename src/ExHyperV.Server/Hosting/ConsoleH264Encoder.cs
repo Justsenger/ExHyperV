@@ -105,6 +105,7 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
     internal int Height { get; }
     internal bool IsHardware { get; }
     internal string VideoProcessorStatus => processorStatus;
+    internal bool SkippedGpuFrame => skippedGpuFrame;
 
     private nint activate;
     private nint transform;
@@ -196,21 +197,34 @@ internal sealed unsafe partial class ConsoleH264Encoder : IDisposable
         // (including Qualcomm HW H.264 MFT) deadlock on teardown if called across different ThreadPool threads.
         var thread = new Thread(() =>
         {
-            using var com = new ComScope();
             ConsoleH264Encoder? enc = null;
-            if (preferHardware)
+            try
             {
-                enc = TryCreateWithFlags(width, height, MftEnumFlagHardware | MftEnumFlagSortAndFilter, isHardware: true, out localDiag, adapterLuid);
-            }
-            if (enc == null)
-            {
-                enc = TryCreateWithFlags(width, height, MftEnumFlagSyncMft | MftEnumFlagAsyncMft | MftEnumFlagSortAndFilter, isHardware: false, out var swDiag);
-                if (enc == null) localDiag ??= swDiag;
-            }
+                using var com = new ComScope();
+                if (preferHardware)
+                {
+                    enc = TryCreateWithFlags(width, height, MftEnumFlagHardware | MftEnumFlagSortAndFilter, isHardware: true, out localDiag, adapterLuid);
+                }
+                if (enc == null)
+                {
+                    enc = TryCreateWithFlags(width, height, MftEnumFlagSyncMft | MftEnumFlagAsyncMft | MftEnumFlagSortAndFilter, isHardware: false, out var swDiag);
+                    if (enc == null) localDiag ??= swDiag;
+                }
 
-            if (enc != null) enc.workerThread = Thread.CurrentThread;
-            created = enc;
-            initDone.Set();
+                if (enc != null) enc.workerThread = Thread.CurrentThread;
+                created = enc;
+            }
+            catch (Exception ex)
+            {
+                localDiag = ex.Message;
+                try { enc?.DisposeCore(); } catch { }
+                created = null;
+                enc = null;
+            }
+            finally
+            {
+                initDone.Set();
+            }
             enc?.RunWorkerLoop();
         })
         {

@@ -1,7 +1,9 @@
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 
 namespace ExHyperV.Server.Hosting;
 
@@ -30,8 +32,7 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory, cr
     {
         try
         {
-            VerifyFile(FilePath);
-            using var file = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var file = OpenVerifiedRead(FilePath);
             if (file.Length <= 4096 && JsonSerializer.Deserialize<PasswordHash>(file) is
                 { Iterations: >= 100_000 and <= 2_000_000, Salt.Length: 32, Hash.Length: 32 } hash) return hash;
             throw new InvalidDataException("auth.json 的口令记录无效。");
@@ -47,7 +48,7 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory, cr
 
     internal void Clear()
     {
-        try { VerifyFile(FilePath); File.Delete(FilePath); }
+        try { DeleteVerifiedFile(FilePath); }
         catch (DirectoryNotFoundException) { }
         catch (FileNotFoundException) { }
     }
@@ -55,31 +56,82 @@ internal sealed class PasswordStore(string directory) : StateFiles(directory, cr
 
 internal class StateFiles(string directory, bool credential = false)
 {
+    private const uint GenericRead = 0x80000000u;
+    private const uint ReadControl = 0x00020000u;
+    private const uint DeleteAccess = 0x00010000u;
+    private const uint FileFlagOpenReparsePoint = 0x00200000u;
+    private const uint FileFlagBackupSemantics = 0x02000000u;
+    private const int ErrorFileNotFound = 2;
+    private const int ErrorPathNotFound = 3;
+    private const int ErrorAccessDenied = 5;
+    private const int FileDispositionInfoClass = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ByHandleFileInformation
+    {
+        public uint FileAttributes;
+        public uint CreationTimeLow;
+        public uint CreationTimeHigh;
+        public uint LastAccessTimeLow;
+        public uint LastAccessTimeHigh;
+        public uint LastWriteTimeLow;
+        public uint LastWriteTimeHigh;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh;
+        public uint FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+    }
+
     protected string StatePath(string name) => Path.Combine(directory, name);
 
-    protected void VerifyFile(string path)
+    protected FileStream OpenVerifiedRead(string path)
     {
         VerifyDirectory();
-        var attributes = File.GetAttributes(path);
-        if (DefaultLocation || credential)
-            VerifyTrusted(attributes, () => new FileInfo(path).GetAccessControl(), credential);
-        else RejectReparsePoint(attributes);
+        SafeFileHandle handle = OpenNoFollow(path, GenericRead | ReadControl, FileShare.Read | FileShare.Delete, directory: false);
+        try
+        {
+            VerifyOpenFileHandle(handle);
+            var stream = new FileStream(handle, FileAccess.Read);
+            handle = null!;
+            return stream;
+        }
+        finally
+        {
+            handle?.Dispose();
+        }
+    }
+
+    protected void DeleteVerifiedFile(string path)
+    {
+        VerifyDirectory();
+        using var handle = OpenNoFollow(path, ReadControl | DeleteAccess, FileShare.ReadWrite | FileShare.Delete, directory: false);
+        VerifyOpenFileHandle(handle);
+        unsafe
+        {
+            byte dispose = 1;
+            if (!SetFileInformationByHandle(handle, FileDispositionInfoClass, &dispose, 1))
+                Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
+        }
     }
 
     protected void Write(string path, Action<Stream> serialize)
     {
         VerifyAncestors();
-        if (DefaultLocation) CreateDefaultDirectory();
-        else Directory.CreateDirectory(directory);
+        CreateProtectedDirectory();
         VerifyDirectory();
-        try { VerifyFile(path); } catch (FileNotFoundException) { }
+        try
+        {
+            using var existing = OpenNoFollow(path, ReadControl, FileShare.ReadWrite | FileShare.Delete, directory: false);
+            VerifyOpenFileHandle(existing);
+        }
+        catch (FileNotFoundException) { }
         var temporary = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            using (var file = credential
-                ? new FileInfo(temporary).Create(FileMode.CreateNew, FileSystemRights.FullControl, FileShare.None,
-                    4096, FileOptions.None, (FileSecurity)ProtectedAcl(false))
-                : new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var file = new FileInfo(temporary).Create(FileMode.CreateNew, FileSystemRights.FullControl, FileShare.None,
+                4096, FileOptions.None, (FileSecurity)ProtectedAcl(false)))
             {
                 serialize(file);
                 file.Flush(flushToDisk: true);
@@ -89,16 +141,65 @@ internal class StateFiles(string directory, bool credential = false)
         finally { File.Delete(temporary); }
     }
 
-    private static void VerifyTrustedDirectory(string directory)
+    private void VerifyOpenFileHandle(SafeFileHandle handle)
     {
-        var info = new DirectoryInfo(directory);
-        VerifyTrusted(File.GetAttributes(directory), () => info.GetAccessControl());
+        if (!GetFileInformationByHandle(handle, out var info))
+            Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
+        var attributes = (FileAttributes)info.FileAttributes;
+        if ((attributes & FileAttributes.Directory) != 0)
+            throw new UnauthorizedAccessException("状态文件路径不能是目录。");
+        VerifyTrusted(attributes, () => ReadHandleAcl(handle, isDirectory: false), credential);
     }
 
-    private bool DefaultLocation => Path.TrimEndingDirectorySeparator(directory).Equals(LaunchOptions.DefaultDirectory, StringComparison.OrdinalIgnoreCase);
+    private static void VerifyTrustedDirectory(string directory)
+    {
+        using var handle = OpenNoFollow(directory, ReadControl, FileShare.ReadWrite | FileShare.Delete, directory: true);
+        if (!GetFileInformationByHandle(handle, out var info))
+            Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
+        VerifyTrusted((FileAttributes)info.FileAttributes, () => ReadHandleAcl(handle, isDirectory: true));
+    }
 
-    private void CreateDefaultDirectory() =>
+    private static SafeFileHandle OpenNoFollow(string path, uint access, FileShare share, bool directory)
+    {
+        uint flags = FileFlagOpenReparsePoint | (directory ? FileFlagBackupSemantics : 0u);
+        var handle = CreateFileW(path, access, share, 0, FileMode.Open, flags, 0);
+        if (!handle.IsInvalid) return handle;
+        int error = Marshal.GetLastWin32Error();
+        handle.Dispose();
+        if (error == ErrorFileNotFound)
+            throw directory ? new DirectoryNotFoundException() : new FileNotFoundException(null, path);
+        if (error == ErrorPathNotFound)
+            throw new DirectoryNotFoundException();
+        if (error == ErrorAccessDenied)
+            throw new UnauthorizedAccessException("状态路径不能是重解析点或访问权限不安全。");
+        Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
+        throw new IOException("无法打开状态路径。");
+    }
+
+    private static FileSystemSecurity ReadHandleAcl(SafeFileHandle handle, bool isDirectory)
+    {
+        uint err = GetSecurityInfo(handle, 1, 5u, out _, out _, out _, out _, out nint sd);
+        if (err != 0 || sd == 0)
+            throw new UnauthorizedAccessException("状态路径的所有者或访问权限不安全，请检查权限。");
+        try
+        {
+            uint len = GetSecurityDescriptorLength(sd);
+            byte[] binary = new byte[len];
+            Marshal.Copy(sd, binary, 0, (int)len);
+            FileSystemSecurity security = isDirectory ? new DirectorySecurity() : new FileSecurity();
+            security.SetSecurityDescriptorBinaryForm(binary);
+            return security;
+        }
+        finally
+        {
+            LocalFree(sd);
+        }
+    }
+
+    private void CreateProtectedDirectory() =>
         FileSystemAclExtensions.CreateDirectory((DirectorySecurity)ProtectedAcl(true), directory);
+
+    internal static DirectorySecurity CreateProtectedDirectoryAcl() => (DirectorySecurity)ProtectedAcl(true);
 
     private static FileSystemSecurity ProtectedAcl(bool forDirectory)
     {
@@ -106,10 +207,11 @@ internal class StateFiles(string directory, bool credential = false)
         security.SetAccessRuleProtection(true, false);
         using var identity = WindowsIdentity.GetCurrent();
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-        var principals = new List<SecurityIdentifier> { administrators, new(WellKnownSidType.LocalSystemSid, null) };
+        var principals = new HashSet<SecurityIdentifier> { administrators, new(WellKnownSidType.LocalSystemSid, null) };
         if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
             security.SetOwner(administrators);
-        else principals.Add(identity.User!);
+        if (identity.User != null)
+            principals.Add(identity.User);
         foreach (var sid in principals)
         {
             if (security is DirectorySecurity folder)
@@ -122,9 +224,8 @@ internal class StateFiles(string directory, bool credential = false)
 
     private void VerifyDirectory()
     {
-        // ProgramData permits local users to create top-level directories. Reject a pre-created or writable default.
         VerifyAncestors();
-        if (DefaultLocation) VerifyTrustedDirectory(directory);
+        VerifyTrustedDirectory(directory);
     }
 
     private void VerifyAncestors()
@@ -157,4 +258,39 @@ internal class StateFiles(string directory, bool credential = false)
                     | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership | (credential ? FileSystemRights.ReadData : 0))) != 0))
             throw new UnauthorizedAccessException("状态路径的所有者或访问权限不安全，请检查权限。");
     }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern SafeFileHandle CreateFileW(
+        string lpFileName,
+        uint dwDesiredAccess,
+        FileShare dwShareMode,
+        nint lpSecurityAttributes,
+        FileMode dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        nint hTemplateFile);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle hFile, out ByHandleFileInformation lpFileInformation);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern unsafe bool SetFileInformationByHandle(SafeFileHandle hFile, int fileInformationClass, void* lpFileInformation, uint dwBufferSize);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("advapi32.dll", ExactSpelling = true)]
+    private static extern uint GetSecurityInfo(
+        SafeFileHandle handle,
+        int objectType,
+        uint securityInfo,
+        out nint ppsidOwner,
+        out nint ppsidGroup,
+        out nint ppDacl,
+        out nint ppSacl,
+        out nint ppSecurityDescriptor);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("advapi32.dll", SetLastError = true, ExactSpelling = true)]
+    private static extern uint GetSecurityDescriptorLength(nint pSecurityDescriptor);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern nint LocalFree(nint hMem);
 }

@@ -7,9 +7,17 @@ internal sealed class ConsoleSources(ConsoleDirectory directory)
     private sealed record Desktop(Guid Vm, string Backend, string Guest, string Domain);
     private sealed record Key(Desktop Desktop, bool HostCursor, int Width, int Height, uint Scale,
         bool Clipboard, bool AudioOutput, bool AudioInput);
-    private readonly SemaphoreSlim gate = new(1);
+    private sealed class VmGate
+    {
+        public readonly SemaphoreSlim Lock = new(1, 1);
+        public int Refs;
+    }
+    private readonly object gate = new();
+    private readonly Dictionary<Guid, VmGate> vmGates = [];
     private readonly Dictionary<Key, ConsoleSource> sources = [];
     private readonly Dictionary<Desktop, ConsoleController> controllers = [];
+
+    internal int TrackedControllerCount { get { lock (gate) return controllers.Count; } }
 
     internal async Task Serve(SocketPeer peer, ConsoleRequest request, SocketAuthorization grant, ExtensionAccess? access)
     {
@@ -22,50 +30,97 @@ internal sealed class ConsoleSources(ConsoleDirectory directory)
             guest = string.IsNullOrWhiteSpace(access.GuestSession) ? unique : access.GuestSession;
             domain = string.IsNullOrWhiteSpace(access.IsolationDomain) ? unique : access.IsolationDomain;
         }
+        bool shareable = guest != unique && domain != unique;
         var desktop = new Desktop(o.VmId, request.Backend, guest, domain);
         var key = new Key(desktop, o.HostCursor, o.Width, o.Height, o.DesktopScale, o.RedirectClipboard, o.RedirectAudioOutput, o.RedirectAudioInput);
         ConsoleSocket? viewer = null;
         ConsoleSource? source = null;
         try
         {
-            await gate.WaitAsync(peer.Token);
+            VmGate vmGate;
+            lock (gate)
+            {
+                if (!vmGates.TryGetValue(o.VmId, out vmGate!)) vmGates.Add(o.VmId, vmGate = new());
+                vmGate.Refs++;
+            }
             try
             {
-                peer.Token.ThrowIfCancellationRequested();
-                if (!sources.TryGetValue(key, out source))
+                await vmGate.Lock.WaitAsync(peer.Token);
+                try
                 {
-                    var connection = directory.Create(request, access);
-                    if (!controllers.TryGetValue(desktop, out var controller)) controllers.Add(desktop, controller = new());
-                    sources.Add(key, source = new(connection, controller));
+                    peer.Token.ThrowIfCancellationRequested();
+                    lock (gate)
+                    {
+                        if (sources.TryGetValue(key, out source) && source.IsDead)
+                        {
+                            sources.Remove(key);
+                            source = null;
+                        }
+                        if (source != null) source.Users++;
+                    }
+                    if (source == null)
+                    {
+                        var connection = directory.Create(request, access);
+                        try
+                        {
+                            lock (gate)
+                            {
+                                if (!controllers.TryGetValue(desktop, out var controller)) controllers.Add(desktop, controller = new());
+                                source = new(connection, controller) { Users = 1 };
+                                sources[key] = source;
+                            }
+                        }
+                        catch
+                        {
+                            await connection.DisposeAsync();
+                            throw;
+                        }
+                    }
+                    var candidate = new ConsoleSocket(peer, source, request, grant);
+                    candidate.Attach();
+                    viewer = candidate;
+                    source.Start();
                 }
-                source.Users++;
-                viewer = new(peer, source, request, grant);
-                viewer.Attach();
-                source.Start();
+                finally { vmGate.Lock.Release(); }
             }
-            finally { gate.Release(); }
+            finally
+            {
+                lock (gate)
+                {
+                    if (--vmGate.Refs == 0) vmGates.Remove(o.VmId);
+                }
+            }
             await viewer.Run();
         }
         finally
         {
             if (source != null)
             {
-                await gate.WaitAsync();
-                try
+                bool cleanupSource = false;
+                try { if (viewer != null) await viewer.Detach(); }
+                finally
                 {
-                    try { if (viewer != null) await viewer.Detach(); }
-                    finally
+                    lock (gate)
                     {
                         if (--source.Users == 0)
                         {
-                            sources.Remove(key);
-                            if (!source.Controller.ResetPending && !sources.Keys.Any(k => k.Desktop == desktop)) controllers.Remove(desktop);
-                            try { await source.Connection.DisconnectAsync(); }
-                            finally { await source.Connection.DisposeAsync(); }
+                            if (sources.TryGetValue(key, out var active) && ReferenceEquals(active, source))
+                                sources.Remove(key);
+                            if ((!shareable || !source.Controller.ResetPending)
+                                && !sources.Values.Any(s => ReferenceEquals(s.Controller, source.Controller)))
+                            {
+                                controllers.Remove(desktop);
+                            }
+                            cleanupSource = true;
                         }
                     }
+                    if (cleanupSource)
+                    {
+                        source.Close();
+                        try { await source.Connection.DisconnectAsync(); }
+                        finally { await source.Connection.DisposeAsync(); }
+                    }
                 }
-                finally { gate.Release(); }
             }
         }
     }
@@ -170,15 +225,50 @@ internal sealed class ConsoleController
     }
 }
 
-internal sealed class ConsoleSource(IConsoleConnection connection, ConsoleController controller)
+internal sealed class ConsoleSource
 {
+    private readonly IConsoleConnection connection;
+    private readonly ConsoleController controller;
     internal IConsoleConnection Connection => connection;
     internal ConsoleController Controller => controller;
     internal int Users;
-    private bool started;
+    private bool started, hasDisconnected;
+    private ConsoleDisconnectInfo? disconnectInfo;
     private readonly object gate = new();
     // All remaining codec parameters are fixed by ConsoleH264Encoder for the current frame size.
     private readonly Dictionary<(string Encoding, bool Regions), ConsoleMediaGroup> groups = [];
+
+    internal ConsoleSource(IConsoleConnection connection, ConsoleController controller)
+    {
+        this.connection = connection;
+        this.controller = controller;
+        connection.Disconnected += OnDisconnected;
+    }
+
+    private void OnDisconnected(ConsoleDisconnectInfo info)
+    {
+        lock (gate)
+        {
+            hasDisconnected = true;
+            disconnectInfo = info;
+        }
+    }
+
+    internal bool IsDead
+    {
+        get
+        {
+            lock (gate)
+                return started && (hasDisconnected || connection.State is ConsoleConnectionState.Disconnected or ConsoleConnectionState.Disconnecting);
+        }
+    }
+
+    internal ConsoleDisconnectInfo? DisconnectInfo
+    {
+        get { lock (gate) return disconnectInfo; }
+    }
+
+    internal void Close() => connection.Disconnected -= OnDisconnected;
 
     private Action<ConsoleCursor?>? cursorListeners;
     private ConsoleCursor? lastCursor;

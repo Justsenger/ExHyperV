@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
+using ExHyperV.Server.Hosting;
 using ExHyperV.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -95,7 +96,9 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     private readonly ConcurrentDictionary<Guid, Subscription> subscriptions = new();
     private readonly object lifecycle = new();
     private readonly SemaphoreSlim concurrency = new(8);
+    private readonly SemaphoreSlim stopGate = new(1, 1);
     private bool stopping;
+    private bool stopCompleted;
     private sealed record Subscription(EventInfo Event, ApiObjects.Lease? Lease, Delegate Handler, ApiFeed Feed);
 
     public ApiOperation Start(Func<ApiOperation, Task<object?>> action, bool retainResult = false, string? apiId = null)
@@ -203,7 +206,14 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         return member is ConstructorInfo ctor ? ctor.Invoke(values) : ((MethodInfo)member).Invoke(target, values);
     }
 
-    private object Hold(Guid id, ApiOperation operation) { objects.Acquire(id, operation.Held); return objects.Get(id); }
+    private object Hold(Guid id, ApiOperation operation)
+    {
+        lock (operation)
+        {
+            objects.Acquire(id, operation.Held);
+            return objects.Get(id);
+        }
+    }
 
     private object? Argument(ParameterInfo parameter, Dictionary<string, JsonElement> inputs, ApiOperation operation)
     {
@@ -217,7 +227,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
                 if (callback.ValueKind == JsonValueKind.Null) return null;
                 if (callback.ValueKind != JsonValueKind.Object || callback.GetPropertyCount() != 1)
                     throw new ArgumentException($"回调 {parameter.Name} 需要 null、$handle 或显式的 $callback 标记。");
-                if (callback.TryGetProperty("$handle", out _)) return codec.Decode(callback, type, operation.Held);
+                if (callback.TryGetProperty("$handle", out _)) { lock (operation) return codec.Decode(callback, type, operation.Held); }
                 if (!callback.TryGetProperty("$callback", out var enabled) || enabled.ValueKind != JsonValueKind.True)
                     throw new ArgumentException($"回调 {parameter.Name} 的 $callback 必须为 true。");
             }
@@ -228,7 +238,11 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             return DelegateFor(type, args => Callback(operation, parameter.Name!, type.GetMethod("Invoke")!.ReturnType, args));
         }
         if (inputs.TryGetValue(parameter.Name!, out var value))
-            return codec.Decode(value, type == typeof(ReadOnlySpan<byte>) ? typeof(byte[]) : type, operation.Held);
+        {
+            object? decoded;
+            lock (operation) decoded = codec.Decode(value, type == typeof(ReadOnlySpan<byte>) ? typeof(byte[]) : type, operation.Held);
+            return LocalFilePaths.NormalizeArgument(parameter, decoded);
+        }
         if (parameter.HasDefaultValue) return parameter.DefaultValue;
         throw new ArgumentException($"缺少参数：{parameter.Name}。");
     }
@@ -287,7 +301,7 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
             var previous = operation.Held.ToHashSet();
             try
             {
-                object? response = codec.Decode(value, decision.ReturnType, operation.Held);
+                object? response = LocalFilePaths.NormalizeModel(codec.Decode(value, decision.ReturnType, operation.Held));
                 decision.Completion.SetResult(response);
             }
             catch
@@ -416,24 +430,34 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         BeginStop();
-        try { await Task.WhenAll(operations.Values.Select(item => item.Task)).WaitAsync(cancellationToken); }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        try { await stopGate.WaitAsync(cancellationToken); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+        try
         {
-            logger.LogWarning("退出等待已到期，仍在执行的操作及其资源保留到进程结束：{Operations}",
-                operations.Values.Where(item => !item.Task.IsCompleted).Select(item => item.Id).ToArray());
-            return;
+            if (stopCompleted) return;
+            try { await Task.WhenAll(operations.Values.Select(item => item.Task)).WaitAsync(cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning("退出等待已到期，仍在执行的操作及其资源保留到进程结束：{Operations}",
+                    operations.Values.Where(item => !item.Task.IsCompleted).Select(item => item.Id).ToArray());
+                return;
+            }
+            foreach (Guid id in subscriptions.Keys) try { Unsubscribe(id); } catch (Exception error) { logger.LogError(error, "事件订阅清理失败"); }
+            try { await objects.WaitForIdleAsync(cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            { logger.LogWarning("退出等待已到期，仍在使用的 Core 资源保持有效，等待实际结果核对"); return; }
+            bool timedOut = false;
+            foreach (Guid id in objects.ReverseOrder())
+            {
+                if (cancellationToken.IsCancellationRequested) { timedOut = true; break; }
+                try { await Task.Run(() => objects.ReleaseAsync(id)).WaitAsync(cancellationToken); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { logger.LogWarning("资源 {Handle} 的退出清理仍在执行，结果需要核对", id); timedOut = true; break; }
+                catch (Exception error) { logger.LogError(error, "Core 对象 {Handle} 释放失败", id); }
+            }
+            if (timedOut) return;
+            foreach (var operation in operations.Values) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
+            stopCompleted = true;
         }
-        foreach (Guid id in subscriptions.Keys) try { Unsubscribe(id); } catch (Exception error) { logger.LogError(error, "事件订阅清理失败"); }
-        try { await objects.WaitForIdleAsync(cancellationToken); }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        { logger.LogWarning("退出等待已到期，仍在使用的 Core 资源保持有效，等待实际结果核对"); return; }
-        foreach (Guid id in objects.ReverseOrder())
-        {
-            if (cancellationToken.IsCancellationRequested) break;
-            try { await Task.Run(() => objects.ReleaseAsync(id)).WaitAsync(cancellationToken); }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { logger.LogWarning("资源 {Handle} 的退出清理仍在执行，结果需要核对", id); break; }
-            catch (Exception error) { logger.LogError(error, "Core 对象 {Handle} 释放失败", id); }
-        }
-        foreach (var operation in operations.Values) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
+        finally { stopGate.Release(); }
     }
 }

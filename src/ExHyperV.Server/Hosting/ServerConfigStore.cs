@@ -19,8 +19,7 @@ internal sealed class ServerConfigStore(string directory) : StateFiles(directory
     {
         try
         {
-            VerifyFile(FilePath);
-            using var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var stream = OpenVerifiedRead(FilePath);
             if (stream.Length > 65536) throw new InvalidDataException("server.json 超过 64 KiB。");
             var settings = JsonSerializer.Deserialize<Settings>(stream, Json) ?? throw new JsonException();
             return new(LaunchOptions.ParseUrl(settings.Url), LaunchOptions.ParseOrigins(settings.CorsOrigins ?? []),

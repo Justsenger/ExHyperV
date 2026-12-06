@@ -38,11 +38,21 @@ internal sealed class LoginResources(Authentication auth, ApiCatalog catalog, Ap
             if (stopping) throw new InvalidOperationException("服务正在停止。");
             if (sessions.TryGetValue(id, out var resources)) return resources;
             resources = new(catalog, policy, logger);
-            if (grant.SessionId == null && grant.Version == 1) resources.Initialize(initialObjects, initialExecution, initialGateway);
+            bool isInitial = grant.SessionId == null && grant.Version == 1;
+            if (isInitial) resources.Initialize(initialObjects, initialExecution, initialGateway);
             else resources.Initialize();
             resources.Lifetime = new(() => _ = Task.Run(async () =>
             {
-                try { await resources.Execution.StopAsync(default); }
+                bool hostStopping;
+                lock (gate) hostStopping = stopping;
+                try
+                {
+                    if (!(isInitial && hostStopping))
+                    {
+                        using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                        await resources.Execution.StopAsync(stopTimeout.Token);
+                    }
+                }
                 finally
                 {
                     lock (gate) sessions.Remove(id);
@@ -83,10 +93,12 @@ internal sealed class LoginResources(Authentication auth, ApiCatalog catalog, Ap
 
     internal void BeginStop()
     {
+        initialExecution.BeginStop();
         lock (gate)
         {
             stopping = true;
-            foreach (var r in sessions.Values) r.Execution.BeginStop();
+            foreach (var r in sessions.Values)
+                if (!ReferenceEquals(r.Execution, initialExecution)) r.Execution.BeginStop();
         }
     }
 
