@@ -1010,7 +1010,7 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     assert.ok(fakePageHost.innerHTML.includes('is-style-fluent-unified'));
     assert.ok(fakePageHost.innerHTML.includes('is-chrome-subtle'));
     assert.ok(fakePageHost.innerHTML.includes('>桥接<'));
-    assert.ok(fakePageHost.innerHTML.includes('宿主 OS') && !fakePageHost.innerHTML.includes('宿主 OS（路由与端口）') && !fakePageHost.innerHTML.includes('5 端口'));
+    assert.ok(fakePageHost.innerHTML.includes('宿主机 OS') && !fakePageHost.innerHTML.includes('宿主机 OS（路由与端口）') && !fakePageHost.innerHTML.includes('5 端口'));
     const baseTopo = uiHostMod.buildHostNetworkTopology();
     assert.equal(baseTopo.layoutMode, 'host-center');
     assert.equal(baseTopo.cols.length, 3, 'collapses redundant direct-NIC copies into a clean 3-column layout');
@@ -2286,7 +2286,7 @@ test('console controller resets frame dimensions across Basic to Enhanced switch
 
     enhancedWs.emitJson({ type: 'state', state: 'Connected' });
     assert.equal(emptyState.hidden, false);
-    assert.equal(emptyTitle.textContent, '正在等待显示画面…');
+    assert.equal(emptyTitle.textContent, '正在连接…');
     assert.equal(liveCanvas.hidden, true);
     assert.equal(cadBtn.disabled, true);
     assert.equal(shotBtn.disabled, true);
