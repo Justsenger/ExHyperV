@@ -1997,6 +1997,123 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    [DoNotParallelize]
+    public void CompileVgpuMetaOnceServiceBinary_IgnoresSelfContainedNetStubsInCurrentDirectory()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Inconclusive("Windows-only inbox csc.exe compilation test.");
+
+        string fakeCwd = Path.Combine(Path.GetTempPath(), $"exhv-csc-cwd-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(fakeCwd);
+        string originalCwd = Environment.CurrentDirectory;
+        try
+        {
+            // Simulate a self-contained .NET runtime output folder where System.dll / System.ServiceProcess.dll
+            // shadow .NET Framework 4 references (the exact cause of CS1070 when csc.exe receives bare /r: names).
+            string runtimeDir = RuntimeEnvironment.GetRuntimeDirectory();
+            foreach (string stub in new[] { "mscorlib.dll", "System.dll", "System.ServiceProcess.dll" })
+            {
+                string src = Path.Combine(runtimeDir, stub);
+                string dst = Path.Combine(fakeCwd, stub);
+                if (File.Exists(src))
+                    File.Copy(src, dst, overwrite: true);
+                else
+                    File.WriteAllBytes(dst, MakePeBinary(0x014C));
+            }
+            File.WriteAllText(Path.Combine(fakeCwd, "csc.rsp"), "/r:NonExistentPoisonAssembly.dll");
+
+            Environment.CurrentDirectory = fakeCwd;
+            byte[] exe = VmGpuService.CompileVgpuMetaOnceServiceBinary();
+            Assert.IsTrue(exe.Length > 2048 && exe[0] == (byte)'M' && exe[1] == (byte)'Z',
+                "Compiled first-boot metadata service must be a valid PE executable regardless of CWD.");
+        }
+        finally
+        {
+            Environment.CurrentDirectory = originalCwd;
+            try { Directory.Delete(fakeCwd, recursive: true); } catch { }
+        }
+    }
+
+    [TestMethod]
+    public void ScheduleVgpuMetadataOnce_DoesNotLeaveOrphanDataOnFailure_AndReportsDiagnosticStage()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Inconclusive("Windows-only registry test.");
+
+        string tempRoot = CreateTempDirectory();
+        string scratch = $@"Software\ExHyperV-VgpuMetaFail-{Guid.NewGuid():N}";
+        string kernel = $@"\REGISTRY\USER\{WindowsIdentity.GetCurrent().User!.Value}\{scratch}";
+        Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore"));
+        try
+        {
+            using RegistryKey sys = Registry.CurrentUser.CreateSubKey(scratch, writable: true)!;
+            using (RegistryKey sel = sys.CreateSubKey("Select", writable: true)!)
+                sel.SetValue("Current", 1, RegistryValueKind.DWord);
+            sys.CreateSubKey(@"ControlSet001\Services", writable: true)!.Dispose();
+
+            var spec = new GpuVgpuDriverMetadataSpec(
+                GpuDriverVendor.Intel,
+                "iigd_dch.inf_amd64_test",
+                "6-3-2025",
+                new byte[] { 0x00, 0x00, 0xEE, 0x72, 0x1A, 0xD4, 0xDB, 0x01 },
+                "32.0.101.6876",
+                "a366ccf3-72fe-4e7d-9f84-635833deebf3",
+                @"PCI\VEN_8086&DEV_9A49\0");
+
+            using var volume = new GuestVolumeFiles(tempRoot);
+            string onceExe = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.exe");
+            string onceDat = Path.Combine(tempRoot, "Windows", "System32", "HostDriverStore", ".exhyperv-vgpu-meta-once.dat");
+
+            int attempts = 0;
+            Assert.ThrowsExactly<InvalidOperationException>(() =>
+                VmGpuService.ScheduleVgpuMetadataOnce(
+                    volume,
+                    sys,
+                    kernel,
+                    new[] { spec },
+                    updatedSlots: 0,
+                    binaryProvider: () => { attempts++; throw new InvalidOperationException("simulated csc failure"); }));
+
+            Assert.AreEqual(1, attempts);
+            Assert.IsFalse(File.Exists(onceDat), "Compilation failure must not leave an orphan .dat file.");
+            Assert.IsFalse(File.Exists(onceExe), "Compilation failure must not leave an orphan .exe file.");
+            Assert.IsNull(sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+
+            // Subsequent attempt must succeed instead of reusing a cached failure.
+            VmGpuService.ScheduleVgpuMetadataOnce(
+                volume,
+                sys,
+                kernel,
+                new[] { spec },
+                updatedSlots: 0,
+                binaryProvider: () => { attempts++; return MakePeBinary(0x8664); });
+            Assert.AreEqual(2, attempts);
+            Assert.IsTrue(File.Exists(onceDat));
+            Assert.IsTrue(File.Exists(onceExe));
+            Assert.IsNotNull(sys.OpenSubKey(@"ControlSet001\Services\ExHyperVVgpuMetaOnce"));
+
+            // Also verify GpuRegistryEnhancement emits fixed ASCII stage code without leaking caller paths.
+            string secretPath = Path.Combine(tempRoot, "secret-tenant-path", "SYSTEM");
+            string? capturedStage = null;
+            Exception? capturedError = new IOException("sentinel");
+            var outcome = GpuRegistryEnhancement.Apply(
+                secretPath,
+                "ExHyperVTestMissing",
+                _ => { },
+                _ => { },
+                onDiagnostic: (stage, error) => { capturedStage = stage; capturedError = error; });
+            Assert.AreEqual(GpuRegistryApplyStatus.SkippedOrPartialWarning, outcome.Status);
+            Assert.AreEqual("missing_hive", capturedStage);
+            Assert.IsNull(capturedError);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, false);
+            try { Directory.Delete(tempRoot, recursive: true); } catch { }
+        }
+    }
+
     private static byte[] MakeHybridPeBinary(ushort machine, bool arm64XReloc, bool chpeMetadata, ulong arm64RelocSymbol = 6)
     {
         byte[] bytes = new byte[0x600];

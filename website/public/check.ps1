@@ -1199,6 +1199,8 @@ public static class ExHyperVGpuCheckV2
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int ClReleaseMemObjectDel(IntPtr mem);
 
+    private static IntPtr _cachedOpenClLib = IntPtr.Zero;
+
     public static ComputeInfo ProbeCompute()
     {
         var info = new ComputeInfo();
@@ -1279,7 +1281,11 @@ public static class ExHyperVGpuCheckV2
         }
 
         // 2. OpenCL (GPU only) + per-device VendorId & Name + 1MB buffer smoke test
-        IntPtr clLib = LoadLibrary("OpenCL.dll");
+        // Keep OpenCL.dll loaded for process lifetime: vendor ICDs (e.g. igdrcl64.dll) remain pinned
+        // after FreeLibrary(OpenCL.dll), breaking repeat checks in the same PowerShell session.
+        if (_cachedOpenClLib == IntPtr.Zero)
+            _cachedOpenClLib = LoadLibrary("OpenCL.dll");
+        IntPtr clLib = _cachedOpenClLib;
         if (clLib != IntPtr.Zero)
         {
             try
@@ -1376,7 +1382,6 @@ public static class ExHyperVGpuCheckV2
                 }
             }
             catch { }
-            finally { FreeLibrary(clLib); }
         }
 
         return info;
