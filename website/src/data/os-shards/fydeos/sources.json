@@ -1,0 +1,555 @@
+{
+  "schema_version": 1,
+  "os_id": "fydeos",
+  "os_type": "FydeOS",
+  "checked_on": "2026-12-06",
+  "verification_scope": "核对上游索引和文件名，通过 HEAD 与 Range GET 探测候选入口，未完整下载或实测启动。",
+  "records": {
+    "fydeos-openfyde-r144": {
+      "x64": [
+        {
+          "label": "openFyde 官方 AMD Graphics",
+          "url": "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r144/amd64-openfyde_apu-r144.bin.xz",
+          "source_page_url": "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r144",
+          "direct_download_url": "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r144/amd64-openfyde_apu-r144.bin.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "amd-gpu",
+          "variant_label": "AMD Graphics",
+          "auth_required": false,
+          "declared_file": {
+            "name": "amd64-openfyde_apu-r144.bin.xz",
+            "architecture": "x64",
+            "size_bytes": 1579956100
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r144"
+          ],
+          "notes": "适用于搭载 AMD Radeon 显卡的 x64 PC。"
+        },
+        {
+          "label": "openFyde 官方 Intel Modern",
+          "url": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r144/amd64-openfyde_iris-r144.bin.xz",
+          "source_page_url": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+          "direct_download_url": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r144/amd64-openfyde_iris-r144.bin.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "intel-modern",
+          "variant_label": "Intel Modern",
+          "auth_required": false,
+          "declared_file": {
+            "name": "amd64-openfyde_iris-r144.bin.xz",
+            "architecture": "x64",
+            "size_bytes": 1564355776
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144"
+          ],
+          "notes": "适用于第 6 至第 14 代 Intel Core 与 Iris Xe 显卡硬件。"
+        },
+        {
+          "label": "openFyde 官方 Intel Slim",
+          "url": "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r144/amd64-openfyde_slim-r144.bin.xz",
+          "source_page_url": "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/tag/r144",
+          "direct_download_url": "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r144/amd64-openfyde_slim-r144.bin.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "intel-slim",
+          "variant_label": "Intel Slim",
+          "auth_required": false,
+          "declared_file": {
+            "name": "amd64-openfyde_slim-r144.bin.xz",
+            "architecture": "x64",
+            "size_bytes": 1653495284
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/tag/r144"
+          ],
+          "notes": "适用于第 6 至第 9 代 Intel Celeron 与 Pentium 处理器硬件。"
+        },
+        {
+          "label": "openFyde 官方 GitHub Release 页面",
+          "url": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+          "source_page_url": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "release-page",
+          "variant_label": "Release Page",
+          "auth_required": false,
+          "declared_file": {
+            "name": "amd64-openfyde_iris-r144.bin.xz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+            "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r144",
+            "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/tag/r144"
+          ],
+          "notes": "官方 GitHub 发布页，提供单文件 IMG.XZ 预构建镜像说明。"
+        }
+      ]
+    },
+    "fydeos-openfyde-r132": {
+      "x64": [
+        {
+          "label": "openFyde 官方 GitHub Releases",
+          "url": "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r132/amd64-openfyde-r132.bin.xz",
+          "source_page_url": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
+          "direct_download_url": "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r132/amd64-openfyde-r132.bin.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "raw-img",
+          "variant_label": "IMG.XZ",
+          "auth_required": false,
+          "declared_file": {
+            "name": "amd64-openfyde-r132.bin.xz",
+            "architecture": "x64",
+            "size_bytes": 1633171852
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
+            "https://api.github.com/repos/openFyde/overlay-amd64-openfyde/releases/latest"
+          ],
+          "notes": "适用于较早代际 Intel HD Graphics 显卡的 x64 PC。"
+        },
+        {
+          "label": "openFyde 官方 GitHub Release 页面",
+          "url": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
+          "source_page_url": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "release-page",
+          "variant_label": "Release Page",
+          "auth_required": false,
+          "declared_file": {
+            "name": "amd64-openfyde-r132.bin.xz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132"
+          ],
+          "notes": "按文件名选择 amd64-openfyde-r132.bin.xz。"
+        }
+      ]
+    },
+    "fydeos-vm-23-1-preview1": {
+      "x64": [
+        {
+          "label": "FydeOS 官方 VMware x64",
+          "url": "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-x86_64-io.ova",
+          "source_page_url": "https://fydeos.io/download/vm/x86_64/",
+          "direct_download_url": "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-x86_64-io.ova",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "OVA",
+          "media_role": "vm_disk_image",
+          "variant_slot": "vmware-ova",
+          "variant_label": "VMware OVA",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS-VMWare-v23.1-Preview1-x86_64-io.ova",
+            "architecture": "x64",
+            "size_bytes": 1911863296
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://fydeos.io/download/vm/x86_64/"
+          ],
+          "sha256": "57062f6e21f1d0933d7bb0e2f0a8ceb1fc78d16c73b252ba0f679ff627a2f4ba",
+          "checksum_url": "https://fydeos.io/download/vm/x86_64/",
+          "notes": "官方 VMware x64 预览版。用于 Hyper-V 时须解包 OVA，并将其中的 VMDK 磁盘转换为 VHDX。"
+        },
+        {
+          "label": "FydeOS 官方下载页",
+          "url": "https://fydeos.io/download/vm/x86_64/",
+          "source_page_url": "https://fydeos.io/download/vm/x86_64/",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "OVA",
+          "media_role": "vm_disk_image",
+          "variant_slot": "release-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS-VMWare-v23.1-Preview1-x86_64-io.ova",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://fydeos.io/download/vm/x86_64/"
+          ],
+          "notes": "官方虚拟机镜像下载页，提供校验值与导入说明。"
+        }
+      ]
+    },
+    "fydeos-pc-23-1": {
+      "x64": [
+        {
+          "label": "FydeOS 官方 AMD Graphics",
+          "url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-io.bin.zip",
+          "source_page_url": "https://fydeos.io/download/pc/apu/",
+          "direct_download_url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-io.bin.zip",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_ZIP",
+          "media_role": "raw_disk_image",
+          "variant_slot": "amd-gpu",
+          "variant_label": "AMD Graphics",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_apu_v23.1-io.bin.zip",
+            "architecture": "x64",
+            "size_bytes": 2462276049
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://fydeos.io/download/pc/apu/"
+          ],
+          "sha256": "bcd4866c7e5f0e2ee7b3f680b6ea7be15b6b89bb3461a8985e76c02e554cf608",
+          "checksum_url": "https://fydeos.io/download/pc/apu/",
+          "notes": "按 PC 处理器及显卡选择 AMD Graphics 变体。"
+        },
+        {
+          "label": "FydeOS 官方 Intel Modern",
+          "url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-io.bin.zip",
+          "source_page_url": "https://fydeos.io/download/pc/intel-iris/",
+          "direct_download_url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-io.bin.zip",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_ZIP",
+          "media_role": "raw_disk_image",
+          "variant_slot": "intel-modern",
+          "variant_label": "Intel Modern",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_iris_v23.1-io.bin.zip",
+            "architecture": "x64",
+            "size_bytes": 2525415271
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://fydeos.io/download/pc/intel-iris/"
+          ],
+          "sha256": "7a21825977b6d2987790078b36d81cde98d061432f6ebeceb41ea77dc1ddf5c6",
+          "checksum_url": "https://fydeos.io/download/pc/intel-iris/",
+          "notes": "按 PC 处理器及显卡选择 Intel Modern 变体。"
+        },
+        {
+          "label": "FydeOS 官方 Intel Slim",
+          "url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-io.bin.zip",
+          "source_page_url": "https://fydeos.io/download/pc/intel-slim/",
+          "direct_download_url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-io.bin.zip",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_ZIP",
+          "media_role": "raw_disk_image",
+          "variant_slot": "intel-slim",
+          "variant_label": "Intel Slim",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_slim_v23.1-io.bin.zip",
+            "architecture": "x64",
+            "size_bytes": 2491276172
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://fydeos.io/download/pc/intel-slim/"
+          ],
+          "sha256": "5f1db7d670a2808e4c40574d0f710e7c9e68bf366bcd1f111c14f13eddf9db45",
+          "checksum_url": "https://fydeos.io/download/pc/intel-slim/",
+          "notes": "按 PC 处理器及显卡选择 Intel Slim 变体。"
+        },
+        {
+          "label": "FydeOS 官方下载页",
+          "url": "https://fydeos.io/download/pc/",
+          "source_page_url": "https://fydeos.io/download/pc/",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "IMG_ZIP",
+          "media_role": "raw_disk_image",
+          "variant_slot": "release-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_apu_v23.1-io.bin.zip",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://fydeos.io/download/pc/",
+            "https://fydeos.io/blog/release-note-v23.1/"
+          ],
+          "notes": "官方 PC 硬件分支选择与下载入口。"
+        }
+      ]
+    },
+    "fydeos-pc-18-1": {
+      "x64": [
+        {
+          "label": "FydeOS 官方归档 AMD Graphics",
+          "url": "https://download.fydeos.io/v18.1/FydeOS_for_PC_apu_v18.1-io-stable.img.xz",
+          "source_page_url": "https://community.fydeos.io/t/topic/23786",
+          "direct_download_url": "https://download.fydeos.io/v18.1/FydeOS_for_PC_apu_v18.1-io-stable.img.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "amd-gpu",
+          "variant_label": "AMD Graphics",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_apu_v18.1-io-stable.img.xz",
+            "architecture": "x64",
+            "size_bytes": 1733278720
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://community.fydeos.io/t/topic/23786"
+          ],
+          "notes": "历史稳定版，适用于 AMD Graphics 硬件。"
+        },
+        {
+          "label": "FydeOS 官方归档 Intel Modern",
+          "url": "https://download.fydeos.io/v18.1/FydeOS_for_PC_iris_v18.1-io-stable.img.xz",
+          "source_page_url": "https://community.fydeos.io/t/topic/23786",
+          "direct_download_url": "https://download.fydeos.io/v18.1/FydeOS_for_PC_iris_v18.1-io-stable.img.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "intel-modern",
+          "variant_label": "Intel Modern",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_iris_v18.1-io-stable.img.xz",
+            "architecture": "x64",
+            "size_bytes": 1670046808
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://community.fydeos.io/t/topic/23786"
+          ],
+          "notes": "历史稳定版，适用于 Intel Modern 硬件。"
+        },
+        {
+          "label": "FydeOS 官方历史归档页",
+          "url": "https://community.fydeos.io/t/topic/23786",
+          "source_page_url": "https://community.fydeos.io/t/topic/23786",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "release-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_apu_v18.1-io-stable.img.xz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://community.fydeos.io/t/topic/23786"
+          ],
+          "notes": "官方社区维护的 FydeOS for PC 历史版本索引页。"
+        }
+      ]
+    },
+    "fydeos-pc-17-1": {
+      "x64": [
+        {
+          "label": "FydeOS 官方归档 AMD Graphics",
+          "url": "https://download.fydeos.io/FydeOS_for_PC_apu_v17.1-io-stable.img.xz",
+          "source_page_url": "https://community.fydeos.io/t/topic/23786",
+          "direct_download_url": "https://download.fydeos.io/FydeOS_for_PC_apu_v17.1-io-stable.img.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "amd-gpu",
+          "variant_label": "AMD Graphics",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_apu_v17.1-io-stable.img.xz",
+            "architecture": "x64",
+            "size_bytes": 1690533932
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://community.fydeos.io/t/topic/23786"
+          ],
+          "notes": "历史稳定版，适用于 AMD Graphics 硬件。"
+        },
+        {
+          "label": "FydeOS 官方归档 Intel Modern",
+          "url": "https://download.fydeos.io/FydeOS_for_PC_iris_v17.1-io-stable.img.xz",
+          "source_page_url": "https://community.fydeos.io/t/topic/23786",
+          "direct_download_url": "https://download.fydeos.io/FydeOS_for_PC_iris_v17.1-io-stable.img.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "intel-modern",
+          "variant_label": "Intel Modern",
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_iris_v17.1-io-stable.img.xz",
+            "architecture": "x64",
+            "size_bytes": 1636132684
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://community.fydeos.io/t/topic/23786"
+          ],
+          "sha256": "06aa0beeb4efb75b6b30fc9e1a0268d9d4a7fe2811b865d64ef4aa58b5063a94",
+          "checksum_url": "https://community.fydeos.io/t/topic/23786",
+          "notes": "历史稳定版，适用于 Intel Modern 硬件。"
+        },
+        {
+          "label": "FydeOS 官方历史归档页",
+          "url": "https://community.fydeos.io/t/topic/23786",
+          "source_page_url": "https://community.fydeos.io/t/topic/23786",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "IMG_XZ",
+          "media_role": "raw_disk_image",
+          "variant_slot": "release-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "auth_required": false,
+          "declared_file": {
+            "name": "FydeOS_for_PC_apu_v17.1-io-stable.img.xz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://community.fydeos.io/t/topic/23786"
+          ],
+          "notes": "官方社区维护的 FydeOS for PC 历史版本索引页。"
+        }
+      ]
+    }
+  }
+}

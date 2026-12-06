@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "os_id": "centos",
+  "os_type": "CentOS",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://mirror.stream.centos.org/",
+    "https://vault.centos.org/",
+    "https://www.centos.org/download/"
+  ],
+  "scope_summary": "CentOS Stream 8 至 10 与 CentOS Linux 6 至 8 的最终点版。",
+  "records": {
+    "centos-stream-10": {
+      "version_source": "https://mirror.stream.centos.org/10-stream/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso"
+        ],
+        "arm64": [
+          "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+        "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+      ],
+      "checksum_head": {
+        "x64": {
+          "url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        },
+        "arm64": {
+          "url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        }
+      }
+    },
+    "centos-stream-9": {
+      "version_source": "https://mirror.stream.centos.org/9-stream/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso"
+        ],
+        "arm64": [
+          "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+        "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+      ],
+      "checksum_head": {
+        "x64": {
+          "url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        },
+        "arm64": {
+          "url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        }
+      }
+    },
+    "centos-stream-8": {
+      "version_source": "https://vault.centos.org/8-stream/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://vault.centos.org/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+        ],
+        "arm64": [
+          "https://vault.centos.org/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "https://mirrors.ustc.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+        "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM"
+      ],
+      "checksum_head": {
+        "x64": {
+          "url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        },
+        "arm64": {
+          "url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        }
+      },
+      "release_date_source": "https://blog.centos.org/2019/09/centos-8-and-centos-stream-released/"
+    },
+    "centos-linux-8-5-2111": {
+      "version_source": "https://vault.centos.org/8.5.2111/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://vault.centos.org/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+        ],
+        "arm64": [
+          "https://vault.centos.org/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "https://mirrors.ustc.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+        "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM"
+      ],
+      "checksum_head": {
+        "x64": {
+          "url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        },
+        "arm64": {
+          "url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        }
+      },
+      "release_date_source": "https://blog.centos.org/2021/11/announcing-the-latest-release-of-centos-linux-8-2111/"
+    },
+    "centos-linux-7-9-2009": {
+      "version_source": "https://vault.centos.org/7.9.2009/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://vault.centos.org/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "https://mirrors.ustc.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "https://mirrors.huaweicloud.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+        ],
+        "arm64": [
+          "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "https://mirrors.ustc.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "https://mirrors.huaweicloud.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+        "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt"
+      ],
+      "checksum_head": {
+        "x64": {
+          "url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        },
+        "arm64": {
+          "url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        }
+      },
+      "release_date_source": "https://lists.centos.org/hyperkitty/list/announce%40lists.centos.org/2020/11/?page=6"
+    },
+    "centos-linux-6-10": {
+      "version_source": "https://vault.centos.org/6.10/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://vault.centos.org/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "https://mirrors.huaweicloud.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+        ],
+        "x86": [
+          "https://vault.centos.org/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "https://mirrors.ustc.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+        "https://vault.centos.org/6.10/isos/i386/sha256sum.txt"
+      ],
+      "checksum_head": {
+        "x64": {
+          "url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        },
+        "x86": {
+          "url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "http_status": 200,
+          "method": "head",
+          "checked_on": "2026-12-05"
+        }
+      },
+      "release_date_source": "https://blog.centos.org/2018/07/release-for-centos-linux-6-10-i386-and-x86_64/"
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "CentOS Linux 5.11",
+      "url": "https://vault.centos.org/5.11/isos/x86_64/",
+      "reason": "官方归档提供分卷 DVD 与网络安装盘。经典分支选取 6、7、8 的最终点版。"
+    }
+  ]
+}

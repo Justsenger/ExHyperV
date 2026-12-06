@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "os_id": "rocky-linux",
+  "os_type": "RockyLinux",
+  "checked_on": "2026-12-06",
+  "scope_note": "收录 8 至 10 各主线最新正式点版，每版合列 DVD、Minimal 和 Boot 安装介质。",
+  "category": {
+    "name": "Rocky Linux",
+    "icon": "RockyLinux",
+    "groups": [
+      {
+        "key": "server",
+        "name": "Server",
+        "devices": [
+          {
+            "name": "Rocky Linux 10.3",
+            "codename": "rocky-linux-10-3",
+            "release_version": "10.3",
+            "release_date": "2026-11-16",
+            "lifecycle": "active",
+            "source": "https://docs.rockylinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+              "arm64": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Rocky Linux 9.9",
+            "codename": "rocky-linux-9-9",
+            "release_version": "9.9",
+            "release_date": "2026-11-16",
+            "lifecycle": "active",
+            "source": "https://docs.rockylinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+              "arm64": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Rocky Linux 8.10",
+            "codename": "rocky-linux-8-10",
+            "release_version": "8.10",
+            "release_date": "2024-05-31",
+            "lifecycle": "active",
+            "source": "https://docs.rockylinux.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+              "arm64": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/"
+            },
+            "build_number": null
+          }
+        ]
+      }
+    ]
+  }
+}

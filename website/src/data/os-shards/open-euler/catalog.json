@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "os_id": "open-euler",
+  "os_type": "openEuler",
+  "checked_on": "2026-12-06",
+  "scope_note": "各 LTS 主线最新 SP 与近两年创新版，提供标准离线 DVD ISO 及 LTS 官方 QCOW2 虚拟机镜像。",
+  "category": {
+    "name": "openEuler",
+    "icon": "openEuler",
+    "groups": [
+      {
+        "key": "lts",
+        "name": "LTS",
+        "devices": [
+          {
+            "name": "openEuler 24.03 LTS SP4",
+            "codename": "open-euler-lts-24-03-lts-sp4",
+            "release_version": "24.03-LTS-SP4",
+            "lifecycle": "lts",
+            "source": "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/aarch64/"
+            },
+            "release_date": "2026-06-30"
+          },
+          {
+            "name": "openEuler 22.03 LTS SP4",
+            "codename": "open-euler-lts-22-03-lts-sp4",
+            "release_version": "22.03-LTS-SP4",
+            "lifecycle": "lts",
+            "source": "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/aarch64/"
+            },
+            "release_date": "2024-06-30"
+          },
+          {
+            "name": "openEuler 20.03 LTS SP4",
+            "codename": "open-euler-lts-20-03-lts-sp4",
+            "release_version": "20.03-LTS-SP4",
+            "lifecycle": "lts",
+            "source": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/aarch64/"
+            },
+            "release_date": "2023-11-30"
+          }
+        ]
+      },
+      {
+        "key": "innovation",
+        "name": "Innovation",
+        "devices": [
+          {
+            "name": "openEuler 26.09",
+            "codename": "open-euler-innovation-26-09",
+            "release_version": "26.09",
+            "lifecycle": "active",
+            "source": "https://repo.openeuler.org/openEuler-26.09/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-26.09/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-26.09/ISO/aarch64/"
+            },
+            "release_date": "2026-09-30"
+          },
+          {
+            "name": "openEuler 25.09",
+            "codename": "open-euler-innovation-25-09",
+            "release_version": "25.09",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-25.09/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-25.09/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-25.09/ISO/aarch64/"
+            },
+            "release_date": "2025-09-30"
+          },
+          {
+            "name": "openEuler 25.03",
+            "codename": "open-euler-innovation-25-03",
+            "release_version": "25.03",
+            "lifecycle": "eol_classic",
+            "source": "https://repo.openeuler.org/openEuler-25.03/ISO/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.openeuler.org/openEuler-25.03/ISO/x86_64/",
+              "arm64": "https://repo.openeuler.org/openEuler-25.03/ISO/aarch64/"
+            },
+            "release_date": "2025-03-30"
+          }
+        ]
+      }
+    ]
+  }
+}

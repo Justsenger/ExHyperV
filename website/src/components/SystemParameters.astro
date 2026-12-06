@@ -1,11 +1,9 @@
 ---
-const { build, wddm, xddm = false, descriptiveLabels = false } = Astro.props;
+const { build, descriptiveLabels = false } = Astro.props;
 ---
-<dl class="readonly-parameters" data-parameters-readonly data-parameter-descriptive={descriptiveLabels || undefined} aria-label="系统参数" data-i18n-aria="systemParameters">
-  {build && <div class="parameter-pair"><dt>Build</dt><dd data-build-number={build}>{build}</dd></div>}
-  {wddm && <div class="parameter-pair"><dt>WDDM</dt><dd data-wddm-version>{wddm}</dd></div>}
-  {xddm && <div class="parameter-pair"><dt class="visually-hidden" data-i18n="displayDriverModel">显示驱动模型</dt><dd data-xddm>XDDM</dd></div>}
-</dl>
+{build && <dl class="readonly-parameters" data-parameters-readonly data-parameter-descriptive={descriptiveLabels || undefined} aria-label="系统参数" data-i18n-aria="systemParameters">
+  <div class="parameter-pair"><dt>Build</dt><dd data-build-number={build}>{build}</dd></div>
+</dl>}
 
 <style>
   .readonly-parameters { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 28px; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--text); cursor: text; user-select: text; -webkit-user-select: text; font-weight: 600; line-height: 1.5; }

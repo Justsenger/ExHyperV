@@ -1,0 +1,398 @@
+{
+  "schema_version": 1,
+  "os_id": "istoreos",
+  "os_type": "iStoreOS",
+  "checked_on": "2026-12-06",
+  "verification_scope": "官方固件目录 GET 与镜像文件 HEAD 探测，校验 Last-Modified 发布时间，未下载完整镜像或测试启动。",
+  "records": {
+    "istoreos-25-12-6-2026112721": {
+      "x64": [
+        {
+          "label": "iStoreOS 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-25.12.6-2026112721-x86-64-squashfs-combined-efi.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-25.12.6-2026112721-x86-64-squashfs-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-25.12.6-2026112721-x86-64-squashfs-combined-efi.img.gz",
+            "architecture": "x64",
+            "size_bytes": 234509264
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-25.12.6-2026112721-x86-64-squashfs-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导 SquashFS 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-25.12.6-2026112721-x86-64-squashfs-combined.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/x86_64/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-25.12.6-2026112721-x86-64-squashfs-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/x86_64/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-25.12.6-2026112721-x86-64-squashfs-combined.img.gz",
+            "architecture": "x64",
+            "size_bytes": 234296378
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-25.12.6-2026112721-x86-64-squashfs-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导 SquashFS 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方固件目录",
+          "variant_slot": "firmware-index",
+          "variant_label": {
+            "zh-CN": "固件目录",
+            "zh-TW": "韌體目錄",
+            "en": "Firmware Index"
+          },
+          "url": "https://fw.koolcenter.com/iStoreOS/",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "官方固件下载总目录，按平台划分 UEFI 与传统 BIOS 镜像。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "iStoreOS 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/armsr/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/armsr/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方固件目录",
+          "variant_slot": "firmware-index",
+          "variant_label": {
+            "zh-CN": "固件目录",
+            "zh-TW": "韌體目錄",
+            "en": "Firmware Index"
+          },
+          "url": "https://fw.koolcenter.com/iStoreOS/",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "官方固件下载总目录，按平台划分 UEFI 与传统 BIOS 镜像。"
+        }
+      ]
+    },
+    "istoreos-24-10-8-2026073111": {
+      "x64": [
+        {
+          "label": "iStoreOS 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-24.10.8-2026073111-x86-64-squashfs-combined-efi.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-24.10.8-2026073111-x86-64-squashfs-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-24.10.8-2026073111-x86-64-squashfs-combined-efi.img.gz",
+            "architecture": "x64",
+            "size_bytes": 241637267
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-24.10.8-2026073111-x86-64-squashfs-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导 SquashFS 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-24.10.8-2026073111-x86-64-squashfs-combined.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/x86_64/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-24.10.8-2026073111-x86-64-squashfs-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/x86_64/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-24.10.8-2026073111-x86-64-squashfs-combined.img.gz",
+            "architecture": "x64",
+            "size_bytes": 241428616
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-24.10.8-2026073111-x86-64-squashfs-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导 SquashFS 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方固件目录",
+          "variant_slot": "firmware-index",
+          "variant_label": {
+            "zh-CN": "固件目录",
+            "zh-TW": "韌體目錄",
+            "en": "Firmware Index"
+          },
+          "url": "https://fw.koolcenter.com/iStoreOS/",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "官方固件下载总目录，按平台划分 UEFI 与传统 BIOS 镜像。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "iStoreOS 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/armsr/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/armsr/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方固件目录",
+          "variant_slot": "firmware-index",
+          "variant_label": {
+            "zh-CN": "固件目录",
+            "zh-TW": "韌體目錄",
+            "en": "Firmware Index"
+          },
+          "url": "https://fw.koolcenter.com/iStoreOS/",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "官方固件下载总目录，按平台划分 UEFI 与传统 BIOS 镜像。"
+        }
+      ]
+    },
+    "istoreos-22-03-7-2025050912": {
+      "x64": [
+        {
+          "label": "iStoreOS 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-22.03.7-2025050912-x86-64-squashfs-combined-efi.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-22.03.7-2025050912-x86-64-squashfs-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-22.03.7-2025050912-x86-64-squashfs-combined-efi.img.gz",
+            "architecture": "x64",
+            "size_bytes": 187223473
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-22.03.7-2025050912-x86-64-squashfs-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导 SquashFS 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-22.03.7-2025050912-x86-64-squashfs-combined.img.gz",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/x86_64/",
+          "direct_download_url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-22.03.7-2025050912-x86-64-squashfs-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/x86_64/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "declared_file": {
+            "name": "istoreos-22.03.7-2025050912-x86-64-squashfs-combined.img.gz",
+            "architecture": "x64",
+            "size_bytes": 187026414
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-22.03.7-2025050912-x86-64-squashfs-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导 SquashFS 磁盘镜像。"
+        },
+        {
+          "label": "iStoreOS 官方固件目录",
+          "variant_slot": "firmware-index",
+          "variant_label": {
+            "zh-CN": "固件目录",
+            "zh-TW": "韌體目錄",
+            "en": "Firmware Index"
+          },
+          "url": "https://fw.koolcenter.com/iStoreOS/",
+          "source_page_url": "https://fw.koolcenter.com/iStoreOS/",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fw.koolcenter.com/iStoreOS/",
+            "https://doc.linkease.com/zh/guide/istoreos/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "官方固件下载总目录，按平台划分 UEFI 与传统 BIOS 镜像。"
+        }
+      ]
+    }
+  }
+}

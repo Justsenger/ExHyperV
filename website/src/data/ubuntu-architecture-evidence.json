@@ -1,5 +1,5 @@
 {
-  "checked_on": "2026-10-22",
+  "checked_on": "2026-12-06",
   "scope": "Generic Ubuntu installation ISO media, ISO metadata and Canonical notices for withdrawn/rebuilt media, limited to x86/x64/ARM64. Media availability does not assert a completed Hyper-V boot test.",
   "records": [
     {
@@ -7309,6 +7309,195 @@
         ],
         "x64": [
           "https://old-releases.ubuntu.com/releases/4.10/warty-release-install-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "ubuntu-cloud-26-04",
+      "name": "Ubuntu 26.04 LTS",
+      "edition": "cloud",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
+        ],
+        "arm64": [
+          "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img"
+        ]
+      }
+    },
+    {
+      "id": "ubuntu-cloud-24-04",
+      "name": "Ubuntu 24.04 LTS",
+      "edition": "cloud",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+        ],
+        "arm64": [
+          "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-arm64.img"
+        ]
+      }
+    },
+    {
+      "id": "ubuntu-cloud-22-04",
+      "name": "Ubuntu 22.04 LTS",
+      "edition": "cloud",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img"
+        ],
+        "arm64": [
+          "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-arm64.img"
+        ]
+      }
+    },
+    {
+      "id": "ubuntu-cloud-20-04",
+      "name": "Ubuntu 20.04 LTS",
+      "edition": "cloud",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cloud-images.ubuntu.com/focal/current/focal-server-cloudimg-amd64.img"
+        ],
+        "arm64": [
+          "https://cloud-images.ubuntu.com/focal/current/focal-server-cloudimg-arm64.img"
+        ]
+      }
+    },
+    {
+      "id": "ubuntu-cloud-18-04",
+      "name": "Ubuntu 18.04 LTS",
+      "edition": "cloud",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cloud-images.ubuntu.com/bionic/current/bionic-server-cloudimg-amd64.img"
+        ],
+        "arm64": [
+          "https://cloud-images.ubuntu.com/bionic/current/bionic-server-cloudimg-arm64.img"
+        ]
+      }
+    },
+    {
+      "id": "kubuntu-26-04-1",
+      "name": "Kubuntu 26.04.1 LTS",
+      "edition": "kubuntu",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/kubuntu/releases/26.04.1/release/kubuntu-26.04.1-desktop-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "kubuntu-24-04-5",
+      "name": "Kubuntu 24.04.5 LTS",
+      "edition": "kubuntu",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/kubuntu/releases/24.04/release/kubuntu-24.04.5-desktop-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "kubuntu-22-04-5",
+      "name": "Kubuntu 22.04.5 LTS",
+      "edition": "kubuntu",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/kubuntu/releases/22.04/release/kubuntu-22.04.5-desktop-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "xubuntu-26-04-1",
+      "name": "Xubuntu 26.04.1 LTS",
+      "edition": "xubuntu",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/xubuntu/releases/26.04/release/xubuntu-26.04.1-desktop-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "xubuntu-24-04-5",
+      "name": "Xubuntu 24.04.5 LTS",
+      "edition": "xubuntu",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/xubuntu/releases/24.04/release/xubuntu-24.04.5-desktop-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "xubuntu-22-04-5",
+      "name": "Xubuntu 22.04.5 LTS",
+      "edition": "xubuntu",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/xubuntu/releases/22.04/release/xubuntu-22.04.5-desktop-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "ubuntu-mate-24-04-5",
+      "name": "Ubuntu MATE 24.04.5 LTS",
+      "edition": "ubuntu-mate",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/ubuntu-mate/releases/24.04/release/ubuntu-mate-24.04.5-desktop-amd64.iso"
+        ]
+      }
+    },
+    {
+      "id": "ubuntu-mate-22-04-5",
+      "name": "Ubuntu MATE 22.04.5 LTS",
+      "edition": "ubuntu-mate",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/ubuntu-mate/releases/22.04/release/ubuntu-mate-22.04.5-desktop-amd64.iso"
         ]
       }
     }

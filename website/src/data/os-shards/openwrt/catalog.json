@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "os_id": "openwrt",
+  "os_type": "OpenWrt",
+  "checked_on": "2026-12-06",
+  "scope_note": "19.07 至 25.12 各分支末版，收录通用 x86（UEFI 与传统 BIOS）及 ARM64 完整磁盘镜像。",
+  "category": {
+    "name": "OpenWrt",
+    "icon": "OpenWrt",
+    "groups": [
+      {
+        "key": "stable",
+        "name": "Stable",
+        "devices": [
+          {
+            "name": "OpenWrt 25.12.6",
+            "codename": "openwrt-25-12-6",
+            "release_version": "25.12.6",
+            "release_date": "2026-10-18",
+            "lifecycle": "active",
+            "source": "https://openwrt.org/releases/25.12/notes-25.12.6",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+              "x86": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+              "arm64": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/"
+            }
+          },
+          {
+            "name": "OpenWrt 24.10.8",
+            "codename": "openwrt-24-10-8",
+            "release_version": "24.10.8",
+            "release_date": "2026-07-26",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/24.10/notes-24.10.8",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+              "x86": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+              "arm64": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/"
+            }
+          },
+          {
+            "name": "OpenWrt 23.05.6",
+            "codename": "openwrt-23-05-6",
+            "release_version": "23.05.6",
+            "release_date": "2025-08-20",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/23.05/notes-23.05.6",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+              "x86": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+              "arm64": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/"
+            }
+          },
+          {
+            "name": "OpenWrt 22.03.7",
+            "codename": "openwrt-22-03-7",
+            "release_version": "22.03.7",
+            "release_date": "2024-07-25",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/22.03/notes-22.03.7",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+              "x86": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 21.02.7",
+            "codename": "openwrt-21-02-7",
+            "release_version": "21.02.7",
+            "release_date": "2023-05-01",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/21.02/notes-21.02.7",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+              "x86": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/"
+            }
+          },
+          {
+            "name": "OpenWrt 19.07.10",
+            "codename": "openwrt-19-07-10",
+            "release_version": "19.07.10",
+            "release_date": "2022-04-20",
+            "lifecycle": "eol_classic",
+            "source": "https://openwrt.org/releases/19.07/notes-19.07.10",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/",
+              "x86": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

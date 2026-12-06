@@ -1,0 +1,424 @@
+{
+  "schema_version": 1,
+  "os_id": "rhel",
+  "os_type": "RHEL",
+  "checked_on": "2026-12-06",
+  "verification_scope": "GET 核对官方发布记录和下载门户，记录未登录响应。",
+  "records": {
+    "rhel-10-3": {
+      "x64": [
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "zh-TW": "客戶門戶",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 10.3 x86_64 安装介质。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer",
+          "variant_label": {
+            "zh-CN": "开发者免费订阅",
+            "zh-TW": "開發者免費訂閱",
+            "en": "Developer Subscription"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "在下载页选择 10.3 的 x86_64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "zh-TW": "客戶門戶",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 10.3 aarch64 安装介质。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer",
+          "variant_label": {
+            "zh-CN": "开发者免费订阅",
+            "zh-TW": "開發者免費訂閱",
+            "en": "Developer Subscription"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "在下载页选择 10.3 的 aarch64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
+        }
+      ]
+    },
+    "rhel-9-9": {
+      "x64": [
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "zh-TW": "客戶門戶",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 9.9 x86_64 安装介质。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer",
+          "variant_label": {
+            "zh-CN": "开发者免费订阅",
+            "zh-TW": "開發者免費訂閱",
+            "en": "Developer Subscription"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "在下载页选择 9.9 的 x86_64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "zh-TW": "客戶門戶",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 9.9 aarch64 安装介质。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer",
+          "variant_label": {
+            "zh-CN": "开发者免费订阅",
+            "zh-TW": "開發者免費訂閱",
+            "en": "Developer Subscription"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "在下载页选择 9.9 的 aarch64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
+        }
+      ]
+    },
+    "rhel-8-10": {
+      "x64": [
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "zh-TW": "客戶門戶",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 8.10 x86_64 安装介质。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer",
+          "variant_label": {
+            "zh-CN": "开发者免费订阅",
+            "zh-TW": "開發者免費訂閱",
+            "en": "Developer Subscription"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "在下载页选择 8.10 的 x86_64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "zh-TW": "客戶門戶",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/rhel",
+          "source_page_url": "https://access.redhat.com/downloads/content/rhel",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/downloads/content/rhel"
+          ],
+          "notes": "登录 Red Hat 客户门户后按订阅权限选择 RHEL 8.10 aarch64 安装介质。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer",
+          "variant_label": {
+            "zh-CN": "开发者免费订阅",
+            "zh-TW": "開發者免費訂閱",
+            "en": "Developer Subscription"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "在下载页选择 8.10 的 aarch64 安装介质，可使用个人免费的 Red Hat Developer 订阅登录下载。"
+        }
+      ]
+    },
+    "rhel-7-9": {
+      "x64": [
+        {
+          "label": "Red Hat 客户门户",
+          "variant_slot": "customer-portal",
+          "variant_label": {
+            "zh-CN": "客户门户",
+            "zh-TW": "客戶門戶",
+            "en": "Customer Portal"
+          },
+          "url": "https://access.redhat.com/downloads/content/69",
+          "source_page_url": "https://access.redhat.com/downloads/content/69",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 302,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://access.redhat.com/articles/4038291",
+            "https://access.redhat.com/downloads/content/69"
+          ],
+          "notes": "客户门户将未登录请求转到 Red Hat 单点登录。登录后按订阅权限选择 RHEL Server 7.9 x86_64。"
+        },
+        {
+          "label": "Red Hat Developer 下载门户",
+          "variant_slot": "developer",
+          "variant_label": {
+            "zh-CN": "开发者免费订阅",
+            "zh-TW": "開發者免費訂閱",
+            "en": "Developer Subscription"
+          },
+          "url": "https://developers.redhat.com/products/rhel/download",
+          "source_page_url": "https://developers.redhat.com/products/rhel/download",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "evidence_urls": [
+            "https://access.redhat.com/kb/3078",
+            "https://developers.redhat.com/products/rhel/download"
+          ],
+          "notes": "可使用个人免费的 Red Hat Developer 订阅登录并在历史版本列表中获取 RHEL 7.9 x86_64 介质。"
+        }
+      ]
+    }
+  }
+}

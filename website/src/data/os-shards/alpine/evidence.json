@@ -1,0 +1,675 @@
+{
+  "schema_version": 1,
+  "os_id": "alpine",
+  "os_type": "Alpine",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://alpinelinux.org/releases/",
+    "https://dl-cdn.alpinelinux.org/alpine/"
+  ],
+  "scope_summary": "3.16 至 3.25 各稳定分支最新修订版的 Virtual 与 Standard ISO。",
+  "records": {
+    "alpine-virtual-3-25-0": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.25.0-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/alpine-virt-3.25.0-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.25/releases/x86/alpine-virt-3.25.0-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.25/releases/x86/alpine-virt-3.25.0-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.25/releases/x86/alpine-virt-3.25.0-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-virt-3.25.0-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.25/releases/x86_64/alpine-virt-3.25.0-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.25/releases/x86_64/alpine-virt-3.25.0-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.25/releases/x86_64/alpine-virt-3.25.0-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-virt-3.25.0-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.25/releases/aarch64/alpine-virt-3.25.0-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.25/releases/aarch64/alpine-virt-3.25.0-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.25/releases/aarch64/alpine-virt-3.25.0-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-24-4": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86/alpine-virt-3.24.4-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.24/releases/x86/alpine-virt-3.24.4-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.24/releases/x86/alpine-virt-3.24.4-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.24/releases/x86/alpine-virt-3.24.4-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-virt-3.24.4-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.24/releases/x86_64/alpine-virt-3.24.4-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.24/releases/x86_64/alpine-virt-3.24.4-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.24/releases/x86_64/alpine-virt-3.24.4-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-virt-3.24.4-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.24/releases/aarch64/alpine-virt-3.24.4-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.24/releases/aarch64/alpine-virt-3.24.4-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.24/releases/aarch64/alpine-virt-3.24.4-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-23-8": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86/alpine-virt-3.23.8-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.23/releases/x86/alpine-virt-3.23.8-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.23/releases/x86/alpine-virt-3.23.8-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.23/releases/x86/alpine-virt-3.23.8-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-virt-3.23.8-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.23/releases/x86_64/alpine-virt-3.23.8-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.23/releases/x86_64/alpine-virt-3.23.8-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.23/releases/x86_64/alpine-virt-3.23.8-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-virt-3.23.8-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.23/releases/aarch64/alpine-virt-3.23.8-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.23/releases/aarch64/alpine-virt-3.23.8-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.23/releases/aarch64/alpine-virt-3.23.8-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-22-8": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/alpine-virt-3.22.8-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.22/releases/x86/alpine-virt-3.22.8-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.22/releases/x86/alpine-virt-3.22.8-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-virt-3.22.8-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.22/releases/x86_64/alpine-virt-3.22.8-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.22/releases/x86_64/alpine-virt-3.22.8-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.22/releases/x86_64/alpine-virt-3.22.8-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-virt-3.22.8-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.22/releases/aarch64/alpine-virt-3.22.8-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.22/releases/aarch64/alpine-virt-3.22.8-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.22/releases/aarch64/alpine-virt-3.22.8-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-21-10": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86/alpine-virt-3.21.10-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.21/releases/x86/alpine-virt-3.21.10-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.21/releases/x86/alpine-virt-3.21.10-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.21/releases/x86/alpine-virt-3.21.10-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-virt-3.21.10-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.21/releases/x86_64/alpine-virt-3.21.10-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.21/releases/x86_64/alpine-virt-3.21.10-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.21/releases/x86_64/alpine-virt-3.21.10-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-virt-3.21.10-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.21/releases/aarch64/alpine-virt-3.21.10-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.21/releases/aarch64/alpine-virt-3.21.10-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-20-10": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.20.10-3.21.7-3.22.4-3.23.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86/alpine-virt-3.20.10-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.20/releases/x86/alpine-virt-3.20.10-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.20/releases/x86/alpine-virt-3.20.10-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-virt-3.20.10-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.20/releases/x86_64/alpine-virt-3.20.10-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.20/releases/x86_64/alpine-virt-3.20.10-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.20/releases/x86_64/alpine-virt-3.20.10-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-virt-3.20.10-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.20/releases/aarch64/alpine-virt-3.20.10-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.20/releases/aarch64/alpine-virt-3.20.10-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.20/releases/aarch64/alpine-virt-3.20.10-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-19-9": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.19.9-3.20.8-3.21.5-3.22.2-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86/alpine-virt-3.19.9-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.19/releases/x86/alpine-virt-3.19.9-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.19/releases/x86/alpine-virt-3.19.9-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.19/releases/x86/alpine-virt-3.19.9-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86_64/alpine-virt-3.19.9-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.19/releases/x86_64/alpine-virt-3.19.9-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.19/releases/x86_64/alpine-virt-3.19.9-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.19/releases/x86_64/alpine-virt-3.19.9-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/aarch64/alpine-virt-3.19.9-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.19/releases/aarch64/alpine-virt-3.19.9-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.19/releases/aarch64/alpine-virt-3.19.9-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.19/releases/aarch64/alpine-virt-3.19.9-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-18-12": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.18.12-3.19.7-3.20.6-3.21.3-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86/alpine-virt-3.18.12-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.18/releases/x86/alpine-virt-3.18.12-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.18/releases/x86/alpine-virt-3.18.12-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.18/releases/x86/alpine-virt-3.18.12-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86_64/alpine-virt-3.18.12-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.18/releases/x86_64/alpine-virt-3.18.12-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.18/releases/x86_64/alpine-virt-3.18.12-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.18/releases/x86_64/alpine-virt-3.18.12-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/aarch64/alpine-virt-3.18.12-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.18/releases/aarch64/alpine-virt-3.18.12-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.18/releases/aarch64/alpine-virt-3.18.12-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.18/releases/aarch64/alpine-virt-3.18.12-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-17-10": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.17.10-3.18.9-3.19.4-3.20.3-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86/alpine-virt-3.17.10-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.17/releases/x86/alpine-virt-3.17.10-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.17/releases/x86/alpine-virt-3.17.10-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.17/releases/x86/alpine-virt-3.17.10-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86_64/alpine-virt-3.17.10-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.17/releases/x86_64/alpine-virt-3.17.10-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.17/releases/x86_64/alpine-virt-3.17.10-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.17/releases/x86_64/alpine-virt-3.17.10-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/aarch64/alpine-virt-3.17.10-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.17/releases/aarch64/alpine-virt-3.17.10-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.17/releases/aarch64/alpine-virt-3.17.10-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.17/releases/aarch64/alpine-virt-3.17.10-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-virtual-3-16-9": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.16.9-3.17.7-3.18.6-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86/alpine-virt-3.16.9-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.16/releases/x86/alpine-virt-3.16.9-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.16/releases/x86/alpine-virt-3.16.9-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.16/releases/x86/alpine-virt-3.16.9-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86_64/alpine-virt-3.16.9-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.16/releases/x86_64/alpine-virt-3.16.9-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.16/releases/x86_64/alpine-virt-3.16.9-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.16/releases/x86_64/alpine-virt-3.16.9-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/alpine-virt-3.16.9-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.16/releases/aarch64/alpine-virt-3.16.9-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.16/releases/aarch64/alpine-virt-3.16.9-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.16/releases/aarch64/alpine-virt-3.16.9-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-25-0": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.25.0-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/alpine-standard-3.25.0-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.25/releases/x86/alpine-standard-3.25.0-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.25/releases/x86/alpine-standard-3.25.0-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.25/releases/x86/alpine-standard-3.25.0-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-standard-3.25.0-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.25/releases/x86_64/alpine-standard-3.25.0-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.25/releases/x86_64/alpine-standard-3.25.0-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.25/releases/x86_64/alpine-standard-3.25.0-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-standard-3.25.0-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.25/releases/aarch64/alpine-standard-3.25.0-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.25/releases/aarch64/alpine-standard-3.25.0-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.25/releases/aarch64/alpine-standard-3.25.0-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-24-4": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86/alpine-standard-3.24.4-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.24/releases/x86/alpine-standard-3.24.4-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.24/releases/x86/alpine-standard-3.24.4-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.24/releases/x86/alpine-standard-3.24.4-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-standard-3.24.4-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.24/releases/x86_64/alpine-standard-3.24.4-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.24/releases/x86_64/alpine-standard-3.24.4-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.24/releases/x86_64/alpine-standard-3.24.4-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-standard-3.24.4-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.24/releases/aarch64/alpine-standard-3.24.4-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.24/releases/aarch64/alpine-standard-3.24.4-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.24/releases/aarch64/alpine-standard-3.24.4-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-23-8": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86/alpine-standard-3.23.8-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.23/releases/x86/alpine-standard-3.23.8-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.23/releases/x86/alpine-standard-3.23.8-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.23/releases/x86/alpine-standard-3.23.8-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/alpine-standard-3.23.8-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.23/releases/x86_64/alpine-standard-3.23.8-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.23/releases/x86_64/alpine-standard-3.23.8-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.23/releases/x86_64/alpine-standard-3.23.8-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-standard-3.23.8-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.23/releases/aarch64/alpine-standard-3.23.8-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.23/releases/aarch64/alpine-standard-3.23.8-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.23/releases/aarch64/alpine-standard-3.23.8-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-22-8": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/alpine-standard-3.22.8-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.22/releases/x86/alpine-standard-3.22.8-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.22/releases/x86/alpine-standard-3.22.8-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.22/releases/x86/alpine-standard-3.22.8-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-standard-3.22.8-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.22/releases/x86_64/alpine-standard-3.22.8-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.22/releases/x86_64/alpine-standard-3.22.8-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.22/releases/x86_64/alpine-standard-3.22.8-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-standard-3.22.8-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.22/releases/aarch64/alpine-standard-3.22.8-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.22/releases/aarch64/alpine-standard-3.22.8-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.22/releases/aarch64/alpine-standard-3.22.8-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-21-10": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86/alpine-standard-3.21.10-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.21/releases/x86/alpine-standard-3.21.10-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.21/releases/x86/alpine-standard-3.21.10-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.21/releases/x86/alpine-standard-3.21.10-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-standard-3.21.10-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.21/releases/x86_64/alpine-standard-3.21.10-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.21/releases/x86_64/alpine-standard-3.21.10-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.21/releases/x86_64/alpine-standard-3.21.10-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-standard-3.21.10-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.21/releases/aarch64/alpine-standard-3.21.10-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.21/releases/aarch64/alpine-standard-3.21.10-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-20-10": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.20.10-3.21.7-3.22.4-3.23.4-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86/alpine-standard-3.20.10-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.20/releases/x86/alpine-standard-3.20.10-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.20/releases/x86/alpine-standard-3.20.10-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.20/releases/x86/alpine-standard-3.20.10-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-standard-3.20.10-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.20/releases/x86_64/alpine-standard-3.20.10-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.20/releases/x86_64/alpine-standard-3.20.10-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.20/releases/x86_64/alpine-standard-3.20.10-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-standard-3.20.10-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.20/releases/aarch64/alpine-standard-3.20.10-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.20/releases/aarch64/alpine-standard-3.20.10-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.20/releases/aarch64/alpine-standard-3.20.10-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-19-9": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.19.9-3.20.8-3.21.5-3.22.2-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86/alpine-standard-3.19.9-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.19/releases/x86/alpine-standard-3.19.9-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.19/releases/x86/alpine-standard-3.19.9-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.19/releases/x86/alpine-standard-3.19.9-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86_64/alpine-standard-3.19.9-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.19/releases/x86_64/alpine-standard-3.19.9-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.19/releases/x86_64/alpine-standard-3.19.9-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.19/releases/x86_64/alpine-standard-3.19.9-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/aarch64/alpine-standard-3.19.9-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.19/releases/aarch64/alpine-standard-3.19.9-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.19/releases/aarch64/alpine-standard-3.19.9-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.19/releases/aarch64/alpine-standard-3.19.9-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-18-12": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.18.12-3.19.7-3.20.6-3.21.3-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86/alpine-standard-3.18.12-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.18/releases/x86/alpine-standard-3.18.12-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.18/releases/x86/alpine-standard-3.18.12-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.18/releases/x86/alpine-standard-3.18.12-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86_64/alpine-standard-3.18.12-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.18/releases/x86_64/alpine-standard-3.18.12-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.18/releases/x86_64/alpine-standard-3.18.12-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.18/releases/x86_64/alpine-standard-3.18.12-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/aarch64/alpine-standard-3.18.12-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.18/releases/aarch64/alpine-standard-3.18.12-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.18/releases/aarch64/alpine-standard-3.18.12-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.18/releases/aarch64/alpine-standard-3.18.12-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-17-10": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.17.10-3.18.9-3.19.4-3.20.3-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86/alpine-standard-3.17.10-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.17/releases/x86/alpine-standard-3.17.10-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.17/releases/x86/alpine-standard-3.17.10-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.17/releases/x86/alpine-standard-3.17.10-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86_64/alpine-standard-3.17.10-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.17/releases/x86_64/alpine-standard-3.17.10-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.17/releases/x86_64/alpine-standard-3.17.10-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.17/releases/x86_64/alpine-standard-3.17.10-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/aarch64/alpine-standard-3.17.10-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.17/releases/aarch64/alpine-standard-3.17.10-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.17/releases/aarch64/alpine-standard-3.17.10-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.17/releases/aarch64/alpine-standard-3.17.10-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/aarch64/latest-releases.yaml"
+      ]
+    },
+    "alpine-standard-3-16-9": {
+      "version_source": "https://alpinelinux.org/posts/alpine-3.16.9-3.17.7-3.18.6-released/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86/alpine-standard-3.16.9-x86.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.16/releases/x86/alpine-standard-3.16.9-x86.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.16/releases/x86/alpine-standard-3.16.9-x86.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.16/releases/x86/alpine-standard-3.16.9-x86.iso"
+        ],
+        "x64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86_64/alpine-standard-3.16.9-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.16/releases/x86_64/alpine-standard-3.16.9-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.16/releases/x86_64/alpine-standard-3.16.9-x86_64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.16/releases/x86_64/alpine-standard-3.16.9-x86_64.iso"
+        ],
+        "arm64": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/alpine-standard-3.16.9-aarch64.iso",
+          "https://mirrors.bfsu.edu.cn/alpine/v3.16/releases/aarch64/alpine-standard-3.16.9-aarch64.iso",
+          "https://mirrors.zju.edu.cn/alpine/v3.16/releases/aarch64/alpine-standard-3.16.9-aarch64.iso",
+          "https://mirrors.cloud.tencent.com/alpine/v3.16/releases/aarch64/alpine-standard-3.16.9-aarch64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86_64/latest-releases.yaml",
+        "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/latest-releases.yaml"
+      ]
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "板卡镜像及其他架构",
+      "reason": "仅收录 x86、x64 与 arm64 的通用安装 ISO。"
+    }
+  ]
+}

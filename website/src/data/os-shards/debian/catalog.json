@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "os_id": "debian",
+  "os_type": "Debian",
+  "checked_on": "2026-12-06",
+  "scope_note": "Debian 8 至 13 各大版本最新点版，涵盖 Netinst、DVD-1、Live GNOME 与 Generic Cloud 镜像。",
+  "category": {
+    "name": "Debian",
+    "icon": "Debian",
+    "groups": [
+      {
+        "key": "standard",
+        "name": "Standard",
+        "devices": [
+          {
+            "name": "Debian 13.8.0",
+            "codename": "debian-13-8-0",
+            "release_version": "13.8.0",
+            "lifecycle": "active",
+            "source": "https://cdimage.debian.org/debian-cd/13.8.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/",
+              "arm64": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/"
+            },
+            "release_date": "2026-11-21"
+          },
+          {
+            "name": "Debian 12.15.0",
+            "codename": "debian-12-15-0",
+            "release_version": "12.15.0",
+            "lifecycle": "lts",
+            "source": "https://cdimage.debian.org/cdimage/archive/12.15.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/",
+              "arm64": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/"
+            },
+            "release_date": "2026-07-11"
+          },
+          {
+            "name": "Debian 11.11.0",
+            "codename": "debian-11-11-0",
+            "release_version": "11.11.0",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/11.11.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/",
+              "arm64": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/"
+            },
+            "release_date": "2024-08-31"
+          },
+          {
+            "name": "Debian 10.13.0",
+            "codename": "debian-10-13-0",
+            "release_version": "10.13.0",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/10.13.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/",
+              "arm64": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/"
+            },
+            "release_date": "2022-09-10"
+          },
+          {
+            "name": "Debian 9.13.0",
+            "codename": "debian-9-13-0",
+            "release_version": "9.13.0",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/9.13.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/",
+              "arm64": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/"
+            },
+            "release_date": "2020-07-18"
+          },
+          {
+            "name": "Debian 8.11.1",
+            "codename": "debian-8-11-1",
+            "release_version": "8.11.1",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.debian.org/cdimage/archive/8.11.1/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/",
+              "x86": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/"
+            },
+            "release_date": "2019-02-11"
+          }
+        ]
+      }
+    ]
+  }
+}

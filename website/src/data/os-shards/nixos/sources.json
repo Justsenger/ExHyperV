@@ -1,0 +1,3744 @@
+{
+  "schema_version": 1,
+  "os_id": "nixos",
+  "os_type": "NixOS",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布索引 GET 与 ISO 响应头 HEAD 核验。",
+  "records": {
+    "nixos-graphical-26-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-26.11.937.dd3cfcafd316-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4009754624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4009754624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4009754624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4009754624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-26.11.937.dd3cfcafd316-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4025673728
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-graphical-26.11.937.dd3cfcafd316-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4025673728
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4025673728
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4025673728
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        }
+      ]
+    },
+    "nixos-minimal-26-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-26.11.937.dd3cfcafd316-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1766227968
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1766227968
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1766227968
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1766227968
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-26.11.937.dd3cfcafd316-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1842087936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixos-minimal-26.11.937.dd3cfcafd316-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1842087936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1842087936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1842087936
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.11/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-26-05": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3905273856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3905273856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3905273856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3880910848
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/"
+          ],
+          "notes": "镜像站同步该稳定分支最新构建快照。"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3905273856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3943391232
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-graphical-26.05.15642.64ac961a07ff-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3943391232
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3943391232
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3915984896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/"
+          ],
+          "notes": "镜像站同步该稳定分支最新构建快照。"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3943391232
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        }
+      ]
+    },
+    "nixos-minimal-26-05": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-26.05.15642.64ac961a07ff-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1759887360
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1759887360
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1759887360
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1738014720
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/"
+          ],
+          "notes": "镜像站同步该稳定分支最新构建快照。"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1759887360
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+          "direct_download_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-26.05.15642.64ac961a07ff-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1837002752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff/nixos-minimal-26.05.15642.64ac961a07ff-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1837002752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1837002752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1812912128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-26.05/"
+          ],
+          "notes": "镜像站同步该稳定分支最新构建快照。"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1837002752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-26.05/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-25-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-25.11.12484.b6018f87da91-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3747086336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3747086336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3747086336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3747086336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 3747086336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-25.11.12484.b6018f87da91-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3781689344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-graphical-25.11.12484.b6018f87da91-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3781689344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3781689344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3781689344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 3781689344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        }
+      ]
+    },
+    "nixos-minimal-25-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-25.11.12484.b6018f87da91-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1654456320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1654456320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1654456320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1654456320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1654456320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-25.11.12484.b6018f87da91-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1713428480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91/nixos-minimal-25.11.12484.b6018f87da91-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1713428480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1713428480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1713428480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1713428480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.11/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-25-05": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-25.05.813814.ac62194c3917-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4190208000
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4190208000
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4190208000
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4190208000
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 4190208000
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-graphical-25.05.813814.ac62194c3917-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4131555328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-graphical-25.05.813814.ac62194c3917-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4131555328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4131555328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4131555328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-graphical-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 4131555328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-graphical-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        }
+      ]
+    },
+    "nixos-minimal-25-05": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-25.05.813814.ac62194c3917-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1767964672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1767964672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1767964672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1767964672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1767964672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+          "direct_download_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-25.05.813814.ac62194c3917-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1742491648
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixos-minimal-25.05.813814.ac62194c3917-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1742491648
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1742491648
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1742491648
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-25.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1742491648
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-25.05/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-24-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+          "direct_download_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-24.11.719113.50ab793786d9-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2709946368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2709946368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2709946368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2709946368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2709946368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+          "direct_download_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-24.11.719113.50ab793786d9-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2735296512
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-gnome-24.11.719113.50ab793786d9-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2735296512
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2735296512
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2735296512
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2735296512
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        }
+      ]
+    },
+    "nixos-minimal-24-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+          "direct_download_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-24.11.719113.50ab793786d9-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1345683456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1345683456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1345683456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1345683456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 1345683456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+          "direct_download_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-minimal-24.11.719113.50ab793786d9-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1369729024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9/nixos-minimal-24.11.719113.50ab793786d9-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1369729024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1369729024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1369729024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-24.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-minimal-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 1369729024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/latest-nixos-minimal-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-24.11/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-24-05": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+          "direct_download_url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-24.05.7376.b134951a4c9f-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2824273920
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2824273920
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2824273920
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2824273920
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2824273920
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+          "direct_download_url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-24.05.7376.b134951a4c9f-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2810634240
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f/nixos-gnome-24.05.7376.b134951a4c9f-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2810634240
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-24.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2810634240
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-24.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2810634240
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-24.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2810634240
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-24.05/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-23-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+          "direct_download_url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-23.11.7870.205fd4226592-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2576121856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2576121856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2576121856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2576121856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2576121856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+          "direct_download_url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-23.11.7870.205fd4226592-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2536624128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592/nixos-gnome-23.11.7870.205fd4226592-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2536624128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2536624128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-23.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2536624128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-23.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2536624128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-23.11/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-23-05": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+          "direct_download_url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-23.05.5533.70bdadeb94ff-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2518515712
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2518515712
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2518515712
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2518515712
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2518515712
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+          "direct_download_url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-23.05.5533.70bdadeb94ff-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2486585344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff/nixos-gnome-23.05.5533.70bdadeb94ff-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2486585344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-23.05/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2486585344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-23.05/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2486585344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-23.05/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2486585344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-23.05/"
+          ]
+        }
+      ]
+    },
+    "nixos-graphical-22-11": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-x86_64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+          "direct_download_url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-x86_64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-22.11.4773.ea4c80b39be4-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2385084416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2385084416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2385084416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2385084416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-x86_64-linux.iso",
+            "architecture": "x64",
+            "size_bytes": 2385084416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-x86_64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "官方",
+          "url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-aarch64-linux.iso",
+          "source_page_url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+          "direct_download_url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-aarch64-linux.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "nixos-gnome-22.11.4773.ea4c80b39be4-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2348296192
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4/nixos-gnome-22.11.4773.ea4c80b39be4-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2348292096
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-22.11/"
+          ],
+          "notes": "镜像站同步该稳定分支最新构建快照。"
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2348292096
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "https://mirrors.nju.edu.cn/nixos-images/nixos-22.11/"
+          ],
+          "notes": "镜像站同步该稳定分支最新构建快照。"
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2348292096
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "https://mirror.iscas.ac.cn/nixos-images/nixos-22.11/"
+          ],
+          "notes": "镜像站同步该稳定分支最新构建快照。"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "latest-nixos-gnome-aarch64-linux.iso",
+            "architecture": "arm64",
+            "size_bytes": 2348292096
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/latest-nixos-gnome-aarch64-linux.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/nixos-images/nixos-22.11/"
+          ]
+        }
+      ]
+    }
+  }
+}

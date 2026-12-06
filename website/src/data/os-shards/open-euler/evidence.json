@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "os_id": "open-euler",
+  "os_type": "openEuler",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://repo.openeuler.org/",
+    "https://easysoftware.openeuler.org/"
+  ],
+  "scope_summary": "各 LTS 主线最新 SP 与近两年创新版，提供标准离线 DVD ISO 及 LTS 官方 QCOW2 虚拟机镜像。",
+  "records": {
+    "open-euler-lts-24-03-lts-sp4": {
+      "version_source": "https://easysoftware.openeuler.org/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/x86_64/openEuler-24.03-LTS-SP4-x86_64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-24.03-LTS-SP4/ISO/x86_64/openEuler-24.03-LTS-SP4-x86_64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-24.03-LTS-SP4/ISO/x86_64/openEuler-24.03-LTS-SP4-x86_64-dvd.iso",
+          "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/virtual_machine_img/x86_64/openEuler-24.03-LTS-SP4-x86_64.qcow2.xz"
+        ],
+        "arm64": [
+          "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/aarch64/openEuler-24.03-LTS-SP4-aarch64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-24.03-LTS-SP4/ISO/aarch64/openEuler-24.03-LTS-SP4-aarch64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-24.03-LTS-SP4/ISO/aarch64/openEuler-24.03-LTS-SP4-aarch64-dvd.iso",
+          "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/virtual_machine_img/aarch64/openEuler-24.03-LTS-SP4-aarch64.qcow2.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/x86_64/openEuler-24.03-LTS-SP4-x86_64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/aarch64/openEuler-24.03-LTS-SP4-aarch64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/virtual_machine_img/x86_64/openEuler-24.03-LTS-SP4-x86_64.qcow2.xz.sha256sum",
+        "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/virtual_machine_img/aarch64/openEuler-24.03-LTS-SP4-aarch64.qcow2.xz.sha256sum"
+      ]
+    },
+    "open-euler-lts-22-03-lts-sp4": {
+      "version_source": "https://easysoftware.openeuler.org/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/x86_64/openEuler-22.03-LTS-SP4-x86_64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-22.03-LTS-SP4/ISO/x86_64/openEuler-22.03-LTS-SP4-x86_64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-22.03-LTS-SP4/ISO/x86_64/openEuler-22.03-LTS-SP4-x86_64-dvd.iso",
+          "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/virtual_machine_img/x86_64/openEuler-22.03-LTS-SP4-x86_64.qcow2.xz"
+        ],
+        "arm64": [
+          "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/aarch64/openEuler-22.03-LTS-SP4-aarch64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-22.03-LTS-SP4/ISO/aarch64/openEuler-22.03-LTS-SP4-aarch64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-22.03-LTS-SP4/ISO/aarch64/openEuler-22.03-LTS-SP4-aarch64-dvd.iso",
+          "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/virtual_machine_img/aarch64/openEuler-22.03-LTS-SP4-aarch64.qcow2.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/x86_64/openEuler-22.03-LTS-SP4-x86_64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/aarch64/openEuler-22.03-LTS-SP4-aarch64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/virtual_machine_img/x86_64/openEuler-22.03-LTS-SP4-x86_64.qcow2.xz.sha256sum",
+        "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/virtual_machine_img/aarch64/openEuler-22.03-LTS-SP4-aarch64.qcow2.xz.sha256sum"
+      ]
+    },
+    "open-euler-lts-20-03-lts-sp4": {
+      "version_source": "https://easysoftware.openeuler.org/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/x86_64/openEuler-20.03-LTS-SP4-x86_64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-20.03-LTS-SP4/ISO/x86_64/openEuler-20.03-LTS-SP4-x86_64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-20.03-LTS-SP4/ISO/x86_64/openEuler-20.03-LTS-SP4-x86_64-dvd.iso",
+          "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/virtual_machine_img/x86_64/openEuler-20.03-LTS-SP4-x86_64.qcow2.xz"
+        ],
+        "arm64": [
+          "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/aarch64/openEuler-20.03-LTS-SP4-aarch64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-20.03-LTS-SP4/ISO/aarch64/openEuler-20.03-LTS-SP4-aarch64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-20.03-LTS-SP4/ISO/aarch64/openEuler-20.03-LTS-SP4-aarch64-dvd.iso",
+          "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/virtual_machine_img/aarch64/openEuler-20.03-LTS-SP4-aarch64.qcow2.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/x86_64/openEuler-20.03-LTS-SP4-x86_64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/aarch64/openEuler-20.03-LTS-SP4-aarch64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/virtual_machine_img/x86_64/openEuler-20.03-LTS-SP4-x86_64.qcow2.xz.sha256sum",
+        "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/virtual_machine_img/aarch64/openEuler-20.03-LTS-SP4-aarch64.qcow2.xz.sha256sum"
+      ]
+    },
+    "open-euler-innovation-26-09": {
+      "version_source": "https://www.openeuler.org/zh/download/?archive=true",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.openeuler.org/openEuler-26.09/ISO/x86_64/openEuler-26.09-x86_64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-26.09/ISO/x86_64/openEuler-26.09-x86_64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-26.09/ISO/x86_64/openEuler-26.09-x86_64-dvd.iso",
+          "https://mirror.iscas.ac.cn/openeuler/openEuler-26.09/ISO/x86_64/openEuler-26.09-x86_64-dvd.iso",
+          "https://mirrors.zju.edu.cn/openeuler/openEuler-26.09/ISO/x86_64/openEuler-26.09-x86_64-dvd.iso"
+        ],
+        "arm64": [
+          "https://repo.openeuler.org/openEuler-26.09/ISO/aarch64/openEuler-26.09-aarch64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-26.09/ISO/aarch64/openEuler-26.09-aarch64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-26.09/ISO/aarch64/openEuler-26.09-aarch64-dvd.iso",
+          "https://mirror.iscas.ac.cn/openeuler/openEuler-26.09/ISO/aarch64/openEuler-26.09-aarch64-dvd.iso",
+          "https://mirrors.zju.edu.cn/openeuler/openEuler-26.09/ISO/aarch64/openEuler-26.09-aarch64-dvd.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.openeuler.org/openEuler-26.09/ISO/x86_64/openEuler-26.09-x86_64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-26.09/ISO/aarch64/openEuler-26.09-aarch64-dvd.iso.sha256sum"
+      ]
+    },
+    "open-euler-innovation-25-09": {
+      "version_source": "https://easysoftware.openeuler.org/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.openeuler.org/openEuler-25.09/ISO/x86_64/openEuler-25.09-x86_64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-25.09/ISO/x86_64/openEuler-25.09-x86_64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-25.09/ISO/x86_64/openEuler-25.09-x86_64-dvd.iso",
+          "https://mirror.iscas.ac.cn/openeuler/openEuler-25.09/ISO/x86_64/openEuler-25.09-x86_64-dvd.iso"
+        ],
+        "arm64": [
+          "https://repo.openeuler.org/openEuler-25.09/ISO/aarch64/openEuler-25.09-aarch64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-25.09/ISO/aarch64/openEuler-25.09-aarch64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-25.09/ISO/aarch64/openEuler-25.09-aarch64-dvd.iso",
+          "https://mirror.iscas.ac.cn/openeuler/openEuler-25.09/ISO/aarch64/openEuler-25.09-aarch64-dvd.iso",
+          "https://mirrors.zju.edu.cn/openeuler/openEuler-25.09/ISO/aarch64/openEuler-25.09-aarch64-dvd.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.openeuler.org/openEuler-25.09/ISO/x86_64/openEuler-25.09-x86_64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-25.09/ISO/aarch64/openEuler-25.09-aarch64-dvd.iso.sha256sum"
+      ]
+    },
+    "open-euler-innovation-25-03": {
+      "version_source": "https://easysoftware.openeuler.org/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.openeuler.org/openEuler-25.03/ISO/x86_64/openEuler-25.03-x86_64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-25.03/ISO/x86_64/openEuler-25.03-x86_64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-25.03/ISO/x86_64/openEuler-25.03-x86_64-dvd.iso",
+          "https://mirror.iscas.ac.cn/openeuler/openEuler-25.03/ISO/x86_64/openEuler-25.03-x86_64-dvd.iso",
+          "https://mirrors.zju.edu.cn/openeuler/openEuler-25.03/ISO/x86_64/openEuler-25.03-x86_64-dvd.iso"
+        ],
+        "arm64": [
+          "https://repo.openeuler.org/openEuler-25.03/ISO/aarch64/openEuler-25.03-aarch64-dvd.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/openeuler/openEuler-25.03/ISO/aarch64/openEuler-25.03-aarch64-dvd.iso",
+          "https://mirrors.ustc.edu.cn/openeuler/openEuler-25.03/ISO/aarch64/openEuler-25.03-aarch64-dvd.iso",
+          "https://mirror.iscas.ac.cn/openeuler/openEuler-25.03/ISO/aarch64/openEuler-25.03-aarch64-dvd.iso",
+          "https://mirrors.zju.edu.cn/openeuler/openEuler-25.03/ISO/aarch64/openEuler-25.03-aarch64-dvd.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.openeuler.org/openEuler-25.03/ISO/x86_64/openEuler-25.03-x86_64-dvd.iso.sha256sum",
+        "https://repo.openeuler.org/openEuler-25.03/ISO/aarch64/openEuler-25.03-aarch64-dvd.iso.sha256sum"
+      ]
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "openEuler Embedded 26.03",
+      "reason": "仅发现嵌入式分支，缺少通用 26.03 LTS 安装盘。",
+      "url": "https://repo.openeuler.org/"
+    },
+    {
+      "name": "openEuler 24.09",
+      "reason": "发布日期早于本次创新版两年收录窗口。"
+    }
+  ]
+}

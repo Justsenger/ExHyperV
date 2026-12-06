@@ -1,0 +1,367 @@
+{
+  "schema_version": 1,
+  "os_id": "opensuse",
+  "os_type": "openSUSE",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://get.opensuse.org/",
+    "https://news.opensuse.org/2026/11/03/leap-unites-traditional-and-immutable/",
+    "https://download.opensuse.org/distribution/leap/16.1/offline/",
+    "https://download.opensuse.org/distribution/leap/16.0/offline/",
+    "https://download.opensuse.org/distribution/leap/15.6/iso/",
+    "https://download.opensuse.org/distribution/leap/15.5/iso/",
+    "https://download.opensuse.org/distribution/leap/15.4/iso/",
+    "https://download.opensuse.org/distribution/leap/15.3/iso/",
+    "https://download.opensuse.org/tumbleweed/iso/",
+    "https://download.opensuse.org/ports/i586/tumbleweed/iso/",
+    "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/",
+    "https://download.opensuse.org/slowroll/iso/",
+    "https://news.opensuse.org/2025/10/01/next-chapter-opens-with-leap-release/",
+    "https://news.opensuse.org/2024/06/12/leap-unveils-choices-for-users/",
+    "https://news.opensuse.org/2023/06/07/leap-release-matures-sets-up-tech-transition/",
+    "https://news.opensuse.org/2022/06/08/leap-offers-new-features-familiar-stability/",
+    "https://news.opensuse.org/2021/06/02/opensuse-leap-bridges-path-to-enterprise/",
+    "https://get.opensuse.org/microos/",
+    "https://get.opensuse.org/leapmicro/6.2/",
+    "https://get.opensuse.org/leapmicro/6.1/",
+    "https://get.opensuse.org/leapmicro/6.0/",
+    "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/",
+    "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/",
+    "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/",
+    "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/"
+  ],
+  "scope_summary": "Leap 收录 15.3 至 16.1 的离线安装盘，Rolling 收录 Tumbleweed 与 Slowroll，Micro 组收录 MicroOS 与 Leap Micro 5.5 至 6.2。",
+  "records": {
+    "opensuse-leap-16-1": {
+      "version_source": "https://news.opensuse.org/2026/11/03/leap-unites-traditional-and-immutable/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap/16.1/offline/Leap-16.1-offline-installer-x86_64.install.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-x86_64.install.iso",
+          "https://mirrors.ustc.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-x86_64.install.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-x86_64.install.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-x86_64.install.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap/16.1/offline/Leap-16.1-offline-installer-aarch64.install.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-aarch64.install.iso",
+          "https://mirrors.ustc.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-aarch64.install.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-aarch64.install.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/16.1/offline/Leap-16.1-offline-installer-aarch64.install.iso"
+        ]
+      }
+    },
+    "opensuse-leap-16-0": {
+      "version_source": "https://news.opensuse.org/2025/10/01/next-chapter-opens-with-leap-release/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap/16.0/offline/Leap-16.0-offline-installer-x86_64.install.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-x86_64.install.iso",
+          "https://mirrors.ustc.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-x86_64.install.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-x86_64.install.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-x86_64.install.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-x86_64.install.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap/16.0/offline/Leap-16.0-offline-installer-aarch64.install.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-aarch64.install.iso",
+          "https://mirrors.ustc.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-aarch64.install.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-aarch64.install.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-aarch64.install.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/16.0/offline/Leap-16.0-offline-installer-aarch64.install.iso"
+        ]
+      }
+    },
+    "opensuse-leap-15-6": {
+      "version_source": "https://news.opensuse.org/2024/06/12/leap-unveils-choices-for-users/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Current.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Current.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Current.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-aarch64-Current.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-aarch64-Current.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-aarch64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-aarch64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-aarch64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-aarch64-Current.iso"
+        ]
+      }
+    },
+    "opensuse-leap-15-5": {
+      "version_source": "https://news.opensuse.org/2023/06/07/leap-release-matures-sets-up-tech-transition/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-x86_64-Current.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-x86_64-Current.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-x86_64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-x86_64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-x86_64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-x86_64-Current.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-aarch64-Current.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-aarch64-Current.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-aarch64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-aarch64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-aarch64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap/15.5/iso/openSUSE-Leap-15.5-DVD-aarch64-Current.iso"
+        ]
+      }
+    },
+    "opensuse-leap-15-4": {
+      "version_source": "https://news.opensuse.org/2022/06/08/leap-offers-new-features-familiar-stability/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap/15.4/iso/openSUSE-Leap-15.4-DVD-x86_64-Current.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap/15.4/iso/openSUSE-Leap-15.4-DVD-x86_64-Build243.2-Media.iso",
+          "https://free.nchc.org.tw/opensuse/distribution/leap/15.4/iso/openSUSE-Leap-15.4-DVD-x86_64-Build243.2-Media.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap/15.4/iso/openSUSE-Leap-15.4-DVD-aarch64-Current.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap/15.4/iso/openSUSE-Leap-15.4-DVD-aarch64-Build243.2-Media.iso",
+          "https://free.nchc.org.tw/opensuse/distribution/leap/15.4/iso/openSUSE-Leap-15.4-DVD-aarch64-Build243.2-Media.iso"
+        ]
+      }
+    },
+    "opensuse-leap-15-3": {
+      "version_source": "https://news.opensuse.org/2021/06/02/opensuse-leap-bridges-path-to-enterprise/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-x86_64-Current.iso",
+          "https://repo.huaweicloud.com/opensuse/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-x86_64-Current.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-x86_64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-x86_64-Current.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-aarch64-Current.iso",
+          "https://repo.huaweicloud.com/opensuse/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-aarch64-Current.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-aarch64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap/15.3/iso/openSUSE-Leap-15.3-DVD-aarch64-Current.iso"
+        ]
+      }
+    },
+    "opensuse-tumbleweed": {
+      "version_source": "https://download.opensuse.org/tumbleweed/iso/",
+      "architectures": [
+        "x64",
+        "x86",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/tumbleweed/iso/openSUSE-Tumbleweed-DVD-x86_64-Current.iso",
+          "https://mirrors.nju.edu.cn/opensuse/tumbleweed/iso/openSUSE-Tumbleweed-DVD-x86_64-Current.iso",
+          "https://repo.huaweicloud.com/opensuse/tumbleweed/iso/openSUSE-Tumbleweed-DVD-x86_64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/tumbleweed/iso/openSUSE-Tumbleweed-DVD-x86_64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/tumbleweed/iso/openSUSE-Tumbleweed-DVD-x86_64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/tumbleweed/iso/openSUSE-Tumbleweed-DVD-x86_64-Current.iso"
+        ],
+        "x86": [
+          "https://download.opensuse.org/ports/i586/tumbleweed/iso/openSUSE-Tumbleweed-LegacyX86-DVD-i586-Current.iso",
+          "https://mirrors.nju.edu.cn/opensuse/ports/i586/tumbleweed/iso/openSUSE-Tumbleweed-LegacyX86-DVD-i586-Current.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/ports/i586/tumbleweed/iso/openSUSE-Tumbleweed-LegacyX86-DVD-i586-Current.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/ports/i586/tumbleweed/iso/openSUSE-Tumbleweed-LegacyX86-DVD-i586-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/ports/i586/tumbleweed/iso/openSUSE-Tumbleweed-LegacyX86-DVD-i586-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/ports/i586/tumbleweed/iso/openSUSE-Tumbleweed-LegacyX86-DVD-i586-Current.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/openSUSE-Tumbleweed-DVD-aarch64-Current.iso",
+          "https://mirrors.nju.edu.cn/opensuse/ports/aarch64/tumbleweed/iso/openSUSE-Tumbleweed-DVD-aarch64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/ports/aarch64/tumbleweed/iso/openSUSE-Tumbleweed-DVD-aarch64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/ports/aarch64/tumbleweed/iso/openSUSE-Tumbleweed-DVD-aarch64-Current.iso"
+        ]
+      }
+    },
+    "opensuse-slowroll": {
+      "version_source": "https://download.opensuse.org/slowroll/iso/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/slowroll/iso/openSUSE-Slowroll-DVD-x86_64-Media.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/slowroll/iso/openSUSE-Slowroll-DVD-x86_64-Media.iso",
+          "https://mirrors.ustc.edu.cn/opensuse/slowroll/iso/openSUSE-Slowroll-DVD-x86_64-Media.iso"
+        ]
+      }
+    },
+    "opensuse-microos": {
+      "version_source": "https://get.opensuse.org/microos/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/tumbleweed/iso/openSUSE-MicroOS-DVD-x86_64-Current.iso",
+          "https://mirrors.nju.edu.cn/opensuse/tumbleweed/iso/openSUSE-MicroOS-DVD-x86_64-Current.iso",
+          "https://mirrors.nju.edu.cn/opensuse/tumbleweed/appliances/iso/openSUSE-MicroOS.x86_64-ContainerHost-SelfInstall.iso",
+          "https://ftp.gwdg.de/pub/opensuse/tumbleweed/iso/openSUSE-MicroOS-DVD-x86_64-Current.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/tumbleweed/iso/openSUSE-MicroOS-DVD-x86_64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/tumbleweed/iso/openSUSE-MicroOS-DVD-x86_64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/tumbleweed/iso/openSUSE-MicroOS-DVD-x86_64-Current.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/openSUSE-MicroOS-DVD-aarch64-Current.iso",
+          "https://mirrors.nju.edu.cn/opensuse/ports/aarch64/tumbleweed/iso/openSUSE-MicroOS-DVD-aarch64-Current.iso",
+          "https://ftp.gwdg.de/pub/opensuse/ports/aarch64/tumbleweed/iso/openSUSE-MicroOS-DVD-aarch64-Current.iso",
+          "https://mirror.iscas.ac.cn/opensuse/ports/aarch64/tumbleweed/iso/openSUSE-MicroOS-DVD-aarch64-Current.iso",
+          "https://mirrors.zju.edu.cn/opensuse/ports/aarch64/tumbleweed/iso/openSUSE-MicroOS-DVD-aarch64-Current.iso"
+        ]
+      }
+    },
+    "opensuse-leap-micro-6-2": {
+      "version_source": "https://get.opensuse.org/leapmicro/6.2/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://repo.huaweicloud.com/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://repo.huaweicloud.com/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/6.2/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso"
+        ]
+      }
+    },
+    "opensuse-leap-micro-6-1": {
+      "version_source": "https://get.opensuse.org/leapmicro/6.1/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/6.1/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso"
+        ]
+      }
+    },
+    "opensuse-leap-micro-6-0": {
+      "version_source": "https://get.opensuse.org/leapmicro/6.0/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.x86_64-Default-SelfInstall.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/6.0/appliances/iso/openSUSE-Leap-Micro.aarch64-Default-SelfInstall.iso"
+        ]
+      }
+    },
+    "opensuse-leap-micro-5-5": {
+      "version_source": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-x86_64-Media.iso"
+        ],
+        "arm64": [
+          "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso",
+          "https://mirrors.nju.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso",
+          "https://ftp.jaist.ac.jp/pub/Linux/openSUSE/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso",
+          "https://mirrors.bfsu.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso",
+          "https://mirror.iscas.ac.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso",
+          "https://mirrors.cloud.tencent.com/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso",
+          "https://mirrors.zju.edu.cn/opensuse/distribution/leap-micro/5.5/product/iso/openSUSE-Leap-Micro-5.5-DVD-aarch64-Media.iso"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "ppc64le、s390x、riscv64、armv7l 及板卡专用镜像",
+      "reason": "架构超出本次通用虚拟机收录范围。"
+    },
+    {
+      "name": "openSUSE Slowroll arm64",
+      "reason": "官方 ports/aarch64 与 slowroll/iso 目录未发布通用 arm64 安装盘。",
+      "url": "https://download.opensuse.org/slowroll/iso/"
+    }
+  ]
+}

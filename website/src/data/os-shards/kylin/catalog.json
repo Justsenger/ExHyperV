@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "os_id": "kylin",
+  "os_type": "Kylin",
+  "checked_on": "2026-12-06",
+  "scope_note": "openKylin 社区正式版、Ubuntu Kylin LTS 桌面安装盘与银河麒麟桌面及高级服务器正式试用入口。",
+  "category": {
+    "name": "Kylin",
+    "icon": "Kylin",
+    "groups": [
+      {
+        "key": "openkylin",
+        "name": "openKylin",
+        "devices": [
+          {
+            "name": "openKylin 3.0 SP1",
+            "codename": "kylin-openkylin-desktop-3-0-sp1",
+            "release_version": "3.0-SP1",
+            "lifecycle": "active",
+            "release_date": "2026-11-12",
+            "source": "https://www.openkylin.top/downloads/index-cn.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.openkylin.top/3.0-SP1/",
+              "arm64": "https://releases.openkylin.top/3.0-SP1/"
+            }
+          },
+          {
+            "name": "openKylin 3.0 Server",
+            "codename": "kylin-openkylin-server-3-0",
+            "release_version": "3.0",
+            "lifecycle": "active",
+            "release_date": "2026-09-16",
+            "source": "https://www.openkylin.top/downloads/index-cn.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.openkylin.top/3.0/",
+              "arm64": "https://releases.openkylin.top/3.0/"
+            }
+          },
+          {
+            "name": "openKylin 2.0 SP2",
+            "codename": "kylin-openkylin-desktop-2-0-sp2",
+            "release_version": "2.0-SP2",
+            "lifecycle": "lts",
+            "release_date": "2026-08-13",
+            "source": "https://www.openkylin.top/downloads/index-cn.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.openkylin.top/2.0-SP2/",
+              "arm64": "https://releases.openkylin.top/2.0-SP2/"
+            }
+          }
+        ]
+      },
+      {
+        "key": "ubuntu-kylin",
+        "name": "Ubuntu Kylin",
+        "devices": [
+          {
+            "name": "Ubuntu Kylin 26.04.1",
+            "codename": "kylin-ubuntu-kylin-26-04-1",
+            "release_version": "26.04.1",
+            "lifecycle": "lts",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/"
+            },
+            "release_date": "2026-08-27"
+          },
+          {
+            "name": "Ubuntu Kylin 24.04.5",
+            "codename": "kylin-ubuntu-kylin-24-04-5",
+            "release_version": "24.04.5",
+            "lifecycle": "lts",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/"
+            },
+            "release_date": "2026-09-10"
+          },
+          {
+            "name": "Ubuntu Kylin 22.04.5",
+            "codename": "kylin-ubuntu-kylin-22-04-5",
+            "release_version": "22.04.5",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/"
+            },
+            "release_date": "2024-09-12"
+          },
+          {
+            "name": "Ubuntu Kylin 20.04.6",
+            "codename": "kylin-ubuntu-kylin-20-04-6",
+            "release_version": "20.04.6",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/"
+            },
+            "release_date": "2023-03-23"
+          }
+        ]
+      },
+      {
+        "key": "kylinos",
+        "name": "KylinOS",
+        "devices": [
+          {
+            "name": "银河麒麟桌面操作系统 V11（2603 Update1）",
+            "codename": "kylin-kylinos-desktop-v11-2603-update1",
+            "release_version": "V11（2603 Update1）",
+            "lifecycle": "active",
+            "source": "https://www.kylinos.cn/support/trial/download/",
+            "evidence": "official-trial-product-list",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://www.kylinos.cn/support/trial/download/",
+              "arm64": "https://www.kylinos.cn/support/trial/download/"
+            },
+            "notes": "申请页按处理器提供桌面版，ARM64 面板对应飞腾版。",
+            "release_date": "2026-08-18"
+          },
+          {
+            "name": "银河麒麟高级服务器操作系统 V11",
+            "codename": "kylin-kylinos-server-v11",
+            "release_version": "V11",
+            "lifecycle": "active",
+            "source": "https://www.kylinos.cn/support/trial/download/",
+            "evidence": "official-trial-product-list",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://www.kylinos.cn/support/trial/download/",
+              "arm64": "https://www.kylinos.cn/support/trial/download/"
+            },
+            "notes": "申请页分别列有 X86 版与 ARM64 版。",
+            "release_date": "2025-07-15"
+          },
+          {
+            "name": "银河麒麟桌面操作系统 V10",
+            "codename": "kylin-kylinos-desktop-v10",
+            "release_version": "V10",
+            "lifecycle": "active",
+            "source": "https://www.kylinos.cn/support/trial/download/",
+            "evidence": "official-trial-product-list",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://www.kylinos.cn/support/trial/download/",
+              "arm64": "https://www.kylinos.cn/support/trial/download/"
+            },
+            "notes": "申请页按处理器提供桌面版，ARM64 面板对应飞腾版。",
+            "release_date": "2025-04-30"
+          },
+          {
+            "name": "银河麒麟高级服务器操作系统 V10",
+            "codename": "kylin-kylinos-server-v10",
+            "release_version": "V10",
+            "lifecycle": "active",
+            "source": "https://www.kylinos.cn/support/trial/download/",
+            "evidence": "official-trial-product-list",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://www.kylinos.cn/support/trial/download/",
+              "arm64": "https://www.kylinos.cn/support/trial/download/"
+            },
+            "notes": "申请页分别列有 X86 版与 ARM64 版。",
+            "release_date": "2024-04-26"
+          }
+        ]
+      }
+    ]
+  }
+}

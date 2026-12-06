@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "os_id": "arch-linux",
+  "os_type": "ArchLinux",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://archlinux.org/download/",
+    "https://geo.mirror.pkgbuild.com/iso/latest/"
+  ],
+  "scope_summary": "滚动入口对应核验当天最新月度 ISO。",
+  "records": {
+    "arch-linux-rolling": {
+      "version_source": "https://geo.mirror.pkgbuild.com/iso/latest/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "Arch Linux 32 和 Arch Linux ARM",
+      "reason": "独立衍生项目，Arch Linux 官方安装盘仅提供 x86_64。"
+    }
+  ]
+}

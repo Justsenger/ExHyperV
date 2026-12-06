@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "os_id": "truenas",
+  "os_type": "TrueNAS",
+  "checked_on": "2026-12-06",
+  "scope_note": "SCALE 22.12 起各稳定系列和 CORE 13.0、13.3 的归档末版。25.04 起使用 Community Edition 名称。",
+  "category": {
+    "name": "TrueNAS",
+    "icon": "TrueNAS",
+    "groups": [
+      {
+        "key": "scale",
+        "name": "Community Edition / SCALE",
+        "devices": [
+          {
+            "name": "TrueNAS Community Edition 25.10.8",
+            "codename": "truenas-scale-25-10-8",
+            "release_version": "25.10.8",
+            "release_date": "2026-11-05",
+            "lifecycle": "active",
+            "source": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/"
+            }
+          },
+          {
+            "name": "TrueNAS Community Edition 25.04.2.6",
+            "codename": "truenas-scale-25-04-2-6",
+            "release_version": "25.04.2.6",
+            "release_date": "2025-10-30",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/"
+            }
+          },
+          {
+            "name": "TrueNAS SCALE 24.10.2.4",
+            "codename": "truenas-scale-24-10-2-4",
+            "release_version": "24.10.2.4",
+            "release_date": "2025-08-07",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/"
+            }
+          },
+          {
+            "name": "TrueNAS SCALE 24.04.2.5",
+            "codename": "truenas-scale-24-04-2-5",
+            "release_version": "24.04.2.5",
+            "release_date": "2024-11-08",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/"
+            }
+          },
+          {
+            "name": "TrueNAS SCALE 23.10.2",
+            "codename": "truenas-scale-23-10-2",
+            "release_version": "23.10.2",
+            "release_date": "2024-02-22",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/"
+            }
+          },
+          {
+            "name": "TrueNAS SCALE 22.12.4.2",
+            "codename": "truenas-scale-22-12-4-2",
+            "release_version": "22.12.4.2",
+            "release_date": "2023-10-13",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/"
+            }
+          }
+        ]
+      },
+      {
+        "key": "core",
+        "name": "CORE",
+        "devices": [
+          {
+            "name": "TrueNAS CORE 13.3-U1.2",
+            "codename": "truenas-core-13-3-u1-2",
+            "release_version": "13.3-U1.2",
+            "release_date": "2025-04-29",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freenas.org/13.3/STABLE/U1.2/x64/"
+            }
+          },
+          {
+            "name": "TrueNAS CORE 13.0-U6.8",
+            "codename": "truenas-core-13-0-u6-8",
+            "release_version": "13.0-U6.8",
+            "release_date": "2025-07-14",
+            "lifecycle": "eol_classic",
+            "source": "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freenas.org/13.0/STABLE/U6.8/x64/"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

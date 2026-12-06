@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "os_id": "arch-linux",
+  "os_type": "ArchLinux",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布索引 GET、SHA256 校验文件与 ISO 响应头 HEAD 核验。",
+  "records": {
+    "arch-linux-rolling": {
+      "x64": [
+        {
+          "label": "官方",
+          "url": "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://geo.mirror.pkgbuild.com/iso/latest/",
+          "direct_download_url": "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://geo.mirror.pkgbuild.com/iso/latest/",
+            "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://geo.mirror.pkgbuild.com/iso/latest/",
+            "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/latest/"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://geo.mirror.pkgbuild.com/iso/latest/",
+            "https://mirrors.ustc.edu.cn/archlinux/iso/latest/"
+          ]
+        },
+        {
+          "label": "南京大学",
+          "url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://geo.mirror.pkgbuild.com/iso/latest/",
+            "https://mirrors.nju.edu.cn/archlinux/iso/latest/"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://geo.mirror.pkgbuild.com/iso/latest/",
+            "https://mirrors.bfsu.edu.cn/archlinux/iso/latest/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/archlinux/iso/latest/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/archlinux/iso/latest/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso",
+          "kind": "mirror",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt",
+          "sha256": "f8afaefe7db7f33017f6b510526f565867b4482977c68e8b2d3b6471f274f468",
+          "declared_file": {
+            "name": "archlinux-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1333084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/archlinux/iso/latest/archlinux-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/archlinux/iso/latest/"
+          ]
+        }
+      ]
+    }
+  }
+}

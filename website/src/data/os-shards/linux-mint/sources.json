@@ -1,0 +1,3125 @@
+{
+  "schema_version": 1,
+  "os_id": "linux-mint",
+  "os_type": "LinuxMint",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布页、目录与校验文件使用 GET，ISO 仅使用 HEAD。未下载或启动镜像。",
+  "records": {
+    "linux-mint-22-3": {
+      "x64": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://linuxmint.com/edition.php?id=326",
+          "source_page_url": "https://linuxmint.com/edition.php?id=326",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://linuxmint.com/edition.php?id=326",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/"
+          ],
+          "notes": "对应安装文件为 linuxmint-22.3-cinnamon-64bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+          "declared_file": {
+            "name": "linuxmint-22.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3091660800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+          "declared_file": {
+            "name": "linuxmint-22.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3091660800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+          "declared_file": {
+            "name": "linuxmint-22.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3091660800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "7609294da613b75eea89bb918292125e9f06418a368136fb190466e15bf8c373",
+          "declared_file": {
+            "name": "linuxmint-22.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3134275584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "清华大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "7609294da613b75eea89bb918292125e9f06418a368136fb190466e15bf8c373",
+          "declared_file": {
+            "name": "linuxmint-22.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3134275584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "7609294da613b75eea89bb918292125e9f06418a368136fb190466e15bf8c373",
+          "declared_file": {
+            "name": "linuxmint-22.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3134275584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776",
+          "declared_file": {
+            "name": "linuxmint-22.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3033710592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776",
+          "declared_file": {
+            "name": "linuxmint-22.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3033710592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776",
+          "declared_file": {
+            "name": "linuxmint-22.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3033710592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=326"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+          "declared_file": {
+            "name": "linuxmint-22.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3091660800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/22.3/"
+          ]
+        },
+        {
+          "label": "华为云 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+          "declared_file": {
+            "name": "linuxmint-22.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3091660800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/stable/22.3/"
+          ]
+        },
+        {
+          "label": "浙江大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/22.3/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt",
+          "sha256": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+          "declared_file": {
+            "name": "linuxmint-22.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3091660800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/stable/22.3/"
+          ]
+        }
+      ]
+    },
+    "linux-mint-21-3": {
+      "x64": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://linuxmint.com/edition.php?id=311",
+          "source_page_url": "https://linuxmint.com/edition.php?id=311",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://linuxmint.com/edition.php?id=311",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/"
+          ],
+          "notes": "对应安装文件为 linuxmint-21.3-cinnamon-64bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "5aa24abbc616807ab754a6a3b586f24460b0c213b6cacb0bf8b9a80b65013ecc",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3067232256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "5aa24abbc616807ab754a6a3b586f24460b0c213b6cacb0bf8b9a80b65013ecc",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3067232256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "5aa24abbc616807ab754a6a3b586f24460b0c213b6cacb0bf8b9a80b65013ecc",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3067232256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 Edge",
+          "variant_slot": "edge",
+          "variant_label": "Edge",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "ac79f36b82896e74299fa6dd1f40f00648ca2160903fea5d4d138db99fc6ad4e",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit-edge.iso",
+            "architecture": "x64",
+            "size_bytes": 3125084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Edge",
+          "variant_slot": "edge",
+          "variant_label": "Edge",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "ac79f36b82896e74299fa6dd1f40f00648ca2160903fea5d4d138db99fc6ad4e",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit-edge.iso",
+            "architecture": "x64",
+            "size_bytes": 3125084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Edge",
+          "variant_slot": "edge",
+          "variant_label": "Edge",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "ac79f36b82896e74299fa6dd1f40f00648ca2160903fea5d4d138db99fc6ad4e",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit-edge.iso",
+            "architecture": "x64",
+            "size_bytes": 3125084160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "c7b0c703476fcf7cfcfc66974b60984f35479fe1f2f054b00bc3c4cb97f37687",
+          "declared_file": {
+            "name": "linuxmint-21.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3117514752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "清华大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "c7b0c703476fcf7cfcfc66974b60984f35479fe1f2f054b00bc3c4cb97f37687",
+          "declared_file": {
+            "name": "linuxmint-21.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3117514752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "c7b0c703476fcf7cfcfc66974b60984f35479fe1f2f054b00bc3c4cb97f37687",
+          "declared_file": {
+            "name": "linuxmint-21.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3117514752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "b284afcc298cc6f5da6ab4d483318c453b2074485974b71b16fdfc7256527cb1",
+          "declared_file": {
+            "name": "linuxmint-21.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3033710592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "b284afcc298cc6f5da6ab4d483318c453b2074485974b71b16fdfc7256527cb1",
+          "declared_file": {
+            "name": "linuxmint-21.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3033710592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "b284afcc298cc6f5da6ab4d483318c453b2074485974b71b16fdfc7256527cb1",
+          "declared_file": {
+            "name": "linuxmint-21.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3033710592
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+            "https://linuxmint.com/edition.php?id=311"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "5aa24abbc616807ab754a6a3b586f24460b0c213b6cacb0bf8b9a80b65013ecc",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3067232256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/21.3/"
+          ]
+        },
+        {
+          "label": "华为云 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "5aa24abbc616807ab754a6a3b586f24460b0c213b6cacb0bf8b9a80b65013ecc",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3067232256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/stable/21.3/"
+          ]
+        },
+        {
+          "label": "浙江大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/21.3/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/sha256sum.txt",
+          "sha256": "5aa24abbc616807ab754a6a3b586f24460b0c213b6cacb0bf8b9a80b65013ecc",
+          "declared_file": {
+            "name": "linuxmint-21.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 3067232256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/stable/21.3/"
+          ]
+        }
+      ]
+    },
+    "linux-mint-20-3": {
+      "x64": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://blog.linuxmint.com/?p=4220",
+          "source_page_url": "https://blog.linuxmint.com/?p=4220",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://blog.linuxmint.com/?p=4220",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/"
+          ],
+          "notes": "对应安装文件为 linuxmint-20.3-cinnamon-64bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "e739317677c2261ae746eee5f1f0662aa319ad0eff260d4eb7055d7c79d10952",
+          "declared_file": {
+            "name": "linuxmint-20.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2251653120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "e739317677c2261ae746eee5f1f0662aa319ad0eff260d4eb7055d7c79d10952",
+          "declared_file": {
+            "name": "linuxmint-20.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2251653120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "e739317677c2261ae746eee5f1f0662aa319ad0eff260d4eb7055d7c79d10952",
+          "declared_file": {
+            "name": "linuxmint-20.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2251653120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "27de0b1e6d743d0efc2c193ec88d56a49941ce3e7d58b03730a4bb1895c25be5",
+          "declared_file": {
+            "name": "linuxmint-20.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2239365120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "清华大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "27de0b1e6d743d0efc2c193ec88d56a49941ce3e7d58b03730a4bb1895c25be5",
+          "declared_file": {
+            "name": "linuxmint-20.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2239365120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "27de0b1e6d743d0efc2c193ec88d56a49941ce3e7d58b03730a4bb1895c25be5",
+          "declared_file": {
+            "name": "linuxmint-20.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2239365120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "4d37e6a57513d2cdb4a8a993f48a54b18e0d41e86b651326f1101c34460c4719",
+          "declared_file": {
+            "name": "linuxmint-20.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2126544896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "4d37e6a57513d2cdb4a8a993f48a54b18e0d41e86b651326f1101c34460c4719",
+          "declared_file": {
+            "name": "linuxmint-20.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2126544896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "4d37e6a57513d2cdb4a8a993f48a54b18e0d41e86b651326f1101c34460c4719",
+          "declared_file": {
+            "name": "linuxmint-20.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2126544896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=4220"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "e739317677c2261ae746eee5f1f0662aa319ad0eff260d4eb7055d7c79d10952",
+          "declared_file": {
+            "name": "linuxmint-20.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2251653120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/20.3/"
+          ]
+        },
+        {
+          "label": "华为云 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "e739317677c2261ae746eee5f1f0662aa319ad0eff260d4eb7055d7c79d10952",
+          "declared_file": {
+            "name": "linuxmint-20.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2251653120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/stable/20.3/"
+          ]
+        },
+        {
+          "label": "浙江大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/20.3/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/sha256sum.txt",
+          "sha256": "e739317677c2261ae746eee5f1f0662aa319ad0eff260d4eb7055d7c79d10952",
+          "declared_file": {
+            "name": "linuxmint-20.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2251653120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/stable/20.3/"
+          ]
+        }
+      ]
+    },
+    "linux-mint-19-3": {
+      "x64": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://blog.linuxmint.com/?p=3832",
+          "source_page_url": "https://blog.linuxmint.com/?p=3832",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://blog.linuxmint.com/?p=3832",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/"
+          ],
+          "notes": "对应安装文件为 linuxmint-19.3-cinnamon-64bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "7a9e54212433c8547edfd789ac933c91a9bde1a61196fa7977c5357a2c40292d",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2036826112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "7a9e54212433c8547edfd789ac933c91a9bde1a61196fa7977c5357a2c40292d",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2036826112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "7a9e54212433c8547edfd789ac933c91a9bde1a61196fa7977c5357a2c40292d",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2036826112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "610385bd480d4f906774d865761c429bccc522cf9dd62a5928045fac8fa24bf6",
+          "declared_file": {
+            "name": "linuxmint-19.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2101542912
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "清华大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "610385bd480d4f906774d865761c429bccc522cf9dd62a5928045fac8fa24bf6",
+          "declared_file": {
+            "name": "linuxmint-19.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2101542912
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "610385bd480d4f906774d865761c429bccc522cf9dd62a5928045fac8fa24bf6",
+          "declared_file": {
+            "name": "linuxmint-19.3-mate-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2101542912
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "30c509d062da0f754765b5ecba861486d1f3d6138fdcec6f70f5feb88b72e4ef",
+          "declared_file": {
+            "name": "linuxmint-19.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 1994539008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "30c509d062da0f754765b5ecba861486d1f3d6138fdcec6f70f5feb88b72e4ef",
+          "declared_file": {
+            "name": "linuxmint-19.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 1994539008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "30c509d062da0f754765b5ecba861486d1f3d6138fdcec6f70f5feb88b72e4ef",
+          "declared_file": {
+            "name": "linuxmint-19.3-xfce-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 1994539008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "7a9e54212433c8547edfd789ac933c91a9bde1a61196fa7977c5357a2c40292d",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2036826112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/"
+          ]
+        },
+        {
+          "label": "华为云 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "7a9e54212433c8547edfd789ac933c91a9bde1a61196fa7977c5357a2c40292d",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2036826112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/"
+          ]
+        },
+        {
+          "label": "浙江大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "7a9e54212433c8547edfd789ac933c91a9bde1a61196fa7977c5357a2c40292d",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2036826112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://blog.linuxmint.com/?p=3832",
+          "source_page_url": "https://blog.linuxmint.com/?p=3832",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://blog.linuxmint.com/?p=3832",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/"
+          ],
+          "notes": "对应安装文件为 linuxmint-19.3-cinnamon-32bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "f1e0469b220b318151bf5c9515380705ddc5d4f59dd0f1af6e78fea599f05e4a",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2015363072
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "f1e0469b220b318151bf5c9515380705ddc5d4f59dd0f1af6e78fea599f05e4a",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2015363072
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "f1e0469b220b318151bf5c9515380705ddc5d4f59dd0f1af6e78fea599f05e4a",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2015363072
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-32bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "9d302939a07205383231c2e41f3712b2cea7f1bff0470eed2d16f6c6ef0abc0a",
+          "declared_file": {
+            "name": "linuxmint-19.3-mate-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2080374784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "清华大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-32bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "9d302939a07205383231c2e41f3712b2cea7f1bff0470eed2d16f6c6ef0abc0a",
+          "declared_file": {
+            "name": "linuxmint-19.3-mate-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2080374784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 MATE",
+          "variant_slot": "mate",
+          "variant_label": "MATE",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-32bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "9d302939a07205383231c2e41f3712b2cea7f1bff0470eed2d16f6c6ef0abc0a",
+          "declared_file": {
+            "name": "linuxmint-19.3-mate-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2080374784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-mate-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "kernel.org 镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-32bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "9daafa1d804fd34e5cd42dab919bbe43b7e94eefa2669398dc73b43c6616d206",
+          "declared_file": {
+            "name": "linuxmint-19.3-xfce-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 1973420032
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-32bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "9daafa1d804fd34e5cd42dab919bbe43b7e94eefa2669398dc73b43c6616d206",
+          "declared_file": {
+            "name": "linuxmint-19.3-xfce-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 1973420032
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Xfce",
+          "variant_slot": "xfce",
+          "variant_label": "Xfce",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-32bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "9daafa1d804fd34e5cd42dab919bbe43b7e94eefa2669398dc73b43c6616d206",
+          "declared_file": {
+            "name": "linuxmint-19.3-xfce-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 1973420032
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-xfce-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+            "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+            "https://blog.linuxmint.com/?p=3832"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "f1e0469b220b318151bf5c9515380705ddc5d4f59dd0f1af6e78fea599f05e4a",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2015363072
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/"
+          ]
+        },
+        {
+          "label": "华为云 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "f1e0469b220b318151bf5c9515380705ddc5d4f59dd0f1af6e78fea599f05e4a",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2015363072
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/"
+          ]
+        },
+        {
+          "label": "浙江大学 Cinnamon",
+          "variant_slot": "cinnamon",
+          "variant_label": "Cinnamon",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/sha256sum.txt",
+          "sha256": "f1e0469b220b318151bf5c9515380705ddc5d4f59dd0f1af6e78fea599f05e4a",
+          "declared_file": {
+            "name": "linuxmint-19.3-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2015363072
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/"
+          ]
+        }
+      ]
+    },
+    "linux-mint-lmde-7": {
+      "x64": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://linuxmint.com/edition.php?id=325",
+          "source_page_url": "https://linuxmint.com/edition.php?id=325",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://linuxmint.com/edition.php?id=325",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/"
+          ],
+          "notes": "对应安装文件为 lmde-7-cinnamon-64bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-7-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-7-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-7-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2960867328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-7-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://linuxmint.com/edition.php?id=325"
+          ]
+        },
+        {
+          "label": "清华大学镜像",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-7-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2960867328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://linuxmint.com/edition.php?id=325"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-7-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2960867328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://linuxmint.com/edition.php?id=325"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-7-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2960867328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-7-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2960867328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-7-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2960867328
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/debian/"
+          ]
+        }
+      ]
+    },
+    "linux-mint-lmde-6": {
+      "x64": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://blog.linuxmint.com/?p=4570",
+          "source_page_url": "https://blog.linuxmint.com/?p=4570",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://blog.linuxmint.com/?p=4570",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/"
+          ],
+          "notes": "对应安装文件为 lmde-6-cinnamon-64bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2690580480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4570"
+          ]
+        },
+        {
+          "label": "清华大学镜像",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2690580480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4570"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2690580480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4570"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2690580480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2690580480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/debian/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://blog.linuxmint.com/?p=4570",
+          "source_page_url": "https://blog.linuxmint.com/?p=4570",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://blog.linuxmint.com/?p=4570",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/"
+          ],
+          "notes": "对应安装文件为 lmde-6-cinnamon-32bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2645622784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4570"
+          ]
+        },
+        {
+          "label": "清华大学镜像",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2645622784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4570"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2645622784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4570"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2645622784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2645622784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-6-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2645622784
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/debian/"
+          ]
+        }
+      ]
+    },
+    "linux-mint-lmde-5": {
+      "x64": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://blog.linuxmint.com/?p=4287",
+          "source_page_url": "https://blog.linuxmint.com/?p=4287",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://blog.linuxmint.com/?p=4287",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/"
+          ],
+          "notes": "对应安装文件为 lmde-5-cinnamon-64bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2061582336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4287"
+          ]
+        },
+        {
+          "label": "清华大学镜像",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2061582336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4287"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2061582336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4287"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2061582336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2061582336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-64bit.iso",
+            "architecture": "x64",
+            "size_bytes": 2061582336
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/debian/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Linux Mint 官方发布页",
+          "url": "https://blog.linuxmint.com/?p=4287",
+          "source_page_url": "https://blog.linuxmint.com/?p=4287",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-05"
+          },
+          "evidence_urls": [
+            "https://blog.linuxmint.com/?p=4287",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/"
+          ],
+          "notes": "对应安装文件为 lmde-5-cinnamon-32bit.iso。"
+        },
+        {
+          "label": "kernel.org 镜像",
+          "url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+          "direct_download_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2039480320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4287"
+          ]
+        },
+        {
+          "label": "清华大学镜像",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2039480320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4287"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像",
+          "url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2039480320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/linuxmint-cd/debian/",
+            "https://mirrors.edge.kernel.org/linuxmint/debian/",
+            "https://blog.linuxmint.com/?p=4287"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2039480320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "lmde-5-cinnamon-32bit.iso",
+            "architecture": "x86",
+            "size_bytes": 2039480320
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/linuxmint-cd/debian/"
+          ]
+        }
+      ]
+    }
+  }
+}

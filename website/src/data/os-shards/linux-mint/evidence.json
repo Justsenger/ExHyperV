@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "os_id": "linux-mint",
+  "os_type": "LinuxMint",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://linuxmint.com/download_all.php",
+    "https://mirrors.edge.kernel.org/linuxmint/stable/",
+    "https://mirrors.edge.kernel.org/linuxmint/debian/"
+  ],
+  "scope_summary": "主线 19 至 22 各大版本最新点版（合列 Cinnamon、MATE、Xfce 及 21.3 Edge）与 LMDE 5 至 7。",
+  "records": {
+    "linux-mint-22-3": {
+      "version_source": "https://linuxmint.com/edition.php?id=326",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-mate-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso"
+        ]
+      },
+      "release_date_source": "https://blog.linuxmint.com/?p=4981"
+    },
+    "linux-mint-21-3": {
+      "version_source": "https://linuxmint.com/edition.php?id=311",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-cinnamon-64bit-edge.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-mate-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/linuxmint-21.3-xfce-64bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/stable/21.3/linuxmint-21.3-cinnamon-64bit.iso"
+        ]
+      },
+      "release_date_source": "https://blog.linuxmint.com/?p=4624"
+    },
+    "linux-mint-20-3": {
+      "version_source": "https://blog.linuxmint.com/?p=4220",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-mate-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/linuxmint-20.3-xfce-64bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso"
+        ]
+      },
+      "release_date_source": "https://blog.linuxmint.com/?p=4220"
+    },
+    "linux-mint-19-3": {
+      "version_source": "https://blog.linuxmint.com/?p=3832",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-64bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-64bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso"
+        ],
+        "x86": [
+          "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-mate-32bit.iso",
+          "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/linuxmint-19.3-xfce-32bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/stable/19.3/linuxmint-19.3-cinnamon-32bit.iso"
+        ]
+      },
+      "release_date_source": "https://blog.linuxmint.com/?p=3832"
+    },
+    "linux-mint-lmde-7": {
+      "version_source": "https://linuxmint.com/edition.php?id=325",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-7-cinnamon-64bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-7-cinnamon-64bit.iso"
+        ]
+      },
+      "release_date_source": "https://blog.linuxmint.com/?p=4924"
+    },
+    "linux-mint-lmde-6": {
+      "version_source": "https://blog.linuxmint.com/?p=4570",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-64bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-64bit.iso"
+        ],
+        "x86": [
+          "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-6-cinnamon-32bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-6-cinnamon-32bit.iso"
+        ]
+      },
+      "release_date_source": "https://blog.linuxmint.com/?p=4570"
+    },
+    "linux-mint-lmde-5": {
+      "version_source": "https://blog.linuxmint.com/?p=4287",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-64bit.iso",
+          "https://mirrors.huaweicloud.com/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-64bit.iso"
+        ],
+        "x86": [
+          "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-5-cinnamon-32bit.iso",
+          "https://mirrors.bfsu.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso",
+          "https://mirrors.zju.edu.cn/linuxmint-cd/debian/lmde-5-cinnamon-32bit.iso"
+        ]
+      },
+      "release_date_source": "https://blog.linuxmint.com/?p=4287"
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "未收录旧点版与非通用架构",
+      "reason": "各大主线仅保留最新点版，所选官方目录无通用 ARM64 安装盘。"
+    }
+  ]
+}

@@ -95,6 +95,7 @@ export function ensureDevHttpsCert() {
  * Returns `undefined` when absent so clean CI builds never require local dev certs.
  */
 export function loadDevHttpsOptions() {
+  if (process.env.DISABLE_DEV_HTTPS === '1') return undefined;
   if (!existsSync(PFX_PATH)) return undefined;
   try {
     return {

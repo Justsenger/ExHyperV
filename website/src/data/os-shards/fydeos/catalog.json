@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "os_id": "fydeos",
+  "os_type": "FydeOS",
+  "checked_on": "2026-12-06",
+  "scope_note": "通用 x64 PC 当前版和两个经典版、官方 VMware x64 预览镜像及 openFyde 通用 x64 单文件发行。",
+  "category": {
+    "name": "FydeOS",
+    "icon": "FydeOS",
+    "groups": [
+      {
+        "key": "pc",
+        "name": "for PC",
+        "devices": [
+          {
+            "name": "FydeOS for PC 23.1",
+            "codename": "fydeos-pc-23-1",
+            "release_version": "23.1",
+            "release_date": "2026-10-28",
+            "lifecycle": "active",
+            "source": "https://fydeos.io/download/pc/apu/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://fydeos.io/download/pc/apu/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FydeOS for PC 18.1",
+            "codename": "fydeos-pc-18-1",
+            "release_version": "18.1",
+            "release_date": "2024-07-09",
+            "lifecycle": "eol_classic",
+            "source": "https://community.fydeos.io/t/topic/23786",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://community.fydeos.io/t/topic/23786"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FydeOS for PC 17.1",
+            "codename": "fydeos-pc-17-1",
+            "release_version": "17.1",
+            "release_date": "2023-11-17",
+            "lifecycle": "eol_classic",
+            "source": "https://community.fydeos.io/t/topic/23786",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://community.fydeos.io/t/topic/23786"
+            },
+            "build_number": null
+          }
+        ]
+      },
+      {
+        "key": "vm",
+        "name": "for VM",
+        "devices": [
+          {
+            "name": "FydeOS for VMware 23.1 Preview1",
+            "codename": "fydeos-vm-23-1-preview1",
+            "release_version": "23.1 Preview1",
+            "release_date": "2026-10-30",
+            "lifecycle": "active",
+            "source": "https://fydeos.io/download/vm/x86_64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://fydeos.io/download/vm/x86_64/"
+            },
+            "build_number": null
+          }
+        ]
+      },
+      {
+        "key": "openfyde",
+        "name": "openFyde",
+        "devices": [
+          {
+            "name": "openFyde r144",
+            "codename": "fydeos-openfyde-r144",
+            "release_version": "r144",
+            "release_date": "2026-03-18",
+            "lifecycle": "active",
+            "source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144"
+            },
+            "build_number": null
+          },
+          {
+            "name": "openFyde r132",
+            "codename": "fydeos-openfyde-r132",
+            "release_version": "r132",
+            "release_date": "2025-06-04",
+            "lifecycle": "eol_classic",
+            "source": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132"
+            },
+            "build_number": null
+          }
+        ]
+      }
+    ]
+  }
+}

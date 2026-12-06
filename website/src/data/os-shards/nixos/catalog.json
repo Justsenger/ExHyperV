@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "os_id": "nixos",
+  "os_type": "NixOS",
+  "checked_on": "2026-12-06",
+  "scope_note": "Graphical 覆盖 22.11 至 26.11 的九个半年版，Minimal 覆盖最近五个半年版。",
+  "category": {
+    "name": "NixOS",
+    "icon": "NixOS",
+    "groups": [
+      {
+        "key": "graphical",
+        "name": "Graphical",
+        "devices": [
+          {
+            "name": "NixOS 26.11 Graphical",
+            "codename": "nixos-graphical-26-11",
+            "release_version": "26.11",
+            "lifecycle": "active",
+            "source": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+              "arm64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+            },
+            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+            "release_date": "2026-12-03"
+          },
+          {
+            "name": "NixOS 26.05 Graphical",
+            "codename": "nixos-graphical-26-05",
+            "release_version": "26.05",
+            "lifecycle": "active",
+            "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+              "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+            },
+            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+            "release_date": "2026-05-30"
+          },
+          {
+            "name": "NixOS 25.11 Graphical",
+            "codename": "nixos-graphical-25-11",
+            "release_version": "25.11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+              "arm64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+            },
+            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+            "release_date": "2025-11-30"
+          },
+          {
+            "name": "NixOS 25.05 Graphical",
+            "codename": "nixos-graphical-25-05",
+            "release_version": "25.05",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+              "arm64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+            },
+            "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+            "release_date": "2025-05-23"
+          },
+          {
+            "name": "NixOS 24.11 Graphical",
+            "codename": "nixos-graphical-24-11",
+            "release_version": "24.11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+              "arm64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+            },
+            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+            "release_date": "2024-11-28"
+          },
+          {
+            "name": "NixOS 24.05 Graphical",
+            "codename": "nixos-graphical-24-05",
+            "release_version": "24.05",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+              "arm64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f"
+            },
+            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+            "release_date": "2024-05-31"
+          },
+          {
+            "name": "NixOS 23.11 Graphical",
+            "codename": "nixos-graphical-23-11",
+            "release_version": "23.11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+              "arm64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592"
+            },
+            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+            "release_date": "2023-11-29"
+          },
+          {
+            "name": "NixOS 23.05 Graphical",
+            "codename": "nixos-graphical-23-05",
+            "release_version": "23.05",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+              "arm64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff"
+            },
+            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+            "release_date": "2023-05-31"
+          },
+          {
+            "name": "NixOS 22.11 Graphical",
+            "codename": "nixos-graphical-22-11",
+            "release_version": "22.11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+              "arm64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4"
+            },
+            "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+            "release_date": "2022-11-30"
+          }
+        ]
+      },
+      {
+        "key": "minimal",
+        "name": "Minimal",
+        "devices": [
+          {
+            "name": "NixOS 26.11 Minimal",
+            "codename": "nixos-minimal-26-11",
+            "release_version": "26.11",
+            "lifecycle": "active",
+            "source": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+              "arm64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+            },
+            "release_date": "2026-12-03"
+          },
+          {
+            "name": "NixOS 26.05 Minimal",
+            "codename": "nixos-minimal-26-05",
+            "release_version": "26.05",
+            "lifecycle": "active",
+            "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+              "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+            },
+            "release_date": "2026-05-30"
+          },
+          {
+            "name": "NixOS 25.11 Minimal",
+            "codename": "nixos-minimal-25-11",
+            "release_version": "25.11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+              "arm64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+            },
+            "release_date": "2025-11-30"
+          },
+          {
+            "name": "NixOS 25.05 Minimal",
+            "codename": "nixos-minimal-25-05",
+            "release_version": "25.05",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+              "arm64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+            },
+            "release_date": "2025-05-23"
+          },
+          {
+            "name": "NixOS 24.11 Minimal",
+            "codename": "nixos-minimal-24-11",
+            "release_version": "24.11",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+              "arm64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+            },
+            "release_date": "2024-11-28"
+          }
+        ]
+      }
+    ]
+  }
+}

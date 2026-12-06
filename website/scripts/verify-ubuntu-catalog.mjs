@@ -6,8 +6,15 @@ const ubuntu = catalog.categories.find(category => category.name === 'Ubuntu');
 const records = ubuntu.groups.flatMap(group => group.devices);
 const byId = new Map(records.map(record => [record.codename,record]));
 const proofById = new Map(evidence.records.map(record => [record.id,record]));
-assert.equal(records.length,193);
+assert.equal(records.length,206);
 assert.equal(proofById.size,records.length);
+for (const group of ubuntu.groups) {
+  if (group.collections) {
+    const listed = [...(group.primary_ids || []), ...group.collections.flatMap(c => c.version_ids)];
+    assert.equal(new Set(listed).size, listed.length, `Duplicate Ubuntu navigation item in ${group.name}`);
+    assert.equal(listed.length, group.devices.length, `Unlisted Ubuntu version in ${group.name}`);
+  }
+}
 for (const record of records) {
   assert(record.architectures?.length,`Missing Ubuntu architecture: ${record.codename}`);
   assert.deepEqual(record.architectures,proofById.get(record.codename)?.architectures,`Architecture evidence mismatch: ${record.codename}`);

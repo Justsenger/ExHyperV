@@ -1,0 +1,3006 @@
+{
+  "schema_version": 1,
+  "os_id": "openwrt",
+  "os_type": "OpenWrt",
+  "checked_on": "2026-12-06",
+  "verification_scope": "官方索引与归档站 GET 及镜像文件 HEAD 探测，区分 UEFI 与 BIOS 引导磁盘镜像，未下载完整镜像或测试启动。",
+  "records": {
+    "openwrt-25-12-6": {
+      "x64": [
+        {
+          "label": "OpenWrt 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "1ef06b324d04490a90de26d6f2a292111854f05e3c946648fad70c339b52f739",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "1ef06b324d04490a90de26d6f2a292111854f05e3c946648fad70c339b52f739",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "1ef06b324d04490a90de26d6f2a292111854f05e3c946648fad70c339b52f739",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "sha256": "1ef06b324d04490a90de26d6f2a292111854f05e3c946648fad70c339b52f739",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/64/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/sha256sums",
+          "sha256": "1ef06b324d04490a90de26d6f2a292111854f05e3c946648fad70c339b52f739",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/64/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "OpenWrt 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "1d7b733c42551b5c50c53c924937325aabdc84634c23d12e23d06b742e1701ff",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "1d7b733c42551b5c50c53c924937325aabdc84634c23d12e23d06b742e1701ff",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "1d7b733c42551b5c50c53c924937325aabdc84634c23d12e23d06b742e1701ff",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "30f7d36486f9b7cc879434112c8c6abb1f7501b3192eee85da914b21529cb906",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "30f7d36486f9b7cc879434112c8c6abb1f7501b3192eee85da914b21529cb906",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "30f7d36486f9b7cc879434112c8c6abb1f7501b3192eee85da914b21529cb906",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "sha256": "1d7b733c42551b5c50c53c924937325aabdc84634c23d12e23d06b742e1701ff",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/sha256sums",
+          "sha256": "1d7b733c42551b5c50c53c924937325aabdc84634c23d12e23d06b742e1701ff",
+          "declared_file": {
+            "name": "openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/openwrt-25.12.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/x86/generic/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "OpenWrt 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "77a3802b583a6964ccb868c80f83a6ea0eb5847d3835350b5f0bcbf6f141d1d3",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "77a3802b583a6964ccb868c80f83a6ea0eb5847d3835350b5f0bcbf6f141d1d3",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/",
+            "https://openwrt.org/releases/25.12/notes-25.12.6"
+          ],
+          "sha256": "77a3802b583a6964ccb868c80f83a6ea0eb5847d3835350b5f0bcbf6f141d1d3",
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/sha256sums",
+          "sha256": "77a3802b583a6964ccb868c80f83a6ea0eb5847d3835350b5f0bcbf6f141d1d3",
+          "declared_file": {
+            "name": "openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/sha256sums",
+          "sha256": "77a3802b583a6964ccb868c80f83a6ea0eb5847d3835350b5f0bcbf6f141d1d3",
+          "declared_file": {
+            "name": "openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/openwrt-25.12.6-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/25.12.6/targets/armsr/armv8/"
+          ]
+        }
+      ]
+    },
+    "openwrt-24-10-8": {
+      "x64": [
+        {
+          "label": "OpenWrt 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "1abb90f522f40990ba6507a936dace792668514025d2319d3e6173ec8d6dada3",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "1abb90f522f40990ba6507a936dace792668514025d2319d3e6173ec8d6dada3",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "1abb90f522f40990ba6507a936dace792668514025d2319d3e6173ec8d6dada3",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "23872c64fdb66d0765e0d17f71453a66e7a91e9ecb10606d5f738e6d166e14ae",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "23872c64fdb66d0765e0d17f71453a66e7a91e9ecb10606d5f738e6d166e14ae",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "23872c64fdb66d0765e0d17f71453a66e7a91e9ecb10606d5f738e6d166e14ae",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "sha256": "1abb90f522f40990ba6507a936dace792668514025d2319d3e6173ec8d6dada3",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/64/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/sha256sums",
+          "sha256": "1abb90f522f40990ba6507a936dace792668514025d2319d3e6173ec8d6dada3",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/openwrt-24.10.8-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/64/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "OpenWrt 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "87cf9e367277014bee404c348d5318880f30d85dba7e7cb07868c20bc9b959a7",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "87cf9e367277014bee404c348d5318880f30d85dba7e7cb07868c20bc9b959a7",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "87cf9e367277014bee404c348d5318880f30d85dba7e7cb07868c20bc9b959a7",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "3f06519a0ede0c050b43ec02032d345922d274e53f0a28a1935245d3e3f21595",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "3f06519a0ede0c050b43ec02032d345922d274e53f0a28a1935245d3e3f21595",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "3f06519a0ede0c050b43ec02032d345922d274e53f0a28a1935245d3e3f21595",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "sha256": "87cf9e367277014bee404c348d5318880f30d85dba7e7cb07868c20bc9b959a7",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/sha256sums",
+          "sha256": "87cf9e367277014bee404c348d5318880f30d85dba7e7cb07868c20bc9b959a7",
+          "declared_file": {
+            "name": "openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/openwrt-24.10.8-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/x86/generic/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "OpenWrt 官方镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/",
+          "direct_download_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "d42301ee15eaf693da54577e262a91f03cdd25838caafb30c0d4bd9fddbae13e",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "d42301ee15eaf693da54577e262a91f03cdd25838caafb30c0d4bd9fddbae13e",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/",
+            "https://openwrt.org/releases/24.10/notes-24.10.8"
+          ],
+          "sha256": "d42301ee15eaf693da54577e262a91f03cdd25838caafb30c0d4bd9fddbae13e",
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/sha256sums",
+          "sha256": "d42301ee15eaf693da54577e262a91f03cdd25838caafb30c0d4bd9fddbae13e",
+          "declared_file": {
+            "name": "openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/sha256sums",
+          "sha256": "d42301ee15eaf693da54577e262a91f03cdd25838caafb30c0d4bd9fddbae13e",
+          "declared_file": {
+            "name": "openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/openwrt-24.10.8-armsr-armv8-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/24.10.8/targets/armsr/armv8/"
+          ]
+        }
+      ]
+    },
+    "openwrt-23-05-6": {
+      "x64": [
+        {
+          "label": "OpenWrt 官方归档镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "2acfa969d98c6103f3123fc97c9f75fb680ba2f291800e85d350c2dd47add05b",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "2acfa969d98c6103f3123fc97c9f75fb680ba2f291800e85d350c2dd47add05b",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "2acfa969d98c6103f3123fc97c9f75fb680ba2f291800e85d350c2dd47add05b",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "c6e22b6f58ba721f15f3ccdbc26d4a85da64b7e3c564cd5bc70676eb91eeec51",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "c6e22b6f58ba721f15f3ccdbc26d4a85da64b7e3c564cd5bc70676eb91eeec51",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "c6e22b6f58ba721f15f3ccdbc26d4a85da64b7e3c564cd5bc70676eb91eeec51",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "sha256": "2acfa969d98c6103f3123fc97c9f75fb680ba2f291800e85d350c2dd47add05b",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/64/"
+          ]
+        },
+        {
+          "label": "阿里云 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "sha256": "2acfa969d98c6103f3123fc97c9f75fb680ba2f291800e85d350c2dd47add05b",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/64/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/sha256sums",
+          "sha256": "2acfa969d98c6103f3123fc97c9f75fb680ba2f291800e85d350c2dd47add05b",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/openwrt-23.05.6-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/64/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "OpenWrt 官方归档镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "c834ae405424835afcbb0f4effa82910c3844c41dd88f072d36dcb5a4646ea26",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "c834ae405424835afcbb0f4effa82910c3844c41dd88f072d36dcb5a4646ea26",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "c834ae405424835afcbb0f4effa82910c3844c41dd88f072d36dcb5a4646ea26",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "3e16a9d4f0257105761100026afd0246fbeb36938c9e5762eaa14332ff3e5d1e",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "3e16a9d4f0257105761100026afd0246fbeb36938c9e5762eaa14332ff3e5d1e",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "3e16a9d4f0257105761100026afd0246fbeb36938c9e5762eaa14332ff3e5d1e",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "sha256": "c834ae405424835afcbb0f4effa82910c3844c41dd88f072d36dcb5a4646ea26",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "sha256": "c834ae405424835afcbb0f4effa82910c3844c41dd88f072d36dcb5a4646ea26",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/x86/generic/"
+          ]
+        },
+        {
+          "label": "阿里云 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/sha256sums",
+          "sha256": "c834ae405424835afcbb0f4effa82910c3844c41dd88f072d36dcb5a4646ea26",
+          "declared_file": {
+            "name": "openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/openwrt-23.05.6-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/x86/generic/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "OpenWrt 官方归档镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/",
+          "direct_download_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "6de21c62750f12d83049d55605a81473db48fed3a14ef796ce48ca3271bfdf52",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "清华大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "6de21c62750f12d83049d55605a81473db48fed3a14ef796ce48ca3271bfdf52",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/",
+            "https://openwrt.org/releases/23.05/notes-23.05.6"
+          ],
+          "sha256": "6de21c62750f12d83049d55605a81473db48fed3a14ef796ce48ca3271bfdf52",
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/sha256sums",
+          "declared_file": {
+            "name": "openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz"
+          },
+          "notes": "通用 ARM64 SystemReady UEFI 磁盘镜像。"
+        },
+        {
+          "label": "北京外国语大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/sha256sums",
+          "sha256": "6de21c62750f12d83049d55605a81473db48fed3a14ef796ce48ca3271bfdf52",
+          "declared_file": {
+            "name": "openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/"
+          ]
+        },
+        {
+          "label": "阿里云 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/sha256sums",
+          "sha256": "6de21c62750f12d83049d55605a81473db48fed3a14ef796ce48ca3271bfdf52",
+          "declared_file": {
+            "name": "openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.aliyun.com/openwrt/releases/23.05.6/targets/armsr/armv8/"
+          ]
+        },
+        {
+          "label": "浙江大学 UEFI IMG",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/sha256sums",
+          "sha256": "6de21c62750f12d83049d55605a81473db48fed3a14ef796ce48ca3271bfdf52",
+          "declared_file": {
+            "name": "openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/openwrt-23.05.6-armsr-armv8-generic-ext4-combined.img.gz"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/openwrt/releases/23.05.6/targets/armsr/armv8/"
+          ]
+        }
+      ]
+    },
+    "openwrt-22-03-7": {
+      "x64": [
+        {
+          "label": "OpenWrt 官方归档镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+          "direct_download_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "2e070d1c791d00332baf47808ec68dfd8962ea7da55e84bb8b469c21ea582d36",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "2e070d1c791d00332baf47808ec68dfd8962ea7da55e84bb8b469c21ea582d36",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "2e070d1c791d00332baf47808ec68dfd8962ea7da55e84bb8b469c21ea582d36",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+          "direct_download_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "e83d2091a836693ef421de7048bd58a568eeacf1e09ba46c4245c50deb377c0c",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "e83d2091a836693ef421de7048bd58a568eeacf1e09ba46c4245c50deb377c0c",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "e83d2091a836693ef421de7048bd58a568eeacf1e09ba46c4245c50deb377c0c",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/64/openwrt-22.03.7-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        }
+      ],
+      "x86": [
+        {
+          "label": "OpenWrt 官方归档镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+          "direct_download_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "9fa729ebb3257102eb5fccb36d8c28a08ce4c8952379fc7b4a558228760ce76c",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "9fa729ebb3257102eb5fccb36d8c28a08ce4c8952379fc7b4a558228760ce76c",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "9fa729ebb3257102eb5fccb36d8c28a08ce4c8952379fc7b4a558228760ce76c",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+          "direct_download_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "a0b5501503290e470aca146ddbb26897ac681839728171e4c794ebe07c58aef1",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "a0b5501503290e470aca146ddbb26897ac681839728171e4c794ebe07c58aef1",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/",
+            "https://openwrt.org/releases/22.03/notes-22.03.7"
+          ],
+          "sha256": "a0b5501503290e470aca146ddbb26897ac681839728171e4c794ebe07c58aef1",
+          "checksum_url": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/22.03.7/targets/x86/generic/openwrt-22.03.7-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        }
+      ]
+    },
+    "openwrt-21-02-7": {
+      "x64": [
+        {
+          "label": "OpenWrt 官方归档镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+          "direct_download_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "21a92a74804eb6a77d878ec30b5b80c03eab4f849c49fa95598166001f666625",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "21a92a74804eb6a77d878ec30b5b80c03eab4f849c49fa95598166001f666625",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "21a92a74804eb6a77d878ec30b5b80c03eab4f849c49fa95598166001f666625",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+          "direct_download_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "39f8e1f629cfe1db985809639c2cd1de88db119544144740d968d0b6784a9d6f",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "39f8e1f629cfe1db985809639c2cd1de88db119544144740d968d0b6784a9d6f",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "39f8e1f629cfe1db985809639c2cd1de88db119544144740d968d0b6784a9d6f",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/64/openwrt-21.02.7-x86-64-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        }
+      ],
+      "x86": [
+        {
+          "label": "OpenWrt 官方归档镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+          "direct_download_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "e92b572ce07c635caa2e48aadace1b04f7079a5904763b699f710241b229fef3",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "e92b572ce07c635caa2e48aadace1b04f7079a5904763b699f710241b229fef3",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (UEFI IMG)",
+          "variant_slot": "uefi",
+          "variant_label": "UEFI IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "e92b572ce07c635caa2e48aadace1b04f7079a5904763b699f710241b229fef3",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined-efi.img.gz"
+          },
+          "notes": "UEFI 引导完整磁盘镜像。"
+        },
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+          "direct_download_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "a2b156e7161096c76cf8062ca3855bde313b5d4d2b1725a55d2431ac7a44398d",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "a2b156e7161096c76cf8062ca3855bde313b5d4d2b1725a55d2431ac7a44398d",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        },
+        {
+          "label": "阿里云镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/",
+            "https://openwrt.org/releases/21.02/notes-21.02.7"
+          ],
+          "sha256": "a2b156e7161096c76cf8062ca3855bde313b5d4d2b1725a55d2431ac7a44398d",
+          "checksum_url": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/21.02.7/targets/x86/generic/openwrt-21.02.7-x86-generic-generic-ext4-combined.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像。"
+        }
+      ]
+    },
+    "openwrt-19-07-10": {
+      "x64": [
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/",
+          "direct_download_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/",
+            "https://openwrt.org/releases/19.07/notes-19.07.10"
+          ],
+          "sha256": "b27750176d9c91b8624c9a5f37b627c40efe65ece7779f54fd917ba8c8e028c3",
+          "checksum_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像（19.07 系列未提供原生 EFI 镜像）。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/",
+            "https://openwrt.org/releases/19.07/notes-19.07.10"
+          ],
+          "sha256": "b27750176d9c91b8624c9a5f37b627c40efe65ece7779f54fd917ba8c8e028c3",
+          "checksum_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像（19.07 系列未提供原生 EFI 镜像）。"
+        },
+        {
+          "label": "阿里云镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/64/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/",
+            "https://openwrt.org/releases/19.07/notes-19.07.10"
+          ],
+          "sha256": "b27750176d9c91b8624c9a5f37b627c40efe65ece7779f54fd917ba8c8e028c3",
+          "checksum_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/sha256sums",
+          "declared_file": {
+            "name": "openwrt-19.07.10-x86-64-combined-ext4.img.gz",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-ext4.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像（19.07 系列未提供原生 EFI 镜像）。"
+        }
+      ],
+      "x86": [
+        {
+          "label": "OpenWrt 官方归档镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "source_page_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/",
+          "direct_download_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/",
+            "https://openwrt.org/releases/19.07/notes-19.07.10"
+          ],
+          "sha256": "6df1efbe067fc3a28b2f710d3db4b3ed1a4876ff8663bbf9779b90adb8728127",
+          "checksum_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像（19.07 系列未提供原生 EFI 镜像）。"
+        },
+        {
+          "label": "中国科学技术大学镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "source_page_url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/",
+            "https://openwrt.org/releases/19.07/notes-19.07.10"
+          ],
+          "sha256": "6df1efbe067fc3a28b2f710d3db4b3ed1a4876ff8663bbf9779b90adb8728127",
+          "checksum_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像（19.07 系列未提供原生 EFI 镜像）。"
+        },
+        {
+          "label": "阿里云镜像 (BIOS IMG)",
+          "variant_slot": "bios",
+          "variant_label": "BIOS IMG",
+          "url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "source_page_url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/generic/",
+          "direct_download_url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "IMG_GZ",
+          "media_role": "raw_disk_image",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/",
+            "https://openwrt.org/releases/19.07/notes-19.07.10"
+          ],
+          "sha256": "6df1efbe067fc3a28b2f710d3db4b3ed1a4876ff8663bbf9779b90adb8728127",
+          "checksum_url": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/sha256sums",
+          "declared_file": {
+            "name": "openwrt-19.07.10-x86-generic-combined-ext4.img.gz",
+            "architecture": "x86"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.aliyun.com/openwrt/releases/19.07.10/targets/x86/generic/openwrt-19.07.10-x86-generic-combined-ext4.img.gz"
+          },
+          "notes": "传统 BIOS 引导完整磁盘镜像（19.07 系列未提供原生 EFI 镜像）。"
+        }
+      ]
+    }
+  }
+}

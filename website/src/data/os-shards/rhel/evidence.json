@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "os_id": "rhel",
+  "os_type": "RHEL",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://access.redhat.com/kb/3078",
+    "https://access.redhat.com/downloads/content/rhel",
+    "https://developers.redhat.com/products/rhel/download",
+    "https://access.redhat.com/articles/4038291"
+  ],
+  "scope_summary": "收录 7 至 10 各主线最新正式点版。下载需要 Red Hat 账号和相应订阅权限。",
+  "records": {
+    "rhel-10-3": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://access.redhat.com/downloads/content/rhel",
+          "https://developers.redhat.com/products/rhel/download"
+        ],
+        "arm64": [
+          "https://access.redhat.com/downloads/content/rhel",
+          "https://developers.redhat.com/products/rhel/download"
+        ]
+      }
+    },
+    "rhel-9-9": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://access.redhat.com/downloads/content/rhel",
+          "https://developers.redhat.com/products/rhel/download"
+        ],
+        "arm64": [
+          "https://access.redhat.com/downloads/content/rhel",
+          "https://developers.redhat.com/products/rhel/download"
+        ]
+      }
+    },
+    "rhel-8-10": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://access.redhat.com/downloads/content/rhel",
+          "https://developers.redhat.com/products/rhel/download"
+        ],
+        "arm64": [
+          "https://access.redhat.com/downloads/content/rhel",
+          "https://developers.redhat.com/products/rhel/download"
+        ]
+      }
+    },
+    "rhel-7-9": {
+      "version_source": "https://access.redhat.com/kb/3078",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://access.redhat.com/downloads/content/69",
+          "https://developers.redhat.com/products/rhel/download"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "RHEL 7.9 arm64",
+      "reason": "Red Hat 将 RHEL 7 ARM 的最后点版列为 7.6。",
+      "url": "https://access.redhat.com/articles/4038291"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "os_id": "unraid",
+  "os_type": "Unraid",
+  "checked_on": "2026-12-06",
+  "scope_note": "当前维护与安全更新系列各取最新稳定 ZIP，另收录 6.12 系列归档末版。",
+  "category": {
+    "name": "Unraid",
+    "icon": "Unraid",
+    "groups": [
+      {
+        "key": "stable",
+        "name": "Stable",
+        "devices": [
+          {
+            "name": "Unraid 7.4.1",
+            "codename": "unraid-7-4-1",
+            "release_version": "7.4.1",
+            "release_date": "2026-11-20",
+            "lifecycle": "active",
+            "source": "https://releases.unraid.net/json?includePublic=1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://docs.unraid.net/unraid-os/download_list/"
+            }
+          },
+          {
+            "name": "Unraid 7.3.6",
+            "codename": "unraid-7-3-6",
+            "release_version": "7.3.6",
+            "release_date": "2026-11-20",
+            "lifecycle": "active",
+            "source": "https://releases.unraid.net/json?includePublic=1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://docs.unraid.net/unraid-os/download_list/"
+            }
+          },
+          {
+            "name": "Unraid 6.12.15",
+            "codename": "unraid-6-12-15",
+            "release_version": "6.12.15",
+            "release_date": "2025-01-21",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.unraid.net/json?includePublic=1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://docs.unraid.net/unraid-os/download_list/"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

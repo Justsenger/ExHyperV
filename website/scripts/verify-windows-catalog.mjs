@@ -48,7 +48,10 @@ for (const group of windows.groups) {
   }
   assert.equal(new Set(visible).size, visible.length, `Duplicate directory entry in ${group.name}`);
   if (group.key !== 'server') assert.equal(visible.length, group.devices.length, `Unlisted version in ${group.name}`);
-  else assert.equal(visible.length, 10, 'Server must retain the ten mainline/R2 releases');
+  else {
+    assert.equal(group.primary_ids.length, 10, 'Server must retain the ten mainline/R2 primary releases');
+    assert.equal(visible.length, 23, 'Server must expose mainline plus Hyper-V Server, SP, 2000 and NT collections');
+  }
 }
 
 // Published service-pack inventories, rather than the lifecycle export's
@@ -80,7 +83,7 @@ assert(!records.some(record => record.base_version_id), 'Architecture aliases mu
 const mergedIds = new Set(['windows-10-team-surface-hub', ...catalog.version_aliases.map(alias => alias.codename)]);
 assert(!records.some(record => mergedIds.has(record.codename)), 'Approved editions must not remain as independent Windows records');
 assert(!catalog.edition_groups && !catalog.edition_aliases, 'Product-edition selection data must be removed');
-assert.equal(catalog.version_aliases.length, 36, 'Former edition links must resolve to their matching build');
+assert.equal(catalog.version_aliases.length, 28, 'Remaining non-LTSC edition links must resolve to their matching build');
 for (const alias of catalog.version_aliases) {
   const base = records.find(record => record.codename === alias.base_version_id);
   assert(base?.build_number, `Missing build destination ${alias.codename}`);
@@ -93,11 +96,16 @@ for (const record of records) {
 assert.equal(leaves, catalog.windows_build_audit.visible_windows_records, 'Windows navigation does not match the approved build audit');
 for (const alias of catalog.architecture_aliases) assert(records.some(base => base.codename === alias.base_version_id && base.architectures.includes(alias.architecture)), `Invalid architecture alias ${alias.codename}`);
 for (const [major, versions] of [
-  ['10', ['1511','1703','1709','1803','1809','1903','1909','2004','20H2','21H1','21H2','22H2']],
+  ['10', ['1511','1709','1803','1809','1903','1909','2004','20H2','21H1','21H2','22H2']],
   ['11', ['21H2','22H2','23H2','24H2','25H2','26H1','26H2']],
 ]) {
   for (const version of versions) assert(byName.get(`Windows ${major} ${version}`).architectures.includes('arm64'), `Missing Windows ${major} ARM64 ${version}`);
 }
+assert.deepEqual(byName.get('Windows 10 1703').architectures, ['x86', 'x64']);
+assert.deepEqual(byName.get('Windows Server 2025').architectures, ['x64', 'arm64']);
+assert.deepEqual(byName.get('Windows 11 Enterprise LTSC 2024').architectures, ['x64', 'arm64']);
+assert.deepEqual(byName.get('Windows 11 IoT Enterprise LTSC 2024').architectures, ['x64', 'arm64']);
+assert.deepEqual(byName.get('Windows 10 IoT Enterprise LTSC 2021').architectures, ['x64', 'arm64']);
 assert.deepEqual(byName.get('Windows 11 26H1').architectures, ['x64','arm64']);
 assert.equal(byName.get('Windows 11 26H1').architecture_channels.x64, 'insider');
 assert.deepEqual(byName.get('Windows 11 24H2').architectures, ['x64','arm64']);

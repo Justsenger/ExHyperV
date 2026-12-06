@@ -1,6 +1,23 @@
 import { getCollection } from 'astro:content';
-import { versions } from '../data/catalog';
+import { categories } from '../data/catalog';
 import { loadCoreApiDocs } from '../data/core-api-docs.mjs';
+
+function visibleVersionPaths() {
+  const paths = [];
+  for (const category of categories) {
+    for (const rawGroup of category.groups) {
+      const group = /** @type {any} */ (rawGroup);
+      const visibleIds = new Set([
+        ...(group.primary_ids ?? group.devices.map((v) => v.codename)),
+        ...(group.collections ?? []).flatMap((collection) => collection.version_ids ?? []),
+      ]);
+      for (const device of group.devices) {
+        if (visibleIds.has(device.codename)) paths.push(`/os/${device.codename}/`);
+      }
+    }
+  }
+  return paths;
+}
 
 export async function GET({ site }) {
   const origin = (site ?? new URL('https://exhyperv.com')).toString().replace(/\/$/, '');
@@ -21,7 +38,7 @@ export async function GET({ site }) {
       ...docPaths,
       ...apiPaths,
       '/os/',
-      ...versions.map((v) => `/os/${v.codename}/`),
+      ...visibleVersionPaths(),
     ]),
   ];
 

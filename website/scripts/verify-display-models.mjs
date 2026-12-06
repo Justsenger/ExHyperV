@@ -37,16 +37,14 @@ test('legacy models retain evidence and do not invent XDDM versions or label all
   assert.equal(previews['windows-8-1'].x64.wddm, '1.3');
 });
 
-test('built pages put Build and graphics-model metadata inside the image right column', async () => {
+test('built pages omit legacy Build, WDDM, and XDDM badges from OS views', async () => {
   for (const id of ['windows-11-24h2', 'windows-10-22h2', 'windows-7-service-pack-1', 'windows-xp-service-pack-3']) {
     const html = await readFile(new URL(`../dist/os/${id}/index.html`, import.meta.url), 'utf8');
     const image = html.indexOf('class="system-image"');
     const copy = html.indexOf('class="version-copy"');
     assert(image > -1 && copy > image, id);
-    assert(html.indexOf('data-build-number') > copy, id);
-    const toolbar = html.slice(html.indexOf('class="version-toolbar"'), html.indexOf('class="preview-layout"'));
-    assert(!/data-build-number|data-wddm-version|data-xddm/.test(toolbar), id);
-    const modelAttribute = id.startsWith('windows-xp') ? 'data-xddm' : 'data-wddm-version';
-    assert(html.indexOf(modelAttribute) > copy, id);
+    assert(!html.includes('data-build-number'), `Build badge should stay hidden on ${id}`);
+    assert(!html.includes('data-wddm-version'), `Legacy WDDM must not render on ${id}`);
+    assert(!html.includes('data-xddm'), `Legacy XDDM must not render on ${id}`);
   }
 });

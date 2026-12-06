@@ -1,60 +1,235 @@
 ---
 import ArchitectureOptions from './ArchitectureOptions.astro';
 import ImageSources from './ImageSources.astro';
-import SystemParameters from './SystemParameters.astro';
+import SystemSpecPanel from './SystemSpecPanel.astro';
+import '../styles/os-design-lab.css';
 import previews from '../data/system-previews.json';
 import imageSources from '../data/image-sources.json';
+import { getHyperVProfile } from '../data/os-hyperv-profiles.js';
 const { version, selectedArchitecture = '' } = Astro.props;
 const architectures: string[] = version.architectures || [];
 const current = architectures.includes(selectedArchitecture) ? selectedArchitecture : version.default_architecture || architectures[0] || 'default';
 const content = previews[version.codename];
 const panels = architectures.length ? architectures : ['default'];
 const labels: Record<string, string> = { x86: 'x86', x64: 'x64', arm64: 'ARM64', default: '' };
-const fullName = version.family === 'Ubuntu' ? version.name.replace('Ubuntu', `Ubuntu ${version.branch}`) : version.name;
-const buildLabel = value => Array.isArray(value) ? value.join(' / ') : value;
+const fullName = version.family === 'Ubuntu' && ['Server', 'Desktop', 'Cloud'].includes(version.branch) ? version.name.replace('Ubuntu', `Ubuntu ${version.branch}`) : version.name;
 const sources = imageSources.records[version.codename] || {};
+const hasAnyRealShot = panels.some(arch => Boolean(content[arch]?.image));
+const baseProfile = getHyperVProfile(version, current);
 ---
-<section class="system-preview" data-os-preview>
-  <header class="version-header">
-    <h1>{fullName}</h1>
-    {version.release_date && <span class="version-release-date">{version.release_date}</span>}
-  </header>
-  {architectures.length > 0 && <div class="version-toolbar">
-    <ArchitectureOptions version={version} selected={current} />
-  </div>}
-  {panels.map(architecture => <div class="preview-layout" data-architecture-preview={architecture} hidden={architecture !== current}>
-    <div class="image-column">
-      {content[architecture].image ? <img class="system-image" src={content[architecture].image} data-os-image-name={`${fullName}${labels[architecture] ? ` ${labels[architecture]}` : ''}`} alt={`${fullName}${labels[architecture] ? ` ${labels[architecture]}` : ''} 系统截图`} width={content[architecture].image_width || 1024} height={content[architecture].image_height || 768} loading={architecture === current ? 'eager' : 'lazy'} decoding="async" /> :
-        <figure class="system-placeholder" data-placeholder-architecture={architecture}>
-          <img class="system-image" src="/images/system-placeholder.svg" alt="" aria-hidden="true" width="1024" height="768" loading={architecture === current ? 'eager' : 'lazy'} decoding="async" />
-          <figcaption><span data-placeholder-name>{fullName}{labels[architecture] ? ` ${labels[architecture]}` : ''}</span> <span class="visually-hidden" data-i18n="imagePlaceholder">图片占位</span></figcaption>
-        </figure>}
-      <ImageSources sources={sources[architecture] || []} />
-    </div>
-    <div class="version-copy">
-      {(buildLabel(content[architecture].build_number) || content[architecture].wddm || content[architecture].xddm) && <div class="version-tags" data-architecture-tags={architecture}>
-        <SystemParameters build={buildLabel(content[architecture].build_number)} wddm={content[architecture].wddm} xddm={content[architecture].xddm} />
-      </div>}
-      {content[architecture].description && <p class="version-description">{content[architecture].description}</p>}
-    </div>
-  </div>)}
+<section class="system-preview" data-os-preview style={`--stage-glow:${baseProfile.brandGlow};--brand-accent:${baseProfile.brandAccent}`}>
+  <div class="preview-canvas">
+    <header class="version-header">
+      <h1>{fullName}</h1>
+    </header>
+    {(architectures.length > 0 || Boolean(baseProfile.releaseDate)) && <div class="version-toolbar">
+      <ArchitectureOptions version={version} selected={current} />
+      {baseProfile.releaseDate && (
+        <span class="toolbar-release-date"><time datetime={baseProfile.releaseDate}>{baseProfile.releaseDate}</time><span>发布</span></span>
+      )}
+    </div>}
+    {panels.map(architecture => {
+      const panelSources = sources[architecture] || [];
+      const profile = getHyperVProfile(version, architecture);
+      const caption = `${fullName}${labels[architecture] ? ` ${labels[architecture]}` : ''}`;
+      const hasImage = Boolean(content[architecture].image);
+      const shotW = content[architecture].image_width || profile.captureWidth;
+      const shotH = content[architecture].image_height || profile.captureHeight;
+      const shotRatio = (shotW / shotH).toFixed(5);
+      const placeholderRatio = (profile.captureWidth / profile.captureHeight).toFixed(5);
+      const chromeLabel = `${version.codename}${architecture !== 'default' ? ` / ${architecture}` : ''}`;
+      return <div class="preview-layout" data-architecture-preview={architecture} hidden={architecture !== current}>
+        <div class="image-column">
+          <div class="vm-frame">
+            <div class="vm-chrome-bar" aria-hidden="true">
+              <span class="vm-dots"><i></i><i></i><i></i></span>
+              <span>{chromeLabel}</span>
+            </div>
+            {hasImage ? (
+              <button type="button" class="shot-zoom-trigger" style={`--shot-aspect:${shotW} / ${shotH};--shot-ratio:${shotRatio}`} data-lightbox-src={content[architecture].image} data-lightbox-alt={`${caption} 系统截图`} aria-label={`放大查看 ${caption} 系统截图`}>
+                <img class="system-image" src={content[architecture].image} data-os-image-name={caption} alt={`${caption} 系统截图`} width={shotW} height={shotH} loading={architecture === current ? 'eager' : 'lazy'} decoding="async" />
+                <span class="shot-zoom-hint" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+                </span>
+              </button>
+            ) : (
+              <figure class="system-placeholder" data-placeholder-architecture={architecture} style={`--brand-glow:${profile.brandGlow};--placeholder-aspect:${profile.captureWidth} / ${profile.captureHeight};--placeholder-ratio:${placeholderRatio}`}>
+                <img class="system-image" data-placeholder-bg src="/images/system-placeholder.svg" alt="" aria-hidden="true" width="1024" height="768" loading={architecture === current ? 'eager' : 'lazy'} decoding="async" />
+                <span class="arch-crosshair" aria-hidden="true"></span>
+                <span class="brand-watermark" aria-hidden="true">{profile.shortCode}</span>
+                <figcaption class="brand-banner-body">
+                  <img class="brand-icon" data-system={profile.iconKey} src={profile.brandIcon} alt="" aria-hidden="true" width="36" height="36" decoding="async" />
+                  <span class="brand-title" data-placeholder-name>{caption}</span>
+                  <span class="visually-hidden" data-i18n="imagePlaceholder">图片占位</span>
+                </figcaption>
+              </figure>
+            )}
+          </div>
+        </div>
+        <div class="version-copy">
+          <div class="gallery-upper">
+            <SystemSpecPanel profile={profile} />
+            {content[architecture].description && <p class="version-description">{content[architecture].description}</p>}
+          </div>
+          <div class="gallery-sources">
+            <ImageSources sources={panelSources} />
+          </div>
+        </div>
+      </div>;
+    })}
+  </div>
+  {hasAnyRealShot && (
+    <dialog class="shot-lightbox" data-shot-lightbox aria-label="系统截图大图预览">
+      <button type="button" class="shot-lightbox-close" data-lightbox-close aria-label="关闭预览">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+      <img data-lightbox-img alt="" />
+    </dialog>
+  )}
 </section>
 
+<script>
+  if (!document.documentElement.dataset.osLightboxBound) {
+    document.documentElement.dataset.osLightboxBound = '1';
+    document.addEventListener('click', (event) => {
+      const trigger = event.target instanceof Element ? event.target.closest('[data-lightbox-src]') : null;
+      if (trigger instanceof HTMLElement) {
+        const dialog = document.querySelector('[data-shot-lightbox]');
+        const img = dialog?.querySelector('[data-lightbox-img]');
+        if (dialog instanceof HTMLDialogElement && img instanceof HTMLImageElement) {
+          img.src = trigger.dataset.lightboxSrc || '';
+          img.alt = trigger.dataset.lightboxAlt || '';
+          if (!dialog.open) dialog.showModal();
+        }
+        return;
+      }
+      const closeBtn = event.target instanceof Element ? event.target.closest('[data-lightbox-close]') : null;
+      if (closeBtn) {
+        const dialog = closeBtn.closest('[data-shot-lightbox]');
+        if (dialog instanceof HTMLDialogElement && dialog.open) dialog.close();
+        return;
+      }
+      if (event.target instanceof HTMLDialogElement && event.target.matches('[data-shot-lightbox]')) {
+        event.target.close();
+      }
+    });
+  }
+</script>
+
 <style>
-  .system-preview { max-width: 1600px; margin: 0 auto; padding: 32px; container-type: inline-size; }
-  .version-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 18px; }
-  .version-header h1 { margin: 0; font-size: clamp(22px, 2.8vw, 28px); line-height: 1.25; }
-  .version-release-date { font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .version-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 20px; margin-bottom: 24px; }
-  .version-toolbar :global(.architecture-options) { padding: 0; }
-  .preview-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-  .system-image { display: block; width: 100%; height: auto; aspect-ratio: auto 4 / 3; border: 1px solid var(--ui-border); border-radius: 14px; }
-  .image-column { min-width: 0; container-type: inline-size; }
-  .system-placeholder { position: relative; margin: 0; }
-  .system-placeholder figcaption { position: absolute; top: 54.5%; left: 7%; width: 86%; color: #93b3d1; text-align: center; font-size: clamp(12px, 2.74cqi, 28px); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+  .system-preview {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 24px 36px 28px;
+    container-type: inline-size;
+  }
+  .version-header h1 {
+    margin: 0;
+    font-size: clamp(22px, 2.8vw, 28px);
+    line-height: 1.25;
+  }
+  .version-toolbar :global(.architecture-options) {
+    padding: 0;
+  }
+  .image-column {
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .vm-frame {
+    min-width: 0;
+    width: 100%;
+  }
+  .shot-zoom-trigger {
+    position: relative;
+    border: 1px solid var(--ui-border);
+    background: rgba(5, 13, 28, 0.88);
+  }
+  .shot-zoom-trigger:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .shot-zoom-hint {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: rgba(6, 14, 28, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: rgba(238, 245, 255, 0.92);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    transform: translateY(2px);
+    transition: opacity .16s ease, transform .16s ease;
+    pointer-events: none;
+  }
+  .shot-zoom-trigger:hover .shot-zoom-hint,
+  .shot-zoom-trigger:focus-visible .shot-zoom-hint {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .system-placeholder > .system-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .brand-icon[data-system="Debian"] {
+    filter: brightness(1.42) saturate(1.18);
+  }
+  .gallery-sources :global(.image-sources) {
+    margin-top: 0;
+  }
+  .shot-lightbox {
+    max-width: min(94vw, 1520px);
+    max-height: 92dvh;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    border-radius: 14px;
+    background: #040914;
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.72);
+    overflow: hidden;
+  }
+  .shot-lightbox::backdrop {
+    background: rgba(2, 6, 16, 0.82);
+    backdrop-filter: blur(8px);
+  }
+  .shot-lightbox img {
+    display: block;
+    max-width: min(94vw, 1520px);
+    max-height: 92dvh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+  .shot-lightbox-close {
+    position: fixed;
+    top: 18px;
+    right: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(10, 18, 32, 0.82);
+    color: #eef5ff;
+    cursor: pointer;
+  }
+  .shot-lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .version-copy { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
   .version-description { margin: 0; font-size: 15px; line-height: 1.9; overflow-wrap: anywhere; }
-  @container (max-width: 620px) { .preview-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
-  @media (max-width: 640px) { .system-preview { padding: 20px 16px; } }
+  @media (max-width: 640px) {
+    .system-preview { padding: 20px 16px; }
+  }
 </style>

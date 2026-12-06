@@ -1,0 +1,2490 @@
+{
+  "schema_version": 1,
+  "os_id": "centos",
+  "os_type": "CentOS",
+  "checked_on": "2026-12-06",
+  "verification_scope": "官方目录 GET、ISO 与校验文件 HEAD。SHA-256 取自官方校验清单，未下载完整镜像或实测启动。",
+  "records": {
+    "centos-stream-10": {
+      "x64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "de83f1cd4a1b14df20cc649b08356091c40d15815f3f30276ca0f3b320a28a7d",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10969153536
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/",
+            "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "de83f1cd4a1b14df20cc649b08356091c40d15815f3f30276ca0f3b320a28a7d",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10969153536
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/",
+            "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "de83f1cd4a1b14df20cc649b08356091c40d15815f3f30276ca0f3b320a28a7d",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10969153536
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/",
+            "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "de83f1cd4a1b14df20cc649b08356091c40d15815f3f30276ca0f3b320a28a7d",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10969153536
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "de83f1cd4a1b14df20cc649b08356091c40d15815f3f30276ca0f3b320a28a7d",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10969153536
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/x86_64/iso/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "de83f1cd4a1b14df20cc649b08356091c40d15815f3f30276ca0f3b320a28a7d",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10969153536
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/CentOS-Stream-10-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/x86_64/iso/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "8e659b5bbaad57ff30a3c31c66a0bd68ddda16e260aa85b611399c3c94aa92fc",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10351542272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/",
+            "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "8e659b5bbaad57ff30a3c31c66a0bd68ddda16e260aa85b611399c3c94aa92fc",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10351542272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/",
+            "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "8e659b5bbaad57ff30a3c31c66a0bd68ddda16e260aa85b611399c3c94aa92fc",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10351542272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/",
+            "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "8e659b5bbaad57ff30a3c31c66a0bd68ddda16e260aa85b611399c3c94aa92fc",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10351542272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "8e659b5bbaad57ff30a3c31c66a0bd68ddda16e260aa85b611399c3c94aa92fc",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10351542272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-stream/10-stream/BaseOS/aarch64/iso/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "8e659b5bbaad57ff30a3c31c66a0bd68ddda16e260aa85b611399c3c94aa92fc",
+          "declared_file": {
+            "name": "CentOS-Stream-10-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10351542272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/CentOS-Stream-10-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-stream/10-stream/BaseOS/aarch64/iso/"
+          ]
+        }
+      ]
+    },
+    "centos-stream-9": {
+      "x64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "4a3c0b0c6da386907cac3ab0a5d334a9d954aa24177101fafa21d5f5e8a50269",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 15993208832
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/",
+            "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "4a3c0b0c6da386907cac3ab0a5d334a9d954aa24177101fafa21d5f5e8a50269",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 15993208832
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/",
+            "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "4a3c0b0c6da386907cac3ab0a5d334a9d954aa24177101fafa21d5f5e8a50269",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 15993208832
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/",
+            "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "4a3c0b0c6da386907cac3ab0a5d334a9d954aa24177101fafa21d5f5e8a50269",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 15993208832
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "4a3c0b0c6da386907cac3ab0a5d334a9d954aa24177101fafa21d5f5e8a50269",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 15993208832
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/x86_64/iso/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso.SHA256SUM",
+          "sha256": "4a3c0b0c6da386907cac3ab0a5d334a9d954aa24177101fafa21d5f5e8a50269",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 15993208832
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/CentOS-Stream-9-20261130.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/x86_64/iso/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "3a2ad45f816193538459f1a5fabcf6a041347ffb43d3df27677eb1297bec62b0",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13826785280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/",
+            "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "3a2ad45f816193538459f1a5fabcf6a041347ffb43d3df27677eb1297bec62b0",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13826785280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/",
+            "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "3a2ad45f816193538459f1a5fabcf6a041347ffb43d3df27677eb1297bec62b0",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13826785280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/",
+            "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "3a2ad45f816193538459f1a5fabcf6a041347ffb43d3df27677eb1297bec62b0",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13826785280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "3a2ad45f816193538459f1a5fabcf6a041347ffb43d3df27677eb1297bec62b0",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13826785280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-stream/9-stream/BaseOS/aarch64/iso/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso.SHA256SUM",
+          "sha256": "3a2ad45f816193538459f1a5fabcf6a041347ffb43d3df27677eb1297bec62b0",
+          "declared_file": {
+            "name": "CentOS-Stream-9-20261130.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13826785280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/CentOS-Stream-9-20261130.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-stream/9-stream/BaseOS/aarch64/iso/"
+          ]
+        }
+      ]
+    },
+    "centos-stream-8": {
+      "x64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "source_page_url": "https://vault.centos.org/8-stream/isos/x86_64/",
+          "direct_download_url": "https://vault.centos.org/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "sha256": "eb196132e4d89431bcd7b919c716235e93415389aeae90a0d337863e0f3a89d3",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 13771997184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8-stream/isos/x86_64/",
+            "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/x86_64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "sha256": "eb196132e4d89431bcd7b919c716235e93415389aeae90a0d337863e0f3a89d3",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 13771997184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8-stream/isos/x86_64/",
+            "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/x86_64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "sha256": "eb196132e4d89431bcd7b919c716235e93415389aeae90a0d337863e0f3a89d3",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 13771997184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8-stream/isos/x86_64/",
+            "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/x86_64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "sha256": "eb196132e4d89431bcd7b919c716235e93415389aeae90a0d337863e0f3a89d3",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 13771997184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/x86_64/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "sha256": "eb196132e4d89431bcd7b919c716235e93415389aeae90a0d337863e0f3a89d3",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 13771997184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/x86_64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "sha256": "eb196132e4d89431bcd7b919c716235e93415389aeae90a0d337863e0f3a89d3",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 13771997184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/x86_64/CHECKSUM",
+          "sha256": "eb196132e4d89431bcd7b919c716235e93415389aeae90a0d337863e0f3a89d3",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 13771997184
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/x86_64/CentOS-Stream-8-20240603.0-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://vault.centos.org/8-stream/isos/aarch64/",
+          "direct_download_url": "https://vault.centos.org/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8-stream/isos/aarch64/",
+            "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/aarch64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8-stream/isos/aarch64/",
+            "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-vault/8-stream/isos/aarch64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/centos-vault/8-stream/isos/aarch64/",
+            "https://vault.centos.org/8-stream/isos/aarch64/",
+            "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/aarch64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/centos-vault/8-stream/isos/aarch64/",
+            "https://vault.centos.org/8-stream/isos/aarch64/",
+            "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/aarch64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/8-stream/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/aarch64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/8-stream/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/aarch64/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/8-stream/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8-stream/isos/aarch64/CHECKSUM",
+          "sha256": "039008c65197db0e1c260483dd0963122ad52f15ee21648b599f22df879804ae",
+          "declared_file": {
+            "name": "CentOS-Stream-8-20240603.0-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10975397888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/aarch64/CentOS-Stream-8-20240603.0-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/8-stream/isos/aarch64/"
+          ]
+        }
+      ]
+    },
+    "centos-linux-8-5-2111": {
+      "x64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "source_page_url": "https://vault.centos.org/8.5.2111/isos/x86_64/",
+          "direct_download_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "sha256": "3b795863001461d4f670b0dedd02d25296b6d64683faceb8f2b60c53ac5ebb3e",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10794041344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8.5.2111/isos/x86_64/",
+            "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/x86_64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "sha256": "3b795863001461d4f670b0dedd02d25296b6d64683faceb8f2b60c53ac5ebb3e",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10794041344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8.5.2111/isos/x86_64/",
+            "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/x86_64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "sha256": "3b795863001461d4f670b0dedd02d25296b6d64683faceb8f2b60c53ac5ebb3e",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10794041344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8.5.2111/isos/x86_64/",
+            "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/x86_64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "sha256": "3b795863001461d4f670b0dedd02d25296b6d64683faceb8f2b60c53ac5ebb3e",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10794041344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/x86_64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "sha256": "3b795863001461d4f670b0dedd02d25296b6d64683faceb8f2b60c53ac5ebb3e",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10794041344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/x86_64/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "sha256": "3b795863001461d4f670b0dedd02d25296b6d64683faceb8f2b60c53ac5ebb3e",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10794041344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/x86_64/CHECKSUM",
+          "sha256": "3b795863001461d4f670b0dedd02d25296b6d64683faceb8f2b60c53ac5ebb3e",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10794041344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://vault.centos.org/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8.5.2111/isos/aarch64/",
+            "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/8.5.2111/isos/aarch64/",
+            "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-vault/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/centos-vault/8.5.2111/isos/aarch64/",
+            "https://vault.centos.org/8.5.2111/isos/aarch64/",
+            "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/centos-vault/8.5.2111/isos/aarch64/",
+            "https://vault.centos.org/8.5.2111/isos/aarch64/",
+            "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/8.5.2111/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/8.5.2111/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/8.5.2111/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/8.5.2111/isos/aarch64/CHECKSUM",
+          "sha256": "146e58624ef3b8842fc9576d9c5b9c046497601b1a0636f934484b0b1929ce21",
+          "declared_file": {
+            "name": "CentOS-8.5.2111-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 8215996416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/aarch64/CentOS-8.5.2111-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/8.5.2111/isos/aarch64/"
+          ]
+        }
+      ]
+    },
+    "centos-linux-7-9-2009": {
+      "x64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://vault.centos.org/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://vault.centos.org/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/7.9.2009/isos/x86_64/",
+            "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/7.9.2009/isos/x86_64/",
+            "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-vault/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/centos-vault/7.9.2009/isos/x86_64/",
+            "https://vault.centos.org/7.9.2009/isos/x86_64/",
+            "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/centos-vault/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.huaweicloud.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/centos-vault/7.9.2009/isos/x86_64/",
+            "https://vault.centos.org/7.9.2009/isos/x86_64/",
+            "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/7.9.2009/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/7.9.2009/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/7.9.2009/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/7.9.2009/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/7.9.2009/isos/x86_64/sha256sum.txt",
+          "sha256": "4b257cb5418e2ba44064121020dfe457fadaff0d0c597bb2f4e7f7eec4aef58a",
+          "declared_file": {
+            "name": "CentOS-7-x86_64-DVD-2207-02.iso",
+            "architecture": "x64",
+            "size_bytes": 4746903552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-DVD-2207-02.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/7.9.2009/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/",
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/",
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/",
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/",
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/centos-vault/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.huaweicloud.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/centos-vault/altarch/7.9.2009/isos/aarch64/",
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/",
+            "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/altarch/7.9.2009/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/altarch/7.9.2009/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/sha256sum.txt",
+          "sha256": "b898822822fd5ffacc8da074adcd6b882ac0f73a269111b15871e16c2ce9d774",
+          "declared_file": {
+            "name": "CentOS-7-aarch64-Everything-2009.iso",
+            "architecture": "arm64",
+            "size_bytes": 8117291008
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/CentOS-7-aarch64-Everything-2009.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/altarch/7.9.2009/isos/aarch64/"
+          ]
+        }
+      ]
+    },
+    "centos-linux-6-10": {
+      "x64": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "source_page_url": "https://vault.centos.org/6.10/isos/x86_64/",
+          "direct_download_url": "https://vault.centos.org/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "sha256": "7c0dee2a0494dabd84809b72ddb4b761f9ef92b78a506aef709b531c54d30770",
+          "declared_file": {
+            "name": "CentOS-6.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 425721856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/6.10/isos/x86_64/",
+            "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "sha256": "7c0dee2a0494dabd84809b72ddb4b761f9ef92b78a506aef709b531c54d30770",
+          "declared_file": {
+            "name": "CentOS-6.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 425721856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/6.10/isos/x86_64/",
+            "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "华为云",
+          "url": "https://mirrors.huaweicloud.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/centos-vault/6.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "sha256": "7c0dee2a0494dabd84809b72ddb4b761f9ef92b78a506aef709b531c54d30770",
+          "declared_file": {
+            "name": "CentOS-6.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 425721856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.huaweicloud.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/6.10/isos/x86_64/",
+            "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "sha256": "7c0dee2a0494dabd84809b72ddb4b761f9ef92b78a506aef709b531c54d30770",
+          "declared_file": {
+            "name": "CentOS-6.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 425721856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "sha256": "7c0dee2a0494dabd84809b72ddb4b761f9ef92b78a506aef709b531c54d30770",
+          "declared_file": {
+            "name": "CentOS-6.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 425721856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/x86_64/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "sha256": "7c0dee2a0494dabd84809b72ddb4b761f9ef92b78a506aef709b531c54d30770",
+          "declared_file": {
+            "name": "CentOS-6.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 425721856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/x86_64/sha256sum.txt",
+          "sha256": "7c0dee2a0494dabd84809b72ddb4b761f9ef92b78a506aef709b531c54d30770",
+          "declared_file": {
+            "name": "CentOS-6.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 425721856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/x86_64/CentOS-6.10-x86_64-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/x86_64/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "CentOS 官方",
+          "url": "https://vault.centos.org/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "source_page_url": "https://vault.centos.org/6.10/isos/i386/",
+          "direct_download_url": "https://vault.centos.org/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "sha256": "cfa7d1808ab1ef4821276b18e05f4a4a7d15560a6a2d8e31caf2fa07fd4cd252",
+          "declared_file": {
+            "name": "CentOS-6.10-i386-minimal.iso",
+            "architecture": "x86",
+            "size_bytes": 373293056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://vault.centos.org/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/6.10/isos/i386/",
+            "https://vault.centos.org/6.10/isos/i386/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "清华大学",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/i386/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "sha256": "cfa7d1808ab1ef4821276b18e05f4a4a7d15560a6a2d8e31caf2fa07fd4cd252",
+          "declared_file": {
+            "name": "CentOS-6.10-i386-minimal.iso",
+            "architecture": "x86",
+            "size_bytes": 373293056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://vault.centos.org/6.10/isos/i386/",
+            "https://vault.centos.org/6.10/isos/i386/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "中国科学技术大学",
+          "url": "https://mirrors.ustc.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/centos-vault/6.10/isos/i386/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "sha256": "cfa7d1808ab1ef4821276b18e05f4a4a7d15560a6a2d8e31caf2fa07fd4cd252",
+          "declared_file": {
+            "name": "CentOS-6.10-i386-minimal.iso",
+            "architecture": "x86",
+            "size_bytes": 373293056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/centos-vault/6.10/isos/i386/",
+            "https://vault.centos.org/6.10/isos/i386/",
+            "https://vault.centos.org/6.10/isos/i386/sha256sum.txt"
+          ]
+        },
+        {
+          "label": "北京外国语大学",
+          "url": "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/i386/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "sha256": "cfa7d1808ab1ef4821276b18e05f4a4a7d15560a6a2d8e31caf2fa07fd4cd252",
+          "declared_file": {
+            "name": "CentOS-6.10-i386-minimal.iso",
+            "architecture": "x86",
+            "size_bytes": 373293056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/centos-vault/6.10/isos/i386/"
+          ]
+        },
+        {
+          "label": "中科院软件所",
+          "url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "source_page_url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/i386/",
+          "direct_download_url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "sha256": "cfa7d1808ab1ef4821276b18e05f4a4a7d15560a6a2d8e31caf2fa07fd4cd252",
+          "declared_file": {
+            "name": "CentOS-6.10-i386-minimal.iso",
+            "architecture": "x86",
+            "size_bytes": 373293056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirror.iscas.ac.cn/centos-vault/6.10/isos/i386/"
+          ]
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/i386/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "sha256": "cfa7d1808ab1ef4821276b18e05f4a4a7d15560a6a2d8e31caf2fa07fd4cd252",
+          "declared_file": {
+            "name": "CentOS-6.10-i386-minimal.iso",
+            "architecture": "x86",
+            "size_bytes": 373293056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/centos-vault/6.10/isos/i386/"
+          ]
+        },
+        {
+          "label": "腾讯云",
+          "url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/i386/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://vault.centos.org/6.10/isos/i386/sha256sum.txt",
+          "sha256": "cfa7d1808ab1ef4821276b18e05f4a4a7d15560a6a2d8e31caf2fa07fd4cd252",
+          "declared_file": {
+            "name": "CentOS-6.10-i386-minimal.iso",
+            "architecture": "x86",
+            "size_bytes": 373293056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/i386/CentOS-6.10-i386-minimal.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/centos-vault/6.10/isos/i386/"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "os_id": "fnos",
+  "os_type": "FnOS",
+  "checked_on": "2026-12-06",
+  "verification_scope": "官方下载页与社区更新日志 GET 核验及 CDN 镜像防盗链状态探测，未下载完整镜像或测试启动。",
+  "records": {
+    "fnos-1-2-1202": {
+      "x64": [
+        {
+          "label": "fnOS 官方下载页",
+          "variant_slot": "download-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "url": "https://fnnas.com/download",
+          "source_page_url": "https://fnnas.com/download",
+          "kind": "exact_release_page",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fnnas.com/download",
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "官方下载页列有 v1.2.1202 正式版 x64 ISO 镜像下载入口。"
+        },
+        {
+          "label": "fnOS 官方更新日志",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "更新日志",
+            "zh-TW": "更新日誌",
+            "en": "Changelog"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
+            "https://fnnas.com/download"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 v1.2.1202 版本发布通知与更新日志。"
+        },
+        {
+          "label": "fnOS 官方镜像",
+          "url": "https://iso.liveupdate.fnnas.com/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso",
+          "source_page_url": "https://fnnas.com/download",
+          "direct_download_url": "https://iso.liveupdate.fnnas.com/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fnnas.com/download"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_x86_1.2.1202_3296.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 403,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "display_eligible": false,
+          "notes": "CDN 直链开启动态签名校验，需从官方下载页点击获取。"
+        }
+      ]
+    },
+    "fnos-arm64-1-2-1011": {
+      "arm64": [
+        {
+          "label": "fnOS ARM64 官方下载页",
+          "variant_slot": "download-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "url": "https://fnnas.com/download-arm",
+          "source_page_url": "https://fnnas.com/download-arm",
+          "kind": "exact_release_page",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fnnas.com/download-arm",
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "在设备列表中选择通用 UEFI ARM 安装镜像 ISO（支持虚拟化及通用 UEFI ARM64 平台）。"
+        },
+        {
+          "label": "fnOS ARM64 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
+          "source_page_url": "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
+            "https://fnnas.com/download-arm"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "飞牛官方社区 ARM 架构公测发布说明与 UEFI 通用版安装指引。"
+        },
+        {
+          "label": "fnOS ARM64 UEFI 官方镜像",
+          "url": "https://iso.liveupdate.fnnas.com/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
+          "source_page_url": "https://fnnas.com/download-arm",
+          "direct_download_url": "https://iso.liveupdate.fnnas.com/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://fnnas.com/download-arm"
+          ],
+          "declared_file": {
+            "name": "fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "login_or_blocked",
+            "http_status": 403,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "display_eligible": false,
+          "notes": "CDN 直链开启动态签名校验，需从官方 ARM 下载页选择通用 UEFI 版本获取。"
+        }
+      ]
+    }
+  }
+}

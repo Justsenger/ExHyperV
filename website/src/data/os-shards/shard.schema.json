@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://exhyperv.com/schemas/os-shard.v1.json",
+  "title": "ExHyperV OS Shard Schemas (v1)",
+  "description": "Schema reference for website/src/data/os-shards/<os-id>/{catalog,sources,evidence}.json",
+  "$defs": {
+    "isoDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "httpUrl": {
+      "type": "string",
+      "pattern": "^https?://[^\\s]+$"
+    },
+    "architecture": {
+      "type": "string",
+      "enum": ["x86", "x64", "arm64"]
+    },
+    "lifecycle": {
+      "type": "string",
+      "enum": ["active", "lts", "rolling", "eol_classic"]
+    },
+    "codename": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "sourceKind": {
+      "type": "string",
+      "enum": [
+        "official_media",
+        "mirror",
+        "exact_release_page",
+        "installer_components",
+        "archive_collection",
+        "search_page",
+        "account_portal"
+      ]
+    },
+    "sourceMatch": {
+      "type": "string",
+      "enum": [
+        "exact_version_arch",
+        "exact_version_arch_for_selected_files",
+        "current_release_arch",
+        "exact_version",
+        "family_collection",
+        "search_candidate",
+        "wrong_architecture",
+        "wrong_release",
+        "not_full_install_media",
+        "modified_media"
+      ]
+    },
+    "mediaFormat": {
+      "type": "string",
+      "enum": [
+        "ISO",
+        "IMG_GZ",
+        "IMG_XZ",
+        "IMG_ZIP",
+        "IMG",
+        "VHD",
+        "VHDX",
+        "RAW",
+        "RAW_XZ",
+        "OVA",
+        "QCOW2",
+        "ZIP",
+        "ESD",
+        "INSTALLER",
+        "PORTAL"
+      ]
+    },
+    "mediaRole": {
+      "type": "string",
+      "enum": [
+        "full_install_iso",
+        "live_install_iso",
+        "netinst_iso",
+        "vm_disk_image",
+        "raw_disk_image",
+        "installation_components",
+        "usb_archive",
+        "account_portal"
+      ]
+    },
+    "verificationStatus": {
+      "type": "string",
+      "enum": [
+        "page_accessible",
+        "headers_accessible",
+        "metadata_verified",
+        "metadata_matched",
+        "login_or_blocked",
+        "inaccessible",
+        "unavailable",
+        "not_checked"
+      ]
+    },
+    "verification": {
+      "type": "object",
+      "required": ["status", "checked_on"],
+      "properties": {
+        "status": { "$ref": "#/$defs/verificationStatus" },
+        "http_status": { "type": ["integer", "null"] },
+        "checked_on": { "$ref": "#/$defs/isoDate" },
+        "method": {
+          "type": "string",
+          "enum": ["head", "get_page", "get_prefix", "api_metadata", "manual_review"]
+        },
+        "final_url": { "$ref": "#/$defs/httpUrl" },
+        "note": { "type": "string" }
+      }
+    },
+    "sourceCandidate": {
+      "type": "object",
+      "required": [
+        "label",
+        "url",
+        "kind",
+        "match",
+        "media_format",
+        "media_role",
+        "auth_required",
+        "verification",
+        "evidence_urls"
+      ],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "url": { "$ref": "#/$defs/httpUrl" },
+        "source_page_url": { "$ref": "#/$defs/httpUrl" },
+        "direct_download_url": { "$ref": "#/$defs/httpUrl" },
+        "origin_provider": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/sourceKind" },
+        "match": { "$ref": "#/$defs/sourceMatch" },
+        "media_format": { "$ref": "#/$defs/mediaFormat" },
+        "media_role": { "$ref": "#/$defs/mediaRole" },
+        "auth_required": { "type": "boolean" },
+        "display_eligible": { "type": "boolean" },
+        "language": { "type": "string" },
+        "edition_note": { "type": "string" },
+        "checksum_url": { "$ref": "#/$defs/httpUrl" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "declared_file": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "architecture": { "$ref": "#/$defs/architecture" },
+            "size_bytes": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "verification": { "$ref": "#/$defs/verification" },
+        "evidence_urls": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/httpUrl" }
+        },
+        "http_reason": { "type": "string" },
+        "notes": { "type": "string" },
+        "variants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["url"],
+            "properties": {
+              "language": { "type": "string" },
+              "url": { "$ref": "#/$defs/httpUrl" },
+              "source_page_url": { "$ref": "#/$defs/httpUrl" },
+              "display_eligible": { "type": "boolean" },
+              "declared_file": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "architecture": { "$ref": "#/$defs/architecture" },
+                  "size_bytes": { "type": "integer", "minimum": 1 }
+                }
+              },
+              "checksum_url": { "$ref": "#/$defs/httpUrl" },
+              "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+              "verification": { "$ref": "#/$defs/verification" }
+            }
+          }
+        }
+      }
+    },
+    "catalogFile": {
+      "type": "object",
+      "required": ["schema_version", "os_id", "os_type", "checked_on", "category"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "os_id": { "$ref": "#/$defs/codename" },
+        "os_type": { "type": "string", "minLength": 1 },
+        "checked_on": { "$ref": "#/$defs/isoDate" },
+        "scope_note": { "type": "string" },
+        "category": {
+          "type": "object",
+          "required": ["name", "icon", "groups"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "icon": { "type": "string", "minLength": 1 },
+            "groups": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["key", "name", "devices"],
+                "properties": {
+                  "key": { "$ref": "#/$defs/codename" },
+                  "name": { "type": "string", "minLength": 1 },
+                  "primary_ids": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/codename" }
+                  },
+                  "devices": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "codename",
+                        "release_version",
+                        "lifecycle",
+                        "source",
+                        "evidence",
+                        "architectures",
+                        "default_architecture",
+                        "architecture_sources"
+                      ],
+                      "properties": {
+                        "name": { "type": "string", "minLength": 1 },
+                        "codename": { "$ref": "#/$defs/codename" },
+                        "release_version": { "type": "string", "minLength": 1 },
+                        "release_date": {
+                          "oneOf": [
+                            { "$ref": "#/$defs/isoDate" },
+                            { "type": "null" }
+                          ]
+                        },
+                        "lifecycle": { "$ref": "#/$defs/lifecycle" },
+                        "source": { "$ref": "#/$defs/httpUrl" },
+                        "evidence": { "type": "string", "minLength": 1 },
+                        "architectures": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": { "$ref": "#/$defs/architecture" }
+                        },
+                        "default_architecture": { "$ref": "#/$defs/architecture" },
+                        "architecture_sources": {
+                          "type": "object",
+                          "additionalProperties": { "$ref": "#/$defs/httpUrl" }
+                        },
+                        "build_number": {
+                          "type": ["string", "null"]
+                        },
+                        "notes": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sourcesFile": {
+      "type": "object",
+      "required": ["schema_version", "os_id", "os_type", "checked_on", "records"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "os_id": { "$ref": "#/$defs/codename" },
+        "os_type": { "type": "string", "minLength": 1 },
+        "checked_on": { "$ref": "#/$defs/isoDate" },
+        "verification_scope": { "type": "string" },
+        "records": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/sourceCandidate" }
+            }
+          }
+        }
+      }
+    },
+    "evidenceFile": {
+      "type": "object",
+      "required": ["schema_version", "os_id", "os_type", "checked_on", "upstream_indexes", "records"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "os_id": { "$ref": "#/$defs/codename" },
+        "os_type": { "type": "string", "minLength": 1 },
+        "checked_on": { "$ref": "#/$defs/isoDate" },
+        "upstream_indexes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/httpUrl" }
+        },
+        "scope_summary": { "type": "string" },
+        "records": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["version_source", "architectures", "media"],
+            "properties": {
+              "version_source": { "$ref": "#/$defs/httpUrl" },
+              "architectures": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "$ref": "#/$defs/architecture" }
+              },
+              "media": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/httpUrl" }
+                }
+              },
+              "checksum_urls": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/httpUrl" }
+              },
+              "notes": { "type": "string" }
+            }
+          }
+        },
+        "excluded_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "reason"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "minLength": 1 },
+              "url": { "$ref": "#/$defs/httpUrl" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

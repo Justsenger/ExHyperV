@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "os_id": "chromeos",
+  "os_type": "ChromeOS",
+  "checked_on": "2026-12-06",
+  "scope_note": "Google 官方清单中 reven 的 STABLE 通道，仅保留当前 x64 恢复镜像与官方安装指引。",
+  "category": {
+    "name": "ChromeOS Flex",
+    "icon": "ChromeOS",
+    "groups": [
+      {
+        "key": "flex",
+        "name": "Flex",
+        "devices": [
+          {
+            "name": "ChromeOS Flex 158",
+            "codename": "chromeos-flex-16868-29-0",
+            "release_version": "16868.29.0",
+            "release_date": "2026-11-30",
+            "lifecycle": "active",
+            "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+            },
+            "build_number": "16868.29.0"
+          }
+        ]
+      }
+    ]
+  }
+}

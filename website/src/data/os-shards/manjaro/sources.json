@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "os_id": "manjaro",
+  "os_type": "Manjaro",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布索引 GET 与官方及 SourceForge ISO 响应头 HEAD 核验。",
+  "records": {
+    "manjaro-27-0-kde": {
+      "x64": [
+        {
+          "label": "官方 KDE Plasma",
+          "url": "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso",
+          "source_page_url": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+          "direct_download_url": "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso.sha256",
+          "sha256": "bddb2fc9fc7e4c6059d21a1b3ea21d4deae0d037d432097dae961bc620ac0c8a",
+          "declared_file": {
+            "name": "manjaro-kde-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5691437056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso"
+          },
+          "evidence_urls": [
+            "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+            "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso.sha256"
+          ]
+        },
+        {
+          "label": "SourceForge",
+          "url": "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/manjaro-kde-27.0-261123-linux618.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/",
+          "direct_download_url": "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/manjaro-kde-27.0-261123-linux618.iso/download",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso.sha256",
+          "sha256": "bddb2fc9fc7e4c6059d21a1b3ea21d4deae0d037d432097dae961bc620ac0c8a",
+          "declared_file": {
+            "name": "manjaro-kde-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5691437056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://onboardcloud.dl.sourceforge.net/project/manjarolinux/kde/27.0/manjaro-kde-27.0-261123-linux618.iso"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/",
+            "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso.sha256"
+          ]
+        },
+        {
+          "label": "官方下载页",
+          "variant_slot": "download-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "url": "https://manjaro.org/products/download/x86",
+          "source_page_url": "https://manjaro.org/products/download/x86",
+          "kind": "exact_release_page",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "manjaro-kde-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5691437056
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page",
+            "final_url": "https://manjaro.org/products/download/x86/"
+          },
+          "evidence_urls": [
+            "https://manjaro.org/products/download/x86",
+            "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+          ]
+        }
+      ]
+    },
+    "manjaro-27-0-gnome": {
+      "x64": [
+        {
+          "label": "官方 GNOME",
+          "url": "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso",
+          "source_page_url": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+          "direct_download_url": "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso.sha256",
+          "sha256": "ff8e52de03f1b67de0f21282bddb1c1ad55c69f095a5adaf45a5bae0b8b84511",
+          "declared_file": {
+            "name": "manjaro-gnome-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5507975168
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso"
+          },
+          "evidence_urls": [
+            "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+            "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso.sha256"
+          ]
+        },
+        {
+          "label": "SourceForge",
+          "url": "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/",
+          "direct_download_url": "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso/download",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso.sha256",
+          "sha256": "ff8e52de03f1b67de0f21282bddb1c1ad55c69f095a5adaf45a5bae0b8b84511",
+          "declared_file": {
+            "name": "manjaro-gnome-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5507975168
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://master.dl.sourceforge.net/project/manjarolinux/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/",
+            "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso.sha256"
+          ]
+        },
+        {
+          "label": "官方下载页",
+          "variant_slot": "download-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "url": "https://manjaro.org/products/download/x86",
+          "source_page_url": "https://manjaro.org/products/download/x86",
+          "kind": "exact_release_page",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "manjaro-gnome-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5507975168
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page",
+            "final_url": "https://manjaro.org/products/download/x86/"
+          },
+          "evidence_urls": [
+            "https://manjaro.org/products/download/x86",
+            "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+          ]
+        }
+      ]
+    },
+    "manjaro-27-0-xfce": {
+      "x64": [
+        {
+          "label": "官方 Xfce",
+          "url": "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso",
+          "source_page_url": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+          "direct_download_url": "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso.sha256",
+          "sha256": "1a6ca5f719906da22c2a2acaf10f71690bd9461fcc4d58eb33ef3ff358bc0790",
+          "declared_file": {
+            "name": "manjaro-xfce-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5261613056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso"
+          },
+          "evidence_urls": [
+            "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+            "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso.sha256"
+          ]
+        },
+        {
+          "label": "SourceForge",
+          "url": "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/",
+          "direct_download_url": "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso/download",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso.sha256",
+          "sha256": "1a6ca5f719906da22c2a2acaf10f71690bd9461fcc4d58eb33ef3ff358bc0790",
+          "declared_file": {
+            "name": "manjaro-xfce-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5261613056
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://altushost-swe.dl.sourceforge.net/project/manjarolinux/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso"
+          },
+          "evidence_urls": [
+            "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/",
+            "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso.sha256"
+          ]
+        },
+        {
+          "label": "官方下载页",
+          "variant_slot": "download-page",
+          "variant_label": {
+            "zh-CN": "官方下载页",
+            "zh-TW": "官方下載頁",
+            "en": "Download Page"
+          },
+          "url": "https://manjaro.org/products/download/x86",
+          "source_page_url": "https://manjaro.org/products/download/x86",
+          "kind": "exact_release_page",
+          "match": "current_release_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "manjaro-xfce-27.0-261123-linux618.iso",
+            "architecture": "x64",
+            "size_bytes": 5261613056
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page",
+            "final_url": "https://manjaro.org/products/download/x86/"
+          },
+          "evidence_urls": [
+            "https://manjaro.org/products/download/x86",
+            "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+          ]
+        }
+      ]
+    }
+  }
+}

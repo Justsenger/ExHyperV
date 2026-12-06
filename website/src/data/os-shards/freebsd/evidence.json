@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "os_id": "freebsd",
+  "os_type": "FreeBSD",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://www.freebsd.org/releases/",
+    "https://download.freebsd.org/releases/ISO-IMAGES/",
+    "https://download.freebsd.org/releases/VM-IMAGES/",
+    "https://archive.freebsd.org/old-releases/ISO-IMAGES/",
+    "https://archive.freebsd.org/old-releases/VM-IMAGES/"
+  ],
+  "scope_summary": "12.4 和 13.5 经典版本，以及 14.x、15.x 已正式发布的代表版本，收录通用 disc1/dvd1 安装光盘与官方 Hyper-V VHD 虚拟机镜像。",
+  "records": {
+    "freebsd-release-15-1-release": {
+      "version_source": "https://www.freebsd.org/releases/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-ufs.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso"
+        ],
+        "arm64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/FreeBSD-15.1-RELEASE-arm64-aarch64-ufs.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64",
+        "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64",
+        "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+        "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+      ]
+    },
+    "freebsd-release-15-0-release": {
+      "version_source": "https://www.freebsd.org/releases/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/FreeBSD-15.0-RELEASE-amd64-ufs.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso"
+        ],
+        "arm64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/FreeBSD-15.0-RELEASE-arm64-aarch64-ufs.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64",
+        "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64",
+        "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+        "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+      ]
+    },
+    "freebsd-release-14-5-release": {
+      "version_source": "https://www.freebsd.org/releases/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/FreeBSD-14.5-RELEASE-i386.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso"
+        ],
+        "x64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso"
+        ],
+        "arm64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/FreeBSD-14.5-RELEASE-arm64-aarch64.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386",
+        "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64",
+        "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64",
+        "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/CHECKSUM.SHA256",
+        "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+        "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+      ]
+    },
+    "freebsd-release-14-4-release": {
+      "version_source": "https://www.freebsd.org/releases/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/FreeBSD-14.4-RELEASE-i386.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso"
+        ],
+        "x64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/FreeBSD-14.4-RELEASE-amd64.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso"
+        ],
+        "arm64": [
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso",
+          "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/FreeBSD-14.4-RELEASE-arm64-aarch64.vhd.xz",
+          "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386",
+        "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64",
+        "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64",
+        "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/CHECKSUM.SHA256",
+        "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+        "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+      ]
+    },
+    "freebsd-release-14-3-release": {
+      "version_source": "https://www.freebsd.org/releases/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/FreeBSD-14.3-RELEASE-i386.vhd.xz",
+          "https://www.freebsd.org/releases/14.3R/"
+        ],
+        "x64": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/FreeBSD-14.3-RELEASE-amd64.vhd.xz",
+          "https://www.freebsd.org/releases/14.3R/"
+        ],
+        "arm64": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/FreeBSD-14.3-RELEASE-arm64-aarch64.vhd.xz",
+          "https://www.freebsd.org/releases/14.3R/"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-i386",
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-amd64",
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-arm64-aarch64",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/CHECKSUM.SHA256",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+      ]
+    },
+    "freebsd-release-13-5-release": {
+      "version_source": "https://www.freebsd.org/releases/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/FreeBSD-13.5-RELEASE-i386.vhd.xz",
+          "https://www.freebsd.org/releases/13.5R/"
+        ],
+        "x64": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/FreeBSD-13.5-RELEASE-amd64.vhd.xz",
+          "https://www.freebsd.org/releases/13.5R/"
+        ],
+        "arm64": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/FreeBSD-13.5-RELEASE-arm64-aarch64.vhd.xz",
+          "https://www.freebsd.org/releases/13.5R/"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-i386",
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-amd64",
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-arm64-aarch64",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/CHECKSUM.SHA256",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+      ]
+    },
+    "freebsd-release-12-4-release": {
+      "version_source": "https://www.freebsd.org/releases/",
+      "architectures": [
+        "x86",
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x86": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/FreeBSD-12.4-RELEASE-i386.vhd.xz",
+          "https://www.freebsd.org/releases/12.4R/"
+        ],
+        "x64": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/FreeBSD-12.4-RELEASE-amd64.vhd.xz",
+          "https://www.freebsd.org/releases/12.4R/"
+        ],
+        "arm64": [
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-disc1.iso",
+          "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-dvd1.iso",
+          "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/FreeBSD-12.4-RELEASE-arm64-aarch64.vhd.xz",
+          "https://www.freebsd.org/releases/12.4R/"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-i386",
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-amd64",
+        "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-arm64-aarch64",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/CHECKSUM.SHA256",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+        "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+      ]
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "15.2",
+      "reason": "官方发布页仍列为待发布版本。",
+      "url": "https://www.freebsd.org/releases/"
+    },
+    {
+      "name": "15.x i386",
+      "reason": "所选 15.x RELEASE 目录未提供 i386 安装光盘与虚拟机镜像。"
+    },
+    {
+      "name": "开发板镜像及其他架构",
+      "reason": "仅收录三种目标架构的通用 disc1/dvd1 安装光盘与 Hyper-V VHD 虚拟机镜像。"
+    }
+  ]
+}
