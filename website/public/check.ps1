@@ -1842,11 +1842,28 @@ try {
 if ($choice -eq "" -or $choice -match '^[Yy]') {
   foreach ($item in $uploadItems) {
     $body = $item | ConvertTo-Json -Depth 6
-    try {
-      $resp = Invoke-RestMethod -Uri $Endpoint -Method Post -ContentType "application/json; charset=utf-8" -Body $body -TimeoutSec 15
-      Write-Host ("[{0}] Submitted: {1}" -f $item.model, $resp.status) -ForegroundColor Green
-    } catch {
-      Write-Host ("[{0}] Submit failed: {1}" -f $item.model, $_.Exception.Message) -ForegroundColor Yellow
+    $maxAttempts = 3
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+      try {
+        $resp = Invoke-RestMethod -Uri $Endpoint -Method Post -ContentType "application/json; charset=utf-8" -Body $body -TimeoutSec 30
+        Write-Host ("[{0}] Submitted: {1}" -f $item.model, $resp.status) -ForegroundColor Green
+        break
+      } catch {
+        $statusCode = 0
+        $errorResponse = $null
+        try { $errorResponse = $_.Exception.Response } catch { }
+        if ($null -ne $errorResponse) {
+          try { $statusCode = [int]$errorResponse.StatusCode } catch { $statusCode = 0 }
+        }
+        $retryable = ($statusCode -eq 0) -or ($statusCode -eq 408) -or ($statusCode -eq 429) -or ($statusCode -ge 500)
+        if ($attempt -lt $maxAttempts -and $retryable) {
+          Write-Host ("[{0}] Submit attempt {1}/{2} failed: {3}. Retrying..." -f $item.model, $attempt, $maxAttempts, $_.Exception.Message) -ForegroundColor DarkYellow
+          Start-Sleep -Seconds (2 * $attempt)
+        } else {
+          Write-Host ("[{0}] Submit failed: {1}" -f $item.model, $_.Exception.Message) -ForegroundColor Yellow
+          break
+        }
+      }
     }
   }
 }

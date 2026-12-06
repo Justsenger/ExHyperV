@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "f44ae51fda6d5b60368f3e44beee9339230cb8219d3e56e192d48718196e1f4e"
+    "contentSha256": "277ba550479abb636ee48ce616252f7de71114dc28f1c1fb05a17f391c621ea1"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -3625,8 +3625,8 @@
           "GPU"
         ]
       ],
-      "signature": "public sealed record GpuDecisionRequest(Guid Id, GpuDecisionKind Kind, string Title, string Message,\n    IReadOnlyList\u003CGpuDeploymentPartition\u003E Partitions, bool CanGoBack = false)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-640fbb80511f3d56\u0022\u003EGpuDecisionRequest\u003C/a\u003E(Guid Id, \u003Ca href=\u0022#api-16bfedc8ae936ed7\u0022\u003EGpuDecisionKind\u003C/a\u003E Kind, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Title, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message,\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-3b253a4b4e7b8932\u0022\u003EGpuDeploymentPartition\u003C/a\u003E\u0026gt; Partitions, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanGoBack = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E)",
+      "signature": "public sealed record GpuDecisionRequest(Guid Id, GpuDecisionKind Kind, string Title, string Message,\r\n    IReadOnlyList\u003CGpuDeploymentPartition\u003E Partitions, bool CanGoBack = false)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-640fbb80511f3d56\u0022\u003EGpuDecisionRequest\u003C/a\u003E(Guid Id, \u003Ca href=\u0022#api-16bfedc8ae936ed7\u0022\u003EGpuDecisionKind\u003C/a\u003E Kind, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Title, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message,\r\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-3b253a4b4e7b8932\u0022\u003EGpuDeploymentPartition\u003C/a\u003E\u0026gt; Partitions, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanGoBack = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;GpuDecisionRequest\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -4925,8 +4925,8 @@
           "GPU"
         ]
       ],
-      "signature": "public sealed record GpuDeploymentPartition(string Id, int PartitionNumber, ulong SizeInBytes,\n    OperatingSystemType OsType, string TypeDescription, string DiskPath, string DiskDisplayName,\n    bool IsPhysicalDisk, bool IsBitLocker)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-3b253a4b4e7b8932\u0022\u003EGpuDeploymentPartition\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Id, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E PartitionNumber, \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E SizeInBytes,\n    \u003Ca href=\u0022#api-f9be4f964cd193ac\u0022\u003EOperatingSystemType\u003C/a\u003E OsType, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E TypeDescription, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DiskPath, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DiskDisplayName,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsPhysicalDisk, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsBitLocker)",
+      "signature": "public sealed record GpuDeploymentPartition(string Id, int PartitionNumber, ulong SizeInBytes,\r\n    OperatingSystemType OsType, string TypeDescription, string DiskPath, string DiskDisplayName,\r\n    bool IsPhysicalDisk, bool IsBitLocker)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-3b253a4b4e7b8932\u0022\u003EGpuDeploymentPartition\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Id, \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E PartitionNumber, \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E SizeInBytes,\r\n    \u003Ca href=\u0022#api-f9be4f964cd193ac\u0022\u003EOperatingSystemType\u003C/a\u003E OsType, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E TypeDescription, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DiskPath, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E DiskDisplayName,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsPhysicalDisk, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsBitLocker)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;GpuDeploymentPartition\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -6196,8 +6196,8 @@
           "GPU"
         ]
       ],
-      "signature": "public sealed record GpuDeploymentSnapshot(Guid SessionId, long Revision, GpuDeploymentState State,\n    IReadOnlyList\u003CGpuDeploymentStep\u003E Steps, GpuDecisionRequest? PendingDecision,\n    IReadOnlyList\u003CGpuDeploymentAction\u003E AllowedActions, bool HasAddedAdapter, bool HasPendingCleanup,\n    string? Error = null, string? CleanupError = null, string? LastLog = null)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E(Guid SessionId, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E Revision, \u003Ca href=\u0022#api-b4fe6c09c7a1b03c\u0022\u003EGpuDeploymentState\u003C/a\u003E State,\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-456c5ce4936ed611\u0022\u003EGpuDeploymentStep\u003C/a\u003E\u0026gt; Steps, \u003Ca href=\u0022#api-640fbb80511f3d56\u0022\u003EGpuDecisionRequest\u003C/a\u003E? PendingDecision,\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-ab1e60fe73d6e64d\u0022\u003EGpuDeploymentAction\u003C/a\u003E\u0026gt; AllowedActions, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasAddedAdapter, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasPendingCleanup,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? Error = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? CleanupError = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? LastLog = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E)",
+      "signature": "public sealed record GpuDeploymentSnapshot(Guid SessionId, long Revision, GpuDeploymentState State,\r\n    IReadOnlyList\u003CGpuDeploymentStep\u003E Steps, GpuDecisionRequest? PendingDecision,\r\n    IReadOnlyList\u003CGpuDeploymentAction\u003E AllowedActions, bool HasAddedAdapter, bool HasPendingCleanup,\r\n    string? Error = null, string? CleanupError = null, string? LastLog = null)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-3abc49fee5f8e4b6\u0022\u003EGpuDeploymentSnapshot\u003C/a\u003E(Guid SessionId, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E Revision, \u003Ca href=\u0022#api-b4fe6c09c7a1b03c\u0022\u003EGpuDeploymentState\u003C/a\u003E State,\r\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-456c5ce4936ed611\u0022\u003EGpuDeploymentStep\u003C/a\u003E\u0026gt; Steps, \u003Ca href=\u0022#api-640fbb80511f3d56\u0022\u003EGpuDecisionRequest\u003C/a\u003E? PendingDecision,\r\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-ab1e60fe73d6e64d\u0022\u003EGpuDeploymentAction\u003C/a\u003E\u0026gt; AllowedActions, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasAddedAdapter, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E HasPendingCleanup,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? Error = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? CleanupError = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? LastLog = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;GpuDeploymentSnapshot\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -9549,8 +9549,8 @@
           "GPU"
         ]
       ],
-      "signature": "public sealed record GpuLinuxBundleSelection(\n    Guid RequestId,\n    GpuLinuxBundleSource Source,\n    string? LocalBundlePath = null) : GpuDeploymentDecision(RequestId)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-326a75b5df0c00c6\u0022\u003EGpuLinuxBundleSelection\u003C/a\u003E(\n    Guid RequestId,\n    \u003Ca href=\u0022#api-8b901521391226ef\u0022\u003EGpuLinuxBundleSource\u003C/a\u003E Source,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? LocalBundlePath = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E) : \u003Ca href=\u0022#api-c5617284cebe0629\u0022\u003EGpuDeploymentDecision\u003C/a\u003E(RequestId)",
+      "signature": "public sealed record GpuLinuxBundleSelection(\r\n    Guid RequestId,\r\n    GpuLinuxBundleSource Source,\r\n    string? LocalBundlePath = null) : GpuDeploymentDecision(RequestId)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-326a75b5df0c00c6\u0022\u003EGpuLinuxBundleSelection\u003C/a\u003E(\r\n    Guid RequestId,\r\n    \u003Ca href=\u0022#api-8b901521391226ef\u0022\u003EGpuLinuxBundleSource\u003C/a\u003E Source,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? LocalBundlePath = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E) : \u003Ca href=\u0022#api-c5617284cebe0629\u0022\u003EGpuDeploymentDecision\u003C/a\u003E(RequestId)",
       "baseTypeHtml": "\u003Ca href=\u0022#api-c5617284cebe0629\u0022\u003E\u003Ccode\u003EGpuDeploymentDecision\u003C/code\u003E\u003C/a\u003E",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;GpuLinuxBundleSelection\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -14811,8 +14811,8 @@
           "GPU"
         ]
       ],
-      "signature": "public sealed record LinuxGpuPvBundleInfo(\n    string FilePath,\n    string FileName,\n    string Version,\n    string Architecture,\n    int KernelCount,\n    long FileSizeBytes)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-61c57998e1e6b170\u0022\u003ELinuxGpuPvBundleInfo\u003C/a\u003E(\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FilePath,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FileName,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Version,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Architecture,\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E KernelCount,\n    \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E FileSizeBytes)",
+      "signature": "public sealed record LinuxGpuPvBundleInfo(\r\n    string FilePath,\r\n    string FileName,\r\n    string Version,\r\n    string Architecture,\r\n    int KernelCount,\r\n    long FileSizeBytes)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-61c57998e1e6b170\u0022\u003ELinuxGpuPvBundleInfo\u003C/a\u003E(\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FilePath,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E FileName,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Version,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Architecture,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E KernelCount,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E FileSizeBytes)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;LinuxGpuPvBundleInfo\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -23787,8 +23787,8 @@
           "\u521B\u5EFA"
         ]
       ],
-      "signature": "public readonly record struct VmCreationProgress(\n    VmCreationStage Stage,\n    int Percentage)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ereadonly\u003C/span\u003E record \u003Cspan class=\u0022keyword\u0022\u003Estruct\u003C/span\u003E \u003Ca href=\u0022#api-639b24ef9ecffc46\u0022\u003EVmCreationProgress\u003C/a\u003E(\n    \u003Ca href=\u0022#api-674b2d86f23fcbe3\u0022\u003EVmCreationStage\u003C/a\u003E Stage,\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Percentage)",
+      "signature": "public readonly record struct VmCreationProgress(\r\n    VmCreationStage Stage,\r\n    int Percentage)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ereadonly\u003C/span\u003E record \u003Cspan class=\u0022keyword\u0022\u003Estruct\u003C/span\u003E \u003Ca href=\u0022#api-639b24ef9ecffc46\u0022\u003EVmCreationProgress\u003C/a\u003E(\r\n    \u003Ca href=\u0022#api-674b2d86f23fcbe3\u0022\u003EVmCreationStage\u003C/a\u003E Stage,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Percentage)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;VmCreationProgress\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -25211,8 +25211,8 @@
           "\u5B58\u50A8"
         ]
       ],
-      "signature": "public sealed record VmDiskChainNode(int Depth, string Path, string? Format = null, string? VhdType = null,\n    Guid? LinkageId = null, Guid? ParentIdentifier = null, bool IdMismatchIgnored = false)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-cd8e086301e74102\u0022\u003EVmDiskChainNode\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Depth, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Path, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? Format = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? VhdType = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E,\n    Guid? LinkageId = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, Guid? ParentIdentifier = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IdMismatchIgnored = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E)",
+      "signature": "public sealed record VmDiskChainNode(int Depth, string Path, string? Format = null, string? VhdType = null,\r\n    Guid? LinkageId = null, Guid? ParentIdentifier = null, bool IdMismatchIgnored = false)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-cd8e086301e74102\u0022\u003EVmDiskChainNode\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Depth, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Path, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? Format = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? VhdType = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E,\r\n    Guid? LinkageId = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, Guid? ParentIdentifier = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IdMismatchIgnored = \u003Cspan class=\u0022keyword\u0022\u003Efalse\u003C/span\u003E)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;VmDiskChainNode\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -39668,8 +39668,8 @@
           "\u5B58\u50A8"
         ]
       ],
-      "signature": "public sealed record VmPassthroughCandidate(HostDiskInfo? Disk, HostOpticalDriveInfo? OpticalDrive,\n    VmPassthroughAvailability Availability, Guid? OwnerVmId, string Message)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-6efeb44af4edbef9\u0022\u003EVmPassthroughCandidate\u003C/a\u003E(\u003Ca href=\u0022#api-4999a42e73dce6e6\u0022\u003EHostDiskInfo\u003C/a\u003E? Disk, \u003Ca href=\u0022#api-b89e91519a465463\u0022\u003EHostOpticalDriveInfo\u003C/a\u003E? OpticalDrive,\n    \u003Ca href=\u0022#api-7d0121a84c691b55\u0022\u003EVmPassthroughAvailability\u003C/a\u003E Availability, Guid? OwnerVmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message)",
+      "signature": "public sealed record VmPassthroughCandidate(HostDiskInfo? Disk, HostOpticalDriveInfo? OpticalDrive,\r\n    VmPassthroughAvailability Availability, Guid? OwnerVmId, string Message)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-6efeb44af4edbef9\u0022\u003EVmPassthroughCandidate\u003C/a\u003E(\u003Ca href=\u0022#api-4999a42e73dce6e6\u0022\u003EHostDiskInfo\u003C/a\u003E? Disk, \u003Ca href=\u0022#api-b89e91519a465463\u0022\u003EHostOpticalDriveInfo\u003C/a\u003E? OpticalDrive,\r\n    \u003Ca href=\u0022#api-7d0121a84c691b55\u0022\u003EVmPassthroughAvailability\u003C/a\u003E Availability, Guid? OwnerVmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;VmPassthroughCandidate\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -45959,8 +45959,8 @@
           "\u5B58\u50A8"
         ]
       ],
-      "signature": "public sealed record VmResizeSafety(VmDiskInspection Access, long? CurrentCapacityBytes, long MaximumGiB,\n    long? MinimumInternalSizeBytes, long? LastPartitionEndBytes, long? SafeMinimumGiB,\n    VmPartitionLayoutMode Layout, string Message)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-6253982a4eaa2e64\u0022\u003EVmResizeSafety\u003C/a\u003E(\u003Ca href=\u0022#api-821c05cc5fe3e734\u0022\u003EVmDiskInspection\u003C/a\u003E Access, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? CurrentCapacityBytes, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E MaximumGiB,\n    \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? MinimumInternalSizeBytes, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? LastPartitionEndBytes, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? SafeMinimumGiB,\n    \u003Ca href=\u0022#api-9e4d38b40a5aba28\u0022\u003EVmPartitionLayoutMode\u003C/a\u003E Layout, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message)",
+      "signature": "public sealed record VmResizeSafety(VmDiskInspection Access, long? CurrentCapacityBytes, long MaximumGiB,\r\n    long? MinimumInternalSizeBytes, long? LastPartitionEndBytes, long? SafeMinimumGiB,\r\n    VmPartitionLayoutMode Layout, string Message)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-6253982a4eaa2e64\u0022\u003EVmResizeSafety\u003C/a\u003E(\u003Ca href=\u0022#api-821c05cc5fe3e734\u0022\u003EVmDiskInspection\u003C/a\u003E Access, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? CurrentCapacityBytes, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E MaximumGiB,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? MinimumInternalSizeBytes, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? LastPartitionEndBytes, \u003Cspan class=\u0022keyword\u0022\u003Elong\u003C/span\u003E? SafeMinimumGiB,\r\n    \u003Ca href=\u0022#api-9e4d38b40a5aba28\u0022\u003EVmPartitionLayoutMode\u003C/a\u003E Layout, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E Message)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;VmResizeSafety\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -52715,8 +52715,8 @@
           "\u526A\u8D34\u677F"
         ]
       ],
-      "signature": "public sealed record ConsoleClipboardProviderInfo(string ProviderId,\n    Guid VmId,\n    string GuestSessionId,\n    bool IsReady,\n    bool CanRead,\n    bool CanWrite)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-f8d862d37070c023\u0022\u003EConsoleClipboardProviderInfo\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ProviderId,\n    Guid VmId,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E GuestSessionId,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsReady,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanRead,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanWrite)",
+      "signature": "public sealed record ConsoleClipboardProviderInfo(string ProviderId,\r\n    Guid VmId,\r\n    string GuestSessionId,\r\n    bool IsReady,\r\n    bool CanRead,\r\n    bool CanWrite)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-f8d862d37070c023\u0022\u003EConsoleClipboardProviderInfo\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E ProviderId,\r\n    Guid VmId,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E GuestSessionId,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsReady,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanRead,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E CanWrite)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;ConsoleClipboardProviderInfo\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -54706,8 +54706,8 @@
           "\u89C6\u9891"
         ]
       ],
-      "signature": "public sealed record ConsoleCursorState(int X,\n    int Y,\n    bool Visible,\n    bool Composited,\n    ConsoleCoordinateSpace CoordinateSpace,\n    ulong ShapeVersion)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-47b57258dd5312fb\u0022\u003EConsoleCursorState\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E X,\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Y,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Visible,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Composited,\n    \u003Ca href=\u0022#api-7e2b8999966506d1\u0022\u003EConsoleCoordinateSpace\u003C/a\u003E CoordinateSpace,\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E ShapeVersion)",
+      "signature": "public sealed record ConsoleCursorState(int X,\r\n    int Y,\r\n    bool Visible,\r\n    bool Composited,\r\n    ConsoleCoordinateSpace CoordinateSpace,\r\n    ulong ShapeVersion)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-47b57258dd5312fb\u0022\u003EConsoleCursorState\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E X,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E Y,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Visible,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Composited,\r\n    \u003Ca href=\u0022#api-7e2b8999966506d1\u0022\u003EConsoleCoordinateSpace\u003C/a\u003E CoordinateSpace,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E ShapeVersion)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;ConsoleCursorState\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -55329,8 +55329,8 @@
           "\u89C6\u9891"
         ]
       ],
-      "signature": "public sealed class ConsoleDisplayMode(string id,\n    int width,\n    int height,\n    uint refreshNumerator,\n    uint refreshDenominator)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-381fa5b84e9822ef\u0022\u003EConsoleDisplayMode\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E id,\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E width,\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E height,\n    \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E refreshNumerator,\n    \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E refreshDenominator)",
+      "signature": "public sealed class ConsoleDisplayMode(string id,\r\n    int width,\r\n    int height,\r\n    uint refreshNumerator,\r\n    uint refreshDenominator)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-381fa5b84e9822ef\u0022\u003EConsoleDisplayMode\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E id,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E width,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E height,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E refreshNumerator,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Euint\u003C/span\u003E refreshDenominator)",
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
@@ -56211,8 +56211,8 @@
           "\u8FDE\u63A5"
         ]
       ],
-      "signature": "public sealed class ConsoleExtensionActionRequest(Guid requestId,\n    ulong snapshotVersion,\n    ConsoleExtensionActionId action,\n    Guid? vmId,\n    string? componentId,\n    string? viewerContextId)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-1209f692c88b30a9\u0022\u003EConsoleExtensionActionRequest\u003C/a\u003E(Guid requestId,\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E snapshotVersion,\n    \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E action,\n    Guid? vmId,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? componentId,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? viewerContextId)",
+      "signature": "public sealed class ConsoleExtensionActionRequest(Guid requestId,\r\n    ulong snapshotVersion,\r\n    ConsoleExtensionActionId action,\r\n    Guid? vmId,\r\n    string? componentId,\r\n    string? viewerContextId)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-1209f692c88b30a9\u0022\u003EConsoleExtensionActionRequest\u003C/a\u003E(Guid requestId,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E snapshotVersion,\r\n    \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E action,\r\n    Guid? vmId,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? componentId,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? viewerContextId)",
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
@@ -56381,8 +56381,8 @@
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
           "order": 37,
-          "signature": "public string? ComponentId { get; } = action switch\n    {\n        ConsoleExtensionActionId.DeployGuestComponent when string.IsNullOrWhiteSpace(componentId) =\u003E\n            throw new ArgumentException(\u0022\u90E8\u7F72\u9700\u8981\u7EC4\u4EF6\u6807\u8BC6\u3002\u0022, nameof(componentId)),\n        not ConsoleExtensionActionId.DeployGuestComponent when componentId is not null =\u003E\n            throw new ArgumentException(\u0022\u53EA\u6709\u90E8\u7F72\u52A8\u4F5C\u63A5\u53D7\u7EC4\u4EF6\u6807\u8BC6\u3002\u0022, nameof(componentId)),\n        _ =\u003E componentId\n    };",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? ComponentId { get; } = action \u003Cspan class=\u0022keyword\u0022\u003Eswitch\u003C/span\u003E\n    {\n        \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.DeployGuestComponent when \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.IsNullOrWhiteSpace(componentId) =\u0026gt;\n            \u003Cspan class=\u0022keyword\u0022\u003Ethrow\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E ArgumentException(\u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u90E8\u7F72\u9700\u8981\u7EC4\u4EF6\u6807\u8BC6\u3002\u0026quot;\u003C/span\u003E, nameof(componentId)),\n        not \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.DeployGuestComponent when componentId \u003Cspan class=\u0022keyword\u0022\u003Eis\u003C/span\u003E not \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E =\u0026gt;\n            \u003Cspan class=\u0022keyword\u0022\u003Ethrow\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E ArgumentException(\u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u53EA\u6709\u90E8\u7F72\u52A8\u4F5C\u63A5\u53D7\u7EC4\u4EF6\u6807\u8BC6\u3002\u0026quot;\u003C/span\u003E, nameof(componentId)),\n        _ =\u0026gt; componentId\n    };",
+          "signature": "public string? ComponentId { get; } = action switch\r\n    {\r\n        ConsoleExtensionActionId.DeployGuestComponent when string.IsNullOrWhiteSpace(componentId) =\u003E\r\n            throw new ArgumentException(\u0022\u90E8\u7F72\u9700\u8981\u7EC4\u4EF6\u6807\u8BC6\u3002\u0022, nameof(componentId)),\r\n        not ConsoleExtensionActionId.DeployGuestComponent when componentId is not null =\u003E\r\n            throw new ArgumentException(\u0022\u53EA\u6709\u90E8\u7F72\u52A8\u4F5C\u63A5\u53D7\u7EC4\u4EF6\u6807\u8BC6\u3002\u0022, nameof(componentId)),\r\n        _ =\u003E componentId\r\n    };",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? ComponentId { get; } = action \u003Cspan class=\u0022keyword\u0022\u003Eswitch\u003C/span\u003E\r\n    {\r\n        \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.DeployGuestComponent when \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E.IsNullOrWhiteSpace(componentId) =\u0026gt;\r\n            \u003Cspan class=\u0022keyword\u0022\u003Ethrow\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E ArgumentException(\u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u90E8\u7F72\u9700\u8981\u7EC4\u4EF6\u6807\u8BC6\u3002\u0026quot;\u003C/span\u003E, nameof(componentId)),\r\n        not \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.DeployGuestComponent when componentId \u003Cspan class=\u0022keyword\u0022\u003Eis\u003C/span\u003E not \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E =\u0026gt;\r\n            \u003Cspan class=\u0022keyword\u0022\u003Ethrow\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E ArgumentException(\u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u53EA\u6709\u90E8\u7F72\u52A8\u4F5C\u63A5\u53D7\u7EC4\u4EF6\u6807\u8BC6\u3002\u0026quot;\u003C/span\u003E, nameof(componentId)),\r\n        _ =\u0026gt; componentId\r\n    };",
           "presentation": {
             "expression": "ConsoleExtensionActionRequest.ComponentId",
             "valueType": "string?",
@@ -56593,8 +56593,8 @@
           "kind": "\u5C5E\u6027",
           "group": "\u5C5E\u6027",
           "order": 31,
-          "signature": "public Guid? VmId { get; } = vmId == Guid.Empty || (vmId is null \u0026\u0026\n        action is ConsoleExtensionActionId.DeployGuestComponent or ConsoleExtensionActionId.RetryConnection)\n        ? throw new ArgumentException(\u0022\u9700\u8981\u6709\u6548\u7684\u76EE\u6807\u865A\u62DF\u673A\u6807\u8BC6\u3002\u0022, nameof(vmId)) : vmId;",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid? VmId { get; } = vmId == Guid.Empty || (vmId \u003Cspan class=\u0022keyword\u0022\u003Eis\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E \u0026amp;\u0026amp;\n        action \u003Cspan class=\u0022keyword\u0022\u003Eis\u003C/span\u003E \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.DeployGuestComponent or \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.RetryConnection)\n        ? \u003Cspan class=\u0022keyword\u0022\u003Ethrow\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E ArgumentException(\u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u9700\u8981\u6709\u6548\u7684\u76EE\u6807\u865A\u62DF\u673A\u6807\u8BC6\u3002\u0026quot;\u003C/span\u003E, nameof(vmId)) : vmId;",
+          "signature": "public Guid? VmId { get; } = vmId == Guid.Empty || (vmId is null \u0026\u0026\r\n        action is ConsoleExtensionActionId.DeployGuestComponent or ConsoleExtensionActionId.RetryConnection)\r\n        ? throw new ArgumentException(\u0022\u9700\u8981\u6709\u6548\u7684\u76EE\u6807\u865A\u62DF\u673A\u6807\u8BC6\u3002\u0022, nameof(vmId)) : vmId;",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Guid? VmId { get; } = vmId == Guid.Empty || (vmId \u003Cspan class=\u0022keyword\u0022\u003Eis\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E \u0026amp;\u0026amp;\r\n        action \u003Cspan class=\u0022keyword\u0022\u003Eis\u003C/span\u003E \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.DeployGuestComponent or \u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E.RetryConnection)\r\n        ? \u003Cspan class=\u0022keyword\u0022\u003Ethrow\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Enew\u003C/span\u003E ArgumentException(\u003Cspan class=\u0022literal\u0022\u003E\u0026quot;\u9700\u8981\u6709\u6548\u7684\u76EE\u6807\u865A\u62DF\u673A\u6807\u8BC6\u3002\u0026quot;\u003C/span\u003E, nameof(vmId)) : vmId;",
           "presentation": {
             "expression": "ConsoleExtensionActionRequest.VmId",
             "valueType": "Guid?",
@@ -56643,8 +56643,8 @@
           "\u8FDE\u63A5"
         ]
       ],
-      "signature": "public sealed record ConsoleExtensionActionResult(Guid RequestId,\n    bool Accepted,\n    ulong SnapshotVersion,\n    string? Reason,\n    string? DiagnosticId)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-6cece37796989512\u0022\u003EConsoleExtensionActionResult\u003C/a\u003E(Guid RequestId,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Accepted,\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E SnapshotVersion,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? Reason,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? DiagnosticId)",
+      "signature": "public sealed record ConsoleExtensionActionResult(Guid RequestId,\r\n    bool Accepted,\r\n    ulong SnapshotVersion,\r\n    string? Reason,\r\n    string? DiagnosticId)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-6cece37796989512\u0022\u003EConsoleExtensionActionResult\u003C/a\u003E(Guid RequestId,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E Accepted,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E SnapshotVersion,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? Reason,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? DiagnosticId)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;ConsoleExtensionActionResult\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
@@ -57014,8 +57014,8 @@
           "\u8FDE\u63A5"
         ]
       ],
-      "signature": "public sealed class ConsoleExtensionSnapshot(ulong version,\n    ConsoleExtensionStage host,\n    ConsoleExtensionStage authorization,\n    ConsoleExtensionStage guest,\n    ConsoleExtensionStage transport,\n    ConsoleTransportKind transportKind,\n    ulong surfaceEpoch,\n    ConsoleCapabilities supported,\n    ConsoleCapabilities granted,\n    ConsoleControlState control,\n    IReadOnlyList\u003CConsoleExtensionActionId\u003E availableActions,\n    string? reason,\n    string? diagnosticId)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-ffbd3ff21f8b15d5\u0022\u003EConsoleExtensionSnapshot\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E version,\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E host,\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E authorization,\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E guest,\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E transport,\n    \u003Ca href=\u0022#api-38971bd717a40b67\u0022\u003EConsoleTransportKind\u003C/a\u003E transportKind,\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E surfaceEpoch,\n    \u003Ca href=\u0022#api-a7effae4ff578e31\u0022\u003EConsoleCapabilities\u003C/a\u003E supported,\n    \u003Ca href=\u0022#api-a7effae4ff578e31\u0022\u003EConsoleCapabilities\u003C/a\u003E granted,\n    \u003Ca href=\u0022#api-ed17d78637b85727\u0022\u003EConsoleControlState\u003C/a\u003E control,\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E\u0026gt; availableActions,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? reason,\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? diagnosticId)",
+      "signature": "public sealed class ConsoleExtensionSnapshot(ulong version,\r\n    ConsoleExtensionStage host,\r\n    ConsoleExtensionStage authorization,\r\n    ConsoleExtensionStage guest,\r\n    ConsoleExtensionStage transport,\r\n    ConsoleTransportKind transportKind,\r\n    ulong surfaceEpoch,\r\n    ConsoleCapabilities supported,\r\n    ConsoleCapabilities granted,\r\n    ConsoleControlState control,\r\n    IReadOnlyList\u003CConsoleExtensionActionId\u003E availableActions,\r\n    string? reason,\r\n    string? diagnosticId)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Eclass\u003C/span\u003E \u003Ca href=\u0022#api-ffbd3ff21f8b15d5\u0022\u003EConsoleExtensionSnapshot\u003C/a\u003E(\u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E version,\r\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E host,\r\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E authorization,\r\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E guest,\r\n    \u003Ca href=\u0022#api-1c4f1da0d677ec38\u0022\u003EConsoleExtensionStage\u003C/a\u003E transport,\r\n    \u003Ca href=\u0022#api-38971bd717a40b67\u0022\u003EConsoleTransportKind\u003C/a\u003E transportKind,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Eulong\u003C/span\u003E surfaceEpoch,\r\n    \u003Ca href=\u0022#api-a7effae4ff578e31\u0022\u003EConsoleCapabilities\u003C/a\u003E supported,\r\n    \u003Ca href=\u0022#api-a7effae4ff578e31\u0022\u003EConsoleCapabilities\u003C/a\u003E granted,\r\n    \u003Ca href=\u0022#api-ed17d78637b85727\u0022\u003EConsoleControlState\u003C/a\u003E control,\r\n    IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-0b6cdde59dce365d\u0022\u003EConsoleExtensionActionId\u003C/a\u003E\u0026gt; availableActions,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? reason,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E? diagnosticId)",
       "baseTypeHtml": "",
       "interfacesHtml": "",
       "derivedTypesHtml": "",
@@ -71414,7 +71414,7 @@
           "source": "Management/Host/Gpu/HostGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 119,
+          "order": 126,
           "signature": "public static bool IsGpuPartitioningVersionSupported(int? buildNumber = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E IsGpuPartitioningVersionSupported(\u003Cspan class=\u0022keyword\u0022\u003Eint\u003C/span\u003E? buildNumber = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -75206,8 +75206,8 @@
           "editEntry": null,
           "queryEntry": null,
           "instanceEntry": null,
-          "summaryHtml": "\u8BFB\u53D6\u5E76\u6C47\u603B\u5BBF\u4E3B\u7269\u7406\u5185\u5B58\u6C60\u7684\u7EDF\u4E00\u786C\u4EF6\u89C4\u683C\uFF08\u4EE3\u9645\u3001\u5B9E\u9645\u8FD0\u884C\u9891\u7387\u4E0E\u6709\u6548\u6761\u6570\uFF09\uFF0C\u907F\u514D\u6DF7\u63D2\u573A\u666F\u5C55\u793A\u6742\u4E71\u6599\u53F7\u3002",
-          "summaryText": "\u8BFB\u53D6\u5E76\u6C47\u603B\u5BBF\u4E3B\u7269\u7406\u5185\u5B58\u6C60\u7684\u7EDF\u4E00\u786C\u4EF6\u89C4\u683C\uFF08\u4EE3\u9645\u3001\u5B9E\u9645\u8FD0\u884C\u9891\u7387\u4E0E\u6709\u6548\u6761\u6570\uFF09\uFF0C\u907F\u514D\u6DF7\u63D2\u573A\u666F\u5C55\u793A\u6742\u4E71\u6599\u53F7\u3002"
+          "summaryHtml": "\u8BFB\u53D6\u5E76\u6C47\u603B\u5BBF\u4E3B\u7269\u7406\u5185\u5B58\u6C60\u7684\u7EDF\u4E00\u786C\u4EF6\u89C4\u683C\uFF08\u4EE3\u9645\u4E0E\u5B9E\u9645\u8FD0\u884C\u9891\u7387\uFF09\uFF0C\u907F\u514D\u6DF7\u63D2\u573A\u666F\u5C55\u793A\u6742\u4E71\u6599\u53F7\u3002",
+          "summaryText": "\u8BFB\u53D6\u5E76\u6C47\u603B\u5BBF\u4E3B\u7269\u7406\u5185\u5B58\u6C60\u7684\u7EDF\u4E00\u786C\u4EF6\u89C4\u683C\uFF08\u4EE3\u9645\u4E0E\u5B9E\u9645\u8FD0\u884C\u9891\u7387\uFF09\uFF0C\u907F\u514D\u6DF7\u63D2\u573A\u666F\u5C55\u793A\u6742\u4E71\u6599\u53F7\u3002"
         },
         {
           "id": "api-f8fc20b84f1b752a",
@@ -106119,7 +106119,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u6784\u9020\u5668",
           "group": "\u6784\u9020\u51FD\u6570",
-          "order": 23,
+          "order": 24,
           "signature": "public VmGpuService(VmQueryService queryService);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Ca href=\u0022#api-491dd675104b9ad1\u0022\u003EVmGpuService\u003C/a\u003E(\u003Ca href=\u0022#api-043fe4f6d9c1db33\u0022\u003EVmQueryService\u003C/a\u003E queryService);",
           "presentation": {
@@ -106183,7 +106183,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 511,
+          "order": 645,
           "signature": "public async Task\u003CApiResponse\u003E AssignGpuPartitionAsync(Guid vmId, HostGpuInfo gpu);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; AssignGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-7e834c339070727a\u0022\u003EHostGpuInfo\u003C/a\u003E gpu);",
           "presentation": {
@@ -106258,7 +106258,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 270,
+          "order": 357,
           "signature": "public async Task\u003CApiResponse\u003Cbool\u003E\u003E CheckVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E\u0026gt;\u0026gt; CheckVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -106322,7 +106322,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 102,
+          "order": 103,
           "signature": "public async Task\u003CApiResponse\u003CIReadOnlyList\u003CVmGpuAssignment\u003E\u003E\u003E GetVmGpuAssignmentsAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;IReadOnlyList\u0026lt;\u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E\u0026gt;\u0026gt;\u0026gt; GetVmGpuAssignmentsAsync(Guid vmId);",
           "presentation": {
@@ -106387,7 +106387,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 727,
+          "order": 861,
           "signature": "public static async Task\u003CApiResponse\u003CLinuxGpuPvBundleInfo\u003E\u003E InspectLinuxGpuPvBundleAsync(string bundlePath, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026lt;\u003Ca href=\u0022#api-61c57998e1e6b170\u0022\u003ELinuxGpuPvBundleInfo\u003C/a\u003E\u0026gt;\u0026gt; InspectLinuxGpuPvBundleAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E bundlePath, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -106456,7 +106456,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 297,
+          "order": 384,
           "signature": "public async Task\u003CApiResponse\u003E OptimizeVmForGpuAsync(Guid vmId);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;ApiResponse\u0026gt; OptimizeVmForGpuAsync(Guid vmId);",
           "presentation": {
@@ -106525,7 +106525,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 658,
+          "order": 792,
           "signature": "public Task\u003CApiResponse\u003E RemoveGpuPartitionAsync(Guid vmId, VmGpuAssignment assignment);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; RemoveGpuPartitionAsync(Guid vmId, \u003Ca href=\u0022#api-51ff6610dbb72a26\u0022\u003EVmGpuAssignment\u003C/a\u003E assignment);",
           "presentation": {
@@ -106605,7 +106605,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 310,
+          "order": 397,
           "signature": "public async Task\u003CVmPartitionScanResult\u003E ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = default);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-d9b095e53b531a9d\u0022\u003EVmPartitionScanResult\u003C/a\u003E\u0026gt; ScanVmPartitionsAsync(Guid vmId, CancellationToken cancellationToken = \u003Cspan class=\u0022keyword\u0022\u003Edefault\u003C/span\u003E);",
           "presentation": {
@@ -106673,7 +106673,7 @@
           "source": "Management/VirtualMachines/Gpu/Assignment/VmGpuService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u65B9\u6CD5",
-          "order": 756,
+          "order": 890,
           "signature": "public Task\u003CApiResponse\u003E SyncWindowsDriversAsync(Guid vmId, string gpuInstancePath, string gpuManu, DiskPartitionInfo selectedPartition, Action\u003Cstring\u003E progressCallback = null);",
           "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E Task\u0026lt;ApiResponse\u0026gt; SyncWindowsDriversAsync(Guid vmId, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E gpuInstancePath, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E gpuManu, \u003Ca href=\u0022#api-c2f9b2df9da28fb2\u0022\u003EDiskPartitionInfo\u003C/a\u003E selectedPartition, Action\u0026lt;\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E\u0026gt; progressCallback = \u003Cspan class=\u0022keyword\u0022\u003Enull\u003C/span\u003E);",
           "presentation": {
@@ -143809,7 +143809,7 @@
             "category": "\u4E32\u53E3",
             "expression": "VmSerialPortFields.DebuggerMode",
             "valueType": "bool",
-            "order": 2778,
+            "order": 2825,
             "summaryHtml": "\u662F\u5426\u4E3A Windows \u5185\u6838\u8C03\u8BD5\u5668\uFF08WinDbg\uFF09\u4F18\u5316\u4E32\u53E3\u4F20\u8F93\u3002",
             "enumTypeId": null,
             "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Ccode\u003Etrue\u003C/code\u003E\uFF1A\u5F00\u542F\u5185\u6838\u8C03\u8BD5\u4F18\u5316\uFF1B\u003Ccode\u003Efalse\u003C/code\u003E\uFF1A\u666E\u901A\u4E32\u53E3\u6A21\u5F0F\u3002\u003C/div\u003E",
@@ -143890,7 +143890,7 @@
             "category": "\u4E32\u53E3",
             "expression": "VmSerialPortFields.Name",
             "valueType": "string",
-            "order": 1118,
+            "order": 1143,
             "summaryHtml": "\u865A\u62DF\u4E32\u53E3\u7684\u663E\u793A\u540D\u79F0\uFF08\u5982 COM 1\u3001COM 2\uFF09\u3002",
             "enumTypeId": null,
             "valuesHtml": "",
@@ -143969,7 +143969,7 @@
             "category": "\u4E32\u53E3",
             "expression": "VmSerialPortFields.PipePath",
             "valueType": "string",
-            "order": 1924,
+            "order": 1960,
             "summaryHtml": "\u865A\u62DF\u4E32\u53E3\u8FDE\u63A5\u7684\u5BBF\u4E3B\u673A\u547D\u540D\u7BA1\u9053\u8DEF\u5F84\uFF1B\u4E3A\u7A7A\u8868\u793A\u672A\u8FDE\u63A5\u3002",
             "enumTypeId": null,
             "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003EWindows \u547D\u540D\u7BA1\u9053\u8DEF\u5F84\uFF0C\u4F8B\u5982 \u003Ccode\u003E\\\\.\\pipe\\my-vm-com1\u003C/code\u003E\uFF1B\u7559\u7A7A\u8868\u793A\u672A\u8FDE\u63A5\u3002\u003C/div\u003E",
@@ -144050,7 +144050,7 @@
             "category": "\u4E32\u53E3",
             "expression": "VmSerialPortFields.PortNumber",
             "valueType": "int",
-            "order": 641,
+            "order": 657,
             "summaryHtml": "\u865A\u62DF\u4E32\u53E3\u7684\u56FA\u5B9A\u7AEF\u53E3\u53F7\uFF081 \u8868\u793A COM 1\uFF0C2 \u8868\u793A COM 2\uFF09\u3002",
             "enumTypeId": null,
             "valuesHtml": "\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u003Ccode\u003E1\u003C/code\u003E\uFF1ACOM 1\uFF1B\u003Ccode\u003E2\u003C/code\u003E\uFF1ACOM 2\u3002\u003C/div\u003E\u003Cdiv class=\u0022doc-paragraph\u0022\u003E\u7AEF\u53E3\u7F16\u53F7\u003C/div\u003E",
@@ -155688,8 +155688,8 @@
           "\u521B\u5EFA"
         ]
       ],
-      "signature": "public sealed record WindowsInstallStatus(Guid VmId, WindowsInstallPhase Phase, bool ColdBootStarted,\n    bool PowerOnConfirmed, string SystemDvd, string AnswerDvd, bool AnswerIsoDeleted)",
-      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-5f4d98083a110739\u0022\u003EWindowsInstallStatus\u003C/a\u003E(Guid VmId, \u003Ca href=\u0022#api-6d20b8348ce96001\u0022\u003EWindowsInstallPhase\u003C/a\u003E Phase, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E ColdBootStarted,\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E PowerOnConfirmed, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E SystemDvd, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E AnswerDvd, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E AnswerIsoDeleted)",
+      "signature": "public sealed record WindowsInstallStatus(Guid VmId, WindowsInstallPhase Phase, bool ColdBootStarted,\r\n    bool PowerOnConfirmed, string SystemDvd, string AnswerDvd, bool AnswerIsoDeleted)",
+      "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Esealed\u003C/span\u003E record \u003Ca href=\u0022#api-5f4d98083a110739\u0022\u003EWindowsInstallStatus\u003C/a\u003E(Guid VmId, \u003Ca href=\u0022#api-6d20b8348ce96001\u0022\u003EWindowsInstallPhase\u003C/a\u003E Phase, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E ColdBootStarted,\r\n    \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E PowerOnConfirmed, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E SystemDvd, \u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E AnswerDvd, \u003Cspan class=\u0022keyword\u0022\u003Ebool\u003C/span\u003E AnswerIsoDeleted)",
       "baseTypeHtml": "",
       "interfacesHtml": "\u003Ccode\u003EIEquatable\u0026lt;WindowsInstallStatus\u0026gt;\u003C/code\u003E",
       "derivedTypesHtml": "",
