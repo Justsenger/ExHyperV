@@ -34,3 +34,7 @@
 
 /api/*
   Cache-Control: public, max-age=0, must-revalidate
+
+/check.ps1
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate

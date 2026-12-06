@@ -1,4 +1,4 @@
-﻿# ExHyperV GPU Capability Check (Pure PowerShell + Native Windows DLLs, Zero Dependencies)
+# ExHyperV GPU Capability Check (Pure PowerShell + Native Windows DLLs, Zero Dependencies)
 # Source: https://exhyperv.com/check.ps1
 # Supports Windows 10 / 11 / Server (x64 & ARM64)
 
@@ -1446,7 +1446,7 @@ function Test-VendorTextMatch {
 }
 
 $blacklistedVendors = @("1414", "1234", "15AD", "80EE", "1AF4", "1AB8")
-$blacklistNameRe = 'Microsoft Basic|Hyper-V Video|Hyper-V 视频|Remote Display|WARP|VMware|VirtualBox|QXL|Virtual Display|Indirect Display|Parsec'
+$blacklistNameRe = 'Microsoft Basic|Hyper-V Video|Hyper-V \u89C6\u9891|Remote Display|WARP|VMware|VirtualBox|QXL|Virtual Display|Indirect Display|Parsec'
 $blacklistPnpRe = 'DA0A7802-E377-4AAC-8E77-0558EB1073F8|RDPIDD_INDIRECTDISPLAY|^ROOT\\DISPLAY\\|^SWD\\RemoteDisplayEnum\\'
 
 function Select-VerifiedGpuAdapters {
