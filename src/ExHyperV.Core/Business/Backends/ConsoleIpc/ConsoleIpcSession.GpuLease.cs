@@ -58,16 +58,25 @@ internal sealed unsafe class ConsoleGpuMailbox
         catch { view?.Dispose(); ack?.Dispose(); ready.Dispose(); stop.Dispose(); throw; }
     }
 
-    internal void Read(ulong epoch, Action<int, long> publish, Action ended)
+    internal void Read(ulong epoch, Action<int, long> publish, Action ended) =>
+        Read(epoch, publish, _ => ended());
+
+    internal void Read(ulong epoch, Action<int, long> publish, Action<bool> ended)
     {
         long previous = 0;
+        bool resizePending = false;
         WaitHandle[] signals = [stop, ready];
         long* box = (long*)view.DangerousGetHandle();
         try
         {
             while (WaitHandle.WaitAny(signals) == 1)
             {
-                if (Volatile.Read(ref ((int*)box)[7]) != 0) break;
+                int stopped = Volatile.Read(ref ((int*)box)[7]);
+                if (stopped != 0)
+                {
+                    resizePending = stopped == 2;
+                    break;
+                }
                 long commit = Volatile.Read(ref box[0]);
                 ulong actualEpoch = (ulong)box[1];
                 long sequence = box[2];
@@ -88,7 +97,7 @@ internal sealed unsafe class ConsoleGpuMailbox
                 ReleaseReference();
                 ready.Dispose(); stop.Dispose();
             }
-            ended();
+            ended(resizePending);
         }
     }
 

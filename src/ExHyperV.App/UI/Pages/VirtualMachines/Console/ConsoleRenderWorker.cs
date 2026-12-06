@@ -25,6 +25,8 @@ internal sealed class ConsoleRenderWorker : IDisposable
         thread.Start();
     }
 
+    internal bool IsCurrentThread => Thread.CurrentThread == thread;
+
     internal bool Enqueue(Action work)
     {
         lock (enqueueGate)

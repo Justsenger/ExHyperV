@@ -73,16 +73,21 @@ internal sealed partial class ConsoleIpcSession
                     active = ring!;
                     previous = latest?.Sequence ?? 0;
                 }
-                // Copy outside the session lock. Recheck the epoch and grant before publishing.
+                // Copy outside the session lock. Serialize emission so an exiting
+                // older-epoch reader thread can never overtake a newer epoch frame.
                 using var frame = active.ReadLatestFull(previous);
                 if (frame == null) continue;
-                lock (gate)
+                lock (frameEmitGate)
                 {
-                    if (stopping || directSignal != signal || !control.CanView || SessionGrant.IsCancellationRequested) return;
-                    latest?.Dispose();
-                    latest = frame.Retain();
+                    lock (gate)
+                    {
+                        if (stopping || directSignal != signal || active.Epoch < minimumCpuEpoch ||
+                            !control.CanView || SessionGrant.IsCancellationRequested) return;
+                        latest?.Dispose();
+                        latest = frame.Retain();
+                    }
+                    Raise(FrameReceived, frame);
                 }
-                Raise(FrameReceived, frame);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

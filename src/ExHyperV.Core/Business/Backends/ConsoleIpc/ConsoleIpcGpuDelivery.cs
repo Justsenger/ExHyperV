@@ -14,9 +14,11 @@ internal sealed class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Ac
     private long sequence;
     private (int Slot, ulong Read, ulong Return)? ready;
     private bool disposed, switched;
+    private const int ResizeFallbackTimeoutMs = 1500;
     private CancellationTokenSource? signalReader;
     private bool signalFailed;
     private ConsoleGpuMailbox? mailbox;
+    private Timer? resizeFallbackTimer;
     public event Action? Available;
 
     internal void Attach(ulong next, int index, long adapter, int width, int height, SafeFileHandle handle)
@@ -124,21 +126,52 @@ internal sealed class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Ac
         lock (gate)
         {
             if (disposed || switched || forEpoch < epoch) return;
-            if (forEpoch != epoch || slots.Count == 0 || mailbox != null || signalReader != null)
+            if (forEpoch != epoch || slots.Count == 0 || mailbox != null || signalReader != null || resizeFallbackTimer != null)
                 throw new IpcFailure(IpcFailure.Incompatible);
             var next = new ConsoleGpuMailbox(section, readyEvent, ack);
             mailbox = next;
-            _ = Task.Factory.StartNew(() => next.Read(forEpoch, (slot, seq) => Ready(forEpoch, slot, seq, 0, 0), () =>
+            _ = Task.Factory.StartNew(() => next.Read(forEpoch, (slot, seq) => Ready(forEpoch, slot, seq, 0, 0), resizePending =>
             {
+                bool notifyNow = false;
+                Timer? replacedTimer = null;
                 lock (gate)
                 {
                     if (mailbox != next) return;
+                    mailbox = null;
                     ready = null;
-                    signalFailed = true;
+                    if (resizePending && !disposed && !switched)
+                    {
+                        replacedTimer = resizeFallbackTimer;
+                        resizeFallbackTimer = new Timer(_ => OnResizeFallbackTimeout(forEpoch),
+                            null, ResizeFallbackTimeoutMs, Timeout.Infinite);
+                    }
+                    else
+                    {
+                        signalFailed = true;
+                        notifyNow = true;
+                    }
                 }
-                Available?.Invoke();
+                replacedTimer?.Dispose();
+                if (notifyNow) Available?.Invoke();
             }), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
+    }
+
+    private void OnResizeFallbackTimeout(ulong expiredEpoch)
+    {
+        bool notify = false;
+        Timer? done = null;
+        lock (gate)
+        {
+            if (disposed || switched || epoch != expiredEpoch || mailbox != null || signalReader != null) return;
+            done = resizeFallbackTimer;
+            resizeFallbackTimer = null;
+            signalFailed = true;
+            ready = null;
+            notify = true;
+        }
+        done?.Dispose();
+        if (notify) Available?.Invoke();
     }
 
     internal static SafeFileHandle Duplicate(SafeFileHandle source)
@@ -149,7 +182,16 @@ internal sealed class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Ac
 
     internal void MarkUnavailable()
     {
-        lock (gate) { if (disposed || switched) return; signalFailed = true; ready = null; }
+        Timer? timer;
+        lock (gate)
+        {
+            if (disposed || switched) return;
+            timer = resizeFallbackTimer;
+            resizeFallbackTimer = null;
+            signalFailed = true;
+            ready = null;
+        }
+        timer?.Dispose();
         Available?.Invoke();
     }
 
@@ -181,6 +223,8 @@ internal sealed class ConsoleIpcGpuDelivery(ulong id, Func<ulong, ulong> cpu, Ac
     private void Clear()
     {
         signalFailed = false;
+        resizeFallbackTimer?.Dispose();
+        resizeFallbackTimer = null;
         mailbox?.Stop();
         mailbox = null;
         var reader = signalReader;

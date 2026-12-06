@@ -131,6 +131,116 @@ public sealed class DesktopConsoleGraphicsTests
     }
 
     [TestMethod]
+    public unsafe void SwapChainBufferOrderStaysStrictlyMonotonicAcrossScalingResizeAndCpuTransitions()
+    {
+        const int width = 64, height = 64;
+        nint chain = 0;
+        using var renderer = new ConsoleSwapChainRenderer(value => { chain = value; return 0; }, () => (1f, 1f),
+            (_, _) => { });
+        nint srcDev = 0, srcCtx = 0, srcTex = 0, dxgi = 0, adapter = 0, res = 0, staging = 0;
+        nint scDev = 0, scCtx = 0;
+        try
+        {
+            Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, 1, 0, 0x20, 0, 0, 7, &srcDev, 0, &srcCtx));
+            dxgi = Interface(srcDev, "54ec77fa-1377-44e6-8c32-88fd5f44c84c");
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Slot(dxgi, 7))(dxgi, &adapter));
+            byte* adesc = stackalloc byte[304];
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, byte*, int>)Slot(adapter, 8))(adapter, adesc));
+            long luid = *(long*)(adesc + 272 + 3 * sizeof(nint));
+            uint* td = stackalloc uint[] { width, height, 1, 1, 87, 1, 0, 0, 0x28, 0, 0x802 }; // SHARED | SHARED_NTHANDLE
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, nint, nint*, int>)Slot(srcDev, 5))(
+                srcDev, td, 0, &srcTex));
+            res = Interface(srcTex, "30961379-4609-4a41-998e-54fe567ee0c1");
+            nint rawHandle = 0;
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, uint, nint, nint*, int>)Slot(res, 13))(
+                res, 0, 0x80000000, 0, &rawHandle));
+            using var shared = new SafeFileHandle(rawHandle, true);
+
+            byte ReadPresentedFrontByte()
+            {
+                Guid iidTex = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+                Guid iidDev = new("db6f6ddb-ac77-4e88-8253-819df9bbf140");
+                nint back = 0;
+                Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint, Guid*, nint*, int>)Slot(chain, 9))(
+                    chain, 2 /* BufferCount - 1 */, &iidTex, &back));
+                try
+                {
+                    if (scDev == 0)
+                    {
+                        nint localDev = 0, localCtx = 0;
+                        Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)Slot(chain, 7))(
+                            chain, &iidDev, &localDev));
+                        ((delegate* unmanaged[Stdcall]<nint, nint*, void>)Slot(localDev, 40))(localDev, &localCtx);
+                        scDev = localDev;
+                        scCtx = localCtx;
+                    }
+                    uint* bdesc = stackalloc uint[11];
+                    ((delegate* unmanaged[Stdcall]<nint, uint*, void>)Slot(back, 10))(back, bdesc);
+                    if (staging != 0) { Marshal.Release(staging); staging = 0; }
+                    nint localStaging = 0;
+                    uint* sd = stackalloc uint[] { bdesc[0], bdesc[1], 1, 1, 87, 1, 0, 3, 0, 0x20000, 0 };
+                    Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, uint*, nint, nint*, int>)Slot(scDev, 5))(
+                        scDev, sd, 0, &localStaging));
+                    staging = localStaging;
+                    ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Slot(scCtx, 47))(scCtx, staging, back);
+                    nint* mapped = stackalloc nint[2];
+                    Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, uint, nint*, int>)Slot(scCtx, 14))(
+                        scCtx, staging, 0, 1, 0, mapped));
+                    byte value = *(byte*)mapped[0];
+                    ((delegate* unmanaged[Stdcall]<nint, nint, uint, void>)Slot(scCtx, 15))(scCtx, staging, 0);
+                    return value;
+                }
+                finally { if (back != 0) Marshal.Release(back); }
+            }
+
+            byte[] fill = new byte[width * height * 4];
+            void FillSolid(byte v)
+            {
+                for (int i = 0; i < fill.Length; i += 4)
+                { fill[i] = v; fill[i + 1] = v; fill[i + 2] = v; fill[i + 3] = 255; }
+            }
+
+            using var srcFence = new ConsoleGpuReadFence();
+            int last = 0;
+            // 1..6 unscaled GPU, 7..12 D2D1-scaled GPU (32x32), 13..15 CPU fallback, 16..18 scaled GPU (48x48)
+            for (int step = 1; step <= 18; step++)
+            {
+                byte expected = (byte)(step * 12);
+                FillSolid(expected);
+                if (step is >= 13 and <= 15)
+                {
+                    if (step == 13) renderer.DetachSharedInputs();
+                    using var cpu = new ConsoleFrame(width, height, width * 4, fill, step);
+                    Assert.IsTrue(renderer.TryPresent(cpu, ConsoleFrameDamage.FullFrame, width, height));
+                }
+                else
+                {
+                    fixed (byte* p = fill)
+                        ((delegate* unmanaged[Stdcall]<nint, nint, uint, nint, byte*, uint, uint, void>)Slot(srcCtx, 48))(
+                            srcCtx, srcTex, 0, 0, p, width * 4, 0);
+                    Assert.IsTrue(srcFence.Wait(srcDev, srcCtx), $"Producer fence timed out at step {step}.");
+                    int outDim = step <= 6 ? width : step <= 12 ? 32 : 48;
+                    ulong epoch = step >= 16 ? 2UL : 1UL;
+                    using var gpu = new ConsoleGpuFrame(luid, epoch, 0, step, width, height, new(rawHandle, false), 0, 0);
+                    gpu.SetLease(() => { });
+                    Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(gpu, outDim, outDim));
+                }
+                byte backingByte = Readback(renderer)[0];
+                Assert.AreEqual(expected, backingByte, $"Step {step} backing texture mismatch.");
+                byte got = ReadPresentedFrontByte();
+                Assert.AreEqual(expected, got, $"Step {step} presented out-of-order pixel value (backing={backingByte}).");
+                Assert.IsGreaterThan(last, got, $"Step {step} regressed below {last}.");
+                last = got;
+            }
+        }
+        finally
+        {
+            foreach (var obj in new[] { staging, scCtx, scDev, res, adapter, dxgi, srcTex, srcCtx, srcDev })
+                if (obj != 0) Marshal.Release(obj);
+        }
+    }
+
+    [TestMethod]
     public void CpuMovesUseOneBaseAndScreenshotPreservesEveryDirtyRectangle()
     {
         using var renderer = Renderer();

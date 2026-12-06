@@ -343,7 +343,12 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
                 ClearContextState();
             }
             else if (hr < 0) return hr;
-            else log("SwapChainResized", $"from={outputWidth}x{outputHeight} to={targetWidth}x{targetHeight}");
+            else
+            {
+                fullFramesRemaining = BufferCount;
+                Array.Clear(dirtyHistory);
+                log("SwapChainResized", $"from={outputWidth}x{outputHeight} to={targetWidth}x{targetHeight}");
+            }
         }
         if (swapChain == 0)
         {

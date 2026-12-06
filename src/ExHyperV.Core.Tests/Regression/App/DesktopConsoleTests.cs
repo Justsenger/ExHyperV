@@ -39,6 +39,98 @@ public sealed class DesktopConsoleTests
     }
 
     [TestMethod]
+    [DataRow(1, false)]
+    [DataRow(2, true)]
+    public void MailboxReportsResizePendingOnlyForRolloverMarker(int marker, bool expectedResize)
+    {
+        using var section = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateNew(null, 8192);
+        using var view = section.CreateViewAccessor();
+        using var ready = new AutoResetEvent(false);
+        using var ack = new AutoResetEvent(false);
+        using var map = new Microsoft.Win32.SafeHandles.SafeFileHandle(section.SafeMemoryMappedFileHandle.DangerousGetHandle(), false);
+        using var notify = new Microsoft.Win32.SafeHandles.SafeFileHandle(ready.SafeWaitHandle.DangerousGetHandle(), false);
+        using var released = new Microsoft.Win32.SafeHandles.SafeFileHandle(ack.SafeWaitHandle.DangerousGetHandle(), false);
+        var mailbox = new ConsoleGpuMailbox(map, notify, released);
+        view.Write(28, marker);
+        ready.Set();
+        bool? reported = null;
+        mailbox.Read(1, (_, _) => Assert.Fail(), resize => reported = resize);
+        Assert.AreEqual(expectedResize, reported);
+    }
+
+    [TestMethod]
+    public void FramePresenterDropsPreFailureCpuFrameWhenActiveGpuFallsBack()
+    {
+        using var harness = new RecoverySession();
+        harness.SendGpuFrame();
+        Assert.AreEqual(1, harness.GpuFrames);
+
+        // Once GPU frames have been presented, any CPU frame racing into fallback is dropped.
+        using var staleCpu = Frame(1, 0, ConsoleFrameUpdateKind.Full);
+        harness.Presenter.Receive(staleCpu);
+        harness.Current.Ended = true;
+        harness.Current.Publish();
+        harness.Drain();
+
+        Assert.AreEqual(1, harness.CpuNotifications);
+        Assert.AreEqual(0, harness.CpuFrames, "Stale CPU frame received while showing GPU must be dropped.");
+
+        harness.SendCpuFrame();
+        Assert.AreEqual(1, harness.CpuFrames);
+    }
+
+    [TestMethod]
+    public void GpuDeliveryHoldsResizeRolloverForReplacementEpochBeforeFallback()
+    {
+        using var section1 = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateNew(null, 8192);
+        using var view1 = section1.CreateViewAccessor();
+        using var ready1 = new AutoResetEvent(false);
+        using var ack1 = new AutoResetEvent(false);
+        using var tex1 = new AutoResetEvent(false);
+        using var delivery = new ConsoleIpcGpuDelivery(1, _ => 99, _ => { });
+        using var available = new AutoResetEvent(false);
+        delivery.Available += () => available.Set();
+
+        static Microsoft.Win32.SafeHandles.SafeFileHandle Borrow(System.Runtime.InteropServices.SafeHandle handle) =>
+            new(handle.DangerousGetHandle(), ownsHandle: false);
+
+        using var texHandle = Borrow(tex1.SafeWaitHandle);
+        using var map1 = Borrow(section1.SafeMemoryMappedFileHandle);
+        using var notify1 = Borrow(ready1.SafeWaitHandle);
+        using var released1 = Borrow(ack1.SafeWaitHandle);
+        delivery.Attach(1, 0, 0x100, 64, 64, texHandle);
+        delivery.AttachLease(1, map1, notify1, released1);
+
+        view1.Write(28, 2); // Clean source-generation rollover marker.
+        ready1.Set();
+        Assert.IsFalse(available.WaitOne(120), "Resize rollover must not immediately fail the GPU delivery.");
+        Assert.IsNull(delivery.TakeLatest());
+
+        // Replacement epoch arrives seamlessly on the same delivery without triggering RequestCpu.
+        using var section2 = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateNew(null, 8192);
+        using var view2 = section2.CreateViewAccessor();
+        using var ready2 = new AutoResetEvent(false);
+        using var ack2 = new AutoResetEvent(false);
+        using var map2 = Borrow(section2.SafeMemoryMappedFileHandle);
+        using var notify2 = Borrow(ready2.SafeWaitHandle);
+        using var released2 = Borrow(ack2.SafeWaitHandle);
+        delivery.Attach(2, 0, 0x100, 128, 72, texHandle);
+        delivery.AttachLease(2, map2, notify2, released2);
+        view2.Write(0, 1L);
+        view2.Write(8, 2UL);
+        view2.Write(16, 1L);
+        view2.Write(24, 0);
+        view2.Write(0, 2L);
+        ready2.Set();
+        Assert.IsTrue(available.WaitOne(1000));
+        using var frame = delivery.TakeLatest();
+        Assert.IsNotNull(frame);
+        Assert.AreEqual(2UL, frame.Epoch);
+        Assert.AreEqual(128, frame.Width);
+        Assert.AreEqual(72, frame.Height);
+    }
+
+    [TestMethod]
     public void ClassifiesGpuStatusAndFailuresAtTheirReportedStage()
     {
         const int timeout = unchecked((int)0x800705B4);

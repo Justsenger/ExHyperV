@@ -8,6 +8,7 @@ internal sealed partial class ConsoleIpcSession : IConsoleConnection, IConsoleVi
     IConsoleAudioInput, IConsoleAudioOutput
 {
     private readonly object gate = new();
+    private readonly object frameEmitGate = new();
     private readonly ConsoleIpcDiscovery discovery;
     private readonly int role;
     private readonly ConsoleConnectionOptions options;

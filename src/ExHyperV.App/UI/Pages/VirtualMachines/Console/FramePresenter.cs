@@ -186,7 +186,8 @@ internal sealed class FramePresenter : IDisposable
                 }
                 catch (IOException) when (takingLatest) { failure = ConsoleGpuPresentResult.TransientFailure; }
                 catch (Exception) { failure = ConsoleGpuPresentResult.PermanentFailure; }
-                if (failure.HasValue) HandleGpuFailure(gpu, failure.Value, transport: takingLatest);
+                if (failure.HasValue && HandleGpuFailure(gpu, failure.Value, transport: takingLatest))
+                    return;
             }
             lock (gate) { if (showingGpu) return; }
             if (frame != null) present(frame, update!);
@@ -200,15 +201,23 @@ internal sealed class FramePresenter : IDisposable
         if (gpu != null) HandleGpuFailure(gpu, ConsoleGpuPresentResult.TransientFailure);
     }
 
-    private void HandleGpuFailure(IConsoleGpuDelivery gpu, ConsoleGpuPresentResult result, bool transport = false)
+    private bool HandleGpuFailure(IConsoleGpuDelivery gpu, ConsoleGpuPresentResult result, bool transport = false)
     {
         bool wasCpuActive;
+        bool wasShowingGpu;
         int delay = -1;
         lock (gate)
         {
-            if (delivery != gpu) return;
+            if (delivery != gpu) return false;
             delivery = null;
+            wasShowingGpu = showingGpu;
             gpuPending = showingGpu = gpuWakePending = false;
+            if (wasShowingGpu && latest != null)
+            {
+                latest.Dispose();
+                latest = null;
+                damage.Take();
+            }
             wasCpuActive = cpuActive;
             consecutiveGpuSuccesses = 0;
             gpuReadStalled = result == ConsoleGpuPresentResult.UnresolvedReadTimeout;
@@ -222,11 +231,12 @@ internal sealed class FramePresenter : IDisposable
         lock (gate)
         {
             switchingToCpu = false;
-            if (disposed || gpuDisabled || gpuReadStalled) return;
+            if (disposed || gpuDisabled || gpuReadStalled) return wasShowingGpu;
             if (!gpuWakePending && delay >= 0) ArmTimer(delay);
-            if (!gpuWakePending) return;
+            if (!gpuWakePending) return wasShowingGpu;
         }
         NotifyGpuAvailable();
+        return wasShowingGpu;
     }
 
     private bool SwitchToCpu(IConsoleGpuDelivery gpu)

@@ -457,7 +457,8 @@ public sealed partial class ConsoleWindow
             sequence = 0;
             renderPath = ConsoleTransportKind.CpuShared;
         }
-        if (renderWorker?.Enqueue(DetachOnRenderThread) != true) DetachOnRenderThread();
+        if (renderWorker?.IsCurrentThread == true || renderWorker?.Enqueue(DetachOnRenderThread) != true)
+            DetachOnRenderThread();
         if (DispatcherQueue.HasThreadAccess) SetPath(ConsoleTransportKind.CpuShared);
         else DispatcherQueue.TryEnqueue(() => { if (!closing) SetPath(ConsoleTransportKind.CpuShared); });
     }
