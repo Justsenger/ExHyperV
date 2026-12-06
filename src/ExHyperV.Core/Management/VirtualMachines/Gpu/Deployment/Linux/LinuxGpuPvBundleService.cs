@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,7 +16,12 @@ internal static class LinuxGpuPvBundleService
 {
     internal const string GuestSetupCommand = "sudo mount -L GPUPV /mnt && sudo sh /mnt/setup";
     internal const string IsoVolumeLabel = "GPUPV";
-    private const string DefaultLatestReleaseApiUrl = "https://api.github.com/repos/Justsenger/hyperv-linux-gpupv/releases/latest";
+    internal const string DefaultCdnBaseUrl = "https://exhyperv.com/packages/linux-gpupv";
+    internal static readonly string[] DefaultCdnBaseUrls =
+    [
+        DefaultCdnBaseUrl,
+        "https://preview.exhyperv.com/packages/linux-gpupv"
+    ];
     private const string Sha256SumsAssetName = "SHA256SUMS";
     internal const string SolidModulesArchivePath = "prebuilt/modules.tar.xz";
     internal static readonly string[] RequiredLibraries = ["libdxcore.so", "libd3d12.so", "libd3d12core.so"];
@@ -102,35 +106,68 @@ internal static class LinuxGpuPvBundleService
     internal static Task<string> DownloadLatestAsync(
         Action<int, string>? progress = null,
         CancellationToken cancellationToken = default)
-        => DownloadLatestCoreAsync(SharedHttpClient, DefaultLatestReleaseApiUrl, GetDefaultCacheDirectory(), GetTargetArchitecture(), progress, cancellationToken);
+        => DownloadLatestFromCandidatesCoreAsync(SharedHttpClient, DefaultCdnBaseUrls, GetDefaultCacheDirectory(), GetTargetArchitecture(), progress, cancellationToken);
 
     internal static Task<string> DownloadLatestCoreAsync(
         HttpClient httpClient,
-        string releaseApiUrl,
+        string cdnBaseUrl,
         string cacheDirectory,
         string expectedArch,
         Action<int, string>? progress = null,
         CancellationToken cancellationToken = default) =>
-        DownloadInternalAsync(httpClient, releaseApiUrl, cacheDirectory, expectedArch, progress, cancellationToken);
+        DownloadFromCdnInternalAsync(httpClient, cdnBaseUrl, cacheDirectory, expectedArch, progress, cancellationToken);
 
-    private static async Task<string> DownloadInternalAsync(
+    internal static async Task<string> DownloadLatestFromCandidatesCoreAsync(
         HttpClient httpClient,
-        string releaseApiUrl,
+        IReadOnlyList<string> cdnBaseUrls,
+        string cacheDirectory,
+        string expectedArch,
+        Action<int, string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        Exception? lastError = null;
+        for (int i = 0; i < cdnBaseUrls.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return await DownloadFromCdnInternalAsync(
+                    httpClient,
+                    cdnBaseUrls[i],
+                    cacheDirectory,
+                    expectedArch,
+                    progress,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (i + 1 < cdnBaseUrls.Count)
+            {
+                lastError = ex;
+            }
+        }
+        throw lastError ?? new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleArchAssetMissing, expectedArch));
+    }
+
+    private static async Task<string> DownloadFromCdnInternalAsync(
+        HttpClient httpClient,
+        string cdnBaseUrl,
         string cacheDirectory,
         string expectedArch,
         Action<int, string>? progress,
         CancellationToken cancellationToken)
     {
         progress?.Invoke(0, R.Msg_Gpu_FetchingBundleInfo);
-        GitHubReleaseDto release;
+        string trimmedBase = cdnBaseUrl.TrimEnd('/');
+        string sumsUrl = $"{trimmedBase}/{Sha256SumsAssetName}";
+        string sumsText;
         try
         {
-            using var req = CreateGitHubRequest(releaseApiUrl);
+            using var req = CreateDownloadRequest(sumsUrl);
             using var resp = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            resp.EnsureSuccessStatusCode();
-            await using var jsonStream = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            release = await JsonSerializer.DeserializeAsync(jsonStream, CoreJson.Default.GitHubReleaseDto, cancellationToken).ConfigureAwait(false)
-                ?? throw new LinuxBundleException(R.Error_Gpu_LinuxBundleOnlineEmpty);
+            EnsureHttpSuccess(resp);
+            if (string.Equals(resp.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Unexpected HTML response");
+            sumsText = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { throw; }
         catch (LinuxBundleException) { throw; }
@@ -139,37 +176,35 @@ internal static class LinuxGpuPvBundleService
             throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleOnlineFetchFailed, ex.Message), ex);
         }
 
-        string archPrefix = $"linuxpv-bundle-{expectedArch}-";
-        var bundleAsset = release.Assets.FirstOrDefault(a =>
-            a.Name.StartsWith(archPrefix, StringComparison.Ordinal)
-            && a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-            && SafeAssetNameRegex.IsMatch(a.Name));
-        if (bundleAsset == null || string.IsNullOrWhiteSpace(bundleAsset.BrowserDownloadUrl))
-            throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleArchAssetMissing, expectedArch));
+        (string assetName, string expectedZipHash) = FindArchBundleInSha256Sums(sumsText, expectedArch)
+            ?? throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleArchAssetMissing, expectedArch));
 
-        var sumsAsset = release.Assets.FirstOrDefault(a => string.Equals(a.Name, Sha256SumsAssetName, StringComparison.Ordinal));
-        if (sumsAsset == null || string.IsNullOrWhiteSpace(sumsAsset.BrowserDownloadUrl))
-            throw new LinuxBundleException(R.Error_Gpu_LinuxBundleSumsMissing);
+        string downloadUrl = $"{trimmedBase}/{assetName}";
+        return await DownloadAndVerifyBundleAsync(
+            httpClient,
+            assetName,
+            downloadUrl,
+            expectedZipHash,
+            knownSizeBytes: 0,
+            cacheDirectory,
+            expectedArch,
+            progress,
+            cancellationToken).ConfigureAwait(false);
+    }
 
-        string expectedZipHash;
-        try
-        {
-            using var req = CreateGitHubRequest(sumsAsset.BrowserDownloadUrl);
-            using var resp = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            resp.EnsureSuccessStatusCode();
-            string sumsText = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            expectedZipHash = ParseSha256Sums(sumsText, bundleAsset.Name)
-                ?? throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleSumEntryMissing, bundleAsset.Name));
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (LinuxBundleException) { throw; }
-        catch (Exception ex)
-        {
-            throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleOnlineFetchFailed, ex.Message), ex);
-        }
-
+    private static async Task<string> DownloadAndVerifyBundleAsync(
+        HttpClient httpClient,
+        string assetName,
+        string downloadUrl,
+        string expectedZipHash,
+        long knownSizeBytes,
+        string cacheDirectory,
+        string expectedArch,
+        Action<int, string>? progress,
+        CancellationToken cancellationToken)
+    {
         Directory.CreateDirectory(cacheDirectory);
-        string cachedPath = Path.Combine(cacheDirectory, bundleAsset.Name);
+        string cachedPath = Path.Combine(cacheDirectory, assetName);
         if (File.Exists(cachedPath))
         {
             try
@@ -189,14 +224,14 @@ internal static class LinuxGpuPvBundleService
             }
         }
 
-        string partPath = Path.Combine(cacheDirectory, $"{bundleAsset.Name}.{Guid.NewGuid():N}.part");
+        string partPath = Path.Combine(cacheDirectory, $"{assetName}.{Guid.NewGuid():N}.part");
         try
         {
-            using var req = CreateGitHubRequest(bundleAsset.BrowserDownloadUrl);
+            using var req = CreateDownloadRequest(downloadUrl);
             using var resp = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            resp.EnsureSuccessStatusCode();
+            EnsureHttpSuccess(resp);
 
-            long totalBytes = resp.Content.Headers.ContentLength ?? bundleAsset.Size;
+            long totalBytes = resp.Content.Headers.ContentLength ?? knownSizeBytes;
             long receivedBytes = 0;
             int lastPct = -1;
 
@@ -223,7 +258,7 @@ internal static class LinuxGpuPvBundleService
 
             string actualHash = ComputeFileSha256(partPath);
             if (!string.Equals(actualHash, expectedZipHash, StringComparison.OrdinalIgnoreCase))
-                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleChecksumMismatch, bundleAsset.Name));
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleChecksumMismatch, assetName));
 
             ValidateAndInspectCore(partPath, expectedArch, null, requireZipExtension: false, cancellationToken);
             File.Move(partPath, cachedPath, overwrite: true);
@@ -569,6 +604,27 @@ internal static class LinuxGpuPvBundleService
         return true;
     }
 
+    internal static (string AssetName, string Sha256)? FindArchBundleInSha256Sums(string text, string expectedArch)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        string archPrefix = $"linuxpv-bundle-{expectedArch}-";
+        foreach (string rawLine in text.Split('\n'))
+        {
+            string line = rawLine.Trim();
+            if (line.Length == 0) continue;
+            var match = Sha256LineRegex.Match(line);
+            if (!match.Success) continue;
+            string listedName = match.Groups[2].Value.Trim();
+            if (listedName.StartsWith(archPrefix, StringComparison.Ordinal)
+                && listedName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                && SafeAssetNameRegex.IsMatch(listedName))
+            {
+                return (listedName, match.Groups[1].Value.ToLowerInvariant());
+            }
+        }
+        return null;
+    }
+
     internal static string? ParseSha256Sums(string text, string fileName)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -585,6 +641,17 @@ internal static class LinuxGpuPvBundleService
         return null;
     }
 
+    private static void EnsureHttpSuccess(HttpResponseMessage response)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            string reason = string.IsNullOrWhiteSpace(response.ReasonPhrase)
+                ? $"HTTP {(int)response.StatusCode}"
+                : $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
+            throw new HttpRequestException(reason, null, response.StatusCode);
+        }
+    }
+
     private static string ComputeFileSha256(string path)
     {
         using var stream = File.OpenRead(path);
@@ -596,11 +663,10 @@ internal static class LinuxGpuPvBundleService
         "ExHyperV",
         "linux-gpupv-bundles");
 
-    private static HttpRequestMessage CreateGitHubRequest(string url)
+    private static HttpRequestMessage CreateDownloadRequest(string url)
     {
         var req = new HttpRequestMessage(HttpMethod.Get, url);
         req.Headers.UserAgent.ParseAdd("ExHyperV/2.0");
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return req;
     }
 

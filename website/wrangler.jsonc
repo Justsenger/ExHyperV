@@ -18,6 +18,7 @@
     "run_worker_first": [
       "/packages/survivalcraft-api.wow",
       "/packages/survivalcraft-api.sha256",
+      "/packages/linux-gpupv/*",
       "/api/gpu-compat.json",
       "/api/gpu-models/*",
       "/api/gpu-report"

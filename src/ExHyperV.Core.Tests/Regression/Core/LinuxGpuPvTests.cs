@@ -207,31 +207,26 @@ public sealed class LinuxGpuPvTests
         try
         {
             string expectedArch = LinuxGpuPvBundleService.GetTargetArchitecture();
-            string assetName = $"linuxpv-bundle-{expectedArch}-v0.1.1.zip";
-            string sourceZip = BuildBundleZip(Path.Combine(tempDir, assetName), arch: expectedArch, version: "v0.1.1");
+            string assetName = $"linuxpv-bundle-{expectedArch}-v0.3.0.zip";
+            string sourceZip = BuildBundleZip(Path.Combine(tempDir, assetName), arch: expectedArch, version: "v0.3.0");
             byte[] zipBytes = await File.ReadAllBytesAsync(sourceZip);
             string zipSha = Convert.ToHexStringLower(SHA256.HashData(zipBytes));
             string sumsBody = $"{zipSha}  {assetName}\n";
 
-            string releaseJson = JsonSerializer.Serialize(new
-            {
-                tag_name = "v0.1.1",
-                prerelease = false,
-                assets = new object[]
-                {
-                    new { name = assetName, size = zipBytes.Length, browser_download_url = "https://example.invalid/bundle.zip" },
-                    new { name = "SHA256SUMS", size = sumsBody.Length, browser_download_url = "https://example.invalid/SHA256SUMS" }
-                }
-            });
+            Assert.AreEqual("https://exhyperv.com/packages/linux-gpupv", LinuxGpuPvBundleService.DefaultCdnBaseUrl);
 
             int downloadRequests = 0;
+            string? capturedSumsUrl = null;
+            string? capturedZipUrl = null;
             using var handler = new StubHttpHandler(url =>
             {
-                if (url.EndsWith("/latest", StringComparison.Ordinal))
-                    return (HttpStatusCode.OK, Encoding.UTF8.GetBytes(releaseJson));
                 if (url.EndsWith("/SHA256SUMS", StringComparison.Ordinal))
+                {
+                    capturedSumsUrl = url;
                     return (HttpStatusCode.OK, Encoding.UTF8.GetBytes(sumsBody));
+                }
                 downloadRequests++;
+                capturedZipUrl = url;
                 return (HttpStatusCode.OK, zipBytes);
             });
             using var client = new HttpClient(handler);
@@ -240,22 +235,52 @@ public sealed class LinuxGpuPvTests
             var progressValues = new List<int>();
             string downloaded = await LinuxGpuPvBundleService.DownloadLatestCoreAsync(
                 client,
-                "https://example.invalid/releases/latest",
+                LinuxGpuPvBundleService.DefaultCdnBaseUrl,
                 cacheDir,
                 expectedArch,
                 (pct, _) => progressValues.Add(pct));
 
             Assert.IsTrue(File.Exists(downloaded));
             Assert.AreEqual(1, downloadRequests);
+            Assert.AreEqual("https://exhyperv.com/packages/linux-gpupv/SHA256SUMS", capturedSumsUrl);
+            Assert.AreEqual($"https://exhyperv.com/packages/linux-gpupv/{assetName}", capturedZipUrl);
             Assert.Contains(100, progressValues);
 
             string cachedHit = await LinuxGpuPvBundleService.DownloadLatestCoreAsync(
                 client,
-                "https://example.invalid/releases/latest",
+                LinuxGpuPvBundleService.DefaultCdnBaseUrl,
                 cacheDir,
                 expectedArch);
             Assert.AreEqual(downloaded, cachedHit);
             Assert.AreEqual(1, downloadRequests, "Cache hit matching SHA256SUMS should skip re-downloading");
+
+            // Failover from primary returning HTML/non-sums redirect to secondary CDN candidate
+            using var failoverHandler = new StubHttpHandler(url =>
+            {
+                if (url.StartsWith("https://exhyperv.com/", StringComparison.Ordinal))
+                    return (HttpStatusCode.OK, Encoding.UTF8.GetBytes("<html><body>redirect</body></html>"));
+                if (url.EndsWith("/SHA256SUMS", StringComparison.Ordinal))
+                    return (HttpStatusCode.OK, Encoding.UTF8.GetBytes(sumsBody));
+                return (HttpStatusCode.OK, zipBytes);
+            });
+            using var failoverClient = new HttpClient(failoverHandler);
+            string failoverPath = await LinuxGpuPvBundleService.DownloadLatestFromCandidatesCoreAsync(
+                failoverClient,
+                LinuxGpuPvBundleService.DefaultCdnBaseUrls,
+                Path.Combine(tempDir, "cache-failover"),
+                expectedArch);
+            Assert.IsTrue(File.Exists(failoverPath));
+
+            using var failHandler = new StubHttpHandler(_ => (HttpStatusCode.BadGateway, Array.Empty<byte>()));
+            using var failClient = new HttpClient(failHandler);
+            var ex = await Assert.ThrowsExactlyAsync<LinuxBundleException>(() =>
+                LinuxGpuPvBundleService.DownloadLatestCoreAsync(
+                    failClient,
+                    LinuxGpuPvBundleService.DefaultCdnBaseUrl,
+                    Path.Combine(tempDir, "cache-fail"),
+                    expectedArch));
+            StringAssert.Contains(ex.Message, "HTTP 502");
+            Assert.IsFalse(ex.Message.Contains("net_http_", StringComparison.Ordinal));
         }
         finally
         {
