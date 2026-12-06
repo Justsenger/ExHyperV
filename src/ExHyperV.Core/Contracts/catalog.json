@@ -921,6 +921,17 @@
       ],
       "group": "host"
     },
+    "ExHyperV.Models.GpuDeviceKind": {
+      "title": "GPU 设备类别",
+      "role": "contract",
+      "path": [
+        "管理层面",
+        "宿主",
+        "查询",
+        "GPU"
+      ],
+      "group": "devices"
+    },
     "ExHyperV.Models.HostGpuInfo": {
       "title": "宿主 GPU 信息",
       "role": "contract",
@@ -6977,6 +6988,32 @@
       "group": "devices",
       "readOnly": false
     },
+    "F:ExHyperV.Models.GpuDeviceKind.Gpu": {
+      "title": "Gpu",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Models.GpuDeviceKind.Npu": {
+      "title": "Npu",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "F:ExHyperV.Models.GpuDeploymentState.Cancelled": {
       "title": "Cancelled",
       "paths": [
@@ -11469,6 +11506,19 @@
       "group": "devices",
       "readOnly": true
     },
+    "F:ExHyperV.Services.VmGpuFields.DeviceKind": {
+      "title": "GPU 设备类别",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "F:ExHyperV.Services.VmGpuPerformanceFields.CommittedMemoryBytes": {
       "title": "GPU 总提交显存",
       "paths": [
@@ -11536,6 +11586,45 @@
     },
     "F:ExHyperV.Services.VmGpuPerformanceFields.GpuEncode": {
       "title": "GPU 编码引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.GpuCompute": {
+      "title": "GPU 计算引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterGpuCompute": {
+      "title": "单卡 GPU 计算引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmGpuPerformanceFields.AdapterHasEngineInstance": {
+      "title": "单卡 GPU 引擎实例可见",
       "paths": [
         [
           "管理层面",
@@ -14081,6 +14170,18 @@
     },
     "F:ExHyperV.Services.VmQueryService.GpuUsageData.GpuEncode": {
       "title": "GPU 编码引擎使用率",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "查询"
+        ]
+      ],
+      "group": "vm",
+      "readOnly": true
+    },
+    "F:ExHyperV.Services.VmQueryService.GpuUsageData.GpuCompute": {
+      "title": "GPU 计算引擎使用率",
       "paths": [
         [
           "管理层面",
@@ -17804,6 +17905,19 @@
       "group": "host",
       "readOnly": true
     },
+    "M:ExHyperV.Services.HyperVSwitchService.RenameSwitchAsync(System.Guid,System.String)": {
+      "title": "重命名虚拟交换机",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "修改",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": false
+    },
     "M:ExHyperV.Services.HyperVSwitchService.UpdateSwitchConfigurationAsync(System.Guid,ExHyperV.Models.SwitchMode,ExHyperV.Models.SwitchUpstreamAdapter,System.Boolean)": {
       "title": "修改虚拟交换机配置（按 ID）",
       "paths": [
@@ -18154,6 +18268,19 @@
     },
     "M:ExHyperV.Services.SwitchConfigurationRules.GetDeletionError(System.String)": {
       "title": "检查交换机删除条件",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "修改",
+          "网络"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "M:ExHyperV.Services.SwitchConfigurationRules.GetRenameError(System.String,System.String,System.Collections.Generic.IEnumerable{ExHyperV.Models.SwitchInfo})": {
+      "title": "检查交换机重命名条件",
       "paths": [
         [
           "管理层面",
@@ -23360,6 +23487,19 @@
       "group": "devices",
       "readOnly": true
     },
+    "P:ExHyperV.Models.HostGpuInfo.DeviceKind": {
+      "title": "设备类别",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": true
+    },
     "P:ExHyperV.Models.HostGpuInfo.Name": {
       "title": "名称",
       "paths": [
@@ -25395,6 +25535,19 @@
     },
     "P:ExHyperV.Models.VmGpuAssignment.HostDeviceInstanceId": {
       "title": "宿主设备实例标识",
+      "paths": [
+        [
+          "管理层面",
+          "虚拟机",
+          "修改",
+          "GPU"
+        ]
+      ],
+      "group": "devices",
+      "readOnly": false
+    },
+    "P:ExHyperV.Models.VmGpuAssignment.DeviceKind": {
+      "title": "设备类别",
       "paths": [
         [
           "管理层面",
@@ -30706,6 +30859,19 @@
     },
     "P:ExHyperV.Services.HostGpuActivity.PctEnc": {
       "title": "视频编码引擎占用",
+      "paths": [
+        [
+          "管理层面",
+          "宿主",
+          "查询",
+          "GPU"
+        ]
+      ],
+      "group": "host",
+      "readOnly": true
+    },
+    "P:ExHyperV.Services.HostGpuActivity.PctCompute": {
+      "title": "计算引擎占用",
       "paths": [
         [
           "管理层面",
@@ -37163,6 +37329,13 @@
     },
     {
       "owner": "HyperVSwitchService",
+      "member": "RenameSwitchAsync",
+      "area": "修改",
+      "category": "网络",
+      "label": "重命名虚拟交换机"
+    },
+    {
+      "owner": "HyperVSwitchService",
       "member": "DeleteSwitchAsync",
       "area": "修改",
       "category": "网络",
@@ -37681,6 +37854,13 @@
       "area": "修改",
       "category": "网络",
       "label": "校验交换机删除目标"
+    },
+    {
+      "owner": "SwitchConfigurationRules",
+      "member": "GetRenameError",
+      "area": "修改",
+      "category": "网络",
+      "label": "校验交换机重命名规则"
     },
     {
       "owner": "SwitchConfigurationRules",

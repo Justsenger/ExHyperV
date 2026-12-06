@@ -35,6 +35,7 @@ internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, 
 
     private ConsoleGpuMailbox? mailbox;
     private IConsoleGpuLeaseToken? completion;
+    private Action? disposeFallback;
     internal bool IsLeased { get; private set; }
     internal void SetLease(ConsoleGpuMailbox source)
     {
@@ -43,6 +44,8 @@ internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, 
         IsLeased = true;
     }
 
+    internal void SetDisposeFallback(Action fallback) => disposeFallback = fallback;
+
     internal bool MarkReadSubmitted() => mailbox == null || mailbox.MarkInFlight(Sequence);
     internal IConsoleGpuLeaseToken? DetachLeaseCompletion() => Interlocked.Exchange(ref completion, null);
     internal void CompleteRead() => DetachLeaseCompletion()?.Complete();
@@ -50,6 +53,7 @@ internal sealed record ConsoleGpuFrame(long AdapterLuid, ulong Epoch, int Slot, 
     public void Dispose()
     {
         DetachLeaseCompletion()?.Dispose();
-        Texture.Dispose();
+        try { Interlocked.Exchange(ref disposeFallback, null)?.Invoke(); }
+        finally { Texture.Dispose(); }
     }
 }

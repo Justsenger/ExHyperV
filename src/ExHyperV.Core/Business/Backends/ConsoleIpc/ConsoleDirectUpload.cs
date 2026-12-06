@@ -9,13 +9,8 @@ namespace ExHyperV.ConsoleIpc;
 internal sealed unsafe class ConsoleDirectUpload : IDisposable
 {
     private const int HeaderBytes = 64, SlotHeader = 16;
-    private sealed class View : SafeHandleZeroOrMinusOneIsInvalid
-    {
-        public View() : base(true) { }
-        protected override bool ReleaseHandle() => UnmapViewOfFile(handle);
-    }
 
-    private readonly View view;
+    private readonly ConsoleMappedView view;
     private readonly SafeWaitHandle ready;
     private readonly int slots, stride;
     private long written;
@@ -27,8 +22,7 @@ internal sealed unsafe class ConsoleDirectUpload : IDisposable
         if (generation == 0 || slotCount is < 1 or > 256 || slotBytes is < 256 or > (1 << 20) ||
             slotBytes % 8 != 0 || bytes != HeaderBytes + (long)slotCount * slotBytes || bytes > (16 << 20))
             throw new IpcFailure(IpcFailure.Incompatible);
-        view = MapViewOfFile(section, 2, 0, 0, (nuint)bytes);
-        if (view.IsInvalid) { view.Dispose(); throw new IpcFailure(IpcFailure.Incompatible); }
+        view = ConsoleIpcMemory.MapVerifiedSection(section, 2, (nuint)bytes, writable: true);
         slots = slotCount;
         stride = slotBytes;
         Generation = generation;
@@ -94,10 +88,6 @@ internal sealed unsafe class ConsoleDirectUpload : IDisposable
 
     public void Dispose() { ready.Dispose(); view.Dispose(); }
 
-    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern View MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint bytes);
-    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern bool UnmapViewOfFile(nint address);
     [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool SetEvent(SafeWaitHandle handle);
 }

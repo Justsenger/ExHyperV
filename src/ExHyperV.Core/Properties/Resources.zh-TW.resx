@@ -4242,4 +4242,40 @@
   <data name="Err_GenericDefault" xml:space="preserve">
     <value>操作未完成。</value>
   </data>
+  <data name="Serial_Error_LocalPipeOnly" xml:space="preserve">
+    <value>僅支援本機命名管道，範例：\\.\pipe\my-vm-com1。</value>
+  </data>
+  <data name="Serial_Error_PipeNameEmpty" xml:space="preserve">
+    <value>命名管道名稱不能為空。</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidSegment" xml:space="preserve">
+    <value>命名管道路徑包含無效區段。</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidChars" xml:space="preserve">
+    <value>命名管道名稱包含無效字元。</value>
+  </data>
+  <data name="Serial_Error_EmptyVmGuid" xml:space="preserve">
+    <value>虛擬機 GUID 不能為空。</value>
+  </data>
+  <data name="Serial_Error_VmConfigNotFound" xml:space="preserve">
+    <value>找不到虛擬機設定。</value>
+  </data>
+  <data name="Serial_Error_InvalidPortNumber" xml:space="preserve">
+    <value>序列埠編號必須為 1（COM 1）或 2（COM 2）。</value>
+  </data>
+  <data name="Serial_Error_VmAndPortRequired" xml:space="preserve">
+    <value>請指定虛擬機與有效序列埠。</value>
+  </data>
+  <data name="Serial_Error_DebuggerRequiresPipe" xml:space="preserve">
+    <value>開啟核心偵錯模式需要先指定命名管道。</value>
+  </data>
+  <data name="Serial_Error_VmNotFound" xml:space="preserve">
+    <value>找不到虛擬機。</value>
+  </data>
+  <data name="Serial_Error_PortNotFound" xml:space="preserve">
+    <value>找不到序列埠 COM {0}。</value>
+  </data>
+  <data name="Serial_Error_DebuggerModeUnsupported" xml:space="preserve">
+    <value>目前宿主機不支援修改序列埠 DebuggerMode。</value>
+  </data>
 </root>

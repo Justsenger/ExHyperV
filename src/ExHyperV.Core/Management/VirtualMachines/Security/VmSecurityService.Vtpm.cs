@@ -343,6 +343,24 @@ public static partial class VmSecurityService
                 return ApiResponse.Fail("请先开启 vTPM。", kind: ApiErrorKind.InvalidState);
             security[field] = policy == VtpmPolicy.DisableMigration ? (byte)(enabled ? 1 : 0) : enabled;
             string xml = security.GetText(TextFormat.CimDtd20);
-            return await WmiApi.InvokeAsync(SecurityServiceWql, "ModifySecuritySettings", p => p["SecuritySettingData"] = xml);
+            var result = await WmiApi.InvokeAsync(SecurityServiceWql, "ModifySecuritySettings", p => p["SecuritySettingData"] = xml);
+            return MapVtpmPolicyFailure(policy, enabled, result);
         });
+
+    internal static ApiResponse MapVtpmPolicyFailure(VtpmPolicy policy, bool enabled, ApiResponse result)
+    {
+        if (result.Success || policy != VtpmPolicy.VirtualizationBasedSecurityOptOut || enabled)
+            return result;
+        string error = result.Error ?? string.Empty;
+        if (error.Contains("AllowFullSCSICommandSet", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("ExposeVirtualizationExtensions", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("虚拟光纤通道", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("Fibre Channel", StringComparison.OrdinalIgnoreCase))
+        {
+            return ApiResponse.Fail(
+                "关闭“禁用 VBS”前，请先关闭“启用完整 SCSI 命令集”和“嵌套虚拟化”，并移除虚拟光纤通道适配器",
+                result.Code, result.ErrorSource, result.Exception, ApiErrorKind.InvalidState);
+        }
+        return result;
+    }
 }

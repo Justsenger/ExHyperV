@@ -4242,4 +4242,40 @@ Remove them from storage and retry? Cancel to re-plug the device and try again.<
   <data name="Err_GenericDefault" xml:space="preserve">
     <value>Operation could not be completed.</value>
   </data>
+  <data name="Serial_Error_LocalPipeOnly" xml:space="preserve">
+    <value>Only local named pipes are supported, for example: \\.\pipe\my-vm-com1.</value>
+  </data>
+  <data name="Serial_Error_PipeNameEmpty" xml:space="preserve">
+    <value>Named pipe name cannot be empty.</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidSegment" xml:space="preserve">
+    <value>Named pipe path contains an invalid segment.</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidChars" xml:space="preserve">
+    <value>Named pipe name contains invalid characters.</value>
+  </data>
+  <data name="Serial_Error_EmptyVmGuid" xml:space="preserve">
+    <value>Virtual machine GUID cannot be empty.</value>
+  </data>
+  <data name="Serial_Error_VmConfigNotFound" xml:space="preserve">
+    <value>Virtual machine configuration was not found.</value>
+  </data>
+  <data name="Serial_Error_InvalidPortNumber" xml:space="preserve">
+    <value>Serial port number must be 1 (COM 1) or 2 (COM 2).</value>
+  </data>
+  <data name="Serial_Error_VmAndPortRequired" xml:space="preserve">
+    <value>Please specify a virtual machine and a valid serial port.</value>
+  </data>
+  <data name="Serial_Error_DebuggerRequiresPipe" xml:space="preserve">
+    <value>A named pipe must be specified before enabling kernel debugger mode.</value>
+  </data>
+  <data name="Serial_Error_VmNotFound" xml:space="preserve">
+    <value>Virtual machine was not found.</value>
+  </data>
+  <data name="Serial_Error_PortNotFound" xml:space="preserve">
+    <value>Serial port COM {0} was not found.</value>
+  </data>
+  <data name="Serial_Error_DebuggerModeUnsupported" xml:space="preserve">
+    <value>This host does not support modifying serial port DebuggerMode.</value>
+  </data>
 </root>

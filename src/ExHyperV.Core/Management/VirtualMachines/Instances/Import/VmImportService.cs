@@ -1342,8 +1342,8 @@ public static partial class VmImportService
                 {
                     throw new IOException(
                         $"目标驱动器 {drive.Name} 空间不足，需要至少 " +
-                        $"{required / 1024d / 1024d / 1024d:F2} GiB，当前可用 " +
-                        $"{drive.AvailableFreeSpace / 1024d / 1024d / 1024d:F2} GiB。");
+                        $"{FormatBinaryBytes(required)}，当前可用 " +
+                        $"{FormatBinaryBytes(drive.AvailableFreeSpace)}。");
                 }
             }
             catch (ArgumentException)
@@ -1355,6 +1355,16 @@ public static partial class VmImportService
                 // 同上，让后续目录创建提供具体错误。
             }
         }
+    }
+
+    private static string FormatBinaryBytes(long bytes)
+    {
+        if (bytes <= 0) return "0 B";
+        string[] units = ["B", "KiB", "MiB", "GiB", "TiB"];
+        double value = bytes;
+        int unit = 0;
+        while (value >= 1024d && unit < units.Length - 1) { value /= 1024d; unit++; }
+        return unit == 0 ? $"{bytes} B" : $"{value:0.##} {units[unit]}";
     }
 
     private static string MovePathRoot(

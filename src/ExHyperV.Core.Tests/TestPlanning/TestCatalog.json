@@ -7140,6 +7140,32 @@
     "operation": "读取物理内存"
   },
   {
+    "id": "contract.hostsysteminfoservice.tryreadhostmemorynodes",
+    "api": "HostSystemInfoService.TryReadHostMemoryNodes()",
+    "group": "管理层面 / 宿主 / 查询 / 内存",
+    "name": "读取各 NUMA 节点内存分布",
+    "expected": "节点编号非负且严格递增，各节点总量为正且可用量不超过总量",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "按 NUMA 节点读取宿主可用及总物理内存"
+  },
+  {
+    "id": "contract.hostsysteminfoservice.tryreadvmmemorynodeplacements",
+    "api": "HostSystemInfoService.TryReadVmMemoryNodePlacements()",
+    "group": "管理层面 / 宿主 / 查询 / 内存",
+    "name": "读取运行中虚拟机 NUMA 内存放置",
+    "expected": "返回字典大小写不敏感，各条目首选节点与已分配页数、远端页数非负",
+    "requirements": [
+      "windows"
+    ],
+    "recovery": [],
+    "order": 1,
+    "operation": "读取运行中虚拟机的首选 NUMA 节点与远端页数"
+  },
+  {
     "id": "T-1a2b3c4d5e6f0004-1",
     "api": "HostSystemInfoService.GetMemoryDisplaySpecAsync()",
     "group": "管理层面 / 宿主 / 查询 / 内存",
@@ -8177,6 +8203,17 @@
     "operation": "检查交换机身份是否受到删除保护"
   },
   {
+    "id": "contract.switchconfigurationrules.getrenameerror",
+    "api": "SwitchConfigurationRules.GetRenameError()",
+    "group": "管理层面 / 宿主 / 修改 / 网络",
+    "name": "重命名默认保护、空名称与重名校验",
+    "expected": "默认交换机、空白名称与重名返回原因，自身改大小写或新名称返回 null",
+    "requirements": [],
+    "recovery": [],
+    "order": 0,
+    "operation": "检查交换机重命名条件"
+  },
+  {
     "id": "T-e1a3bc56fd101212-1",
     "api": "SwitchConfigurationRules.GetUpdateConflict()",
     "group": "管理层面 / 宿主 / 修改 / 网络",
@@ -8239,6 +8276,20 @@
     "recovery": [],
     "order": 8,
     "operation": "删除虚拟交换机"
+  },
+  {
+    "id": "contract.hypervswitchservice.renameswitchasync",
+    "api": "HyperVSwitchService.RenameSwitchAsync()",
+    "group": "管理层面 / 宿主 / 修改 / 网络",
+    "name": "按 GUID 重命名测试交换机并核验重名冲突",
+    "expected": "系统交换机名称更新且身份 GUID 不变，重名请求返回冲突并保留原名称",
+    "requirements": [
+      "vm",
+      "sharing"
+    ],
+    "recovery": [],
+    "order": 8,
+    "operation": "重命名虚拟交换机"
   },
   {
     "id": "T-213ecc285015af52-1",
@@ -9855,6 +9906,22 @@
     "operation": "提交 暂停 键的特殊输入序列"
   },
   {
+    "id": "contract.iconsoleinput.sendunicodekey",
+    "api": "IConsoleInput.SendUnicodeKey()",
+    "group": "业务层面 / 控制 / 键盘",
+    "name": "增强会话发送 Unicode 字符与基本会话隔离",
+    "expected": "增强会话接受有效码点并封装指令，零码点与基本会话拒绝发送",
+    "requirements": [
+      "inputs",
+      "lifecycle"
+    ],
+    "recovery": [
+      "释放连接和全部订阅。"
+    ],
+    "order": 21,
+    "operation": "发送原生 Unicode 按键"
+  },
+  {
     "id": "T-b63d7c0166496c27-1",
     "api": "IConsoleInput.SynchronizeKeyboard()",
     "group": "业务层面 / 控制 / 键盘",
@@ -9903,6 +9970,22 @@
     ],
     "order": 21,
     "operation": "提交桌面坐标中的移动、单个鼠标按键或滚轮事件"
+  },
+  {
+    "id": "contract.iconsoleinput.sendrelativepointer",
+    "api": "IConsoleInput.SendRelativePointer()",
+    "group": "业务层面 / 控制 / 鼠标",
+    "name": "相对鼠标位移能力门禁与位移按键编码",
+    "expected": "未协商相对指针能力时拒绝，协商通过后正确编码正负位移、按键与滚轮",
+    "requirements": [
+      "inputs",
+      "lifecycle"
+    ],
+    "recovery": [
+      "释放连接和全部订阅。"
+    ],
+    "order": 21,
+    "operation": "提交相对鼠标位移事件"
   },
   {
     "id": "T-59566efd7e5c5a5c-1",

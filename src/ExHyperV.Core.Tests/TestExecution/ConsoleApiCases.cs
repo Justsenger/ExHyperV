@@ -112,6 +112,27 @@ internal static class ConsoleApiCases
                 c.Sequence(new[] { "1E000001", "1E000000", "1D000101", "1D000100" }, backend.Native.Sent.Select(s => Convert.ToHexString(s.Bytes)), "原生输入字节"); break;
             case "IConsoleInput.SendPause()":
                 c.Require(c.Call(conn.SendPause), "Pause 已接受"); c.Require(backend.Native.Sent.Single() is { Kind: 6, Bytes.Length: 0 }, "Pause 独立指令"); break;
+            case "IConsoleInput.SendUnicodeKey()":
+                var basicUnicodeBackend = new ConsoleConnectionChecks.FakeBackend();
+                await using (var basic = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, false, basicUnicodeBackend))
+                { await StartAsync(basic, basicUnicodeBackend); c.Require(!c.Call(() => basic.SendUnicodeKey('中', true)), "基本会话拒绝 Unicode 按键"); }
+                c.Require(!c.Call(() => conn.SendUnicodeKey(0, true)), "零码点拒绝");
+                c.Require(c.Call(() => conn.SendUnicodeKey('中', true)) && c.Call(() => conn.SendUnicodeKey('中', false)), "增强会话接受 Unicode 按下与释放");
+                c.Equal(2, backend.Native.Sent.Count, "两条 Unicode 指令已发出"); break;
+            case "IConsoleInput.SendRelativePointer()":
+                c.Require(!conn.SupportsRelativePointer && !c.Call(() => conn.SendRelativePointer(8, -4)), "未声明相对位移能力时拒绝");
+                var relBackend = new ConsoleConnectionChecks.FakeBackend();
+                await using (var relConn = new FreeRdpConsoleConnection(new() { VmId = Guid.NewGuid() }, true, relBackend))
+                {
+                    relConn.Start(); await relBackend.Native.RunEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)); relBackend.Emit(1, [], 1, 0);
+                    relBackend.Emit(3, new byte[16 * 12 * 4], 16, 12);
+                    c.Require(relConn.SupportsRelativePointer, "协商位启用相对指针");
+                    c.Require(c.Call(() => relConn.SendRelativePointer(12, -6, ConsolePointerButton.Left, true)), "接受相对位移与按键");
+                    c.Require(c.Call(() => relConn.SendRelativePointer(0, 0, wheel: 120)), "接受相对指针滚轮");
+                    c.Require(!c.Call(() => relConn.SendRelativePointer(4, 4, ConsolePointerButton.Left, true, 120)), "按键与滚轮同帧组合被拒绝");
+                    c.Equal(2, relBackend.Native.Sent.Count, "两条相对指针指令已提交");
+                }
+                break;
             case "IConsoleInput.SynchronizeKeyboard()":
                 for (uint bits = 0; bits < 16; bits++) c.Require(c.Call(() => conn.SynchronizeKeyboard((ConsoleKeyboardToggleState)bits)), "锁键组合：" + bits);
                 c.Sequence(Enumerable.Range(0, 16).Select(v => (uint)v), backend.Native.Sent.Select(v => BinaryPrimitives.ReadUInt32LittleEndian(v.Bytes)), "锁键位图"); break;

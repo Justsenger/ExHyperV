@@ -61,9 +61,9 @@ internal static partial class ApiCaseRegistry
         }]);
         add("VmSerialPortService.GetPipePathError()", [c =>
         {
-            foreach (string valid in new[] { @"\\.\pipe\exhyperv-com1", @"\\server01\pipe\kd_1" })
+            foreach (string valid in new[] { @"\\.\pipe\exhyperv-com1" })
                 c.Equal<string?>(null, c.Call(() => VmSerialPortService.GetPipePathError(valid)), "有效管道路径：" + valid);
-            foreach (string invalid in new[] { @"\\.\pipe\", @"\\.\pipe\.", @"\\.\pipe\..", @"\\.\pipe\foo\", @"\\.\pipe\bad?name", @"\\.\pipe\a/b", @"C:\pipe\test", @"\\.\other\name" })
+            foreach (string invalid in new[] { @"\\server01\pipe\kd_1", @"\\.\pipe\", @"\\.\pipe\.", @"\\.\pipe\..", @"\\.\pipe\foo\", @"\\.\pipe\bad?name", @"\\.\pipe\a/b", @"C:\pipe\test", @"\\.\other\name" })
                 c.Require(c.Call(() => VmSerialPortService.GetPipePathError(invalid)) is not null, "非法管道路径：" + invalid);
         }]);
     }

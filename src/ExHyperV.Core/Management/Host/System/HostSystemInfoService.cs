@@ -197,6 +197,7 @@ namespace ExHyperV.Services
             catch (Exception diagnosticError) { CoreDiagnostics.Report("OsInfoReadFailed", error: diagnosticError); }
 
             // CPU 信息
+            string registryCpu = ReadRegistryProcessorDisplayName();
             try
             {
                 var cpus = new List<(string Name, double SpeedGHz)>();
@@ -204,14 +205,16 @@ namespace ExHyperV.Services
                     "SELECT Name, MaxClockSpeed FROM Win32_Processor");
                 foreach (ManagementObject obj in searcher.Get())
                 {
-                    string name = obj["Name"]?.ToString()?.Trim() ?? "Unknown CPU";
+                    string name = obj["Name"]?.ToString()?.Trim() ?? string.Empty;
+                    if (string.IsNullOrEmpty(name)) name = registryCpu;
                     double speedGHz = 0;
                     if (obj["MaxClockSpeed"] != null &&
                         double.TryParse(obj["MaxClockSpeed"].ToString(),
                             System.Globalization.NumberStyles.Any,
                             System.Globalization.CultureInfo.InvariantCulture, out double mhz))
                         speedGHz = Math.Round(mhz / 1000, 2);
-                    cpus.Add((name, speedGHz));
+                    if (!string.IsNullOrEmpty(name))
+                        cpus.Add((name, speedGHz));
                 }
 
                 if (cpus.Any())
@@ -224,8 +227,17 @@ namespace ExHyperV.Services
                         ? $"{name}{speedSuffix} x{cpus.Count}"
                         : $"{name}{speedSuffix}";
                 }
+                else if (!string.IsNullOrEmpty(registryCpu))
+                {
+                    cpuInfo = registryCpu;
+                }
             }
-            catch (Exception diagnosticError) { CoreDiagnostics.Report("ProcessorInfoReadFailed", error: diagnosticError); }
+            catch (Exception diagnosticError)
+            {
+                CoreDiagnostics.Report("ProcessorInfoReadFailed", error: diagnosticError);
+                if (!string.IsNullOrEmpty(registryCpu))
+                    cpuInfo = registryCpu;
+            }
 
             // 内存信息
             try
@@ -263,7 +275,7 @@ namespace ExHyperV.Services
                     if (counts.TryGetValue(name, out int existing)) counts[name] = existing + 1;
                     else { counts[name] = 1; order.Add(name); }
                 }
-                if (order.Count == 0) return string.Empty;
+                if (order.Count == 0) return ReadRegistryProcessorDisplayName();
                 if (order.Count == 1)
                 {
                     string single = order[0];
@@ -271,6 +283,20 @@ namespace ExHyperV.Services
                     return count > 1 ? $"{single} × {count}" : single;
                 }
                 return string.Join(Environment.NewLine, order.Select(name => $"{name} × {counts[name]}"));
+            }
+            catch
+            {
+                return ReadRegistryProcessorDisplayName();
+            }
+        }
+
+        private static string ReadRegistryProcessorDisplayName()
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    @"HARDWARE\Description\System\CentralProcessor\0");
+                return key?.GetValue("ProcessorNameString")?.ToString()?.Trim() ?? string.Empty;
             }
             catch
             {

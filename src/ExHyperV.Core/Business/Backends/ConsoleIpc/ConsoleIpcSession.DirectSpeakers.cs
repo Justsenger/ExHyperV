@@ -6,16 +6,6 @@ namespace ExHyperV.ConsoleIpc;
 
 internal sealed partial class ConsoleIpcSession
 {
-    private sealed class SpeakerView : SafeHandleZeroOrMinusOneIsInvalid
-    {
-        public SpeakerView() : base(true) { }
-        protected override bool ReleaseHandle() => UnmapViewOfFile(handle);
-        [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        private static extern bool UnmapViewOfFile(nint address);
-        [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern SpeakerView MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint size);
-    }
-
     private ManualResetEvent? speakerStop;
     private void StopDirectSpeakers() { speakerStop?.Set(); speakerStop = null; }
 
@@ -35,14 +25,13 @@ internal sealed partial class ConsoleIpcSession
             lastTransfer = transfer;
             using var section = new SafeFileHandle((nint)raw, true);
             var signal = new FrameSignal((nint)ready);
-            SpeakerView? view = null;
+            ConsoleMappedView? view = null;
             ManualResetEvent? stopRead = null;
             try
             {
                 if (control.CanView && !stopping && !SessionGrant.IsCancellationRequested && outputAvailable)
                 {
-                    view = SpeakerView.MapViewOfFile(section, 4, 0, 0, (nuint)bytes);
-                    if (view.IsInvalid) throw new IpcFailure(IpcFailure.Incompatible);
+                    view = ConsoleIpcMemory.MapVerifiedSection(section, 4, (nuint)bytes, writable: false);
                     StopDirectSpeakers();
                     stopRead = new(false);
                     speakerStop = stopRead;
@@ -59,7 +48,7 @@ internal sealed partial class ConsoleIpcSession
         Queue(IpcMessage.TransferAck, w => w.Write(transfer));
     }
 
-    private unsafe void ReadSpeakers(SpeakerView view, FrameSignal ready, ManualResetEvent stopRead, int slots, int stride)
+    private unsafe void ReadSpeakers(ConsoleMappedView view, FrameSignal ready, ManualResetEvent stopRead, int slots, int stride)
     {
         long cursor = 0;
         bool ended;

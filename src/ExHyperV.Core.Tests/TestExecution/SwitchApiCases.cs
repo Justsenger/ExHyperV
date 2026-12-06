@@ -9,7 +9,7 @@ namespace ExHyperV.Core.Tests.TestExecution;
 internal static class SwitchApiCases
 {
     private sealed record Journal(string Name, Guid? Id, Guid? Upstream, bool Dhcp, string[] Dns, IcsConnection[] Sharing);
-    internal static bool Supports(CatalogTest p) => p.Api is "HyperVSwitchService.CreateSwitchAsync()" or "HyperVSwitchService.DeleteSwitchAsync()" or "HyperVSwitchService.UpdateSwitchConfigurationAsync()";
+    internal static bool Supports(CatalogTest p) => p.Api is "HyperVSwitchService.CreateSwitchAsync()" or "HyperVSwitchService.DeleteSwitchAsync()" or "HyperVSwitchService.RenameSwitchAsync()" or "HyperVSwitchService.UpdateSwitchConfigurationAsync()";
     internal static async Task RunAsync(CatalogTest p, ApiCaseContext c)
     {
         var sharing = await ComApi.GetConnectionsAsync(); c.Require(sharing.HasData, sharing.Error);
@@ -48,12 +48,20 @@ internal static class SwitchApiCases
                 else foreach (var next in new[] { SwitchMode.NAT, SwitchMode.Isolated, SwitchMode.Bridge, SwitchMode.Isolated })
                 { await c.CallAsync(async () => { await HyperVSwitchService.UpdateSwitchConfigurationAsync(name, next, upstream, true); return true; }); await VerifyModeAsync(c, journal.Id.Value, next, upstream); }
             }
+            else if (p.Api.Contains("Rename"))
+            {
+                string renamed = "ExHyperV-ApiSwitch-" + Guid.NewGuid().ToString("N");
+                await c.CallAsync(async () => { await HyperVSwitchService.RenameSwitchAsync(journal.Id.Value, renamed); return true; });
+                journal = journal with { Name = renamed }; Save(path, journal);
+                var renamedCheck = await WindowsTestCommand.RunAsync("$s=Get-VMSwitch -Id $a.id;$s.Name|ConvertTo-Json", new { id = journal.Id.Value });
+                c.Equal(renamed, renamedCheck.GetString(), "系统交换机名称已更新");
+            }
             if (p.Api.Contains("Delete"))
             {
                 await c.CallAsync(async () => { await HyperVSwitchService.DeleteSwitchAsync(name); return true; });
                 c.Require(SystemBaseline.Query("SELECT Name FROM Msvm_VirtualEthernetSwitch").All(v => Guid.Parse(Convert.ToString(v["Name"])!) != journal.Id), "目标交换机已删除");
             }
-            c.Sequence(original, SystemBaseline.Query("SELECT Name,ElementName FROM Msvm_VirtualEthernetSwitch").Where(v => !Equals(v["ElementName"], name)).Select(v => (Convert.ToString(v["Name"]), Convert.ToString(v["ElementName"]))).Order(), "已有交换机身份和名称保持");
+            c.Sequence(original, SystemBaseline.Query("SELECT Name,ElementName FROM Msvm_VirtualEthernetSwitch").Where(v => !Equals(v["ElementName"], journal.Name)).Select(v => (Convert.ToString(v["Name"]), Convert.ToString(v["ElementName"]))).Order(), "已有交换机身份和名称保持");
         }
         finally
         {

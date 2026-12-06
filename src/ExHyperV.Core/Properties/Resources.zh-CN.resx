@@ -4242,4 +4242,40 @@
   <data name="Err_GenericDefault" xml:space="preserve">
     <value>操作未完成</value>
   </data>
+  <data name="Serial_Error_LocalPipeOnly" xml:space="preserve">
+    <value>仅支持本机命名管道，示例：\\.\pipe\my-vm-com1。</value>
+  </data>
+  <data name="Serial_Error_PipeNameEmpty" xml:space="preserve">
+    <value>命名管道名称不能为空。</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidSegment" xml:space="preserve">
+    <value>命名管道路径包含无效分段。</value>
+  </data>
+  <data name="Serial_Error_PipeInvalidChars" xml:space="preserve">
+    <value>命名管道名称包含无效字符。</value>
+  </data>
+  <data name="Serial_Error_EmptyVmGuid" xml:space="preserve">
+    <value>虚拟机 GUID 不能为空。</value>
+  </data>
+  <data name="Serial_Error_VmConfigNotFound" xml:space="preserve">
+    <value>找不到虚拟机配置。</value>
+  </data>
+  <data name="Serial_Error_InvalidPortNumber" xml:space="preserve">
+    <value>串口编号必须为 1（COM 1）或 2（COM 2）。</value>
+  </data>
+  <data name="Serial_Error_VmAndPortRequired" xml:space="preserve">
+    <value>请指定虚拟机和有效串口。</value>
+  </data>
+  <data name="Serial_Error_DebuggerRequiresPipe" xml:space="preserve">
+    <value>开启内核调试模式需要先指定命名管道。</value>
+  </data>
+  <data name="Serial_Error_VmNotFound" xml:space="preserve">
+    <value>未找到虚拟机。</value>
+  </data>
+  <data name="Serial_Error_PortNotFound" xml:space="preserve">
+    <value>未找到串口 COM {0}。</value>
+  </data>
+  <data name="Serial_Error_DebuggerModeUnsupported" xml:space="preserve">
+    <value>当前宿主不支持修改串口 DebuggerMode。</value>
+  </data>
 </root>

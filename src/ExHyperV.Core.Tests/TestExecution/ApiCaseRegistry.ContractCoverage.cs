@@ -26,12 +26,15 @@ internal static partial class ApiCaseRegistry
             "HostNetworkTelemetryService.GetSwitchThroughput()",
             "HostNetworkTelemetryService.Reset()",
             "HostSystemInfoService.TryReadHostMemoryMiB()",
+            "HostSystemInfoService.TryReadHostMemoryNodes()",
+            "HostSystemInfoService.TryReadVmMemoryNodePlacements()",
             "HyperVSwitchService.GetAllUpstreamAdaptersAsync()",
             "VmNetworkService.GetSwitchIovCapacitiesAsync()");
 
         Register(HostTelemetryContractCases.RunAsync, exclusive: false, hostResources: false,
             "HostDeviceTelemetryService.Dispose()",
             "HostNetworkTelemetryService.Dispose()",
+            "SwitchConfigurationRules.GetRenameError()",
             "VmNetworkAdapter.Clone()",
             "VmNetworkService.NormalizeStaticMac()");
 

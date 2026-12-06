@@ -45,7 +45,7 @@ public sealed class VmImportDiskPreview
     public bool Exists { get; init; }
 
     /// <summary>控制器槽位显示文本；无信息时显示破折号。</summary>
-    internal string SlotText => string.IsNullOrWhiteSpace(Controller) ? "—" : Controller;
+    internal string SlotText => string.IsNullOrWhiteSpace(Controller) ? "--" : Controller;
     /// <summary>磁盘格式与分配类型组合的显示文本。</summary>
     internal string KindText => string.Join(" · ", new[] { Format, Type }.Where(x => !string.IsNullOrWhiteSpace(x)));
     /// <summary>虚拟容量显示文本，以 1024 为换算基数。</summary>
@@ -92,7 +92,7 @@ public sealed class VmImportPreview
     public DateTime Created { get; init; }
     /// <summary>按当前界面区域格式化的创建时间；未知时显示破折号。</summary>
     internal string CreatedText => Created == DateTime.MinValue
-        ? "—"
+        ? "--"
         : Created.ToString("g", Resources.Culture ?? CultureInfo.CurrentUICulture);
     /// <summary>源配置 HostOnlyItems 中的来宾系统类型；缺失或未知时为 Windows。</summary>
     public string OsType { get; init; } = "Windows";
@@ -144,9 +144,9 @@ public sealed class VmImportPreview
             string diskPart = Disks.Count == 0
                 ? Resources.Common_NoDisk
                 : string.Join(" + ", Disks
-                    .Select(d => d.VirtualSize / 1073741824.0)
+                    .Select(d => d.VirtualSize)
                     .OrderByDescending(size => size)
-                    .Select(size => size >= 1 ? $"{size:0.#} GB" : $"{size * 1024:0} MB"));
+                    .Select(FormatDiskSize));
 
             return string.Format(
                 Resources.Culture ?? CultureInfo.CurrentUICulture,
@@ -164,4 +164,14 @@ public sealed class VmImportPreview
         StartupMemoryMiB / 1024.0);
     /// <summary>预览中的磁盘数量文本。</summary>
     internal string DiskSummary => Disks.Count == 0 ? "0" : Disks.Count.ToString();
+
+    private static string FormatDiskSize(ulong bytes)
+    {
+        if (bytes == 0) return "0 B";
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        int unit = 0;
+        while (value >= 1024d && unit < units.Length - 1) { value /= 1024d; unit++; }
+        return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
+    }
 }

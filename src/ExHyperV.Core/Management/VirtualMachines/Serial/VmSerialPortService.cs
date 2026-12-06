@@ -1,6 +1,7 @@
 using System.Management;
 using ExHyperV.Models;
 using ExHyperV.Tools;
+using R = ExHyperV.Properties.Resources;
 
 namespace ExHyperV.Services;
 
@@ -34,8 +35,8 @@ public static class VmSerialPortService
     public static VmModificationCondition GetModificationCondition(VmState state)
         => VmModificationCondition.PoweredOff(state);
 
-    /// <summary>规范化命名管道路径；仅输入短名称时自动补全为 \\.\pipe\名称，留空返回空字符串。</summary>
-    /// <param name="input">用户输入的管道短名称或完整 UNC 管道路径。</param>
+    /// <summary>规范化命名管道路径，仅输入短名称时自动补全为 \\.\pipe\名称，以 \\ 开头的完整路径（如 \\server01\pipe\...）保持原样并交由 <see cref="GetPipePathError"/> 拦截远端管道，留空返回空字符串。</summary>
+    /// <param name="input">用户输入的管道短名称或完整管道路径。</param>
     /// <returns>规范化后的命名管道路径，空输入返回空字符串。</returns>
     public static string NormalizePipePath(string? input)
     {
@@ -45,28 +46,28 @@ public static class VmSerialPortService
         return $@"\\.\pipe\{trimmed.TrimStart('\\')}";
     }
 
-    /// <summary>校验命名管道路径格式；为空表示断开连接，视为有效。</summary>
+    /// <summary>校验命名管道路径格式，为空表示断开连接，视为有效。</summary>
     /// <param name="pipePath">待校验的短管道名、完整管道路径或空字符串。</param>
-    /// <returns>路径无效时返回错误说明；有效或留空断开时返回 null。</returns>
+    /// <returns>路径无效时返回错误说明，有效或留空断开时返回 null。</returns>
     public static string? GetPipePathError(string? pipePath)
     {
         string normalized = NormalizePipePath(pipePath);
         if (string.IsNullOrEmpty(normalized)) return null;
         const string prefix = @"\\.\pipe\";
         if (!normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            return @"仅支持本机命名管道，示例：\\.\pipe\my-vm-com1。";
+            return R.Serial_Error_LocalPipeOnly;
 
         ReadOnlySpan<char> name = normalized.AsSpan(prefix.Length);
         if (name.IsWhiteSpace())
-            return "命名管道名称不能为空。";
+            return R.Serial_Error_PipeNameEmpty;
         foreach (Range range in name.Split('\\'))
         {
             var segment = name[range];
             if (segment.IsEmpty || segment is "." or "..")
-                return "命名管道路径包含无效分段。";
+                return R.Serial_Error_PipeInvalidSegment;
             foreach (char c in segment)
                 if (c < ' ' || c is ':' or '/' or '*' or '?' or '"' or '<' or '>' or '|')
-                    return "命名管道名称包含无效字符。";
+                    return R.Serial_Error_PipeInvalidChars;
         }
         return null;
     }
@@ -77,7 +78,7 @@ public static class VmSerialPortService
     public static async Task<ApiResponse<List<VmSerialPort>>> GetSerialPortsAsync(Guid vmId)
     {
         if (vmId == Guid.Empty)
-            return ApiResponse<List<VmSerialPort>>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
+            return ApiResponse<List<VmSerialPort>>.Fail(R.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument);
 
         var vssdResponse = await WmiApi.QueryFirstAsync(
             $"SELECT InstanceID FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
@@ -87,7 +88,7 @@ public static class VmSerialPortService
             return ApiResponse<List<VmSerialPort>>.Fail(
                 vssdResponse.Error, vssdResponse.Code, vssdResponse.ErrorSource, vssdResponse.Exception, vssdResponse.ErrorKind);
         if (!vssdResponse.HasData)
-            return ApiResponse<List<VmSerialPort>>.Fail("找不到虚拟机配置。", kind: ApiErrorKind.NotFound);
+            return ApiResponse<List<VmSerialPort>>.Fail(R.Serial_Error_VmConfigNotFound, kind: ApiErrorKind.NotFound);
 
         string escapedSettingId = WmiApi.Escape(vssdResponse.Data!);
         var portsResponse = await WmiApi.QueryAsync(
@@ -106,17 +107,17 @@ public static class VmSerialPortService
         return ApiResponse<List<VmSerialPort>>.Ok(ordered);
     }
 
-    /// <summary>开启、更新或断开指定串口的宿主机命名管道连接；不改变内核调试模式。</summary>
+    /// <summary>开启、更新或断开指定串口的宿主机命名管道连接，不改变内核调试模式。</summary>
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <param name="portNumber">串口编号：1 表示 COM 1，2 表示 COM 2。</param>
-    /// <param name="pipePath">短管道名或完整管道路径；传入空字符串或 null 表示断开命名管道连接。</param>
+    /// <param name="pipePath">短管道名或完整管道路径，传入空字符串或 null 表示断开命名管道连接。</param>
     /// <returns>结构化修改结果。</returns>
     public static Task<ApiResponse> SetPipePathAsync(Guid vmId, int portNumber, string? pipePath)
     {
         if (vmId == Guid.Empty)
-            return Task.FromResult(ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument));
         if (portNumber is not (1 or 2))
-            return Task.FromResult(ApiResponse.Fail("串口编号必须为 1（COM 1）或 2（COM 2）。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_InvalidPortNumber, kind: ApiErrorKind.InvalidArgument));
 
         string normalizedPipe = NormalizePipePath(pipePath);
         if (GetPipePathError(normalizedPipe) is { } pipeError)
@@ -125,17 +126,17 @@ public static class VmSerialPortService
         return ModifyPortAsync(vmId, portNumber, normalizedPipe, updatePipe: true, debuggerMode: null);
     }
 
-    /// <summary>启用或关闭指定串口的 Windows 内核调试模式；不改变当前命名管道连接。</summary>
+    /// <summary>启用或关闭指定串口的 Windows 内核调试模式，不改变当前命名管道连接。</summary>
     /// <param name="vmId">目标虚拟机的稳定 GUID。</param>
     /// <param name="portNumber">串口编号：1 表示 COM 1，2 表示 COM 2。</param>
-    /// <param name="enabled">true 启用内核调试模式优化；false 关闭。</param>
+    /// <param name="enabled">true 启用内核调试模式优化，false 关闭。</param>
     /// <returns>结构化修改结果。</returns>
     public static Task<ApiResponse> SetDebuggerModeAsync(Guid vmId, int portNumber, bool enabled)
     {
         if (vmId == Guid.Empty)
-            return Task.FromResult(ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_EmptyVmGuid, kind: ApiErrorKind.InvalidArgument));
         if (portNumber is not (1 or 2))
-            return Task.FromResult(ApiResponse.Fail("串口编号必须为 1（COM 1）或 2（COM 2）。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_InvalidPortNumber, kind: ApiErrorKind.InvalidArgument));
 
         return ModifyPortAsync(vmId, portNumber, normalizedPipe: null, updatePipe: false, debuggerMode: enabled);
     }
@@ -149,11 +150,11 @@ public static class VmSerialPortService
     public static Task<ApiResponse> SetPortSettingsAsync(Guid vmId, int portNumber, string? pipePath, bool? debuggerMode)
     {
         if (vmId == Guid.Empty || portNumber is not (1 or 2))
-            return Task.FromResult(ApiResponse.Fail("请指定虚拟机和有效串口。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_VmAndPortRequired, kind: ApiErrorKind.InvalidArgument));
         if (GetPipePathError(pipePath) is { } error)
             return Task.FromResult(ApiResponse.Fail(error, kind: ApiErrorKind.InvalidArgument));
         if (debuggerMode == true && string.IsNullOrWhiteSpace(pipePath))
-            return Task.FromResult(ApiResponse.Fail("开启内核调试模式需要先指定命名管道。", kind: ApiErrorKind.InvalidArgument));
+            return Task.FromResult(ApiResponse.Fail(R.Serial_Error_DebuggerRequiresPipe, kind: ApiErrorKind.InvalidArgument));
         return ModifyPortAsync(vmId, portNumber, NormalizePipePath(pipePath), true, debuggerMode);
     }
 
@@ -164,7 +165,7 @@ public static class VmSerialPortService
             var state = await VmConfigurationState.ReadAsync(vmId);
             if (!state.HasData)
                 return state.Success
-                    ? ApiResponse.Fail("未找到虚拟机。", kind: ApiErrorKind.NotFound)
+                    ? ApiResponse.Fail(R.Serial_Error_VmNotFound, kind: ApiErrorKind.NotFound)
                     : ApiResponse.Fail(state.Error, state.Code, state.ErrorSource, state.Exception, state.ErrorKind);
 
             var condition = GetModificationCondition(state.Data!.State);
@@ -177,10 +178,10 @@ public static class VmSerialPortService
 
             var target = portsResponse.Data!.FirstOrDefault(p => p.PortNumber == portNumber);
             if (target == null)
-                return ApiResponse.Fail($"未找到串口 COM {portNumber}。", kind: ApiErrorKind.NotFound);
+                return ApiResponse.Fail(string.Format(R.Serial_Error_PortNotFound, portNumber), kind: ApiErrorKind.NotFound);
 
             if (debuggerMode.HasValue && !target.DebuggerModeAvailable)
-                return ApiResponse.Fail("当前宿主不支持修改串口 DebuggerMode。", kind: ApiErrorKind.Unsupported);
+                return ApiResponse.Fail(R.Serial_Error_DebuggerModeUnsupported, kind: ApiErrorKind.Unsupported);
 
             string escapedId = WmiApi.Escape(target.WmiInstanceId);
             return await WmiApi.WithObjectAsync(

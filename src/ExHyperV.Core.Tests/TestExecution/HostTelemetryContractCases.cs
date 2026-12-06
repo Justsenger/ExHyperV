@@ -73,6 +73,17 @@ internal static class HostTelemetryContractCases
                 c.Require(memory is { TotalMiB: > 0, AvailableMiB: >= 0 } && memory.Value.AvailableMiB <= memory.Value.TotalMiB,
                     "物理内存总量和可用量的 MiB 范围有效");
                 break;
+            case "HostSystemInfoService.TryReadHostMemoryNodes()":
+                var nodes = c.Call(HostSystemInfoService.TryReadHostMemoryNodes);
+                c.Require(nodes.Count > 0 && nodes.All(n => n.NodeIndex >= 0 && n.TotalMiB > 0 && n.AvailableMiB >= 0 && n.AvailableMiB <= n.TotalMiB),
+                    "NUMA 节点内存范围有效");
+                c.Sequence(nodes.Select(n => n.NodeIndex).Order(), nodes.Select(n => n.NodeIndex), "节点按升序返回");
+                break;
+            case "HostSystemInfoService.TryReadVmMemoryNodePlacements()":
+                var placements = c.Call(HostSystemInfoService.TryReadVmMemoryNodePlacements);
+                c.Require(placements.Values.All(v => v.PreferredNodeIndex >= 0 && v.PhysicalPagesAllocated >= 0 && v.RemotePhysicalPages >= 0),
+                    "虚拟机 NUMA 节点与页计数非负");
+                break;
             case "HyperVSwitchService.GetAllUpstreamAdaptersAsync()":
                 var adapters = await c.CallAsync(HyperVSwitchService.GetAllUpstreamAdaptersAsync);
                 c.Require(adapters.All(a => a.ConnectionId != Guid.Empty) &&
@@ -98,6 +109,19 @@ internal static class HostTelemetryContractCases
             case "VmNetworkService.NormalizeStaticMac()":
                 c.Equal("00155D123456", c.Call(() => VmNetworkService.NormalizeStaticMac("00:15:5d:12:34:56")), "合法地址规范化");
                 c.Require(c.Call(() => VmNetworkService.NormalizeStaticMac("00:15:5D:12:34:XX")) == null, "拒绝非法字符");
+                break;
+            case "SwitchConfigurationRules.GetRenameError()":
+                SwitchInfo[] switches =
+                [
+                    new() { Id = "C08CB7B8-9B3C-408E-8E30-5E16A3AEB444", SwitchName = "Default Switch" },
+                    new() { Id = "11111111-1111-1111-1111-111111111111", SwitchName = "LAN-A" },
+                    new() { Id = "22222222-2222-2222-2222-222222222222", SwitchName = "LAN-B" }
+                ];
+                c.Require(c.Call(() => SwitchConfigurationRules.GetRenameError("C08CB7B8-9B3C-408E-8E30-5E16A3AEB444", "Custom", switches)) != null, "默认交换机受保护");
+                c.Require(c.Call(() => SwitchConfigurationRules.GetRenameError("11111111-1111-1111-1111-111111111111", "   ", switches)) != null, "空白名称拒绝");
+                c.Require(c.Call(() => SwitchConfigurationRules.GetRenameError("11111111-1111-1111-1111-111111111111", "lan-b", switches)) != null, "重名忽略大小写拒绝");
+                c.Equal<string?>(null, c.Call(() => SwitchConfigurationRules.GetRenameError("{11111111-1111-1111-1111-111111111111}", "lan-a", switches)), "自身改大小写允许");
+                c.Equal<string?>(null, c.Call(() => SwitchConfigurationRules.GetRenameError("11111111-1111-1111-1111-111111111111", "LAN-C", switches)), "新名称允许");
                 break;
             default: throw new InvalidDataException(api);
         }

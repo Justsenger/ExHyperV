@@ -33,7 +33,7 @@ internal sealed unsafe class ConsoleGpuMailbox
     private readonly ManualResetEvent stop = new(false);
     private readonly Signal ready;
     private readonly SafeFileHandle ack;
-    private readonly nint view;
+    private readonly ConsoleMappedView view;
     private bool closed;
     private int refs = 1;
 
@@ -53,17 +53,16 @@ internal sealed unsafe class ConsoleGpuMailbox
         try
         {
             ack = ConsoleIpcGpuDelivery.Duplicate(release);
-            view = MapViewOfFile(map, 6, 0, 0, 8192);
-            if (view == 0) throw new IpcFailure(IpcFailure.Incompatible);
+            view = ConsoleIpcMemory.MapVerifiedSection(map, 6, 8192, writable: true);
         }
-        catch { ack?.Dispose(); ready.Dispose(); stop.Dispose(); throw; }
+        catch { view?.Dispose(); ack?.Dispose(); ready.Dispose(); stop.Dispose(); throw; }
     }
 
     internal void Read(ulong epoch, Action<int, long> publish, Action ended)
     {
         long previous = 0;
         WaitHandle[] signals = [stop, ready];
-        long* box = (long*)view;
+        long* box = (long*)view.DangerousGetHandle();
         try
         {
             while (WaitHandle.WaitAny(signals) == 1)
@@ -98,8 +97,9 @@ internal sealed unsafe class ConsoleGpuMailbox
         lock (lifetime)
         {
             if (refs == 0 || closed) return false;
-            Interlocked.Exchange(ref ((long*)view)[5], sequence);
-            return Volatile.Read(ref ((int*)view)[7]) == 0;
+            nint addr = view.DangerousGetHandle();
+            Interlocked.Exchange(ref ((long*)addr)[5], sequence);
+            return Volatile.Read(ref ((int*)addr)[7]) == 0;
         }
     }
 
@@ -128,7 +128,8 @@ internal sealed unsafe class ConsoleGpuMailbox
         {
             if (sequence.HasValue)
             {
-                Interlocked.Exchange(ref ((long*)view)[4], sequence.Value);
+                nint addr = view.DangerousGetHandle();
+                Interlocked.Exchange(ref ((long*)addr)[4], sequence.Value);
                 _ = SetEvent(ack);
             }
             ReleaseReference();
@@ -139,7 +140,7 @@ internal sealed unsafe class ConsoleGpuMailbox
     private void ReleaseReference()
     {
         if (--refs != 0) return;
-        UnmapViewOfFile(view);
+        view.Dispose();
         ack.Dispose();
     }
 
@@ -148,10 +149,6 @@ internal sealed unsafe class ConsoleGpuMailbox
         lock (lifetime) { if (!closed) { closed = true; stop.Set(); } }
     }
 
-    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint MapViewOfFile(SafeFileHandle section, uint access, uint high, uint low, nuint size);
-    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern bool UnmapViewOfFile(nint address);
     [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool SetEvent(SafeFileHandle signal);
 }

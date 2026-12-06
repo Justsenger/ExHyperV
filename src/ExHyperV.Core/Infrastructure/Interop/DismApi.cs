@@ -74,11 +74,11 @@ internal static class DismApi
 
     internal static DismFeatureState ReadFeatureState(nint featureInfo)
     {
-        var info = Marshal.PtrToStructure<DismNativeMethods.DismFeatureInfo>(featureInfo);
-        if (!Enum.IsDefined(info.FeatureState))
-            throw new InvalidOperationException($"DISM 返回无法识别的功能状态：{(int)info.FeatureState}。");
+        var state = (DismFeatureState)Marshal.ReadInt32(featureInfo, nint.Size);
+        if (!Enum.IsDefined(state))
+            throw new InvalidOperationException($"DISM 返回无法识别的功能状态：{(int)state}。");
         // RestartRequired 是该功能安装时的重启特性，不能据此推断当前有待重启变更。
-        return info.FeatureState;
+        return state;
     }
 
     internal static async Task<ApiResponse<bool>> FeatureExistsAsync(string featureName)

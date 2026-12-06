@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: f4392b0b07cea5a65bc755e0289257f3efa9b251fb279c28aec07c51bdf63ff1 -->
+<!-- source-sha256: f44ae51fda6d5b60368f3e44beee9339230cb8219d3e56e192d48718196e1f4e -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -1109,7 +1109,8 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
-| [` HostGpuInfo `](#api-7e834c339070727a) | ` ExHyperV.Models ` | 宿主当前存在的显示适配器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。 |
+| [` GpuDeviceKind `](#api-96dcb79dd79219c8) | ` ExHyperV.Models ` | 宿主可分区显示适配器或计算加速器的硬件类别。 |
+| [` HostGpuInfo `](#api-7e834c339070727a) | ` ExHyperV.Models ` | 宿主当前存在的显示适配器或可分区计算加速器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。 |
 | [` HostGpuActivity `](#api-578b881883fc969a) | ` ExHyperV.Services ` | 与同一 PnP 设备精确关联的 GPU 引擎占用率与显存用量，缺测引擎或显存指标保留空值。 |
 | [` HostGpuService `](#api-9579b5f504d1fb87) | ` ExHyperV.Services ` | 读取宿主 GPU 及分区能力，并配置宿主 GPU 分配策略。 |
 
@@ -1118,6 +1119,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 | 类型 | 命名空间 | 简介 |
 | --- | --- | --- |
 | [` PcieDeviceInfo `](#api-f5ca6ddfa1385521) | ` ExHyperV.Models ` | 具有 DDA 位置路径的 PCIe 设备及其当前归属。 |
+| [` PcieIncludedDevice `](#api-0a8f2281664b8d74) | ` ExHyperV.Models ` | 宿主机当前在位观测到的复合 PCIe 非 PCI 硬件子设备摘要。 |
 | [` ControllerDisk `](#api-300a4de29fad713b) | ` ExHyperV.Services ` | PCIe 存储控制器名下的物理磁盘，用于直通前确认能否脱机。 |
 | [` HostPcieService `](#api-35590b81f811c4b0) | ` ExHyperV.Services ` | 读取宿主 PCIe/DDA 分配状态并执行设备转移。 |
 | [` PcieHostInfo `](#api-8c62d8d2a672175b) | ` ExHyperV.Services ` | 宿主 PCIe 设备归属和可分配虚拟机的同次查询结果。 |
@@ -1377,7 +1379,7 @@ Core 负责传输；宿主剪贴板的读取和写入由调用方完成。 一�
 | --- | --- | --- |
 | [` PerformanceSampleInfo `](#api-9943890d17e165f0) | ` ExHyperV.Models ` | 性能值对应的本次读取状态；调用方应先检查 IsValid 再更新数值和历史曲线。 |
 | [` PerformanceSampleState `](#api-6f344a157f783f3a) | ` ExHyperV.Models ` | 一次性能读取的状态；只有 Valid 表示本次取得了可使用的新数值。 |
-| [` SharedBackgroundServices `](#api-978775a028711fbf) | ` ExHyperV.Services ` | 集中执行 Core 进程级 ARP 后台资源的最终清理。 |
+| [` SharedBackgroundServices `](#api-978775a028711fbf) | ` ExHyperV.Services ` | 集中执行 Core 进程级后台资源的最终清理。 |
 | [` ApiErrorKind `](#api-972639a130eb0cc2) | ` ExHyperV.Tools ` | 与底层错误码来源无关的失败类别；调用方可据此处理业务分支。 |
 | [` ApiErrorSource `](#api-acee855ddcf0dd3d) | ` ExHyperV.Tools ` | 操作响应中数值错误码所属的来源，需结合具体方法解释。 |
 | [` ApiFailure `](#api-ed6980c68f413cc1) | ` ExHyperV.Tools ` | 可序列化的失败信息；分类和原始错误码用于程序判断，Message 用于显示。 |
@@ -3855,6 +3857,57 @@ Success = 2
 
 步骤已成功结束。
 
+<a id="api-96dcb79dd79219c8"></a>
+
+### `GpuDeviceKind` 枚举
+
+宿主可分区显示适配器或计算加速器的硬件类别。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 枚举 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / GPU |
+| 源文件 | ` Management/Host/Gpu/HostGpuInfo.cs ` |
+
+#### 成员概览
+
+**枚举值**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` Gpu = 0 `](#api-f19f1a727dc55760) | 图形显示适配器（Windows Display 类，GPU-PV）。 |
+| [` Npu = 1 `](#api-5b30d61a24644fc6) | 神经处理单元或计算加速器（Windows ComputeAccelerator 类，NPU-PV）。 |
+
+#### 详细说明
+
+```csharp
+public enum GpuDeviceKind
+```
+
+#### 枚举值说明
+
+<a id="api-f19f1a727dc55760"></a>
+
+##### Gpu（枚举值）
+
+```csharp
+Gpu = 0
+```
+
+图形显示适配器（Windows Display 类，GPU-PV）。
+
+<a id="api-5b30d61a24644fc6"></a>
+
+##### Npu（枚举值）
+
+```csharp
+Npu = 1
+```
+
+神经处理单元或计算加速器（Windows ComputeAccelerator 类，NPU-PV）。
+
 <a id="api-ef78e8b1f703128b"></a>
 
 ### `GpuDriverFallbackAction` 枚举
@@ -5243,7 +5296,7 @@ public IReadOnlyList<string> VolumePaths { get; init; } = [];
 
 ### `HostGpuInfo` 类
 
-宿主当前存在的显示适配器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。
+宿主当前存在的显示适配器或可分区计算加速器，由 HostGpuService.GetHostGpusAsync 查询产生；IsPartitionable 表示当前是否存在可分区资源。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -5259,6 +5312,7 @@ public IReadOnlyList<string> VolumePaths { get; init; } = [];
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public GpuDeviceKind DeviceKind { get; init; } = GpuDeviceKind.Gpu `](#api-17eb878f347d0695) | 硬件类别：区分图形显卡（Gpu）与可分区 NPU / 计算加速器（Npu）。 |
 | [` public string DriverVersion { get; init; } = string.Empty `](#api-e1ee4e8ca70cc78f) | 宿主为该 GPU 安装的驱动版本。 |
 | [` public string InstanceId { get; init; } = string.Empty `](#api-6df3f93066275072) | 显示适配器的 PnP 设备实例标识，用于匹配 GPU。 |
 | [` public bool IsPartitionable { get; } `](#api-79d05e2a353b1f39) | 当前是否找到与该 GPU 对应的可分区资源。 |
@@ -5275,6 +5329,23 @@ public class HostGpuInfo
 ```
 
 #### 属性说明
+
+<a id="api-17eb878f347d0695"></a>
+
+##### 设备类别（属性）
+
+```csharp
+public GpuDeviceKind DeviceKind { get; init; } = GpuDeviceKind.Gpu;
+```
+
+硬件类别：区分图形显卡（Gpu）与可分区 NPU / 计算加速器（Npu）。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 区分图形显卡与可分区 NPU 或计算加速器。 |
+| 取值与默认 | Gpu：显示适配器；Npu：计算加速器（NPU-PV）。 |
 
 <a id="api-e1ee4e8ca70cc78f"></a>
 
@@ -6010,8 +6081,9 @@ Default = 0
 | --- | --- |
 | [` public PcieAssignmentTarget Assignment { get; set; } `](#api-e6315f7c1d691a07) | 设备当前归属的宿主、虚拟机或未分配状态。 |
 | [` public string ClassType { get; init; } = string.Empty `](#api-8cf16802c6bcef3c) | Windows 驱动提供的 PnP 设备类别，用于设备类型判断。 |
-| [` public string DisplayClassType { get; init; } = string.Empty `](#api-eb1caba95827d988) | 用于显示的设备类别；系统设备可附带其非 PCI 子设备的类别。 |
+| [` public string DisplayClassType { get; init; } = string.Empty `](#api-eb1caba95827d988) | 用于显示的设备类别文本，与 ClassType 保持简洁对应。 |
 | [` public string FriendlyName { get; init; } = string.Empty `](#api-125d55e58d165a64) | PCIe 设备的友好名称。 |
+| [` public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [] `](#api-b10abe6db4ed9958) | 宿主机当前在位观测到的主要非 PCI 硬件子设备，已过滤软件节点与外设边界，设备卸除或分配后不可观测时为空。 |
 | [` public string InstanceId { get; init; } = string.Empty `](#api-2996d719dac0c695) | PCIe 设备的 PnP 实例标识，用于核对设备身份。 |
 | [` public string Path { get; init; } = string.Empty `](#api-5777150ec481d057) | DDA 分配使用的 PCIe 位置路径。 |
 | [` public string Vendor { get; init; } = string.Empty `](#api-5d9fa510299579b6) | PCIe 设备制造商名称。 |
@@ -6059,13 +6131,13 @@ Windows 驱动提供的 PnP 设备类别，用于设备类型判断。
 public string DisplayClassType { get; init; } = string.Empty;
 ```
 
-用于显示的设备类别；系统设备可附带其非 PCI 子设备的类别。
+用于显示的设备类别文本，与 ClassType 保持简洁对应。
 
 **字段说明**
 
 | 项目 | 说明 |
 | --- | --- |
-| 详细含义 | 用于显示的设备类别；系统设备可附带其非 PCI 子设备的类别。 |
+| 详细含义 | 用于显示的设备类别文本，复合设备的硬件子项改由 IncludedDevices 列表提供。 |
 
 <a id="api-125d55e58d165a64"></a>
 
@@ -6082,6 +6154,22 @@ PCIe 设备的友好名称。
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | PCIe 设备的友好名称。 |
+
+<a id="api-b10abe6db4ed9958"></a>
+
+##### 包含设备（属性）
+
+```csharp
+public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [];
+```
+
+宿主机当前在位观测到的主要非 PCI 硬件子设备，已过滤软件节点与外设边界，设备卸除或分配后不可观测时为空。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 宿主机当前在位观测到的主要非 PCI 硬件子设备，已过滤软件节点与外设边界，设备卸除或分配后不可观测时为空。 |
 
 <a id="api-2996d719dac0c695"></a>
 
@@ -6130,6 +6218,70 @@ PCIe 设备制造商名称。
 | 项目 | 说明 |
 | --- | --- |
 | 详细含义 | PCIe 设备制造商名称。 |
+
+<a id="api-0a8f2281664b8d74"></a>
+
+### `PcieIncludedDevice` 类
+
+宿主机当前在位观测到的复合 PCIe 非 PCI 硬件子设备摘要。
+
+| 项目 | 内容 |
+| --- | --- |
+| 类型 | 类 |
+| 命名空间 | ` ExHyperV.Models ` |
+| 程序集 | `ExHyperV.Core.dll` |
+| 功能归属 | 管理层面 / 宿主 / PCIe |
+| 源文件 | ` Management/Host/Pcie/PcieDeviceInfo.cs ` |
+
+#### 成员概览
+
+**属性**
+
+| 成员 | 说明 |
+| --- | --- |
+| [` public string ClassType { get; init; } = string.Empty `](#api-e78067ef4fd3e190) | 子设备的原始 PnP 设备类别名称。 |
+| [` public string Name { get; init; } = string.Empty `](#api-85628303c53cf3a8) | 子设备的显示名称。 |
+
+#### 详细说明
+
+```csharp
+public sealed class PcieIncludedDevice
+```
+
+#### 属性说明
+
+<a id="api-e78067ef4fd3e190"></a>
+
+##### 子设备类别（属性）
+
+```csharp
+public string ClassType { get; init; } = string.Empty;
+```
+
+子设备的原始 PnP 设备类别名称。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 子设备的原始 PnP 设备类别名称。 |
+| 取值与默认 | 设备类别文本，例如 Net、USB、Bluetooth、Media。 |
+
+<a id="api-85628303c53cf3a8"></a>
+
+##### 子设备名称（属性）
+
+```csharp
+public string Name { get; init; } = string.Empty;
+```
+
+子设备的显示名称。
+
+**字段说明**
+
+| 项目 | 说明 |
+| --- | --- |
+| 详细含义 | 子设备的显示名称。 |
 
 <a id="api-9943890d17e165f0"></a>
 
@@ -9238,6 +9390,7 @@ WriteOperationsPerSecond 本次采样的状态和时间，缺测时保留此前�
 | 成员 | 说明 |
 | --- | --- |
 | [` public string AdapterId { get; } = string.Empty `](#api-2ed6666258600319) | 虚拟 GPU 分区适配器的标识，供移除操作定位。 |
+| [` public GpuDeviceKind DeviceKind { get; set; } `](#api-21bbdee2d38fe14b) | 硬件类别：区分图形显卡（Gpu）与可分区 NPU / 计算加速器（Npu）。 |
 | [` public string DriverVersion { get; set; } `](#api-3b878cfd024f3d31) | 匹配到的宿主显卡驱动版本。 |
 | [` public string? GuestDriverVersion { get; set; } `](#api-b86a48cfb3abf864) | 最近一次已部署到来宾系统的驱动版本；未部署、已跳过、挂载安装光盘待装或无记录时为 null。 |
 | [` public bool HasDriverUpdate { get; } `](#api-cdb076ab2d60b059) | 来宾驱动是否需要更新或补装（宿主已知驱动版本且与已部署来宾版本不一致）。 |
@@ -9265,6 +9418,16 @@ public string AdapterId { get; } = string.Empty;
 ```
 
 虚拟 GPU 分区适配器的标识，供移除操作定位。
+
+<a id="api-21bbdee2d38fe14b"></a>
+
+##### 设备类别（属性）
+
+```csharp
+public GpuDeviceKind DeviceKind { get; set; }
+```
+
+硬件类别：区分图形显卡（Gpu）与可分区 NPU / 计算加速器（Npu）。
 
 <a id="api-3b878cfd024f3d31"></a>
 
@@ -12271,6 +12434,7 @@ public Guid? OwnerVmId { get; init; }
 | [` public string DeviceInstanceId { get; init; } = string.Empty `](#api-b64207f86e1be5c8) | 宿主 PnP 设备实例 ID。 |
 | [` public VmPcieGuestMode GuestMode { get; set; } `](#api-18b4515c49bf4192) | 本地编辑的来宾设备呈现模式。 |
 | [` public bool GuestModeAvailable { get; init; } `](#api-0b7a094015c92218) | 该设备是否提供来宾模式属性。 |
+| [` public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [] `](#api-a3e9aa97b92aa04a) | 宿主机当前在位观测到的主要非 PCI 硬件子设备，设备卸除或分配后不可观测时为空。 |
 | [` public string Name { get; init; } = string.Empty `](#api-12234bf3a8624c7a) | 设备的显示名称。 |
 | [` public string Path { get; init; } = string.Empty `](#api-a6bf0b5ed3bad1d1) | 宿主 PCIe 设备位置路径。 |
 | [` public string Vendor { get; init; } = string.Empty `](#api-a897a59204e02a88) | 设备制造商的显示名称。 |
@@ -12332,6 +12496,16 @@ public bool GuestModeAvailable { get; init; }
 ```
 
 该设备是否提供来宾模式属性。
+
+<a id="api-a3e9aa97b92aa04a"></a>
+
+##### 包含设备（属性）
+
+```csharp
+public IReadOnlyList<PcieIncludedDevice> IncludedDevices { get; init; } = [];
+```
+
+宿主机当前在位观测到的主要非 PCI 硬件子设备，设备卸除或分配后不可观测时为空。
 
 <a id="api-12234bf3a8624c7a"></a>
 
@@ -21671,7 +21845,7 @@ public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference dis
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec, ulong? DedicatedMemoryUsedBytes = null, ulong? SharedMemoryUsedBytes = null, ulong? LocalMemoryUsedBytes = null, ulong? CommittedMemoryBytes = null) `](#api-317b1435cf70b08e) |  |
+| [` public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec, ulong? DedicatedMemoryUsedBytes = null, ulong? SharedMemoryUsedBytes = null, ulong? LocalMemoryUsedBytes = null, ulong? CommittedMemoryBytes = null, double? PctCompute = null) `](#api-317b1435cf70b08e) |  |
 
 **属性**
 
@@ -21681,6 +21855,7 @@ public static async Task<ApiResponse> SetDiskReadOnlyAsync(HostDiskReference dis
 | [` public ulong? DedicatedMemoryUsedBytes { get; init; } `](#api-d330653983ab4f0e) | 该物理适配器当前已占用的专用显存字节数，缺测时为 null。 |
 | [` public ulong? LocalMemoryUsedBytes { get; init; } `](#api-a4d9ec39175fe63b) | 该物理适配器本地段当前已占用显存字节数，缺测时为 null。 |
 | [` public double? Pct3D { get; init; } `](#api-9a0ba1be68fc1a58) | 最忙 3D 引擎的占用百分比，缺测时为 null。 |
+| [` public double? PctCompute { get; init; } `](#api-28ccf4bead0810c2) | 最忙计算引擎（含 NPU）的占用百分比，缺测时为 null。 |
 | [` public double? PctCopy { get; init; } `](#api-6b3c64d3e5efc20e) | 最忙复制引擎的占用百分比，缺测时为 null。 |
 | [` public double? PctDec { get; init; } `](#api-16fb0f392e87624a) | 最忙视频解码引擎的占用百分比，缺测时为 null。 |
 | [` public double? PctEnc { get; init; } `](#api-c6c4cf9b15613b87) | 最忙视频编码引擎的占用百分比，缺测时为 null。 |
@@ -21697,7 +21872,8 @@ public sealed record HostGpuActivity(
     ulong? DedicatedMemoryUsedBytes = null,
     ulong? SharedMemoryUsedBytes = null,
     ulong? LocalMemoryUsedBytes = null,
-    ulong? CommittedMemoryBytes = null)
+    ulong? CommittedMemoryBytes = null,
+    double? PctCompute = null)
 ```
 
 | 参数 | 说明 |
@@ -21710,6 +21886,7 @@ public sealed record HostGpuActivity(
 | `SharedMemoryUsedBytes` | 该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。 |
 | `LocalMemoryUsedBytes` | 该物理适配器本地段当前已占用显存字节数，缺测时为 null。 |
 | `CommittedMemoryBytes` | 该物理适配器当前总提交显存字节数，缺测时为 null。 |
+| `PctCompute` | 最忙计算引擎（含 NPU）的占用百分比，缺测时为 null。 |
 
 #### 构造函数说明
 
@@ -21718,7 +21895,7 @@ public sealed record HostGpuActivity(
 ##### 创建宿主 GPU 引擎活动（主构造器）
 
 ```csharp
-public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec, ulong? DedicatedMemoryUsedBytes = null, ulong? SharedMemoryUsedBytes = null, ulong? LocalMemoryUsedBytes = null, ulong? CommittedMemoryBytes = null);
+public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? PctDec, ulong? DedicatedMemoryUsedBytes = null, ulong? SharedMemoryUsedBytes = null, ulong? LocalMemoryUsedBytes = null, ulong? CommittedMemoryBytes = null, double? PctCompute = null);
 ```
 
 | 参数 | 说明 |
@@ -21731,6 +21908,7 @@ public HostGpuActivity(double? Pct3D, double? PctCopy, double? PctEnc, double? P
 | `SharedMemoryUsedBytes` | 该物理适配器当前已占用的共享系统显存字节数，缺测时为 null。 |
 | `LocalMemoryUsedBytes` | 该物理适配器本地段当前已占用显存字节数，缺测时为 null。 |
 | `CommittedMemoryBytes` | 该物理适配器当前总提交显存字节数，缺测时为 null。 |
+| `PctCompute` | 最忙计算引擎（含 NPU）的占用百分比，缺测时为 null。 |
 
 #### 属性说明
 
@@ -21773,6 +21951,16 @@ public double? Pct3D { get; init; }
 ```
 
 最忙 3D 引擎的占用百分比，缺测时为 null。
+
+<a id="api-28ccf4bead0810c2"></a>
+
+##### 计算引擎占用（record 属性）
+
+```csharp
+public double? PctCompute { get; init; }
+```
+
+最忙计算引擎（含 NPU）的占用百分比，缺测时为 null。
 
 <a id="api-6b3c64d3e5efc20e"></a>
 
@@ -24880,6 +25068,7 @@ Unknown = 3
 | [` public static async Task<List<SwitchUpstreamAdapter>> GetBridgeableAdaptersAsync() `](#api-0bbb050d21026f1b) | 筛选已找到 Hyper-V 外部端口的宿主物理网卡。 |
 | [` public static async Task<List<SwitchEndpointInfo>> GetFullSwitchNetworkStateAsync(string switchName) `](#api-e555b97da5c034ee) | 读取接入指定交换机的宿主和虚拟机网卡。 |
 | [` public static async Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter> PhysicalAdapters)> GetNetworkInfoAsync() `](#api-42c59a83cabc1075) | 读取交换机的二层绑定、宿主管理口、物理接口和活跃的三层隧道。 |
+| [` public static Task RenameSwitchAsync(Guid switchId, string newName) `](#api-2308157bd1c1a435) | 按稳定 GUID 修改虚拟交换机的显示名称，默认交换机受规则保护。 |
 | [` public static Task UpdateSwitchConfigurationAsync(Guid switchId, SwitchMode mode, SwitchUpstreamAdapter? upstream, bool allowManagementOS) `](#api-a7b99da342b381d5) | 按稳定 GUID 修改交换机端口和 ICS 共享；在宿主网络锁内重新校验配置。 |
 | [` public static Task UpdateSwitchConfigurationAsync(string switchName, SwitchMode mode, SwitchUpstreamAdapter? upstream, bool allowManagementOS) `](#api-e456b7c7d3550d57) | 按唯一名称解析交换机身份，再切换连接模式。 |
 
@@ -25010,6 +25199,25 @@ public static async Task<(List<SwitchInfo> Switches, List<SwitchUpstreamAdapter>
 读取交换机的二层绑定、宿主管理口、物理接口和活跃的三层隧道。
 
 返回：交换机及上游接口清单。宿主接口或交换机清单读取失败时抛出异常。逐交换机识别问题见 StateError。
+
+<a id="api-2308157bd1c1a435"></a>
+
+##### 重命名虚拟交换机（方法）
+
+```csharp
+public static Task RenameSwitchAsync(Guid switchId, string newName);
+```
+
+功能归属：管理层面 / 宿主 / 网络。
+
+按稳定 GUID 修改虚拟交换机的显示名称，默认交换机受规则保护。
+
+| 参数 | 说明 |
+| --- | --- |
+| `switchId` | 查询返回的交换机 GUID。 |
+| `newName` | 目标显示名称（自动去除首尾空白）。 |
+
+调用约定：在宿主网络锁内重新校验重名与保护规则，通过 ModifySystemSettings 原地修改 ElementName，不中断已连接虚拟机。
 
 <a id="api-a7b99da342b381d5"></a>
 
@@ -27504,7 +27712,7 @@ public IReadOnlyList<PcieAssignmentTarget> VirtualMachines { get; init; }
 
 ### `SharedBackgroundServices` 类
 
-集中执行 Core 进程级 ARP 后台资源的最终清理。
+集中执行 Core 进程级后台资源的最终清理。
 
 | 项目 | 内容 |
 | --- | --- |
@@ -27520,7 +27728,7 @@ public IReadOnlyList<PcieAssignmentTarget> VirtualMachines { get; init; }
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static Task ShutdownAsync() `](#api-db8598581b9373e3) | 释放共享 ARP 捕获；用于宿主程序最终退出。 |
+| [` public static Task ShutdownAsync() `](#api-db8598581b9373e3) | 释放共享 ARP 捕获与活跃内核 ETW 会话，用于宿主程序最终退出。 |
 
 #### 详细说明
 
@@ -27538,9 +27746,9 @@ public static class SharedBackgroundServices
 public static Task ShutdownAsync();
 ```
 
-释放共享 ARP 捕获；用于宿主程序最终退出。
+释放共享 ARP 捕获与活跃内核 ETW 会话，用于宿主程序最终退出。
 
-调用约定：清理后不支持在同一进程重新启动捕获；不关闭虚拟机。
+调用约定：清理后不支持在同一进程重新启动捕获，不关闭虚拟机。
 
 <a id="api-c8f4e6a6deee535d"></a>
 
@@ -27612,6 +27820,7 @@ public SwitchConfigurationConflictException(string message);
 | [` public static List<SwitchUpstreamAdapter> GetAvailableCreationAdapters(SwitchMode mode, IEnumerable<SwitchInfo> existing, IEnumerable<SwitchUpstreamAdapter> physical, IEnumerable<SwitchUpstreamAdapter> bridgeable) `](#api-0919ed6c4a07d270) | 结合模式与已占用网卡筛选新建交换机可选的上游。 |
 | [` public static string? GetCreationError(string name, SwitchMode mode, SwitchUpstreamAdapter? upstream, IReadOnlyList<SwitchInfo> existing, IEnumerable<SwitchUpstreamAdapter> physical, IEnumerable<SwitchUpstreamAdapter> bridgeable) `](#api-86b9a8b86ae6d6c4) | 检查名称、模式和上游是否满足新建交换机规则。 |
 | [` public static string? GetDeletionError(string targetId) `](#api-d610723ddaa1a298) | 检查交换机身份是否受到删除保护。 |
+| [` public static string? GetRenameError(string targetId, string newName, IEnumerable<SwitchInfo> existing) `](#api-8f546b5d130751bf) | 检查现有交换机重命名是否违反默认交换机保护、空名称或重名规则。 |
 | [` public static string? GetUpdateConflict(string targetId, SwitchMode mode, SwitchUpstreamAdapter? upstream, IEnumerable<SwitchInfo> existing) `](#api-e1a3bc56fd101212) | 检查现有交换机修改是否违反默认交换机或上游占用规则。 |
 | [` public static bool IsConfigurationComplete(SwitchMode mode, SwitchUpstreamAdapter? upstream) `](#api-9078e206f38624b8) | 判断所选模式与上游信息是否已满足基本配置条件。 |
 | [` public static bool IsDefaultSwitch(string id) `](#api-5c324f1f89e0f556) | 根据固定交换机身份判断是否为 Hyper-V 默认交换机。 |
@@ -27686,6 +27895,26 @@ public static string? GetDeletionError(string targetId);
 | `targetId` | 待删除交换机 ID。 |
 
 返回：受保护时的本地化错误，否则为 null。
+
+<a id="api-8f546b5d130751bf"></a>
+
+##### 检查交换机重命名条件（方法）
+
+```csharp
+public static string? GetRenameError(string targetId, string newName, IEnumerable<SwitchInfo> existing);
+```
+
+功能归属：管理层面 / 宿主 / 网络。
+
+检查现有交换机重命名是否违反默认交换机保护、空名称或重名规则。
+
+| 参数 | 说明 |
+| --- | --- |
+| `targetId` | 待重命名交换机 ID。 |
+| `newName` | 目标显示名称。 |
+| `existing` | 当前交换机配置。 |
+
+返回：本地化错误说明；null 表示名称可用。
 
 <a id="api-e1a3bc56fd101212"></a>
 
@@ -31777,6 +32006,7 @@ GPU 分区的独立可查询字段；可以任意选择其中一项，不要求�
 
 | 成员 | 说明 |
 | --- | --- |
+| [` public static readonly VmQueryField<GpuDeviceKind> DeviceKind `](#api-89d37c68c3033560) | 设备类别：区分图形显示适配器（Gpu）与可分区 NPU / 计算加速器（Npu）。 |
 | [` public static readonly VmQueryField<string> DriverVersion `](#api-35aeeb6d43ed3896) | 宿主驱动版本：关联宿主 GPU 当前安装的驱动版本。 |
 | [` public static readonly VmQueryField<string> HostDeviceInstanceId `](#api-94f32b210b07d29a) | 宿主 GPU 身份：当前 GPU 分区关联的宿主 GPU 设备标识。 |
 | [` public static readonly VmQueryField<string> Manu `](#api-3c665de5fd0cb2da) | GPU 芯片商：关联宿主 GPU 的芯片制造商名称。 |
@@ -31792,6 +32022,18 @@ public static class VmGpuFields
 ```
 
 #### 字段与常量说明
+
+<a id="api-89d37c68c3033560"></a>
+
+##### GPU 设备类别（字段）
+
+```csharp
+public static readonly VmQueryField<GpuDeviceKind> DeviceKind;
+```
+
+当前分区设备对应的宿主硬件类别，区分 GPU-PV 与 NPU-PV。
+
+**取值说明：** `Gpu` 表示显示适配器，`Npu` 表示计算加速器（NPU-PV）。
 
 <a id="api-35aeeb6d43ed3896"></a>
 
@@ -31890,14 +32132,17 @@ GPU 性能的独立可查询字段；可以任意选择其中一项，不要求�
 | [` public static readonly VmQueryField<ulong> AdapterCommittedMemoryBytes `](#api-751e05d851333526) | 单卡 GPU 总提交显存：虚拟机进程在该已分配 GPU 上的总提交显存，单位为字节。 |
 | [` public static readonly VmQueryField<ulong> AdapterDedicatedMemoryUsedBytes `](#api-5415e557e58b4168) | 单卡 GPU 专用显存占用：虚拟机进程在该已分配 GPU 上的专用显存占用，单位为字节。 |
 | [` public static readonly VmQueryField<double> AdapterGpu3d `](#api-34d87afabce13034) | 单卡 GPU 三维引擎使用率：该已分配 GPU 适配器上 3D 引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<double> AdapterGpuCompute `](#api-d3f6c32927d2fa89) | 单卡计算引擎使用率：该已分配 GPU 或 NPU 适配器上计算引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> AdapterGpuCopy `](#api-55efa7cc991c9e9c) | 单卡 GPU 复制引擎使用率：该已分配 GPU 适配器上复制引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> AdapterGpuDecode `](#api-0c1533b56ee93984) | 单卡 GPU 解码引擎使用率：该已分配 GPU 适配器上视频解码引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> AdapterGpuEncode `](#api-adc865b075188cb4) | 单卡 GPU 编码引擎使用率：该已分配 GPU 适配器上视频编码引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<bool> AdapterHasEngineInstance `](#api-57554f2ddf9c4ee6) | 单卡引擎实例可见：本次是否枚举到归属于该已分配 GPU 或 NPU 的引擎计数器实例。 |
 | [` public static readonly VmQueryField<ulong> AdapterLocalMemoryUsedBytes `](#api-2b4c32ae0adf2489) | 单卡 GPU 本地显存占用：虚拟机进程在该已分配 GPU 上的本地显存占用，单位为字节。 |
 | [` public static readonly VmQueryField<ulong> AdapterSharedMemoryUsedBytes `](#api-9103fc4a766cd44a) | 单卡 GPU 共享显存占用：虚拟机进程在该已分配 GPU 上的共享显存占用，单位为字节。 |
 | [` public static readonly VmQueryField<ulong> CommittedMemoryBytes `](#api-82481b9b99764f98) | GPU 总提交显存：虚拟机进程在宿主上的 GPU 总提交显存，单位为字节。 |
 | [` public static readonly VmQueryField<ulong> DedicatedMemoryUsedBytes `](#api-de0691fcb2d58e12) | GPU 专用显存占用：虚拟机进程在宿主上的 GPU 专用显存占用，单位为字节。 |
 | [` public static readonly VmQueryField<double> Gpu3d `](#api-9c4117780634e25c) | GPU 三维引擎使用率：虚拟机 GPU 三维引擎的合计使用率，单位为 %。 |
+| [` public static readonly VmQueryField<double> GpuCompute `](#api-5b142ec2a4cdee2a) | GPU / NPU 计算引擎使用率：虚拟机 GPU 或 NPU 计算引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> GpuCopy `](#api-96f2c2efce683a3c) | GPU 复制引擎使用率：虚拟机 GPU 复制引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> GpuDecode `](#api-5ec2720e23b59885) | GPU 解码引擎使用率：虚拟机 GPU 视频解码引擎的合计使用率，单位为 %。 |
 | [` public static readonly VmQueryField<double> GpuEncode `](#api-d084df9e88b6802d) | GPU 编码引擎使用率：虚拟机 GPU 视频编码引擎的合计使用率，单位为 %。 |
@@ -31949,6 +32194,18 @@ public static readonly VmQueryField<double> AdapterGpu3d;
 
 **单位与格式：** %
 
+<a id="api-d3f6c32927d2fa89"></a>
+
+##### 单卡 GPU 计算引擎使用率（字段）
+
+```csharp
+public static readonly VmQueryField<double> AdapterGpuCompute;
+```
+
+按适配器 LUID 归属到当前分区条目的计算引擎合计使用率，用于 NPU-PV 或 GPU Compute 引擎监控。
+
+**单位与格式：** %
+
 <a id="api-55efa7cc991c9e9c"></a>
 
 ##### 单卡 GPU 复制引擎使用率（字段）
@@ -31984,6 +32241,18 @@ public static readonly VmQueryField<double> AdapterGpuEncode;
 按适配器 LUID 归属到当前 GPU 分区条目的视频编码引擎合计使用率。
 
 **单位与格式：** %
+
+<a id="api-57554f2ddf9c4ee6"></a>
+
+##### 单卡 GPU 引擎实例可见（字段）
+
+```csharp
+public static readonly VmQueryField<bool> AdapterHasEngineInstance;
+```
+
+存在匹配该适配器 LUID 的引擎实例即为 true，用于区分多卡场景中单张卡是否已建立引擎监控实例。
+
+**取值说明：** `true` 表示存在该卡的引擎实例，`false` 表示未检测到。
 
 <a id="api-2b4c32ae0adf2489"></a>
 
@@ -32050,6 +32319,20 @@ public static readonly VmQueryField<double> Gpu3d;
 **单位与格式：** %
 
 **取值说明：** 对同类 GPU 引擎的使用率求和，多引擎并行时可以超过 100%。
+
+<a id="api-5b142ec2a4cdee2a"></a>
+
+##### GPU 计算引擎使用率（字段）
+
+```csharp
+public static readonly VmQueryField<double> GpuCompute;
+```
+
+虚拟机 GPU 或 NPU 计算引擎的合计使用率，单位为 %。
+
+**单位与格式：** %
+
+**取值说明：** 对同类计算引擎的使用率求和，多引擎并行时可以超过 100%。
 
 <a id="api-96f2c2efce683a3c"></a>
 
@@ -41100,6 +41383,7 @@ public async Task UpdateNetworkPerformanceAsync(IEnumerable<VmInstance> vms);
 | [` public ulong CommittedMemoryBytes `](#api-2bbd751d73332927) | GPU 总提交显存，单位为字节。 |
 | [` public ulong DedicatedMemoryUsedBytes `](#api-249546c6df870380) | GPU 专用显存占用，单位为字节。 |
 | [` public double Gpu3d `](#api-23bafb99fd7fce1e) | 3D 引擎占用百分比。 |
+| [` public double GpuCompute `](#api-ba56e66abaa53f96) | 计算引擎占用百分比。 |
 | [` public double GpuCopy `](#api-2a3de2a5b7541246) | 复制引擎占用百分比。 |
 | [` public double GpuDecode `](#api-6754836ac03e983d) | 视频解码引擎占用百分比。 |
 | [` public double GpuEncode `](#api-162e02563b773931) | 视频编码引擎占用百分比。 |
@@ -41178,6 +41462,16 @@ public double Gpu3d;
 ```
 
 3D 引擎占用百分比。
+
+<a id="api-ba56e66abaa53f96"></a>
+
+##### GPU 计算引擎使用率（字段）
+
+```csharp
+public double GpuCompute;
+```
+
+计算引擎占用百分比。
 
 <a id="api-2a3de2a5b7541246"></a>
 
@@ -42767,11 +43061,11 @@ public static readonly VmQueryField<int> PortNumber;
 | 成员 | 说明 |
 | --- | --- |
 | [` public static VmModificationCondition GetModificationCondition(VmState state) `](#api-d54fd2d134f4af32) | 评估当前虚拟机电源状态下是否允许修改串口配置。 |
-| [` public static string? GetPipePathError(string? pipePath) `](#api-7290832203844617) | 校验命名管道路径格式；为空表示断开连接，视为有效。 |
+| [` public static string? GetPipePathError(string? pipePath) `](#api-7290832203844617) | 校验命名管道路径格式，为空表示断开连接，视为有效。 |
 | [` public static async Task<ApiResponse<List<VmSerialPort>>> GetSerialPortsAsync(Guid vmId) `](#api-6b20e3ff115688a7) | 读取指定虚拟机的全部虚拟串口配置（COM 1 与 COM 2）。 |
-| [` public static string NormalizePipePath(string? input) `](#api-a2dc045b249ad8b5) | 规范化命名管道路径；仅输入短名称时自动补全为 \\\\.\\pipe\\名称，留空返回空字符串。 |
-| [` public static Task<ApiResponse> SetDebuggerModeAsync(Guid vmId, int portNumber, bool enabled) `](#api-d304344da733cf8c) | 启用或关闭指定串口的 Windows 内核调试模式；不改变当前命名管道连接。 |
-| [` public static Task<ApiResponse> SetPipePathAsync(Guid vmId, int portNumber, string? pipePath) `](#api-1b03f509700065cb) | 开启、更新或断开指定串口的宿主机命名管道连接；不改变内核调试模式。 |
+| [` public static string NormalizePipePath(string? input) `](#api-a2dc045b249ad8b5) | 规范化命名管道路径，仅输入短名称时自动补全为 \\\\.\\pipe\\名称，以 \\\\ 开头的完整路径（如 \\\\server01\\pipe\\...）保持原样并交由 GetPipePathError 拦截远端管道，留空返回空字符串。 |
+| [` public static Task<ApiResponse> SetDebuggerModeAsync(Guid vmId, int portNumber, bool enabled) `](#api-d304344da733cf8c) | 启用或关闭指定串口的 Windows 内核调试模式，不改变当前命名管道连接。 |
+| [` public static Task<ApiResponse> SetPipePathAsync(Guid vmId, int portNumber, string? pipePath) `](#api-1b03f509700065cb) | 开启、更新或断开指定串口的宿主机命名管道连接，不改变内核调试模式。 |
 | [` public static Task<ApiResponse> SetPortSettingsAsync(Guid vmId, int portNumber, string? pipePath, bool? debuggerMode) `](#api-e9b227aa351d6937) | 在同一次提交中应用串口路径与调试模式。 |
 
 #### 详细说明
@@ -42833,13 +43127,13 @@ public static string? GetPipePathError(string? pipePath);
 
 功能归属：管理层面 / 虚拟机 / 串口。
 
-校验命名管道路径格式；为空表示断开连接，视为有效。
+校验命名管道路径格式，为空表示断开连接，视为有效。
 
 | 参数 | 说明 |
 | --- | --- |
 | `pipePath` | 待校验的短管道名、完整管道路径或空字符串。 |
 
-返回：路径无效时返回错误说明；有效或留空断开时返回 null。
+返回：路径无效时返回错误说明，有效或留空断开时返回 null。
 
 <a id="api-6b20e3ff115688a7"></a>
 
@@ -42869,11 +43163,11 @@ public static string NormalizePipePath(string? input);
 
 功能归属：管理层面 / 虚拟机 / 串口。
 
-规范化命名管道路径；仅输入短名称时自动补全为 \\.\pipe\名称，留空返回空字符串。
+规范化命名管道路径，仅输入短名称时自动补全为 \\.\pipe\名称，以 \\ 开头的完整路径（如 \\server01\pipe\...）保持原样并交由 `GetPipePathError` 拦截远端管道，留空返回空字符串。
 
 | 参数 | 说明 |
 | --- | --- |
-| `input` | 用户输入的管道短名称或完整 UNC 管道路径。 |
+| `input` | 用户输入的管道短名称或完整管道路径。 |
 
 返回：规范化后的命名管道路径，空输入返回空字符串。
 
@@ -42887,13 +43181,13 @@ public static Task<ApiResponse> SetDebuggerModeAsync(Guid vmId, int portNumber, 
 
 功能归属：管理层面 / 虚拟机 / 串口。
 
-启用或关闭指定串口的 Windows 内核调试模式；不改变当前命名管道连接。
+启用或关闭指定串口的 Windows 内核调试模式，不改变当前命名管道连接。
 
 | 参数 | 说明 |
 | --- | --- |
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 | `portNumber` | 串口编号：1 表示 COM 1，2 表示 COM 2。 |
-| `enabled` | true 启用内核调试模式优化；false 关闭。 |
+| `enabled` | true 启用内核调试模式优化，false 关闭。 |
 
 返回：结构化修改结果。
 
@@ -42907,13 +43201,13 @@ public static Task<ApiResponse> SetPipePathAsync(Guid vmId, int portNumber, stri
 
 功能归属：管理层面 / 虚拟机 / 串口。
 
-开启、更新或断开指定串口的宿主机命名管道连接；不改变内核调试模式。
+开启、更新或断开指定串口的宿主机命名管道连接，不改变内核调试模式。
 
 | 参数 | 说明 |
 | --- | --- |
 | `vmId` | 目标虚拟机的稳定 GUID。 |
 | `portNumber` | 串口编号：1 表示 COM 1，2 表示 COM 2。 |
-| `pipePath` | 短管道名或完整管道路径；传入空字符串或 null 表示断开命名管道连接。 |
+| `pipePath` | 短管道名或完整管道路径，传入空字符串或 null 表示断开命名管道连接。 |
 
 返回：结构化修改结果。
 
@@ -43769,7 +44063,7 @@ public static readonly VmQueryField<bool> AllowFullScsiCommandSet;
 | [` public static Task<ApiResponse> ReconnectParentDiskAsync(Guid vmId, VmStorageAttachment drive, string newParentPath, bool ignoreIdMismatch) `](#api-65ccf6fecb4918b5) | 替换直接父盘，提交前验证整个候选链。 |
 | [` public static async Task<ApiResponse> RemoveDriveAsync(Guid vmId, VmStorageAttachment drive) `](#api-ac191a2f4bce7362) | 从指定虚拟机移除查询时选中的存储挂接和介质；不删除虚拟磁盘文件。 |
 | [` public static Task<ApiResponse> ResizeVirtualDiskAsync(Guid vmId, VmStorageAttachment drive, long newSizeGiB) `](#api-b66d6111c4e1e62c) | 按整数 GiB 调整容量。 |
-| [` public static Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled) `](#api-23305d2d162e210d) | 设置整台虚拟机是否允许完整 SCSI 命令集；此开关不属于单个存储设备。 |
+| [` public static async Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled) `](#api-23305d2d162e210d) | 设置整台虚拟机是否允许完整 SCSI 命令集；此开关不属于单个存储设备。 |
 | [` public static Task<ApiResponse> UpgradeVhdToVhdxAsync(Guid vmId, VmStorageAttachment drive, IProgress<int>? progress = null) `](#api-7b527ff9cdaf4698) | 生成同名 .vhdx，验证后更新当前槽位。 |
 
 #### 详细说明
@@ -44458,7 +44752,7 @@ public static Task<ApiResponse> ResizeVirtualDiskAsync(Guid vmId, VmStorageAttac
 ##### 设置完整 SCSI 命令集（方法）
 
 ```csharp
-public static Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled);
+public static async Task<ApiResponse> SetFullScsiCommandSetEnabledAsync(Guid vmId, bool enabled);
 ```
 
 功能归属：管理层面 / 虚拟机 / 存储。

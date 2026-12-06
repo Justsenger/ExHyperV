@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
 namespace ExHyperV.ConsoleIpc;
 
 internal sealed record ConsoleDeviceItem(string Id, string Label, bool Active, ConsoleUsbInfo? Usb = null, UsbAvailability Availability = UsbAvailability.Available);
@@ -18,6 +21,8 @@ internal sealed record ConsoleDeviceList(bool CanChange, ConsoleDeviceItem[] Ite
 
 internal static class ConsoleDeviceClient
 {
+    private const uint GenericRead = 0x80000000u;
+
     internal static async Task<ConsoleDeviceList> Call(Guid vm, string subject, int role,
         IpcMessage operation, string? selection, CancellationToken token, FileStream? media = null)
     {
@@ -40,6 +45,8 @@ internal static class ConsoleDeviceClient
             if ((pipe.Features & 4) == 0 || recover && (pipe.Features & 192) != 192 ||
                 fromFile && (pipe.Features & 16) == 0 || operation is >= IpcMessage.TransportModes and <= IpcMessage.DisplayRefresh && (pipe.Features & 8) == 0)
                 throw new InvalidOperationException("宿主组件尚未支持设备操作。");
+
+            SafeFileHandle? transferredMedia = fromFile ? DuplicateReadOnlyFileHandle(media!.SafeFileHandle) : null;
             using var result = await pipe.Call(operation, 0, w =>
             {
                 w.Write(vm.ToByteArray());
@@ -48,10 +55,10 @@ internal static class ConsoleDeviceClient
                 if (fromFile)
                 {
                     w.Text(Path.GetFileName(media!.Name));
-                    w.Write((ulong)media.SafeFileHandle.DangerousGetHandle());
+                    w.Write((ulong)transferredMedia!.DangerousGetHandle());
                 }
                 else if (!query) w.Text(selection);
-            }, token).ConfigureAwait(false);
+            }, token, transferredMedia).ConfigureAwait(false);
             bool editable = result.Flag();
             var items = new ConsoleDeviceItem[result.Count(256)];
             for (int i = 0; i < items.Length; i++)
@@ -75,4 +82,24 @@ internal static class ConsoleDeviceClient
     }
 
     internal static bool ValidId(string? id) => id is { Length: 64 } && id.All(char.IsAsciiHexDigit);
+
+    private static SafeFileHandle DuplicateReadOnlyFileHandle(SafeFileHandle source)
+    {
+        if (source is null || source.IsInvalid || source.IsClosed)
+            throw new ArgumentException("Invalid camera file");
+        if (!DuplicateHandle(-1, source, -1, out var restrictedCopy, GenericRead, false, 0))
+            throw new IOException("EXT-HANDLE");
+        return restrictedCopy;
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern bool DuplicateHandle(
+        nint sourceProcessHandle,
+        SafeFileHandle sourceHandle,
+        nint targetProcessHandle,
+        out SafeFileHandle targetHandle,
+        uint desiredAccess,
+        bool inheritHandle,
+        uint options);
 }

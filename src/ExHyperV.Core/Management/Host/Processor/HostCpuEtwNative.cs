@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -78,6 +79,158 @@ internal static unsafe class HostCpuEtwNative
     internal static readonly Guid ThreadProviderGuid = new("3d6fa8d1-fe05-11d0-9dda-00c04fd7ba7c");
 
     private const ulong InvalidTraceHandle = ulong.MaxValue;
+    private const string TraceSessionPrefix = "ExHyperV.CpuTrace.";
+    private const int MaxQueryAllTracesSessions = 64;
+
+    private static readonly ConcurrentDictionary<RealTimeKernelThreadTrace, byte> ActiveTraces = new();
+    private static int _processExitHookRegistered;
+
+    internal static void StopAllActiveTraces()
+    {
+        foreach (var active in ActiveTraces.Keys)
+        {
+            try { active.Dispose(); }
+            catch { }
+        }
+    }
+
+    private static void EnsureProcessExitHookRegistered()
+    {
+        if (Interlocked.CompareExchange(ref _processExitHookRegistered, 1, 0) == 0)
+        {
+            AppDomain.CurrentDomain.ProcessExit += static (_, _) => StopAllActiveTraces();
+        }
+    }
+
+    internal static void CleanupOrphanedTraceSessions()
+    {
+        try
+        {
+            const int maxChars = 1024;
+            int structSize = sizeof(EVENT_TRACE_PROPERTIES);
+            int itemStride = structSize + maxChars * sizeof(char) * 2;
+            int totalBytes = itemStride * (MaxQueryAllTracesSessions + 1);
+            IntPtr block = Marshal.AllocHGlobal(totalBytes);
+            try
+            {
+                Unsafe.InitBlockUnaligned((void*)block, 0, (uint)totalBytes);
+                IntPtr* ptrs = stackalloc IntPtr[MaxQueryAllTracesSessions];
+                for (int i = 0; i < MaxQueryAllTracesSessions; i++)
+                {
+                    IntPtr item = block + i * itemStride;
+                    var props = (EVENT_TRACE_PROPERTIES*)item;
+                    props->Wnode.BufferSize = (uint)itemStride;
+                    props->LoggerNameOffset = (uint)structSize;
+                    props->LogFileNameOffset = (uint)(structSize + maxChars * sizeof(char));
+                    ptrs[i] = item;
+                }
+
+                uint rc = Native.QueryAllTracesW(ptrs, MaxQueryAllTracesSessions, out uint count);
+                if (rc is not (0 or 234)) return;
+
+                IntPtr stopBuf = block + MaxQueryAllTracesSessions * itemStride;
+                int limit = (int)Math.Min(count, (uint)MaxQueryAllTracesSessions);
+                for (int i = 0; i < limit; i++)
+                {
+                    var props = (EVENT_TRACE_PROPERTIES*)ptrs[i];
+                    uint nameOff = props->LoggerNameOffset;
+                    if (nameOff < (uint)structSize || nameOff >= (uint)(itemStride - sizeof(char)))
+                        continue;
+
+                    int maxNameChars = (itemStride - (int)nameOff) / sizeof(char);
+                    char* nameStart = (char*)((byte*)props + nameOff);
+                    int len = 0;
+                    while (len < maxNameChars && nameStart[len] != '\0') len++;
+                    if (len <= TraceSessionPrefix.Length) continue;
+
+                    string loggerName = new(nameStart, 0, len);
+                    if (!loggerName.StartsWith(TraceSessionPrefix, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    ReadOnlySpan<char> remainder = loggerName.AsSpan(TraceSessionPrefix.Length);
+                    int dot = remainder.IndexOf('.');
+                    ReadOnlySpan<char> pidPart = dot >= 0 ? remainder[..dot] : remainder;
+                    if (!int.TryParse(pidPart, NumberStyles.None, CultureInfo.InvariantCulture, out int ownerPid))
+                        continue;
+
+                    if (!IsOrphanTraceOwner(ownerPid))
+                        continue;
+
+                    Unsafe.InitBlockUnaligned((void*)stopBuf, 0, (uint)itemStride);
+                    var stopProps = (EVENT_TRACE_PROPERTIES*)stopBuf;
+                    stopProps->Wnode.BufferSize = (uint)itemStride;
+                    stopProps->LoggerNameOffset = (uint)structSize;
+                    stopProps->LogFileNameOffset = (uint)(structSize + maxChars * sizeof(char));
+                    _ = Native.ControlTraceW(0, loggerName, stopBuf, EventTraceControlStop);
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(block);
+            }
+        }
+        catch (Exception ex)
+        {
+            CoreDiagnostics.Report("EtwOrphanCleanupFailed", error: ex);
+        }
+    }
+
+    internal static bool IsOrphanTraceOwner(int pid)
+    {
+        if (pid <= 0) return true;
+        if (pid == Environment.ProcessId) return false;
+
+        Process? proc;
+        try
+        {
+            proc = Process.GetProcessById(pid);
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+
+        using (proc)
+        {
+            try
+            {
+                if (proc.HasExited) return true;
+            }
+            catch (Win32Exception)
+            {
+                // Access denied across elevation/session boundary: treat as alive to avoid killing active sessions.
+                return false;
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+
+            try
+            {
+                string processName = proc.ProcessName;
+                if (!string.IsNullOrEmpty(processName) &&
+                    !processName.StartsWith("ExHyperV", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+
+            return false;
+        }
+    }
 
     internal static IReadOnlyList<LogicalProcessorTopologyItem> ReadProcessorTopology()
     {
@@ -398,6 +551,7 @@ internal static unsafe class HostCpuEtwNative
         private readonly int _lpCount;
         private readonly long _qpcFrequency;
         private readonly object _syncRoot = new();
+        private readonly object _controlLock = new();
 
         private ulong _sessionHandle;
         private ulong _traceHandle = InvalidTraceHandle;
@@ -422,6 +576,7 @@ internal static unsafe class HostCpuEtwNative
         private int _processTopologyDirty = 1;
         private int _buffersProcessed;
         private volatile bool _stopping;
+        private int _disposed;
         private volatile string? _consumerFailure;
         private uint _previousEventsLost, _previousBuffersLost;
 
@@ -477,6 +632,9 @@ internal static unsafe class HostCpuEtwNative
 
         private void Initialize()
         {
+            EnsureProcessExitHookRegistered();
+            CleanupOrphanedTraceSessions();
+
             int structSize = sizeof(EVENT_TRACE_PROPERTIES);
             int nameBytes = (_sessionName.Length + 2) * sizeof(char);
             _propertiesSize = structSize + nameBytes;
@@ -499,8 +657,13 @@ internal static unsafe class HostCpuEtwNative
                 Buffer.MemoryCopy(namePtr, (byte*)_propertiesPtr + structSize, nameBytes, _sessionName.Length * sizeof(char));
             }
 
+            ActiveTraces[this] = 0;
             uint rc = Native.StartTraceW(out _sessionHandle, _sessionName, _propertiesPtr);
-            if (rc != 0) throw new Win32Exception(checked((int)rc));
+            if (rc != 0)
+            {
+                ActiveTraces.TryRemove(this, out _);
+                throw new Win32Exception(checked((int)rc));
+            }
 
             _loggerNamePtr = Marshal.StringToHGlobalUni(_sessionName);
             EVENT_TRACE_LOGFILEW logfile = default;
@@ -674,15 +837,18 @@ internal static unsafe class HostCpuEtwNative
             uint eventsLost = 0;
             uint rtBuffersLost = 0;
 
-            if (_sessionHandle != 0 && _propertiesPtr != IntPtr.Zero)
+            lock (_controlLock)
             {
-                uint flushRc = Native.ControlTraceW(_sessionHandle, null, _propertiesPtr, EventTraceControlFlush);
-                if (flushRc != 0) throw new Win32Exception((int)flushRc);
-                var props = (EVENT_TRACE_PROPERTIES*)_propertiesPtr;
-                eventsLost = unchecked(props->EventsLost - _previousEventsLost);
-                rtBuffersLost = unchecked(props->RealTimeBuffersLost - _previousBuffersLost);
-                _previousEventsLost = props->EventsLost;
-                _previousBuffersLost = props->RealTimeBuffersLost;
+                if (_sessionHandle != 0 && _propertiesPtr != IntPtr.Zero)
+                {
+                    uint flushRc = Native.ControlTraceW(_sessionHandle, null, _propertiesPtr, EventTraceControlFlush);
+                    if (flushRc != 0) throw new Win32Exception((int)flushRc);
+                    var props = (EVENT_TRACE_PROPERTIES*)_propertiesPtr;
+                    eventsLost = unchecked(props->EventsLost - _previousEventsLost);
+                    rtBuffersLost = unchecked(props->RealTimeBuffersLost - _previousBuffersLost);
+                    _previousEventsLost = props->EventsLost;
+                    _previousBuffersLost = props->RealTimeBuffersLost;
+                }
             }
 
             // Wait briefly for the ProcessTrace consumer thread to drain flushed kernel buffers.
@@ -739,36 +905,80 @@ internal static unsafe class HostCpuEtwNative
             }
         }
 
+        ~RealTimeKernelThreadTrace()
+        {
+            DisposeCore(fromFinalizer: true);
+        }
+
         public void Dispose()
         {
-            if (_stopping) return;
+            DisposeCore(fromFinalizer: false);
+            GC.SuppressFinalize(this);
+        }
+
+        private void DisposeCore(bool fromFinalizer)
+        {
             _stopping = true;
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+
+            ActiveTraces.TryRemove(this, out _);
 
             uint stopResult = 0, closeResult = 0;
-            ulong session = Interlocked.Exchange(ref _sessionHandle, 0);
-            if (session != 0 && _propertiesPtr != IntPtr.Zero)
+            IntPtr propsPtrToFree;
+            lock (_controlLock)
             {
-                stopResult = Native.ControlTraceW(session, _sessionName, _propertiesPtr, EventTraceControlStop);
+                ulong session = Interlocked.Exchange(ref _sessionHandle, 0);
+                propsPtrToFree = Interlocked.Exchange(ref _propertiesPtr, IntPtr.Zero);
+                if (session != 0 && propsPtrToFree != IntPtr.Zero)
+                {
+                    try
+                    {
+                        stopResult = Native.ControlTraceW(session, _sessionName, propsPtrToFree, EventTraceControlStop);
+                    }
+                    catch { }
+                }
             }
 
             ulong trace = Interlocked.Exchange(ref _traceHandle, InvalidTraceHandle);
             if (trace != InvalidTraceHandle)
             {
-                closeResult = Native.CloseTrace(trace);
+                try { closeResult = Native.CloseTrace(trace); }
+                catch { }
             }
 
-            if (_consumerThread is { IsAlive: true })
+            bool consumerStopped = true;
+            var consumer = _consumerThread;
+            if (consumer is { IsAlive: true })
             {
-                _consumerThread.Join();
+                if (!fromFinalizer && Thread.CurrentThread != consumer)
+                {
+                    try { consumerStopped = consumer.Join(TimeSpan.FromSeconds(5)); }
+                    catch { consumerStopped = false; }
+                }
+                else
+                {
+                    consumerStopped = false;
+                }
             }
 
-            IntPtr propsPtr = Interlocked.Exchange(ref _propertiesPtr, IntPtr.Zero);
-            if (propsPtr != IntPtr.Zero) Marshal.FreeHGlobal(propsPtr);
+            if (propsPtrToFree != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(propsPtrToFree);
+            }
 
-            IntPtr loggerPtr = Interlocked.Exchange(ref _loggerNamePtr, IntPtr.Zero);
-            if (loggerPtr != IntPtr.Zero) Marshal.FreeHGlobal(loggerPtr);
-            if (stopResult is not (0 or 4201)) throw new Win32Exception((int)stopResult);
-            if (closeResult is not (0 or 7007)) throw new Win32Exception((int)closeResult); // ERROR_CTX_CLOSE_PENDING
+            if (consumerStopped)
+            {
+                IntPtr loggerPtr = Interlocked.Exchange(ref _loggerNamePtr, IntPtr.Zero);
+                if (loggerPtr != IntPtr.Zero) Marshal.FreeHGlobal(loggerPtr);
+            }
+
+            if (!fromFinalizer)
+            {
+                if (stopResult is not (0 or 4201))
+                    CoreDiagnostics.Report("EtwTraceStopFailed", details: $"session={_sessionName} rc={stopResult}");
+                if (closeResult is not (0 or 7007)) // ERROR_CTX_CLOSE_PENDING
+                    CoreDiagnostics.Report("EtwTraceCloseFailed", details: $"session={_sessionName} rc={closeResult}");
+            }
         }
     }
 
@@ -976,6 +1186,9 @@ internal static unsafe class HostCpuEtwNative
 
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         internal static extern uint ControlTraceW(ulong sessionHandle, string? instanceName, IntPtr properties, uint controlCode);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        internal static extern uint QueryAllTracesW(IntPtr* propertyArray, uint propertyArrayCount, out uint loggerCount);
 
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
         internal static extern ulong OpenTraceW(ref EVENT_TRACE_LOGFILEW logfile);

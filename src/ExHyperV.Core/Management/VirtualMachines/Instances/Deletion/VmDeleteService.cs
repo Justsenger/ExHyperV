@@ -591,9 +591,17 @@ public static class VmDeleteService
         if (string.Equals(volumeRoot, configDirectory, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        foreach (string hostRoot in await GetHostDefaultRootsAsync())
-            if (string.Equals(NormalizePath(hostRoot), configDirectory, StringComparison.OrdinalIgnoreCase))
+        var hostRoots = await GetHostDefaultRootsAsync();
+        if (hostRoots is null || hostRoots.Count == 0)
+            return false;
+        foreach (string hostRoot in hostRoots)
+        {
+            string normalizedHostRoot;
+            try { normalizedHostRoot = NormalizePath(hostRoot); }
+            catch { return false; }
+            if (string.Equals(normalizedHostRoot, configDirectory, StringComparison.OrdinalIgnoreCase))
                 return false;
+        }
 
         // 其它 VM 的任一数据根等于或位于本目录内，说明本目录包含别的 VM，不能删除。
         // 本目录位于另一个共享父根内并不构成冲突；后面的逐文件归属检查仍会兜底。
@@ -663,10 +671,18 @@ public static class VmDeleteService
                 .Equals(configDir, StringComparison.OrdinalIgnoreCase) ?? false)
             return true;
 
-        // 主机默认根目录不删（动态查，无硬编码）
-        foreach (var root in await GetHostDefaultRootsAsync())
-            if (string.Equals(root, configDir, StringComparison.OrdinalIgnoreCase))
+        // 主机默认根目录不删（动态查，无硬编码，查询失败或为空时采取 Fail-Closed 保护目录）
+        var hostRoots = await GetHostDefaultRootsAsync();
+        if (hostRoots is null || hostRoots.Count == 0)
+            return true;
+        foreach (var root in hostRoots)
+        {
+            string normalizedRoot;
+            try { normalizedRoot = NormalizePath(root); }
+            catch { return true; }
+            if (string.Equals(normalizedRoot, NormalizePath(configDir), StringComparison.OrdinalIgnoreCase))
                 return true;
+        }
 
         // 仅当目录下递归无任何文件时才删（共享目录还装着别的 VM → 非空 → 保留）
         try
@@ -679,8 +695,8 @@ public static class VmDeleteService
         catch { return false; }
     }
 
-    // 主机默认 VM / VHD 根目录（动态，替代写死的 C:\... denylist）。
-    private static async Task<List<string>> GetHostDefaultRootsAsync()
+    // 主机默认 VM / VHD 根目录（动态，替代写死的 C:\... denylist，查询失败或为空返回 null 触发 Fail-Closed）。
+    private static async Task<List<string>?> GetHostDefaultRootsAsync()
     {
         try
         {
@@ -692,12 +708,16 @@ public static class VmDeleteService
                     obj.TryGetString("DefaultVirtualHardDiskPath")
                 },
                 WmiScope.HyperV);
-            return (resp.Data ?? new List<string?>())
-                .Where(p => !string.IsNullOrEmpty(p))
+            if (!resp.Success || !resp.HasData)
+                return null;
+            var roots = (resp.Data ?? [])
+                .Where(p => !string.IsNullOrWhiteSpace(p))
                 .Select(p => p!.TrimEnd('\\', '/'))
+                .Where(p => p.Length > 0)
                 .ToList();
+            return roots.Count > 0 ? roots : null;
         }
-        catch { return new List<string>(); }
+        catch { return null; }
     }
 
     // 删文件/目录带重试：DestroySystem 注销后 vmwp/VMMS 可能短暂仍占着 .VMRS/.vmcx/VHD → 重试几次。

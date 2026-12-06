@@ -72,43 +72,52 @@ public sealed class HostCpuThreadMonitorService : IDisposable, IAsyncDisposable
     internal HostCpuThreadMonitorService(Backend backend)
     {
         _backend = backend;
-        _schedulerType = backend.ReadSchedulerType();
-        _topology = backend.ReadTopology();
-
-        if (_schedulerType == HyperVSchedulerType.Root)
+        try
         {
-            var (trace, win32Err, errMsg) = backend.StartKernelTrace(_topology.Count);
-            if (trace != null)
+            _schedulerType = backend.ReadSchedulerType();
+            _topology = backend.ReadTopology();
+
+            if (_schedulerType == HyperVSchedulerType.Root)
             {
-                _trace = trace;
-                try
+                var (trace, win32Err, errMsg) = backend.StartKernelTrace(_topology.Count);
+                if (trace != null)
                 {
-                    _processSnapshot = backend.SnapshotProcesses();
-                    _trace.SeedThreads(_processSnapshot.ThreadToProcess);
+                    _trace = trace;
+                    try
+                    {
+                        _processSnapshot = backend.SnapshotProcesses();
+                        _trace.SeedThreads(_processSnapshot.ThreadToProcess);
+                    }
+                    catch (Exception ex)
+                    {
+                        CoreDiagnostics.Report("InitialThreadSeedFailed", error: ex);
+                    }
                 }
-                catch (Exception ex)
+                else
                 {
-                    CoreDiagnostics.Report("InitialThreadSeedFailed", error: ex);
+                    _etwFallbackReason = win32Err == 5
+                        ? "当前进程缺少内核 ETW 会话权限（错误码 5），Root 调度器已降级为性能计数器模式，以管理员身份运行可启用单线程精确虚拟机拆分。"
+                        : $"内核 ETW 会话启动失败（{errMsg ?? $"错误码 {win32Err}"}），已降级为性能计数器模式。";
                 }
+            }
+            else if (_schedulerType is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
+            {
+                _etwFallbackReason = null;
             }
             else
             {
-                _etwFallbackReason = win32Err == 5
-                    ? "当前进程缺少内核 ETW 会话权限（错误码 5），Root 调度器已降级为性能计数器模式，以管理员身份运行可启用单线程精确虚拟机拆分。"
-                    : $"内核 ETW 会话启动失败（{errMsg ?? $"错误码 {win32Err}"}），已降级为性能计数器模式。";
+                _etwFallbackReason = "未能确定当前 Hyper-V 调度器模式，正在使用性能计数器读取宿主逻辑处理器占用。";
             }
-        }
-        else if (_schedulerType is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
-        {
-            _etwFallbackReason = null;
-        }
-        else
-        {
-            _etwFallbackReason = "未能确定当前 Hyper-V 调度器模式，正在使用性能计数器读取宿主逻辑处理器占用。";
-        }
 
-        var token = _cts.Token;
-        _maintenanceTask = Task.Run(() => MaintainLoopAsync(token));
+            var token = _cts.Token;
+            _maintenanceTask = Task.Run(() => MaintainLoopAsync(token));
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _trace, null)?.Dispose();
+            _cts.Dispose();
+            throw;
+        }
     }
 
     private static Backend CreateDefaultBackend() => new(

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace ExHyperV.Tools;
@@ -206,6 +207,7 @@ internal static class VirtualDiskLinkage
         if (20 + kvCount * 12 > item.Length) return null;
         string? relativePath = null;
         string? absolutePath = null;
+        string? volumePath = null;
         for (int i = 0; i < kvCount; i++)
         {
             int e = 20 + i * 12;
@@ -219,8 +221,9 @@ internal static class VirtualDiskLinkage
             string val = Encoding.Unicode.GetString(item.Slice((int)valOff, valLen)).TrimEnd('\0');
             if (string.Equals(key, "relative_path", StringComparison.OrdinalIgnoreCase)) relativePath = val;
             else if (string.Equals(key, "absolute_win32_path", StringComparison.OrdinalIgnoreCase)) absolutePath = val;
+            else if (string.Equals(key, "volume_path", StringComparison.OrdinalIgnoreCase)) volumePath = val;
         }
-        return ResolveParentLocatorPath(childPath, relativePath, absolutePath);
+        return ResolveParentLocatorPath(childPath, relativePath, absolutePath, volumePath);
     }
 
     private static bool TryReadVhdMetadata(Stream stream, string imagePath, out VirtualDiskBinaryMetadata metadata)
@@ -290,9 +293,14 @@ internal static class VirtualDiskLinkage
         return ~sum == expected;
     }
 
-    private static string? ResolveParentLocatorPath(string childPath, string? relativePath, string? absolutePath)
+    private static string? ResolveParentLocatorPath(
+        string childPath,
+        string? relativePath,
+        string? absolutePath,
+        string? volumePath = null)
     {
         string? normalizedAbsolute = NormalizeWin32Path(absolutePath);
+        string? normalizedVolume = NormalizeWin32Path(volumePath);
         string? resolvedRelative = null;
         if (!string.IsNullOrWhiteSpace(relativePath))
         {
@@ -309,13 +317,23 @@ internal static class VirtualDiskLinkage
             return resolvedRelative;
         if (!string.IsNullOrWhiteSpace(normalizedAbsolute) && File.Exists(normalizedAbsolute))
             return normalizedAbsolute;
-        return !string.IsNullOrWhiteSpace(normalizedAbsolute) ? normalizedAbsolute : resolvedRelative;
+        if (!string.IsNullOrWhiteSpace(normalizedVolume) && File.Exists(normalizedVolume))
+            return normalizedVolume;
+        return !string.IsNullOrWhiteSpace(normalizedAbsolute)
+            ? normalizedAbsolute
+            : !string.IsNullOrWhiteSpace(normalizedVolume)
+                ? normalizedVolume
+                : resolvedRelative;
     }
 
     private static string? NormalizeWin32Path(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
         string trimmed = path.Trim();
+        if (trimmed.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryResolveMountedVolumePath(trimmed) ?? trimmed;
+        }
         if (trimmed.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
             trimmed = @"\\" + trimmed[8..];
         else if (trimmed.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
@@ -323,4 +341,45 @@ internal static class VirtualDiskLinkage
         try { return Path.GetFullPath(trimmed); }
         catch (Exception) { return trimmed; }
     }
+
+    private static unsafe string? TryResolveMountedVolumePath(string volumeGuidPath)
+    {
+        int closeBrace = volumeGuidPath.IndexOf('}', 11);
+        if (closeBrace < 0) return null;
+        int restStart = closeBrace + 1;
+        string volumeRoot = volumeGuidPath[..restStart] + @"\";
+        string relativeTail = restStart < volumeGuidPath.Length
+            ? volumeGuidPath[restStart..].TrimStart('\\', '/')
+            : string.Empty;
+
+        char[] buffer = new char[1024];
+        fixed (char* ptr = buffer)
+        {
+            if (!GetVolumePathNamesForVolumeNameW(volumeRoot, ptr, (uint)buffer.Length, out uint returnLength) || returnLength == 0)
+                return null;
+        }
+        int firstNull = Array.IndexOf(buffer, '\0');
+        if (firstNull <= 0) return null;
+        string mountPoint = new(buffer, 0, firstNull);
+        if (string.IsNullOrWhiteSpace(mountPoint)) return null;
+        try
+        {
+            return string.IsNullOrEmpty(relativeTail)
+                ? Path.GetFullPath(mountPoint)
+                : Path.GetFullPath(Path.Combine(mountPoint, relativeTail));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern unsafe bool GetVolumePathNamesForVolumeNameW(
+        string volumeName,
+        char* volumePathNames,
+        uint bufferLength,
+        out uint returnLength);
 }

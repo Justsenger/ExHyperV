@@ -100,10 +100,20 @@ try {
     Push-Location $opensslBuild
     try {
         $opensslTarget=if($Architecture -eq 'arm64'){'exhyperv-mingw-arm64'}else{'mingw64'}
-        RunTool 'openssl-configure' $perl @('../openssl-source/Configure',$opensslTarget,'no-asm','no-tests','no-docs','shared',
+        $opensslTrim=@(
+            'no-asm','no-tests','no-docs','no-apps','no-demos','no-h3demo','no-hqinterop',
+            'no-quic','no-http','no-cmp','no-cms','no-ct','no-ocsp','no-ts','no-srp','no-srtp','no-sctp','no-rfc3779','no-gost',
+            'no-ml-dsa','no-ml-kem','no-slh-dsa',
+            'no-sm2','no-sm3','no-sm4','no-aria','no-camellia','no-seed','no-bf','no-cast','no-idea','no-mdc2','no-rc2','no-rc5',
+            'no-whirlpool','no-rmd160','no-blake2','no-siphash','no-scrypt','no-argon2',
+            'no-engine','no-async','no-comp','no-dso','no-ui-console','no-ssl-trace','no-filenames','no-autoload-config','no-capieng','no-padlockeng','no-loadereng','no-winstore'
+        )
+        RunTool 'openssl-configure' $perl (@('../openssl-source/Configure',$opensslTarget)+$opensslTrim+@('shared',
+            '-Os','-ffunction-sections','-fdata-sections','-Wl,--gc-sections',
             "--prefix=$runtimePrefix","--openssldir=$runtimePrefix/ssl",'--libdir=lib',
-            "CC=$triple-w64-mingw32-clang",'AR=llvm-ar','RANLIB=llvm-ranlib',"RC=$triple-w64-mingw32-windres")
-        RunTool 'openssl-build' $make @('-j','4','build_libs','PERL=perl')
+            "CC=$triple-w64-mingw32-clang",'AR=llvm-ar','RANLIB=llvm-ranlib',"RC=$triple-w64-mingw32-windres"))
+        $jobs = [string][Math]::Max(4, [Environment]::ProcessorCount)
+        RunTool 'openssl-build' $make @('-j',$jobs,'build_libs','PERL=perl')
     } finally {Pop-Location}
 } finally {$env:PATH=$previousPath;$env:PERL5OPT=$previousPerlOptions;$env:PERL5LIB=$previousPerlLibrary}
 # Keep installation separate from runtime defaults. The existing prefix supplies
@@ -114,8 +124,9 @@ Get-ChildItem -LiteralPath "$opensslSource/include/openssl" -File -Filter '*.h' 
 Get-ChildItem -LiteralPath "$opensslBuild/include/openssl" -File -Filter '*.h' | Copy-Item -Destination "$prefix/include/openssl"
 
 $options=@('--preset','minimal-library','-S',$source,'-B',"$work/freerdp",'-G','MinGW Makefiles',
-    "-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_INSTALL_PREFIX=$runtimePrefix","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=Release',
-    '-DCMAKE_C_FLAGS=-D__STDC_NO_THREADS__=1 -UWINPR_DEFINE_ATTR_NODISCARD -Wno-pre-c23-compat','-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
+    "-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_INSTALL_PREFIX=$runtimePrefix","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel',
+    '-DCMAKE_C_FLAGS=-D__STDC_NO_THREADS__=1 -UWINPR_DEFINE_ATTR_NODISCARD -Wno-pre-c23-compat -ffunction-sections -fdata-sections',
+    '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections','-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
     '-DWITH_OPENSSL=ON','-DWITH_MBEDTLS=OFF',"-DOPENSSL_ROOT_DIR=$prefix",'-DWITH_CLIENT_COMMON=ON','-DWITH_CLIENT_WINDOWS=OFF','-DWITH_CLIENT_SDL=OFF',
     '-DWITH_SERVER=OFF','-DWITH_WINPR_TOOLS=OFF','-DWITH_NATIVE_SSPI=ON','-DBUILD_TESTING=OFF','-DWITH_MANPAGES=OFF','-DWITH_CHANNELS=ON',
     '-DWITH_SMARTCARD_EMULATE=OFF','-DWITH_KRB5=OFF','-DWITH_MEDIA_FOUNDATION=ON','-DUSE_UNWIND=OFF','-DWITH_WINMM=OFF')
@@ -126,7 +137,7 @@ foreach($channel in Get-ChildItem -LiteralPath "$source/channels" -Directory){if
     $options+="-DCHANNEL_$($channel.Name.ToUpperInvariant())_SERVER=OFF"
 }}
 Run 'freerdp-configure' $options
-Run 'freerdp-build' @('--build',"$work/freerdp",'-j','4')
+Run 'freerdp-build' @('--build',"$work/freerdp",'-j',[string][Math]::Max(4,[Environment]::ProcessorCount))
 Run 'freerdp-install' @('--install',"$work/freerdp",'--prefix',$prefix)
 }
 
@@ -141,8 +152,8 @@ if($ReuseBuiltDependencies){
         try { $previousHashes=$reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
     } finally { $archive.Dispose() }
 } else { Build-Dependencies }
-Run 'bridge-configure' @('-S',$PSScriptRoot,'-B',"$work/bridge",'-G','MinGW Makefiles',"-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=Release')
-Run 'bridge-build' @('--build',"$work/bridge",'-j','4')
+Run 'bridge-configure' @('-S',$PSScriptRoot,'-B',"$work/bridge",'-G','MinGW Makefiles',"-DCMAKE_TOOLCHAIN_FILE=$toolchain","-DCMAKE_PREFIX_PATH=$prefix",'-DCMAKE_BUILD_TYPE=MinSizeRel','-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections','-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections')
+Run 'bridge-build' @('--build',"$work/bridge",'-j',[string][Math]::Max(4,[Environment]::ProcessorCount))
 $out=Join-Path $work ('package-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item -LiteralPath "$work/bridge/ExHyperV.FreeRdp.dll" -Destination $out

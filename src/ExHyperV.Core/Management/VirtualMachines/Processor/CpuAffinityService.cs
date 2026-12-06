@@ -280,13 +280,13 @@ namespace ExHyperV.Services
         {
             if (vmId == Guid.Empty)
                 throw new CoreOperationException(ApiResponse.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument));
-            var scheduler = HyperVSchedulerService.GetSchedulerType();
-            if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
-                return await HostResourceLock.RunAsync(HcsResource, () => ReadClassicAffinityAsync(vmId)).ConfigureAwait(false);
-            if (scheduler != HyperVSchedulerType.Root)
-                throw new CoreOperationException(ApiResponse.Fail("无法确定当前 Hyper-V 调度器。", kind: ApiErrorKind.Unsupported));
             try
             {
+                var scheduler = HyperVSchedulerService.GetSchedulerType();
+                if (scheduler is HyperVSchedulerType.Classic or HyperVSchedulerType.Core)
+                    return await HostResourceLock.RunAsync(HcsResource, () => ReadClassicAffinityAsync(vmId)).ConfigureAwait(false);
+                if (scheduler != HyperVSchedulerType.Root)
+                    throw new CoreOperationException(ApiResponse.Fail("无法确定当前 Hyper-V 调度器。", kind: ApiErrorKind.Unsupported));
                 return await HostResourceLock.RunAsync(RootResource(vmId), async () =>
                     RootAffinityWorkflow.DecodeMask(Require(await RootOperations.ReadProcess(vmId).ConfigureAwait(false)).Mask).ToList())
                     .ConfigureAwait(false);

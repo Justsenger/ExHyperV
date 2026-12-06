@@ -114,6 +114,7 @@ internal sealed unsafe class ConsoleGpuReadFence : IDisposable
         long limit = Environment.TickCount64 + timeout;
         if (completedEvent is { } signal)
         {
+            signal.Reset();
             ((delegate* unmanaged[Stdcall]<nint, int, nint, void>)Slot(context3, 144))(
                 context3, 1, signal.SafeWaitHandle.DangerousGetHandle());
             signal.WaitOne(timeout);
@@ -137,6 +138,7 @@ internal sealed unsafe class ConsoleGpuReadFence : IDisposable
         if (!eventArmed || fence == 0 || completedEvent == null) return null;
         var tracker = new PendingReadTracker(fence, target, completedEvent);
         fence = 0;
+        Release(ref context4);
         completedEvent = null;
         eventArmed = false;
         return tracker;

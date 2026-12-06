@@ -9477,5 +9477,17 @@ namespace ExHyperV.Properties {
         public static string Suspect_LpiMode => ResourceManager.GetString("Suspect_LpiMode", resourceCulture);
         public static string Suspect_NestedVirt => ResourceManager.GetString("Suspect_NestedVirt", resourceCulture);
         public static string Err_GenericDefault => ResourceManager.GetString("Err_GenericDefault", resourceCulture);
+        public static string Serial_Error_LocalPipeOnly => ResourceManager.GetString("Serial_Error_LocalPipeOnly", resourceCulture);
+        public static string Serial_Error_PipeNameEmpty => ResourceManager.GetString("Serial_Error_PipeNameEmpty", resourceCulture);
+        public static string Serial_Error_PipeInvalidSegment => ResourceManager.GetString("Serial_Error_PipeInvalidSegment", resourceCulture);
+        public static string Serial_Error_PipeInvalidChars => ResourceManager.GetString("Serial_Error_PipeInvalidChars", resourceCulture);
+        public static string Serial_Error_EmptyVmGuid => ResourceManager.GetString("Serial_Error_EmptyVmGuid", resourceCulture);
+        public static string Serial_Error_VmConfigNotFound => ResourceManager.GetString("Serial_Error_VmConfigNotFound", resourceCulture);
+        public static string Serial_Error_InvalidPortNumber => ResourceManager.GetString("Serial_Error_InvalidPortNumber", resourceCulture);
+        public static string Serial_Error_VmAndPortRequired => ResourceManager.GetString("Serial_Error_VmAndPortRequired", resourceCulture);
+        public static string Serial_Error_DebuggerRequiresPipe => ResourceManager.GetString("Serial_Error_DebuggerRequiresPipe", resourceCulture);
+        public static string Serial_Error_VmNotFound => ResourceManager.GetString("Serial_Error_VmNotFound", resourceCulture);
+        public static string Serial_Error_PortNotFound => ResourceManager.GetString("Serial_Error_PortNotFound", resourceCulture);
+        public static string Serial_Error_DebuggerModeUnsupported => ResourceManager.GetString("Serial_Error_DebuggerModeUnsupported", resourceCulture);
     }
 }

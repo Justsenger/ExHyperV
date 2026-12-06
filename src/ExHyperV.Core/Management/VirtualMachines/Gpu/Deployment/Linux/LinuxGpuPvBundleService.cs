@@ -19,6 +19,12 @@ internal static class LinuxGpuPvBundleService
     internal const string IsoVolumeLabel = "GPUPV";
     private const string DefaultLatestReleaseApiUrl = "https://api.github.com/repos/Justsenger/hyperv-linux-gpupv/releases/latest";
     private const string Sha256SumsAssetName = "SHA256SUMS";
+    private const int MaxReleaseJsonBytes = 4 * 1024 * 1024;
+    private const int MaxJsonEntryBytes = 4 * 1024 * 1024;
+    private const int MaxSha256SumsBytes = 1 * 1024 * 1024;
+    private const long MaxDownloadArchiveBytes = 4L * 1024 * 1024 * 1024;
+    private const int MaxArchiveEntries = 4096;
+    private const long MaxExtractedTotalBytes = 8L * 1024 * 1024 * 1024;
     private static readonly string[] RequiredLibraries = ["libdxcore.so", "libd3d12.so", "libd3d12core.so"];
     private static readonly Regex LowerSha256Regex = new("^[0-9a-f]{64}$", RegexOptions.Compiled);
     private static readonly Regex VersionRegex = new("^[A-Za-z0-9][A-Za-z0-9._-]*$", RegexOptions.Compiled);
@@ -126,8 +132,11 @@ internal static class LinuxGpuPvBundleService
             using var req = CreateGitHubRequest(releaseApiUrl);
             using var resp = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             resp.EnsureSuccessStatusCode();
+            if (resp.Content.Headers.ContentLength is > MaxReleaseJsonBytes)
+                throw new InvalidDataException("Release metadata exceeds size limit.");
             await using var jsonStream = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            release = await JsonSerializer.DeserializeAsync(jsonStream, CoreJson.Default.GitHubReleaseDto, cancellationToken).ConfigureAwait(false)
+            byte[] jsonBytes = await ReadStreamBoundedAsync(jsonStream, MaxReleaseJsonBytes, cancellationToken).ConfigureAwait(false);
+            release = JsonSerializer.Deserialize(jsonBytes, CoreJson.Default.GitHubReleaseDto)
                 ?? throw new LinuxBundleException(R.Error_Gpu_LinuxBundleOnlineEmpty);
         }
         catch (OperationCanceledException) { throw; }
@@ -149,13 +158,22 @@ internal static class LinuxGpuPvBundleService
         if (sumsAsset == null || string.IsNullOrWhiteSpace(sumsAsset.BrowserDownloadUrl))
             throw new LinuxBundleException(R.Error_Gpu_LinuxBundleSumsMissing);
 
+        if (bundleAsset.Size > MaxDownloadArchiveBytes)
+            throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleDownloadFailed, "Bundle archive exceeds 4 GiB limit."));
+
         string expectedZipHash;
         try
         {
+            if (sumsAsset.Size > MaxSha256SumsBytes)
+                throw new InvalidDataException("SHA256SUMS exceeds 1 MiB limit.");
             using var req = CreateGitHubRequest(sumsAsset.BrowserDownloadUrl);
             using var resp = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             resp.EnsureSuccessStatusCode();
-            string sumsText = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            if (resp.Content.Headers.ContentLength is > MaxSha256SumsBytes)
+                throw new InvalidDataException("SHA256SUMS exceeds 1 MiB limit.");
+            await using var sumsStream = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            byte[] sumsBytes = await ReadStreamBoundedAsync(sumsStream, MaxSha256SumsBytes, cancellationToken).ConfigureAwait(false);
+            string sumsText = Encoding.UTF8.GetString(sumsBytes);
             expectedZipHash = ParseSha256Sums(sumsText, bundleAsset.Name)
                 ?? throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleSumEntryMissing, bundleAsset.Name));
         }
@@ -195,6 +213,8 @@ internal static class LinuxGpuPvBundleService
             resp.EnsureSuccessStatusCode();
 
             long totalBytes = resp.Content.Headers.ContentLength ?? bundleAsset.Size;
+            if (totalBytes > MaxDownloadArchiveBytes)
+                throw new InvalidDataException("Bundle archive exceeds 4 GiB limit.");
             long receivedBytes = 0;
             int lastPct = -1;
 
@@ -205,8 +225,10 @@ internal static class LinuxGpuPvBundleService
                 int read;
                 while ((read = await remoteStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     receivedBytes += read;
+                    if (receivedBytes > MaxDownloadArchiveBytes)
+                        throw new InvalidDataException("Bundle archive exceeds 4 GiB limit.");
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     int pct = totalBytes > 0
                         ? (int)Math.Clamp(receivedBytes * 100L / totalBytes, 0, 99)
                         : 0;
@@ -275,23 +297,27 @@ internal static class LinuxGpuPvBundleService
 
         using (archive)
         {
+            if (archive.Entries.Count > MaxArchiveEntries)
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, "Archive entry count exceeds limit."));
+
             var entryMap = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
+            var caseInsensitivePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long declaredTotalBytes = 0;
             bool hasKernelFiles = false;
 
             foreach (var entry in archive.Entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string fullName = entry.FullName;
-                if (!IsSafeArchiveEntryPath(fullName))
-                    throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleUnsafePath, fullName));
-
-                // 宿主合成时拥有 drivers/ 与 device.json 所有权，不允许预打包覆盖。
-                if (fullName.StartsWith("drivers/", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(fullName, "device.json", StringComparison.OrdinalIgnoreCase))
+                if (!IsAllowedBundleEntryPath(fullName))
                     throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleUnsafePath, fullName));
 
                 if (fullName.EndsWith('/')) continue;
-                if (!entryMap.TryAdd(fullName, entry))
+                if (entry.Length < 0 || entry.Length > MaxExtractedTotalBytes - declaredTotalBytes)
+                    throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, "Archive uncompressed size exceeds limit."));
+                declaredTotalBytes += entry.Length;
+
+                if (!entryMap.TryAdd(fullName, entry) || !caseInsensitivePaths.Add(fullName))
                     throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleDuplicateEntry, fullName));
 
                 if (fullName.StartsWith("kernel/", StringComparison.Ordinal))
@@ -345,6 +371,7 @@ internal static class LinuxGpuPvBundleService
                 verifications.Add(($"prebuilt/{expectedArch}/{kernel.Release}/dxgkrnl.ko", kernel.Sha256, [1]));
             }
 
+            long remainingVerifyBudget = MaxExtractedTotalBytes;
             for (int i = 0; i < verifications.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -352,7 +379,7 @@ internal static class LinuxGpuPvBundleService
                 if (!entryMap.TryGetValue(memberName, out var memberEntry))
                     throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleMissingMember, memberName));
 
-                VerifyZipMemberElfAndSha256(memberEntry, memberName, expectedHash, expectedMachine, allowedTypes, cancellationToken);
+                VerifyZipMemberElfAndSha256(memberEntry, memberName, expectedHash, expectedMachine, allowedTypes, ref remainingVerifyBudget, cancellationToken);
                 progressPercent?.Invoke((i + 1) * 100 / verifications.Count);
             }
 
@@ -374,23 +401,38 @@ internal static class LinuxGpuPvBundleService
         Action<int>? progressPercent,
         CancellationToken cancellationToken)
     {
-        string destRoot = Path.GetFullPath(destinationDirectory);
+        string destRoot = Path.GetFullPath(destinationDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string destPrefix = destRoot + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(destRoot);
 
         using var archive = ZipFile.OpenRead(zipPath);
+        if (archive.Entries.Count > MaxArchiveEntries)
+            throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, "Archive entry count exceeds limit."));
+
         int total = Math.Max(1, archive.Entries.Count);
         int count = 0;
+        long remainingBudget = MaxExtractedTotalBytes;
+        var extractedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        byte[] copyBuffer = new byte[81920];
 
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             count++;
-            if (entry.FullName.EndsWith('/')) continue;
+            string fullName = entry.FullName;
+            if (!IsAllowedBundleEntryPath(fullName))
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleUnsafePath, fullName));
 
-            string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+            if (fullName.EndsWith('/')) continue;
+            if (!extractedPaths.Add(fullName))
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleDuplicateEntry, fullName));
+            if (entry.Length < 0 || entry.Length > remainingBudget)
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, "Archive uncompressed size exceeds limit."));
+
+            string relative = fullName.Replace('/', Path.DirectorySeparatorChar);
             string targetPath = Path.GetFullPath(Path.Combine(destRoot, relative));
-            if (!targetPath.StartsWith(destRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleUnsafePath, entry.FullName));
+            if (!targetPath.StartsWith(destPrefix, StringComparison.OrdinalIgnoreCase))
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleUnsafePath, fullName));
 
             string? parentDir = Path.GetDirectoryName(targetPath);
             if (!string.IsNullOrEmpty(parentDir)) Directory.CreateDirectory(parentDir);
@@ -398,7 +440,15 @@ internal static class LinuxGpuPvBundleService
             using (var src = entry.Open())
             using (var dst = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                src.CopyTo(dst);
+                int read;
+                while ((read = src.Read(copyBuffer, 0, copyBuffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (read > remainingBudget)
+                        throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, "Archive uncompressed size exceeds limit."));
+                    remainingBudget -= read;
+                    dst.Write(copyBuffer, 0, read);
+                }
             }
             progressPercent?.Invoke(count * 100 / total);
         }
@@ -416,6 +466,7 @@ internal static class LinuxGpuPvBundleService
         string expectedSha256,
         ushort expectedMachine,
         ReadOnlySpan<ushort> allowedTypes,
+        ref long remainingBudget,
         CancellationToken cancellationToken)
     {
         try
@@ -429,6 +480,9 @@ internal static class LinuxGpuPvBundleService
             while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (read > remainingBudget)
+                    throw new InvalidDataException("Archive member exceeds uncompressed size budget.");
+                remainingBudget -= read;
                 if (headerBytes < 64)
                 {
                     int take = Math.Min(64 - headerBytes, read);
@@ -457,15 +511,46 @@ internal static class LinuxGpuPvBundleService
     {
         try
         {
+            if (entry.Length < 0 || entry.Length > MaxJsonEntryBytes)
+                throw new InvalidDataException("JSON member exceeds 4 MiB limit.");
             using var stream = entry.Open();
-            return JsonSerializer.Deserialize(stream, typeInfo)
+            byte[] bytes = ReadStreamBounded(stream, MaxJsonEntryBytes);
+            return JsonSerializer.Deserialize(bytes, typeInfo)
                 ?? throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleBadJson, memberName));
         }
         catch (LinuxBundleException) { throw; }
-        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException)
         {
             throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleBadJson, memberName), ex);
         }
+    }
+
+    private static byte[] ReadStreamBounded(Stream stream, int maxBytes)
+    {
+        using var ms = new MemoryStream();
+        byte[] buffer = new byte[16384];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (read > maxBytes - ms.Length)
+                throw new InvalidDataException("Stream exceeds maximum allowed size.");
+            ms.Write(buffer, 0, read);
+        }
+        return ms.ToArray();
+    }
+
+    private static async Task<byte[]> ReadStreamBoundedAsync(Stream stream, int maxBytes, CancellationToken cancellationToken)
+    {
+        using var ms = new MemoryStream();
+        byte[] buffer = new byte[16384];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (read > maxBytes - ms.Length)
+                throw new InvalidDataException("Response exceeds maximum allowed size.");
+            ms.Write(buffer, 0, read);
+        }
+        return ms.ToArray();
     }
 
     private static bool KernelListsEqual(IReadOnlyList<LinuxBundleKernelEntry> a, IReadOnlyList<LinuxBundleKernelEntry> b)
@@ -488,6 +573,32 @@ internal static class LinuxGpuPvBundleService
             if (!leftTargets.SequenceEqual(rightTargets, StringComparer.Ordinal)) return false;
         }
         return true;
+    }
+
+    private static bool IsAllowedBundleEntryPath(string fullName)
+    {
+        if (!IsSafeArchiveEntryPath(fullName)) return false;
+        // 宿主合成时拥有 drivers/ 与 device.json 所有权，不允许预打包覆盖。
+        if (fullName.StartsWith("drivers/", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fullName, "device.json", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (fullName.EndsWith('/'))
+        {
+            return fullName is "guest/" or "kernel/" or "lib/" or "prebuilt/"
+                || fullName.StartsWith("guest/", StringComparison.Ordinal)
+                || fullName.StartsWith("kernel/", StringComparison.Ordinal)
+                || fullName.StartsWith("lib/", StringComparison.Ordinal)
+                || fullName.StartsWith("prebuilt/", StringComparison.Ordinal);
+        }
+        return fullName is "manifest.json" or "setup"
+            || fullName.StartsWith("LICENSE", StringComparison.OrdinalIgnoreCase)
+            || fullName.StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase)
+            || fullName.StartsWith("THIRD", StringComparison.OrdinalIgnoreCase)
+            || fullName.StartsWith("README", StringComparison.OrdinalIgnoreCase)
+            || fullName.StartsWith("guest/", StringComparison.Ordinal)
+            || fullName.StartsWith("kernel/", StringComparison.Ordinal)
+            || fullName.StartsWith("lib/", StringComparison.Ordinal)
+            || fullName.StartsWith("prebuilt/", StringComparison.Ordinal);
     }
 
     private static bool IsSafeArchiveEntryPath(string fullName)

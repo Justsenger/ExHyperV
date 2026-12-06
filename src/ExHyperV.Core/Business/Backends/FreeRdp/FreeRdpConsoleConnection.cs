@@ -36,7 +36,8 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
     private readonly AudioOutputEndpoint? audioOutput;
     private readonly AudioInputEndpoint? audioInput;
     private Timer? inputRetry;
-    private GpuBridgeSession? gpuSession;
+    private readonly HashSet<GpuBridgeSession> gpuSessions = [];
+    private bool nativeGpuOpen;
     private bool gpuCpuForced;
     private ulong gpuEpochBump;
     private bool relativePointerSupported;
@@ -136,7 +137,8 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             {
                 native = owned;
                 if (!stopping && filesReceived != null) owned.Send(15, [1, 0, 0, 0]);
-                openGpuNow = !stopping && gpuSession is { IsActive: true } && !gpuCpuForced;
+                openGpuNow = !stopping && gpuSessions.Count > 0 && !gpuCpuForced;
+                if (openGpuNow) nativeGpuOpen = true;
                 if (stopping) owned.Stop();
             }
             if (openGpuNow) owned.OpenGpu(OnNativeGpuAvailable);
@@ -161,8 +163,24 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         catch (Exception ex) { error = 0xffffffff; message = ex.Message; }
         finally
         {
-            lock (gate) { native = null; stopping = true; ClearFileState(); inputRetry?.Dispose(); inputRetry = null; inputs.Clear(); }
-            try { owned?.CloseGpu(); } catch (Exception ex) { CoreDiagnostics.Report("NativeGpuCloseFailed", error: ex); }
+            bool closeGpu;
+            lock (gate)
+            {
+                native = null;
+                stopping = true;
+                closeGpu = nativeGpuOpen;
+                nativeGpuOpen = false;
+                foreach (var session in gpuSessions) session.MarkDetached();
+                gpuSessions.Clear();
+                ClearFileState();
+                inputRetry?.Dispose();
+                inputRetry = null;
+                inputs.Clear();
+            }
+            if (closeGpu)
+            {
+                try { owned?.CloseGpu(); } catch (Exception ex) { CoreDiagnostics.Report("NativeGpuCloseFailed", error: ex); }
+            }
             try { owned?.Dispose(); }
             catch (Exception ex) { error = 0xffffffff; message ??= ex.Message; }
             bool notifyClipboard, notifyAudioOutput, notifyAudioInput;
@@ -182,10 +200,10 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             // A Disconnected subscriber can safely await/perform disposal: native cleanup is finished.
             CoreDiagnostics.Report("ConsoleDisconnected", error == 0 ? TraceEventType.Information : TraceEventType.Error,
                 details: $"errorCode={error}", vmId: options.VmId);
-            completion.TrySetResult();
             if (notifyClipboard) Raise(ClipboardAvailabilityChanged, false);
             if (notifyAudioOutput) audioOutput?.RaiseAvailabilityChanged(false);
             if (notifyAudioInput) audioInput?.RaiseAvailabilityChanged(false);
+            completion.TrySetResult();
             Raise(Disconnected, new ConsoleDisconnectInfo(error, message));
         }
     }
@@ -579,44 +597,103 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
         ArgumentNullException.ThrowIfNull(onAvailable);
         var session = new GpuBridgeSession(this, onAvailable);
         IConsoleNativeConnection? currentNative = null;
-        bool openNow = false;
+        bool openNow = false, reopenNow = false;
         lock (gate)
         {
-            gpuSession?.Detach();
-            gpuSession = session;
-            gpuCpuForced = false;
-            if (!stopping && native is not null)
+            if (stopping)
             {
-                currentNative = native;
-                openNow = true;
+                session.MarkDetached();
+            }
+            else
+            {
+                gpuSessions.Add(session);
+                bool wasForced = gpuCpuForced;
+                gpuCpuForced = false;
+                if (native is not null)
+                {
+                    currentNative = native;
+                    if (!nativeGpuOpen)
+                    {
+                        nativeGpuOpen = true;
+                        openNow = true;
+                    }
+                    else if (wasForced)
+                    {
+                        reopenNow = true;
+                    }
+                }
             }
         }
-        if (openNow && currentNative is not null) currentNative.OpenGpu(OnNativeGpuAvailable);
+        if (reopenNow && currentNative is not null)
+        {
+            currentNative.CloseGpu();
+            currentNative.OpenGpu(OnNativeGpuAvailable);
+        }
+        else if (openNow && currentNative is not null)
+        {
+            currentNative.OpenGpu(OnNativeGpuAvailable);
+        }
         return (session.TakeLatest, session.RequestCpu, session.Dispose);
     }
 
     private void OnNativeGpuAvailable()
     {
-        Action? callback;
-        lock (gate) callback = gpuSession is { IsActive: true } && !gpuCpuForced ? gpuSession.Callback : null;
-        Raise(callback);
+        Action? single = null;
+        List<Action>? multiple = null;
+        lock (gate)
+        {
+            if (stopping || gpuCpuForced || gpuSessions.Count == 0) return;
+            foreach (var s in gpuSessions)
+            {
+                if (!s.CanReceiveGpu) continue;
+                if (single is null && multiple is null) single = s.Callback;
+                else
+                {
+                    multiple ??= [single!];
+                    single = null;
+                    multiple.Add(s.Callback);
+                }
+            }
+        }
+        if (single is not null) Raise(single);
+        else if (multiple is not null)
+        {
+            foreach (var cb in multiple) Raise(cb);
+        }
     }
 
     private sealed class GpuBridgeSession(FreeRdpConsoleConnection owner, Action callback) : IDisposable
     {
-        private bool disposed, switchedToCpu;
+        private bool disposed, detached, switchedToCpu;
         private ulong cpuEpoch;
-        internal bool IsActive { get { lock (owner.gate) return !disposed && owner.gpuSession == this; } }
+        internal bool CanReceiveGpu => !disposed && !detached && !switchedToCpu;
         internal Action Callback => callback;
 
-        internal void Detach() { disposed = true; }
+        internal void MarkDetached() => detached = true;
+
+        internal void Detach()
+        {
+            IConsoleNativeConnection? closeNative = null;
+            lock (owner.gate)
+            {
+                if (detached || disposed) return;
+                detached = true;
+                if (owner.gpuSessions.Remove(this) && owner.gpuSessions.Count == 0 && owner.nativeGpuOpen)
+                {
+                    owner.nativeGpuOpen = false;
+                    if (!owner.stopping) closeNative = owner.native;
+                }
+            }
+            closeNative?.CloseGpu();
+        }
 
         internal (long Adapter, ulong Epoch, long Sequence, ulong SlotDims, SafeFileHandle Handle, ulong ReadKey, ulong ReturnKey)? TakeLatest()
         {
             IConsoleNativeConnection? n;
             lock (owner.gate)
             {
-                if (disposed || switchedToCpu || owner.gpuSession != this || owner.stopping || owner.gpuCpuForced) return null;
+                if (disposed || detached || switchedToCpu || !owner.gpuSessions.Contains(this) || owner.stopping || owner.gpuCpuForced)
+                    return null;
                 n = owner.native;
             }
             var frame = n?.TakeGpuLatest();
@@ -628,7 +705,7 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
                 {
                     lock (owner.gate)
                     {
-                        if (!disposed && !switchedToCpu && owner.gpuSession == this && !owner.stopping && !owner.gpuCpuForced)
+                        if (!disposed && !detached && !switchedToCpu && owner.gpuSessions.Contains(this) && !owner.stopping && !owner.gpuCpuForced)
                         {
                             owner.desktopWidth = width;
                             owner.desktopHeight = height;
@@ -648,9 +725,10 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 if (switchedToCpu) return cpuEpoch;
+                if (detached || owner.stopping) return owner.gpuEpochBump;
                 switchedToCpu = true;
                 owner.gpuCpuForced = true;
-                n = owner.stopping ? null : owner.native;
+                n = owner.native;
             }
             ulong nativeEpoch = n?.RequestGpuCpu() ?? 0;
             lock (owner.gate)
@@ -667,9 +745,9 @@ internal sealed partial class FreeRdpConsoleConnection : IConsoleConnection, ICo
             {
                 if (disposed) return;
                 disposed = true;
-                if (owner.gpuSession == this)
+                if (owner.gpuSessions.Remove(this) && owner.gpuSessions.Count == 0 && owner.nativeGpuOpen)
                 {
-                    owner.gpuSession = null;
+                    owner.nativeGpuOpen = false;
                     if (!owner.stopping) closeNative = owner.native;
                 }
             }
