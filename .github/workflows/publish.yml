@@ -127,8 +127,20 @@ jobs:
       - name: Ensure Inno Setup and VS ARM64 C++ tools
         shell: pwsh
         run: |
-          choco install innosetup --version=6.7.3 --yes --no-progress --allow-downgrade
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          $innoUrl = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe'
+          $innoSha256 = '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732'
+          $innoSetup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          $innoDir = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
+          & curl.exe --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 30 --max-time 300 $innoUrl -o $innoSetup
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup 6.7.3 download failed' }
+          $actualHash = (Get-FileHash -LiteralPath $innoSetup -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $innoSha256) { throw "Inno Setup 6.7.3 SHA-256 mismatch: expected $innoSha256, got $actualHash" }
+          $innoProc = Start-Process -FilePath $innoSetup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /DIR=`"$innoDir`"" -Wait -PassThru
+          Remove-Item -LiteralPath $innoSetup -Force -ErrorAction SilentlyContinue
+          if ($innoProc.ExitCode -ne 0) { throw "Inno Setup 6.7.3 installation failed: $($innoProc.ExitCode)" }
+          $iscc = Join-Path $innoDir 'ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc)) { throw "ISCC.exe not found after installation: $iscc" }
+          $innoDir >> $env:GITHUB_PATH
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $vsPath = & $vswhere -latest -products '*' -version '[18.0,19.0)' -property installationPath | Select-Object -First 1
           if (-not $vsPath) { throw 'Visual Studio 2026 was not found' }
