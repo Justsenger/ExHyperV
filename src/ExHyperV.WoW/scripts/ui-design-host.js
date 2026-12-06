@@ -426,7 +426,7 @@ const INITIAL_PCIE = [
     instanceId: 'PCI\\VEN_144D&DEV_A80C&SUBSYS_A801144D\\4&19A8F1&0&0009',
     path: 'PCIROOT(0)#PCI(0102)#PCI(0000)',
     ownerKind: 'host',
-    ownerName: '宿主',
+    ownerName: '宿主机',
     expanded: false
   },
   {
@@ -437,7 +437,7 @@ const INITIAL_PCIE = [
     instanceId: 'PCI\\VEN_8086&DEV_125C&SUBSYS_00008086\\6&3B912A&0&0010',
     path: 'PCIROOT(0)#PCI(0201)#PCI(0000)',
     ownerKind: 'host',
-    ownerName: '宿主',
+    ownerName: '宿主机',
     expanded: false
   },
   {
@@ -841,7 +841,7 @@ function getRunningLedVms(hostThreads, numaCount = 1) {
 function toggleSelectionKey(list, key) {
   if (!key) return [];
   const arr = Array.isArray(list) ? list : [];
-  return arr.includes(key) ? arr.filter((k) => k !== key) : [...arr, key];
+  return arr.includes(key) ? [] : [key];
 }
 
 function toSelectionSet(val) {
@@ -1223,7 +1223,7 @@ function getSwitchModeLabel(sw, style = hostState.railSwitchSubStyle) {
   if (style === 'en-3way') {
     return mode;
   }
-  if (mode === 'Unknown') return '未识别';
+  if (mode === 'Unknown') return '未知';
   if (mode === 'Bridge') return '桥接';
   if (mode === 'NAT') return 'NAT';
   if (sw.switchKind === 'Internal' || sw.allowManagementOs) return '内网';
@@ -1333,7 +1333,7 @@ function buildHostMemoryBreakdown() {
 
     const hostItem = {
       key: '__host__',
-      name: '宿主',
+      name: '宿主机',
       gb: hostGb,
       sharePct: hostSharePct,
       color: hostColor,
@@ -1476,7 +1476,7 @@ function buildHostMemoryBreakdown() {
 
     const hostNodeItem = {
       key: '__host__',
-      name: '宿主',
+      name: '宿主机',
       kind: 'host',
       modeText: '系统',
       color: hostColor,
@@ -1554,7 +1554,7 @@ function buildHostMemoryBreakdown() {
 
   const hostItem = {
     key: '__host__',
-    name: '宿主',
+    name: '宿主机',
     gb: hostGb,
     sharePct: Math.max(1, Math.round((hostGb / totalGb) * 100)),
     color: hostColor,
@@ -1590,8 +1590,10 @@ function renderHostMemoryLegendSidebar(mem, focusSet, hoveredKey) {
   const selectedSet = new Set(hostState.selectedMemKeys || []);
   const isMultiNuma = (mem.nodes || []).length > 1;
   const makeChip = (it, extraCls = '') => {
-    const nodeSummary = isMultiNuma ? (it.nodeIndices || []).map((idx) => `NUMA ${idx}`).join(' / ') : '';
-    const tipText = nodeSummary ? `${it.name} (${formatStorageSizeGb(it.gb)} / ${nodeSummary})` : `${it.name} (${formatStorageSizeGb(it.gb)})`;
+    const nodeSummary = isMultiNuma ? (it.nodeIndices || []).map((idx) => `NUMA ${idx}`).join(', ') : '';
+    const extraTip = it.key === '__host__' ? '系统' : (it.smartPagingMb > 0 ? `分页 ${Math.round(it.smartPagingMb)} MB` : '');
+    const details = [formatStorageSizeGb(it.gb), extraTip, nodeSummary].filter(Boolean).join(' / ');
+    const tipText = `${it.name} (${details})`;
     return `
       <button type="button"
         class="host-led-chip ${extraCls} ${selectedSet.has(it.key) ? 'is-selected' : ''} ${hoveredKey === it.key ? 'is-hovered' : ''}"
@@ -1641,9 +1643,10 @@ function renderHostMemoryOverview(mem, focusKeys, hoveredKey, hlCls) {
           })),
           {
             key: '__free__',
-            name: '空闲',
+            name: '空闲内存',
             value: formatStorageSizeGb(node.freeGb),
-            color: 'rgba(128, 136, 148, 0.55)'
+            color: 'rgba(128, 136, 148, 0.55)',
+            divider: true
           }
         ]
       });
@@ -1916,7 +1919,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
 
       const hostConsumer = {
         key: '__host__',
-        name: '宿主',
+        name: '宿主机',
         kind: 'host',
         roleTag: isNpu ? '宿主系统与本地 AI 计算' : '宿主桌面与系统合成',
         shortRole: isNpu ? '宿主计算' : '桌面合成',
@@ -1946,7 +1949,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
         const engVms = vmConsumers
           .filter((c) => (c.engines[eng.id] || 0) > 0)
           .map((c) => ({ key: c.key, name: c.name, slotIdx: c.slotIdx, color: resolvedColorMap.get(c.key) || c.color, val: c.engines[eng.id] || 0 }));
-        const engHost = hVal > 0 ? { key: '__host__', name: '宿主', color: hostColor, val: hVal } : null;
+        const engHost = hVal > 0 ? { key: '__host__', name: '宿主机', color: hostColor, val: hVal } : null;
         return {
           ...eng,
           slices: arrangeHostConsumers({ hostItem: engHost, vmItems: engVms, valueKey: 'val', colorOrder })
@@ -1992,7 +1995,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
 
     const hostItem = {
       key: '__host__',
-      name: '宿主',
+      name: '宿主机',
       color: hostColor,
       peakPct: cards.reduce((m, c) => Math.max(m, c.consumers.find((x) => x.key === '__host__')?.peakPct || 0), 0),
       gpuIndices: cards.map((c) => c.gpuIdx)
@@ -2059,7 +2062,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
     const hostEngines = gpu.mockHost || { d3: 4, copy: 1, enc: 0, dec: 1 };
     const hostConsumer = {
       key: '__host__',
-      name: '宿主',
+      name: '宿主机',
       kind: 'host',
       roleTag: '宿主桌面与系统合成',
       shortRole: '桌面合成',
@@ -2116,7 +2119,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
       const engVms = rawVmConsumers
         .filter((c) => (c.engines[eng.id] || 0) > 0)
         .map((c) => ({ key: c.key, name: c.name, slotIdx: c.slotIdx, color: resolvedColorMap.get(c.key) || c.color, val: c.engines[eng.id] || 0 }));
-      const engHost = hVal > 0 ? { key: '__host__', name: '宿主', color: hostColor, val: hVal } : null;
+      const engHost = hVal > 0 ? { key: '__host__', name: '宿主机', color: hostColor, val: hVal } : null;
       return {
         ...eng,
         slices: arrangeHostConsumers({ hostItem: engHost, vmItems: engVms, valueKey: 'val', colorOrder })
@@ -2162,7 +2165,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
     const vramHostSlice = hostVramGb > 0
       ? {
           key: '__host__',
-          name: '宿主',
+          name: '宿主机',
           color: hostColor,
           val: Number(((hostVramGb / vramTotalGb) * 100).toFixed(2)),
           vramGb: hostVramGb
@@ -2205,7 +2208,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
   const hostPeakGlobal = cards.reduce((m, c) => Math.max(m, c.consumers.find((x) => x.key === '__host__')?.peakPct || 0), 0);
   const hostItem = {
     key: '__host__',
-    name: '宿主',
+    name: '宿主机',
     color: hostColor,
     peakPct: hostPeakGlobal,
     gpuIndices: cards.map((c) => c.gpuIdx)
@@ -2254,9 +2257,11 @@ function renderHostGpuLegendSidebar(gpuData, hoveredKey) {
   const cardLabelByIdx = new Map(gpuData.cards.map((c) => [c.gpuIdx, c.badgeLabel || `GPU ${c.gpuIdx}`]));
   const makeChip = (it) => {
     const gList = (it.gpuIndices || []).map((idx) => cardLabelByIdx.get(idx) || `GPU ${idx}`).join(' / ');
-    const tipText = it.key === '__host__'
-      ? `${it.name} (${gpuData.cards.length} 个设备)`
-      : (gList ? `${it.name} (${gList})` : it.name);
+    const parts = [];
+    if (Number.isFinite(it.peakPct)) parts.push(`${Number(it.peakPct).toFixed(1)}%`);
+    if (it.vramGb > 0) parts.push(formatStorageSizeGb(it.vramGb));
+    if (gList) parts.push(gList);
+    const tipText = parts.length ? `${it.name} (${parts.join(' / ')})` : it.name;
     return `
       <button type="button"
         class="host-led-chip ${selectedSet.has(it.key) ? 'is-selected' : ''} ${hoveredKey === it.key ? 'is-hovered' : ''}"
@@ -2283,10 +2288,8 @@ function renderHostGpuLegendSidebar(gpuData, hoveredKey) {
 
 function renderHostGpuHeaderHtml(card, isMultiGpu) {
   const iconHtml = card.isNpu ? renderNpuIconSvg(16) : '<span class="fi">&#xF211;</span>';
-  const badgeText = card.badgeLabel || (card.isNpu ? 'NPU' : `GPU ${card.gpuIdx}`);
-  const titleHtml = isMultiGpu || card.isNpu
-    ? `<span class="host-gpu-head-idx">${esc(badgeText)}</span><span class="host-gpu-head-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`
-    : `<span class="host-gpu-head-idx host-cpu-single-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`;
+  const badgeText = card.badgeLabel || (card.isNpu ? (isMultiGpu ? `NPU ${card.gpuIdx}` : 'NPU') : (isMultiGpu ? `GPU ${card.gpuIdx}` : 'GPU'));
+  const titleHtml = `<span class="host-gpu-head-idx">${esc(badgeText)}</span><span class="host-gpu-head-model" title="${esc(card.gpu.name)}">${esc(card.gpu.name)}</span>`;
   return `
     <div class="host-gpu-head">
       <div class="host-gpu-head-left">
@@ -2340,8 +2343,15 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           focusSet && card.attributable ? matchedGb : card.vramCard.usedGb,
           card.vramCard.totalGb
         );
+        const vramFreeGb = Math.max(0, (card.vramCard.totalGb || 0) - (card.vramCard.usedGb || 0));
+        const vramBarSlices = [
+          ...card.vramCard.slices,
+          ...(vramFreeGb > 0.01 && card.vramCard.totalGb > 0
+            ? [{ key: '__free__', name: '空闲', val: (vramFreeGb / card.vramCard.totalGb) * 100, vramGb: vramFreeGb, color: 'rgba(128, 136, 148, 0.35)', isFree: true }]
+            : [])
+        ];
         const vramBarHtml = renderHostSegmentedBarHtml({
-          slices: card.vramCard.slices,
+          slices: vramBarSlices,
           focusKeys: card.attributable ? focusSet : null,
           attrName: 'data-gpu-key',
           getKey: (s) => s.key,
@@ -2360,12 +2370,17 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           id: 'vram',
           label: vramLabel,
           sub: vramReading,
-          slices: card.vramCard.slices.map((s) => ({
-            key: s.key,
-            name: s.name,
-            value: formatStorageSizeGb(s.vramGb),
-            color: s.color
-          }))
+          slices: [
+            ...card.vramCard.slices.map((s) => ({
+              key: s.key,
+              name: s.name,
+              value: formatStorageSizeGb(s.vramGb),
+              color: s.color
+            })),
+            ...(vramFreeGb > 0.01
+              ? [{ key: '__free__', name: '空闲', value: formatStorageSizeGb(vramFreeGb), color: 'rgba(128, 136, 148, 0.55)', divider: true }]
+              : [])
+          ]
         });
         const vramCls = [
           'host-cpu-bar-tile',
@@ -2398,8 +2413,13 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           const displayPct = focusSet && card.attributable ? matchedPct : eng.total;
 
           const positiveSlices = eng.slices.filter((s) => s.val > 0);
+          const idlePct = Math.max(0, 100 - Math.min(100, Number(eng.total) || 0));
+          const engBarSlices = [
+            ...positiveSlices,
+            ...(idlePct > 0.05 ? [{ key: '__free__', name: '空闲', val: idlePct, color: 'rgba(128, 136, 148, 0.35)', isFree: true }] : [])
+          ];
           const barHtml = renderHostSegmentedBarHtml({
-            slices: positiveSlices,
+            slices: engBarSlices,
             focusKeys: card.attributable ? focusSet : null,
             attrName: 'data-gpu-key',
             getKey: (s) => s.key,
@@ -2418,7 +2438,10 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
             isMultiGpu,
             id: eng.id,
             label: eng.label,
-            slices: positiveSlices.map((s) => ({ key: s.key, name: s.name, pct: s.val, color: s.color }))
+            slices: [
+              ...positiveSlices.map((s) => ({ key: s.key, name: s.name, pct: Number(s.val).toFixed(1), color: s.color })),
+              { key: '__free__', name: '空闲', pct: idlePct.toFixed(1), color: 'rgba(128, 136, 148, 0.55)', divider: true }
+            ]
           });
 
           const cls = [
@@ -2430,6 +2453,7 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
             isTileHighlighted ? 'is-highlighted' : '',
             isCardSelected ? 'is-core-selected' : ''
           ].filter(Boolean).join(' ');
+          const pctText = Number.isFinite(Number(displayPct)) ? `${Number(displayPct).toFixed(1)}%` : '--';
 
           return `
             <div class="${cls}" data-gpu-eng-card="${esc(engFullKey)}" data-gpu-tip="${esc(tipJson)}" style="--led-color:${matchedSlices[0]?.color || getHostColor()};">
@@ -2437,7 +2461,7 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
                 <span class="host-led-lp-wrap">
                   <span class="host-led-lp">${esc(eng.label)}</span>
                 </span>
-                <span class="host-led-pct">${displayPct}%</span>
+                <span class="host-led-pct">${pctText}</span>
               </div>
               ${barHtml}
             </div>
@@ -2848,7 +2872,7 @@ function buildHostStorageBreakdown() {
       prev.totalMb = Number((prev.totalMb + ioMb).toFixed(2));
       totalsByKey.set(key, prev);
     };
-    addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, 0, 0);
+    addSummary('__host__', { key: '__host__', name: '宿主机', kind: 'host', color: hostColor }, 0, 0);
 
     const cards = diskList.map((disk) => {
       const sizeGb = Math.max(10, parseStorageSizeGb(disk.sizeText || (disk.sizeGiB ? `${disk.sizeGiB} GB` : '500 GB')));
@@ -2906,9 +2930,9 @@ function buildHostStorageBreakdown() {
       const hostRead = Number(Math.max(0, totalRead * 0.45).toFixed(2));
       const hostWrite = Number(Math.max(0, totalWrite * 0.45).toFixed(2));
       const hostIo = Number(Math.max(0, totalIo - vmIoSum > 0 ? totalIo - vmIoSum : hostRead + hostWrite).toFixed(2));
-      addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, hostGb, hostIo);
+      addSummary('__host__', { key: '__host__', name: '宿主机', kind: 'host', color: hostColor }, hostGb, hostIo);
 
-      const hostCap = { key: '__host__', name: '宿主', kind: 'host', color: hostColor, actualGb: hostGb };
+      const hostCap = { key: '__host__', name: '宿主机', kind: 'host', color: hostColor, actualGb: hostGb };
       const capConsumers = arrangeHostConsumers({
         hostItem: hostCap,
         vmItems: vmCapConsumers,
@@ -2919,7 +2943,7 @@ function buildHostStorageBreakdown() {
         ? [...capConsumers, { key: '__free__', name: '空闲', kind: 'free', color: 'rgba(128, 136, 148, 0.32)', actualGb: freeGb }]
         : capConsumers;
       const ioConsumers = arrangeHostConsumers({
-        hostItem: { key: '__host__', name: '宿主', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIo, iops: 0, queue: 0 },
+        hostItem: { key: '__host__', name: '宿主机', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIo, iops: 0, queue: 0 },
         vmItems: vmIoConsumers,
         valueKey: 'totalMb',
         colorOrder
@@ -2965,7 +2989,7 @@ function buildHostStorageBreakdown() {
       prev.totalMb = Number((prev.totalMb + ioMb).toFixed(2));
       totalsByKey.set(key, prev);
     };
-    addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, 0, 0);
+    addSummary('__host__', { key: '__host__', name: '宿主机', kind: 'host', color: hostColor }, 0, 0);
 
     const onlineNonPtIndexes = diskList
       .map((d, idx) => (!d.offline && d.passthroughVmIdx === undefined ? idx : -1))
@@ -3099,9 +3123,9 @@ function buildHostStorageBreakdown() {
 
       const ioMap = new Map(vmIoConsumers.map((c) => [c.key, c.totalMb]));
       vmCapConsumers.forEach((c) => addSummary(c.key, c, c.actualGb, ioMap.get(c.key) || 0));
-      addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, hostGb, hostIoTotal);
+      addSummary('__host__', { key: '__host__', name: '宿主机', kind: 'host', color: hostColor }, hostGb, hostIoTotal);
 
-      const hostCap = hostGb > 0.01 ? { key: '__host__', name: '宿主', kind: 'host', color: hostColor, actualGb: hostGb } : null;
+      const hostCap = hostGb > 0.01 ? { key: '__host__', name: '宿主机', kind: 'host', color: hostColor, actualGb: hostGb } : null;
       const capConsumers = arrangeHostConsumers({
         hostItem: hostCap,
         vmItems: vmCapConsumers,
@@ -3112,7 +3136,7 @@ function buildHostStorageBreakdown() {
         ? [...capConsumers, { key: '__free__', name: '空闲', kind: 'free', color: 'rgba(128, 136, 148, 0.32)', actualGb: freeGb }]
         : capConsumers;
       const ioConsumers = arrangeHostConsumers({
-        hostItem: { key: '__host__', name: '宿主', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIoTotal, iops: 120, queue: 1 },
+        hostItem: { key: '__host__', name: '宿主机', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIoTotal, iops: 120, queue: 1 },
         vmItems: vmIoConsumers,
         valueKey: 'totalMb',
         colorOrder
@@ -3163,7 +3187,7 @@ function buildHostStorageBreakdown() {
     prev.totalMb = Number((prev.totalMb + ioMb).toFixed(2));
     totalsByKey.set(key, prev);
   };
-  addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, 0, 0);
+  addSummary('__host__', { key: '__host__', name: '宿主机', kind: 'host', color: hostColor }, 0, 0);
   vms.forEach((vm) => addSummary(vm.key, { ...vm, kind: 'vm' }, 0, 0));
 
   const onlineDisks = diskList.filter((d) => !d.offline);
@@ -3254,9 +3278,9 @@ function buildHostStorageBreakdown() {
 
     const ioMap = new Map(vmIoConsumers.map((c) => [c.key, c.totalMb]));
     vmCapConsumers.forEach((c) => addSummary(c.key, c, c.actualGb, ioMap.get(c.key) || 0));
-    addSummary('__host__', { key: '__host__', name: '宿主', kind: 'host', color: hostColor }, hostGb, hostIoTotal);
+    addSummary('__host__', { key: '__host__', name: '宿主机', kind: 'host', color: hostColor }, hostGb, hostIoTotal);
 
-    const hostCap = { key: '__host__', name: '宿主', kind: 'host', color: hostColor, actualGb: hostGb };
+    const hostCap = { key: '__host__', name: '宿主机', kind: 'host', color: hostColor, actualGb: hostGb };
     const capConsumers = arrangeHostConsumers({
       hostItem: hostCap,
       vmItems: vmCapConsumers,
@@ -3267,7 +3291,7 @@ function buildHostStorageBreakdown() {
       ? [...capConsumers, { key: '__free__', name: '空闲', kind: 'free', color: 'rgba(128, 136, 148, 0.32)', actualGb: freeGb }]
       : capConsumers;
     const ioConsumers = arrangeHostConsumers({
-      hostItem: { key: '__host__', name: '宿主', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIoTotal, iops: disk.number === 0 ? 310 : 95, queue: 1 },
+      hostItem: { key: '__host__', name: '宿主机', kind: 'host', color: hostColor, readMb: hostRead, writeMb: hostWrite, totalMb: hostIoTotal, iops: disk.number === 0 ? 310 : 95, queue: 1 },
       vmItems: vmIoConsumers,
       valueKey: 'totalMb',
       colorOrder
@@ -3303,7 +3327,7 @@ function renderHostStorageLegendSidebar(storageData, hoveredKey) {
   const selectedSet = new Set(hostState.selectedStorageKeys || []);
   const makeChip = (it) => {
     const chipReading = formatStorageSizeGb(it.actualGb);
-    const chipTitle = `${it.name}，实占 ${chipReading}，速率 ${formatStorageRateMb(it.totalMb)}`;
+    const chipTitle = `${it.name}，实占 ${chipReading}，速率 ${formatStorageRateMb(it.readMb || 0)} / ${formatStorageRateMb(it.writeMb || 0)}`;
     return `
       <button type="button"
         class="host-led-chip ${selectedSet.has(it.key) ? 'is-selected' : ''} ${hoveredKey === it.key ? 'is-hovered' : ''}"
@@ -3395,7 +3419,7 @@ function getStorageDiskMeta(card, focusSet, orderedItems) {
   const focusedWrite = matchedIo.reduce((s, c) => s + (c.writeMb || 0), 0);
 
   const isOfflineEmpty = Boolean(disk.offline) && capConsumers.length === 0;
-  const hasFocusMatch = !focusSet || (isOfflineEmpty ? !focusSet : (matchedCap.length > 0 || matchedIo.length > 0));
+  const hasFocusMatch = !focusSet || (isOfflineEmpty ? focusSet.has('__host__') : (matchedCap.length > 0 || matchedIo.length > 0));
   const headCapReading = focusSet
     ? formatStorageSizeGb(focusedActualGb)
     : formatStoragePairReading(actualUsedGb, sizeGb);
@@ -4232,7 +4256,7 @@ export function buildHostNetworkTopology() {
       isSwitchIcon: false,
       accentColor: isConnected ? switchModeAccent(switchObj || mode) : '#94A3B8',
       name,
-      subText: !isConnected ? (switchName ? `未连接，目标 ${switchName}` : '未连接')
+      subText: !isConnected ? (switchName ? `已断开（${switchName}）` : '已断开')
         : isLegacy ? 'Legacy Network Adapter' : 'Hyper-V Network Adapter',
       subRightText: cleanVlan,
       badgeLabel,
@@ -4373,7 +4397,7 @@ export function buildHostNetworkTopology() {
     : { wired: '#4CC2FF', wifi: '#38BDF8', cellular: '#F59E0B', tunnel: '#10B981' };
 
   const getSwitchShortBadge = (sw) => {
-    if (sw.mode === 'Unknown') return '未识别';
+    if (sw.mode === 'Unknown') return '未知';
     if (sw.mode === 'Bridge') return '桥接';
     if (sw.mode === 'NAT') return 'NAT';
     return resolveSwitchKind(sw) === 'Internal' ? '内网' : '隔离';
@@ -4811,7 +4835,7 @@ export function buildHostNetworkTopology() {
   const hostNodeCenter = {
     nodeId: 'host-os',
     kind: 'host',
-    name: '宿主 OS',
+    name: '宿主机 OS',
     running: true,
     color: hostColor,
     hasRouteBus,
@@ -5888,7 +5912,6 @@ function renderHostNetworkOverview() {
 
   const pathsSvg = `
     <g class="host-topo-wires-layer">${fgWiresSvg}</g>
-    <g class="host-topo-pills-layer">${pillsSvg}</g>
   `;
 
   const colHeadersHtml = topo.showColHeaders
@@ -6042,7 +6065,7 @@ function renderHostNetworkOverview() {
       `
       : '';
     const portsHtml = !r.ports.length
-      ? `<div class="host-topo-port-card ${styleCls} is-empty-port"><span>${r.kind === 'host' ? '未连接网络端口' : '未添加网络适配器'}</span></div>`
+      ? `<div class="host-topo-port-card ${styleCls} is-empty-port"><span>${r.kind === 'host' ? '无宿主机网络接口' : '未添加网卡'}</span></div>`
       : r.ports
           .map((p) => {
             const pSelected = hostState.selectedTopoNode === p.id;
@@ -6164,12 +6187,10 @@ function renderHostNetworkOverview() {
                 : ''
             }
             <div class="host-sw-validation-bar host-topo-val-bar" id="hostSwCreateError" ${validation.error ? '' : 'hidden'}>
-              <span class="fi">&#xE7BA;</span>
               <span id="hostSwCreateErrorText">${esc(validation.error)}</span>
             </div>
           </div>
-          <div class="host-topo-drawer-foot">
-            <button type="button" class="winui-btn" data-topo-drawer-close="1">取消</button>
+          <div class="host-topo-drawer-foot" style="justify-content:flex-end;">
             <button type="button" class="winui-btn primary" id="hostSwCreateSubmitBtn" data-sw-create-submit="1" ${validation.valid ? '' : 'disabled'}>创建</button>
           </div>
         </div>
@@ -6238,12 +6259,11 @@ function renderHostNetworkOverview() {
                 : ''
             }
             <div class="host-sw-validation-bar host-topo-val-bar" id="hostSwEditError" ${!readOnly && validation.error ? '' : 'hidden'}>
-              <span class="fi">&#xE7BA;</span>
               <span id="hostSwEditErrorText">${esc(!readOnly ? validation.error : '')}</span>
             </div>
             ${
               confirmingDelete
-                ? `<div class="host-topo-note is-warn"><span class="fi">&#xE7BA;</span><span>删除后已接入的虚拟机网卡将变为未连接状态，且无法撤销。</span></div>`
+                ? `<div class="host-topo-note is-warn"><span>删除后已接入的虚拟机网卡将变为未连接状态，且无法撤销</span></div>`
                 : ''
             }
           </div>
@@ -6254,10 +6274,7 @@ function renderHostNetworkOverview() {
             <div class="host-topo-foot-left">
               ${
                 confirmingDelete
-                  ? `
-                <button type="button" class="winui-btn host-sw-danger-btn" data-sw-delete-confirm="${esc(sw.id)}">确认删除</button>
-                <button type="button" class="winui-btn" data-sw-delete-cancel="1">取消</button>
-              `
+                  ? `<button type="button" class="winui-btn host-sw-danger-btn" data-sw-delete-confirm="${esc(sw.id)}"><span class="fi" style="font-size:12px;">&#xE74D;</span><span>确认删除</span></button>`
                   : `<button type="button" class="winui-btn host-sw-subtle-danger-btn" data-sw-delete-ask="${esc(sw.id)}"><span class="fi" style="font-size:12px;">&#xE74D;</span><span>删除</span></button>`
               }
             </div>
@@ -6289,7 +6306,7 @@ function renderHostNetworkOverview() {
         y: n.portAnchorY,
         color: n.mediaColor || '#3898EC',
         connected: true,
-        title: `${n.nic.name}：拖拽端点连接到虚拟交换机`
+        title: '拖拽端点桥接到虚拟交换机'
       });
     });
     const nicByIdMap = new Map((hostState.nics || []).map((n) => [n.id, n]));
@@ -6306,7 +6323,7 @@ function renderHostNetworkOverview() {
         y: p.anchorY,
         color: p.accentColor || '#3898EC',
         connected: false,
-        title: `${nic.name}：拖拽端点桥接到虚拟交换机`
+        title: '拖拽端点桥接到虚拟交换机'
       });
     });
     (topo.switchNodes || []).forEach((s) => {
@@ -6321,7 +6338,7 @@ function renderHostNetworkOverview() {
           y: s.portInY,
           color: s.modeColor || '#3898EC',
           connected: true,
-          title: `${s.sw.name} 上联端点：拖拽更换桥接物理网卡`
+          title: '拖拽端点更换桥接物理网卡'
         });
       }
       topoSockets.push({
@@ -6333,7 +6350,7 @@ function renderHostNetworkOverview() {
         y: s.portOutY,
         color: s.modeColor || '#3898EC',
         connected: (s.sw.endpoints || []).length > 0,
-        title: `${s.sw.name} 接入端点：拖拽连接到虚拟机网卡或宿主 OS`
+        title: '拖拽端点连接到虚拟机网卡或宿主机 OS'
       });
     });
     (topo.rightNodes || []).forEach((r) => {
@@ -6349,9 +6366,7 @@ function renderHostNetworkOverview() {
           y: p.anchorY,
           color: p.isConnected ? (p.accentColor || r.color) : '#94A3B8',
           connected: Boolean(p.isConnected),
-          title: p.isConnected
-            ? `${r.name} / ${p.name}：拖拽端点换线，拉空拆线`
-            : `${r.name} / ${p.name}：拖拽端点接入虚拟交换机`
+          title: '拖拽端点接入或更换交换机，拉空拆线'
         });
       });
     });
@@ -6374,7 +6389,7 @@ function renderHostNetworkOverview() {
   const topoInspectorHtml = renderHostTopoInspectorHtml();
   const isCreateDrawerOpen = hostState.topoInspector?.kind === 'create-switch';
   const topoAddBtnHtml = !hostState.isLive
-    ? `<button type="button" class="host-topo-add-btn ${isCreateDrawerOpen ? 'is-active' : ''}" id="hostTopoCreateSwitchBtn" data-topo-keep-open="1" title="新建虚拟交换机" aria-label="新建虚拟交换机"><span class="fi">&#xE710;</span></button>`
+    ? `<button type="button" class="host-topo-add-btn ${isCreateDrawerOpen ? 'is-active' : ''}" id="hostTopoCreateSwitchBtn" data-topo-keep-open="1" title="新建交换机" aria-label="新建交换机"><span class="fi">&#xE710;</span></button>`
     : '';
 
   const stageHtml = `
@@ -6873,7 +6888,7 @@ function renderResourceTab() {
           <div class="host-cpu-section ${sockMeta.hasFocus ? '' : 'is-dimmed'}" data-cpu-socket="${sock.socketIdx}">
             <div class="host-cpu-head">
               <div class="host-gpu-head-left">
-                <div class="host-gpu-head-icon"><span class="fi">&#xF58E;</span></div>
+                <div class="host-gpu-head-icon"><span class="fi" style="transform:rotate(90deg);display:inline-block;">&#xF58E;</span></div>
                 <div class="host-gpu-head-title-row">
                   ${headTitleHtml}
                   ${inlineNumaHtml}
@@ -7511,19 +7526,19 @@ function renderEnvSectionHtml() {
   const pendingServer = Boolean(hostState.saved.serverProductTypeSpoof) && !hostState.isWindowsServer;
   const hvMeta = getHyperVServiceStateMeta(hostState.hyperVServiceState);
   const cpuVirtInfo = hostState.cpuVirtOk
-    ? '已在处理器或固件层面启用硬件虚拟化扩展，支持运行 Hyper-V 虚拟机。'
-    : '未检测到可用的硬件虚拟化支持，请在 BIOS 或 UEFI 中开启 Intel VT-x、AMD SVM 或嵌套虚拟化。';
+    ? '硬件虚拟化已启用，CPU 支持运行 Hyper-V 虚拟机'
+    : '未检测到硬件虚拟化支持。请在 BIOS 或 UEFI 中启用虚拟化。如果宿主机本身是虚拟机，请启用嵌套虚拟化。';
   const gpuPvInfo = hostState.gpuPvOk
-    ? 'GPU-PV 需要 Windows 10 1803 (Build 17134) 及以上版本。'
-    : '当前系统版本低于 Build 17134，不支持 GPU-PV 分区功能。';
+    ? 'GPU-PV 需要 Windows 10 1803 (Build 17134) 及以上版本'
+    : '当前系统版本低于 GPU-PV 所需的 Windows 10 1803 (Build 17134)';
   const iommuInfo = hostState.iommuOk
-    ? '系统已启用硬件 DMA 保护与地址重映射隔离，满足设备直通安全前提。'
-    : '未检测到硬件 IOMMU / SMMU DMA 保护，请在固件中启用相关虚拟化 IO 选项。';
+    ? '宿主机检测到硬件 DMA 保护，满足 PCIe 设备直通的地址隔离要求'
+    : '未检测到硬件 DMA 保护，请在宿主机固件中启用 IOMMU 或 SMMU';
   const serverInfo = hostState.isWindowsServer
-    ? '当前宿主属于 Windows Server 产品类型，原生 PCIe 设备直通 (DDA) 已可用。'
+    ? '当前宿主机属于 Windows Server 产品类型，支持原生 PCIe 设备直通 (DDA)'
     : pendingServer
-      ? '工作站系统默认禁用原生 PCIe 设备直通 (DDA)，当前已配置切换为 ServerNT，重启宿主后生效。'
-      : '仅 Windows Server 系统支持微软原生 PCIe 设备直通 (DDA)，当前处于工作站系统环境。';
+      ? '原生 PCIe 设备直通 (DDA) 需要 Windows Server。宿主机已配置切换为 ServerNT，重启后生效。'
+      : '当前宿主机属于工作站产品类型，原生 PCIe 设备直通 (DDA) 需要 Windows Server';
   const hypervActionHtml = hvMeta.action
     ? `<button type="button" class="winui-btn ${hvMeta.action.cls || ''}" id="hostToggleHyperVBtn"${hvMeta.action.disabled ? ' disabled' : ''} style="flex-shrink:0;">${esc(hvMeta.action.label)}</button>`
     : '';
@@ -7606,14 +7621,14 @@ function renderPolicyTab() {
       <div class="proc-group-stack">
         <div class="isa-card uniform-1row">
           <div class="isa-card-row">
-            ${labelHtml('虚拟机默认位置', '新建与导入虚拟机时的统一存放目录，配置文件与新建虚拟硬盘将保存在同一文件夹内。')}
+            ${labelHtml('虚拟机默认位置', '新建虚拟机配置文件 (.vmcx) 的默认存放目录')}
             <div class="host-path-row" style="width:360px;flex-shrink:0;">
               <input type="text" class="winui-textbox" style="height:36px;" value="${esc(hostState.draft.defaultVmPath)}" readonly />
               <button type="button" class="winui-btn" data-host-pick="vm">选择</button>
             </div>
           </div>
         </div>
-        ${policySwitchCardHtml('enhancedSession', '增强会话模式', '主机侧许可：允许虚拟机控制台通过增强会话连接。')}
+        ${policySwitchCardHtml('enhancedSession', '增强会话模式', '主机侧许可：允许虚拟机控制台通过增强会话连接')}
         ${policySwitchCardHtml('volumeAutoMount', '插入磁盘自动挂载盘符', '控制 Windows 检测到新磁盘或新分区时是否自动分配盘符并挂载。关闭后，新接入的卷不会自动显示盘符，需要手动分配。')}
         <div class="isa-card uniform-1row">
           <div class="isa-card-row">
@@ -7683,22 +7698,27 @@ function renderPolicyTab() {
       <div class="proc-group-stack">
         <div class="isa-card uniform-1row">
           <div class="isa-card-row">
-            ${labelHtml('调度器', '经典 / 核心 / 根三种 Hyper-V CPU 调度模式，更改后需重启宿主生效。')}
+            ${labelHtml('调度器', '经典 / 核心 / 根三种 Hyper-V CPU 调度模式，更改后需重启宿主机生效')}
             <div class="isa-pill-track cols-3" style="width:310px;flex-shrink:0;">${schedBtns}</div>
           </div>
+          ${
+            hostState.runningScheduler && hostState.runningScheduler !== hostState.saved.scheduler
+              ? `<div style="margin-top:8px;font-size:12px;color:var(--SystemFillColorCautionBrush);">下次启动配置：${esc(getSchedulerLabel(hostState.saved.scheduler, true))}（当前正在运行：${esc(getSchedulerLabel(hostState.runningScheduler, true))}）</div>`
+              : ''
+          }
         </div>
         <div class="isa-card">
           <div class="host-sched-guide">${schedGuideHtml}</div>
         </div>
-        ${policySwitchCardHtml('numaSpanning', 'NUMA 跨越', '仅对多 NUMA 节点处理器生效。开启后允许虚拟机跨节点分配内存，但会增加内存延迟。')}
+        ${policySwitchCardHtml('numaSpanning', 'NUMA 跨越', '仅对多 NUMA 节点 CPU 生效。开启后允许虚拟机跨节点分配内存，但会增加内存延迟。')}
       </div>
     `;
   } else {
     contentHtml = `
       <div class="proc-group-stack">
-        ${policySwitchCardHtml('pciePolicyUnlocked', '解锁消费级硬件限制', '关闭 RequireSecureDeviceAssignment 和 RequireSupportedDeviceAssignment 两项检查，使消费级硬件或未认证设备也能显卡分区或设备直通。')}
-        ${policySwitchCardHtml('nativeNvme', '主机原生 NVMe', '绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。需重启宿主机生效，部分设备可能不兼容。')}
-        ${policySwitchCardHtml('openHclFirmware', '从文件加载 OpenHCL 固件', '允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境。')}
+        ${policySwitchCardHtml('pciePolicyUnlocked', '解锁消费级硬件限制', '关闭安全与受支持设备分配检查，使消费级或未认证硬件也能启用 GPU 分区或设备直通')}
+        ${policySwitchCardHtml('nativeNvme', '宿主机原生 NVMe', '绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。需重启宿主机生效，部分设备可能不兼容。')}
+        ${policySwitchCardHtml('openHclFirmware', '从文件加载 OpenHCL 固件', '允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境')}
         ${policySwitchCardHtml('serverProductTypeSpoof', '切换系统为服务器版本', '')}
       </div>
     `;
@@ -8158,14 +8178,19 @@ function buildHostNoticeOverlaysHtml() {
         }
       }
     } else {
+      const rawNotice = String(hostState.notice.text || '');
+      const hasOverflow = rawNotice.includes('\n') || rawNotice.length > 60;
       const iconMap = { warning: '&#xF13C;', info: '&#xE946;', error: '&#xE711;' };
       bannerHtml = `
         <div class="winui-floating-banner is-${sev}" role="alert">
           <span class="winui-floating-banner-badge"><span class="fi">${iconMap[sev] || '&#xE946;'}</span></span>
-          <span class="winui-floating-banner-text">${esc(hostState.notice.text)}</span>
-          <button type="button" class="winui-floating-banner-close" id="hostNoticeCloseBtn" title="关闭">
-            <span class="fi" style="font-size:11px;">&#xE711;</span>
-          </button>
+          <span class="winui-floating-banner-text">${esc(rawNotice)}</span>
+          <div class="winui-floating-banner-actions">
+            ${hasOverflow ? `<button type="button" class="winui-btn winui-floating-banner-details" id="hostNoticeDetailsBtn">查看详情</button>` : ''}
+            <button type="button" class="winui-floating-banner-close" id="hostNoticeCloseBtn" title="关闭">
+              <span class="fi" style="font-size:11px;">&#xE711;</span>
+            </button>
+          </div>
         </div>
       `;
     }
@@ -9407,6 +9432,15 @@ export function initHostPage(options = {}) {
       return;
     }
 
+    if (e.target.closest('#hostNoticeDetailsBtn')) {
+      const modal = document.getElementById('vmNoticeDetailsModal');
+      const titleEl = document.getElementById('vmNoticeDetailsTitle');
+      const textEl = document.getElementById('vmNoticeDetailsText');
+      if (titleEl) titleEl.textContent = '详细信息';
+      if (textEl) textEl.textContent = String(hostState.notice?.text || '');
+      if (modal) modal.hidden = false;
+      return;
+    }
     if (e.target.closest('#hostNoticeCloseBtn')) {
       hostState.notice = null;
       renderHostPage();
@@ -9809,7 +9843,7 @@ export function initHostPage(options = {}) {
             hostState.draft.scheduler = next;
             hostState.saved.scheduler = next;
           },
-          { severity: 'warning', text: `调度器已切换为“${getSchedulerLabel(next, true)}”，需重启宿主后生效。` }
+          { severity: 'warning', text: `调度器已切换为“${getSchedulerLabel(next, true)}”，需重启宿主机后生效` }
         );
       } else {
         renderHostPage();
@@ -9854,11 +9888,21 @@ export function initHostPage(options = {}) {
       const key = draftSw.getAttribute('data-host-draft-switch');
       if (key && key in hostState.draft) {
         const next = !hostState.draft[key];
+        if (key === 'serverProductTypeSpoof') {
+          const confirmed = typeof window !== 'undefined' && typeof window.confirm === 'function'
+            ? window.confirm(
+                next
+                  ? '确认切换系统产品类型\n\n开启后将把宿主机产品类型切换为服务器版本（ServerNT），重启宿主机后生效，以启用原生 PCIe 设备直通 (DDA)。部分依赖工作站产品类型的软件或驱动可能受影响，确定继续吗？'
+                  : '确认切换系统产品类型\n\n关闭后将恢复为工作站产品类型（WinNT），重启宿主机后生效。确定继续吗？'
+              )
+            : true;
+          if (!confirmed) return;
+        }
         const notice =
           key === 'serverProductTypeSpoof'
             ? { severity: 'warning', text: '已提交，需重启宿主机后生效' }
             : key === 'nativeNvme'
-              ? { severity: 'warning', text: '主机原生 NVMe 已更新，需重启宿主后生效。' }
+              ? { severity: 'warning', text: '宿主机原生 NVMe 已更新，需重启宿主机后生效' }
               : { severity: 'success', text: '已应用' };
         dispatchHostMutation(
           key,
@@ -9932,11 +9976,24 @@ export function initHostPage(options = {}) {
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && hostState.switchComboOpen) {
+      if (e.key !== 'Escape') return;
+      if (hostState.switchComboOpen) {
         hostState.switchComboOpen = null;
         renderHostAndNetworkPages();
+        return;
       }
-      if (e.key === 'Escape' && hostState.topoFullscreen) {
+      if (hostState.topoInspector) {
+        if (hostState.topoInspector.kind === 'switch' && hostState.topoInspector.switchId) {
+          delete hostState.switchEditDrafts[hostState.topoInspector.switchId];
+        }
+        hostState.topoInspector = null;
+        hostState.selectedTopoNode = null;
+        hostState.switchDeleteConfirmId = null;
+        hostState.topoRightInset = 0;
+        renderHostPage();
+        return;
+      }
+      if (hostState.topoFullscreen) {
         hostState.topoFullscreen = false;
         hostState.topoAutoFit = true;
         renderHostPage();
@@ -9957,7 +10014,16 @@ export function initHostPage(options = {}) {
     rootEl.dataset.swBound = 'true';
 
     rootEl.addEventListener('click', (e) => {
-      if (e.target.closest('#hostNoticeCloseBtn')) {
+      if (e.target.closest('#hostNoticeDetailsBtn')) {
+      const modal = document.getElementById('vmNoticeDetailsModal');
+      const titleEl = document.getElementById('vmNoticeDetailsTitle');
+      const textEl = document.getElementById('vmNoticeDetailsText');
+      if (titleEl) titleEl.textContent = '详细信息';
+      if (textEl) textEl.textContent = String(hostState.notice?.text || '');
+      if (modal) modal.hidden = false;
+      return;
+    }
+    if (e.target.closest('#hostNoticeCloseBtn')) {
         hostState.notice = null;
         renderHostAndNetworkPages();
         return;

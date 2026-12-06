@@ -61,7 +61,7 @@ export function initUiDesignWorkbench() {
     storageSpeedIdle: 'hide-idle',
     colorScheme: 'fluent-distinct',
     colorOrder: 'host-first-desc',
-    overviewResource: 'net',
+    overviewResource: 'env',
     switchScenario: 'standard',
     uiTheme: 'dark'
   };
@@ -319,17 +319,17 @@ export function initUiDesignWorkbench() {
       osType: 'Windows', // matched from OS_TYPES
       sourceFile: '', // selected or dropped file path
       sourceKind: '', // '' | 'iso' | 'disk' | 'esd' | 'empty'
-      name: 'Windows 11',
+      name: 'NewVM',
       path: resolveAppDefaultVmPath(),
       manualPathEdited: false,
       diskMode: 'iso', // 'iso' | 'existing' | 'empty'
       isoPath: '',
-      diskSizeGb: 64,
+      diskSizeGb: 128,
       diskType: 'Dynamic', // 'Dynamic' | 'Fixed'
       existingDiskPath: '',
       createDiffDisk: false,
       cpuCount: 4,
-      memoryGb: 8,
+      memoryGb: 4,
       switchName: 'Default Switch',
       startAfterCreate: true,
       quantity: 1,
@@ -338,7 +338,7 @@ export function initUiDesignWorkbench() {
       secureBoot: true,
       secureBootTemplate: 'MicrosoftWindows',
       tpm: true,
-      dynamicMemory: false,
+      dynamicMemory: true,
       nestedVirtualization: false,
       snapshotsEnabled: true,
       isolation: 'Disabled',
@@ -381,7 +381,7 @@ export function initUiDesignWorkbench() {
     vmScreenPreviewOpen: false,
     vmScreenRefreshSeq: 1,
     stressDataMode: false,
-    tcSelected: { kind: 'mem', idx: 0 },
+    tcSelected: { kind: 'cpu', idx: 0 },
     selectedDeviceTab: 0,    // 0: 显卡, 1: 存储, 2: 网卡
     selectedGpuIdx: 0,
     selectedDiskIdx: 0,
@@ -517,7 +517,7 @@ export function initUiDesignWorkbench() {
     },
     useThemeAccentForHeader: true,
     accentHex: '#4CC2FF',
-    themeMode: 'dark',
+    themeMode: 'default',
     language: 'system',
     autoStartMode: 'off', // 'off' | 'normal' | 'silent'
     closeBehavior: 'exit', // 'exit' | 'tray'
@@ -1329,17 +1329,29 @@ export function initUiDesignWorkbench() {
     return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
   }
 
+  function getContrastOnColor(hex) {
+    const clean = String(hex || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#000000';
+    const n = parseInt(clean, 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.58 ? '#000000' : '#FFFFFF';
+  }
+
   function applyAccentVariables() {
-    const rgb = hexToRgbTuple(state.accentHex);
-    winEl.style.setProperty('--VmAccentColor', state.accentHex);
+    const isLight = winEl.getAttribute('data-theme') === 'light';
+    const effectiveAccent = state.useThemeAccentForHeader ? state.accentHex : (isLight ? '#5A5A5A' : '#BEBEBE');
+    const rgb = hexToRgbTuple(effectiveAccent);
+    winEl.style.setProperty('--VmAccentColor', effectiveAccent);
     winEl.style.setProperty('--VmAccentRgb', rgb);
-    winEl.style.setProperty('--VmAccentBrush', state.accentHex);
+    winEl.style.setProperty('--VmAccentBrush', effectiveAccent);
     if (state.useThemeAccentForHeader) {
       winEl.style.setProperty('--VmHeaderCheckedBrush', state.accentHex);
-      winEl.style.setProperty('--VmHeaderForegroundBrush', '#000000');
+      winEl.style.setProperty('--VmHeaderForegroundBrush', getContrastOnColor(state.accentHex));
     } else {
-      const isLight = winEl.getAttribute('data-theme') === 'light';
-      winEl.style.setProperty('--VmHeaderCheckedBrush', isLight ? '#DCDCDC' : '#3A3A3A');
+      winEl.style.setProperty('--VmHeaderCheckedBrush', isLight ? '#E9E9E9' : '#393939');
       winEl.style.setProperty('--VmHeaderForegroundBrush', isLight ? '#000000' : '#FFFFFF');
     }
     winEl.style.setProperty('--VmChartFillBrush', `rgba(${rgb}, 0.25)`);
@@ -1419,7 +1431,7 @@ export function initUiDesignWorkbench() {
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
-    const explicitOverflow = lines.length > 2 || rawText.length > 110;
+    const explicitOverflow = lines.length > 1 || rawText.length > 60;
     bannerTxt.textContent = lines.length > 2 ? lines.join(' ') : rawText;
     banner.hidden = false;
     if (detailsBtn) {
@@ -1716,10 +1728,10 @@ export function initUiDesignWorkbench() {
             ` : ''}
           </div>
           <div class="vm-delete-footer">
-            <button type="button" class="vm-add-btn-sm" id="vmDeleteCancelBtn">取消</button>
             <button type="button" class="vm-delete-danger-btn" id="vmDeleteConfirmBtn">
               ${deleteDisks ? '确认彻底删除' : '确认删除'}
             </button>
+            <button type="button" class="vm-add-btn-sm" id="vmDeleteCancelBtn">取消</button>
           </div>
         </div>
       `;
@@ -1803,7 +1815,7 @@ export function initUiDesignWorkbench() {
     menu.className = 'cp-ctx-menu vm-list-ctx-menu';
     menu.innerHTML = `
       <button type="button" class="cp-ctx-item" data-blank-ctx="new-group">
-        <span class="fi">&#xE8F4;</span><span>新建分组</span>
+        <span class="fi">&#xE8F4;</span><span>新建分组…</span>
       </button>
       ${vmGroupsState.length > 0 ? `
         <div class="cp-ctx-sep"></div>
@@ -1882,9 +1894,6 @@ export function initUiDesignWorkbench() {
       <button type="button" class="cp-ctx-item" data-vm-ctx="open-folder">
         <span class="fi">&#xE838;</span><span>打开文件夹</span>
       </button>
-      <button type="button" class="cp-ctx-item" data-vm-ctx="export">
-        <span class="fi">&#xEDE1;</span><span>导出</span>
-      </button>
       <div class="cp-ctx-sep"></div>
       <button type="button" class="cp-ctx-item" data-vm-ctx="rename">
         <span class="fi">&#xE8AC;</span><span>重命名</span>
@@ -1932,8 +1941,6 @@ export function initUiDesignWorkbench() {
           toggleVmPower();
         } else if (action === 'open-folder') {
           showNotice(`将打开 ${vm.name} 的配置所在目录`, 'info');
-        } else if (action === 'export') {
-          showNotice(`即将导出虚拟机 ${vm.name}`, 'info');
         } else if (action === 'rename') {
           renamingVmId = vm.id;
           renderVmList();
@@ -1962,7 +1969,21 @@ export function initUiDesignWorkbench() {
     const container = document.getElementById('vmListContainer');
     if (!container) return;
     const q = state.searchQuery.trim().toLowerCase();
-    const filtered = activeVms.filter((vm) => !q || vm.name.toLowerCase().includes(q));
+    const sortVms = (list) =>
+      [...list].sort((a, b) => {
+        const aRun = a.running ? 0 : 1;
+        const bRun = b.running ? 0 : 1;
+        if (aRun !== bRun) return aRun - bRun;
+        return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+      });
+    const filtered = sortVms(
+      activeVms.filter(
+        (vm) =>
+          !q ||
+          String(vm.name || '').toLowerCase().includes(q) ||
+          String(vm.id || '').toLowerCase().includes(q)
+      )
+    );
     const filteredById = new Map(filtered.map((vm) => [vm.id, vm]));
 
     const vmRowIconHtml =
@@ -1975,7 +1996,7 @@ export function initUiDesignWorkbench() {
       const selected = vm.id === state.selectedVmId;
       const isRenaming = vm.id === renamingVmId;
       return `
-        <div class="vm-listitem ${selected ? 'selected' : ''} ${inGroup ? 'in-group' : ''}" data-vm-id="${escapeHtmlText(vm.id)}" draggable="${!isRenaming}">
+        <div class="vm-listitem ${selected ? 'selected' : ''} ${inGroup ? 'in-group' : ''}" data-vm-id="${escapeHtmlText(vm.id)}" title="${escapeHtmlText(vm.name)}" draggable="${!isRenaming}">
           <span class="vm-state-ellipse ${vm.running ? 'running' : ''}"></span>
           <span class="fi fi-vec vm-item-glyph">${vmRowIconHtml}</span>
           ${isRenaming
@@ -1989,14 +2010,14 @@ export function initUiDesignWorkbench() {
     let html = '';
 
     vmGroupsState.forEach((grp) => {
-      const members = grp.vmIds.map((id) => filteredById.get(id)).filter(Boolean);
+      const members = sortVms(grp.vmIds.map((id) => filteredById.get(id)).filter(Boolean));
       members.forEach((m) => groupedVmIds.add(m.id));
       if (q && members.length === 0) return;
 
       const isGrpRenaming = grp.id === renamingGroupId;
       const showCount = vmGroupBadgeMode === 'always' || (vmGroupBadgeMode === 'collapsed' && grp.collapsed && !q);
       html += `
-        <div class="vm-group-header" data-grp-id="${escapeHtmlText(grp.id)}">
+        <div class="vm-group-header" data-grp-id="${escapeHtmlText(grp.id)}" title="${escapeHtmlText(grp.name)}">
           <span class="fi vm-group-chevron">${grp.collapsed && !q ? '&#xE76C;' : '&#xE70D;'}</span>
           <span class="fi vm-group-icon">&#xE8B7;</span>
           ${isGrpRenaming
@@ -2624,8 +2645,10 @@ export function initUiDesignWorkbench() {
     const powerDropBtn = document.getElementById('vmPowerDropBtn');
     const powerFlyout = document.getElementById('vmPowerFlyout');
     if (powerWrap && powerMainBtn && powerDropBtn) {
+      const isSavedState = !vm.running && (String(vm.state || '').toLowerCase() === 'saved' || vm.saved === true || vm.stateText === '已保存');
+      const preferSave = String(state.defaultPowerAction || 'Shutdown').toLowerCase() === 'save';
       powerWrap.className = `power-split-wrap ${vm.running ? 'running' : 'stopped'}`;
-      powerMainBtn.textContent = vm.running ? '关机' : '启动';
+      powerMainBtn.textContent = vm.running ? (preferSave ? '保存状态' : '关机') : (isSavedState ? '恢复' : '启动');
       powerMainBtn.disabled = Boolean(vm._empty);
       powerDropBtn.hidden = !vm.running || Boolean(vm._empty);
       if ((!vm.running || vm._empty) && powerFlyout) powerFlyout.hidden = true;
@@ -2652,17 +2675,6 @@ export function initUiDesignWorkbench() {
     if (genTextEl) genTextEl.textContent = `${genNum}代`;
 
     const genSwitchBtn = document.getElementById('vmGenSwitchBtn');
-    if (genSwitchBtn && !genSwitchBtn.dataset.bound) {
-      genSwitchBtn.dataset.bound = '1';
-      genSwitchBtn.addEventListener('click', () => {
-        const curVm = getVm();
-        const nextGen = Number(curVm.generation || curVm.gen || 2) === 1 ? 2 : 1;
-        curVm.generation = nextGen;
-        curVm.gen = nextGen;
-        renderDashboardSummary();
-        renderActiveWorkspace();
-      });
-    }
 
     applyVmBadgeTipAttr(stateBadge, vm.running
       ? '虚拟机当前正在运行，可通过右侧按钮关机或重启。'
@@ -2671,9 +2683,9 @@ export function initUiDesignWorkbench() {
       ? '自上次启动或从已保存状态恢复以来的连续运行时长。'
       : '关机状态下不累计运行时长，开机后自动开始计时。', 'uptime');
     applyVmBadgeTipAttr(genSwitchBtn, genNum === 2
-      ? '第 2 代采用 UEFI 固件，支持安全启动与 vTPM（点击切换预览）。'
-      : '第 1 代采用传统 BIOS 固件，适配旧版系统（点击切换预览）。', 'gen');
-    applyVmBadgeTipAttr(stateVerWrap, '决定虚拟硬件功能与宿主兼容性的配置版本，支持升级但不支持降级。', 'state-ver');
+      ? '第 2 代采用 UEFI 固件，支持安全启动与 vTPM。'
+      : '第 1 代采用传统 BIOS 固件，适配旧版系统。', 'gen');
+    applyVmBadgeTipAttr(stateVerWrap, '决定虚拟硬件功能与宿主机兼容性的配置版本，支持升级但不支持降级。', 'state-ver');
     applyVmBadgeTipAttr(configBadgeBox, '汇总当前分配的虚拟处理器、内存与磁盘规格。', 'config');
 
     const cfgBadge = document.getElementById('vmConfigBadgeText');
@@ -3088,7 +3100,7 @@ export function initUiDesignWorkbench() {
         ? '同时多线程 (SMT)：多线程'
         : smtVal === 'SingleThread'
           ? '同时多线程 (SMT)：单线程'
-          : '同时多线程 (SMT)：继承宿主（自动）';
+          : '同时多线程 (SMT)：继承宿主机（自动）';
     return {
       hostCpuModel,
       nestedText: nestedOn ? '开启' : '关闭',
@@ -3100,7 +3112,7 @@ export function initUiDesignWorkbench() {
   function buildCpuCanvasHtml(vm, t, chartHeight = 84) {
     const meta = getCpuSummaryMeta(vm);
     const coreCards = t.coreSamples
-      .map((s, i) => createUsageChartHtml(`${i}`, vm.running, `${s.base}%`, s.pts, false, chartHeight))
+      .map((s, i) => createUsageChartHtml(`${i}`, vm.running, `${Number(s.base || 0).toFixed(1)}%`, s.pts, false, chartHeight))
       .join('');
     return `
       <div class="dt-core-grid">${coreCards}</div>
@@ -3206,7 +3218,7 @@ export function initUiDesignWorkbench() {
       smartPagingActive,
       smartPagingText: smartPagingActive
         ? serverAdapter.isLive
-          ? `${vm.smartPagingMiB} MB（使用中）`
+          ? `${formatMibCapacitySmart(vm.smartPagingMiB).text}（使用中）`
           : '256 MB（使用中）'
         : ''
     };
@@ -3235,14 +3247,14 @@ export function initUiDesignWorkbench() {
       itemDefs.push({
         title: '内存范围',
         valueHtml: meta.rangeHtml,
-        tooltip: `动态内存上下限 (${meta.rangeText})`
+        tooltip: '动态内存上下限 (Minimum ~ Maximum)'
       });
     }
     itemDefs.push(
       {
         title: '内存压力',
         valueHtml: escapeHtmlText(meta.pressureText),
-        tooltip: '来宾当前内存需求占已分配可见内存的百分比，超过 100% 表示内存吃紧',
+        tooltip: '虚拟机当前内存需求占已分配可见内存的百分比，超过 100% 表示内存吃紧',
         caution: meta.pressureHigh
       },
       {
@@ -3308,18 +3320,30 @@ export function initUiDesignWorkbench() {
     const vm = getVm();
     const liveTel = serverAdapter.isLive ? vm?.telemetry : null;
     if (liveTel && (Array.isArray(liveTel.gpu3dHistory) || Array.isArray(liveTel.gpuHistory))) {
+      const ptsCompute = (liveTel.gpuComputeHistory || [0, 0]).slice(-6);
+      const pts3d = (liveTel.gpu3dHistory || liveTel.gpuHistory || [0, 0]).slice(-6);
+      const ptsCopy = (liveTel.gpuCopyHistory || [0, 0]).slice(-6);
+      const ptsEnc = (liveTel.gpuEncHistory || [0, 0]).slice(-6);
+      const ptsDec = (liveTel.gpuDecHistory || [0, 0]).slice(-6);
+      const p3d = Number(liveTel.gpu3dPct ?? pts3d.at(-1) ?? 0);
+      const pCopy = Number(ptsCopy.at(-1) ?? 0);
+      const pEnc = Number(ptsEnc.at(-1) ?? 0);
+      const pDec = Number(ptsDec.at(-1) ?? 0);
+      const peakPct = isNpu ? Number(liveTel.gpuComputePct ?? ptsCompute.at(-1) ?? 0) : Math.max(p3d, pCopy, pEnc, pDec);
       return {
-        pct: isNpu ? (liveTel.gpuComputePct || 0) : (liveTel.gpu3dPct || 0),
-        ptsCompute: (liveTel.gpuComputeHistory || [0, 0]).slice(-6),
-        pts3d: (liveTel.gpu3dHistory || liveTel.gpuHistory || [0, 0]).slice(-6),
-        ptsCopy: (liveTel.gpuCopyHistory || [0, 0]).slice(-6),
-        ptsEnc: (liveTel.gpuEncHistory || [0, 0]).slice(-6),
-        ptsDec: (liveTel.gpuDecHistory || [0, 0]).slice(-6)
+        pct: peakPct,
+        pct3d: p3d,
+        ptsCompute,
+        pts3d,
+        ptsCopy,
+        ptsEnc,
+        ptsDec
       };
     }
     if (isNpu) {
       return {
-        pct: 12,
+        pct: 12.0,
+        pct3d: 12.0,
         ptsCompute: [6, 10, 14, 11, 13, 12],
         pts3d: [6, 10, 14, 11, 13, 12],
         ptsCopy: [0, 0, 0, 0, 0, 0],
@@ -3327,8 +3351,10 @@ export function initUiDesignWorkbench() {
         ptsDec: [0, 0, 0, 0, 0, 0]
       };
     }
+    const p3d = idx === 0 ? 18.0 : 6.0;
     return {
-      pct: idx === 0 ? 18 : 6,
+      pct: p3d,
+      pct3d: p3d,
       ptsCompute: [0, 0, 0, 0, 0, 0],
       pts3d: [10, 14, 22, 16, 19, 18],
       ptsCopy: [2, 3, 5, 4, 4, 4],
@@ -3358,18 +3384,19 @@ export function initUiDesignWorkbench() {
     const instText = gpu.instanceId || '--';
     const memoryTitle = isNpu ? '共享内存' : '显存';
     const memoryValue = formatMergedGpuMemory(gpu, active);
+    const fmtPct1 = (v) => `${Number(v || 0).toFixed(1)}%`;
     const chartsHtml = isNpu
       ? `
       <div class="gpu-charts-grid is-npu-single">
-        ${createUsageChartHtml('计算', active, `${live.pct}%`, live.ptsCompute || live.pts3d, true, chartHeight)}
+        ${createUsageChartHtml('计算', active, fmtPct1(live.pct), live.ptsCompute || live.pts3d, true, chartHeight)}
       </div>
     `
       : `
       <div class="gpu-charts-grid">
-        ${createUsageChartHtml('3D 渲染', active, `${live.pct}%`, live.pts3d, true, chartHeight)}
-        ${createUsageChartHtml('数据复制', active, `${live.ptsCopy.at(-1) ?? 0}%`, live.ptsCopy, true, chartHeight)}
-        ${createUsageChartHtml('视频编码', active, `${live.ptsEnc.at(-1) ?? 0}%`, live.ptsEnc, true, chartHeight)}
-        ${createUsageChartHtml('视频解码', active, `${live.ptsDec.at(-1) ?? 0}%`, live.ptsDec, true, chartHeight)}
+        ${createUsageChartHtml('3D 渲染', active, fmtPct1(live.pct3d ?? live.pct), live.pts3d, true, chartHeight)}
+        ${createUsageChartHtml('数据复制', active, fmtPct1(live.ptsCopy.at(-1) ?? 0), live.ptsCopy, true, chartHeight)}
+        ${createUsageChartHtml('视频编码', active, fmtPct1(live.ptsEnc.at(-1) ?? 0), live.ptsEnc, true, chartHeight)}
+        ${createUsageChartHtml('视频解码', active, fmtPct1(live.ptsDec.at(-1) ?? 0), live.ptsDec, true, chartHeight)}
       </div>
     `;
     const kvItems = [
@@ -3446,12 +3473,13 @@ export function initUiDesignWorkbench() {
     if (disk.driveType === 'DvdDrive') {
       const isPhysCd = disk.diskType === 'Physical';
       const hasMedia = isPhysCd || Boolean(disk.hasIsoMedia && disk.path);
-      const title = disk.title || (hasMedia ? 'ISO 镜像' : '空光驱');
+      const title = hasMedia ? (disk.title || 'ISO 镜像') : '虚拟光驱';
       const capText = hasMedia && disk.capacityText && disk.capacityText !== '--' ? disk.capacityText : hasMedia ? '已挂载' : '未挂载';
       const readRate = vm.running && hasMedia ? (disk.readRate && disk.readRate !== '0 B/s' ? disk.readRate : '6.4 MB/s') : '0 B/s';
       return {
         isPhysical: isPhysCd,
         isIso: true,
+        hasMedia,
         isDifferencing: false,
         isCheckpointAvhd: false,
         isStale: false,
@@ -3482,7 +3510,7 @@ export function initUiDesignWorkbench() {
         basePath: '',
         diffDepth: 0,
         pathTitle: '路径',
-        pathText: disk.path || '未挂载镜像',
+        pathText: disk.path || '未挂载',
         pathCopy: disk.path || ''
       };
     }
@@ -3888,7 +3916,7 @@ export function initUiDesignWorkbench() {
     const safeState = escapeHtmlText(stateText);
     const safeTip = escapeHtmlText(titleTip || stateText);
     const revealBtn = safeReveal
-      ? `<button class="dt-kv-head-copy" data-reveal="${safeReveal}" title="打开所在文件夹：${safeReveal}" type="button"><span class="fi fi-fluent" style="font-size:14px;">&#xF42F;</span></button>`
+      ? `<button class="dt-kv-head-copy" data-reveal="${safeReveal}" title="打开所在文件夹：${safeReveal}" type="button"><span class="fi" style="font-size:13px;">&#xE838;</span></button>`
       : '';
     const headActions = revealBtn ? `<span class="dt-kv-head-actions">${revealBtn}</span>` : '';
     const stateEl = `<span class="${stateCls}" title="${safeTip}">${safeState}</span>`;
@@ -3916,7 +3944,7 @@ export function initUiDesignWorkbench() {
     const fillStyle =
       ratioNum <= 0 ? 'width:0%;' : `width:${ratioPct.toFixed(1)}%;min-width:6px;`;
     const pctLabel = info.pctText || `${ratioPct.toFixed(1)}%`;
-    const tooltip = `文件占用 ${info.fileSizeText} / 虚拟容量 ${info.capacityText} (${pctLabel})`;
+    const tooltip = `文件占用 ${info.fileSizeText}，容量 ${info.capacityText}`;
     return { show: true, ratioPct, fillStyle, pctLabel, tooltip };
   }
 
@@ -3927,8 +3955,8 @@ export function initUiDesignWorkbench() {
     const rootBaseName = info.basePath ? String(info.basePath).split(/[\\/]/).pop() : '';
     const depthTip = depthLabel
       ? info.basePath && info.basePath !== info.parentPath
-        ? `当前位于第 ${info.diffDepth} 层差异盘，根基盘 ${rootBaseName}`
-        : `差异链深度第 ${info.diffDepth} 层`
+        ? `当前位于第 ${info.diffDepth} 层差异磁盘，根父盘 ${rootBaseName}`
+        : `差异磁盘深度第 ${info.diffDepth} 层`
       : '';
 
     const kvItems = [
@@ -3995,14 +4023,16 @@ export function initUiDesignWorkbench() {
     }
 
     const chartsHtml =
-      info.isIso && state.isoChartMode === 'single'
-        ? createUsageChartHtml('读取', active, info.readRate, info.readPts, false, chartHeight)
-        : `
-          <div class="transfer-charts-grid">
-            ${createUsageChartHtml('读取', active, info.readRate, info.readPts, false, chartHeight)}
-            ${createUsageChartHtml('写入', active && !info.isIso, info.writeRate, info.writePts, false, chartHeight)}
-          </div>
-        `;
+      info.isIso && info.hasMedia === false
+        ? ''
+        : info.isIso && state.isoChartMode === 'single'
+          ? createUsageChartHtml('读取', active, info.readRate, info.readPts, false, chartHeight)
+          : `
+            <div class="transfer-charts-grid">
+              ${createUsageChartHtml('读取', active, info.readRate, info.readPts, false, chartHeight)}
+              ${createUsageChartHtml('写入', active && !info.isIso, info.writeRate, info.writePts, false, chartHeight)}
+            </div>
+          `;
 
     return `
       ${capacityBarHtml}
@@ -4318,7 +4348,9 @@ export function initUiDesignWorkbench() {
       title = '内存';
       pill = '';
       sub = '';
-      reading = `${t.usedMemText} / ${t.totalMemText} GB`;
+      const usedSmart = formatMibCapacitySmart(vm.running ? Math.round((Number(vm.usedMemoryGb) || 0) * 1024) : 0);
+      const totalSmart = formatMibCapacitySmart(Math.round((Number(vm.memoryGb) || 0) * 1024));
+      reading = `${usedSmart.text} / ${totalSmart.text}`;
       cfgTab = 'memory';
       cfgSec = '0';
       cfgLabel = '内存';
@@ -4334,7 +4366,7 @@ export function initUiDesignWorkbench() {
       title = g ? g.name : (isNpu ? '未分配 NPU' : '未分配 GPU');
       pill = '';
       sub = '';
-      reading = vm.running && g ? `${live.pct}%` : g ? '0%' : '';
+      reading = vm.running && g ? `${Number(live.pct || 0).toFixed(1)}%` : g ? '0.0%' : '';
       cfgTab = 'devices';
       cfgDev = isNpu ? 'npu' : 'gpu';
       cfgSec = '';
@@ -4428,6 +4460,8 @@ export function initUiDesignWorkbench() {
     const strokeOf = (fallback) => (accentMode ? 'var(--VmAccentBrush)' : fallback);
     const fillOf = (fallback) => (accentMode ? 'var(--VmChartFillBrush)' : fallback);
 
+    const memUsedRailSmart = formatMibCapacitySmart(vm.running ? Math.round((Number(vm.usedMemoryGb) || 0) * 1024) : 0);
+    const memTotalRailSmart = formatMibCapacitySmart(Math.round((Number(vm.memoryGb) || 0) * 1024));
     const rows = [
       {
         kind: 'cpu',
@@ -4445,11 +4479,11 @@ export function initUiDesignWorkbench() {
         idx: 0,
         title: '内存',
         sub: '',
-        stat: `${t.memPct}% ${t.usedMemText}/${t.totalMemText} GB`,
+        stat: `${t.memPct}% ${memUsedRailSmart.text}/${memTotalRailSmart.text}`,
         pts: t.memHist,
         color: '#9D5CE6',
         fill: 'rgba(157, 92, 230, 0.22)',
-        tip: `内存 ${t.totalMemText} GB`
+        tip: `内存 ${memTotalRailSmart.text}`
       }
     ];
 
@@ -4468,7 +4502,7 @@ export function initUiDesignWorkbench() {
         idx,
         title: railTitle,
         sub: g.name,
-        stat: vm.running ? `${live.pct}%` : '0%',
+        stat: vm.running ? `${Number(live.pct || 0).toFixed(1)}%` : '0.0%',
         pts: isNpu ? (live.ptsCompute || live.pts3d) : live.pts3d,
         color: '#8B5CF6',
         fill: 'rgba(139, 92, 246, 0.24)',
@@ -4478,13 +4512,14 @@ export function initUiDesignWorkbench() {
 
     vm.disks.forEach((d, idx) => {
       const dInfo = resolveDiskViewModel(d, idx, vm);
+      const combinedDiskPts = (dInfo.readPts || []).map((v, i) => Math.min(100, Number(v || 0) + Number(dInfo.writePts?.[i] || 0)));
       rows.push({
         kind: 'disk',
         idx,
         title: vm.disks.length > 1 ? `磁盘 ${idx}` : '磁盘',
         sub: dInfo.title,
         stat: dInfo.railStat,
-        pts: dInfo.readPts,
+        pts: combinedDiskPts.length >= 2 ? combinedDiskPts : dInfo.readPts,
         color: dInfo.isStale ? '#D8A334' : '#4BA63A',
         fill: dInfo.isStale ? 'rgba(216, 163, 52, 0.22)' : 'rgba(75, 166, 58, 0.22)',
         tip: dInfo.railTip
@@ -4493,13 +4528,17 @@ export function initUiDesignWorkbench() {
 
     vm.adapters.forEach((n, idx) => {
       const nInfo = resolveNetViewModel(n, vm);
+      const combinedNetPts = (nInfo.recvPts || []).map((v, i) =>
+        nInfo.scale ? Number(v || 0) + Number(nInfo.sendPts?.[i] || 0) : Math.min(100, Number(v || 0) + Number(nInfo.sendPts?.[i] || 0))
+      );
       rows.push({
         kind: 'net',
         idx,
         title: vm.adapters.length > 1 ? `网卡 ${idx}` : '网卡',
         sub: nInfo.railSub,
         stat: nInfo.railStat,
-        pts: nInfo.recvPts, scale: nInfo.scale,
+        pts: combinedNetPts.length >= 2 ? combinedNetPts : nInfo.recvPts,
+        scale: nInfo.scale,
         color: '#D946EF',
         fill: 'rgba(217, 70, 239, 0.22)',
         tip: `${n.title} — ${nInfo.railSub}`
@@ -5319,29 +5358,72 @@ export function initUiDesignWorkbench() {
       grid.append(card);
     }
     const status = value => addRow(tr('状态', 'Status'), value);
-    function renderDisplay(list) {
-      const modes = list.items.map(item => {
-        const match = /^(\d+)x(\d+)@(\d+)$/.exec(item.label);
-        if (!match) throw new Error(tr('无效显示模式', 'Invalid display mode'));
-        return { ...item, size: match[1] + ' × ' + match[2], hz: Number(match[3]) };
-      });
+    function appendInlineBanner(severity, text) {
+      const banner = document.createElement('div');
+      banner.className = `winui-floating-banner is-inline is-${severity} span-2`;
+      banner.setAttribute('role', 'status');
+      const glyph = severity === 'warning' ? '&#xF13C;' : severity === 'error' ? '&#xE711;' : '&#xE946;';
+      banner.innerHTML = `<span class="winui-floating-banner-badge is-${severity}"><span class="fi">${glyph}</span></span><span>${escapeHtmlText(text)}</span>`;
+      grid.append(banner);
+    }
+    function renderDisplay(list, transportList = null, warnings = []) {
+      const modes = list?.items
+        ? list.items.map(item => {
+            const match = /^(\d+)x(\d+)@(\d+)$/.exec(item.label);
+            if (!match) throw new Error(tr('无效显示模式', 'Invalid display mode'));
+            return { ...item, size: match[1] + ' × ' + match[2], hz: Number(match[3]) };
+          })
+        : [];
       const active = modes.find(m => m.active);
-      if (!active) throw new Error(tr('虚拟机尚未报告当前模式', 'Current display mode unavailable'));
-      function selector(label, values, selected, choose) {
+      const transportItems = Array.isArray(transportList?.items) ? transportList.items : [];
+      const activeTransport = transportItems.find(m => m.active);
+      if (!active && !activeTransport) {
+        appendInlineBanner('info', tr('当前暂时无法读取极致会话显示设置', 'Extreme session display settings are temporarily unavailable.'));
+        return;
+      }
+      for (const msg of warnings) {
+        if (msg) appendInlineBanner('warning', msg);
+      }
+      function selector(label, values, selected, disabled, choose) {
         const element = document.createElement('select');
         element.className = 'isa-select';
         element.setAttribute('aria-label', label);
-        for (const value of values) element.add(new Option(value, value));
-        element.value = selected;
-        element.disabled = !list.canChange;
-        element.onchange = () => load('apply', choose(element.value));
+        for (const [val, text] of values) element.add(new Option(text, val));
+        if (selected != null) element.value = selected;
+        element.disabled = disabled;
+        if (!disabled && choose) element.onchange = () => choose(element.value);
         addRow(label, element);
       }
-      selector(tr('分辨率','Resolution'), [...new Set(modes.map(m => m.size))], active.size,
-        size => modes.filter(m => m.size === size).sort((a,b) => Math.abs(a.hz-active.hz)-Math.abs(b.hz-active.hz))[0]);
-      const available = modes.filter(m => m.size === active.size);
-      selector(tr('刷新率','Refresh rate'), available.map(m => m.hz+' Hz'), active.hz+' Hz',
-        value => available.find(m => m.hz+' Hz' === value));
+      if (active) {
+        const available = modes.filter(m => m.size === active.size);
+        selector(
+          tr('刷新率', 'Refresh rate'),
+          available.map(m => [m.id, `${m.hz} Hz`]),
+          active.id,
+          !list.canChange,
+          (id) => load('apply', { id })
+        );
+      } else {
+        selector(tr('刷新率', 'Refresh rate'), [['', '--']], '', true, null);
+      }
+      if (activeTransport) {
+        const formatTransport = (label) => {
+          const lower = String(label || '').toLowerCase();
+          if (lower === 'auto') return tr('自动', 'Auto');
+          if (lower === 'cpu') return 'CPU';
+          if (lower === 'gpu') return 'GPU';
+          return label;
+        };
+        selector(
+          tr('传输模式', 'Transport mode'),
+          transportItems.map(m => [m.id, formatTransport(m.label)]),
+          activeTransport.id,
+          !transportList.canChange,
+          (id) => load('applyTransport', { id })
+        );
+      } else {
+        selector(tr('传输模式', 'Transport mode'), [['', '--']], '', true, null);
+      }
     }
     const camera = tool === 'camera';
     function getDemoUsbItems() {
@@ -5436,9 +5518,9 @@ export function initUiDesignWorkbench() {
         case 'RecoverHere': return { badge: tr('待归还宿主机', 'Pending return to host'), reason: null };
         default: {
           const reasons = {
-            SystemDisk: tr('宿主系统盘', 'Host system disk'),
+            SystemDisk: tr('宿主机系统盘', 'Host system disk'),
             RunningVmDisk: tr('运行中的虚拟机正在使用此盘', 'In use by a running VM'),
-            Busy: tr('宿主正在使用', 'In use by host'),
+            Busy: tr('宿主机正在使用', 'In use by host'),
             Hub: tr('集线器不能整组直通', 'Hubs cannot be passed through'),
             NoInterface: tr('未提供独立直通接口', 'No standalone interface available'),
             Restricted: tr('当前账户没有此设备的分配权限', 'Not authorized for this device'),
@@ -5552,7 +5634,7 @@ export function initUiDesignWorkbench() {
             recoverBtn.type = 'button';
             recoverBtn.className = 'winui-btn';
             recoverBtn.textContent = tr('归还宿主机', 'Return to host');
-            recoverBtn.title = tr('结束此设备上次的直通连接，并归还宿主', 'Close this device’s previous connection and return it to the host');
+            recoverBtn.title = tr('结束此设备上次的直通连接，并归还宿主机', 'Close this device’s previous connection and return it to the host');
             recoverBtn.disabled = !list.canChange;
             recoverBtn.onclick = (e) => { e.stopPropagation(); load('recover', item); };
             actions.append(tag, recoverBtn);
@@ -5689,7 +5771,7 @@ export function initUiDesignWorkbench() {
           recoverBtn.type = 'button';
           recoverBtn.className = 'winui-btn';
           recoverBtn.textContent = tr('归还宿主机', 'Return to host');
-          recoverBtn.title = tr('结束此设备上次的直通连接，并归还宿主', 'Close this device’s previous connection and return it to the host');
+          recoverBtn.title = tr('结束此设备上次的直通连接，并归还宿主机', 'Close this device’s previous connection and return it to the host');
           recoverBtn.onclick = (e) => { e.stopPropagation(); load('recover', item); };
           actions.append(recoverBtn);
         }
@@ -5754,7 +5836,7 @@ export function initUiDesignWorkbench() {
         if (item.active) {
           const looping = document.createElement('span');
           looping.style.cssText = 'font-size:13px;color:var(--TextFillColorSecondaryBrush);';
-          looping.textContent = tr('循环播放中', 'Looping');
+          looping.textContent = tr('循环视频源已启动', 'Looping video source started');
           controls.append(looping);
         }
         const btn = document.createElement('button');
@@ -5776,17 +5858,37 @@ export function initUiDesignWorkbench() {
       status(tr('正在读取…', 'Loading…'));
       try {
         if (tool === 'display') {
-          let list, rejected = false;
-          try { list = action ? await serverAdapter.client.changeConsoleDevice(vmId, tool, action, item.id) : await serverAdapter.client.consoleDevices(vmId, tool); }
-          catch (error) {
-            if (!action || !current()) throw error;
-            rejected = true;
-            list = await serverAdapter.client.consoleDevices(vmId, tool);
+          if (!vm?.running) {
+            grid.replaceChildren();
+            appendInlineBanner('info', tr('虚拟机运行时可调整极致会话显示与传输设置', 'Extreme session display and transfer settings are available while the virtual machine is running.'));
+            return;
+          }
+          let list = null;
+          let transportList = null;
+          const warnings = [];
+          try {
+            list = action === 'apply'
+              ? await serverAdapter.client.changeConsoleDevice(vmId, tool, 'apply', item.id)
+              : await serverAdapter.client.consoleDevices(vmId, tool);
+          } catch (error) {
+            if (action === 'apply' && current()) {
+              warnings.push(tr('虚拟机未应用所选显示模式', 'The VM did not apply the selected display mode'));
+              list = await serverAdapter.client.consoleDevices(vmId, tool).catch(() => null);
+            }
+          }
+          try {
+            transportList = action === 'applyTransport'
+              ? await serverAdapter.client.changeConsoleDevice(vmId, 'transport', 'apply', item.id)
+              : await serverAdapter.client.consoleDevices(vmId, 'transport');
+          } catch (error) {
+            if (action === 'applyTransport' && current()) {
+              warnings.push(tr('虚拟机未应用所选传输模式', 'The VM did not apply the selected transport mode'));
+              transportList = await serverAdapter.client.consoleDevices(vmId, 'transport').catch(() => null);
+            }
           }
           if (!current()) return;
           grid.replaceChildren();
-          renderDisplay(list);
-          if (rejected) grid.append(document.createTextNode(tr('虚拟机未应用所选模式','The VM did not apply the selected mode')));
+          renderDisplay(list, transportList, warnings);
         } else {
           let list;
           let deviceError;
@@ -5826,19 +5928,19 @@ export function initUiDesignWorkbench() {
           if (!current()) return;
           grid.replaceChildren();
           renderDevices(list);
-          if (deviceError) status(deviceError.message || tr('USB 操作失败', 'USB operation failed'));
+          if (deviceError) showNotice(deviceError.message || tr('USB 操作失败', 'USB operation failed'), 'error');
         }
       } catch (error) {
         if (!current()) return;
         grid.replaceChildren();
         if (tool === 'display') {
-          const notice = document.createElement('div');
-          notice.className = 'winui-floating-banner is-inline is-info span-2';
-          notice.setAttribute('role', 'status');
           const reason = error?.message || tr('当前暂时无法读取极致会话显示设置', 'Extreme session display settings are temporarily unavailable.');
-          notice.innerHTML = `<span class="winui-floating-banner-badge is-info"><span class="fi">&#xE946;</span></span><span>${escapeHtmlText(reason)}</span>`;
-          grid.append(notice);
-        } else status(error.message || tr('暂时无法读取设备状态','Device status unavailable'));
+          appendInlineBanner('info', reason);
+        } else {
+          const reason = error.message || tr('暂时无法读取设备状态', 'Device status unavailable');
+          showNotice(reason, 'error');
+          appendInlineBanner('error', reason);
+        }
       } finally { busy = false; }
     }
     if (initialList) renderDevices(initialList);
@@ -6035,8 +6137,9 @@ export function initUiDesignWorkbench() {
         const checked = state.affinityMask.has(i);
         const badgeIcon = type === 'perf' ? PERF_BOLT_SVG : type === 'eff' ? EFF_LEAF_SVG : '';
         const badgeClass = type === 'perf' ? 'perf' : type === 'eff' ? 'eff' : '';
+        const tileTip = type === 'perf' ? `性能核 (P-Core) ${i}` : type === 'eff' ? `能效核 (E-Core) ${i}` : `逻辑核心 ${i}`;
         return `
-          <div class="cpu-affinity-tile ${checked ? 'selected' : ''}" data-core-idx="${i}">
+          <div class="cpu-affinity-tile ${checked ? 'selected' : ''}" data-core-idx="${i}" title="${tileTip}">
             ${badgeIcon ? `<span class="cpu-affinity-badge ${badgeClass}">${badgeIcon}</span>` : ''}
             <span class="cpu-affinity-num">${i}</span>
           </div>
@@ -6238,7 +6341,7 @@ export function initUiDesignWorkbench() {
           subCardTitle: '兼容指令集',
           minLabel: '最小特征集',
           clusterLabel: '集群公共集',
-          offHint: '宿主全部指令',
+          offHint: '宿主机全部指令',
           minHint: '固定最小特征集',
           clusterHint: '集群公共特征集'
         }
@@ -6263,7 +6366,7 @@ export function initUiDesignWorkbench() {
       );
       const brandLabel = renderSettingLabelHtml(
         '自定义 CPU 名称',
-        '修改虚拟机内显示的处理器名称，留空使用宿主型号。'
+        '修改虚拟机内显示的处理器名称，留空使用宿主机型号。'
       );
 
       const renderTwoWayPill = (isSubDisabled, inlineWidth = false) => `
@@ -6671,6 +6774,15 @@ export function initUiDesignWorkbench() {
       };
 
       const cur = readIntentFromFields();
+      const dynamicMemOn = Boolean(getMemoryField('DynamicMemoryEnabled')?.value);
+      const maxTopoSockets = dynamicMemOn ? 1 : (cur.smt === 'MultiThread' ? Math.max(1, Math.floor(vcpu / 2)) : vcpu);
+      const maxTopoNuma = dynamicMemOn ? 1 : vcpu;
+      if (dynamicMemOn) {
+        cur.numaCount = 1;
+        cur.socketCount = 1;
+      } else if (cur.socketCount > maxTopoSockets) {
+        cur.socketCount = maxTopoSockets;
+      }
       const vpPerNode = Math.ceil(vcpu / cur.numaCount);
       const totalL3 = cur.l3PerNode > 0 ? cur.numaCount * cur.l3PerNode : cur.numaCount;
       const hasUnevenL3 = cur.wmiMaxPerL3 > 0 && vpPerNode % cur.wmiMaxPerL3 !== 0 && Math.ceil(vpPerNode / cur.wmiMaxPerL3) > 1;
@@ -6687,7 +6799,17 @@ export function initUiDesignWorkbench() {
       if (state.topologyUiMode === 'intent') {
         const smtLabel = renderSettingLabelHtml(
           '超线程',
-          '自动：跟随宿主每核心线程数。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个逻辑处理器组成 1 个双线程物理核心。'
+          '自动：跟随宿主机每核心线程数。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个逻辑 CPU 组成 1 个双线程物理核心。'
+        );
+        const socketLabel = renderSettingLabelHtml(
+          '插槽',
+          '设置虚拟机呈现给操作系统的虚拟 CPU 插槽数量，每个插槽可包含一个或多个 NUMA 节点。',
+          dynamicMemOn ? '已开启动态内存，拓扑固定为 1 路插槽' : ''
+        );
+        const numaLabel = renderSettingLabelHtml(
+          'NUMA 节点',
+          '设置虚拟 NUMA 节点数量，合理匹配宿主机节点可降低跨节点内存访问延迟。',
+          dynamicMemOn ? '已开启动态内存，NUMA 拓扑固定为 1 个节点' : ''
         );
         const l3CountLabel = renderSettingLabelHtml(
           '每节点 L3 域',
@@ -6731,7 +6853,7 @@ export function initUiDesignWorkbench() {
 
         const renderCoreTilesHtml = (startCpu, count) => {
           if (count > 24) {
-            return `<span class="topo-core-chip">${count} 个逻辑处理器（CPU ${startCpu}–${startCpu + count - 1}）</span>`;
+            return `<span class="topo-core-chip">${count} 个逻辑 CPU（CPU ${startCpu}–${startCpu + count - 1}）</span>`;
           }
           if (cur.smt === 'MultiThread') {
             const chips = [];
@@ -6891,26 +7013,26 @@ export function initUiDesignWorkbench() {
                 </div>
               </div>
 
-              <div class="compute-energy-card is-top-right topo-slider-card">
+              <div class="compute-energy-card is-top-right topo-slider-card ${dynamicMemOn ? 'is-disabled' : ''}">
                 <div class="energy-card-head">
-                  <span class="setting-label-title">插槽</span>
+                  ${socketLabel}
                   <div class="energy-val-inline">
                     <span class="energy-num-input compact-num" id="topoSocketValText" style="border:none;background:transparent;padding:0;">${cur.socketCount}</span>
                     <span class="energy-num-unit">路</span>
                   </div>
                 </div>
-                ${renderTopoSliderHtml('socket', cur.socketCount, 1, vcpu)}
+                ${renderTopoSliderHtml('socket', cur.socketCount, 1, maxTopoSockets)}
               </div>
 
-              <div class="compute-energy-card is-top-right topo-slider-card">
+              <div class="compute-energy-card is-top-right topo-slider-card ${dynamicMemOn ? 'is-disabled' : ''}">
                 <div class="energy-card-head">
-                  <span class="setting-label-title">NUMA 节点</span>
+                  ${numaLabel}
                   <div class="energy-val-inline">
                     <span class="energy-num-input compact-num" id="topoNumaValText" style="border:none;background:transparent;padding:0;">${cur.numaCount}</span>
                     <span class="energy-num-unit">个</span>
                   </div>
                 </div>
-                ${renderTopoSliderHtml('numa', cur.numaCount, 1, vcpu)}
+                ${renderTopoSliderHtml('numa', cur.numaCount, 1, maxTopoNuma)}
               </div>
 
               <div class="compute-energy-card is-top-right topo-slider-card">
@@ -6959,7 +7081,7 @@ export function initUiDesignWorkbench() {
             <div class="topo-canvas-card" style="gap:8px;padding:10px 12px;">
               <div class="topo-box-hdr">
                 <span>预览</span>
-                <span class="topo-box-sub">共 ${vcpu} 逻辑处理器</span>
+                <span class="topo-box-sub">共 ${vcpu} 逻辑 CPU</span>
               </div>
               <div class="${getStageClass()}" id="topoDiagramStage">
                 ${renderSocketsDiagramHtml()}
@@ -6987,16 +7109,16 @@ export function initUiDesignWorkbench() {
           const applyTopoVal = (nextVal) => {
             const curVpPerNode = Math.ceil(vcpu / cur.numaCount);
             if (kind === 'socket') {
-              const clamped = Math.max(1, Math.min(vcpu, nextVal));
-              cur.socketCount = snapToSteps(clamped, validNumaSteps);
+              const clamped = Math.max(1, Math.min(maxTopoSockets, nextVal));
+              cur.socketCount = snapToSteps(clamped, validNumaSteps.filter((n) => n <= maxTopoSockets));
               if (cur.numaCount < cur.socketCount) cur.numaCount = cur.socketCount;
               const validForSock = getAchievableCounts(cur.numaCount);
               if (!validForSock.includes(cur.socketCount)) {
                 cur.numaCount = snapToSteps(cur.numaCount, validNumaSteps.filter((n) => getAchievableCounts(n).includes(cur.socketCount)));
               }
             } else if (kind === 'numa') {
-              const clamped = Math.max(1, Math.min(vcpu, nextVal));
-              cur.numaCount = snapToSteps(clamped, validNumaSteps);
+              const clamped = Math.max(1, Math.min(maxTopoNuma, nextVal));
+              cur.numaCount = snapToSteps(clamped, validNumaSteps.filter((n) => n <= maxTopoNuma));
               if (cur.socketCount > cur.numaCount) cur.socketCount = cur.numaCount;
             } else if (kind === 'l3') {
               const l3Steps = getAchievableCounts(curVpPerNode);
@@ -7615,6 +7737,21 @@ export function initUiDesignWorkbench() {
       });
 
       document.getElementById('procGroupApplyBtn')?.addEventListener('click', () => {
+        const minMhz = parseInt(minF?.value || '0', 10) || 0;
+        const capMhz = parseInt(capF?.value || '0', 10) || 0;
+        const desMhz = parseInt(desF?.value || '0', 10) || 0;
+        if (minMhz > 0 && capMhz > 0 && minMhz > capMhz) {
+          showNotice('最低频率不能高于最高频率', 'error');
+          return;
+        }
+        if (desMhz > 0 && minMhz > 0 && desMhz < minMhz) {
+          showNotice('目标频率不能低于最低频率', 'error');
+          return;
+        }
+        if (desMhz > 0 && capMhz > 0 && desMhz > capMhz) {
+          showNotice('目标频率不能高于最高频率', 'error');
+          return;
+        }
         const curVm = getVm();
         const changedKeys = [];
         const vals = {};
@@ -8115,23 +8252,24 @@ export function initUiDesignWorkbench() {
     const dynOffMode = state.memDynamicOffMode || 'disable';
 
     const renderMemCard = (f, idx, forceNoSpan = false) => {
-      const labelHtml = renderSettingLabelHtml(f.title, f.desc);
       const isTrackingDisabled = sec.titleEnShort === 'Extensions' && f.id === 'MemoryAccessTrackingPolicy' && getMemoryField('MemoryAccessTrackingState')?.value === '0';
       const isSgxDisabled = sec.titleEnShort === 'Security' && ['SgxLaunchControlMode', 'SgxSize', 'SgxLaunchControlDefault'].includes(f.id) && !getMemoryField('SgxEnabled')?.value;
       const isPhysicalBackingDisabled = sec.titleEnShort === 'Mapping'
         && ['EnableColdHint', 'EnableHotHint', 'EnableEpf', 'EnablePrivateCompressionStore'].includes(f.id)
         && getMemoryField('BackingType')?.value === '0';
       const isDynDisabled = (isMemoryCompute && DYN_DEP_IDS.has(f.id) && !dynEnabled) || isTrackingDisabled || isSgxDisabled || isPhysicalBackingDisabled;
-      const disClass = isDynDisabled ? 'is-disabled' : '';
-      const disTitle = isTrackingDisabled
-        ? 'title="需先启用访问跟踪"'
+      const disReason = isTrackingDisabled
+        ? '需要先启用“内存访问跟踪”'
         : isSgxDisabled
-          ? 'title="需先启用 SGX"'
+          ? '需要先启用“SGX”'
           : isPhysicalBackingDisabled
-            ? 'title="物理后备模式下不支持此特性，需切换为虚拟后备"'
+            ? '需要先改用“虚拟后备”内存'
             : isDynDisabled
-              ? 'title="需先开启动态内存"'
+              ? '需要先开启“动态内存”'
               : '';
+      const labelHtml = renderSettingLabelHtml(f.title, f.desc, disReason);
+      const disClass = isDynDisabled ? 'is-disabled' : '';
+      const disTitle = disReason ? `title="${escapeHtmlText(disReason)}"` : '';
       if (f.kind === 'choice') {
         const colClass = f.options.length >= 4 ? 'cols-4' : 'cols-3';
         const maxVisualPx = Math.max(
@@ -8489,6 +8627,19 @@ export function initUiDesignWorkbench() {
       bindSettingsHostControls(host);
     });
     document.getElementById('memGroupApplyBtn')?.addEventListener('click', () => {
+      if (isMemoryCompute && Boolean(getMemoryField('DynamicMemoryEnabled')?.value)) {
+        const startupVal = parseInt(getMemoryField('Startup')?.value || '0', 10) || 0;
+        const minVal = parseInt(getMemoryField('Minimum')?.value || '0', 10) || 0;
+        const maxVal = parseInt(getMemoryField('Maximum')?.value || '0', 10) || 0;
+        if (minVal > startupVal) {
+          showNotice('最小内存不能大于启动内存', 'error');
+          return;
+        }
+        if (maxVal < startupVal) {
+          showNotice('最大内存不能小于启动内存', 'error');
+          return;
+        }
+      }
       const curVm = getVm();
       const changedKeys = [];
       const vals = {};
@@ -8700,18 +8851,20 @@ export function initUiDesignWorkbench() {
       return;
     }
 
+    const bootLocked = (vm?.generation === 1 || vm?.gen === 1) && Boolean(vm?.running);
     const itemsHtml = state.bootEntries
       .map((b, idx) => {
         const isFirst = idx === 0;
 
         return `
           <div class="boot-cascade-row" data-boot-row="${idx}">
-            <div class="boot-order-item${isFirst ? ' is-primary' : ''}" data-boot-id="${escapeHtmlText(b.id)}" data-boot-idx="${idx}">
+            <div class="boot-order-item${isFirst ? ' is-primary' : ''}${bootLocked ? ' is-locked' : ''}" data-boot-id="${escapeHtmlText(b.id)}" data-boot-idx="${idx}" ${bootLocked ? 'title="需要先关闭虚拟机"' : ''}>
               <span class="fi boot-order-icon">${b.glyph}</span>
               <div class="boot-order-text">
                 <span class="boot-order-name">${escapeHtmlText(b.name)}</span>
                 <span class="boot-order-desc">${escapeHtmlText(b.description)}</span>
               </div>
+              <span class="fi boot-order-handle" aria-hidden="true">&#xE700;</span>
             </div>
           </div>
         `;
@@ -8724,6 +8877,8 @@ export function initUiDesignWorkbench() {
       </div>
     `;
 
+    if (bootLocked) return;
+
     host.querySelectorAll('[data-boot-idx]').forEach((card) => {
       const startIdx = Number(card.getAttribute('data-boot-idx'));
       card.addEventListener('pointerdown', (e) => {
@@ -8735,10 +8890,12 @@ export function initUiDesignWorkbench() {
         const rows = Array.from(host.querySelectorAll('[data-boot-row]'));
         const rects = rows.map((r) => r.getBoundingClientRect());
         const stride = rects.length > 1 ? rects[1].top - rects[0].top : rects[0].height + 10;
+        const minDy = -startIdx * stride;
+        const maxDy = (state.bootEntries.length - 1 - startIdx) * stride;
 
         const onMove = (ev) => {
-          const dy = ev.clientY - startY;
-          if (!dragging && Math.abs(dy) < 5) return;
+          const rawDy = ev.clientY - startY;
+          if (!dragging && Math.abs(rawDy) < 5) return;
 
           if (!dragging) {
             dragging = true;
@@ -8747,6 +8904,7 @@ export function initUiDesignWorkbench() {
             card.style.transition = 'none';
           }
 
+          const dy = Math.max(minDy, Math.min(maxDy, rawDy));
           card.style.transform = `translateY(${dy}px) scale(1.012)`;
           const targetIdx = Math.max(0, Math.min(state.bootEntries.length - 1, startIdx + Math.round(dy / stride)));
 
@@ -8869,9 +9027,11 @@ export function initUiDesignWorkbench() {
       )
       .join('');
 
+    const consoleToggleLocked = isGen1 || consoleLockedByShield || Boolean(vm?.running);
+    const resLocked = consoleLockedByShield || !consoleOn || Boolean(vm?.running);
     const basicBodyHtml = `
       <div class="isa-grid-2x2">
-        <div class="isa-card uniform-1row span-2${consoleLockedByShield ? ' is-disabled' : ''}">
+        <div class="isa-card uniform-1row span-2${consoleToggleLocked ? ' is-disabled' : ''}">
           <div class="isa-card-row">
             ${renderSettingLabelHtml(
               '启用控制台',
@@ -8885,7 +9045,7 @@ export function initUiDesignWorkbench() {
                     : '',
               isGen1 ? 'hard' : 'action'
             )}
-            <div class="winui-switch ${consoleOn ? 'on' : ''}${consoleLockedByShield ? ' disabled is-locked' : ''}" data-setting-key="consoleSupport"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
+            <div class="winui-switch ${consoleOn ? 'on' : ''}${consoleToggleLocked ? ' disabled is-locked' : ''}" data-setting-key="consoleSupport"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
           </div>
         </div>
         <div class="isa-card uniform-1row span-2">
@@ -8894,7 +9054,7 @@ export function initUiDesignWorkbench() {
             <div class="winui-switch ${state.advSettings.lockOnDisconnect ? 'on' : ''}" data-setting-key="lockOnDisconnect"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
           </div>
         </div>
-        <div class="isa-card uniform-1row span-2">
+        <div class="isa-card uniform-1row span-2${resLocked ? ' is-disabled' : ''}">
           <div class="isa-card-row">
             ${renderSettingLabelHtml(
               '默认分辨率',
@@ -8914,9 +9074,10 @@ export function initUiDesignWorkbench() {
                     type="text"
                     class="winui-textbox console-res-input"
                     id="consoleResInput"
-                    value="${escapeHtmlText(state.advSettings.resolution || '默认')}"
-                    placeholder="默认 或 宽 x 高"
+                    value="${!consoleOn ? '' : escapeHtmlText(state.advSettings.resolution || '默认')}"
+                    placeholder="${!consoleOn ? '未启用控制台' : '默认 或 宽 x 高'}"
                     autocomplete="off"
+                    ${resLocked ? 'disabled' : ''}
                   />
                   <button
                     type="button"
@@ -8925,13 +9086,14 @@ export function initUiDesignWorkbench() {
                     title="选择常用分辨率"
                     aria-haspopup="listbox"
                     aria-expanded="false"
+                    ${resLocked ? 'disabled' : ''}
                   >
                     <span class="fi winui-combo-chevron" style="font-size:11px;">&#xE70D;</span>
                   </button>
                 </div>
                 <div class="winui-combo-flyout" id="consoleResFlyout" role="listbox" hidden>${resItems}</div>
               </div>
-              <button class="winui-btn accent" id="consoleResApplyBtn" type="button">应用</button>
+              <button class="winui-btn accent" id="consoleResApplyBtn" type="button" ${resLocked ? 'disabled' : ''}>应用</button>
             </div>
           </div>
         </div>
@@ -8975,7 +9137,7 @@ export function initUiDesignWorkbench() {
               '默认控制台会话',
               '点击连接或自动打开控制台时默认使用的会话模式'
             )}
-            <div class="isa-pill-track ${showExternalPref ? 'cols-3' : ''}" id="consoleDefaultSessionSeg" style="width:${showExternalPref ? 288 : 196}px;flex-shrink:0;" role="radiogroup" aria-label="默认控制台会话">
+            <div class="isa-pill-track ${showExternalPref ? 'cols-3' : ''}" id="consoleDefaultSessionSeg" style="width:${showExternalPref ? 288 : 220}px;flex-shrink:0;" role="radiogroup" aria-label="默认控制台会话">
               <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpBasic' ? 'active' : ''}" data-console-val="RdpBasic">基本会话</button>
               <button type="button" class="isa-pill-btn ${vmDefaultMode === 'RdpEnhanced' ? 'active' : ''}" data-console-val="RdpEnhanced">增强会话</button>
               ${showExternalPref ? `<button type="button" class="isa-pill-btn ${vmDefaultMode === 'External' ? 'active' : ''}" data-console-val="External">极致会话</button>` : ''}
@@ -9004,7 +9166,7 @@ export function initUiDesignWorkbench() {
             role="tab"
             aria-selected="${consoleSubTab === 'general'}"
           >
-            <span class="fi" style="font-size:13.5px;">&#xE713;</span>
+            <span class="fi" style="font-size:15px;">&#xE713;</span>
             <span>${state.uiLang === 'en' ? 'General' : '通用'}</span>
           </button>
           <button
@@ -9015,7 +9177,7 @@ export function initUiDesignWorkbench() {
             role="tab"
             aria-selected="${consoleSubTab === 'basic'}"
           >
-            <span class="fi" style="font-size:13.5px;">&#xE7F4;</span>
+            <span class="fi" style="font-size:15px;">&#xE7F4;</span>
             <span>基本会话</span>
           </button>
           <button
@@ -9026,13 +9188,13 @@ export function initUiDesignWorkbench() {
             role="tab"
             aria-selected="${consoleSubTab === 'enhanced'}"
           >
-            <span class="fi" style="font-size:13.5px;">&#xE839;</span>
+            <span class="fi" style="font-size:15px;">&#xE839;</span>
             <span>增强会话</span>
           </button>
           ${showExternal ? `
           <button class="st-pivot-btn ${consoleSubTab === 'external' ? 'active' : ''}" data-console-subtab="external" type="button" role="tab"
             aria-selected="${consoleSubTab === 'external'}">
-            <span class="fi" style="font-size:13.5px;">&#xEC4A;</span>
+            <span class="fi" style="font-size:15px;">&#xEC4A;</span>
             <span>${state.uiLang === 'en' ? 'Extreme session' : '极致会话'}</span>
           </button>` : ''}
         </div>
@@ -9051,7 +9213,7 @@ export function initUiDesignWorkbench() {
       });
     });
 
-    if (showExternal && serverAdapter.isLive) {
+    if (showExternal && serverAdapter.isLive && vm?.running) {
       const extBtn = host.querySelector('[data-console-subtab="external"]');
       if (extBtn) {
         const token = settingsRenderToken;
@@ -9171,7 +9333,7 @@ export function initUiDesignWorkbench() {
       if (!resInput) return;
       const raw = resInput.value.trim();
       if (!raw) {
-        showNotice('请输入有效分辨率，如 1280 x 720。', 'error');
+        showNotice('请输入有效分辨率，如 1280 x 720', 'error');
         return;
       }
       if (raw === '默认') {
@@ -9199,11 +9361,11 @@ export function initUiDesignWorkbench() {
       const width = parts.length === 2 && /^\d+$/.test(parts[0]) ? Number(parts[0]) : NaN;
       const height = parts.length === 2 && /^\d+$/.test(parts[1]) ? Number(parts[1]) : NaN;
       if (!Number.isInteger(width) || !Number.isInteger(height)) {
-        showNotice('请输入有效分辨率，如 1280 x 720。', 'error');
+        showNotice('请输入有效分辨率，如 1280 x 720', 'error');
         return;
       }
       if (width < 200 || width > 7680 || height < 200 || height > 4320) {
-        showNotice('分辨率超出有效范围（宽 200 至 7680，高 200 至 4320）。', 'error');
+        showNotice('分辨率超出有效范围（宽 200 至 7680，高 200 至 4320）', 'error');
         return;
       }
       const normalized = `${width & ~1} x ${height & ~1}`;
@@ -9278,13 +9440,19 @@ export function initUiDesignWorkbench() {
 
   // 电源 (VmPowerService)
   function renderPowerTab(host) {
+    const vm = getVm();
+    const isRunning = Boolean(vm?.running);
     host.innerHTML = `
       <div style="padding:4px 24px 24px 24px;">
         <div class="isa-grid-2x2">
-          <div class="isa-card uniform-1row span-2">
+          <div class="isa-card uniform-1row span-2${isRunning ? ' is-disabled' : ''}">
             <div class="isa-card-row">
-              ${renderSettingLabelHtml('允许休眠', '向虚拟机开放 ACPI 休眠（S4）能力，允许来宾系统启用休眠或 Windows 快速启动')}
-              <div class="winui-switch ${state.advSettings.hibernation ? 'on' : ''}" data-setting-key="hibernation"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
+              ${renderSettingLabelHtml(
+                '允许休眠',
+                '向虚拟机开放 ACPI 休眠（S4）能力，允许虚拟机系统启用休眠或 Windows 快速启动',
+                isRunning ? '需要先关闭虚拟机' : ''
+              )}
+              <div class="winui-switch ${state.advSettings.hibernation ? 'on' : ''}${isRunning ? ' disabled is-locked' : ''}" data-setting-key="hibernation"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
             </div>
           </div>
           <div class="isa-card uniform-1row span-2">
@@ -9295,7 +9463,7 @@ export function initUiDesignWorkbench() {
           </div>
           <div class="isa-card uniform-1row span-2">
             <div class="isa-card-row">
-              ${renderSettingLabelHtml('电池透传', '将宿主电池电量与充电状态同步给虚拟机')}
+              ${renderSettingLabelHtml('电池透传', '将宿主机电池电量与充电状态同步给虚拟机')}
               <div class="winui-switch ${state.advSettings.batteryPassthrough ? 'on' : ''}" data-setting-key="batteryPassthrough"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
             </div>
           </div>
@@ -9351,7 +9519,7 @@ export function initUiDesignWorkbench() {
     const sbReason = isGen1
       ? '仅第 2 代虚拟机支持安全启动'
       : isRunning
-        ? '虚拟机运行中，关闭后才可修改'
+        ? '需要先关闭虚拟机'
         : adv.shielding
           ? '已由受防护模式锁定，需先关闭受防护模式才能更改'
           : '';
@@ -9359,7 +9527,7 @@ export function initUiDesignWorkbench() {
     const encReason = isGen1
       ? '仅第 2 代虚拟机支持状态与迁移加密'
       : isRunning
-        ? '虚拟机运行中，关闭后才可修改'
+        ? '需要先关闭虚拟机'
         : adv.shielding
           ? '已由受防护模式锁定开启'
           : '';
@@ -9367,13 +9535,13 @@ export function initUiDesignWorkbench() {
     const shieldReason = isGen1
       ? '仅第 2 代虚拟机支持受防护模式'
       : isRunning
-        ? '虚拟机运行中，关闭后才可修改'
+        ? '需要先关闭虚拟机'
         : '';
     const secReasonTone = isGen1 ? 'hard' : 'action';
 
     host.innerHTML = `
       <div style="padding:4px 24px 24px 24px;">
-        <div class="settings-section-title" style="margin-top:0;">
+        <div class="settings-section-title${sbLocked ? ' is-disabled' : ''}" style="margin-top:0;">
           ${renderSettingLabelHtml('安全启动', sbDesc, sbReason, secReasonTone)}
         </div>
         <div class="isa-pill-track cols-4">
@@ -9502,11 +9670,11 @@ export function initUiDesignWorkbench() {
     const fullScsiOn = Boolean(adv.fullScsi);
     const canEditFullScsi = isGen1 || fullScsiOn || (!isShielded && vbsOptOutOn);
 
-    const bootVpciDesc = '在 UEFI 启动阶段加载 vPCI 驱动，使虚拟机能够直接从直通的 NVMe 等受支持 PCIe 设备引导系统';
+    const bootVpciDesc = '允许第 2 代虚拟机在 UEFI 启动阶段加载直通 PCIe 设备的驱动并从中引导系统';
     const bootVpciReason = isGen1
       ? '仅第 2 代虚拟机支持通过 UEFI 加载 vPCI 驱动引导'
       : isRunning
-        ? '虚拟机运行中，关闭后才可修改'
+        ? '需要先关闭虚拟机'
         : '';
 
     const fullScsiDesc = '仅对挂载到虚拟 SCSI 控制器的物理直通磁盘生效，对普通 VHDX 虚拟磁盘和 PCIe 设备直通无效。关闭命令过滤后，可供虚拟机读取 SMART 信息或使用阵列等存储管理工具，平时建议保持关闭。';
@@ -9533,10 +9701,14 @@ export function initUiDesignWorkbench() {
               <div class="winui-switch ${fullScsiOn ? 'on' : ''}${canEditFullScsi ? '' : ' disabled is-locked'}" data-compat-key="fullScsi" data-custom-switch="true"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
             </div>
           </div>
-          <div class="isa-card uniform-1row span-2">
+          <div class="isa-card uniform-1row span-2${isRunning ? ' is-disabled' : ''}">
             <div class="isa-card-row">
-              ${renderSettingLabelHtml('开机数字小键盘', '开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘')}
-              <div class="winui-switch ${adv.numLock ? 'on' : ''}" data-setting-key="numLock"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
+              ${renderSettingLabelHtml(
+                '开机数字小键盘',
+                '开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘',
+                isRunning ? '需要先关闭虚拟机' : ''
+              )}
+              <div class="winui-switch ${adv.numLock ? 'on' : ''}${isRunning ? ' disabled is-locked' : ''}" data-setting-key="numLock"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></div>
             </div>
           </div>
         </div>
@@ -9663,7 +9835,7 @@ export function initUiDesignWorkbench() {
     });
     const minimalTitle = document.getElementById('minimalNavTitle');
     if (minimalTitle) {
-      minimalTitle.textContent = target === 'host' ? '宿主' : target === 'remote' ? '远程' : target === 'settings' ? '应用设置' : '虚拟机';
+      minimalTitle.textContent = target === 'host' ? '宿主机' : target === 'remote' ? '远程' : target === 'settings' ? '应用设置' : '虚拟机';
     }
     const navView = document.getElementById('winuiNavView');
     const backdrop = document.getElementById('navDrawerBackdrop');
@@ -9854,6 +10026,10 @@ export function initUiDesignWorkbench() {
       return '用户名不能与虚拟机名称相同，请更换用户名以免首次引导失败';
     }
     if (user.length > 20) return 'Windows 本地用户名最多支持 20 个字符';
+    const isServerEdition = /server/i.test(String(ins?.edition || ''));
+    if (isServerEdition && !String(ins?.password || '').trim()) {
+      return 'Windows Server 无人值守安装必须设置管理员密码';
+    }
     return '';
   }
 
@@ -10174,7 +10350,7 @@ export function initUiDesignWorkbench() {
       {
         key: 'compute',
         title: '硬件网络',
-        runningText: '正在应用处理器、内存与网卡…',
+        runningText: '正在应用 CPU、内存与网卡…',
         desc: `${d.cpuCount || 4} 核 / ${d.memoryGb || 8} GB / ${switchShort}`,
         durationMs: 600,
         state: 'pending',
@@ -10829,7 +11005,7 @@ export function initUiDesignWorkbench() {
         return true;
       }
 
-      state.vmAddError = '暂不支持该文件格式，当前请拖入或选择单个 .iso 系统镜像或 .vhdx / .vhd 虚拟磁盘。';
+      state.vmAddError = '请选择单个 .iso、.vhd 或 .vhdx 文件';
       return false;
     };
 
@@ -10878,18 +11054,10 @@ export function initUiDesignWorkbench() {
 
     const step1BodyHtml = step === 1 ? `
       <div class="vm-add-step-body is-fill">
-        <div class="vm-add-dropzone ${dropVariant === 'frameless' ? 'is-frameless' : ''}" data-vm-dropzone title="点击选择或拖入 .iso、.vhd、.vhdx 文件">
+        <div class="vm-add-dropzone ${dropVariant === 'frameless' ? 'is-frameless' : ''}" data-vm-dropzone title="点击选择或将安装媒介拖到这里">
           <input type="file" id="vmAddFileInput" accept=".iso,.vhdx,.vhd" hidden />
           ${dropVisualHtml}
           <div class="vm-add-dropzone-title">支持 .iso、.vhd、.vhdx</div>
-        </div>
-        <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
-          <span class="vm-add-hint">快捷入口</span>
-          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\ISOs\\Win11_24H2_x64.iso">Win11 ISO</button>
-          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\ISOs\\ubuntu-24.04-live-server-amd64.iso">Ubuntu ISO</button>
-          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\Hyper-V\\Base\\Win11_Base.vhdx">已有 .vhdx</button>
-          <button type="button" class="vm-add-demo-chip" data-demo-file="D:\\Hyper-V\\Legacy\\Win7_x64.vhd">已有 .vhd</button>
-          <button type="button" class="vm-add-demo-chip" id="vmAddQuickStep3Preview" style="border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);">创建动画预览</button>
         </div>
       </div>
     ` : '';
@@ -11098,7 +11266,7 @@ export function initUiDesignWorkbench() {
           ${d.sourceKind === 'disk' ? `
             <div class="isa-card uniform-1row span-2">
               <div class="isa-card-row">
-                ${renderSettingLabelHtml('创建差异磁盘', '开启后将新建独立差异盘写入变更，保持原始虚拟硬盘文件不变')}
+                ${renderSettingLabelHtml('差异磁盘', '开启后将新建独立差异盘写入变更，保持原始虚拟硬盘文件不变')}
                 ${renderSwitch('vmAddDiffSwitch', d.createDiffDisk)}
               </div>
             </div>
@@ -11160,6 +11328,7 @@ export function initUiDesignWorkbench() {
             <div class="isa-card-row">
               ${renderSettingLabelHtml('安全启动模板', sbTplInfoDesc, sbTplInfoReason, !isGen2 ? 'hard' : 'action')}
               <select class="winui-select" id="vmAddSbTemplateSelect" ${!d.secureBoot || !isGen2 ? 'disabled' : ''}>
+                <option value="" ${!d.secureBootTemplate ? 'selected' : ''}>宿主机默认</option>
                 <option value="MicrosoftWindows" ${d.secureBootTemplate === 'MicrosoftWindows' ? 'selected' : ''}>Microsoft Windows</option>
                 <option value="MicrosoftUEFICertificateAuthority" ${d.secureBootTemplate === 'MicrosoftUEFICertificateAuthority' ? 'selected' : ''}>Microsoft UEFI 证书颁发机构</option>
                 <option value="OpenSourceShieldedVM" ${d.secureBootTemplate === 'OpenSourceShieldedVM' ? 'selected' : ''}>受防护的开源 VM</option>
@@ -11214,7 +11383,7 @@ export function initUiDesignWorkbench() {
                 <div class="vm-add-card-title-group">
                   <span class="setting-label">虚拟机名称</span>
                 </div>
-                <button type="button" class="vm-add-os-chip" id="vmAddIconBtn" title="选择系统标志">
+                <button type="button" class="vm-add-os-chip" id="vmAddIconBtn" title="选择系统图标">
                   <img id="vmAddOsImg" src="/ui-design/os/${escapeHtmlText(currentOsType)}.svg" alt="" />
                   <span id="vmAddOsLabel">${escapeHtmlText(currentOsType)}</span>
                   <span class="fi vm-add-os-caret">&#xE70D;</span>
@@ -11229,7 +11398,7 @@ export function initUiDesignWorkbench() {
                 <div class="os-picker-grid" id="vmAddOsGrid"></div>
               </div>
             </div>
-            ${renderEnergyCard('cpu', '处理器数量', '', 1, 12, d.cpuCount, '核')}
+            ${renderEnergyCard('cpu', 'CPU 数量', '', 1, 12, d.cpuCount, '核')}
             ${renderEnergyCard('mem', '内存容量', '', 1, 32, d.memoryGb, 'GB')}
             ${renderEnergyCard('disk', '磁盘容量', '', 20, 512, d.diskSizeGb, 'GB', isDiskDisabled, diskReadonlyHtml)}
           </div>
@@ -11568,35 +11737,11 @@ export function initUiDesignWorkbench() {
       </div>
     `;
 
-    const step3DemoSimHtml = state.vmAddCompareAll ? '' : `
-      <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
-        <span class="vm-add-hint">效果预览</span>
-        ${step3CompareToolbarHtml}
-      </div>
-    `;
-
-    const step3MainHtml = state.vmAddCompareAll
-      ? `
-        ${step3CompareToolbarHtml}
-        <div class="vm-add-compare-list">
-          ${variantChips.map((chip) => `
-            <div class="vm-add-compare-item">
-              <div class="vm-add-compare-head">
-                <span class="vm-add-compare-label">${chip.label}</span>
-                <button type="button" class="vm-add-demo-chip" data-pick-progress-variant="${chip.key}"
-                        style="${progressVariant === chip.key ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">选用此样式</button>
-              </div>
-              ${renderStep3CandidateHtml(chip.key)}
-            </div>
-          `).join('')}
-        </div>
-      `
-      : renderStep3CandidateHtml(progressVariant, 'screen-inside');
+    const step3MainHtml = renderStep3CandidateHtml(progressVariant, 'screen-inside');
 
     const step3BodyHtml = step === 3 ? `
-      <div class="vm-add-step-body ${state.vmAddCompareAll ? '' : 'is-fill'}">
+      <div class="vm-add-step-body is-fill">
         ${step3MainHtml}
-        ${step3DemoSimHtml}
       </div>
     ` : '';
 
@@ -11700,19 +11845,14 @@ export function initUiDesignWorkbench() {
               </div>
               <div class="isa-card uniform-1row">
                 <div class="isa-card-row">
-                  ${renderSettingLabelHtml('自动登录桌面', '首次配置完成后自动跳过锁屏并进入桌面')}
+                  ${renderSettingLabelHtml(
+                    /核心模式|core/i.test(String(ins.edition || '')) ? '首次自动登录' : '自动登录桌面',
+                    /核心模式|core/i.test(String(ins.edition || '')) ? '首次配置完成后自动登录系统控制台' : '首次配置完成后自动跳过锁屏并进入桌面'
+                  )}
                   ${renderSwitch('vmAddUnattendAutoLogon', ins.autoLogon)}
                 </div>
               </div>
             </div>
-          </div>
-          <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
-            <span class="vm-add-hint">效果预览</span>
-            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendSingleLangBtn"
-                    style="${!ins.multiLangDemo ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">单语言镜像</button>
-            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendMultiLangBtn"
-                    style="${ins.multiLangDemo ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">多语言镜像</button>
-            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendLoopDemoBtn">循环安装预览</button>
           </div>
         ` : `
           <div class="vm-add-create-panel is-install-stage ${installLiveExpanded ? 'is-live-expanded-stage' : ''}" data-install-stage>
@@ -11750,16 +11890,6 @@ export function initUiDesignWorkbench() {
                 </div>
               </div>
             </div>
-          </div>
-          <div class="vm-add-demo-row" style="border-top:none;padding-top:2px;margin-top:8px;">
-            <span class="vm-add-hint">效果预览</span>
-            <button type="button" class="vm-add-demo-chip" id="vmAddInstallBackToCfgChip">参数设置</button>
-            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendLoopDemoBtn"
-                    style="${ins.loopPreview && ins.phase === 'installing' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">循环进行中</button>
-            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendDoneDemoBtn"
-                    style="${ins.phase === 'done' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">已完成态</button>
-            <button type="button" class="vm-add-demo-chip" id="vmAddUnattendErrDemoBtn"
-                    style="${ins.phase === 'error' ? 'border-color:var(--VmAccentBrush);color:var(--TextFillColorPrimaryBrush);' : ''}">报错演示</button>
           </div>
         `}
       </div>
@@ -12065,19 +12195,19 @@ export function initUiDesignWorkbench() {
         d.sourceKind = 'empty';
         d.sourceFile = '';
         d.diskMode = 'new';
-        d.osKey = 'other';
-        d.osType = 'Linux';
+        d.osKey = 'win11';
+        d.osType = 'Windows';
         d.name = 'NewVM';
         d.generation = 2;
-        d.secureBoot = false;
-        d.secureBootTemplate = getRecommendedSecureBootTemplate('Linux');
-        d.tpm = false;
+        d.secureBoot = true;
+        d.secureBootTemplate = getRecommendedSecureBootTemplate('Windows');
+        d.tpm = true;
         d.isolation = 'Disabled';
         d.igvmPath = '';
         d.memoryGb = 4;
-        d.cpuCount = 2;
-        d.diskSizeGb = 64;
-        d.dynamicMemory = false;
+        d.cpuCount = 4;
+        d.diskSizeGb = 128;
+        d.dynamicMemory = true;
         d.nestedVirtualization = false;
         d.snapshotsEnabled = true;
         d.diskType = 'Dynamic';
@@ -12230,20 +12360,6 @@ export function initUiDesignWorkbench() {
       if (!isGen2 || isTpmLockedByIsolation) return;
       d.tpm = !d.tpm;
       renderVmAddView();
-    });
-    root.querySelectorAll('[data-demo-file]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        await parseSourceFile(btn.getAttribute('data-demo-file'));
-        renderVmAddView();
-      });
-    });
-    document.getElementById('vmAddQuickStep3Preview')?.addEventListener('click', async () => {
-      await parseSourceFile('D:\\ISOs\\Win11_24H2_x64.iso');
-      state.vmAddProgressVariant = 'flow-energy';
-      state.vmAddFlowIconMode = 'screen-inside';
-      state.vmAddCompareFlowIcons = false;
-      state.vmAddCompareAll = false;
-      startVmAddCreationRun('success', { loop: true });
     });
     const fileInput = document.getElementById('vmAddFileInput');
     fileInput?.addEventListener('change', async () => {
@@ -12616,25 +12732,6 @@ export function initUiDesignWorkbench() {
       }
       document.getElementById('vmConnectBtn')?.click();
     });
-    document.getElementById('vmAddUnattendSingleLangBtn')?.addEventListener('click', () => {
-      state.vmAddInstall.multiLangDemo = false;
-      ensureVmAddInstallDefaults();
-      renderVmAddView();
-    });
-    document.getElementById('vmAddUnattendMultiLangBtn')?.addEventListener('click', () => {
-      state.vmAddInstall.multiLangDemo = true;
-      ensureVmAddInstallDefaults();
-      renderVmAddView();
-    });
-    document.getElementById('vmAddUnattendLoopDemoBtn')?.addEventListener('click', () => {
-      startVmAddInstallRun({ loop: true });
-    });
-    document.getElementById('vmAddUnattendDoneDemoBtn')?.addEventListener('click', () => {
-      startVmAddInstallRun({ instant: true, loop: false });
-    });
-    document.getElementById('vmAddUnattendErrDemoBtn')?.addEventListener('click', () => {
-      startVmAddInstallRun({ error: true, loop: false });
-    });
     document.getElementById('vmAddToggleCompareBtn')?.addEventListener('click', () => {
       state.vmAddCompareAll = !state.vmAddCompareAll;
       if (state.vmAddCompareAll) state.vmAddCompareFlowIcons = false;
@@ -12892,7 +12989,7 @@ export function initUiDesignWorkbench() {
     const copyBtn = document.getElementById('vmNoticeCopyAllBtn');
     if (!modal || !bodyEl || !lastNoticeFullText) return;
     bodyEl.textContent = lastNoticeFullText;
-    if (copyBtn) copyBtn.textContent = '全部复制';
+    if (copyBtn) copyBtn.textContent = '复制全文';
     modal.hidden = false;
   });
 
@@ -12914,7 +13011,7 @@ export function initUiDesignWorkbench() {
       copyBtn.textContent = '已复制';
       if (noticeCopyResetTimer) clearTimeout(noticeCopyResetTimer);
       noticeCopyResetTimer = setTimeout(() => {
-        copyBtn.textContent = '全部复制';
+        copyBtn.textContent = '复制全文';
       }, 1600);
     }
   });
@@ -12970,7 +13067,7 @@ export function initUiDesignWorkbench() {
       `;
       }).join('') +
       `<button type="button" class="app-settings-swatch-btn ${isPreset ? 'app-settings-swatch-custom' : 'is-selected'}" id="settingsCustomColorBtn" title="自定义颜色" aria-label="自定义颜色" ${isPreset ? '' : `style="background:${state.accentHex};"`}>
-        <span class="fi" style="font-size:14px;color:${isPreset ? '#fff' : '#000'};text-shadow:${isPreset ? '0 1px 2px rgba(0,0,0,0.45)' : 'none'};">&#xE790;</span>
+        <span class="fi" style="font-size:14px;color:${isPreset ? '#fff' : getContrastOnColor(state.accentHex)};text-shadow:${isPreset ? '0 1px 2px rgba(0,0,0,0.45)' : 'none'};">&#xE790;</span>
       </button>`;
 
     const themeLabels = { default: '跟随系统', light: '浅色', dark: '深色' };
@@ -13122,7 +13219,7 @@ export function initUiDesignWorkbench() {
         ${rowCard('应用主题', '选择界面的深色或浅色外观，或跟随系统设置', c.themeCtrl)}
         <div class="isa-card">
           <div class="isa-card-row">
-            ${renderSettingLabelHtml('主题色', '开启后展开的监控卡片与重点高亮使用主题色，关闭后使用中性灰')}
+            ${renderSettingLabelHtml('主题色', '展开的监控卡片使用主题色，关闭后使用灰色')}
             ${c.accentToggleCtrl}
           </div>
           <div class="isa-card-row app-settings-palette-inline ${state.useThemeAccentForHeader ? '' : 'is-disabled'}" id="settingsPaletteRow">
@@ -13131,8 +13228,8 @@ export function initUiDesignWorkbench() {
         </div>`;
     } else if (state.appSettingsSub === 'startup') {
       bodyHtml = `
-        ${rowCard('开机自启动', '登录 Windows 时自动启动 ExHyperV，可选正常显示窗口或静默最小化到托盘', c.autoStartCtrl)}
-        ${rowCard('关闭主窗口时', '选择点击窗口关闭按钮后是直接退出应用，还是最小化到系统托盘后台运行', c.closeBehaviorCtrl)}`;
+        ${rowCard('开机自启动', '登录 Windows 时自动启动 ExHyperV，可选择显示主窗口或静默进入托盘。Windows 可能会请求管理员授权。', c.autoStartCtrl)}
+        ${rowCard('关闭主窗口时', '选择关闭主窗口后直接退出应用，或最小化到系统托盘继续运行', c.closeBehaviorCtrl)}`;
     } else if (state.appSettingsSub === 'extensions') {
       const extension = serverAdapter.isLive
         ? serverAdapter.client.serverInfo?.extensionSummary?.find(item => item.backendId === 'External')
@@ -13140,7 +13237,7 @@ export function initUiDesignWorkbench() {
       const demo = serverAdapter.state.mode === 'demo';
       const rawHost = extension?.host?.rawCode;
       const serviceStatus = demo
-        ? '已就绪'
+        ? '未连接'
         : !serverAdapter.isLive
           ? '未连接'
           : rawHost === 6
@@ -13160,12 +13257,12 @@ export function initUiDesignWorkbench() {
         </section>`;
     } else if (state.appSettingsSub === 'diagnostics') {
       bodyHtml = `
-        ${rowCard('运行日志', '记录应用与 Core 的操作元数据及异常，本地滚动保存最多 12 MiB', c.switchHtml('settingsLoggingSwitch', state.loggingEnabled))}
-        ${rowCard('详细日志', '额外记录常规监控采样数据，用于排查性能或采样异常', c.switchHtml('settingsVerboseSwitch', state.verboseDiagnostics, !state.loggingEnabled), state.loggingEnabled ? '' : 'is-disabled', 'settingsVerboseRow', state.loggingEnabled ? '' : '需要先开启“运行日志”')}
-        ${rowCard('日志管理', '日志保存于 %LocalAppData%\\ExHyperV\\Logs，导出时会自动打包为脱敏诊断包 (.zip)', c.diagBtnsCtrl)}
+        ${rowCard('运行日志', '在本地记录操作日志与异常信息，滚动日志最多占用 12 MiB', c.switchHtml('settingsLoggingSwitch', state.loggingEnabled))}
+        ${rowCard('详细日志', '额外记录常规监控采样，用于排查性能或采样异常', c.switchHtml('settingsVerboseSwitch', state.verboseDiagnostics, !state.loggingEnabled), state.loggingEnabled ? '' : 'is-disabled', 'settingsVerboseRow', state.loggingEnabled ? '' : '需要先开启“运行日志”')}
+        ${rowCard('日志管理', '可以打开日志目录、导出脱敏的 ZIP 诊断包，或清空已保留的运行日志', c.diagBtnsCtrl)}
         <div class="isa-card uniform-1row">
           <div class="isa-card-row">
-            <span class="setting-label-title">配置与数据目录</span>
+            ${renderSettingLabelHtml('配置与数据目录', '打开保存当前用户 ExHyperV 配置和数据的目录')}
             <div class="app-settings-row-ctrl">
               <span class="app-settings-about-kv-val">%LocalAppData%\\ExHyperV</span>
               <button type="button" class="winui-btn" id="settingsOpenDataDirBtn">打开目录</button>
@@ -13358,7 +13455,7 @@ export function initUiDesignWorkbench() {
     bindToggle('settingsVerboseSwitch', () => state.verboseDiagnostics, (v) => { state.verboseDiagnostics = v; });
 
     root.querySelector('#settingsExportLogsBtn')?.addEventListener('click', () => {
-      showNotice('已导出脱敏诊断包 (ExHyperV-Diagnostics.zip)', 'success');
+      showNotice('诊断包已保存', 'success');
     });
     root.querySelector('#settingsOpenLogsBtn')?.addEventListener('click', () => {
       showNotice('已打开日志目录 %LocalAppData%\\ExHyperV\\Logs', 'success');
@@ -13367,7 +13464,7 @@ export function initUiDesignWorkbench() {
       showNotice('已打开配置目录 %LocalAppData%\\ExHyperV', 'success');
     });
     root.querySelector('#settingsCheckUpdateBtn')?.addEventListener('click', () => {
-      showNotice('当前已是最新版本 2.0.0-Alpha', 'success');
+      showNotice('当前版本为 2.0.0-Alpha，暂无更新的稳定版本', 'success');
     });
     root.querySelector('#settingsCopyVersionBtn')?.addEventListener('click', async () => {
       try {

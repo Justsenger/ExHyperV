@@ -125,6 +125,8 @@ export function createConsoleController({
   const qualityFlyout = document.getElementById('consoleQualityFlyout');
 
   const cadBtn = document.getElementById('consoleCadBtn');
+  const fpsBtn = document.getElementById('consoleFpsBtn');
+  const fpsBadge = document.getElementById('consoleFpsBadge');
   const shotBtn = document.getElementById('consoleShotBtn');
   const audioBtn = document.getElementById('consoleAudioBtn');
   const audioIcon = document.getElementById('consoleAudioIcon');
@@ -143,15 +145,30 @@ export function createConsoleController({
 
   const fsBar = document.getElementById('consoleFsBar');
   const fsPinBtn = document.getElementById('consoleFsPinBtn');
+  const fsSwitcherBtn = document.getElementById('consoleFsSwitcherBtn');
   const fsOsIcon = document.getElementById('consoleFsOsIcon');
   const fsVmName = document.getElementById('consoleFsVmName');
+  const fsSep = document.getElementById('consoleFsSep');
+  const fsPowerBtn = document.getElementById('consoleFsPowerBtn');
+  const fsPowerIcon = document.getElementById('consoleFsPowerIcon');
+  const fsResBtn = document.getElementById('consoleFsResBtn');
+  const fsResLabel = document.getElementById('consoleFsResLabel');
+  const fsZoomBtn = document.getElementById('consoleFsZoomBtn');
+  const fsZoomLabel = document.getElementById('consoleFsZoomLabel');
   const fsCadBtn = document.getElementById('consoleFsCadBtn');
+  const fsFpsBtn = document.getElementById('consoleFsFpsBtn');
   const fsAudioBtn = document.getElementById('consoleFsAudioBtn');
   const fsAudioIcon = document.getElementById('consoleFsAudioIcon');
+  const fsMicBtn = document.getElementById('consoleFsMicBtn');
+  const fsMicIcon = document.getElementById('consoleFsMicIcon');
   const fsShotBtn = document.getElementById('consoleFsShotBtn');
   const fsModeBtn = document.getElementById('consoleFsModeBtn');
   const fsModeLabel = document.getElementById('consoleFsModeLabel');
   const fsExitBtn = document.getElementById('consoleFsExitBtn');
+  const fsCustomizeMenu = document.getElementById('consoleFsCustomizeMenu');
+  const turnOffModal = document.getElementById('consoleTurnOffModal');
+  const turnOffOkBtn = document.getElementById('consoleTurnOffOkBtn');
+  const turnOffCancelBtn = document.getElementById('consoleTurnOffCancelBtn');
 
   const viewport = document.getElementById('consoleViewport');
   const toastEl = document.getElementById('consoleToast');
@@ -175,12 +192,35 @@ export function createConsoleController({
 
   const sessions = new Map();
   const serverSupportedEncodingsCache = new Map();
+  const FS_BAR_ITEMS = [
+    { key: 'vmName', label: '虚拟机名称', def: true },
+    { key: 'power', label: '电源', def: false },
+    { key: 'resolution', label: '分辨率', def: false },
+    { key: 'zoom', label: '缩放', def: false },
+    { key: 'mode', label: '会话模式', def: false },
+    { key: 'audio', label: '音量', def: false },
+    { key: 'mic', label: '麦克风', def: false },
+    { key: 'sas', label: 'Ctrl+Alt+Del', def: true },
+    { key: 'fps', label: 'FPS', def: false },
+    { key: 'screenshot', label: '截屏', def: true }
+  ];
+  const loadFsBarItems = () => {
+    const base = Object.fromEntries(FS_BAR_ITEMS.map((i) => [i.key, i.def]));
+    try {
+      const raw = localStorage.getItem('exhyperv.console.fsBarItems');
+      if (raw) Object.assign(base, JSON.parse(raw));
+    } catch {}
+    return base;
+  };
   const consoleState = {
     isOpen: false,
     isFullscreen: false,
     fsPinned: true,
+    showFps: false,
+    fsItems: loadFsBarItems(),
     activeVmId: null
   };
+  let pendingTurnOffSession = null;
 
   let toastTimer = null;
   let fsHideTimer = null;
@@ -1152,11 +1192,12 @@ export function createConsoleController({
 
     if (switcherOsIcon) switcherOsIcon.src = osPath;
     if (switcherName) switcherName.textContent = vmName;
-    if (switcherBtn) switcherBtn.title = `${vmName}（切换虚拟机或在新窗口打开）`;
+    if (switcherBtn) switcherBtn.title = vmName;
 
     if (emptyOs) emptyOs.src = osPath;
     if (fsOsIcon) fsOsIcon.src = osPath;
     if (fsVmName) fsVmName.textContent = vmName;
+    if (fsSwitcherBtn) fsSwitcherBtn.title = vmName;
     if (guestHostname) guestHostname.textContent = vmName.toUpperCase().replace(/[^A-Z0-9-]/g, '-');
 
     const external = session.mode === 'external';
@@ -1165,7 +1206,10 @@ export function createConsoleController({
     const path = session.extension?.transportKind;
     const labels = [control && !control.hasControl ? (control.canTake ? '其他连接控制中' : '仅观看') : '', path === 1 ? 'CPU 共享' : path === 2 ? 'GPU 共享' : ''].filter(Boolean);
     if (accessStatus) { accessStatus.textContent = labels.join(' / '); accessStatus.hidden = !labels.length; }
-    if (watchOnly) watchOnly.setAttribute('aria-pressed', String(Boolean(session.watchOnly)));
+    if (watchOnly) {
+      watchOnly.hidden = !isSessionLive(session);
+      watchOnly.setAttribute('aria-pressed', String(Boolean(session.watchOnly)));
+    }
     if (takeControl) takeControl.hidden = !control?.canTake || control.hasControl;
     if (fallbackEnhanced) fallbackEnhanced.hidden = !external || !session.liveError;
     if (displayModes) {
@@ -1217,7 +1261,7 @@ export function createConsoleController({
 
     if (powerSplit) powerSplit.hidden = false;
     if (powerMainBtn) {
-      powerMainBtn.title = !isRunning ? '启动虚拟机' : (isSavePrimary ? '保存状态' : '关机');
+      powerMainBtn.title = !isRunning ? '启动' : (isSavePrimary ? '保存状态' : '关机');
       const iconEl = powerMainIcon || powerMainBtn.querySelector('.fi');
       if (iconEl) {
         if (!isRunning) {
@@ -1227,6 +1271,13 @@ export function createConsoleController({
           iconEl.className = 'fi fi-fluent';
           iconEl.innerHTML = isSavePrimary ? '&#xF680;' : '&#xF60F;';
         }
+      }
+    }
+    if (fsPowerBtn) {
+      fsPowerBtn.title = !isRunning ? '启动' : '电源';
+      if (fsPowerIcon) {
+        fsPowerIcon.className = !isRunning ? 'fi fi-fluent-filled' : 'fi fi-fluent';
+        fsPowerIcon.innerHTML = !isRunning ? '&#xF610;' : (isSavePrimary ? '&#xF680;' : '&#xF60F;');
       }
     }
     if (powerDropBtn) {
@@ -1240,27 +1291,41 @@ export function createConsoleController({
     if (powerSaveItem) powerSaveItem.hidden = isSavePrimary;
 
     if (resAnchor) resAnchor.hidden = false;
-    if (resBtn) resBtn.disabled = !canChangeRes;
+    if (resBtn) {
+      resBtn.disabled = !canChangeRes;
+      resBtn.title = session.mode !== 'basic' || !connected ? '调整分辨率' : '当前画面分辨率（基本会话不支持调整分辨率）';
+    }
     const displayedRes = showLiveCanvas && session.frameWidth > 0 && session.frameHeight > 0
       ? `${session.frameWidth}x${session.frameHeight}`
-      : session.resolution;
-    const hasHeaderRes = isEnhanced && !isGen1 && Boolean(displayedRes);
+      : (isEnhanced && !isGen1 ? session.resolution : (connected ? '1024x768' : ''));
+    const hasHeaderRes = Boolean(displayedRes);
+    const headerResText = hasHeaderRes ? formatHeaderResText(displayedRes) : '';
     if (resLabel) {
-      resLabel.textContent = hasHeaderRes ? formatHeaderResText(displayedRes) : '';
+      resLabel.textContent = headerResText;
       resLabel.hidden = !hasHeaderRes;
+    }
+    if (fsResBtn) {
+      fsResBtn.disabled = !canChangeRes;
+      fsResBtn.title = resBtn?.title || '分辨率';
+    }
+    if (fsResLabel) {
+      fsResLabel.textContent = headerResText || '自动';
+      fsResLabel.hidden = !hasHeaderRes;
     }
     resFlyout?.querySelectorAll('[data-console-res]').forEach((item) => {
       item.classList.toggle('is-selected', item.getAttribute('data-console-res') === session.resolution);
     });
 
-    if (scaleBtn) scaleBtn.title = isEnhanced ? '调整增强会话桌面缩放' : '调整画面缩放比例';
-    if (scaleLabel) {
-      scaleLabel.textContent = zoomVal === 'physical' ? '1:1' : (zoomVal === 'fit' || zoomVal === 'auto') ? '自动' : zoomVal;
-    }
+    if (scaleBtn) scaleBtn.title = isEnhanced ? '调整增强会话桌面缩放' : '画面缩放';
+    const zoomText = zoomVal === 'physical' ? '1:1' : (zoomVal === 'fit' || zoomVal === 'auto') ? '自动' : zoomVal;
+    if (scaleLabel) scaleLabel.textContent = zoomText;
+    if (fsZoomBtn) fsZoomBtn.title = scaleBtn?.title || '画面缩放';
+    if (fsZoomLabel) fsZoomLabel.textContent = zoomText;
     scaleFlyout?.querySelectorAll('[data-console-zoom]').forEach((item) => {
       const z = item.getAttribute('data-console-zoom');
       const scope = item.getAttribute('data-console-zoom-scope');
-      if (scope === 'enhanced') item.hidden = !isEnhanced;
+      if (z === 'physical' && !isSessionLive(session)) item.hidden = true;
+      else if (scope === 'enhanced') item.hidden = !isEnhanced;
       else if (scope === 'basic') item.hidden = isEnhanced;
       item.classList.toggle('is-selected', z === zoomVal || (z === 'fit' && zoomVal === 'auto'));
     });
@@ -1285,7 +1350,10 @@ export function createConsoleController({
       }
     });
 
-    if (modeBtn) modeBtn.disabled = !isRunning || consoleOff;
+    if (modeBtn) {
+      modeBtn.disabled = !isRunning || consoleOff;
+      modeBtn.title = `切换会话模式 / ${modeNames[session.mode]}`;
+    }
     if (modeLabel) modeLabel.textContent = modeNames[session.mode];
     const showExtEntry = showExtensionEntriesEnabled();
     modeFlyout?.querySelectorAll('[data-console-session]').forEach((item) => {
@@ -1296,7 +1364,8 @@ export function createConsoleController({
     });
     if (fsModeBtn) {
       fsModeBtn.classList.toggle('is-active', isEnhanced);
-      fsModeBtn.disabled = !isRunning || consoleOff || isGen1;
+      fsModeBtn.disabled = !isRunning || consoleOff;
+      fsModeBtn.title = `切换会话模式 / ${modeNames[session.mode]}`;
     }
     if (fsModeLabel) fsModeLabel.textContent = modeNames[session.mode];
 
@@ -1305,8 +1374,16 @@ export function createConsoleController({
       cadBtn.disabled = !connected || !hasLiveFrame || control?.hasControl === false;
     }
     if (fsCadBtn) {
-      fsCadBtn.hidden = false;
       fsCadBtn.disabled = !connected || !hasLiveFrame || control?.hasControl === false;
+    }
+    if (fpsBtn) fpsBtn.classList.toggle('is-active', consoleState.showFps);
+    if (fsFpsBtn) fsFpsBtn.classList.toggle('is-active', consoleState.showFps);
+    if (fpsBadge) {
+      fpsBadge.hidden = !consoleState.showFps || !connected || waitingFirstFrame;
+      if (!fpsBadge.hidden) {
+        const curFps = Number(session.currentFps);
+        fpsBadge.textContent = Number.isFinite(curFps) && curFps > 0 ? `${Math.round(curFps)} FPS` : (isSessionLive(session) ? '-- FPS' : '60 FPS');
+      }
     }
     if (shotBtn) shotBtn.disabled = !connected || !hasLiveFrame;
     if (fsShotBtn) fsShotBtn.disabled = !connected || !hasLiveFrame;
@@ -1314,50 +1391,65 @@ export function createConsoleController({
     const features = resolveSessionConsoleFeatures(session);
     const caps = session.capabilities;
     const audioOutBlocked = !connected || !isEnhanced || !features.audioOutput;
+    const audioTip = !connected || !isEnhanced || (external && !features.audioOutput)
+      ? '当前会话无法播放虚拟机声音'
+      : !features.audioOutput
+        ? '已在“高级 / 控制台”中关闭该虚拟机的声音输出'
+        : isMuted
+          ? '开启虚拟机音频'
+          : '静音虚拟机音频';
     if (fsAudioBtn) {
       fsAudioBtn.disabled = audioOutBlocked;
       fsAudioBtn.classList.toggle('is-active', !audioOutBlocked && !isMuted);
+      fsAudioBtn.title = audioTip;
     }
     if (fsAudioIcon) fsAudioIcon.innerHTML = isMuted ? '&#xEB4B;' : '&#xEB43;';
     if (audioBtn) {
       audioBtn.disabled = audioOutBlocked;
       audioBtn.classList.toggle('is-checked', !audioOutBlocked && !isMuted);
-      audioBtn.title = !isEnhanced
-        ? '基本会话不提供声音输出'
-        : !features.audioOutput
-          ? (external ? '当前会话无法播放虚拟机声音' : '已在“高级 -> 控制台”关闭声音输出')
-          : !connected
-            ? '等待连接就绪'
-            : isMuted
-              ? '宿主音频已静音（点击取消静音）'
-              : '宿主音频开启中（点击静音）';
+      audioBtn.title = audioTip;
     }
     if (audioIcon) audioIcon.innerHTML = isMuted ? '&#xEB4B;' : '&#xEB43;';
 
     const micReady = connected && canControlMicrophone(session) && isEnhanced && features.audioInput;
     const micActive = Boolean(session.micEnabled);
-    const guestMicChannelOpen = Boolean(caps?.audioInputAvailable && caps?.audioInputFormat);
+    const micTip = !connected || !isEnhanced || (external && !features.audioInput)
+      ? '当前会话无法使用宿主机麦克风'
+      : !features.audioInput
+        ? '已在“高级 / 控制台”中关闭该虚拟机的麦克风输入'
+        : micActive
+          ? '关闭麦克风输入'
+          : '开启麦克风输入';
     if (micBtn) {
-      micBtn.hidden = !isEnhanced;
+      micBtn.hidden = false;
       micBtn.disabled = !micReady;
       micBtn.classList.toggle('is-recording', micReady && micActive);
-      micBtn.title = !isEnhanced
-        ? '基本会话不提供麦克风输入'
-        : !features.audioInput
-          ? (external ? '当前会话无法使用宿主麦克风' : '已在“高级 -> 控制台”关闭麦克风输入')
-          : !micReady
-            ? '等待连接或控制权就绪'
-            : !micActive
-              ? '宿主麦克风已静音（点击开启并允许虚拟机录音）'
-              : guestMicChannelOpen
-                ? '宿主麦克风开启中，正在向虚拟机传输录音（点击静音）'
-                : '宿主麦克风已开启，等待虚拟机请求录音（点击静音）';
+      micBtn.title = micTip;
     }
     if (micIcon) micIcon.innerHTML = micActive ? '&#xE720;' : '&#xF781;';
+    if (fsMicBtn) {
+      fsMicBtn.disabled = !micReady;
+      fsMicBtn.classList.toggle('is-active', micReady && micActive);
+      fsMicBtn.title = micTip;
+    }
+    if (fsMicIcon) fsMicIcon.innerHTML = micActive ? '&#xE720;' : '&#xF781;';
+
+    const fsItems = consoleState.fsItems;
+    if (fsSwitcherBtn) fsSwitcherBtn.hidden = !fsItems.vmName;
+    if (fsSep) fsSep.hidden = !fsItems.vmName;
+    if (fsPowerBtn) fsPowerBtn.hidden = !fsItems.power;
+    if (fsResBtn) fsResBtn.hidden = !fsItems.resolution;
+    if (fsZoomBtn) fsZoomBtn.hidden = !fsItems.zoom;
+    if (fsModeBtn) fsModeBtn.hidden = !fsItems.mode;
+    if (fsAudioBtn) fsAudioBtn.hidden = !fsItems.audio;
+    if (fsMicBtn) fsMicBtn.hidden = !fsItems.mic;
+    if (fsCadBtn) fsCadBtn.hidden = !fsItems.sas;
+    if (fsFpsBtn) fsFpsBtn.hidden = !fsItems.fps;
+    if (fsShotBtn) fsShotBtn.hidden = !fsItems.screenshot;
 
     const clipReady = connected && isEnhanced && features.clipboard && (!caps || caps.clipboardAvailable !== false);
     const guestClipText = typeof session.lastGuestClipboardText === 'string' ? session.lastGuestClipboardText : '';
-    if (clipAnchor) clipAnchor.hidden = !isEnhanced;
+    if (clipAnchor) clipAnchor.hidden = !isEnhanced || !isSessionLive(session);
     if (clipBtn) {
       clipBtn.disabled = !clipReady;
       clipBtn.title = !isEnhanced
@@ -1384,7 +1476,7 @@ export function createConsoleController({
     }
 
     if (fullscreenIcon) fullscreenIcon.innerHTML = consoleState.isFullscreen ? '&#xE688;' : '&#xE685;';
-    if (fullscreenBtn) fullscreenBtn.title = consoleState.isFullscreen ? '退出全屏 (Esc)' : '全屏显示';
+    if (fullscreenBtn) fullscreenBtn.title = consoleState.isFullscreen ? '退出全屏' : '全屏显示';
 
     const displayRes = isEnhanced ? formatResText(session.resolution) : '1024 × 768';
     if (guestResLabel) guestResLabel.textContent = displayRes;
@@ -1440,7 +1532,7 @@ export function createConsoleController({
         if (isConnecting) {
           emptySpinner.hidden = false;
           emptyOs.hidden = true;
-          emptyTitle.textContent = waitingFirstFrame ? '正在等待显示画面…' : '正在连接…';
+          emptyTitle.textContent = '正在连接…';
           emptyDesc.hidden = true;
           emptyDesc.textContent = '';
           primaryActionBtn.hidden = true;
@@ -1652,7 +1744,9 @@ export function createConsoleController({
       switcherFlyout.hidden = true;
       return;
     }
-    const allVms = getAllVms ? getAllVms() : [];
+    const allVms = [...(getAllVms ? getAllVms() : [])].sort((a, b) =>
+      String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base' })
+    );
     const openVmIds = getOpenVmIds ? getOpenVmIds() : new Set();
     switcherList.innerHTML = allVms.length
       ? allVms
@@ -1664,13 +1758,13 @@ export function createConsoleController({
             const osPath = item.osIcon ? `/ui-design/os/${escapeHtml(item.osIcon)}` : '/ui-design/os/Windows.svg';
             const statusText = isActive ? '当前' : isOpenElsewhere ? '已打开' : running ? '运行中' : '已关机';
             const popBtnHtml = !isActive && !isOpenElsewhere
-              ? `<button type="button" class="console-switcher-pop" data-pop-vm-id="${escapeHtml(item.id)}" title="在新独立窗口中打开">
+              ? `<button type="button" class="console-switcher-pop" data-pop-vm-id="${escapeHtml(item.id)}" title="在新窗口打开">
                    <span class="fi">&#xE8A7;</span>
                  </button>`
               : '';
             return `
               <div class="console-switcher-row">
-                <button type="button" class="console-switcher-item ${isActive ? 'is-selected' : ''}" data-switch-vm-id="${escapeHtml(item.id)}" data-open-elsewhere="${isOpenElsewhere ? 'true' : 'false'}">
+                <button type="button" class="console-switcher-item ${isActive ? 'is-selected' : ''}" data-switch-vm-id="${escapeHtml(item.id)}" data-open-elsewhere="${isOpenElsewhere ? 'true' : 'false'}" title="${escapeHtml(item.name)}">
                   <img class="console-os-icon" src="${osPath}" alt="" draggable="false" />
                   <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.name)}</span>
                   <span style="font-size:11px;opacity:0.6;">${statusText}</span>
@@ -1981,8 +2075,78 @@ export function createConsoleController({
       closeAllFlyouts();
       const session = activeSession();
       if (!session || !act) return;
+      if (act === 'turnoff' && turnOffModal) {
+        pendingTurnOffSession = session;
+        turnOffModal.hidden = false;
+        return;
+      }
       void handlePowerAction(session, act);
     });
+  });
+
+  turnOffOkBtn?.addEventListener('click', () => {
+    const target = pendingTurnOffSession;
+    pendingTurnOffSession = null;
+    if (turnOffModal) turnOffModal.hidden = true;
+    if (target) void handlePowerAction(target, 'turnoff');
+  });
+  turnOffCancelBtn?.addEventListener('click', () => {
+    pendingTurnOffSession = null;
+    if (turnOffModal) turnOffModal.hidden = true;
+  });
+
+  const toggleFpsOverlay = () => {
+    closeAllFlyouts();
+    consoleState.showFps = !consoleState.showFps;
+    render();
+  };
+  fpsBtn?.addEventListener('click', toggleFpsOverlay);
+  fsFpsBtn?.addEventListener('click', toggleFpsOverlay);
+  fsSwitcherBtn?.addEventListener('click', (e) => switcherBtn?.click(e));
+  fsPowerBtn?.addEventListener('click', (e) => {
+    const session = activeSession();
+    if (!session) return;
+    if (!session.vm.running) {
+      startActiveVm();
+      return;
+    }
+    toggleFlyoutMenu(powerFlyout, e);
+  });
+  fsResBtn?.addEventListener('click', (e) => {
+    if (fsResBtn.disabled) return;
+    toggleFlyoutMenu(resFlyout, e);
+  });
+  fsZoomBtn?.addEventListener('click', (e) => toggleFlyoutMenu(scaleFlyout, e));
+  fsMicBtn?.addEventListener('click', () => micBtn?.click());
+  fsAudioBtn?.addEventListener('click', () => audioBtn?.click());
+  fsShotBtn?.addEventListener('click', takeScreenshot);
+
+  fsBar?.addEventListener('contextmenu', (e) => {
+    if (!fsCustomizeMenu) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeAllFlyouts();
+    fsCustomizeMenu.innerHTML = FS_BAR_ITEMS.map((item) => {
+      const on = Boolean(consoleState.fsItems[item.key]);
+      return `<button type="button" class="console-flyout-item ${on ? 'is-selected' : ''}" data-fs-custom-key="${item.key}"><span class="fi" style="width:14px;font-size:11px;">${on ? '&#xE73E;' : ''}</span><span>${item.label}</span></button>`;
+    }).join('');
+    fsCustomizeMenu.querySelectorAll('[data-fs-custom-key]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const key = btn.getAttribute('data-fs-custom-key');
+        if (!key) return;
+        consoleState.fsItems[key] = !consoleState.fsItems[key];
+        try { localStorage.setItem('exhyperv.console.fsBarItems', JSON.stringify(consoleState.fsItems)); } catch {}
+        fsCustomizeMenu.hidden = true;
+        render();
+      });
+    });
+    fsCustomizeMenu.style.left = `${Math.min(e.clientX, window.innerWidth - 180)}px`;
+    fsCustomizeMenu.style.top = `${Math.min(e.clientY + 4, window.innerHeight - 320)}px`;
+    fsCustomizeMenu.hidden = false;
+  });
+  document.addEventListener('click', () => {
+    if (fsCustomizeMenu) fsCustomizeMenu.hidden = true;
   });
 
   primaryActionBtn?.addEventListener('click', startActiveVm);

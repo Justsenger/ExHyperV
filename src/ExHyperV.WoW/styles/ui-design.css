@@ -2678,7 +2678,6 @@ button.vm-badge:hover {
 }
 .boot-order-item:hover {
   background: var(--ControlFillColorSecondaryBrush);
-  border-color: rgba(var(--VmAccentRgb), 0.42);
 }
 .boot-order-item.is-primary {
   background: var(--ControlFillColorSecondaryBrush);
@@ -2688,8 +2687,8 @@ button.vm-badge:hover {
   content: '';
   position: absolute;
   left: 0;
-  top: 14px;
-  bottom: 14px;
+  top: 12px;
+  bottom: 12px;
   width: 3px;
   border-radius: 1.5px;
   background: var(--VmAccentBrush);
@@ -5498,6 +5497,10 @@ button.vm-badge:hover {
 }
 
 .dev-b-chevron {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
   width: 26px;
   height: 26px;
   display: inline-flex;
@@ -21824,4 +21827,107 @@ button.st-mchain-card:hover {
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+/* === WinUI 3 Parity Overrides === */
+.boot-order-item.is-locked {
+  opacity: 0.6;
+  cursor: default;
+  pointer-events: none;
+}
+.boot-order-handle {
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--TextFillColorSecondaryBrush);
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+.settings-section-title.is-disabled {
+  opacity: 0.55;
+}
+.console-fps-btn {
+  padding: 0 7px !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.console-fps-btn.is-active,
+.console-fs-btn.is-active {
+  background: rgba(255, 255, 255, 0.14);
+}
+.console-fps-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 25;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(16, 16, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-family: Consolas, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.console-fps-badge[hidden] {
+  display: none !important;
+}
+.console-fs-switcher {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.console-fs-switcher:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+.console-fs-switcher[hidden],
+.console-fs-btn[hidden],
+.console-fs-sep[hidden] {
+  display: none !important;
+}
+.console-fs-btn.is-labeled {
+  width: auto;
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 11.5px;
+}
+.console-fs-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.console-fs-custom-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 164px;
+}
+.dev-b-sub-status.is-caution {
+  color: var(--SystemFillColorCautionBrush);
+}
+.dev-card-row.is-row-disabled .setting-label-title {
+  opacity: 0.45;
+}
+.vtpm-host-remove-btn {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+}
+.setting-info-flyout-disabled {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--CardStrokeColorDefaultBrush);
+  color: var(--SystemFillColorCautionBrush);
+  font-size: 12px;
+}
+.setting-info-flyout-disabled.is-hard-unsupported {
+  color: var(--SystemFillColorCriticalBrush);
 }

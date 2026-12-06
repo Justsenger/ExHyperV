@@ -8,7 +8,7 @@ const FIELD_META = {
     max: HOST_THREADS,
     unit: '',
     runtime: false,
-    descZh: '虚拟机的逻辑处理器数量，只能在虚拟机关机后修改。',
+    descZh: '分配给虚拟机的逻辑 CPU 数量，关机后可修改',
     descEn: 'Logical processors visible to the VM. Shut down the VM before changing this count.'
   },
   Reservation: {
@@ -18,7 +18,7 @@ const FIELD_META = {
     max: 100,
     unit: '%',
     runtime: true,
-    descZh: '为虚拟机设定的最低处理器资源比例。',
+    descZh: '为该虚拟机保留的最低总 CPU 资源百分比（不能高于限制）',
     descEn: 'Minimum processor capacity reserved for the VM.'
   },
   Limit: {
@@ -28,7 +28,7 @@ const FIELD_META = {
     max: 100,
     unit: '%',
     runtime: true,
-    descZh: '为虚拟机设定的最高处理器资源比例。',
+    descZh: '允许该虚拟机使用的最高总 CPU 资源百分比（不能低于预留）',
     descEn: 'Maximum processor capacity set for the VM.'
   },
   RelativeWeight: {
@@ -38,7 +38,7 @@ const FIELD_META = {
     max: 10000,
     unit: '',
     runtime: true,
-    descZh: '多台虚拟机争抢处理器资源时的分配优先级。',
+    descZh: '多台虚拟机争抢 CPU 时的调度优先级，数值越高优先级越高',
     descEn: 'Scheduling priority when VMs contend for CPU. Higher values receive more cycles (default 100).'
   }
 };
@@ -444,7 +444,9 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       const usableW = Math.max(1, rect.width - thumbW);
       const x = clientX - rect.left - grabOffsetPx;
       const rawRatio = Math.max(0, Math.min(1, x / usableW));
-      const nextVal = ratioToValue(key, rawRatio);
+      let nextVal = ratioToValue(key, rawRatio);
+      if (key === 'Reservation' && nextVal > store.draft.Limit) nextVal = store.draft.Limit;
+      if (key === 'Limit' && nextVal < store.draft.Reservation) nextVal = store.draft.Reservation;
       const snappedRatio = valueToRatio(key, nextVal);
 
       store.draft[key] = nextVal;
@@ -538,7 +540,10 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
       if (!m.runtime && vmRunning) return;
       const step = key === 'RelativeWeight' ? 25 : key === 'Count' ? 1 : 5;
       const effectiveStep = variant === 'original' ? 1 : step;
-      store.draft[key] = clampInt(store.draft[key] + dir * effectiveStep, m.min, m.max, store.draft[key]);
+      let nextStepVal = clampInt(store.draft[key] + dir * effectiveStep, m.min, m.max, store.draft[key]);
+      if (key === 'Reservation' && nextStepVal > store.draft.Limit) nextStepVal = store.draft.Limit;
+      if (key === 'Limit' && nextStepVal < store.draft.Reservation) nextStepVal = store.draft.Reservation;
+      store.draft[key] = nextStepVal;
       renderComputeSection(host, { state, vm, processorFields, onApplied, showNotice, onLayoutNeeded, setPageTabsTrailingAction });
     });
   });
@@ -550,7 +555,11 @@ export function renderComputeSection(host, { state, vm, processorFields, onAppli
 
   (document.getElementById('computeApplyBtn') || host.querySelector('#computeApplyBtn'))?.addEventListener('click', () => {
     if (store.draft.Count !== store.saved.Count && vmRunning) {
-      showNotice(isEn ? 'Shut down VM before applying processor count changes.' : '请先关闭虚拟机再应用核心数更改。');
+      showNotice(isEn ? 'Shut down VM before applying processor count changes.' : '请先关闭虚拟机再应用核心数更改', 'error');
+      return;
+    }
+    if (store.draft.Reservation > store.draft.Limit) {
+      showNotice(isEn ? 'Reservation cannot exceed Limit.' : `预留比例（${store.draft.Reservation}%）不能高于限制比例（${store.draft.Limit}%）`, 'error');
       return;
     }
     const changedKeys = KEYS.filter((k) => store.draft[k] !== store.saved[k]);

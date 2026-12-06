@@ -1,22 +1,50 @@
 <!-- VM Console Window View (40px single-row: Brand + VM Switcher + Drag Spacer + Stable Action Icons) -->
 <div class="vm-console-window" id="vmConsoleWindow" data-theme="dark" hidden>
-  <!-- Fullscreen Top-Docked Connection Bar (Only visible in fullscreen) -->
+  <!-- Fullscreen Top-Docked Connection Bar (Only visible in fullscreen; right-click to customize items) -->
   <div class="console-fs-bar" id="consoleFsBar" hidden>
     <button type="button" class="console-fs-pin" id="consoleFsPinBtn" title="固定或自动隐藏工具栏">
       <span class="fi">&#xE718;</span>
     </button>
-    <div class="console-fs-vm-name" id="consoleFsVmName">Windows 11</div>
-    <div class="console-fs-sep" aria-hidden="true"></div>
+    <button type="button" class="console-fs-switcher" id="consoleFsSwitcherBtn" title="Windows 11">
+      <img class="console-os-icon" id="consoleFsOsIcon" src="/ui-design/os/Windows.svg" alt="" draggable="false" />
+      <span class="console-fs-vm-name" id="consoleFsVmName">Windows 11</span>
+      <span class="fi console-switcher-caret">&#xE70D;</span>
+    </button>
+    <div class="console-fs-sep" id="consoleFsSep" aria-hidden="true"></div>
+    <button type="button" class="console-fs-btn" id="consoleFsPowerBtn" title="电源" hidden>
+      <span class="fi fi-fluent" id="consoleFsPowerIcon">&#xF60F;</span>
+    </button>
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsResBtn" title="分辨率" hidden>
+      <span class="fi fi-fluent">&#xEB26;</span>
+      <span id="consoleFsResLabel">自动</span>
+    </button>
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsZoomBtn" title="画面缩放" hidden>
+      <span class="fi fi-fluent">&#xF8C5;</span>
+      <span id="consoleFsZoomLabel">自动</span>
+    </button>
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsModeBtn" title="切换会话模式" hidden>
+      <span id="consoleFsModeLabel">增强会话</span>
+    </button>
+    <button type="button" class="console-fs-btn" id="consoleFsAudioBtn" title="静音虚拟机音频" hidden>
+      <span class="fi fi-fluent" id="consoleFsAudioIcon">&#xEB43;</span>
+    </button>
+    <button type="button" class="console-fs-btn" id="consoleFsMicBtn" title="开启麦克风输入" hidden>
+      <span class="fi" id="consoleFsMicIcon">&#xF781;</span>
+    </button>
     <button type="button" class="console-fs-btn" id="consoleFsCadBtn" title="发送 Ctrl + Alt + Del">
       <span class="fi fi-fluent-filled">&#xF4C3;</span>
     </button>
-    <button type="button" class="console-fs-btn" id="consoleFsShotBtn" title="截屏">
+    <button type="button" class="console-fs-btn is-labeled" id="consoleFsFpsBtn" title="显示或隐藏控制台输出帧率" hidden>
+      <span>FPS</span>
+    </button>
+    <button type="button" class="console-fs-btn" id="consoleFsShotBtn" title="截取当前画面">
       <span class="fi fi-fluent">&#xF331;</span>
     </button>
-    <button type="button" class="console-fs-btn" id="consoleFsExitBtn" title="退出全屏 (Esc)">
+    <button type="button" class="console-fs-btn" id="consoleFsExitBtn" title="退出全屏">
       <span class="fi fi-fluent">&#xE688;</span>
     </button>
   </div>
+  <div class="console-flyout is-compact-menu console-fs-custom-menu" id="consoleFsCustomizeMenu" hidden></div>
 
   <!-- Single-Row 40px Integrated Header -->
   <div class="console-titlebar" id="consoleTitleBar">
@@ -50,18 +78,18 @@
           <button type="button" class="console-flyout-item" data-console-power="shutdown" hidden>
             <span class="fi fi-fluent">&#xF60F;</span><span>关机</span>
           </button>
+          <button type="button" class="console-flyout-item" data-console-power="save">
+            <span class="fi fi-fluent">&#xF680;</span><span>保存状态</span>
+          </button>
           <button type="button" class="console-flyout-item" data-console-power="restart">
             <span class="fi fi-fluent">&#xF13E;</span><span>重启</span>
           </button>
           <button type="button" class="console-flyout-item" data-console-power="pause">
             <span class="fi fi-fluent-filled">&#xF5AC;</span><span>暂停</span>
           </button>
-          <button type="button" class="console-flyout-item" data-console-power="save">
-            <span class="fi fi-fluent">&#xF680;</span><span>保存状态</span>
-          </button>
           <div class="console-flyout-sep"></div>
           <button type="button" class="console-flyout-item is-danger" data-console-power="turnoff">
-            <span class="fi fi-fluent">&#xF60F;</span><span>强制关机</span>
+            <span class="fi fi-fluent">&#xF60F;</span><span>强制关闭</span>
           </button>
         </div>
       </div>
@@ -148,8 +176,8 @@
       <span id="consoleAccessStatus" aria-live="polite" hidden></span>
       <button type="button" class="console-hdr-btn" id="consoleTakeControl" hidden>接管控制权</button>
       <select id="consoleDisplayModes" aria-label="显示模式" hidden></select>
-      <!-- 5b. Microphone Input (Enhanced session only, muted by default) -->
-      <button type="button" class="console-icon-btn" id="consoleMicBtn" title="麦克风已静音（点击开启麦克风输入）" hidden>
+      <!-- 5b. Microphone Input (Always visible, disabled when session does not support mic) -->
+      <button type="button" class="console-icon-btn" id="consoleMicBtn" title="当前会话无法使用宿主机麦克风">
         <span class="fi" id="consoleMicIcon">&#xF781;</span>
       </button>
 
@@ -179,6 +207,11 @@
       <!-- 5. Ctrl + Alt + Del (Supported in both Basic and Enhanced sessions) -->
       <button type="button" class="console-icon-btn" id="consoleCadBtn" title="发送 Ctrl + Alt + Del">
         <span class="fi fi-fluent-filled">&#xF4C3;</span>
+      </button>
+
+      <!-- 5d. Output FPS Toggle -->
+      <button type="button" class="console-hdr-btn console-fps-btn" id="consoleFpsBtn" title="显示或隐藏控制台输出帧率">
+        <span id="consoleFpsBtnLabel">FPS</span>
       </button>
 
       <!-- 6. Screenshot -->
@@ -211,6 +244,9 @@
 
   <!-- Full-Bleed Console Viewport -->
   <div class="console-viewport" id="consoleViewport">
+    <!-- Top-Left FPS Overlay Badge -->
+    <div class="console-fps-badge" id="consoleFpsBadge" hidden>-- FPS</div>
+
     <!-- Toast inside console -->
     <div class="console-toast" id="consoleToast" hidden>
       <span class="fi console-toast-icon" id="consoleToastIcon">&#xE73E;</span>
@@ -277,6 +313,19 @@
         <div class="console-empty-actions">
           <button type="button" class="winui-btn" id="consoleFallbackEnhanced" hidden>切换到增强会话</button>
           <button type="button" class="winui-btn-accent" id="consolePrimaryActionBtn">启动并连接</button>
+        </div>
+      </div>
+    </div>
+    <!-- Force Turn-Off Confirmation Dialog -->
+    <div class="winui-dialog-backdrop" id="consoleTurnOffModal" hidden>
+      <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="consoleTurnOffTitle">
+        <div class="cp-confirm-title" id="consoleTurnOffTitle">强制关闭</div>
+        <div class="cp-confirm-body">
+          <p id="consoleTurnOffDesc">强制关闭会立即切断虚拟机电源，未保存的数据可能丢失。确定要继续吗？</p>
+        </div>
+        <div class="cp-confirm-actions">
+          <button type="button" class="cp-confirm-btn is-danger" id="consoleTurnOffOkBtn">强制关闭</button>
+          <button type="button" class="cp-confirm-btn" id="consoleTurnOffCancelBtn">取消</button>
         </div>
       </div>
     </div>

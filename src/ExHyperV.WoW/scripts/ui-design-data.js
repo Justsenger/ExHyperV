@@ -192,7 +192,7 @@ export function formatNicMacColon(raw = '') {
   if (clean.length === 12) {
     return clean.match(/.{1,2}/g).join(':');
   }
-  return raw || '00:15:5D:01:2A:0B';
+  return raw ? String(raw) : '';
 }
 
 export function createNicAdapterState(raw = {}, idx = 0) {
@@ -560,7 +560,7 @@ export const PROCESSOR_SECTIONS = [
     titleEnShort: 'Affinity',
     kind: 'affinity',
     cpuModel: 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz',
-    desc: '按住左键拖动可多选。全部取消选择表示解除绑定。'
+    desc: '按住左键拖动可多选物理核。全部取消即恢复由系统自由调度。'
   },
   {
     title: '指令集能力',
@@ -568,20 +568,20 @@ export const PROCESSOR_SECTIONS = [
     titleEnShort: 'Features',
     kind: 'fields',
     fields: [
-      { id: 'ExposeVirtualizationExtensions', title: '嵌套虚拟化', kind: 'toggle', value: true, desc: '开启后透传虚拟化指令集，支持在虚拟机内运行虚拟机' },
-      { id: 'CompatibilityForMigrationEnabled', title: '迁移兼容性', kind: 'toggle', value: false, desc: '屏蔽 CPU 指令集，以便在不同版本的主机间迁移' },
+      { id: 'ExposeVirtualizationExtensions', title: '嵌套虚拟化', kind: 'toggle', value: true, desc: '允许在虚拟机内继续运行虚拟化层（如 Hyper-V、WSL 2 或安卓模拟器）。' },
+      { id: 'CompatibilityForMigrationEnabled', title: '迁移兼容性', kind: 'toggle', value: false, desc: '限制虚拟机可见的 CPU 指令集，以提高在不同宿主机间实时迁移的成功率。只在需把虚拟机热迁移到不同型号 CPU 的电脑时开启。' },
       { id: 'CompatibilityForMigrationMode', title: '迁移功能集', kind: 'choice', value: 'MinimumFeatureSet', options: [['MinimumFeatureSet', '最小功能集'], ['CommonClusterFeatureSet', '群集共同功能集']], desc: '选择固定的最小特征集，或群集节点共同支持的特征集' },
-      { id: 'CompatibilityForOlderOperatingSystemsEnabled', title: '旧操作系统兼容', kind: 'toggle', value: false, desc: '屏蔽 CPU 指令集，提高对老旧操作系统的兼容性' },
-      { id: 'CpuBrandString', title: '自定义 CPU 名称', kind: 'string', value: 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz', desc: '修改向来宾公开的 CPU 名称' }
+      { id: 'CompatibilityForOlderOperatingSystemsEnabled', title: '旧操作系统兼容', kind: 'toggle', value: false, desc: '限制向虚拟机暴露的处理器特性，用于兼容老旧操作系统（如 Windows NT 4.0）。' },
+      { id: 'CpuBrandString', title: '自定义 CPU 名称', kind: 'string', value: 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz', desc: '覆盖向虚拟机公开的 CPU 型号名称，留空则沿用宿主机型号。' }
     ]
   },
   {
-    title: '处理器拓扑',
+    title: 'CPU 拓扑',
     titleEn: 'Topology',
     titleEnShort: 'Topology',
     kind: 'fields',
     fields: [
-      { id: 'SmtMode', title: '超线程', kind: 'choice', value: 'Inherit', options: [['Inherit', '自动'], ['SingleThread', '关闭'], ['MultiThread', '开启']], desc: '自动：跟随宿主拓扑。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个 vCPU 组成 1 个双线程核心。' },
+      { id: 'SmtMode', title: '超线程', kind: 'choice', value: 'Inherit', options: [['Inherit', '自动'], ['SingleThread', '关闭'], ['MultiThread', '开启']], desc: '自动：跟随宿主机拓扑。\n关闭：每个虚拟核心 1 个线程。\n开启：每 2 个 vCPU 组成 1 个双线程核心。' },
       { id: 'MaxProcessorsPerNumaNode', title: '单节点最大核心数', kind: 'stepper', value: '16', min: 1, max: 240, desc: '每个虚拟 NUMA 节点最多容纳的 vCPU 数量。数值越小，拆出的 NUMA 节点越多。' },
       { id: 'MaxNumaNodesPerSocket', title: '单插槽最大节点数', kind: 'stepper', value: '1', min: 1, max: 64, desc: '每个虚拟 CPU 插槽最多容纳的 NUMA 节点数。数值越小，拆出的 CPU 插槽越多。' },
       { id: 'MaxProcessorCountPerL3', title: '单 L3 最大核心数', kind: 'stepper', value: '', placeholder: '自动', min: 1, max: 240, desc: '每个虚拟 L3 缓存域最多容纳的 vCPU 数量，留空为自动。' },
@@ -596,9 +596,9 @@ export const PROCESSOR_SECTIONS = [
     titleEnShort: 'Interrupts',
     kind: 'fields',
     fields: [
-      { id: 'ApicMode', title: '中断控制器模式', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Legacy', '传统'], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], desc: '切换虚拟机的 APIC 中断控制器模式', disabled: true, disabledTip: '当前宿主架构不支持' },
+      { id: 'ApicMode', title: '中断控制器模式', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Legacy', '传统'], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], desc: '切换虚拟机的 APIC 中断控制器模式', disabled: true, disabledTip: '当前宿主机架构不支持' },
       { id: 'LpiMode', title: '局部外设中断', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Disabled', '禁用'], ['Enabled', '启用']], desc: '设置虚拟机接收局部外设中断的方式' },
-      { id: 'EnableHostResourceProtection', title: '主机资源保护', kind: 'toggle', value: false, span2: true, desc: '当虚拟机持续占用过多宿主时间时自动节流，保护宿主与其他虚拟机。' }
+      { id: 'EnableHostResourceProtection', title: '主机资源保护', kind: 'toggle', value: false, span2: true, desc: '当虚拟机持续占用过多宿主机时间时自动节流，保护宿主机与其他虚拟机。' }
     ]
   },
   {
@@ -625,7 +625,7 @@ export const PROCESSOR_SECTIONS = [
       { id: 'PerfCpuFreqDesiredMhz', title: '目标频率（MHz）', kind: 'stepper', value: '', placeholder: '自动', min: 0, max: 9000, desc: '固定频率模式下希望尽量维持的目标主频。' },
       { id: 'PerfCpuEnergyPerformancePreference', title: '性能倾向', kind: 'stepper', value: '', placeholder: '自动', min: 0, max: 255, desc: '智能调频时的调度倾向（对应底层 EPP：性能优先=0，均衡=128，节能优先=255）。' },
       { id: 'PerfCpuAutonomousActivityWindow', title: '负载采样窗口', kind: 'stepper', value: '', placeholder: '自动', min: 0, max: 10000, desc: '硬件评估负载变化的时间窗口原始值（一般保持自动即可）。' },
-      { id: 'PerfCpuIgnoreHostMaxFrequency', title: '忽略宿主频率限制', kind: 'toggle', value: false, desc: '宿主机开启节能模式限频时，允许该虚拟机不受宿主电源计划封顶（仍受物理极限约束）。' }
+      { id: 'PerfCpuIgnoreHostMaxFrequency', title: '忽略宿主机频率限制', kind: 'toggle', value: false, desc: '宿主机开启节能模式限频时，允许该虚拟机不受宿主机电源计划封顶（仍受物理极限约束）。' }
     ]
   },
   {
@@ -634,7 +634,7 @@ export const PROCESSOR_SECTIONS = [
     titleEnShort: 'Paging',
     kind: 'fields',
     fields: [
-      { id: 'PageShatterMode', title: '大页拆分缓解', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['AlwaysEnabled', '启用'], ['AlwaysDisabled', '禁用']], desc: '针对部分老款 Intel CPU 取指缺陷（CVE-2018-12207）的安全缓解，防止来宾异常导致宿主崩溃。保持“默认”即可由系统按 CPU 型号自动决定。' },
+      { id: 'PageShatterMode', title: '大页拆分缓解', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['AlwaysEnabled', '启用'], ['AlwaysDisabled', '禁用']], desc: '针对部分老款 Intel CPU 取指缺陷（CVE-2018-12207）的安全缓解，防止虚拟机异常导致宿主机崩溃。保持“默认”即可由系统按 CPU 型号自动决定。' },
       { id: 'PhysicalAddressWidth', title: '物理地址位宽', kind: 'stepper', value: '', placeholder: '自动', min: 36, max: 52, desc: '限制虚拟机可见的物理地址总线位宽（决定内存与直通设备 MMIO 的寻址上限，如 40 位约 1 TB、48 位约 256 TB）。日常留空为自动即可。' }
     ]
   },
@@ -646,7 +646,7 @@ export const PROCESSOR_SECTIONS = [
     fields: [
       { id: 'DisableSpeculationControls', title: '禁用推测执行控制', kind: 'toggle', value: false, desc: '向虚拟机隐藏推测执行侧信道漏洞缓解控制能力。' },
       { id: 'HardwareIsolationExtensionsEnabled', title: '硬件隔离扩展', kind: 'toggle', value: false, desc: '允许在虚拟机内嵌套运行硬件隔离子虚拟机' },
-      { id: 'MaxHwIsolatedGuests', title: '硬件隔离来宾上限', kind: 'stepper', value: '0', min: 0, max: 64, desc: '允许创建的硬件隔离来宾最大数量。' }
+      { id: 'MaxHwIsolatedGuests', title: '硬件隔离虚拟机上限', kind: 'stepper', value: '0', min: 0, max: 64, desc: '允许创建的硬件隔离虚拟机最大数量。' }
     ]
   }
 ];
@@ -1072,7 +1072,7 @@ export const INITIAL_VTPM_BY_VM = {
   'vm-test': {
     kpConfigured: true,
     hasPreviousKey: true,
-    boundHost: '当前宿主 (Saniye)',
+    boundHost: '当前宿主机 (Saniye)',
     authorizedHosts: [
       {
         id: 'local',
@@ -1087,7 +1087,7 @@ export const INITIAL_VTPM_BY_VM = {
   'vm-win11-arm64': {
     kpConfigured: true,
     hasPreviousKey: true,
-    boundHost: '当前宿主 (Saniye)',
+    boundHost: '当前宿主机 (Saniye)',
     authorizedHosts: [
       {
         id: 'local',

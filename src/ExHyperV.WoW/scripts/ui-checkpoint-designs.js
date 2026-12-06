@@ -29,11 +29,24 @@ function renderNodeThumbContent(homeMode) {
 
 export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   const homeMode = state.checkpointCandidate || DEFAULT_CHECKPOINT_ART_MODE;
-  const nodes = Array.isArray(state.checkpointNodes) ? state.checkpointNodes : [];
-  if (nodes.length === 0) {
+  const rawNodes = Array.isArray(state.checkpointNodes) ? state.checkpointNodes : [];
+  if (rawNodes.length === 0) {
     host.innerHTML = `<div style="opacity:0.6;font-size:13px;padding:18px 24px;">暂无快照节点</div>`;
     return;
   }
+  const hasSnapshot = rawNodes.some((n) => n.type === 'Snapshot');
+  const nodes = hasSnapshot
+    ? rawNodes
+    : (() => {
+        const origin = rawNodes.find((n) => n.type === 'Origin');
+        const cur = rawNodes.find((n) => n.type === 'Current');
+        if (origin && cur) {
+          return rawNodes
+            .filter((n) => n.id !== origin.id)
+            .map((n) => (n.id === cur.id ? { ...n, date: origin.date || n.date, parentId: null } : n));
+        }
+        return rawNodes;
+      })();
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const childrenMap = new Map();
   nodes.forEach((n) => childrenMap.set(n.id, []));
@@ -158,10 +171,6 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     const safeNodeId = escapeCpHtml(node.id);
     if (node.type === 'Current') {
       return `
-        <div class="cp-ctx-input-row" style="padding:4px 6px;">
-          <input class="cp-input" id="cp2NewNameInput" type="text" placeholder="名称（可选）" value="${escapeCpHtml(state.checkpointNewName || '')}" style="width:148px;height:25px;" />
-        </div>
-        <div class="cp-ctx-sep"></div>
         <button type="button" class="cp-ctx-item" id="cp2CreateBtn">
           <span class="fi">&#xE710;</span><span>新建快照</span>
         </button>
@@ -199,9 +208,9 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
 
   const { pos, width, height } = layoutTopo();
   const cardW = 176;
-  const cardH = 110;
+  const cardH = 118;
 
-  const pathsSvg = nodes
+  const baseEdgesSvg = nodes
     .filter((n) => n.parentId && pos.has(n.parentId) && pos.has(n.id))
     .map((n) => {
       const pPos = pos.get(n.parentId);
@@ -212,15 +221,28 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       const y2 = nPos.y + cardH / 2;
       const cx = (x1 + x2) / 2;
       const onChain = activeChainIds.has(n.id) && activeChainIds.has(n.parentId);
-      if (n.historicalDisk) {
-        return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="#f59e0b" stroke-width="2.4" />`;
-      }
       if (onChain) {
         return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="var(--VmAccentBrush)" stroke-width="2.4" />`;
       }
       return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="rgba(160,160,160,0.45)" stroke-width="1.6" stroke-dasharray="5,4" />`;
     })
     .join('');
+
+  const mountedDiskEdgesSvg = nodes
+    .filter((n) => n.historicalDisk && currentNode && n.id !== currentNode.id && pos.has(n.id) && pos.has(currentNode.id))
+    .map((n) => {
+      const fromPos = pos.get(n.id);
+      const toPos = pos.get(currentNode.id);
+      const x1 = fromPos.x + cardW / 2;
+      const y1 = fromPos.y + cardH / 2;
+      const x2 = toPos.x + cardW / 2;
+      const y2 = toPos.y + cardH / 2;
+      const dx = Math.max(40, Math.abs(x2 - x1));
+      return `<path d="M ${x1} ${y1} C ${x1 + dx * 0.5} ${y1}, ${x2 - dx * 0.5} ${y2}, ${x2} ${y2}" fill="none" stroke="#ffd700" stroke-width="3" stroke-dasharray="5,4" opacity="0.95" />`;
+    })
+    .join('');
+
+  const pathsSvg = baseEdgesSvg + mountedDiskEdgesSvg;
 
   const nodesHtml = nodes
     .map((n) => {
@@ -261,14 +283,31 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   const confirmDeleteNode = state.checkpointConfirmDeleteId
     ? byId.get(state.checkpointConfirmDeleteId)
     : null;
+  const collectChildSnapshots = (nodeId) => {
+    const res = [];
+    const visit = (id) => {
+      for (const kid of childrenMap.get(id) || []) {
+        if (kid.type === 'Snapshot') {
+          res.push(kid.name);
+          visit(kid.id);
+        }
+      }
+    };
+    visit(nodeId);
+    return res;
+  };
+  const deleteDescendants = confirmDeleteNode ? collectChildSnapshots(confirmDeleteNode.id) : [];
   const confirmDialogHtml = confirmDeleteNode
     ? `
       <div class="cp-confirm-backdrop" id="cpConfirmBackdrop" data-cp-keep-open="1">
         <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cpConfirmTitle">
-          <div class="cp-confirm-title" id="cpConfirmTitle">确认删除快照分支</div>
+          <div class="cp-confirm-title" id="cpConfirmTitle">删除快照</div>
           <div class="cp-confirm-body">
-            <p>将删除“<strong>${escapeCpHtml(confirmDeleteNode.name)}</strong>”以及它后面的所有子快照，此操作不可撤销。</p>
-            <p class="cp-confirm-sub">若仅需移除当前节点并保留后续节点，请使用“合并”。</p>
+            ${
+              deleteDescendants.length > 0
+                ? `<p>将删除“<strong>${escapeCpHtml(confirmDeleteNode.name)}</strong>”以及后面的全部 ${deleteDescendants.length} 个子快照（${escapeCpHtml(deleteDescendants.join('、'))}），无法恢复。如果只想移除当前节点并保留后续快照，请使用“合并”。</p>`
+                : `<p>确定永久删除“<strong>${escapeCpHtml(confirmDeleteNode.name)}</strong>”吗？删除后无法恢复。</p>`
+            }
           </div>
           <div class="cp-confirm-actions">
             <button type="button" class="cp-confirm-btn is-danger" id="cpConfirmDeleteOk">删除</button>
@@ -279,11 +318,34 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     `
     : '';
 
+  const isFullscreen = Boolean(state.checkpointFullscreen);
+  const isCheckpointsEnabled = state.checkpointEnabled !== false;
+  if (!state.checkpointUserTransformed && pos.size > 0 && host.clientWidth > 60 && host.clientHeight > 60) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    pos.forEach((p) => {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x + cardW);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y + cardH);
+    });
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+    const vw = host.clientWidth;
+    const vh = host.clientHeight;
+    const fitZoom = Math.min((vw - 48) / bw, (vh - 48) / bh);
+    const targetZoom = bw <= vw - 48 && bh <= vh - 48 ? 1.0 : Number(Math.max(0.72, Math.min(1.0, fitZoom)).toFixed(2));
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    state.checkpointZoom = targetZoom;
+    state.checkpointPanX = vw / 2 - centerX * targetZoom;
+    state.checkpointPanY = vh / 2 - centerY * targetZoom;
+  }
   const panX = Number(state.checkpointPanX) || 0;
   const panY = Number(state.checkpointPanY) || 0;
   const zoom = Number(state.checkpointZoom) || 1;
-  const isFullscreen = Boolean(state.checkpointFullscreen);
-  const isCheckpointsEnabled = state.checkpointEnabled !== false;
   const winEl = document.getElementById('winuiWindow');
   if (winEl && typeof winEl.classList?.toggle === 'function') {
     winEl.classList.toggle('is-cp-fullscreen', isFullscreen);
@@ -295,12 +357,12 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
         <div class="cp6-pan-layer${isCheckpointsEnabled ? '' : ' is-cp-disabled'}" id="cpPanLayer" style="width:${width}px;height:${height}px;transform:translate3d(${panX}px, ${panY}px, 0) scale(${zoom});">
           <svg class="cp-topo-svg" width="${width}" height="${height}">${pathsSvg}</svg>
           ${nodesHtml}
-          ${flyoutHtml}
+          ${isCheckpointsEnabled ? flyoutHtml : ''}
         </div>
         ${confirmDialogHtml}
         <div class="cp6-bottom-controls" data-cp-keep-open="1">
-          <button type="button" role="switch" aria-checked="${isCheckpointsEnabled ? 'true' : 'false'}" class="winui-switch${isCheckpointsEnabled ? ' on' : ''}" id="cpEnabledToggleBtn" data-cp-keep-open="1" title="${isCheckpointsEnabled ? '关闭快照' : '开启快照'}" aria-label="${isCheckpointsEnabled ? '关闭快照' : '开启快照'}"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></button>
-          <button type="button" class="cp6-reset-pill cp6-icon-btn" id="cpFullscreenBtn" data-cp-keep-open="1" title="${isFullscreen ? '退出全屏' : '全屏'}" aria-label="${isFullscreen ? '退出全屏' : '全屏'}"><span class="fi">${isFullscreen ? '&#xE73F;' : '&#xE740;'}</span></button>
+          <button type="button" role="switch" aria-checked="${isCheckpointsEnabled ? 'true' : 'false'}" class="winui-switch${isCheckpointsEnabled ? ' on' : ''}" id="cpEnabledToggleBtn" data-cp-keep-open="1" title="快照" aria-label="快照"><div class="winui-switch-track"><div class="winui-switch-thumb"></div></div></button>
+          <button type="button" class="cp6-reset-pill cp6-icon-btn" id="cpFullscreenBtn" data-cp-keep-open="1" title="${isFullscreen ? '退出全屏' : '全屏显示'}" aria-label="${isFullscreen ? '退出全屏' : '全屏显示'}"><span class="fi">${isFullscreen ? '&#xE73F;' : '&#xE740;'}</span></button>
         </div>
       </div>
     </div>
@@ -340,6 +402,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     };
 
     bg.addEventListener('pointerdown', (e) => {
+      if (!isCheckpointsEnabled) return;
       if (e.target.closest('input') || e.target.closest('[data-cp-keep-open]')) return;
 
       if (e.pointerType === 'touch') {
@@ -395,6 +458,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
             state.checkpointPanX = center.x - (lastPinchCenter.x - curX) * ratio;
             state.checkpointPanY = center.y - (lastPinchCenter.y - curY) * ratio;
             state.checkpointZoom = nextZoom;
+            state.checkpointUserTransformed = true;
             applyTransform();
           }
           lastPinchDistance = dist;
@@ -414,6 +478,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       if (justDragged) {
         state.checkpointPanX = origPanX + dx;
         state.checkpointPanY = origPanY + dy;
+        state.checkpointUserTransformed = true;
         applyTransform();
       }
     });
@@ -444,7 +509,14 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     bg.addEventListener(
       'wheel',
       (e) => {
+        if (!isCheckpointsEnabled) return;
         e.preventDefault();
+        if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
+          state.checkpointPanX = (Number(state.checkpointPanX) || 0) - e.deltaX * 0.5;
+          state.checkpointUserTransformed = true;
+          applyTransform();
+          return;
+        }
         const rect = bg.getBoundingClientRect();
         const curZoom = Number(state.checkpointZoom) || 1;
         let nextZoom;
@@ -464,6 +536,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
         state.checkpointPanX = mx - (mx - curX) * ratio;
         state.checkpointPanY = my - (my - curY) * ratio;
         state.checkpointZoom = nextZoom;
+        state.checkpointUserTransformed = true;
         applyTransform();
       },
       { passive: false }
@@ -506,6 +579,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
 
   host.querySelectorAll('[data-st-node]').forEach((el) => {
     el.addEventListener('click', (e) => {
+      if (!isCheckpointsEnabled) return;
       if (justDragged) {
         justDragged = false;
         return;
@@ -520,6 +594,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     });
 
     el.addEventListener('contextmenu', (e) => {
+      if (!isCheckpointsEnabled) return;
       const clickedId = el.getAttribute('data-st-node');
       const clickedNode = byId.get(clickedId);
       if (!clickedNode || clickedNode.type === 'Origin') return;

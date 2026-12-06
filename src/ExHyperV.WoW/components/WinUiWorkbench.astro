@@ -29,12 +29,12 @@ import VmConsoleView from './VmConsoleView.astro';
           </button>
           <span class="minimal-nav-title" id="minimalNavTitle">虚拟机</span>
           <div class="nav-item selected" data-nav-target="vm">
-            <span class="fi fi-fluent" style="font-size:16px;">&#xF5ED;</span>
+            <span class="fi" style="font-size:18px;">&#xF5ED;</span>
             <span class="nav-label">虚拟机</span>
           </div>
           <div class="nav-item" data-nav-target="host">
-            <span class="fi fi-vec" id="navHostIcon" style="font-size:16px;"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;"><path d="M5.5 2H14.5A3.3 3.3 0 0 1 17.8 5.3V11.1A3.3 3.3 0 0 1 14.5 14.4H5.5A3.3 3.3 0 0 1 2.2 11.1V5.3A3.3 3.3 0 0 1 5.5 2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.8 17.75H16.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-            <span class="nav-label">宿主</span>
+            <span class="fi fi-vec" id="navHostIcon" style="font-size:16px;"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;"><path d="M 3.95 0.215 H 12.05 A 3.555 3.555 0 0 1 15.605 3.77 V 8.99 A 3.555 3.555 0 0 1 12.05 12.545 H 3.95 A 3.555 3.555 0 0 1 0.395 8.99 V 3.77 A 3.555 3.555 0 0 1 3.95 0.215 Z M 3.95 1.385 A 2.385 2.385 0 0 0 1.565 3.77 V 8.99 A 2.385 2.385 0 0 0 3.95 11.375 H 12.05 A 2.385 2.385 0 0 0 14.435 8.99 V 3.77 A 2.385 2.385 0 0 0 12.05 1.385 Z M 2.42 14.39 H 13.58 A 0.585 0.585 0 0 1 13.58 15.56 H 2.42 A 0.585 0.585 0 0 1 2.42 14.39 Z" fill="currentColor" /></svg></span>
+            <span class="nav-label">宿主机</span>
           </div>
         </div>
         <div class="nav-top-group">
@@ -111,7 +111,7 @@ import VmConsoleView from './VmConsoleView.astro';
                             <span class="fi fi-fluent">&#xF680;</span><span>保存状态</span>
                           </button>
                           <button class="power-flyout-item danger" data-power-action="turnoff">
-                            <span class="fi fi-fluent">&#xF60F;</span><span>强制关机</span>
+                            <span class="fi fi-fluent">&#xF60F;</span><span>强制关闭</span>
                           </button>
                         </div>
                       </div>
@@ -129,10 +129,10 @@ import VmConsoleView from './VmConsoleView.astro';
                       <span class="fi fi-fluent vm-badge-icon">&#xF827;</span>
                       <span class="vm-badge-text" id="vmUptimeText">00:00:00</span>
                     </div>
-                    <button class="vm-badge" id="vmGenSwitchBtn" type="button">
+                    <div class="vm-badge" id="vmGenSwitchBtn">
                       <span class="vm-badge-icon vm-badge-svg-icon" id="vmGenIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="13" rx="2.5"></rect><path d="M8 17.5V20M12 17.5V20M16 17.5V20"></path><rect x="7.5" y="8.5" width="4.5" height="4.5" rx="0.8"></rect><path d="M15 9H17M15 12.5H17"></path></svg></span>
                       <span class="vm-badge-text" id="vmGenText">2代</span>
-                    </button>
+                    </div>
                     <div class="vm-badge" id="vmStateVersionWrap">
                       <span class="fi vm-badge-icon">&#xE946;</span>
                       <span class="vm-badge-text" id="vmStateVersionText">版本 11.0</span>
@@ -277,7 +277,7 @@ import VmConsoleView from './VmConsoleView.astro';
           <div class="vm-add-view" id="vmAddView" hidden></div>
           <div class="vm-empty-view" id="vmEmptyView" hidden>
             <div class="vm-empty-box">
-              <div class="vm-empty-icon"><span class="fi">&#xE7F4;</span></div>
+              <div class="vm-empty-icon"><svg viewBox="0 0 16 16" width="36" height="36" aria-hidden="true" focusable="false" style="display:block;"><path d="M 3.283 1.476 H 12.717 A 2.444 2.444 0 0 1 15.161 3.92 V 8.892 A 2.444 2.444 0 0 1 12.717 11.336 H 8.574 V 13.164 H 11.188 A 0.574 0.574 0 0 1 11.188 14.311 H 4.812 A 0.574 0.574 0 0 1 4.812 13.164 H 7.426 V 11.336 H 3.283 A 2.444 2.444 0 0 1 0.839 8.892 V 3.92 A 2.444 2.444 0 0 1 3.283 1.476 Z M 3.282 2.624 A 1.296 1.296 0 0 0 1.986 3.92 V 8.893 A 1.296 1.296 0 0 0 3.282 10.189 H 12.718 A 1.296 1.296 0 0 0 14.014 8.893 V 3.92 A 1.296 1.296 0 0 0 12.718 2.624 Z" fill="currentColor" /></svg></div>
               <div class="vm-empty-text">看起来还没有虚拟机，在左上角点击 + 添加吧！</div>
             </div>
           </div>
@@ -297,12 +297,12 @@ import VmConsoleView from './VmConsoleView.astro';
     <!-- FloatingNoticeBanner Details Dialog (FloatingFeedbackControls.cs OpenDetailsDialogAsync) -->
     <div class="winui-dialog-backdrop" id="vmNoticeDetailsModal" hidden>
       <div class="winui-dialog" role="dialog" aria-modal="true" aria-labelledby="vmNoticeDetailsTitle">
-        <div class="winui-dialog-title" id="vmNoticeDetailsTitle">错误详情</div>
+        <div class="winui-dialog-title" id="vmNoticeDetailsTitle">详细信息</div>
         <div class="winui-dialog-body-box">
           <pre class="winui-dialog-body-text" id="vmNoticeDetailsText"></pre>
         </div>
         <div class="winui-dialog-footer">
-          <button type="button" class="winui-btn" id="vmNoticeCopyAllBtn">全部复制</button>
+          <button type="button" class="winui-btn" id="vmNoticeCopyAllBtn">复制全文</button>
           <button type="button" class="winui-btn" id="vmNoticeModalCloseBtn">关闭</button>
         </div>
       </div>
@@ -311,14 +311,13 @@ import VmConsoleView from './VmConsoleView.astro';
     <!-- Settings Clear Logs Confirmation Dialog -->
     <div class="winui-dialog-backdrop" id="settingsClearLogsModal" hidden>
       <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsClearLogsTitle">
-        <div class="cp-confirm-title" id="settingsClearLogsTitle">清空运行日志</div>
+        <div class="cp-confirm-title" id="settingsClearLogsTitle">日志管理</div>
         <div class="cp-confirm-body">
-          <p>确定要删除所有已保留的运行日志吗？</p>
-          <p class="cp-confirm-sub">启用运行日志期间，后续操作与异常事件仍会继续写入新文件。</p>
+          <p>要删除所有已保留的运行日志吗？启用日志期间，新事件会继续写入。</p>
         </div>
         <div class="cp-confirm-actions">
+          <button type="button" class="cp-confirm-btn is-danger" id="settingsClearLogsConfirmBtn">清空</button>
           <button type="button" class="cp-confirm-btn" id="settingsClearLogsCancelBtn">取消</button>
-          <button type="button" class="cp-confirm-btn is-danger" id="settingsClearLogsConfirmBtn">清空日志</button>
         </div>
       </div>
     </div>
@@ -332,8 +331,8 @@ import VmConsoleView from './VmConsoleView.astro';
           <p class="cp-confirm-sub" id="stDeleteConfirmPath" style="word-break:break-all;font-family:Consolas,monospace;"></p>
         </div>
         <div class="cp-confirm-actions">
-          <button type="button" class="cp-confirm-btn" id="stDeleteConfirmCancelBtn">取消</button>
           <button type="button" class="cp-confirm-btn is-danger" id="stDeleteConfirmOkBtn">删除</button>
+          <button type="button" class="cp-confirm-btn" id="stDeleteConfirmCancelBtn">取消</button>
         </div>
       </div>
     </div>
@@ -385,8 +384,8 @@ import VmConsoleView from './VmConsoleView.astro';
         <input type="text" class="winui-textbox winui-cp-hex-input" id="settingsCpHexInput" maxlength="7" value="#4CC2FF" />
       </div>
       <div class="winui-cp-actions">
-        <button type="button" class="winui-btn" id="settingsCpCancelBtn">取消</button>
         <button type="button" class="winui-btn accent" id="settingsCpApplyBtn">应用</button>
+        <button type="button" class="winui-btn" id="settingsCpCancelBtn">取消</button>
       </div>
     </div>
 

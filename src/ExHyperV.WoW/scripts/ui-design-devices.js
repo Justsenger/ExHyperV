@@ -115,8 +115,8 @@ function renderGpuIconBadgeHtml(g, iconStyle = 'vector', size = 38) {
   return `<div class="tc-head-icon-box" style="width:${size}px;height:${size}px;font-size:${fontSize}px;">${inner}</div>`;
 }
 
-function renderUpdateIconSvg(iconKey = 'upgrade-base', size = 16) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2.3 12.6 7H9.8v3.2H6.2V7H3.4Z"/><rect x="3.4" y="11.9" width="9.2" height="1.55" rx="0.75"/></svg>`;
+function renderUpdateIconSvg(iconKey = 'upgrade-base', size = 15) {
+  return `<span class="fi" style="font-size:${size}px;" aria-hidden="true">&#xE898;</span>`;
 }
 
 function resolveDeviceMemoryDisplay(g) {
@@ -147,8 +147,7 @@ function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch) {
   const rawGuest = typeof g.driverVersion === 'string' ? g.driverVersion.trim() : '';
   const hasRecordedGuest = Boolean(rawGuest && rawGuest !== '--' && rawGuest !== '未部署');
   const guestDriver = hasRecordedGuest ? rawGuest : '未部署';
-  const isNpu = String(g?.deviceKind || '').toLowerCase() === 'npu';
-  const effectiveMismatch = Boolean(gpuDriverMismatch && !isNpu);
+  const effectiveMismatch = Boolean(gpuDriverMismatch);
   const matchedHostVer = typeof matchedHost?.driverVersion === 'string' ? matchedHost.driverVersion.trim() : '';
   const hostDriver = !hasRecordedGuest
     ? matchedHostVer || (effectiveMismatch ? '31.0.180.0' : '')
@@ -158,7 +157,7 @@ function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch) {
   const hasDriverUpdate = Boolean(
     effectiveMismatch || (hostDriver && (!hasRecordedGuest || hostDriver !== rawGuest))
   );
-  const driverText = hasDriverUpdate && hostDriver ? `${guestDriver}（宿主 ${hostDriver}）` : guestDriver;
+  const driverText = hasDriverUpdate && hostDriver ? `${guestDriver}（宿主机 ${hostDriver}）` : guestDriver;
   return {
     guestDriver,
     hostDriver,
@@ -562,13 +561,13 @@ export function renderGpuWorkbench(host, ctx) {
       }
       state.gpuDeployPartitionResolved = true;
       if (nextDec === 'SelectBundle') {
-        const linuxSteps = getDeployStepsForMode(mode, 'linux', bundleSource);
+        const linuxSteps = getDeployStepsForMode(mode, 'linux', bundleSource, isNpuTab);
         state.gpuDeploySimIdx = linuxSteps.indexOf('选择部署包');
         state.gpuDeployDecision = 'SelectBundle';
         rerender();
         return;
       }
-      const winSteps = getDeployStepsForMode(mode, 'windows');
+      const winSteps = getDeployStepsForMode(mode, 'windows', 'online', isNpuTab);
       state.gpuDeploySimIdx = winSteps.indexOf(driverStepLabel);
       state.gpuDeployDecision = 'Running';
       rerender();
@@ -688,11 +687,13 @@ export function renderGpuWorkbench(host, ctx) {
     ctx.setPageTabsTrailingAction?.('', null);
     const assignedInstanceIds = new Set(assigns.map((a) => a.instanceId));
     const allowMultiGpu = true;
-    const validIds = new Set(kindHostGpus.filter((g) => g.partitionable).map((g) => g.id));
+    const validIds = new Set(
+      kindHostGpus
+        .filter((g) => g.partitionable && !assignedInstanceIds.has(g.instanceId))
+        .map((g) => g.id)
+    );
     if (!Array.isArray(state.selectedHostGpuIds)) {
-      const firstUnadded = kindHostGpus.find((g) => g.partitionable && !assignedInstanceIds.has(g.instanceId));
-      const fallback = firstUnadded || kindHostGpus.find((g) => g.partitionable);
-      state.selectedHostGpuIds = fallback ? [fallback.id] : [];
+      state.selectedHostGpuIds = [];
     } else {
       state.selectedHostGpuIds = state.selectedHostGpuIds.filter((id) => validIds.has(id));
     }
@@ -707,38 +708,40 @@ export function renderGpuWorkbench(host, ctx) {
       return assignedInstanceIds.has(g.instanceId) ? 1 : 0;
     });
 
-    const hostRowsHtml = sortedHostGpus.map((g) => {
-      const sel = selectedSet.has(g.id);
-      const disabled = !g.partitionable;
-      const alreadyAdded = !disabled && assignedInstanceIds.has(g.instanceId);
-      const tagName = disabled ? 'div' : 'button';
-      const rightNote = disabled
-        ? `<span class="dev-picker-tag">不支持分区</span>`
-        : alreadyAdded
-          ? `<span class="dev-picker-tag">已添加</span>`
-          : '';
-      const boardVendor = resolveVendor(g);
-      const selectorHtml = allowMultiGpu
-        ? `<span class="dev-checkbox">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</span>`
-        : `<span class="dev-radio"></span>`;
+    const hostRowsHtml = sortedHostGpus.length === 0
+      ? renderStorageInlineBannerHtml({ severity: 'info', text: isNpuTab ? '未找到宿主机 NPU' : '未找到宿主机 GPU' })
+      : sortedHostGpus.map((g) => {
+          const alreadyAdded = g.partitionable && assignedInstanceIds.has(g.instanceId);
+          const disabled = !g.partitionable || alreadyAdded;
+          const sel = !disabled && selectedSet.has(g.id);
+          const tagName = disabled ? 'div' : 'button';
+          const rightNote = !g.partitionable
+            ? `<span class="dev-picker-tag">不支持分区</span>`
+            : alreadyAdded
+              ? `<span class="dev-picker-tag">已添加</span>`
+              : '';
+          const boardVendor = resolveVendor(g);
+          const selectorHtml = allowMultiGpu
+            ? `<span class="dev-checkbox">${sel ? '<span class="fi">&#xE73E;</span>' : ''}</span>`
+            : `<span class="dev-radio"></span>`;
 
-      return `
-        <${tagName}
-          class="dev-picker-row ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
-          ${disabled ? '' : `data-host-gpu="${escapeDeviceHtml(g.id)}" type="button"`}
-        >
-          ${selectorHtml}
-          ${renderGpuIconBadgeHtml(g, iconStyle, 38)}
-          <div style="min-width:0;">
-            <div style="font-size:14px;font-weight:400;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(g.name)}</div>
-            <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              ${escapeDeviceHtml(boardVendor)}
-            </div>
-          </div>
-          ${rightNote}
-        </${tagName}>
-      `;
-    }).join('');
+          return `
+            <${tagName}
+              class="dev-picker-row ${sel ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}"
+              ${disabled ? '' : `data-host-gpu="${escapeDeviceHtml(g.id)}" type="button"`}
+            >
+              ${selectorHtml}
+              ${renderGpuIconBadgeHtml(g, iconStyle, 38)}
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:400;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(g.name)}</div>
+                <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  ${escapeDeviceHtml(boardVendor)}
+                </div>
+              </div>
+              ${rightNote}
+            </${tagName}>
+          `;
+        }).join('');
 
     const canStartSetup = state.selectedHostGpuIds.length > 0;
     const disabledAttr = canStartSetup ? '' : 'disabled';
@@ -907,7 +910,7 @@ export function renderGpuWorkbench(host, ctx) {
       );
     } else if (decision === 'FallbackOptions') {
       ctx.setPageTabsTrailingAction?.(
-        `<button class="winui-btn" id="gpuDecisionCancelBtn" type="button">返回</button>`,
+        `<button class="winui-btn" id="gpuDecisionCancelBtn" type="button">返回</button><button class="winui-btn" id="gpuDecisionReselectPartBtn" type="button">重选分区</button><button class="winui-btn accent" id="gpuDecisionSkipDriversBtn" type="button">跳过驱动</button>`,
         null
       );
     } else {
@@ -916,7 +919,7 @@ export function renderGpuWorkbench(host, ctx) {
     if (decision === 'SelectPartition') {
       inlineDecisionTargetStep = '选择分区';
       const selectedPart = INITIAL_GPU_PARTITIONS.find((p) => p.id === state.gpuSelectedPartitionId) || INITIAL_GPU_PARTITIONS[0];
-      const partRows = INITIAL_GPU_PARTITIONS.map((p) => {
+      const partRows = INITIAL_GPU_PARTITIONS.map((p, partIdx) => {
         const sel = (selectedPart?.id || '') === p.id;
         const isUnsupportedRow = !p.locked && p.osType !== 'Windows' && p.osType !== 'Linux';
         const badgeText = p.locked ? '需先解除 BitLocker' : isUnsupportedRow ? '不支持' : '';
@@ -928,13 +931,15 @@ export function renderGpuWorkbench(host, ctx) {
         const statusTag = badgeText
           ? `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">${escapeDeviceHtml(badgeText)}</span><button class="setting-info-btn" style="width:22px;height:22px;min-width:22px;min-height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(helpText)}" title="${escapeDeviceHtml(helpText)}" type="button"><span class="fi" style="font-size:13.5px;">&#xE946;</span></button></span>`
           : '';
+        const partNumber = p.partitionNumber ?? partIdx + 1;
+        const partSubtitle = `${p.diskLabel} 分区 ${partNumber}`;
         return `
-          <div class="dev-picker-row ${sel ? 'is-selected' : ''}" data-gpu-part="${escapeDeviceHtml(p.id)}">
+          <div class="dev-picker-row ${sel ? 'is-selected' : ''}" data-gpu-part="${escapeDeviceHtml(p.id)}" ${p.diskPath ? `title="${escapeDeviceHtml(p.diskPath)}"` : ''}>
             <span class="dev-radio"></span>
             <span class="fi" style="font-size:18px;color:var(--TextFillColorPrimaryBrush);">${p.locked ? '&#xE72E;' : '&#xEDA2;'}</span>
             <div style="min-width:0;">
               <div style="font-size:13.5px;font-weight:600;color:var(--TextFillColorPrimaryBrush);">${escapeDeviceHtml(p.title)}</div>
-              <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;">${escapeDeviceHtml(p.fs ? `${p.diskLabel}，${p.fs}` : p.diskLabel)}</div>
+              <div style="font-size:12px;color:var(--TextFillColorSecondaryBrush);margin-top:2px;">${escapeDeviceHtml(partSubtitle)}</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               ${statusTag}
@@ -972,15 +977,16 @@ export function renderGpuWorkbench(host, ctx) {
           inspectBannerHtml = renderStorageInlineBannerHtml({ severity: 'error', text: inspectState.error });
         } else if (inspectState?.status === 'valid') {
           const verSuffix = inspectState.version ? `，${inspectState.version}` : '';
+          const modSuffix = Number.isFinite(inspectState.kernelCount) ? `，含 ${inspectState.kernelCount} 个内核模块` : '';
           inspectBannerHtml = renderStorageInlineBannerHtml({
             severity: 'success',
-            text: `部署包校验通过（${inspectState.arch}${verSuffix}）`
+            text: `部署包校验通过（${inspectState.arch}${verSuffix}${modSuffix}）`
           });
         }
       }
       const bundleNextDisabled =
         bundleSource === 'local' &&
-        (!hasZipExt || inspectState?.status === 'checking' || inspectState?.status === 'error');
+        (!hasZipExt || (inspectState ? inspectState.status !== 'valid' : false));
 
       const sourceRowsHtml = `
         <div class="dev-picker-row ${bundleSource === 'online' ? 'is-selected' : ''}" data-gpu-bundle-src="online">
@@ -1006,7 +1012,7 @@ export function renderGpuWorkbench(host, ctx) {
           ? `
             <div class="dev-bundle-picker-sub">
               <div class="st-input-group">
-                <input type="text" class="winui-textbox is-mono" id="gpuBundleLocalPathInput" value="${escapeDeviceHtml(state.gpuLinuxLocalBundlePath || '')}" placeholder="D:\\Downloads\\linuxpv-bundle-x86_64-v0.1.0.zip" />
+                <input type="text" class="winui-textbox is-mono" id="gpuBundleLocalPathInput" value="${escapeDeviceHtml(state.gpuLinuxLocalBundlePath || '')}" placeholder="D:\\Downloads\\linuxpv-bundle-x86_64-v0.1.1.zip" />
                 <button class="winui-btn" id="gpuBundleBrowseBtn" type="button">浏览</button>
                 <input type="file" id="gpuBundleFileInput" accept=".zip" hidden />
               </div>
@@ -1173,14 +1179,14 @@ export function renderGpuWorkbench(host, ctx) {
       if (selectedPart?.osType === 'Linux') {
         state.gpuDeployTargetOs = 'linux';
         state.gpuDeployBundleError = '';
-        const linuxSteps = getDeployStepsForMode(deployMode, 'linux', state.gpuLinuxBundleSource || 'online');
+        const linuxSteps = getDeployStepsForMode(deployMode, 'linux', state.gpuLinuxBundleSource || 'online', isNpuTab);
         state.gpuDeploySimIdx = linuxSteps.indexOf('选择部署包');
         state.gpuDeployDecision = 'SelectBundle';
         rerender();
         return;
       }
       state.gpuDeployTargetOs = 'windows';
-      const winSteps = getDeployStepsForMode(deployMode, 'windows');
+      const winSteps = getDeployStepsForMode(deployMode, 'windows', 'online', isNpuTab);
       state.gpuDeployDecision = 'Running';
       state.gpuDeploySimIdx = winSteps.indexOf(driverStepLabel);
       rerender();
@@ -1245,7 +1251,7 @@ export function renderGpuWorkbench(host, ctx) {
       state.gpuDeployProgressPct = null;
       state.gpuDeployProgressPhase = null;
       state.gpuDeployBundleError = '';
-      const baseSteps = getDeployStepsForMode(deployMode, null);
+      const baseSteps = getDeployStepsForMode(deployMode, null, 'online', isNpuTab);
       state.gpuDeploySimIdx = baseSteps.indexOf('选择分区');
       state.gpuDeployDecision = 'SelectPartition';
       rerender();
@@ -1255,14 +1261,14 @@ export function renderGpuWorkbench(host, ctx) {
       state.gpuDeployProgressPct = null;
       state.gpuDeployProgressPhase = null;
       state.gpuDeployBundleError = '';
-      const linuxSteps = getDeployStepsForMode(deployMode, 'linux', state.gpuLinuxBundleSource || 'online');
+      const linuxSteps = getDeployStepsForMode(deployMode, 'linux', state.gpuLinuxBundleSource || 'online', isNpuTab);
       state.gpuDeploySimIdx = linuxSteps.indexOf('选择部署包');
       state.gpuDeployDecision = 'SelectBundle';
       rerender();
     });
     (document.getElementById('gpuBundleNextBtn') || host.querySelector('#gpuBundleNextBtn'))?.addEventListener('click', () => {
       const source = state.gpuLinuxBundleSource || 'online';
-      const linuxSteps = getDeployStepsForMode(deployMode, 'linux', source);
+      const linuxSteps = getDeployStepsForMode(deployMode, 'linux', source, isNpuTab);
       const nextStep = source === 'online' ? '下载驱动' : '合成驱动';
       state.gpuDeployBundleError = '';
       state.gpuDeployDecision = 'Running';
@@ -1412,7 +1418,7 @@ export function renderGpuWorkbench(host, ctx) {
                     <div class="dev-b-actions" data-stop-prop>
                       ${
                         hasDriverUpdate
-                          ? `<button class="round-icon-btn ${state.gpuUpdateColor === 'accent' ? 'accent-glyph' : state.gpuUpdateColor === 'red' ? 'red-glyph' : ''}" title="升级驱动（宿主新版本 ${escapeDeviceHtml(hostDriver)}）" data-gpu-update="${idx}" type="button">${renderUpdateIconSvg(state.gpuUpdateIcon || 'upgrade-base', 16)}<span class="round-icon-dot" aria-hidden="true"></span></button>`
+                          ? `<button class="round-icon-btn ${state.gpuUpdateColor === 'accent' ? 'accent-glyph' : state.gpuUpdateColor === 'red' ? 'red-glyph' : ''}" title="${g.guestDriver ? `更新驱动（宿主机新版本 ${escapeDeviceHtml(hostDriver)}）` : `安装/更新驱动（宿主机版本 ${escapeDeviceHtml(hostDriver)}）`}" data-gpu-update="${idx}" type="button">${renderUpdateIconSvg(state.gpuUpdateIcon || 'upgrade-base', 15)}<span class="round-icon-dot" aria-hidden="true"></span></button>`
                           : ''
                       }
                       <button class="round-icon-btn" title="${isNpuTab ? '移除 NPU' : '移除 GPU'}" data-gpu-remove="${idx}" type="button"><span class="fi fi-fluent" style="font-size:16px;">&#xF34D;</span></button>
@@ -1747,13 +1753,15 @@ function resolveStorageTypeMeta(item, items = []) {
     pathText = resolvedPath || '\\\\.\\CDROM0';
     if (sizeDisplay) subParts.push(sizeDisplay);
   } else if (isPhysical) {
-    sourceLabel = isStale ? '物理磁盘（脱机）' : '物理磁盘';
+    sourceLabel = '宿主机物理设备';
+    diskTypeLabel = '物理直通';
     sizeDisplay = item.sizeText || '容量未知';
     serialText = String(item.serialNumber || '').trim();
     subParts.push(sizeDisplay);
-    if (isStale) subParts.push('已脱机');
+    if (isStale) subParts.push('直通引用失效');
   } else if (isDvd) {
-    sourceLabel = '虚拟光驱';
+    sourceLabel = isEmptyOptical ? '空光驱' : '虚拟介质文件';
+    diskTypeLabel = '虚拟光驱';
     sizeDisplay = isEmptyOptical ? '' : (item.sizeText || '');
     if (isEmptyOptical) {
       subParts.push('未挂载');
@@ -1761,14 +1769,13 @@ function resolveStorageTypeMeta(item, items = []) {
       subParts.push(sizeDisplay);
     }
   } else {
+    sourceLabel = '虚拟介质文件';
     const vhdMeta = normalizeVirtualDiskType(item);
     diskTypeLabel = vhdMeta.label;
     isDifferencing = vhdMeta.vhdType === 'Differencing';
     parentPath = String(item.parentPath || '').trim();
     const capText = String(item.capacityText || '').trim();
-    if (vhdMeta.vhdType === 'Fixed') {
-      sizeDisplay = capText || item.sizeText || '容量未知';
-    } else if (item.sizeText && capText && item.sizeText !== capText) {
+    if (item.sizeText && capText && item.sizeText !== capText) {
       sizeDisplay = `${item.sizeText} / ${capText}`;
     } else {
       sizeDisplay = item.sizeText || capText || '容量未知';
@@ -1776,8 +1783,8 @@ function resolveStorageTypeMeta(item, items = []) {
     subParts.push(sizeDisplay);
     const lockInfo = resolveVirtualDiskLockInfo(item, items);
     if (lockInfo.kind === 'missing') fileStatusText = '文件缺失';
-    else if (lockInfo.kind === 'host-mounted') fileStatusText = '宿主已挂载';
-    else if (lockInfo.kind === 'locked-vm' || lockInfo.kind === 'locked-process') fileStatusText = '已被占用';
+    else if (lockInfo.kind === 'host-mounted') fileStatusText = '宿主机已挂载';
+    else if (lockInfo.kind === 'locked-vm' || lockInfo.kind === 'locked-process') fileStatusText = '介质被占用';
     else if (lockInfo.kind === 'parent-in-use') fileStatusText = '子盘依赖中';
     if (fileStatusText) subParts.push(fileStatusText);
   }
@@ -1820,55 +1827,50 @@ function renderStorageDetailGridHtml(meta, renderTitleFirstKvItemHtml) {
       revealVal: opts.revealVal ? escapeDeviceHtml(opts.revealVal) : ''
     });
 
-  const shortDefs = [{ title: '介质', stateText: meta.sourceLabel, caution: meta.isStale }];
+  const shortDefs = [
+    { title: '存储来源', stateText: meta.sourceLabel, caution: meta.isStale },
+    { title: '类型', stateText: meta.diskTypeLabel || (meta.isDvd ? (meta.isPhysical ? '物理光驱' : '虚拟光驱') : '虚拟磁盘') },
+    { title: '插槽', stateText: meta.slotDetailDisplay }
+  ];
   const pathDefs = [];
 
-  if (meta.isEmptyOptical) {
-    shortDefs.push({ title: '插槽', stateText: meta.slotDetailDisplay });
-  } else if (meta.isDvd && !meta.isPhysical) {
-    shortDefs.push({ title: '插槽', stateText: meta.slotDetailDisplay });
+  if (meta.isPhysical) {
+    shortDefs.push({ title: '序列号', stateText: meta.serialText || '--', copyVal: meta.serialText || '' });
     if (meta.pathText) {
-      pathDefs.push({ title: '路径', stateText: meta.pathText, copyVal: meta.pathText, revealVal: meta.pathText, wide: true });
+      pathDefs.push({
+        title: '介质路径',
+        stateText: meta.pathText,
+        copyVal: meta.isStale ? '' : meta.pathText,
+        wide: true
+      });
     }
-  } else if (meta.isDvd && meta.isPhysical) {
-    if (meta.serialText) {
-      shortDefs.push({ title: '序列号', stateText: meta.serialText, copyVal: meta.serialText });
+  } else if (!meta.isEmptyOptical) {
+    const extMatch = String(meta.pathText || '').match(/\.([a-z0-9]+)$/i);
+    const formatText = extMatch ? extMatch[1].toUpperCase() : (meta.isDvd ? 'ISO' : 'VHDX');
+    shortDefs.push({ title: '格式', stateText: formatText });
+    if (meta.sizeDisplay) {
+      const parts = String(meta.sizeDisplay).split(/\s*\/\s*/);
+      shortDefs.push({ title: '文件大小', stateText: parts[0] || meta.sizeDisplay });
+      if (!meta.isDvd && parts[1]) {
+        shortDefs.push({ title: '虚拟容量', stateText: parts[1] });
+      }
     }
-    shortDefs.push({ title: '插槽', stateText: meta.slotDetailDisplay });
-    if (meta.pathText) {
-      pathDefs.push({ title: '路径', stateText: meta.pathText, copyVal: meta.pathText, wide: true });
-    }
-  } else if (meta.isPhysical) {
-    shortDefs.push(
-      { title: '序列号', stateText: meta.serialText || '--', copyVal: meta.serialText || '' },
-      { title: '插槽', stateText: meta.slotDetailDisplay }
-    );
-    pathDefs.push({
-      title: '路径',
-      stateText: meta.pathText || '未知',
-      copyVal: meta.isStale ? '' : meta.pathText,
-      wide: true
-    });
-  } else {
-    shortDefs.push(
-      { title: '类型', stateText: meta.diskTypeLabel },
-      { title: '插槽', stateText: meta.slotDetailDisplay }
-    );
     if (meta.isDifferencing && meta.parentPath) {
       pathDefs.push({ title: '父盘路径', stateText: meta.parentPath, copyVal: meta.parentPath, revealVal: meta.parentPath, wide: true });
     }
-    pathDefs.push({
-      title: '路径',
-      stateText: meta.pathText || '未知',
-      copyVal: meta.pathText,
-      revealVal: meta.pathText,
-      wide: true
-    });
+    if (meta.pathText) {
+      pathDefs.push({
+        title: '介质路径',
+        stateText: meta.pathText,
+        copyVal: meta.pathText,
+        revealVal: meta.pathText,
+        wide: true
+      });
+    }
   }
 
-  const colCls = shortDefs.length >= 3 ? 'is-3col' : 'is-2col';
   const kvItems = [...shortDefs, ...pathDefs].map(safeKv);
-  return `<div class="dt-kv-grid is-title-first ${colCls}">${kvItems.join('')}</div>`;
+  return `<div class="dt-kv-grid is-title-first is-2col">${kvItems.join('')}</div>`;
 }
 
 function renderStorageAddRowCardHtml(isEmpty = false) {
@@ -2525,7 +2527,8 @@ function renderMatrixSourceRowHtml({ matrixDrive, matrixSource, generation }) {
   const labels = isDvd
     ? { existing: '连接文件', create: '新建 ISO', physical: '物理光驱' }
     : { existing: '连接文件', create: '新建硬盘', physical: '物理磁盘' };
-  const physMuted = isDvd && generation !== 1 ? 'is-muted' : '';
+  const physDisabled = isDvd && generation !== 1;
+  const physMuted = physDisabled ? 'is-muted' : '';
 
   return `
     <div class="winui-card-row">
@@ -2533,7 +2536,7 @@ function renderMatrixSourceRowHtml({ matrixDrive, matrixSource, generation }) {
       <div class="isa-pill-track cols-3 st-source-track" role="tablist">
         <button class="isa-pill-btn ${matrixSource === 'existing' ? 'active' : ''}" data-st-matrix-source="existing" type="button">${labels.existing}</button>
         <button class="isa-pill-btn ${matrixSource === 'create' ? 'active' : ''}" data-st-matrix-source="create" type="button">${labels.create}</button>
-        <button class="isa-pill-btn ${matrixSource === 'physical' ? 'active' : ''} ${physMuted}" data-st-matrix-source="physical" type="button">${labels.physical}</button>
+        <button class="isa-pill-btn ${matrixSource === 'physical' ? 'active' : ''} ${physMuted}" data-st-matrix-source="physical" type="button" ${physDisabled ? 'disabled title="仅第 1 代虚拟机支持直通物理光驱"' : ''}>${labels.physical}</button>
       </div>
     </div>
   `;
@@ -2552,7 +2555,7 @@ function renderStorageAddBodyRowsHtml({ f, intent, effectiveDriveType, generatio
             <span class="st-field-title">${isDisk ? '虚拟磁盘文件路径' : 'ISO 映像文件'}</span>
           </div>
           <div class="st-input-group">
-            <input type="text" class="winui-textbox is-mono" id="stExistingPathInput" value="${escapeDeviceHtml(activePath)}" placeholder="${isDisk ? 'D:\\Hyper-V\\Virtual Hard Disks\\disk.vhdx' : 'D:\\ISO\\system.iso（可留空）'}" />
+            <input type="text" class="winui-textbox is-mono" id="stExistingPathInput" value="${escapeDeviceHtml(activePath)}" placeholder="${isDisk ? 'D:\\Hyper-V\\Virtual Hard Disks\\disk.vhdx' : 'D:\\ISO\\system.iso（可留空以添加空光驱）'}" />
             <button class="winui-btn" id="stExistingBrowseBtn" type="button">浏览</button>
           </div>
           <div id="stExistingInspectHost">${pathState ? renderStorageInlineBannerHtml(pathState) : ''}</div>
@@ -2630,7 +2633,7 @@ function renderStorageAddBodyRowsHtml({ f, intent, effectiveDriveType, generatio
             : `
               <div class="st-slider-block">
                 <div class="energy-card-head">
-                  ${renderSettingLabelHtml('虚拟容量', '暴露给来宾系统的逻辑容量（GiB），.vhd 上限 2040 GB，.vhdx 上限 64 TB。')}
+                  ${renderSettingLabelHtml('虚拟容量', '暴露给虚拟机的逻辑容量（GiB），.vhd 上限 2040 GiB，.vhdx 上限 64 TiB。')}
                   <div class="energy-val-inline">
                     <input
                       type="text"
@@ -2639,7 +2642,7 @@ function renderStorageAddBodyRowsHtml({ f, intent, effectiveDriveType, generatio
                       value="${escapeDeviceHtml(curSizeRaw)}"
                       style="width:${Math.max(2, curSizeRaw.length + 0.5)}ch;"
                     />
-                    <span class="energy-num-unit">GB</span>
+                    <span class="energy-num-unit">GiB</span>
                   </div>
                 </div>
                 ${renderEnergySliderTrackHtml({
@@ -2647,7 +2650,7 @@ function renderStorageAddBodyRowsHtml({ f, intent, effectiveDriveType, generatio
                   max: ST_CAPACITY_STOPS.length - 1,
                   value: Math.round(capPos),
                   ratio: capRatio,
-                  tooltipText: `${curSizeNum} GB${capEquiv}`,
+                  tooltipText: `${curSizeNum} GiB${capEquiv}`,
                   tooltipId: 'stCapacityTooltip'
                 })}
                 <div id="stNewDiskCapInspectHost">${capNoticeHtml}</div>
@@ -2710,33 +2713,29 @@ function renderStorageAddBodyRowsHtml({ f, intent, effectiveDriveType, generatio
   }
 
   if (intent === 'new-iso') {
-    const isoFsDesc = '默认生成 ISO 9660 + UDF 格式，总容量或单文件达到 4 GiB 时自动切换纯 UDF。';
     const isoOutState = inspectNewIsoOutputState(f);
     return `
       <div class="winui-card" style="margin-bottom:0;">
         ${headerRowsHtml}
         <div class="st-field-stack">
           <div class="st-field-head">
-            <span class="st-field-title-wrap">
-              <span class="st-field-title">来源文件夹</span>
-              <button class="setting-info-btn" style="width:18px;height:18px;padding:0;" data-info-desc="${escapeDeviceHtml(isoFsDesc)}" title="${escapeDeviceHtml(isoFsDesc)}" type="button"><span class="fi" style="font-size:14px;">&#xE946;</span></button>
-            </span>
+            <span class="st-field-title">来源目录</span>
           </div>
           <div class="st-input-group">
-            <input type="text" class="winui-textbox is-mono" id="stIsoSourceInput" value="${escapeDeviceHtml(f.isoSourceDir || '')}" placeholder="C:\\Drivers\\Qualcomm_GPU" />
-            <button class="winui-btn" id="stIsoFolderBrowseBtn" type="button">选择</button>
+            <input type="text" class="winui-textbox is-mono" id="stIsoSourceInput" value="${escapeDeviceHtml(f.isoSourceDir || '')}" placeholder="C:\\Drivers\\Package" />
+            <button class="winui-btn" id="stIsoFolderBrowseBtn" type="button">浏览</button>
           </div>
         </div>
         <div class="winui-card-row">
-          <div class="setting-row-title">光盘卷标</div>
-          <input type="text" class="winui-textbox" id="stIsoVolumeInput" style="width:240px;" value="${escapeDeviceHtml(f.isoVolumeLabel || 'NewISO')}" />
+          <div class="setting-row-title">卷标</div>
+          <input type="text" class="winui-textbox" id="stIsoVolumeInput" style="width:240px;" value="${escapeDeviceHtml(f.isoVolumeLabel || '')}" placeholder="NewISO" />
         </div>
         <div class="st-field-stack">
           <div class="st-field-head">
-            <span class="st-field-title">ISO 文件路径</span>
+            <span class="st-field-title">输出路径</span>
           </div>
           <div class="st-input-group">
-            <input type="text" class="winui-textbox is-mono" id="stIsoOutputInput" value="${escapeDeviceHtml(f.isoOutputPath || '')}" placeholder="D:\\Hyper-V\\ISO\\NewISO.iso" />
+            <input type="text" class="winui-textbox is-mono" id="stIsoOutputInput" value="${escapeDeviceHtml(f.isoOutputPath || '')}" placeholder="D:\\Hyper-V\\ISO\\output.iso" />
             <button class="winui-btn" id="stIsoOutputBrowseBtn" type="button">保存到</button>
           </div>
           <div id="stNewIsoInspectHost">${isoOutState ? renderStorageInlineBannerHtml(isoOutState) : ''}</div>
@@ -2988,11 +2987,11 @@ function renderStorageAddLayoutHtml({ state, variant, f, intent, effectiveDriveT
     topNavHtml = renderPivotTrackHtml(
       `
         <button class="st-pivot-btn ${matrixDrive === 'HardDisk' ? 'active' : ''}" data-st-matrix-drive="HardDisk" type="button" role="tab" aria-selected="${matrixDrive === 'HardDisk'}">
-          <span class="fi" style="font-size:14px;">&#xEDA2;</span>
+          <span class="fi" style="font-size:15px;">&#xEDA2;</span>
           <span>硬盘</span>
         </button>
         <button class="st-pivot-btn ${matrixDrive === 'DvdDrive' ? 'active' : ''}" data-st-matrix-drive="DvdDrive" type="button" role="tab" aria-selected="${matrixDrive === 'DvdDrive'}">
-          <span class="fi" style="font-size:14px;">&#xE958;</span>
+          <span class="fi" style="font-size:15px;">&#xE958;</span>
           <span>光驱</span>
         </button>
       `,
@@ -3580,6 +3579,7 @@ function renderStorageSettingsSubpageHtml({
   if (meta.isDvd) {
     setPageTabsTrailingAction?.(actionBtnsHtml, null);
     const deleteFileDisabled = running;
+    const canEditDvdMedia = access?.canEditMedia !== false;
     const topNoticeHtml = '';
 
     return `
@@ -3591,8 +3591,9 @@ function renderStorageSettingsSubpageHtml({
               <span class="st-field-title">ISO 映像路径</span>
             </div>
             <div class="st-input-group">
-              <input type="text" class="winui-textbox is-mono" id="stSetMediaInput" value="${escapeDeviceHtml(draft.mediaPath)}" placeholder="D:\\ISO\\system.iso" />
-              <button class="winui-btn" id="stSetMediaBrowseBtn" type="button">浏览</button>
+              <input type="text" class="winui-textbox is-mono" id="stSetMediaInput" value="${escapeDeviceHtml(draft.mediaPath)}" placeholder="D:\\ISO\\system.iso（可留空弹出介质）" ${canEditDvdMedia ? '' : 'disabled'} />
+              <button class="winui-btn" id="stSetMediaBrowseBtn" type="button" ${canEditDvdMedia ? '' : 'disabled'}>浏览</button>
+              ${item.hasIsoMedia && canEditDvdMedia ? '<button class="winui-btn" id="stSetClearMediaBtn" type="button">清空介质</button>' : ''}
             </div>
             <div id="stSetMediaInspectHost">${mediaState.text ? renderStorageInlineBannerHtml(mediaState) : ''}</div>
           </div>
@@ -3600,9 +3601,9 @@ function renderStorageSettingsSubpageHtml({
           ${
             item.hasIsoMedia
               ? `
-                <div class="winui-card-row">
+                <div class="winui-card-row ${deleteFileDisabled ? 'is-row-disabled' : ''}">
                   <div class="setting-row-title">彻底删除 ISO 文件</div>
-                  <button class="winui-btn danger" id="stSetDeleteToggleBtn" type="button" ${deleteFileDisabled ? 'disabled' : ''}>删除</button>
+                  <button class="winui-btn danger" id="stSetDeleteToggleBtn" type="button" ${deleteFileDisabled ? 'disabled title="需要先关闭虚拟机"' : ''}>删除</button>
                 </div>
               `
               : ''
@@ -4321,7 +4322,7 @@ function bindStorageSettingsEvents({
     const insp = inspectStorageResizeState({ item, targetGbText: draft.resizeGb, running, vm, items, access: initAccess });
     const safeNum = validNum ? gbVal : insp.curGb;
     const equiv = validNum ? formatCapacityEquiv(safeNum) : '';
-    if (resizeTip) resizeTip.textContent = validNum ? `${safeNum} GB${equiv}` : '请输入有效容量';
+    if (resizeTip) resizeTip.textContent = validNum ? `${safeNum} GiB${equiv}` : '请输入有效容量';
     if (resizeSlider && validNum) {
       const pos = getCapacityStopPos(safeNum);
       resizeSlider.style.setProperty('--energy-ratio', (pos / Math.max(1, ST_CAPACITY_STOPS.length - 1)).toFixed(4));
@@ -4430,6 +4431,12 @@ function bindStorageSettingsEvents({
         ];
     const curIdx = candidates.findIndex((c) => c.toLowerCase() === String(draft.mediaPath || '').trim().toLowerCase());
     draft.mediaPath = candidates[(curIdx + 1) % candidates.length];
+    rerender();
+  });
+
+  host.querySelector('#stSetClearMediaBtn')?.addEventListener('click', () => {
+    if (!initAccess.canEditMedia) return;
+    draft.mediaPath = '';
     rerender();
   });
 
@@ -4935,7 +4942,7 @@ export function renderStorageWorkbench(host, ctx) {
       }
       const safeNum = valid ? gbNum : 128;
       const equiv = valid ? formatCapacityEquiv(safeNum) : '';
-      if (capTip) capTip.textContent = valid ? `${safeNum} GB${equiv}` : '请输入有效容量';
+      if (capTip) capTip.textContent = valid ? `${safeNum} GiB${equiv}` : '请输入有效容量';
       if (capSlider && valid) {
         const pos = getCapacityStopPos(safeNum);
         capSlider.style.setProperty('--energy-ratio', (pos / Math.max(1, ST_CAPACITY_STOPS.length - 1)).toFixed(4));
@@ -5565,7 +5572,7 @@ export function ensureNetworkState(state, vm) {
       isLegacy: false,
       targetSwitch: 'Default Switch', // or '__disconnected__'
       isStaticMac: false,
-      staticMac: '00:15:5D:01:2A:0E'
+      staticMac: ''
     };
   }
   const activeSwitches = getActiveHostSwitches(state);
@@ -5693,8 +5700,8 @@ function renderNicReadOnlyKvBodyHtml(nic, running, renderTitleFirstKvItemHtml) {
       })}
       ${renderTitleFirstKvItemHtml({
         title: 'MAC 地址',
-        stateText: escapeDeviceHtml(macFormatted),
-        copyVal: escapeDeviceHtml(macFormatted)
+        stateText: escapeDeviceHtml(macFormatted || '尚未分配'),
+        copyVal: macFormatted ? escapeDeviceHtml(macFormatted) : ''
       })}
       ${renderTitleFirstKvItemHtml({
         title: 'IPv4 地址',
@@ -5797,7 +5804,7 @@ function renderNicVlanGridHtml(nic, idx, renderSettingLabelHtml) {
   if (vlanMode === 'Access') {
     vlanSubHtml = renderNicVlanSliderCardHtml({
       title: '接入 VLAN ID',
-      desc: '该端口仅收发此单一 VLAN 标签流量，有效范围 1 – 4094',
+      desc: '该端口仅收发此单一 VLAN 标签流量，有效范围 1 至 4094',
       idx,
       field: 'accessVlanId',
       value: nic.accessVlanId,
@@ -5809,7 +5816,7 @@ function renderNicVlanGridHtml(nic, idx, renderSettingLabelHtml) {
     vlanSubHtml = `
       ${renderNicVlanSliderCardHtml({
         title: '本征 VLAN',
-        desc: '未标记帧所属的默认 VLAN，有效范围 1 – 4094',
+        desc: '未标记帧所属的默认 VLAN，有效范围 1 至 4094',
         idx,
         field: 'nativeVlanId',
         value: nic.nativeVlanId,
@@ -5840,7 +5847,7 @@ function renderNicVlanGridHtml(nic, idx, renderSettingLabelHtml) {
       </div>
       ${renderNicVlanSliderCardHtml({
         title: '主 VLAN ID',
-        desc: '指定主 VLAN 编号，有效范围 1 – 4094',
+        desc: '指定主 VLAN 编号，有效范围 1 至 4094',
         idx,
         field: 'pvlanPrimaryId',
         value: nic.pvlanPrimaryId,
@@ -5853,7 +5860,7 @@ function renderNicVlanGridHtml(nic, idx, renderSettingLabelHtml) {
           ? ''
           : renderNicVlanSliderCardHtml({
               title: '辅助 VLAN ID',
-              desc: '指定次级隔离或团体 VLAN 编号，有效范围 1 – 4094',
+              desc: '指定次级隔离或团体 VLAN 编号，有效范围 1 至 4094',
               idx,
               field: 'pvlanSecondaryId',
               value: nic.pvlanSecondaryId,
@@ -5950,8 +5957,41 @@ function renderNicBandwidthGridHtml(nic, idx, renderSettingLabelHtml) {
   return `<div class="isa-grid-2x2">${renderNicBandwidthCardHtml(nic, idx, renderSettingLabelHtml)}</div>`;
 }
 
+function resolveNicSriovState(nic) {
+  const swObj = nic.isConnected
+    ? activeSwitchesCatalog.find((s) => (nic.switchId ? s.id === nic.switchId : s.name === nic.switchName))
+    : null;
+  let disabled = false;
+  let reason = '';
+  let tone = 'action';
+  if (nic.isLegacy) {
+    disabled = true;
+    reason = '旧版模拟网卡不支持 SR-IOV 硬件直通';
+    tone = 'hard';
+  } else if (!nic.isConnected) {
+    disabled = true;
+    reason = '需要先连接支持 SR-IOV 的外部虚拟交换机';
+  } else if (swObj && swObj.iovEnabled === false) {
+    disabled = true;
+    reason = '当前虚拟交换机未启用 SR-IOV';
+  } else if (swObj && Number.isFinite(Number(swObj.iovVfRemaining)) && Number(swObj.iovVfRemaining) <= 0 && !nic.sriovEnabled) {
+    disabled = true;
+    reason = '当前虚拟交换机已无可用 SR-IOV 虚拟功能（VF）';
+  }
+  return { disabled, reason, tone };
+}
+
+function buildNicSriovBypassBannerHtml(nic) {
+  if (!nic?.sriovEnabled) return '';
+  return buildNicInfobarHtml({
+    severity: 'warning',
+    title: '已开启 SR-IOV 硬件直通，数据流量将绕过虚拟交换机，端口限速、端口镜像及部分软交换策略可能不生效'
+  });
+}
+
 function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml) {
   const mon = nic.monitorMode || 'None';
+  const sriov = resolveNicSriovState(nic);
   const toggles = [
     { key: 'macSpoofing', title: '允许 MAC 欺骗', desc: '允许虚拟机修改发出帧的源 MAC 地址，软路由、嵌套虚拟化或负载均衡场景需开启' },
     { key: 'teamingAllowed', title: '允许网卡组队', desc: '仅开启组队权限，需进入虚拟机系统内将此网卡与同一台虚拟机的其他网卡绑定聚合，不可在此选择成员' },
@@ -5987,16 +6027,17 @@ function renderNicSecurityGridHtml(nic, idx, renderSettingLabelHtml) {
       ${renderNicSwitchCardHtml({
         title: 'SR-IOV 硬件直通',
         desc: '为虚拟机直通物理网卡硬件通道，启用后将绕过软交换机策略、镜像与限速',
-        disabledReason: nic.isLegacy ? '旧版模拟网卡不支持 SR-IOV 硬件直通' : '',
-        reasonTone: 'hard',
+        disabledReason: sriov.reason,
+        reasonTone: sriov.tone,
         idx,
         key: 'sriovEnabled',
         checked: nic.sriovEnabled,
-        disabled: Boolean(nic.isLegacy),
+        disabled: sriov.disabled,
         extraCls: 'span-2',
         renderSettingLabelHtml
       })}
     </div>
+    ${buildNicSriovBypassBannerHtml(nic)}
   `;
 }
 
@@ -6010,12 +6051,12 @@ function validateTrunkVlanList(raw) {
     if (bounds.length > 2) return `VLAN 格式无效：${part}，示例 10, 30-40`;
     const first = Number(bounds[0]);
     if (!Number.isInteger(first) || first < 1 || first > 4094) {
-      return `VLAN 编号“${bounds[0]}”须在 1 – 4094 之间`;
+      return `VLAN 编号“${bounds[0]}”须在 1 至 4094 之间`;
     }
     if (bounds.length === 2) {
       const last = Number(bounds[1]);
       if (!Number.isInteger(last) || last < first || last > 4094) {
-        return `VLAN 范围“${part}”无效，须在 1 – 4094 内且终止不小于起始`;
+        return `VLAN 范围“${part}”无效，须在 1 至 4094 内且终止不小于起始`;
       }
     }
   }
@@ -6142,7 +6183,7 @@ function renderNicOneScreenConvergedEditorHtml(
       .map(
         (t) => `
           <button class="st-pivot-btn ${tab === t.key ? 'active' : ''}" data-nic-policy-tab="${t.key}" type="button" role="tab" aria-selected="${tab === t.key}">
-            <span class="fi" style="font-size:14px;">${t.icon}</span>
+            <span class="fi" style="font-size:15px;">${t.icon}</span>
             <span>${t.label}</span>
           </button>
         `
@@ -6170,12 +6211,12 @@ function renderNicOneScreenConvergedEditorHtml(
 
           <div class="isa-card uniform-1row span-2 ${macLocked ? 'is-disabled' : ''}">
             <div class="isa-card-row">
-              ${renderSettingLabelHtml('静态 MAC 地址', '关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址', macLocked ? '需要先关闭虚拟机' : '')}
+              ${renderSettingLabelHtml('静态 MAC 地址', '关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址', macLocked ? '关闭虚拟机后可设置静态 MAC 地址' : '')}
               <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
                 ${
                   nic.isStaticMac
-                    ? `<input type="text" class="winui-textbox" data-nic-mac-input="${idx}" style="width:156px;height:30px;font-family:Consolas,monospace;font-size:12.5px;" value="${escapeDeviceHtml(formatNicMac(nic.macAddress))}" ${macLocked ? 'disabled' : ''} />`
-                    : `<span class="nic-mac-preview">${escapeDeviceHtml(formatNicMac(nic.macAddress))}</span>`
+                    ? `<input type="text" class="winui-textbox" data-nic-mac-input="${idx}" style="width:156px;height:30px;font-family:Consolas,monospace;font-size:12.5px;" value="${escapeDeviceHtml(formatNicMac(nic.macAddress))}" placeholder="00:15:5D:01:2A:0E" ${macLocked ? 'disabled' : ''} />`
+                    : `<span class="nic-mac-preview">${escapeDeviceHtml(formatNicMac(nic.macAddress) || '尚未分配')}</span>`
                 }
                 <div
                   class="winui-switch ${nic.isStaticMac ? 'on' : ''} ${macLocked ? 'disabled is-locked' : ''}"
@@ -6193,6 +6234,7 @@ function renderNicOneScreenConvergedEditorHtml(
 
           ${renderNicBandwidthCardHtml(nic, idx, renderSettingLabelHtml)}
         </div>
+        ${buildNicSriovBypassBannerHtml(nic)}
       </div>
     `;
   } else if (tab === 'vlan') {
@@ -6229,10 +6271,10 @@ function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml) 
   const canUseLegacy = vmGen === 1 && !running;
   const legacyTooltip =
     '默认关闭，绝大多数系统请使用标准高速网卡。适合安装 XP 等老旧系统，或需要传统 BIOS PXE 引导的场景，不支持硬件加速。';
-  const legacyReason = vmGen !== 1 ? '仅支持第 1 代虚拟机' : running ? '需要先关闭虚拟机' : '';
+  const legacyReason = vmGen !== 1 ? '第 2 代虚拟机不支持旧版网卡' : running ? '关闭第 1 代虚拟机后可添加旧版网卡' : '';
   const macTooltip =
     '关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址';
-  const macReason = macLocked ? '需要先关闭虚拟机' : '';
+  const macReason = macLocked ? '关闭虚拟机后可设置静态 MAC 地址' : '';
 
   const activeSwitches = getActiveHostSwitches(state);
   const switchTooltip = '选择要连接的宿主机虚拟交换机，或设为“未连接”';
@@ -6270,7 +6312,7 @@ function renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml) 
           <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
             ${
               form.isStaticMac && !macLocked
-                ? `<input type="text" class="winui-textbox" id="nicAddMacInput" style="width:158px;height:30px;font-family:Consolas,monospace;font-size:12.5px;" value="${escapeDeviceHtml(form.staticMac || '00:15:5D:01:2A:0E')}" />`
+                ? `<input type="text" class="winui-textbox" id="nicAddMacInput" style="width:158px;height:30px;font-family:Consolas,monospace;font-size:12.5px;" value="${escapeDeviceHtml(form.staticMac || '')}" placeholder="00:15:5D:01:2A:0E" />`
                 : ''
             }
             <div
@@ -6401,13 +6443,13 @@ function renderNicCardHeaderHtml(nic, idx, opts = {}) {
       <div class="dev-b-actions" data-stop-prop>
         ${
           showPolicyBtn
-            ? `<button class="round-icon-btn" title="配置端口策略" data-nic-open-policy="${idx}" type="button"><span class="fi fi-fluent" style="font-size:16px;">&#xF6AA;</span></button>`
+            ? `<button class="round-icon-btn" title="配置网卡" data-nic-open-policy="${idx}" type="button"><span class="fi fi-fluent" style="font-size:16px;">&#xF6AA;</span></button>`
             : ''
         }
         ${readOnly ? '<span class="host-exp-muted">只读</span>' : `<button class="round-icon-btn" title="移除网卡" data-nic-remove="${idx}" type="button">
           <span class="fi fi-fluent" style="font-size:16px;">&#xF60A;</span>
         </button>`}
-        <span class="dev-b-chevron"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></span>
+        <button class="dev-b-chevron" type="button" aria-label="${expanded ? '收起详情' : '展开详情'}" data-nic-chevron="${idx}"><span class="fi">${expanded ? '&#xE70E;' : '&#xE70D;'}</span></button>
       </div>
     </div>
   `;
@@ -6931,6 +6973,17 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     });
   });
 
+  host.querySelectorAll('[data-nic-chevron]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.getAttribute('data-nic-chevron'));
+      const target = adapters[idx];
+      if (!target) return;
+      target.expanded = !target.expanded;
+      rerender();
+    });
+  });
+
   host.querySelectorAll('[data-nic-open-policy]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.getAttribute('data-nic-open-policy'));
@@ -7239,6 +7292,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
 
   host.querySelectorAll('[data-nic-toggle]').forEach((sw) => {
     sw.addEventListener('click', () => {
+      if (sw.classList.contains('disabled')) return;
       const [idxStr, key] = (sw.getAttribute('data-nic-toggle') || '').split(':');
       const target = adapters[Number(idxStr)];
       if (!target || !key) return;
@@ -7311,7 +7365,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
       isLegacy: false,
       targetSwitch: activeSwitches.length > 0 ? activeSwitches[0].name : '__disconnected__',
       isStaticMac: false,
-      staticMac: `00:15:5D:01:2A:${hexTail}`
+      staticMac: ''
     };
     state.nicMode = 'add';
     rerender();
@@ -7519,10 +7573,19 @@ export function renderSerialWorkbench(host, ctx) {
     const draftTrimmed = String(draft.pipePath || '').trim();
     const hasDraftPipe = Boolean(draftTrimmed);
     const normalizedDraft = normalizeSerialPipePath(draftTrimmed);
-    const debugEditable = canModify && (hasDraftPipe || Boolean(normalizedDraft) || Boolean(draft.debuggerMode));
+    const dbgSupported = port.debuggerModeAvailable !== false;
+    const debugEditable = canModify && dbgSupported && (hasDraftPipe || Boolean(normalizedDraft) || Boolean(draft.debuggerMode));
+    const isSerialDirty = () => {
+      const curRaw = String(draft.pipePath || '').trim();
+      const origRaw = String(port.pipePath || '').trim();
+      const curNorm = curRaw ? normalizeSerialPipePath(curRaw) : '';
+      const origNorm = origRaw ? normalizeSerialPipePath(origRaw) : '';
+      return curNorm !== origNorm || curRaw !== origRaw || Boolean(draft.debuggerMode) !== Boolean(port.debuggerMode);
+    };
+    const applyEnabled = canModify && isSerialDirty();
 
     setPageTabsTrailingAction?.(
-      `<button class="winui-btn" id="serialSubviewBackBtn" type="button">返回</button><button class="winui-btn accent" id="serialSubApplyBtn" type="button" ${canModify ? '' : 'disabled'}>应用</button>`,
+      `<button class="winui-btn" id="serialSubviewBackBtn" type="button">返回</button><button class="winui-btn accent" id="serialSubApplyBtn" type="button" ${applyEnabled ? '' : 'disabled'}>应用</button>`,
       null
     );
 
@@ -7548,12 +7611,13 @@ export function renderSerialWorkbench(host, ctx) {
             </div>
           </div>
 
-          <div class="isa-card uniform-1row span-2 ${canModify ? '' : 'is-disabled'}">
+          <div class="isa-card uniform-1row span-2 ${debugEditable ? '' : 'is-disabled'}">
             <div class="isa-card-row">
               ${renderSettingLabelHtml(
                 '内核调试模式',
                 '为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启',
-                !canModify ? '需要先关闭虚拟机' : (debugEditable ? '' : '需先配置命名管道后才可开启内核调试模式')
+                !canModify ? '需要先关闭虚拟机' : !dbgSupported ? '当前虚拟机或版本不支持内核调试模式' : (debugEditable ? '' : '需先配置命名管道后才可开启内核调试模式'),
+                !dbgSupported ? 'hard' : 'action'
               )}
               <div
                 class="winui-switch ${draft.debuggerMode ? 'on' : ''} ${debugEditable ? '' : 'disabled'}"
@@ -7564,9 +7628,11 @@ export function renderSerialWorkbench(host, ctx) {
                 title="${
                   !canModify
                     ? '关闭虚拟机后可修改'
-                    : debugEditable
-                      ? '切换内核调试模式'
-                      : '需先配置命名管道后才可开启内核调试模式'
+                    : !dbgSupported
+                      ? '当前虚拟机或版本不支持内核调试模式'
+                      : debugEditable
+                        ? '切换内核调试模式'
+                        : '需先配置命名管道后才可开启内核调试模式'
                 }"
               >
                 <div class="winui-switch-track"><div class="winui-switch-thumb"></div></div>
@@ -7580,18 +7646,21 @@ export function renderSerialWorkbench(host, ctx) {
     `;
 
     const syncSubDebugAvailability = () => {
+      const applyBtn = document.getElementById('serialSubApplyBtn') || host.querySelector('#serialSubApplyBtn');
+      if (applyBtn) applyBtn.disabled = !(canModify && isSerialDirty());
       const dbgSw = host.querySelector('#serialSubDebugSwitch');
       if (!dbgSw) return;
       const norm = normalizeSerialPipePath(draft.pipePath);
-      const canDbg = canModify && (Boolean(norm) || Boolean(draft.debuggerMode));
+      const canDbg = canModify && dbgSupported && (Boolean(norm) || Boolean(draft.debuggerMode));
       dbgSw.classList.toggle('disabled', !canDbg);
-      const reason = !canModify ? '需要先关闭虚拟机' : canDbg ? '' : '需先配置命名管道后才可开启内核调试模式';
+      dbgSw.closest('.isa-card')?.classList.toggle('is-disabled', !canDbg);
+      const reason = !canModify ? '需要先关闭虚拟机' : !dbgSupported ? '当前虚拟机或版本不支持内核调试模式' : canDbg ? '' : '需先配置命名管道后才可开启内核调试模式';
       const dbgInfoBtn = dbgSw.closest('.isa-card-row')?.querySelector('.setting-info-btn');
       if (dbgInfoBtn) {
         const baseDesc = dbgInfoBtn.getAttribute('data-info-desc') || '';
         if (reason) {
           dbgInfoBtn.setAttribute('data-info-reason', reason);
-          dbgInfoBtn.setAttribute('data-info-tone', 'action');
+          dbgInfoBtn.setAttribute('data-info-tone', !dbgSupported ? 'hard' : 'action');
         } else {
           dbgInfoBtn.removeAttribute('data-info-reason');
           dbgInfoBtn.removeAttribute('data-info-tone');
@@ -7600,7 +7669,7 @@ export function renderSerialWorkbench(host, ctx) {
       }
       dbgSw.setAttribute(
         'title',
-        !canModify ? '关闭虚拟机后可修改' : canDbg ? '切换内核调试模式' : '需先配置命名管道后才可开启内核调试模式'
+        !canModify ? '关闭虚拟机后可修改' : !dbgSupported ? '当前虚拟机或版本不支持内核调试模式' : canDbg ? '切换内核调试模式' : '需先配置命名管道后才可开启内核调试模式'
       );
     };
 
@@ -7616,7 +7685,7 @@ export function renderSerialWorkbench(host, ctx) {
     });
 
     host.querySelector('#serialSubDebugSwitch')?.addEventListener('click', () => {
-      if (!canModify) return;
+      if (!canModify || !dbgSupported) return;
       const canDbg = Boolean(normalizeSerialPipePath(draft.pipePath)) || Boolean(draft.debuggerMode);
       if (!canDbg) return;
       draft.debuggerMode = !draft.debuggerMode;
@@ -7624,12 +7693,12 @@ export function renderSerialWorkbench(host, ctx) {
     });
 
     const applyAndClose = () => {
-      if (!canModify) return;
+      if (!canModify || !isSerialDirty()) return;
       const raw = String(draft.pipePath || '').trim();
       if (raw) {
         const err = getSerialPipePathError(raw);
         if (err) {
-          showNotice?.(err);
+          showNotice?.(err, 'error');
           return;
         }
       }
@@ -7718,9 +7787,11 @@ export function renderSerialWorkbench(host, ctx) {
 
   host.innerHTML = `
     <div class="dev-stack">
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        ${cardsHtml}
-      </div>
+      ${
+        ports.length === 0
+          ? `<div class="host-exp-muted" style="padding:12px 4px;">未检测到虚拟串口设备</div>`
+          : `<div style="display:flex;flex-direction:column;gap:10px;">${cardsHtml}</div>`
+      }
       ${lockBannerHtml}
     </div>
   `;
@@ -7814,7 +7885,7 @@ function bindVtpmToCurrentHost(vtpm, vm) {
   const thumb = `${hexTag}E9638F592D603684F60CC3514A2288CF5`.slice(0, 40);
   vtpm.kpConfigured = true;
   vtpm.hasPreviousKey = true;
-  vtpm.boundHost = '当前宿主 (Saniye)';
+  vtpm.boundHost = '当前宿主机 (Saniye)';
   vtpm.signingThumbprint = thumb;
   vtpm.authorizedHosts = [
     {
@@ -7922,7 +7993,7 @@ async function saveVtpmGuardianCertFile(suggestedName, content) {
         suggestedName,
         types: [
           {
-            description: '宿主证书文件',
+            description: '宿主机证书文件',
             accept: {
               'text/xml': ['.xml'],
               'application/x-x509-ca-cert': ['.cer', '.crt']
@@ -7993,7 +8064,7 @@ async function openVtpmGuardianCertFile() {
         multiple: false,
         types: [
           {
-            description: '宿主证书文件',
+            description: '宿主机证书文件',
             accept: {
               'text/xml': ['.xml'],
               'application/x-x509-ca-cert': ['.cer', '.crt'],
@@ -8014,13 +8085,13 @@ async function openVtpmGuardianCertFile() {
 }
 
 function grantHostCertificateToVtpm(vtpm, certInput) {
-  if (!vtpm.kpConfigured) return { ok: false, reason: '请先启用 vTPM 或签发当前宿主密钥' };
+  if (!vtpm.kpConfigured) return { ok: false, reason: '请先启用 vTPM 或签发当前宿主机密钥' };
   const { hostName, thumbprint } = parseGuardianCertPayload(certInput);
   if (!hostName) return { ok: false, reason: '请选择有效的证书文件' };
   const exists = (vtpm.authorizedHosts || []).some(
     (item) => item.name.toLowerCase() === hostName.toLowerCase() || (item.isLocal && hostName.toLowerCase() === 'saniye')
   );
-  if (exists) return { ok: false, reason: `“${hostName}”宿主的证书已在授权列表中` };
+  if (exists) return { ok: false, reason: `“${hostName}”宿主机的证书已在授权列表中` };
   snapshotVtpmKey(vtpm);
   vtpm.authorizedHosts.push({
     id: `host-${hostName.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]/g, '-')}-${vtpm.authorizedHosts.length + 1}`,
@@ -8047,20 +8118,28 @@ function buildVtpmInfobarHtml({
   isSettingsView = false,
   settingsTab = 'keys'
 }) {
-  if (isGen1) return '';
+  if (isGen1) {
+    if (isSettingsView && settingsTab === 'policy') {
+      return renderStorageInlineBannerHtml({
+        severity: 'info',
+        text: '仅第 2 代虚拟机支持 vTPM 策略'
+      });
+    }
+    return '';
+  }
   if (kpMissing && !isSettingsView) {
-    return buildDeviceInlineBannerHtml({
+    return renderStorageInlineBannerHtml({
       severity: 'warning',
-      title: '当前宿主无法解开此 vTPM',
-      desc: '虚拟机可能从其他宿主拷贝而来，需重新绑定后才可启动',
-      actionHtml: '<button class="winui-btn st-pinspect-fix-btn" id="vtpmRebindHostBtn" type="button">重新绑定当前宿主</button>'
+      text: '当前宿主机无法解开此 vTPM，虚拟机可能从其他宿主机拷贝而来，需重新绑定后才可启动',
+      actionHtml: '<button class="winui-btn st-pinspect-fix-btn" id="vtpmRebindHostBtn" type="button">重新绑定当前宿主机</button>'
     });
   }
   if (isShielded && (!isSettingsView || settingsTab === 'policy')) {
-    return buildDeviceInlineBannerHtml({
+    return renderStorageInlineBannerHtml({
       severity: 'warning',
-      title: isSettingsView ? '已启用受防护模式，安全策略已锁定' : '已启用受防护模式，vTPM 已锁定开启',
-      desc: isSettingsView ? '如需修改请先前往“高级 → 安全”关闭受防护模式，密钥修复不受影响' : '如需关闭请先前往“高级 → 安全”关闭受防护模式'
+      text: isSettingsView
+        ? '已启用受防护模式，安全策略已锁定，如需修改请先前往“高级 -> 安全”关闭受防护模式，密钥修复不受影响'
+        : '已启用受防护模式，vTPM 已锁定开启，如需关闭请先前往“高级 -> 安全”关闭受防护模式'
     });
   }
   return '';
@@ -8128,11 +8207,12 @@ export function renderVtpmWorkbench(host, ctx) {
     const policySpecs = [
       {
         key: 'bindHostTpm',
-        title: '绑定宿主物理 TPM',
-        desc: '将解锁密钥绑定到当前宿主主板的物理 TPM 芯片，整机拷贝到其他宿主将无法启动，更换主板后也无法解锁',
+        title: '绑定宿主机物理 TPM',
+        desc: '将解锁密钥绑定到当前宿主机主板的物理 TPM 芯片，整机拷贝到其他宿主机将无法启动，更换主板后也无法解锁',
         checked: isTpmEnabled && Boolean(adv.bindHostTpm),
         enabled: canModifyTpmPolicies,
         disabledTip: lockReason || '需先开启 vTPM 后才可修改',
+        reasonTone: isGen1 ? 'hard' : 'action',
         span2: false
       },
       {
@@ -8142,15 +8222,17 @@ export function renderVtpmWorkbench(host, ctx) {
         checked: !isGen1 && Boolean(adv.vbsOptOut),
         enabled: canModifyCommon,
         disabledTip: lockReason,
+        reasonTone: isGen1 ? 'hard' : 'action',
         span2: false
       },
       {
         key: 'migratableDisabled',
-        title: '禁止跨宿主迁移',
-        desc: '限制此虚拟机禁止在多台 Hyper-V 宿主之间进行实时迁移或导出受保护状态',
+        title: '禁止跨宿主机迁移',
+        desc: '限制此虚拟机禁止在多台 Hyper-V 宿主机之间进行实时迁移或导出受保护状态',
         checked: !isGen1 && Boolean(adv.migratableDisabled),
         enabled: canModifyCommon,
         disabledTip: lockReason,
+        reasonTone: isGen1 ? 'hard' : 'action',
         span2: true
       }
     ];
@@ -8160,7 +8242,7 @@ export function renderVtpmWorkbench(host, ctx) {
         (item) => `
           <div class="isa-card uniform-1row ${item.span2 ? 'span-2' : ''} ${item.enabled ? '' : 'is-disabled'}">
             <div class="isa-card-row">
-              ${renderSettingLabelHtml(item.title, item.desc)}
+              ${renderSettingLabelHtml(item.title, item.desc, item.enabled ? '' : item.disabledTip, item.reasonTone)}
               <div
                 class="winui-switch ${item.checked ? 'on' : ''} ${item.enabled ? '' : 'disabled'}"
                 data-vtpm-policy-key="${item.key}"
@@ -8188,14 +8270,14 @@ export function renderVtpmWorkbench(host, ctx) {
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:6px;background:var(--SubtleFillColorTertiaryBrush);">
                     <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                       <span style="font-size:12.5px;color:var(--TextFillColorPrimaryBrush);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeDeviceHtml(entry.name)}</span>
-                      <span class="nic-head-badge">${entry.isLocal ? '当前宿主' : '已授权'}</span>
+                      <span class="nic-head-badge">${entry.isLocal ? '当前宿主机' : '已授权'}</span>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
                       <span style="font-family:Consolas,monospace;font-size:11.5px;color:var(--TextFillColorSecondaryBrush);">${escapeDeviceHtml(String(entry.thumbprint || '').slice(0, 12))}</span>
                       ${
                         entry.isLocal
                           ? ''
-                          : `<button class="winui-btn" data-vtpm-revoke-host="${escapeDeviceHtml(entry.id)}" type="button" ${canImportCert ? '' : 'disabled'}>移除</button>`
+                          : `<button class="winui-btn vtpm-host-remove-btn" data-vtpm-revoke-host="${escapeDeviceHtml(entry.id)}" type="button" ${canImportCert ? '' : 'disabled'}>移除</button>`
                       }
                     </div>
                   </div>
@@ -8224,7 +8306,7 @@ export function renderVtpmWorkbench(host, ctx) {
           role="tab"
           aria-selected="${settingsTab === 'keys'}"
         >
-          <span class="fi" style="font-size:14px;">&#xE72E;</span>
+          <span class="fi" style="font-size:15px;">&#xE72E;</span>
           <span>密钥</span>
         </button>
         <button
@@ -8234,13 +8316,18 @@ export function renderVtpmWorkbench(host, ctx) {
           role="tab"
           aria-selected="${settingsTab === 'policy'}"
         >
-          <span class="fi" style="font-size:14px;">&#xE713;</span>
+          <span class="fi" style="font-size:15px;">&#xE713;</span>
           <span>策略</span>
         </button>
       `,
       '<button class="winui-btn" id="vtpmSettingsBackBtn" type="button">返回</button>',
       { pivotActionStyle: state.pivotActionStyle, setPageTabsTrailingAction: ctx.setPageTabsTrailingAction }
     );
+
+    const resetKeyReason = isGen1 ? '仅第 2 代虚拟机支持' : isRunning ? '关闭虚拟机后可修改' : '';
+    const restoreKeyReason = resetKeyReason || (!vtpm.hasPreviousKey ? '暂无可还原的先前密钥' : '');
+    const authCardDimmed = isGen1 || isRunning;
+    const authCardReason = isGen1 ? '仅第 2 代虚拟机支持' : isRunning ? '关闭虚拟机后可修改授权列表' : !vtpm.kpConfigured ? '需先签发当前宿主机密钥' : '';
 
     const settingsBodyHtml =
       settingsTab === 'keys'
@@ -8250,7 +8337,9 @@ export function renderVtpmWorkbench(host, ctx) {
               <div class="isa-card-row">
                 ${renderSettingLabelHtml(
                   '重新签发',
-                  '使用当前宿主证书重新生成 vTPM 解锁密钥，适用于从其他宿主迁移后无法开机时修复。若系统内启用了 BitLocker，下次开机需要输入恢复密钥'
+                  '使用当前宿主机证书重新生成 vTPM 解锁密钥，适用于从其他宿主机迁移后无法开机时修复。若系统内启用了 BitLocker，下次开机需要输入恢复密钥',
+                  canResetKey ? '' : resetKeyReason,
+                  isGen1 ? 'hard' : 'action'
                 )}
                 <button class="winui-btn" id="vtpmResetLocalKeyBtn" type="button" ${canResetKey ? '' : 'disabled'}>签发</button>
               </div>
@@ -8260,20 +8349,24 @@ export function renderVtpmWorkbench(host, ctx) {
               <div class="isa-card-row">
                 ${renderSettingLabelHtml(
                   '撤销上次修改',
-                  '恢复到上一次修改或重签之前还能正常启动的解锁密钥'
+                  '恢复到上一次修改或重签之前还能正常启动的解锁密钥',
+                  canRestoreKey ? '' : restoreKeyReason,
+                  isGen1 ? 'hard' : 'action'
                 )}
                 <button class="winui-btn" id="vtpmRestoreKeyBtn" type="button" ${canRestoreKey ? '' : 'disabled'}>还原</button>
               </div>
             </div>
 
-            <div class="isa-card uniform-1row span-2 ${canExportCert ? '' : 'is-disabled'}">
+            <div class="isa-card uniform-1row span-2 ${authCardDimmed ? 'is-disabled' : ''}">
               <div class="isa-card-row">
                 ${renderSettingLabelHtml(
-                  '授权其他宿主启动',
-                  '导出当前宿主证书供其他宿主导入，或选择其他宿主导出的证书文件以允许其直接启动此虚拟机'
+                  '授权其他宿主机启动',
+                  '导出当前宿主机证书供其他宿主机导入，或选择其他宿主机导出的证书文件以允许其直接启动此虚拟机',
+                  authCardReason,
+                  isGen1 ? 'hard' : 'action'
                 )}
                 <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                  <button class="winui-btn" id="vtpmExportCertBtn" type="button" ${canExportCert ? '' : 'disabled'}>导出宿主证书</button>
+                  <button class="winui-btn" id="vtpmExportCertBtn" type="button" ${canExportCert ? '' : 'disabled'}>导出宿主机证书</button>
                   <button class="winui-btn" id="vtpmImportCertBtn" type="button" ${canImportCert ? '' : 'disabled'}>添加授权</button>
                 </div>
               </div>
@@ -8308,7 +8401,7 @@ export function renderVtpmWorkbench(host, ctx) {
       if (!canResetKey) return;
       bindVtpmToCurrentHost(vtpm, vm);
       rerender();
-      showNotice?.('已用当前宿主重新签发解锁密钥');
+      showNotice?.('已用当前宿主机重新签发解锁密钥');
     });
 
     host.querySelector('#vtpmRestoreKeyBtn')?.addEventListener('click', () => {
@@ -8326,7 +8419,7 @@ export function renderVtpmWorkbench(host, ctx) {
       const saver = typeof ctx.saveVtpmCertFile === 'function' ? ctx.saveVtpmCertFile : saveVtpmGuardianCertFile;
       const result = await saver(suggestedName, xmlText);
       if (!result || result.cancelled || !result.ok) return;
-      showNotice?.(`已导出当前宿主证书：${result.fileName || suggestedName}`);
+      showNotice?.(`已导出当前宿主机证书：${result.fileName || suggestedName}`);
     });
 
     host.querySelector('#vtpmImportCertBtn')?.addEventListener('click', async () => {
@@ -8383,10 +8476,10 @@ export function renderVtpmWorkbench(host, ctx) {
     subParts.push('第 1 代虚拟机不支持');
   } else if (isTpmEnabled && vtpm.kpConfigured) {
     if (authorizedHosts.length > 1) {
-      subParts.push(`已授权 ${authorizedHosts.length} 个宿主`);
+      subParts.push(`已授权 ${authorizedHosts.length} 个宿主机`);
     }
   } else if (kpMissingWhenEnabled) {
-    subParts.push('缺少当前宿主密钥');
+    subParts.push('缺少当前宿主机密钥');
   } else {
     subParts.push('未启用');
   }
@@ -8419,7 +8512,7 @@ export function renderVtpmWorkbench(host, ctx) {
       `
       : '';
 
-  const boundHostText = isGen1 ? '不支持' : vtpm.kpConfigured ? vtpm.boundHost || '当前宿主' : '未绑定';
+  const boundHostText = isGen1 ? '不支持' : vtpm.kpConfigured ? vtpm.boundHost || '当前宿主机' : '未绑定';
   const vmgsPath = !isGen1 && vtpm.guestStateFile ? vtpm.guestStateFile : '';
   const vmgsText = isGen1 ? '不适用' : vmgsPath || '未生成';
 
@@ -8469,7 +8562,7 @@ export function renderVtpmWorkbench(host, ctx) {
         <div class="dev-b-body">
           <div class="dt-kv-grid is-title-first is-2col">
             ${renderTitleFirstKvItemHtml({
-              title: '绑定宿主',
+              title: '绑定宿主机',
               stateText: escapeDeviceHtml(boundHostText),
               copyVal: !isGen1 && vtpm.kpConfigured ? escapeDeviceHtml(vtpm.signingThumbprint) : '',
               wide: true
@@ -8538,7 +8631,7 @@ export function renderVtpmWorkbench(host, ctx) {
     if (isGen1 || isRunning) return;
     bindVtpmToCurrentHost(vtpm, vm);
     rerender();
-    showNotice?.('已重新绑定到当前宿主');
+    showNotice?.('已重新绑定到当前宿主机');
   });
 
   requestAnimationFrame(() => onLayoutNeeded?.());
@@ -8950,7 +9043,7 @@ export function renderPcieWorkbench(host, ctx) {
         .map(
           (comp) => `
             <div class="dev-task-row" style="padding:10px 14px;column-gap:12px;">
-              <div class="dev-task-icon"><span class="fi" style="font-size:16px;color:var(--TextFillColorPrimaryBrush);">${resolvePcieClassGlyph(comp.classType)}</span></div>
+              <div class="dev-task-icon">${renderPcieClassIconHtml(comp.classType, comp.name, '', 'font-size:16px;color:var(--TextFillColorPrimaryBrush);')}</div>
               <div style="min-width:0;">
                 <div style="font-size:13.5px;font-weight:400;color:var(--TextFillColorPrimaryBrush);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeDeviceHtml(comp.name)}</div>
               </div>
@@ -8966,7 +9059,7 @@ export function renderPcieWorkbench(host, ctx) {
         </div>
       `;
       ctx.setPageTabsTrailingAction?.(
-        `<button class="winui-btn" id="pcieFlowGpuOnlyBtn" type="button">跳过</button><button class="winui-btn accent" id="pcieFlowContinueBtn" type="button">确认</button>`,
+        `<button class="winui-btn" id="pcieFlowGpuOnlyBtn" type="button">跳过</button><button class="winui-btn accent" id="pcieFlowContinueBtn" type="button">确定</button>`,
         null
       );
     }
@@ -8999,7 +9092,7 @@ export function renderPcieWorkbench(host, ctx) {
                 : '';
         const inlineHtml = active && decisionBoxHtml ? decisionBoxHtml : '';
         return `
-          <div class="dev-task-row ${active || hasStepError ? 'is-active' : done ? 'is-done' : 'is-pending'}">
+          <div class="dev-task-row ${active ? 'is-active' : done ? 'is-done' : 'is-pending'}">
             <div class="dev-task-icon">${iconHtml}</div>
             <div style="font-size:14.5px;font-weight:600;color:var(--TextFillColorPrimaryBrush);min-width:0;">${escapeDeviceHtml(label)}</div>
             ${rowRightHtml}
@@ -9017,7 +9110,7 @@ export function renderPcieWorkbench(host, ctx) {
         );
       } else {
         ctx.setPageTabsTrailingAction?.(
-          `<button class="winui-btn" id="pcieFlowCancelBtn" type="button">返回</button>`,
+          `<button class="winui-btn" id="pcieFlowCancelBtn" type="button" disabled>返回</button>`,
           null
         );
       }
@@ -9146,10 +9239,10 @@ export function renderPcieWorkbench(host, ctx) {
           tagHtml = `<span class="dev-picker-tag">使用中</span>`;
         } else if (hd.canPassthrough === false) {
           const reasonText = hd.unavailabilityReason || '当前不可作为直通设备';
-          tagHtml = `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">不可直通</span><button class="setting-info-btn" style="width:18px;height:18px;padding:0;" data-info-desc="${escapeDeviceHtml(reasonText)}" title="${escapeDeviceHtml(reasonText)}" type="button"><span class="fi" style="font-size:14px;">&#xE946;</span></button></span>`;
+          tagHtml = `<span class="dev-picker-tag-wrap" data-stop-prop><span class="dev-picker-tag">不可直通</span><button class="setting-info-btn" style="width:22px;height:22px;padding:0;" data-info-desc="${escapeDeviceHtml(reasonText)}" title="${escapeDeviceHtml(reasonText)}" type="button"><span class="fi" style="font-size:14px;">&#xE946;</span></button></span>`;
         } else if (hd.ownerKind === 'vm') {
           const vmName = hd.ownerVmName || hd.ownerVmId;
-          tagHtml = `<span class="dev-picker-tag" title="当前由 ${escapeDeviceHtml(vmName)} 使用，选中后可转移到当前虚拟机">其他虚拟机使用中</span>`;
+          tagHtml = `<span class="dev-picker-tag" title="由 ${escapeDeviceHtml(vmName)} 使用，选中后可转移到当前虚拟机">其他虚拟机使用中</span>`;
         } else {
           tagHtml = `<span class="dev-picker-tag">可分配</span>`;
         }
@@ -9198,9 +9291,11 @@ export function renderPcieWorkbench(host, ctx) {
 
     host.innerHTML = `
       <div class="dev-stack">
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          ${poolCardsHtml}
-        </div>
+        ${
+          sortedHostPool.length === 0
+            ? `<div class="host-exp-muted" style="padding:12px 4px;">没有可列出的 PCIe 设备</div>`
+            : `<div style="display:flex;flex-direction:column;gap:8px;">${poolCardsHtml}</div>`
+        }
       </div>
     `;
 
