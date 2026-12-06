@@ -4,7 +4,7 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-02",
   "routes": [
-    { "pattern": "preview.exhyperv.com", "custom_domain": true }
+    { "pattern": "exhyperv.com", "custom_domain": true }
   ],
   "observability": {
     "enabled": true,
