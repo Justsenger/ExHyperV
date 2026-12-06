@@ -1,0 +1,505 @@
+{
+  "schema_version": 1,
+  "os_id": "truenas",
+  "os_type": "TrueNAS",
+  "checked_on": "2026-12-06",
+  "verification_scope": "官方索引 GET 与镜像 HEAD 探测，未下载完整镜像或测试启动。",
+  "records": {
+    "truenas-scale-25-10-8": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso",
+          "source_page_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/",
+          "direct_download_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/",
+            "https://download.sys.truenas.net/",
+            "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/"
+          ],
+          "sha256": "af5c8cea73d6258429aa0cad4b1a30732bd85db36b1ce9ce14a55be8f419d7bc",
+          "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-SCALE-25.10.8.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
+          "source_page_url": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-scale-25-04-2-6": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/TrueNAS-SCALE-25.04.2.6.iso",
+          "source_page_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/",
+          "direct_download_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/TrueNAS-SCALE-25.04.2.6.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/",
+            "https://download.sys.truenas.net/",
+            "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/"
+          ],
+          "sha256": "c766aed47ec6cd872a7c9159929280245c4f5a26a0358f5522e3245f04be54cc",
+          "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/TrueNAS-SCALE-25.04.2.6.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-SCALE-25.04.2.6.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
+          "source_page_url": "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-scale-24-10-2-4": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/TrueNAS-SCALE-24.10.2.4.iso",
+          "source_page_url": "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/",
+          "direct_download_url": "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/TrueNAS-SCALE-24.10.2.4.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/",
+            "https://download.sys.truenas.net/",
+            "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/"
+          ],
+          "sha256": "9aa926f3fe72e012bd01d6870e9c2e4475a43be0d38ad61b31a607ce29c38a31",
+          "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/TrueNAS-SCALE-24.10.2.4.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-SCALE-24.10.2.4.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
+          "source_page_url": "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
+            "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-scale-24-04-2-5": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/TrueNAS-SCALE-24.04.2.5.iso",
+          "source_page_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/",
+          "direct_download_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/TrueNAS-SCALE-24.04.2.5.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/",
+            "https://download.sys.truenas.net/",
+            "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/"
+          ],
+          "sha256": "ccc92b37509b026a3a5b3de498848da4187ecccca835c8e7dbb79c2759168736",
+          "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/TrueNAS-SCALE-24.04.2.5.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-SCALE-24.04.2.5.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
+          "source_page_url": "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-scale-23-10-2": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/TrueNAS-SCALE-23.10.2.iso",
+          "source_page_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/",
+          "direct_download_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/TrueNAS-SCALE-23.10.2.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/",
+            "https://download.sys.truenas.net/",
+            "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/"
+          ],
+          "sha256": "c2b0d6ef6ca6a9bf53a0ee9c50f8d0461fd5f12b962a8800e95d0bc3ef629edb",
+          "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/TrueNAS-SCALE-23.10.2.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-SCALE-23.10.2.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
+          "source_page_url": "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-scale-22-12-4-2": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/TrueNAS-SCALE-22.12.4.2.iso",
+          "source_page_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/",
+          "direct_download_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/TrueNAS-SCALE-22.12.4.2.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/",
+            "https://download.sys.truenas.net/",
+            "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/"
+          ],
+          "sha256": "bf3997ea2c47a96f63518b63ce26a213fe4c9d9f5e2afec463f93ebac4acbbb6",
+          "checksum_url": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/TrueNAS-SCALE-22.12.4.2.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-SCALE-22.12.4.2.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
+          "source_page_url": "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
+            "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-core-13-3-u1-2": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.freenas.org/13.3/STABLE/U1.2/x64/TrueNAS-13.3-U1.2.iso",
+          "source_page_url": "https://download.freenas.org/13.3/STABLE/U1.2/x64/",
+          "direct_download_url": "https://download.freenas.org/13.3/STABLE/U1.2/x64/TrueNAS-13.3-U1.2.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/13.3/STABLE/U1.2/x64/",
+            "https://download.freenas.org/",
+            "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/"
+          ],
+          "sha256": "9810e0a64c0460485a3150e90660bfc1442033ca88b9f00d3d761b1bd7848db1",
+          "checksum_url": "https://download.freenas.org/13.3/STABLE/U1.2/x64/TrueNAS-13.3-U1.2.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-13.3-U1.2.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
+          "source_page_url": "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
+            "https://download.freenas.org/13.3/STABLE/U1.2/x64/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    },
+    "truenas-core-13-0-u6-8": {
+      "x64": [
+        {
+          "label": "TrueNAS 官方镜像",
+          "url": "https://download.freenas.org/13.0/STABLE/U6.8/x64/TrueNAS-13.0-U6.8.iso",
+          "source_page_url": "https://download.freenas.org/13.0/STABLE/U6.8/x64/",
+          "direct_download_url": "https://download.freenas.org/13.0/STABLE/U6.8/x64/TrueNAS-13.0-U6.8.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://download.freenas.org/13.0/STABLE/U6.8/x64/",
+            "https://download.freenas.org/",
+            "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/"
+          ],
+          "sha256": "583d68cfa7054f96c2d61c3b8641eb46705e8a1e3593d72911bbc4f5b64545b2",
+          "checksum_url": "https://download.freenas.org/13.0/STABLE/U6.8/x64/TrueNAS-13.0-U6.8.iso.sha256",
+          "declared_file": {
+            "name": "TrueNAS-13.0-U6.8.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "",
+          "variant_slot": "iso",
+          "variant_label": "ISO"
+        },
+        {
+          "label": "TrueNAS 官方版本发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "官方发布说明",
+            "zh-TW": "官方發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",
+          "source_page_url": "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",
+            "https://download.freenas.org/13.0/STABLE/U6.8/x64/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "get_page"
+          },
+          "notes": "TrueNAS 官方文档站对应分支的版本发布说明与变更记录。"
+        }
+      ]
+    }
+  }
+}

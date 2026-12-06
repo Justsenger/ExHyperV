@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "os_id": "centos",
+  "os_type": "CentOS",
+  "checked_on": "2026-12-06",
+  "scope_note": "CentOS Stream 8 至 10 与 CentOS Linux 6 至 8 的最终点版。",
+  "category": {
+    "name": "CentOS",
+    "icon": "CentOS",
+    "groups": [
+      {
+        "key": "stream",
+        "name": "Stream",
+        "devices": [
+          {
+            "name": "CentOS Stream 10",
+            "codename": "centos-stream-10",
+            "release_version": "10",
+            "lifecycle": "rolling",
+            "source": "https://mirror.stream.centos.org/10-stream/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/",
+              "arm64": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/"
+            }
+          },
+          {
+            "name": "CentOS Stream 9",
+            "codename": "centos-stream-9",
+            "release_version": "9",
+            "lifecycle": "rolling",
+            "source": "https://mirror.stream.centos.org/9-stream/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/",
+              "arm64": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/"
+            }
+          },
+          {
+            "name": "CentOS Stream 8",
+            "codename": "centos-stream-8",
+            "release_version": "8",
+            "lifecycle": "eol_classic",
+            "source": "https://vault.centos.org/8-stream/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://vault.centos.org/8-stream/isos/x86_64/",
+              "arm64": "https://vault.centos.org/8-stream/isos/aarch64/"
+            },
+            "release_date": "2019-09-24"
+          }
+        ]
+      },
+      {
+        "key": "linux-archive",
+        "name": "Linux Archive",
+        "devices": [
+          {
+            "name": "CentOS Linux 8.5.2111",
+            "codename": "centos-linux-8-5-2111",
+            "release_version": "8.5.2111",
+            "lifecycle": "eol_classic",
+            "source": "https://vault.centos.org/8.5.2111/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://vault.centos.org/8.5.2111/isos/x86_64/",
+              "arm64": "https://vault.centos.org/8.5.2111/isos/aarch64/"
+            },
+            "release_date": "2021-11-16"
+          },
+          {
+            "name": "CentOS Linux 7.9.2009",
+            "codename": "centos-linux-7-9-2009",
+            "release_version": "7.9.2009",
+            "lifecycle": "eol_classic",
+            "source": "https://vault.centos.org/7.9.2009/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://vault.centos.org/7.9.2009/isos/x86_64/",
+              "arm64": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/"
+            },
+            "release_date": "2020-11-12"
+          },
+          {
+            "name": "CentOS Linux 6.10",
+            "codename": "centos-linux-6-10",
+            "release_version": "6.10",
+            "lifecycle": "eol_classic",
+            "source": "https://vault.centos.org/6.10/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://vault.centos.org/6.10/isos/x86_64/",
+              "x86": "https://vault.centos.org/6.10/isos/i386/"
+            },
+            "release_date": "2018-07-03"
+          }
+        ]
+      }
+    ]
+  }
+}

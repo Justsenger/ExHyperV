@@ -2614,7 +2614,7 @@ Fixed tries to hold the target MHz.</value>
     <value>This prepares switching ProductType back to WinNT on the next reboot. Recovery backups are saved under LocalAppData. Continue?</value>
   </data>
   <data name="Host_Set_ServerSpoof_Restart" xml:space="preserve">
-    <value>ProductType switch to {0} is queued. Restart the host to apply changes.</value>
+    <value>Submitted. Restart the host to apply changes.</value>
   </data>
   <data name="Host_Set_EnhancedSession_Title" xml:space="preserve">
     <value>Enhanced Session Mode</value>

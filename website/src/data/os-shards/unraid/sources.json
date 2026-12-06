@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "os_id": "unraid",
+  "os_type": "Unraid",
+  "checked_on": "2026-12-06",
+  "verification_scope": "官方索引 GET 与镜像 HEAD 探测，未下载完整镜像或测试启动。",
+  "records": {
+    "unraid-7-4-1": {
+      "x64": [
+        {
+          "label": "Unraid 官方引导归档 (USB ZIP)",
+          "url": "https://releases.unraid.net/dl/stable/7.4.1/1ea5240824ead1fd477d2e8bc120fea74d26e1153baad64f7479610701d9ed7b/unRAIDServer-7.4.1-x86_64.zip?utm_source=docs",
+          "source_page_url": "https://docs.unraid.net/unraid-os/download_list/",
+          "direct_download_url": "https://releases.unraid.net/dl/stable/7.4.1/1ea5240824ead1fd477d2e8bc120fea74d26e1153baad64f7479610701d9ed7b/unRAIDServer-7.4.1-x86_64.zip?utm_source=docs",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ZIP",
+          "media_role": "usb_archive",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://docs.unraid.net/unraid-os/download_list/",
+            "https://releases.unraid.net/json?includePublic=1",
+            "https://docs.unraid.net/unraid-os/release-notes/7.4.1/"
+          ],
+          "declared_file": {
+            "name": "unRAIDServer-7.4.1-x86_64.zip",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "从物理 U 盘引导，授权绑定该 U 盘的唯一 GUID。",
+          "variant_slot": "usb-zip",
+          "variant_label": "USB ZIP"
+        },
+        {
+          "label": "Unraid 官方下载中心 (USB Creator)",
+          "variant_slot": "usb-creator",
+          "variant_label": "USB Creator",
+          "url": "https://unraid.net/download",
+          "source_page_url": "https://unraid.net/download",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "INSTALLER",
+          "media_role": "usb_archive",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://unraid.net/download",
+            "https://releases.unraid.net/usb-creator",
+            "https://docs.unraid.net/unraid-os/download_list/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "官方 USB Flash Creator 制作工具下载中心，支持直接选择各稳定版写入物理 U 盘。"
+        }
+      ]
+    },
+    "unraid-7-3-6": {
+      "x64": [
+        {
+          "label": "Unraid 官方引导归档 (USB ZIP)",
+          "url": "https://releases.unraid.net/dl/stable/7.3.6/e5a7428cb4ee917dbef1cde23ceaf5b58a1ae3a236ede1f2b8299ca3597e9789/unRAIDServer-7.3.6-x86_64.zip?utm_source=docs",
+          "source_page_url": "https://docs.unraid.net/unraid-os/download_list/",
+          "direct_download_url": "https://releases.unraid.net/dl/stable/7.3.6/e5a7428cb4ee917dbef1cde23ceaf5b58a1ae3a236ede1f2b8299ca3597e9789/unRAIDServer-7.3.6-x86_64.zip?utm_source=docs",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ZIP",
+          "media_role": "usb_archive",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://docs.unraid.net/unraid-os/download_list/",
+            "https://releases.unraid.net/json?includePublic=1",
+            "https://docs.unraid.net/unraid-os/release-notes/7.3.6/"
+          ],
+          "declared_file": {
+            "name": "unRAIDServer-7.3.6-x86_64.zip",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "从物理 U 盘引导，授权绑定该 U 盘的唯一 GUID。",
+          "variant_slot": "usb-zip",
+          "variant_label": "USB ZIP"
+        },
+        {
+          "label": "Unraid 官方下载中心 (USB Creator)",
+          "variant_slot": "usb-creator",
+          "variant_label": "USB Creator",
+          "url": "https://unraid.net/download",
+          "source_page_url": "https://unraid.net/download",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "INSTALLER",
+          "media_role": "usb_archive",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://unraid.net/download",
+            "https://releases.unraid.net/usb-creator",
+            "https://docs.unraid.net/unraid-os/download_list/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "官方 USB Flash Creator 制作工具下载中心，支持直接选择各稳定版写入物理 U 盘。"
+        }
+      ]
+    },
+    "unraid-6-12-15": {
+      "x64": [
+        {
+          "label": "Unraid 官方引导归档 (USB ZIP)",
+          "url": "https://releases.unraid.net/dl/stable/6.12.15/a6dd5d39a05f6f773098b474bb11f43eed9f671fa63c4bad94f96aebd8acec9f/unRAIDServer-6.12.15-x86_64.zip?utm_source=docs",
+          "source_page_url": "https://docs.unraid.net/unraid-os/download_list/",
+          "direct_download_url": "https://releases.unraid.net/dl/stable/6.12.15/a6dd5d39a05f6f773098b474bb11f43eed9f671fa63c4bad94f96aebd8acec9f/unRAIDServer-6.12.15-x86_64.zip?utm_source=docs",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ZIP",
+          "media_role": "usb_archive",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://docs.unraid.net/unraid-os/download_list/",
+            "https://releases.unraid.net/json?includePublic=1",
+            "https://docs.unraid.net/unraid-os/release-notes/6.12.15/"
+          ],
+          "declared_file": {
+            "name": "unRAIDServer-6.12.15-x86_64.zip",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "从物理 U 盘引导，授权绑定该 U 盘的唯一 GUID。",
+          "variant_slot": "usb-zip",
+          "variant_label": "USB ZIP"
+        },
+        {
+          "label": "Unraid 官方下载中心 (USB Creator)",
+          "variant_slot": "usb-creator",
+          "variant_label": "USB Creator",
+          "url": "https://unraid.net/download",
+          "source_page_url": "https://unraid.net/download",
+          "kind": "exact_release_page",
+          "match": "family_collection",
+          "media_format": "INSTALLER",
+          "media_role": "usb_archive",
+          "auth_required": false,
+          "evidence_urls": [
+            "https://unraid.net/download",
+            "https://releases.unraid.net/usb-creator",
+            "https://docs.unraid.net/unraid-os/download_list/"
+          ],
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "notes": "官方 USB Flash Creator 制作工具下载中心，支持直接选择各稳定版写入物理 U 盘。"
+        }
+      ]
+    }
+  }
+}

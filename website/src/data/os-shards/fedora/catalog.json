@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "os_id": "fedora",
+  "os_type": "Fedora",
+  "checked_on": "2026-12-06",
+  "scope_note": "收录 Workstation、升格为官方主线的 KDE Plasma、Server 维护及代表性历史大版本，以及 Fedora CoreOS Stable（含 Hyper-V VHDX 与 Live ISO）。",
+  "category": {
+    "name": "Fedora",
+    "icon": "Fedora",
+    "groups": [
+      {
+        "key": "workstation",
+        "name": "Workstation",
+        "devices": [
+          {
+            "name": "Fedora Workstation 45",
+            "codename": "fedora-workstation-45",
+            "release_version": "45",
+            "lifecycle": "active",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/aarch64/iso/"
+            },
+            "release_date": "2026-11-03"
+          },
+          {
+            "name": "Fedora Workstation 44",
+            "codename": "fedora-workstation-44",
+            "release_version": "44",
+            "lifecycle": "active",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/aarch64/iso/"
+            },
+            "release_date": "2026-04-28"
+          },
+          {
+            "name": "Fedora Workstation 43",
+            "codename": "fedora-workstation-43",
+            "release_version": "43",
+            "lifecycle": "eol_classic",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/aarch64/iso/"
+            },
+            "release_date": "2025-10-28"
+          },
+          {
+            "name": "Fedora Workstation 42",
+            "codename": "fedora-workstation-42",
+            "release_version": "42",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Workstation/aarch64/iso/"
+            },
+            "release_date": "2025-04-15"
+          },
+          {
+            "name": "Fedora Workstation 40",
+            "codename": "fedora-workstation-40",
+            "release_version": "40",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Workstation/aarch64/iso/"
+            },
+            "release_date": "2024-04-23"
+          },
+          {
+            "name": "Fedora Workstation 38",
+            "codename": "fedora-workstation-38",
+            "release_version": "38",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Workstation/aarch64/iso/"
+            },
+            "release_date": "2023-04-18"
+          },
+          {
+            "name": "Fedora Workstation 36",
+            "codename": "fedora-workstation-36",
+            "release_version": "36",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Workstation/aarch64/iso/"
+            },
+            "release_date": "2022-05-10"
+          },
+          {
+            "name": "Fedora Workstation 33",
+            "codename": "fedora-workstation-33",
+            "release_version": "33",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Workstation/aarch64/iso/"
+            },
+            "release_date": "2020-10-27"
+          },
+          {
+            "name": "Fedora Workstation 26",
+            "codename": "fedora-workstation-26",
+            "release_version": "26",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/Workstation/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Workstation/aarch64/iso/"
+            },
+            "release_date": "2017-07-11"
+          }
+        ]
+      },
+      {
+        "key": "kde",
+        "name": "KDE Plasma",
+        "devices": [
+          {
+            "name": "Fedora KDE Plasma Desktop 45",
+            "codename": "fedora-kde-45",
+            "release_version": "45",
+            "lifecycle": "active",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/aarch64/iso/"
+            },
+            "release_date": "2026-11-03"
+          },
+          {
+            "name": "Fedora KDE Plasma Desktop 44",
+            "codename": "fedora-kde-44",
+            "release_version": "44",
+            "lifecycle": "active",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/KDE/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/KDE/aarch64/iso/"
+            },
+            "release_date": "2026-04-28"
+          },
+          {
+            "name": "Fedora KDE Plasma Desktop 43",
+            "codename": "fedora-kde-43",
+            "release_version": "43",
+            "lifecycle": "eol_classic",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/KDE/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/KDE/aarch64/iso/"
+            },
+            "release_date": "2025-10-28"
+          },
+          {
+            "name": "Fedora KDE Plasma Desktop 42",
+            "codename": "fedora-kde-42",
+            "release_version": "42",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/KDE/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/KDE/aarch64/iso/"
+            },
+            "release_date": "2025-04-15"
+          }
+        ]
+      },
+      {
+        "key": "server",
+        "name": "Server",
+        "devices": [
+          {
+            "name": "Fedora Server 45",
+            "codename": "fedora-server-45",
+            "release_version": "45",
+            "lifecycle": "active",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/aarch64/iso/"
+            },
+            "release_date": "2026-11-03"
+          },
+          {
+            "name": "Fedora Server 44",
+            "codename": "fedora-server-44",
+            "release_version": "44",
+            "lifecycle": "active",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/aarch64/iso/"
+            },
+            "release_date": "2026-04-28"
+          },
+          {
+            "name": "Fedora Server 43",
+            "codename": "fedora-server-43",
+            "release_version": "43",
+            "lifecycle": "eol_classic",
+            "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Server/x86_64/iso/",
+              "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Server/aarch64/iso/"
+            },
+            "release_date": "2025-10-28"
+          },
+          {
+            "name": "Fedora Server 42",
+            "codename": "fedora-server-42",
+            "release_version": "42",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Server/aarch64/iso/"
+            },
+            "release_date": "2025-04-15"
+          },
+          {
+            "name": "Fedora Server 40",
+            "codename": "fedora-server-40",
+            "release_version": "40",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Server/aarch64/iso/"
+            },
+            "release_date": "2024-04-23"
+          },
+          {
+            "name": "Fedora Server 38",
+            "codename": "fedora-server-38",
+            "release_version": "38",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Server/aarch64/iso/"
+            },
+            "release_date": "2023-04-18"
+          },
+          {
+            "name": "Fedora Server 36",
+            "codename": "fedora-server-36",
+            "release_version": "36",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Server/aarch64/iso/"
+            },
+            "release_date": "2022-05-10"
+          },
+          {
+            "name": "Fedora Server 33",
+            "codename": "fedora-server-33",
+            "release_version": "33",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Server/aarch64/iso/"
+            },
+            "release_date": "2020-10-27"
+          },
+          {
+            "name": "Fedora Server 21",
+            "codename": "fedora-server-21",
+            "release_version": "21",
+            "lifecycle": "eol_classic",
+            "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Server/x86_64/iso/",
+              "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/21/Server/aarch64/iso/"
+            },
+            "release_date": "2014-12-09"
+          }
+        ]
+      },
+      {
+        "key": "coreos",
+        "name": "CoreOS",
+        "devices": [
+          {
+            "name": "Fedora CoreOS Stable",
+            "codename": "fedora-coreos-stable",
+            "release_version": "45.20261118.3.1",
+            "release_date": "2026-12-03",
+            "lifecycle": "rolling",
+            "source": "https://fedoraproject.org/coreos/download",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://builds.coreos.fedoraproject.org/streams/stable.json",
+              "arm64": "https://builds.coreos.fedoraproject.org/streams/stable.json"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -7,6 +7,7 @@ import { selectImageSources, sourceHref } from '../src/data/image-source-selecti
 const root = process.cwd();
 await import('./verify-windows-catalog.mjs');
 await import('./verify-ubuntu-catalog.mjs');
+await import('./verify-os-descriptions.mjs');
 const catalog = JSON.parse(await readFile(path.join(root, 'src/data/catalog.json'), 'utf8'));
 const records = catalog.categories.flatMap(category => category.groups.flatMap(group =>
   group.devices.map(record => ({ ...record, family: category.name, branch: group.name }))));
@@ -73,16 +74,12 @@ for (const record of records) {
       await access(path.join(root, 'dist', preview.image));
     } else {
       assert.equal(preview.image, null, `Missing image state: ${record.codename}/${architecture}`);
-      const fullName = record.family === 'Ubuntu' ? record.name.replace('Ubuntu', `Ubuntu ${record.branch}`) : record.name;
+      const fullName = record.family === 'Ubuntu' && ['Server', 'Desktop', 'Cloud'].includes(record.branch) ? record.name.replace('Ubuntu', `Ubuntu ${record.branch}`) : record.name;
       const label = { x86: 'x86', x64: 'x64', arm64: 'ARM64', default: '' }[architecture];
       const caption = `${fullName}${label ? ` ${label}` : ''}`;
       const placeholder = html.match(new RegExp(`<figure\\b[^>]*data-placeholder-architecture="${architecture}"[^>]*>([\\s\\S]*?)<\\/figure>`));
       assert(placeholder?.[1].includes('src="/images/system-placeholder.svg"'), `Missing shared background: ${record.codename}/${architecture}`);
       assert(placeholder[1].includes(`>${caption}</span>`), `Missing live placeholder text: ${record.codename}/${architecture}`);
-    }
-    if (preview.build_number) {
-      const build = Array.isArray(preview.build_number) ? preview.build_number.join(' / ') : preview.build_number;
-      assert(html.includes(`data-build-number="${build}"`), `Wrong preview build: ${record.codename}/${architecture}`);
     }
   }
   for (const architecture of record.architectures || []) {

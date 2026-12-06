@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "os_id": "manjaro",
+  "os_type": "Manjaro",
+  "checked_on": "2026-12-06",
+  "scope_note": "当前稳定主线的 KDE Plasma、GNOME 和 Xfce 桌面安装盘。",
+  "category": {
+    "name": "Manjaro",
+    "icon": "Manjaro",
+    "groups": [
+      {
+        "key": "desktop",
+        "name": "Desktop",
+        "devices": [
+          {
+            "name": "Manjaro 27.0 KDE Plasma",
+            "codename": "manjaro-27-0-kde",
+            "release_version": "27.0",
+            "lifecycle": "rolling",
+            "source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+            },
+            "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+            "release_date": "2026-11-23"
+          },
+          {
+            "name": "Manjaro 27.0 GNOME",
+            "codename": "manjaro-27-0-gnome",
+            "release_version": "27.0",
+            "lifecycle": "rolling",
+            "source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+            },
+            "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+            "release_date": "2026-11-23"
+          },
+          {
+            "name": "Manjaro 27.0 Xfce",
+            "codename": "manjaro-27-0-xfce",
+            "release_version": "27.0",
+            "lifecycle": "rolling",
+            "source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+            },
+            "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+            "release_date": "2026-11-23"
+          }
+        ]
+      }
+    ]
+  }
+}

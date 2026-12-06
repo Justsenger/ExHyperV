@@ -1,0 +1,1479 @@
+{
+  "schema_version": 1,
+  "os_id": "alma-linux",
+  "os_type": "AlmaLinux",
+  "checked_on": "2026-12-06",
+  "verification_scope": "GET 核对发布记录、目录及官方 CHECKSUM，HEAD 核对 ISO 响应。SHA-256 来自上游清单，未下载完整镜像或测试启动。",
+  "records": {
+    "alma-linux-10-3": {
+      "x64": [
+        {
+          "label": "AlmaLinux 官方 DVD",
+          "url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "f74ae9c4a8e7e3e70147534856ea276f71649d16c70b7d3ec80d0905a7b93982",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 10824908800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "dvd",
+          "variant_label": "DVD"
+        },
+        {
+          "label": "AlmaLinux 官方 Boot",
+          "url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "d842df0dca98a3bf79c84cfcce49505ba7a7f56f03dcb02639b8377410154f4d",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 953014272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "boot",
+          "variant_label": "Boot"
+        },
+        {
+          "label": "AlmaLinux 官方 Minimal",
+          "url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-minimal.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "3fa350594c8b3d8200b5bb4c7bda23a8e05607ea482a06f9cc862f6f477c4965",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 1567490048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "minimal",
+          "variant_label": "Minimal"
+        },
+        {
+          "label": "华为云镜像站 DVD",
+          "url": "https://mirrors.huaweicloud.com/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "f74ae9c4a8e7e3e70147534856ea276f71649d16c70b7d3ec80d0905a7b93982",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 10824908800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/almalinux/10.3/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "f74ae9c4a8e7e3e70147534856ea276f71649d16c70b7d3ec80d0905a7b93982",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 10824908800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/almalinux/10.3/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "上海交大镜像站 DVD",
+          "url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "f74ae9c4a8e7e3e70147534856ea276f71649d16c70b7d3ec80d0905a7b93982",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 10824908800
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "d842df0dca98a3bf79c84cfcce49505ba7a7f56f03dcb02639b8377410154f4d",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 953014272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/almalinux/10.3/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "腾讯云 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "d842df0dca98a3bf79c84cfcce49505ba7a7f56f03dcb02639b8377410154f4d",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 953014272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "AlmaLinux 官方 DVD",
+          "url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "15205de0cadbde2a564284a1f5c688dc3f27a12f691b0bb8403684afcafe51ab",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 10288496640
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "dvd",
+          "variant_label": "DVD"
+        },
+        {
+          "label": "AlmaLinux 官方 Boot",
+          "url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "3bf0f44bd2c9c75eb02a1795c7253c29926d189e13bc53d0f78673ab4929b1fd",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1069295616
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "boot",
+          "variant_label": "Boot"
+        },
+        {
+          "label": "AlmaLinux 官方 Minimal",
+          "url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-minimal.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "fa25507cac880a89906aceb1fd7c6449663f725437431d074a4716a97c0dd403",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-minimal.iso",
+            "architecture": "arm64",
+            "size_bytes": 1618739200
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "minimal",
+          "variant_label": "Minimal"
+        },
+        {
+          "label": "华为云镜像站 DVD",
+          "url": "https://mirrors.huaweicloud.com/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "15205de0cadbde2a564284a1f5c688dc3f27a12f691b0bb8403684afcafe51ab",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 10288496640
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/almalinux/10.3/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "15205de0cadbde2a564284a1f5c688dc3f27a12f691b0bb8403684afcafe51ab",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 10288496640
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/almalinux/10.3/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "上海交大镜像站 DVD",
+          "url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "15205de0cadbde2a564284a1f5c688dc3f27a12f691b0bb8403684afcafe51ab",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 10288496640
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "腾讯云 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "3bf0f44bd2c9c75eb02a1795c7253c29926d189e13bc53d0f78673ab4929b1fd",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1069295616
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "3bf0f44bd2c9c75eb02a1795c7253c29926d189e13bc53d0f78673ab4929b1fd",
+          "declared_file": {
+            "name": "AlmaLinux-10.3-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1069295616
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/almalinux/10.3/isos/aarch64/"
+          ]
+        }
+      ]
+    },
+    "alma-linux-9-9": {
+      "x64": [
+        {
+          "label": "AlmaLinux 官方 DVD",
+          "url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "e591228288e323e1ca8939f07354d547419c384e3ec83ea5206c9cbe93a88478",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 15895363584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "dvd",
+          "variant_label": "DVD"
+        },
+        {
+          "label": "AlmaLinux 官方 Boot",
+          "url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "b42da86274caabc56294ab9bc37d1bb8b2298fcf4304dca40c21d4cfb938f651",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1596456960
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "boot",
+          "variant_label": "Boot"
+        },
+        {
+          "label": "AlmaLinux 官方 Minimal",
+          "url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-minimal.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "0a0929bd4bbad481fe30066278aa66534a1d7a219a39c0495f0d51f82511bfd5",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 2985295872
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "minimal",
+          "variant_label": "Minimal"
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "e591228288e323e1ca8939f07354d547419c384e3ec83ea5206c9cbe93a88478",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 15895363584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/almalinux/9.9/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云镜像站 DVD",
+          "url": "https://mirrors.huaweicloud.com/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "e591228288e323e1ca8939f07354d547419c384e3ec83ea5206c9cbe93a88478",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 15895363584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/almalinux/9.9/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "上海交大镜像站 DVD",
+          "url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "e591228288e323e1ca8939f07354d547419c384e3ec83ea5206c9cbe93a88478",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 15895363584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "腾讯云 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "b42da86274caabc56294ab9bc37d1bb8b2298fcf4304dca40c21d4cfb938f651",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1596456960
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "b42da86274caabc56294ab9bc37d1bb8b2298fcf4304dca40c21d4cfb938f651",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1596456960
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/almalinux/9.9/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "AlmaLinux 官方 DVD",
+          "url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "d945ec1b84676b2efc24cd695d24afee02db97235e08d9cb1bbb0eb592f3e761",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 13665026048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "dvd",
+          "variant_label": "DVD"
+        },
+        {
+          "label": "AlmaLinux 官方 Boot",
+          "url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "bdcabe99fa2fc5e863be228691fbc3e15946e82024fd87656cb112ba933498b1",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1532641280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "boot",
+          "variant_label": "Boot"
+        },
+        {
+          "label": "AlmaLinux 官方 Minimal",
+          "url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-minimal.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "8e7b3399932922312a6378d95bf473aefa9ec2102e46f5b7f36d18efbf9d217e",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-minimal.iso",
+            "architecture": "arm64",
+            "size_bytes": 2752815104
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "minimal",
+          "variant_label": "Minimal"
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "d945ec1b84676b2efc24cd695d24afee02db97235e08d9cb1bbb0eb592f3e761",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 13665026048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/almalinux/9.9/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云镜像站 DVD",
+          "url": "https://mirrors.huaweicloud.com/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "d945ec1b84676b2efc24cd695d24afee02db97235e08d9cb1bbb0eb592f3e761",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 13665026048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/almalinux/9.9/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "上海交大镜像站 DVD",
+          "url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "d945ec1b84676b2efc24cd695d24afee02db97235e08d9cb1bbb0eb592f3e761",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 13665026048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "bdcabe99fa2fc5e863be228691fbc3e15946e82024fd87656cb112ba933498b1",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1532641280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/almalinux/9.9/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "腾讯云 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "bdcabe99fa2fc5e863be228691fbc3e15946e82024fd87656cb112ba933498b1",
+          "declared_file": {
+            "name": "AlmaLinux-9.9-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1532641280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/aarch64/"
+          ]
+        }
+      ]
+    },
+    "alma-linux-8-10": {
+      "x64": [
+        {
+          "label": "AlmaLinux 官方 DVD",
+          "url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "463fa92155b886e31627f6713e1c2824343762245a914715ffd6f2efc300b7a1",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 13735297024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "dvd",
+          "variant_label": "DVD"
+        },
+        {
+          "label": "AlmaLinux 官方 Boot",
+          "url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "cc3e61faf2dd6c9c80d3beeb47eaaba235ac13fe1b617209c3c1e546528ccb99",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1024458752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "boot",
+          "variant_label": "Boot"
+        },
+        {
+          "label": "AlmaLinux 官方 Minimal",
+          "url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-minimal.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "e524329700abe47ce1f509bed7e2d3c68b336a54c712daa1b492b2429a64d419",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 2140143616
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM"
+          ],
+          "variant_slot": "minimal",
+          "variant_label": "Minimal"
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "463fa92155b886e31627f6713e1c2824343762245a914715ffd6f2efc300b7a1",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 13735297024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/almalinux/8.10/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云镜像站 DVD",
+          "url": "https://mirrors.huaweicloud.com/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "463fa92155b886e31627f6713e1c2824343762245a914715ffd6f2efc300b7a1",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 13735297024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/almalinux/8.10/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "上海交大镜像站 DVD",
+          "url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "463fa92155b886e31627f6713e1c2824343762245a914715ffd6f2efc300b7a1",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 13735297024
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/x86_64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "腾讯云 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "cc3e61faf2dd6c9c80d3beeb47eaaba235ac13fe1b617209c3c1e546528ccb99",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1024458752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/x86_64/"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "cc3e61faf2dd6c9c80d3beeb47eaaba235ac13fe1b617209c3c1e546528ccb99",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1024458752
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/almalinux/8.10/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "AlmaLinux 官方 DVD",
+          "url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "49feeaa7876ede4f544ae7ddcf5a8d63649bc087aa0f1c75eac38ee456b99736",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 11038740480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "dvd",
+          "variant_label": "DVD"
+        },
+        {
+          "label": "AlmaLinux 官方 Boot",
+          "url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "309ef3de5404f5246f02f5cfdf3ff094404167f7de7fbc6517f3de3b77b5e87d",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 982992896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "boot",
+          "variant_label": "Boot"
+        },
+        {
+          "label": "AlmaLinux 官方 Minimal",
+          "url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-minimal.iso",
+          "source_page_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "e2fcef261a236fb19e69fceffce7a31b1afafbe8afe9f24553677684571cea81",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-minimal.iso",
+            "architecture": "arm64",
+            "size_bytes": 1913411584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM"
+          ],
+          "variant_slot": "minimal",
+          "variant_label": "Minimal"
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "49feeaa7876ede4f544ae7ddcf5a8d63649bc087aa0f1c75eac38ee456b99736",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 11038740480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/almalinux/8.10/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "华为云镜像站 DVD",
+          "url": "https://mirrors.huaweicloud.com/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "49feeaa7876ede4f544ae7ddcf5a8d63649bc087aa0f1c75eac38ee456b99736",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 11038740480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/almalinux/8.10/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "上海交大镜像站 DVD",
+          "url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "49feeaa7876ede4f544ae7ddcf5a8d63649bc087aa0f1c75eac38ee456b99736",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 11038740480
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/aarch64/",
+            "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "腾讯云 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "309ef3de5404f5246f02f5cfdf3ff094404167f7de7fbc6517f3de3b77b5e87d",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 982992896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/aarch64/"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "309ef3de5404f5246f02f5cfdf3ff094404167f7de7fbc6517f3de3b77b5e87d",
+          "declared_file": {
+            "name": "AlmaLinux-8.10-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 982992896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/almalinux/8.10/isos/aarch64/"
+          ]
+        }
+      ]
+    }
+  }
+}

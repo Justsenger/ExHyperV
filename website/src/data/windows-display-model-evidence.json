@@ -455,6 +455,110 @@
       ],
       "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
       "architecture_notes": {}
+    },
+    "windows-11-enterprise-ltsc-2024": {
+      "wddm": "3.2",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 26100 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
+    },
+    "windows-10-enterprise-ltsc-2021": {
+      "wddm": "2.7",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 19044 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
+    },
+    "windows-10-enterprise-ltsc-2019": {
+      "wddm": "2.5",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 17763 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
+    },
+    "windows-10-2016-ltsb": {
+      "wddm": "2.1",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 14393 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
+    },
+    "windows-10-2015-ltsb": {
+      "wddm": "2.0",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 10240 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
+    },
+    "windows-11-iot-enterprise-ltsc-2024": {
+      "wddm": "3.2",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 26100 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/iot/iot-enterprise/whats-new/windows-11-iot-enterprise-ltsc-2024"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
+    },
+    "windows-10-iot-enterprise-ltsc-2021": {
+      "wddm": "2.7",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 19044 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
+    },
+    "windows-10-iot-enterprise-ltsc-2019": {
+      "wddm": "2.5",
+      "xddm": false,
+      "xddm_version": null,
+      "status": "shared-core-mapping",
+      "basis": "Shared OS build 17763 display driver model.",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmddi/ne-d3dkmddi-_dxgk_wddmversion",
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ],
+      "scope": "os-supported, not a measurement of the installed Hyper-V display adapter",
+      "architecture_notes": {}
     }
   },
   "limits": [

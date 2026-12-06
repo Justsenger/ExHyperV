@@ -1,5 +1,9 @@
 ---
-import icons from '../data/system-icons.json';
 const { name } = Astro.props;
+const legacyAliases: Record<string, string> = {
+  windows: 'Windows',
+  ubuntu: 'Ubuntu',
+};
+const assetName = legacyAliases[name] || name;
 ---
-<svg class="system-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-system={name}><path d={icons[name as keyof typeof icons]} /></svg>
+<img class="system-icon" src={`/ui-design/os/${encodeURIComponent(assetName)}.svg`} alt="" aria-hidden="true" width="20" height="20" decoding="async" data-system={name} />

@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "os_id": "kylin",
+  "os_type": "Kylin",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://www.openkylin.top/downloads/index-cn.html",
+    "https://releases.openkylin.top/",
+    "https://cdimage.ubuntu.com/ubuntukylin/releases/",
+    "https://www.ubuntukylin.com/downloads/",
+    "https://www.kylinos.cn/support/trial/download/",
+    "https://www.kylinos.cn/productPc/"
+  ],
+  "scope_summary": "openKylin 社区正式版、Ubuntu Kylin LTS 桌面安装盘与银河麒麟桌面及高级服务器正式试用入口。",
+  "records": {
+    "kylin-openkylin-desktop-3-0-sp1": {
+      "version_source": "https://www.openkylin.top/news/4224-cn.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso"
+        ],
+        "arm64": [
+          "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso"
+        ]
+      }
+    },
+    "kylin-openkylin-server-3-0": {
+      "version_source": "https://www.openkylin.top/news/4098-cn.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso"
+        ],
+        "arm64": [
+          "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso"
+        ]
+      }
+    },
+    "kylin-openkylin-desktop-2-0-sp2": {
+      "version_source": "https://www.openkylin.top/news/3844-cn.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso"
+        ],
+        "arm64": [
+          "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso"
+        ]
+      }
+    },
+    "kylin-ubuntu-kylin-26-04-1": {
+      "version_source": "https://lists.ubuntu.com/archives/ubuntu-announce/2026-August/000326.html",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/SHA256SUMS"
+      ]
+    },
+    "kylin-ubuntu-kylin-24-04-5": {
+      "version_source": "https://lists.ubuntu.com/archives/ubuntu-announce/2026-September/000327.html",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/SHA256SUMS"
+      ]
+    },
+    "kylin-ubuntu-kylin-22-04-5": {
+      "version_source": "https://lists.ubuntu.com/archives/ubuntu-announce/2024-September/000305.html",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/SHA256SUMS"
+      ]
+    },
+    "kylin-ubuntu-kylin-20-04-6": {
+      "version_source": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/SHA256SUMS"
+      ]
+    },
+    "kylin-kylinos-desktop-v11-2603-update1": {
+      "version_source": "https://www.kylinos.cn/issueNote/desktopNote/2066723466357432321.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/desktop/desktopMainV11/"
+        ],
+        "arm64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/desktop/desktopMainV11/"
+        ]
+      }
+    },
+    "kylin-kylinos-server-v11": {
+      "version_source": "https://www.kylinos.cn/issueNote/serverNote/2066705970141257729.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/server/serverMainV11/"
+        ],
+        "arm64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/server/serverMainV11/"
+        ]
+      }
+    },
+    "kylin-kylinos-desktop-v10": {
+      "version_source": "https://www.kylinos.cn/issueNote/desktopNote/2057274760692424706.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/desktop/desktopMain/"
+        ],
+        "arm64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/desktop/desktopMain/"
+        ]
+      }
+    },
+    "kylin-kylinos-server-v10": {
+      "version_source": "https://www.kylinos.cn/issueNote/serverNote/2068954413609967617.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/server/serverMain/"
+        ],
+        "arm64": [
+          "https://www.kylinos.cn/support/trial/download/",
+          "https://www.kylinos.cn/productPc/server/serverMain/"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "openKylin 1.0.x 历史版本",
+      "reason": "官方镜像仓库 releases.openkylin.top 已归档下线 1.0 系列，当前仅托管 2.0 LTS 与 3.0 系列。",
+      "url": "https://www.openkylin.top/news/3341-cn.html"
+    },
+    {
+      "name": "openKylin LoongArch / RISC-V 及嵌入式开发板镜像",
+      "reason": "仅收录通用 x64 与 ARM64 UEFI 安装镜像，排除非支持架构与单板计算机专用包。",
+      "url": "https://releases.openkylin.top/"
+    },
+    {
+      "name": "Ubuntu Kylin ARM64",
+      "reason": "四个 LTS 点版的官方发布目录仅列 amd64 桌面 ISO。",
+      "url": "https://cdimage.ubuntu.com/ubuntukylin/releases/"
+    }
+  ]
+}

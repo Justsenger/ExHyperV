@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "os_id": "chromeos",
+  "os_type": "ChromeOS",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+    "https://chromeenterprise.google/intl/en_us/os/chromeosflex/",
+    "https://chromeos.google/products/chromeos-flex/",
+    "https://chromiumdash.appspot.com/cros/fetch_serving_builds?deviceCategory=Chrome%20OS%20Flex"
+  ],
+  "scope_summary": "Google 官方清单中 reven 的 STABLE 通道，仅保留当前 x64 恢复镜像与官方安装指引。",
+  "records": {
+    "chromeos-flex-16868-29-0": {
+      "version_source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16868.29.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip"
+        ]
+      },
+      "notes": "发布日期取官方恢复镜像包在 dl.google.com 的 HTTP Last-Modified UTC 日期 2026-11-30，对应 ChromeOS 158 稳定通道 16868.29.0 推送批次。"
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "Chromebook 专用 board 恢复镜像",
+      "reason": "按 Chromebook 机型构建。"
+    },
+    {
+      "name": "Brunch",
+      "reason": "第三方打包，不属于 Google 官方 Flex 发行。"
+    }
+  ]
+}

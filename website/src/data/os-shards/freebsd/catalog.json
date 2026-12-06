@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "os_id": "freebsd",
+  "os_type": "FreeBSD",
+  "checked_on": "2026-12-06",
+  "scope_note": "12.4 和 13.5 经典版本，以及 14.x、15.x 已正式发布的代表版本，收录通用 disc1/dvd1 安装光盘与官方 Hyper-V VHD 虚拟机镜像。",
+  "category": {
+    "name": "FreeBSD",
+    "icon": "FreeBSD",
+    "groups": [
+      {
+        "key": "release",
+        "name": "Release",
+        "devices": [
+          {
+            "name": "FreeBSD 15.1-RELEASE",
+            "codename": "freebsd-release-15-1-release",
+            "release_version": "15.1-RELEASE",
+            "release_date": "2026-06-16",
+            "lifecycle": "active",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+              "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 15.0-RELEASE",
+            "codename": "freebsd-release-15-0-release",
+            "release_version": "15.0-RELEASE",
+            "release_date": "2025-12-02",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+              "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 14.5-RELEASE",
+            "codename": "freebsd-release-14-5-release",
+            "release_version": "14.5-RELEASE",
+            "release_date": "2026-09-08",
+            "lifecycle": "active",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+              "x64": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+              "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 14.4-RELEASE",
+            "codename": "freebsd-release-14-4-release",
+            "release_version": "14.4-RELEASE",
+            "release_date": "2026-03-10",
+            "lifecycle": "active",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+              "x64": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+              "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 14.3-RELEASE",
+            "codename": "freebsd-release-14-3-release",
+            "release_version": "14.3-RELEASE",
+            "release_date": "2025-06-10",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 13.5-RELEASE",
+            "codename": "freebsd-release-13-5-release",
+            "release_version": "13.5-RELEASE",
+            "release_date": "2025-03-11",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "FreeBSD 12.4-RELEASE",
+            "codename": "freebsd-release-12-4-release",
+            "release_version": "12.4-RELEASE",
+            "release_date": "2022-12-05",
+            "lifecycle": "eol_classic",
+            "source": "https://www.freebsd.org/releases/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x86",
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+              "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+              "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/"
+            },
+            "build_number": null
+          }
+        ]
+      }
+    ]
+  }
+}

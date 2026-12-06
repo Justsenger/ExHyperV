@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ExHyperV.Models;
 using ExHyperV.Tools;
+using Microsoft.Win32;
 
 namespace ExHyperV.Services
 {
@@ -261,6 +262,92 @@ namespace ExHyperV.Services
             }
             return (true, result);
         }
+
+        internal async Task<Dictionary<string, Queue<string>>> TryQueryVmGpuPartitionChannelsAsync(Guid vmId)
+        {
+            var map = new Dictionary<string, Queue<string>>(StringComparer.OrdinalIgnoreCase);
+            if (vmId == Guid.Empty)
+                return map;
+
+            string scopePath = @"\\.\root\virtualization\v2";
+            try
+            {
+                var pool = await WmiApi.QueryAsync("SELECT Name FROM Msvm_PartitionableGpu", obj => obj["Name"] as string);
+                string singleFallbackGpu = (pool.Success && pool.Data?.Count == 1)
+                    ? (pool.Data[0] ?? string.Empty)
+                    : string.Empty;
+
+                string query = $"SELECT * FROM Msvm_ComputerSystem WHERE {VmIdentity.ComputerSystemPredicate(vmId)}";
+                using var searcher = new ManagementObjectSearcher(scopePath, query);
+                using var vmCollection = searcher.Get();
+                using var computerSystem = vmCollection.Cast<ManagementObject>().FirstOrDefault();
+                if (computerSystem == null)
+                    return map;
+
+                using var relatedSettings = computerSystem.GetRelated(
+                    "Msvm_VirtualSystemSettingData",
+                    "Msvm_SettingsDefineState",
+                    null, null, null, null, false, null);
+                using var virtualSystemSetting = relatedSettings.Cast<ManagementObject>().FirstOrDefault();
+                if (virtualSystemSetting == null)
+                    return map;
+
+                using var gpuSettingsCollection = virtualSystemSetting.GetRelated(
+                    "Msvm_GpuPartitionSettingData",
+                    "Msvm_VirtualSystemSettingDataComponent",
+                    null, null, null, null, false, null);
+
+                foreach (var gpuSetting in gpuSettingsCollection.Cast<ManagementObject>())
+                {
+                    using var ownedSetting = gpuSetting;
+                    string instancePath = string.Empty;
+                    string[]? hostResources = gpuSetting.HasProperty("HostResource") ? gpuSetting["HostResource"] as string[] : null;
+                    if (hostResources is { Length: 1 })
+                    {
+                        try
+                        {
+                            using var partitionableGpu = new ManagementObject(hostResources[0]);
+                            partitionableGpu.Get();
+                            instancePath = partitionableGpu["Name"]?.ToString() ?? string.Empty;
+                        }
+                        catch (Exception diagnosticError)
+                        {
+                            CoreDiagnostics.Report("PartitionableGpuLookupFailed", error: diagnosticError);
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(instancePath) || instancePath.Contains("Unknown", StringComparison.OrdinalIgnoreCase))
+                        instancePath = singleFallbackGpu;
+
+                    string[]? vsIds = gpuSetting.HasProperty("VirtualSystemIdentifiers")
+                        ? gpuSetting["VirtualSystemIdentifiers"] as string[]
+                        : null;
+                    if (string.IsNullOrWhiteSpace(instancePath) || vsIds is not { Length: > 0 })
+                        continue;
+
+                    string rawChannel = vsIds[0]?.Trim() ?? string.Empty;
+                    if (!Guid.TryParse(rawChannel, out Guid parsedChannel))
+                        continue;
+
+                    string normKey = NormalizeAssignmentDeviceId(instancePath);
+                    if (string.IsNullOrEmpty(normKey))
+                        continue;
+
+                    if (!map.TryGetValue(normKey, out Queue<string>? queue))
+                    {
+                        queue = new Queue<string>();
+                        map[normKey] = queue;
+                    }
+                    queue.Enqueue(parsedChannel.ToString("D"));
+                }
+            }
+            catch (Exception ex)
+            {
+                CoreDiagnostics.Report("VmGpuChannelQueryFailed", error: ex);
+            }
+
+            return map;
+        }
         #endregion
 
         #region 虚拟机状态与控制管理
@@ -329,10 +416,16 @@ namespace ExHyperV.Services
             {
                 if (cancellationToken.IsCancellationRequested) break;
                 string label = target.IsPhysical ? $"磁盘 {target.PhysicalDiskNumber}" : target.Path;
-                void ReadPartitions(int number, HostDiskSnapshot? original)
+                async Task ReadPartitionsAsync(int number, HostDiskSnapshot? original)
                 {
                     foreach (var partition in new DiskParser().GetPartitions($@"\\.\PhysicalDrive{number}"))
                     {
+                        if (partition.IsBitLocker && await IsMountedBitLockerVolumeUnlockedAsync(number, partition.PartitionNumber))
+                        {
+                            // Windows 11 24H2+ Clear-Key Device Encryption writes "-FVE-FS-" at sector 0 while keeping ProtectionStatus=Off;
+                            // fvevol.sys transparently unlocks the volume on mount and exposes standard read/write NTFS.
+                            partition.IsBitLocker = false;
+                        }
                         partition.DiskPath = target.IsPhysical ? target.PhysicalDiskNumber.ToString() : target.Path;
                         partition.DiskDisplayName = target.IsPhysical ? label : Path.GetFileName(target.Path);
                         partition.IsPhysicalDisk = target.IsPhysical;
@@ -368,7 +461,7 @@ namespace ExHyperV.Services
                                 var online = await HostDiskService.SetDiskOfflineStatusCoreAsync(original.Number, false);
                                 OperationOutcomeUnknownException.ThrowIfUnknown(online);
                                 if (!online.Success) throw new IOException(online.Error);
-                                ReadPartitions(original.Number, original);
+                                await ReadPartitionsAsync(original.Number, original);
                                 return true;
                             }
                             catch (OperationOutcomeUnknownException error)
@@ -394,10 +487,10 @@ namespace ExHyperV.Services
                     }
                     else
                     {
-                        await WithTemporaryImageAsync(vmId, target, true, number =>
+                        await WithTemporaryImageAsync(vmId, target, true, async number =>
                         {
-                            ReadPartitions(number, null);
-                            return Task.FromResult(true);
+                            await ReadPartitionsAsync(number, null);
+                            return true;
                         }, error =>
                         {
                             outcomeUnknown |= error.ErrorKind == ApiErrorKind.OutcomeUnknown;
@@ -413,6 +506,47 @@ namespace ExHyperV.Services
             return new(partitions.AsReadOnly(), errors.AsReadOnly(), cleanup.AsReadOnly(), cancellationToken.IsCancellationRequested)
                 { OutcomeUnknown = outcomeUnknown };
         }
+
+        private static async Task<bool> IsMountedBitLockerVolumeUnlockedAsync(int diskNumber, int partitionNumber)
+        {
+            try
+            {
+                var accessResp = await WmiApi.QueryCimAsync(
+                    $"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber={diskNumber} AND PartitionNumber={partitionNumber}",
+                    row => row["AccessPaths"] as string[] ?? [],
+                    WmiScope.Storage);
+                if (!accessResp.HasData || accessResp.Data.Count != 1)
+                    return false;
+
+                string? volumeGuidPath = accessResp.Data[0]
+                    .FirstOrDefault(p => p.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase));
+                if (string.IsNullOrWhiteSpace(volumeGuidPath))
+                    return false;
+                if (!volumeGuidPath.EndsWith('\\'))
+                    volumeGuidPath += '\\';
+
+                var fsName = new System.Text.StringBuilder(64);
+                if (!GetVolumeInformationW(volumeGuidPath, null, 0, out _, out _, out _, fsName, (uint)fsName.Capacity))
+                    return false;
+
+                return fsName.ToString().Equals("NTFS", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        private static extern bool GetVolumeInformationW(
+            string lpRootPathName,
+            System.Text.StringBuilder? lpVolumeNameBuffer,
+            uint nVolumeNameSize,
+            out uint lpVolumeSerialNumber,
+            out uint lpMaximumComponentLength,
+            out uint lpFileSystemFlags,
+            System.Text.StringBuilder lpFileSystemNameBuffer,
+            uint nFileSystemNameSize);
 
         private static async Task VerifyDiskTargetAsync(Guid vmId, VmDiskTarget target)
         {
@@ -948,11 +1082,22 @@ namespace ExHyperV.Services
                     return Failure(string.Format(Properties.Resources.Error_Gpu_InvalidSystemPart, guestRoot));
                 }
 
+                Dictionary<string, Queue<string>> channelByGpu = await TryQueryVmGpuPartitionChannelsAsync(vmId);
                 List<GpuDriverPackagePlan> packagePlans = await Task.Run(() =>
                     gpus.Select(gpu =>
                     {
                         string gpuPath = string.IsNullOrEmpty(gpu.PartitionableGpuPath) ? gpu.InstanceId : gpu.PartitionableGpuPath;
-                        return GpuDriverPackageResolver.Resolve(gpuPath, gpu.Manu);
+                        string normKey = NormalizeAssignmentDeviceId(gpuPath);
+                        if (string.IsNullOrEmpty(normKey))
+                            normKey = NormalizeAssignmentDeviceId(gpu.InstanceId);
+                        string? channelGuid = null;
+                        if (!string.IsNullOrEmpty(normKey) &&
+                            channelByGpu.TryGetValue(normKey, out Queue<string>? channelQueue) &&
+                            channelQueue.Count > 0)
+                        {
+                            channelGuid = channelQueue.Dequeue();
+                        }
+                        return GpuDriverPackageResolver.Resolve(gpuPath, gpu.Manu, channelGuid);
                     }).ToList());
 
                 foreach (GpuDriverPackagePlan packagePlan in packagePlans)
@@ -975,7 +1120,7 @@ namespace ExHyperV.Services
                 });
 
                 Log(Properties.Resources.Msg_Gpu_SyncingFiles);
-                await CopyDriverRepositoryAsync(hostFileRepository, destFolder, Log);
+                await CopyDriverRepositoryAsync(hostFileRepository, destFolder, packagePlans, mergedPlan, Log);
 
                 await Task.Run(() =>
                 {
@@ -1038,14 +1183,22 @@ namespace ExHyperV.Services
                         Log(Properties.Resources.Msg_Gpu_InjectingReg);
                         string systemHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SYSTEM");
                         string sysMountKey = $"ExHyperVOfflineSystem_{Guid.NewGuid():N}";
+                        int updatedVgpuSlots = 0;
                         ApplyOptionalRegistryEnhancement(
                             systemHiveFile,
                             sysMountKey,
-                            offlineSystem => GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(
-                                offlineSystem,
-                                sysMountKey,
-                                mergedPlan,
-                                warn => _linkWarnings.Value?.Enqueue(warn)),
+                            offlineSystem =>
+                            {
+                                updatedVgpuSlots = GpuWindowsPlanMergerAndExecutor.ApplySystemHivePlan(
+                                    offlineSystem,
+                                    sysMountKey,
+                                    mergedPlan,
+                                    warn => _linkWarnings.Value?.Enqueue(warn));
+                                IReadOnlyList<GpuVgpuDriverMetadataSpec> vgpuSpecs =
+                                    mergedPlan.VgpuMetadataSpecs ?? Array.Empty<GpuVgpuDriverMetadataSpec>();
+                                if (vgpuSpecs.Count > 0)
+                                    ScheduleVgpuMetadataOnce(volume, offlineSystem, sysMountKey, vgpuSpecs, updatedVgpuSlots);
+                            },
                             onStuckHive: stuckHives.Add);
                     }
 
@@ -1196,14 +1349,39 @@ namespace ExHyperV.Services
         private async Task CopyDriverRepositoryAsync(
             string hostFileRepository,
             string guestFileRepository,
+            IReadOnlyList<GpuDriverPackagePlan> packagePlans,
+            GpuWindowsMergedPlan mergedPlan,
             Action<string> log)
         {
             if (!Directory.Exists(hostFileRepository))
                 throw new DirectoryNotFoundException($"Host DriverStore FileRepository was not found: {hostFileRepository}");
 
-
             log($"[GPU DriverStore] {hostFileRepository}");
-            await CopyDirectoryTreeAsync(hostFileRepository, guestFileRepository, readOnly: true);
+            (GpuDriverClosureResult closure, int totalPackages) = await Task.Run(() =>
+            {
+                GpuDriverClosureResult resolvedClosure = GpuDriverClosureResolver.Resolve(hostFileRepository, packagePlans, mergedPlan);
+                int count = resolvedClosure.IsMinimal
+                    ? Directory.EnumerateDirectories(hostFileRepository).Count()
+                    : 0;
+                return (resolvedClosure, count);
+            });
+            foreach (string diagnostic in closure.Diagnostics)
+                log($"[GPU DriverStore] {diagnostic}");
+
+            if (!closure.IsMinimal)
+            {
+                log($"[GPU DriverStore] FullRepositoryFallback reason={closure.ReasonCode}: {closure.Reason}");
+                await CopyDirectoryTreeAsync(hostFileRepository, guestFileRepository, readOnly: true);
+                return;
+            }
+
+            log($"[GPU DriverStore] MinimalClosure packages={closure.SelectedPackageDirectories.Count}, skipped={Math.Max(0, totalPackages - closure.SelectedPackageDirectories.Count)}, total={totalPackages}");
+            foreach (string packageName in closure.SelectedPackageDirectories)
+            {
+                string source = Path.Combine(hostFileRepository, packageName);
+                string destination = Path.Combine(guestFileRepository, packageName);
+                await CopyDirectoryTreeAsync(source, destination, readOnly: true);
+            }
         }
 
         private Task CopyDirectoryTreeAsync(
@@ -1257,6 +1435,616 @@ namespace ExHyperV.Services
                     new ParallelOptions { MaxDegreeOfParallelism = 32 },
                     pair => volume.CopyFile(pair.Source, pair.Destination, readOnly));
             });
+
+        private static readonly Lazy<byte[]> VgpuMetaOnceServiceBinary = new(CompileVgpuMetaOnceServiceBinary);
+
+        internal static void ScheduleVgpuMetadataOnce(
+            GuestVolumeFiles volume,
+            RegistryKey systemRoot,
+            string mountKeyName,
+            IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata,
+            int updatedSlots)
+        {
+            string activeControlSet = ResolveActiveOfflineControlSet(systemRoot, mountKeyName);
+            string hostDriverStoreDir = Path.Combine(volume.Root, "Windows", "System32", "HostDriverStore");
+            string exePath = Path.Combine(hostDriverStoreDir, ".exhyperv-vgpu-meta-once.exe");
+            string dataPath = Path.Combine(hostDriverStoreDir, ".exhyperv-vgpu-meta-once.dat");
+            string legacyScriptPath = Path.Combine(hostDriverStoreDir, ".exhyperv-vgpu-meta-once.ps1");
+            string servicesRootPath = $@"{activeControlSet}\Services";
+            string servicePath = $@"{servicesRootPath}\ExHyperVVgpuMetaOnce";
+
+            if (metadata.Count == 0 || updatedSlots >= metadata.Count)
+            {
+                foreach (string sub in systemRoot.GetSubKeyNames().Where(n => n.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase)))
+                {
+                    using RegistryKey? csServices = SafeOfflineRegistry.OpenVerifiedSubKey(systemRoot, mountKeyName, $@"{sub}\Services", writable: true);
+                    csServices?.DeleteSubKeyTree("ExHyperVVgpuMetaOnce", throwOnMissingSubKey: false);
+                }
+                try { volume.DeleteFileIfExists(exePath); } catch { }
+                try { volume.DeleteFileIfExists(dataPath); } catch { }
+                try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
+                return;
+            }
+
+            try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
+
+            string payload = SerializeVgpuMetadataDataLines(metadata);
+            volume.WriteAllBytes(dataPath, new System.Text.UTF8Encoding(false).GetBytes(payload), readOnly: false);
+            volume.WriteAllBytes(exePath, VgpuMetaOnceServiceBinary.Value, readOnly: false);
+
+            using RegistryKey service = SafeOfflineRegistry.CreateVerifiedSubKey(systemRoot, mountKeyName, servicePath);
+            service.SetValue("Type", 0x10, RegistryValueKind.DWord);
+            service.SetValue("Start", 2, RegistryValueKind.DWord);
+            service.SetValue("ErrorControl", 0, RegistryValueKind.DWord);
+            service.SetValue("ObjectName", "LocalSystem", RegistryValueKind.String);
+            service.SetValue(
+                "ImagePath",
+                "\"%SystemRoot%\\System32\\HostDriverStore\\.exhyperv-vgpu-meta-once.exe\"",
+                RegistryValueKind.ExpandString);
+        }
+
+        private static string SerializeVgpuMetadataDataLines(IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (GpuVgpuDriverMetadataSpec item in metadata)
+            {
+                string channelGuid = SanitizeSingleLineField(item.PartitionChannelGuid);
+                string driverDate = SanitizeSingleLineField(item.DriverDate);
+                string driverDateDataB64 = Convert.ToBase64String(item.DriverDateData);
+                string driverVersion = SanitizeSingleLineField(item.DriverVersion);
+                sb.Append(channelGuid).Append('\t')
+                  .Append(driverDate).Append('\t')
+                  .Append(driverDateDataB64).Append('\t')
+                  .Append(driverVersion).Append("\r\n");
+            }
+            return sb.ToString();
+        }
+
+        private static string SanitizeSingleLineField(string? value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return string.Empty;
+            return value.Replace('\t', ' ').Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
+        }
+
+        private static byte[] CompileVgpuMetaOnceServiceBinary()
+        {
+            string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string[] candidates =
+            {
+                Path.Combine(winDir, @"Microsoft.NET\Framework64\v4.0.30319\csc.exe"),
+                Path.Combine(winDir, @"Microsoft.NET\FrameworkArm64\v4.0.30319\csc.exe"),
+                Path.Combine(winDir, @"Microsoft.NET\Framework\v4.0.30319\csc.exe")
+            };
+            string? cscPath = candidates.FirstOrDefault(File.Exists);
+            if (cscPath == null)
+                throw new FileNotFoundException("Inbox .NET Framework csc.exe was not found under Windows\\Microsoft.NET.");
+
+            string tempDir = Path.Combine(Path.GetTempPath(), $"exhv-vgpu-once-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string srcFile = Path.Combine(tempDir, "VgpuMetaOnceService.cs");
+                string outExe = Path.Combine(tempDir, ".exhyperv-vgpu-meta-once.exe");
+                File.WriteAllText(srcFile, VgpuMetaOnceServiceSource, new System.Text.UTF8Encoding(false));
+
+                var psi = new ProcessStartInfo
+                {
+                    FileName = cscPath,
+                    Arguments = $"/nologo /optimize+ /target:exe /platform:anycpu /r:System.dll /r:System.ServiceProcess.dll /out:\"{outExe}\" \"{srcFile}\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using Process proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start csc.exe.");
+                string stdout = proc.StandardOutput.ReadToEnd();
+                string stderr = proc.StandardError.ReadToEnd();
+                proc.WaitForExit();
+                if (proc.ExitCode != 0 || !File.Exists(outExe))
+                    throw new InvalidOperationException($"Failed to compile ExHyperVVgpuMetaOnce service (exit={proc.ExitCode}): {stdout} {stderr}".Trim());
+
+                return File.ReadAllBytes(outExe);
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, recursive: true); } catch { }
+            }
+        }
+
+        private const string VgpuMetaOnceServiceSource = @"
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.ServiceProcess;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32;
+
+internal sealed class SpecEntry
+{
+    public Guid ChannelGuid;
+    public uint ExpectedSerial;
+    public string DriverDate;
+    public byte[] DateBytes;
+    public string DriverVersion;
+}
+
+internal sealed class ResolvedTarget
+{
+    public SpecEntry Spec;
+    public string DriverRelPath;
+    public string PropertiesBaseKey;
+}
+
+internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
+{
+    private static readonly IntPtr HKEY_LOCAL_MACHINE = new IntPtr(unchecked((int)0x80000002));
+    private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020u;
+    private const uint TOKEN_QUERY = 0x0008u;
+    private const uint SE_PRIVILEGE_ENABLED = 0x00000002u;
+    private const uint REG_OPTION_BACKUP_RESTORE = 0x00000004u;
+    private const uint KEY_READ_64 = 0x20119u;
+    private const uint KEY_WRITE_64 = 0x2011Fu;
+    private const uint DEVPROP_TYPE_FILETIME = 0xFFFF0010u;
+    private const uint DEVPROP_TYPE_STRING = 0xFFFF0012u;
+    private const uint SC_MANAGER_CONNECT = 0x0001u;
+    private const uint SERVICE_DELETE_ACCESS = 0x00010000u;
+    private const uint MOVEFILE_DELAY_UNTIL_REBOOT = 0x00000004u;
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct LUID_AND_ATTRIBUTES { public long Luid; public uint Attributes; }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID_AND_ATTRIBUTES Privilege; }
+
+    [DllImport(""kernel32.dll"", ExactSpelling = true)]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport(""kernel32.dll"", ExactSpelling = true)]
+    private static extern bool CloseHandle(IntPtr h);
+
+    [DllImport(""kernel32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern bool MoveFileExW(string existingFileName, string newFileName, uint flags);
+
+    [DllImport(""advapi32.dll"", ExactSpelling = true, SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr proc, uint access, out IntPtr token);
+
+    [DllImport(""advapi32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern bool LookupPrivilegeValueW(string sys, string name, out long luid);
+
+    [DllImport(""advapi32.dll"", ExactSpelling = true, SetLastError = true)]
+    private static extern bool AdjustTokenPrivileges(IntPtr tok, bool disableAll, ref TOKEN_PRIVILEGES newState, uint len, IntPtr prev, IntPtr retLen);
+
+    [DllImport(""advapi32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int RegOpenKeyExW(IntPtr hKey, string subKey, uint opts, uint sam, out IntPtr result);
+
+    [DllImport(""advapi32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int RegCreateKeyExW(IntPtr hKey, string subKey, int res, string cls, uint opts, uint sam, IntPtr sa, out IntPtr result, out uint disp);
+
+    [DllImport(""advapi32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int RegQueryValueExW(IntPtr hKey, string name, int res, out uint type, IntPtr data, ref uint cb);
+
+    [DllImport(""advapi32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int RegSetValueExW(IntPtr hKey, string name, int res, uint type, byte[] data, uint cb);
+
+    [DllImport(""advapi32.dll"", ExactSpelling = true)]
+    private static extern int RegCloseKey(IntPtr hKey);
+
+    [DllImport(""advapi32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr OpenSCManagerW(string machineName, string databaseName, uint desiredAccess);
+
+    [DllImport(""advapi32.dll"", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr OpenServiceW(IntPtr hSCManager, string serviceName, uint desiredAccess);
+
+    [DllImport(""advapi32.dll"", ExactSpelling = true, SetLastError = true)]
+    private static extern bool DeleteService(IntPtr hService);
+
+    [DllImport(""advapi32.dll"", ExactSpelling = true)]
+    private static extern bool CloseServiceHandle(IntPtr hSCObject);
+
+    private readonly ManualResetEvent _stopEvent = new ManualResetEvent(false);
+    private volatile bool _stopping;
+
+    public ExHyperVVgpuMetaOnceService()
+    {
+        ServiceName = ""ExHyperVVgpuMetaOnce"";
+        CanStop = true;
+        CanShutdown = true;
+        AutoLog = false;
+    }
+
+    public static void Main()
+    {
+        ServiceBase.Run(new ExHyperVVgpuMetaOnceService());
+    }
+
+    protected override void OnStart(string[] args)
+    {
+        Thread worker = new Thread(RunWorker);
+        worker.IsBackground = false;
+        worker.Start();
+    }
+
+    protected override void OnStop()
+    {
+        _stopping = true;
+        _stopEvent.Set();
+    }
+
+    protected override void OnShutdown()
+    {
+        _stopping = true;
+        _stopEvent.Set();
+    }
+
+    private void RunWorker()
+    {
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string dataPath = Path.Combine(baseDir, "".exhyperv-vgpu-meta-once.dat"");
+        string exePath = Path.Combine(baseDir, "".exhyperv-vgpu-meta-once.exe"");
+        try
+        {
+            EnablePrivileges();
+            List<SpecEntry> specs = ReadSpecs(dataPath);
+            if (specs.Count > 0)
+            {
+                DateTime deadline = DateTime.UtcNow.AddSeconds(120);
+                List<ResolvedTarget> resolved = new List<ResolvedTarget>();
+                while (DateTime.UtcNow < deadline)
+                {
+                    resolved.Clear();
+                    bool allReady = true;
+                    for (int i = 0; i < specs.Count; i++)
+                    {
+                        ResolvedTarget r = TryResolveTarget(specs[i]);
+                        if (r == null) allReady = false;
+                        else resolved.Add(r);
+                    }
+                    if (allReady && resolved.Count == specs.Count)
+                        break;
+                    if (_stopEvent.WaitOne(250))
+                        break;
+                }
+
+                if (resolved.Count > 0)
+                {
+                    ApplyResolvedTargets(resolved);
+                    if (!_stopEvent.WaitOne(300))
+                        ApplyResolvedTargets(resolved);
+                }
+            }
+        }
+        catch { }
+        finally
+        {
+            CleanupSelf(dataPath, exePath);
+            if (!_stopping)
+            {
+                try { Stop(); } catch { }
+            }
+        }
+    }
+
+    private static List<SpecEntry> ReadSpecs(string dataPath)
+    {
+        List<SpecEntry> list = new List<SpecEntry>();
+        if (!File.Exists(dataPath)) return list;
+        string[] lines = File.ReadAllLines(dataPath, Encoding.UTF8);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            string[] parts = line.Split('\t');
+            if (parts.Length < 4) continue;
+            Guid guid;
+            if (!Guid.TryParse(parts[0].Trim(), out guid)) continue;
+            byte[] dateBytes;
+            try { dateBytes = Convert.FromBase64String(parts[2].Trim()); }
+            catch { continue; }
+            if (dateBytes == null || dateBytes.Length != 8) continue;
+            string drvDate = parts[1].Trim();
+            string drvVer = parts[3].Trim();
+            if (drvDate.Length == 0 || drvVer.Length == 0) continue;
+            SpecEntry entry = new SpecEntry();
+            entry.ChannelGuid = guid;
+            entry.ExpectedSerial = BitConverter.ToUInt32(guid.ToByteArray(), 0);
+            entry.DriverDate = drvDate;
+            entry.DateBytes = dateBytes;
+            entry.DriverVersion = drvVer;
+            list.Add(entry);
+        }
+        return list;
+    }
+
+    private static ResolvedTarget TryResolveTarget(SpecEntry spec)
+    {
+        using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+        {
+            using (RegistryKey vmbusRoot = hklm.OpenSubKey(@""SYSTEM\CurrentControlSet\Enum\VMBUS\{44c4f61d-4444-4400-9d52-802e27ede19f}"", false))
+            {
+                if (vmbusRoot == null) return null;
+                string braced = spec.ChannelGuid.ToString(""B"");
+                string bare = spec.ChannelGuid.ToString(""D"");
+                string matchedVmbusChild = null;
+                string[] vNames = vmbusRoot.GetSubKeyNames();
+                for (int i = 0; i < vNames.Length; i++)
+                {
+                    string n = vNames[i];
+                    if (n.Equals(braced, StringComparison.OrdinalIgnoreCase) ||
+                        n.Equals(bare, StringComparison.OrdinalIgnoreCase) ||
+                        n.EndsWith(""&"" + braced, StringComparison.OrdinalIgnoreCase) ||
+                        n.EndsWith(""&"" + bare, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (matchedVmbusChild != null) return null;
+                        matchedVmbusChild = n;
+                    }
+                }
+                if (matchedVmbusChild == null) return null;
+
+                string prefix;
+                using (RegistryKey vNode = vmbusRoot.OpenSubKey(matchedVmbusChild, false))
+                {
+                    if (vNode == null) return null;
+                    prefix = vNode.GetValue(""ParentIdPrefix"") as string;
+                }
+                if (string.IsNullOrWhiteSpace(prefix)) return null;
+                prefix = prefix.Trim();
+
+                using (RegistryKey pciRoot = hklm.OpenSubKey(@""SYSTEM\CurrentControlSet\Enum\PCI"", false))
+                {
+                    if (pciRoot == null) return null;
+                    string matchedDev = null;
+                    string matchedInst = null;
+                    string matchedDrv = null;
+                    string[] devNames = pciRoot.GetSubKeyNames();
+                    for (int d = 0; d < devNames.Length; d++)
+                    {
+                        string devName = devNames[d];
+                        if (!devName.StartsWith(""VEN_1414&DEV_008E"", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        using (RegistryKey devKey = pciRoot.OpenSubKey(devName, false))
+                        {
+                            if (devKey == null) continue;
+                            string[] instNames = devKey.GetSubKeyNames();
+                            for (int k = 0; k < instNames.Length; k++)
+                            {
+                                string instName = instNames[k];
+                                if (!instName.Equals(prefix + ""&0"", StringComparison.OrdinalIgnoreCase) &&
+                                    !instName.StartsWith(prefix + ""&"", StringComparison.OrdinalIgnoreCase))
+                                    continue;
+
+                                using (RegistryKey instKey = devKey.OpenSubKey(instName, false))
+                                {
+                                    if (instKey == null) continue;
+                                    string loc = instKey.GetValue(""LocationInformation"") as string;
+                                    uint serial;
+                                    if (TryParseVpciSerial(loc, out serial) && serial != spec.ExpectedSerial)
+                                        continue;
+                                    if (matchedInst != null) return null;
+                                    matchedDev = devName;
+                                    matchedInst = instName;
+                                    matchedDrv = instKey.GetValue(""Driver"") as string;
+                                }
+                            }
+                        }
+                    }
+
+                    if (matchedDev == null || matchedInst == null || string.IsNullOrWhiteSpace(matchedDrv))
+                        return null;
+                    matchedDrv = matchedDrv.Trim();
+                    if (!IsValidDisplayDriverRelPath(matchedDrv))
+                        return null;
+
+                    using (RegistryKey clsKey = hklm.OpenSubKey(@""SYSTEM\CurrentControlSet\Control\Class\"" + matchedDrv, false))
+                    {
+                        if (clsKey == null) return null;
+                        string infPath = clsKey.GetValue(""InfPath"") as string;
+                        if (infPath == null || !infPath.Equals(""vrd.inf"", StringComparison.OrdinalIgnoreCase))
+                            return null;
+                        if (clsKey.GetValue(""DriverVersion"") == null)
+                            return null;
+                    }
+
+                    string propBase = @""SYSTEM\CurrentControlSet\Enum\PCI\"" + matchedDev + ""\\"" + matchedInst + @""\Properties\{a8b865dd-2e3d-4094-ad97-e593a70c75d6}"";
+                    if (!HasRawValue(propBase + ""\\0002"", string.Empty) ||
+                        !HasRawValue(propBase + ""\\0003"", string.Empty))
+                        return null;
+
+                    ResolvedTarget target = new ResolvedTarget();
+                    target.Spec = spec;
+                    target.DriverRelPath = matchedDrv;
+                    target.PropertiesBaseKey = propBase;
+                    return target;
+                }
+            }
+        }
+    }
+
+    private static bool TryParseVpciSerial(string locationInfo, out uint serial)
+    {
+        serial = 0;
+        if (string.IsNullOrWhiteSpace(locationInfo)) return false;
+        const string marker = ""Serial "";
+        int idx = locationInfo.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) return false;
+        int start = idx + marker.Length;
+        while (start < locationInfo.Length && locationInfo[start] == ' ') start++;
+        int end = start;
+        while (end < locationInfo.Length && char.IsDigit(locationInfo[end])) end++;
+        if (end <= start) return false;
+        return uint.TryParse(locationInfo.Substring(start, end - start), NumberStyles.None, CultureInfo.InvariantCulture, out serial);
+    }
+
+    private static bool IsValidDisplayDriverRelPath(string drv)
+    {
+        const string prefix = ""{4d36e968-e325-11ce-bfc1-08002be10318}\\"";
+        if (drv.Length != prefix.Length + 4 || !drv.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return false;
+        for (int i = prefix.Length; i < drv.Length; i++)
+        {
+            if (!char.IsDigit(drv[i])) return false;
+        }
+        return true;
+    }
+
+    private static void ApplyResolvedTargets(List<ResolvedTarget> resolved)
+    {
+        Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            string k = resolved[i].DriverRelPath;
+            int c;
+            counts[k] = counts.TryGetValue(k, out c) ? c + 1 : 1;
+        }
+
+        using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+        {
+            for (int i = 0; i < resolved.Count; i++)
+            {
+                ResolvedTarget item = resolved[i];
+                if (counts[item.DriverRelPath] != 1) continue;
+                using (RegistryKey clsKey = hklm.OpenSubKey(@""SYSTEM\CurrentControlSet\Control\Class\"" + item.DriverRelPath, true))
+                {
+                    if (clsKey == null) continue;
+                    clsKey.SetValue(""DriverDate"", item.Spec.DriverDate, RegistryValueKind.String);
+                    clsKey.SetValue(""DriverDateData"", item.Spec.DateBytes, RegistryValueKind.Binary);
+                    clsKey.SetValue(""DriverVersion"", item.Spec.DriverVersion, RegistryValueKind.String);
+                }
+                WriteRawValue(item.PropertiesBaseKey + ""\\0002"", string.Empty, DEVPROP_TYPE_FILETIME, item.Spec.DateBytes);
+                byte[] verBytes = Encoding.Unicode.GetBytes(item.Spec.DriverVersion + ""\0"");
+                WriteRawValue(item.PropertiesBaseKey + ""\\0003"", string.Empty, DEVPROP_TYPE_STRING, verBytes);
+            }
+        }
+    }
+
+    private static void EnablePrivileges()
+    {
+        IntPtr tok;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out tok))
+            return;
+        try
+        {
+            string[] names = new string[] { ""SeBackupPrivilege"", ""SeRestorePrivilege"" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                long luid;
+                if (LookupPrivilegeValueW(null, names[i], out luid))
+                {
+                    TOKEN_PRIVILEGES tp = new TOKEN_PRIVILEGES();
+                    tp.PrivilegeCount = 1;
+                    tp.Privilege = new LUID_AND_ATTRIBUTES { Luid = luid, Attributes = SE_PRIVILEGE_ENABLED };
+                    AdjustTokenPrivileges(tok, false, ref tp, 0u, IntPtr.Zero, IntPtr.Zero);
+                }
+            }
+        }
+        finally { CloseHandle(tok); }
+    }
+
+    private static bool HasRawValue(string subKey, string valueName)
+    {
+        IntPtr key;
+        int err = RegOpenKeyExW(HKEY_LOCAL_MACHINE, subKey, REG_OPTION_BACKUP_RESTORE, KEY_READ_64, out key);
+        if (err != 0) err = RegOpenKeyExW(HKEY_LOCAL_MACHINE, subKey, 0u, KEY_READ_64, out key);
+        if (err != 0) return false;
+        try
+        {
+            uint t;
+            uint cb = 0;
+            int q = RegQueryValueExW(key, valueName, 0, out t, IntPtr.Zero, ref cb);
+            return q == 0 || q == 234;
+        }
+        finally { RegCloseKey(key); }
+    }
+
+    private static int WriteRawValue(string subKey, string valueName, uint valueType, byte[] data)
+    {
+        IntPtr key;
+        uint disp;
+        int err = RegCreateKeyExW(HKEY_LOCAL_MACHINE, subKey, 0, null, REG_OPTION_BACKUP_RESTORE, KEY_WRITE_64, IntPtr.Zero, out key, out disp);
+        if (err != 0) err = RegCreateKeyExW(HKEY_LOCAL_MACHINE, subKey, 0, null, 0u, KEY_WRITE_64, IntPtr.Zero, out key, out disp);
+        if (err != 0) return err;
+        try { return RegSetValueExW(key, valueName, 0, valueType, data, (uint)data.Length); }
+        finally { RegCloseKey(key); }
+    }
+
+    private static void CleanupSelf(string dataPath, string exePath)
+    {
+        try { if (File.Exists(dataPath)) File.Delete(dataPath); } catch { }
+        try
+        {
+            string legacyPs1 = Path.Combine(Path.GetDirectoryName(exePath) ?? string.Empty, "".exhyperv-vgpu-meta-once.ps1"");
+            if (File.Exists(legacyPs1)) File.Delete(legacyPs1);
+        }
+        catch { }
+
+        bool deletedViaScm = false;
+        IntPtr scm = OpenSCManagerW(null, null, SC_MANAGER_CONNECT);
+        if (scm != IntPtr.Zero)
+        {
+            try
+            {
+                IntPtr svc = OpenServiceW(scm, ""ExHyperVVgpuMetaOnce"", SERVICE_DELETE_ACCESS);
+                if (svc != IntPtr.Zero)
+                {
+                    try { deletedViaScm = DeleteService(svc); }
+                    finally { CloseServiceHandle(svc); }
+                }
+            }
+            finally { CloseServiceHandle(scm); }
+        }
+
+        if (!deletedViaScm)
+        {
+            try
+            {
+                using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                {
+                    using (RegistryKey services = hklm.OpenSubKey(@""SYSTEM\CurrentControlSet\Services"", true))
+                    {
+                        if (services != null) services.DeleteSubKeyTree(""ExHyperVVgpuMetaOnce"", false);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        try { MoveFileExW(exePath, null, MOVEFILE_DELAY_UNTIL_REBOOT); } catch { }
+        try
+        {
+            string cmdExe = Path.Combine(Environment.SystemDirectory, ""cmd.exe"");
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = cmdExe;
+            psi.Arguments = ""/d /c ping -n 2 127.0.0.1 >nul & del /f /q \"""" + exePath + ""\"" >nul 2>&1"";
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.WindowStyle = ProcessWindowStyle.Hidden;
+            Process.Start(psi);
+        }
+        catch { }
+    }
+}
+";
+
+        private static string ResolveActiveOfflineControlSet(RegistryKey systemRoot, string mountKeyName)
+        {
+            try
+            {
+                using RegistryKey? selectKey = SafeOfflineRegistry.OpenVerifiedSubKey(systemRoot, mountKeyName, "Select", writable: false);
+                object? current = selectKey?.GetValue("Current");
+                if (current is int number && number is >= 1 and <= 999)
+                {
+                    string candidate = $"ControlSet{number:000}";
+                    using RegistryKey? check = SafeOfflineRegistry.OpenVerifiedSubKey(systemRoot, mountKeyName, candidate, writable: false);
+                    if (check != null) return candidate;
+                }
+            }
+            catch { }
+            return "ControlSet001";
+        }
 
         internal static bool ShouldSkipHostVendorProgramSubtree(
             string folderRelativePath,

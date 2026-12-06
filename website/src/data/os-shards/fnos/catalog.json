@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "os_id": "fnos",
+  "os_type": "FnOS",
+  "checked_on": "2026-12-06",
+  "scope_note": "飞牛 fnOS 官网正式安装版与通用 ARM64 UEFI 虚拟机安装版，排除特定开发板刷机包。",
+  "category": {
+    "name": "fnOS",
+    "icon": "FnOS",
+    "groups": [
+      {
+        "key": "release",
+        "name": "Release",
+        "devices": [
+          {
+            "name": "fnOS 1.2.1202",
+            "codename": "fnos-1-2-1202",
+            "release_version": "1.2.1202",
+            "release_date": "2026-12-03",
+            "lifecycle": "active",
+            "source": "https://fnnas.com/download",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://fnnas.com/download"
+            }
+          },
+          {
+            "name": "fnOS 1.2.1011 ARM64 UEFI",
+            "codename": "fnos-arm64-1-2-1011",
+            "release_version": "1.2.1011",
+            "release_date": "2026-11-16",
+            "lifecycle": "active",
+            "source": "https://fnnas.com/download-arm",
+            "evidence": "official-release-index",
+            "architectures": [
+              "arm64"
+            ],
+            "default_architecture": "arm64",
+            "architecture_sources": {
+              "arm64": "https://fnnas.com/download-arm"
+            },
+            "notes": "通用 UEFI ARM64 安装镜像 ISO，支持虚拟机及通用 UEFI ARM64 硬件平台。"
+          }
+        ]
+      }
+    ]
+  }
+}

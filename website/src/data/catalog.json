@@ -1,18 +1,112 @@
 {
-  "checked_on": "2026-10-22",
+  "checked_on": "2026-12-06",
   "counts": {
     "Windows": {
-      "Windows Desktop": 86,
+      "Windows Desktop": 91,
       "Windows Server": 75,
       "Windows PE": 27,
-      "Windows IoT": 8
+      "Windows IoT": 11
     },
     "Ubuntu": {
       "Server": 95,
-      "Desktop": 98
+      "Desktop": 98,
+      "Cloud": 5,
+      "Flavors": 8
+    },
+    "Debian": {
+      "Standard": 6
+    },
+    "Linux Mint": {
+      "Main": 4,
+      "LMDE": 3
+    },
+    "Kali Linux": {
+      "Rolling": 1,
+      "Archive": 3
+    },
+    "Fedora": {
+      "Workstation": 9,
+      "KDE Plasma": 4,
+      "Server": 9,
+      "CoreOS": 1
+    },
+    "CentOS": {
+      "Stream": 3,
+      "Linux Archive": 3
+    },
+    "Red Hat Enterprise Linux": {
+      "Server": 4
+    },
+    "Rocky Linux": {
+      "Server": 3
+    },
+    "AlmaLinux": {
+      "Server": 3
+    },
+    "Arch Linux": {
+      "Rolling": 1
+    },
+    "Manjaro": {
+      "Desktop": 3
+    },
+    "NixOS": {
+      "Graphical": 9,
+      "Minimal": 5
+    },
+    "openSUSE": {
+      "Leap": 6,
+      "Rolling": 2,
+      "MicroOS & Leap Micro": 5
+    },
+    "Alpine Linux": {
+      "Virtual": 10,
+      "Standard": 10
+    },
+    "FreeBSD": {
+      "Release": 7
+    },
+    "deepin": {
+      "Desktop": 4
+    },
+    "openEuler": {
+      "LTS": 3,
+      "Innovation": 3
+    },
+    "Kylin": {
+      "openKylin": 3,
+      "Ubuntu Kylin": 4,
+      "KylinOS": 4
+    },
+    "OpenWrt": {
+      "Stable": 6
+    },
+    "iStoreOS": {
+      "Stable": 3
+    },
+    "fnOS": {
+      "Release": 2
+    },
+    "TrueNAS": {
+      "Community Edition / SCALE": 6,
+      "CORE": 2
+    },
+    "Unraid": {
+      "Stable": 3
+    },
+    "Android": {
+      "Bliss OS": 3,
+      "Android-x86": 3
+    },
+    "ChromeOS Flex": {
+      "Flex": 1
+    },
+    "FydeOS": {
+      "for PC": 3,
+      "for VM": 1,
+      "openFyde": 2
     }
   },
-  "total": 389,
+  "total": 580,
   "scope": "Released PC Windows product lines, official feature/LTSC/LTSB releases and documented service packs and Windows 8.1 Update; Ubuntu Desktop/Server releases and archived image revisions. No monthly KB updates, preview-only product versions, mobile/CE platforms or package revisions. Architecture options can include documented Insider builds of a released version; architecture_channels distinguishes the channel. Navigation groups Windows by Desktop, Server, PE and IoT; the Embedded category and its nineteen records and routes are deleted. Other legacy routes are retained. PE entries include the documented legacy selection and fifteen separately identified Windows 10/11 ADK base builds; this is not an exhaustive development-build inventory. Architecture choices belong to each canonical version; old architecture-qualified URLs are compatibility aliases and not separate version-directory entries. Product editions are not selectable or independently listed; former edition URLs resolve to the matching build. ARM32 architecture options and routes are excluded.",
   "ubuntu_expected_base_releases": 45,
   "ubuntu_missing_bases": {
@@ -393,22 +487,14 @@
               "evidence": "official-lifecycle",
               "architectures": [
                 "x86",
-                "x64",
-                "arm64"
+                "x64"
               ],
               "default_architecture": "x64",
-              "architecture_sources": {
-                "arm64": "https://api.uupdump.net/listid.php?search=15063%20arm64"
-              },
               "build_number": "15063",
               "build_status": "confirmed",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/release-health/release-information"
-              ],
-              "architecture_channels": {
-                "arm64": "insider"
-              },
-              "architecture_note": "ARM64 有基础 Build 15063 的 rs2_release_svc_d_shub 分支 UUP 索引，按 Build 收入本页。已核对构建与架构；未验证完整组件下载、ISO 制作或 Hyper-V 启动。"
+              ]
             },
             {
               "name": "Windows 10 1607",
@@ -1637,6 +1723,91 @@
                 "https://helparchive.huntertur.net/document/51886"
               ],
               "build_note": "Original Microsoft KB Q106409 explicitly identifies U.S. SP1 media as CSD002/528. Do not copy internet tables claiming SP1 remains 511."
+            },
+            {
+              "name": "Windows 11 Enterprise LTSC 2024",
+              "codename": "windows-11-enterprise-ltsc-2024",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-11-enterprise-ltsc-2024",
+              "release_date": "2024-10-01",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "26100",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information"
+              ]
+            },
+            {
+              "name": "Windows 10 Enterprise LTSC 2021",
+              "codename": "windows-10-enterprise-ltsc-2021",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-10-enterprise-ltsc-2021",
+              "release_date": "2021-11-16",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x86",
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "19044",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+              ]
+            },
+            {
+              "name": "Windows 10 Enterprise LTSC 2019",
+              "codename": "windows-10-enterprise-ltsc-2019",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-10-enterprise-ltsc-2019",
+              "release_date": "2018-11-13",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x86",
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "17763",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+              ]
+            },
+            {
+              "name": "Windows 10 Enterprise 2016 LTSB",
+              "codename": "windows-10-2016-ltsb",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-10-2016-ltsb",
+              "release_date": "2016-08-02",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x86",
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "14393",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+              ]
+            },
+            {
+              "name": "Windows 10 Enterprise 2015 LTSB",
+              "codename": "windows-10-2015-ltsb",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-10-2015-ltsb",
+              "release_date": "2015-07-29",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x86",
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "10240",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+              ]
             }
           ],
           "primary_ids": [],
@@ -1672,6 +1843,17 @@
                 "windows-10-1607",
                 "windows-10-1511",
                 "windows-10-1507"
+              ]
+            },
+            {
+              "key": "windows-ltsc",
+              "name": "Windows LTSC",
+              "version_ids": [
+                "windows-11-enterprise-ltsc-2024",
+                "windows-10-enterprise-ltsc-2021",
+                "windows-10-enterprise-ltsc-2019",
+                "windows-10-2016-ltsb",
+                "windows-10-2015-ltsb"
               ]
             },
             {
@@ -1945,13 +2127,17 @@
                 "https://learn.microsoft.com/en-us/windows-hardware/drivers/install/inf-manufacturer-section"
               ],
               "architectures": [
-                "x64"
+                "x64",
+                "arm64"
               ],
               "default_architecture": "x64",
               "architecture_sources": {
                 "x64": "https://learn.microsoft.com/en-us/windows/win32/memory/memory-limits-for-windows-releases"
               },
-              "architecture_note": "This records the established released x64 media. ARM64 Server preview builds require separate verification; this research must not be used to assert no ARM64 builds exist."
+              "architecture_note": "This records the established released x64 media. ARM64 Server preview builds require separate verification; this research must not be used to assert no ARM64 builds exist.",
+              "architecture_channels": {
+                "arm64": "insider"
+              }
             },
             {
               "name": "Windows Server, version 23H2",
@@ -2099,7 +2285,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Server, version 1809",
@@ -2178,7 +2368,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Storage Server 2012 R2",
@@ -2224,7 +2418,11 @@
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values"
               ],
-              "build_note": "Windows Server 2012 R2 is NT 6.3, same 9600 base as Windows 8.1. No OS build increment for the R2 Update servicing release."
+              "build_note": "Windows Server 2012 R2 is NT 6.3, same 9600 base as Windows 8.1. No OS build increment for the R2 Update servicing release.",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows Storage Server 2012",
@@ -2375,7 +2573,11 @@
                 "https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values",
                 "https://techcommunity.microsoft.com/blog/sbs/windows-server-2008-r2-sp1-should-be-installed-on-sbs-2011/398106",
                 "https://download.microsoft.com/download/7/1/B/71B9C665-6D2B-4154-AB7E-9CDC40647B57/697737_ebook_mobile_TechPreview.pdf"
-              ]
+              ],
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows HPC Server 2008 R2 Service Pack 1",
@@ -2560,7 +2762,12 @@
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values"
               ],
-              "build_note": "Original Windows Server 2008 already uses 6001 / SP1 codebase, not Vista RTM 6000. SP2 uses 6002. Product-wrapper versions such as SBS 5601/EBS 5700 are not kernel build numbers."
+              "build_note": "Original Windows Server 2008 already uses 6001 / SP1 codebase, not Vista RTM 6000. SP2 uses 6002. Product-wrapper versions such as SBS 5601/EBS 5700 are not kernel build numbers.",
+              "architectures": [
+                "x86",
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Windows HPC Server 2008 Service Pack 2",
@@ -2713,7 +2920,11 @@
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values"
               ],
-              "build_note": "SP2 changes the revision, not the base OS build 3790."
+              "build_note": "SP2 changes the revision, not the base OS build 3790.",
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86"
             },
             {
               "name": "Windows Server 2003 R2 Service Pack 2",
@@ -2726,7 +2937,12 @@
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values"
               ],
-              "build_note": "SP2 changes the revision, not the base OS build 3790."
+              "build_note": "SP2 changes the revision, not the base OS build 3790.",
+              "architectures": [
+                "x86",
+                "x64"
+              ],
+              "default_architecture": "x64"
             },
             {
               "name": "Microsoft Windows Small Business Server 2003 R2",
@@ -2887,7 +3103,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values"
-              ]
+              ],
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86"
             },
             {
               "name": "Windows 2000 Advanced Server",
@@ -2900,7 +3120,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values"
-              ]
+              ],
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86"
             },
             {
               "name": "Windows NT Server 4.0 Terminal Server Edition",
@@ -2939,7 +3163,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/sysinternals/resources/archive/v02n03"
-              ]
+              ],
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86"
             },
             {
               "name": "Windows NT Server 3.51",
@@ -2952,7 +3180,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/sysinternals/resources/archive/v02n03"
-              ]
+              ],
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86"
             },
             {
               "name": "Windows NT Server 3.5",
@@ -2965,7 +3197,11 @@
               "build_status": "mapped_base",
               "build_sources": [
                 "https://learn.microsoft.com/en-us/sysinternals/resources/archive/v02n03"
-              ]
+              ],
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86"
             },
             {
               "name": "Windows NT Advanced Server 3.1",
@@ -2993,7 +3229,11 @@
                   "product": "Windows NT Advanced Server 3.1 revised media / service-pack generation",
                   "build_number": "528"
                 }
-              ]
+              ],
+              "architectures": [
+                "x86"
+              ],
+              "default_architecture": "x86"
             }
           ],
           "primary_ids": [
@@ -3007,6 +3247,45 @@
             "server-2008",
             "windows-server-2003-r2",
             "server-2003"
+          ],
+          "collections": [
+            {
+              "key": "hyper-v-server",
+              "name": "Hyper-V Server",
+              "version_ids": [
+                "hyper-v-server-2019",
+                "hyper-v-server-2016",
+                "hyper-v-server-2012-r2"
+              ]
+            },
+            {
+              "key": "windows-server-service-packs",
+              "name": "Windows Server Service Packs",
+              "version_ids": [
+                "windows-server-2008-r2-service-pack-1",
+                "windows-server-2008-service-pack-2",
+                "windows-server-2003-r2-service-pack-2",
+                "windows-server-2003-service-pack-2"
+              ]
+            },
+            {
+              "key": "windows-2000-server-family",
+              "name": "Windows 2000",
+              "version_ids": [
+                "windows-2000-advanced-server",
+                "windows-2000-server"
+              ]
+            },
+            {
+              "key": "windows-nt-server-family",
+              "name": "Windows NT Server",
+              "version_ids": [
+                "windows-nt-server-4-0",
+                "windows-nt-server-3-51",
+                "windows-nt-server-3-5",
+                "windows-nt-advanced-server-3-1"
+              ]
+            }
           ]
         },
         {
@@ -3978,10 +4257,70 @@
                 "https://download.microsoft.com/download/7/E/7/7E728D59-38B2-4485-8DF1-ADB6791FE571/IOT-B304.pdf"
               ],
               "build_note": "Build metadata only. Existing IoT Core names, architecture choices and directory entries are unchanged."
+            },
+            {
+              "name": "Windows 11 IoT Enterprise LTSC 2024",
+              "codename": "windows-11-iot-enterprise-ltsc-2024",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-11-iot-enterprise-ltsc-2024",
+              "release_date": "2024-05-22",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "26100",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/iot/iot-enterprise/whats-new/windows-11-iot-enterprise-ltsc-2024"
+              ]
+            },
+            {
+              "name": "Windows 10 IoT Enterprise LTSC 2021",
+              "codename": "windows-10-iot-enterprise-ltsc-2021",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-10-iot-enterprise-ltsc-2021",
+              "release_date": "2021-11-16",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "19044",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+              ]
+            },
+            {
+              "name": "Windows 10 IoT Enterprise LTSC 2019",
+              "codename": "windows-10-iot-enterprise-ltsc-2019",
+              "source": "https://learn.microsoft.com/en-us/lifecycle/products/windows-10-iot-enterprise-ltsc-2019",
+              "release_date": "2018-11-13",
+              "evidence": "official-lifecycle",
+              "architectures": [
+                "x86",
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "build_number": "17763",
+              "build_status": "confirmed",
+              "build_sources": [
+                "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+              ]
             }
           ],
           "primary_ids": [],
           "collections": [
+            {
+              "key": "windows-iot-enterprise-ltsc",
+              "name": "Windows IoT Enterprise LTSC",
+              "version_ids": [
+                "windows-11-iot-enterprise-ltsc-2024",
+                "windows-10-iot-enterprise-ltsc-2021",
+                "windows-10-iot-enterprise-ltsc-2019"
+              ]
+            },
             {
               "key": "windows-10-iot-core",
               "name": "Windows 10 IoT Core",
@@ -5566,6 +5905,177 @@
                 "x64": "https://old-releases.ubuntu.com/releases/ubuntu-server/5.10/ubuntu-server-5.10-install-amd64.iso"
               }
             }
+          ],
+          "primary_ids": [
+            "ubuntu-server-26-10"
+          ],
+          "collections": [
+            {
+              "key": "server-26-04-lts",
+              "name": "Ubuntu 26.04 LTS",
+              "version_ids": [
+                "ubuntu-server-26-04-1",
+                "ubuntu-server-26-04"
+              ]
+            },
+            {
+              "key": "server-24-04-lts",
+              "name": "Ubuntu 24.04 LTS",
+              "version_ids": [
+                "ubuntu-server-24-04-5",
+                "ubuntu-server-24-04-4",
+                "ubuntu-server-24-04-3",
+                "ubuntu-server-24-04-2",
+                "ubuntu-server-24-04-1",
+                "ubuntu-server-24-04"
+              ]
+            },
+            {
+              "key": "server-22-04-lts",
+              "name": "Ubuntu 22.04 LTS",
+              "version_ids": [
+                "ubuntu-server-22-04-5",
+                "ubuntu-server-22-04-4",
+                "ubuntu-server-22-04-3",
+                "ubuntu-server-22-04-2",
+                "ubuntu-server-22-04-1",
+                "ubuntu-server-22-04"
+              ]
+            },
+            {
+              "key": "server-20-04-lts",
+              "name": "Ubuntu 20.04 LTS",
+              "version_ids": [
+                "ubuntu-server-20-04-6",
+                "ubuntu-server-20-04-5",
+                "ubuntu-server-20-04-4",
+                "ubuntu-server-20-04-3",
+                "ubuntu-server-20-04-2",
+                "ubuntu-server-20-04-1",
+                "ubuntu-server-20-04"
+              ]
+            },
+            {
+              "key": "server-18-04-lts",
+              "name": "Ubuntu 18.04 LTS",
+              "version_ids": [
+                "ubuntu-server-18-04-6",
+                "ubuntu-server-18-04-5",
+                "ubuntu-server-18-04-4",
+                "ubuntu-server-18-04-3",
+                "ubuntu-server-18-04-2",
+                "ubuntu-server-18-04-1",
+                "ubuntu-server-18-04"
+              ]
+            },
+            {
+              "key": "server-16-04-lts",
+              "name": "Ubuntu 16.04 LTS",
+              "version_ids": [
+                "ubuntu-server-16-04-7",
+                "ubuntu-server-16-04-6",
+                "ubuntu-server-16-04-5",
+                "ubuntu-server-16-04-4",
+                "ubuntu-server-16-04-3",
+                "ubuntu-server-16-04-2",
+                "ubuntu-server-16-04-1",
+                "ubuntu-server-16-04"
+              ]
+            },
+            {
+              "key": "server-14-04-lts",
+              "name": "Ubuntu 14.04 LTS",
+              "version_ids": [
+                "ubuntu-server-14-04-6",
+                "ubuntu-server-14-04-5",
+                "ubuntu-server-14-04-4",
+                "ubuntu-server-14-04-3",
+                "ubuntu-server-14-04-2",
+                "ubuntu-server-14-04-1",
+                "ubuntu-server-14-04"
+              ]
+            },
+            {
+              "key": "server-12-04-lts",
+              "name": "Ubuntu 12.04 LTS",
+              "version_ids": [
+                "ubuntu-server-12-04-5",
+                "ubuntu-server-12-04-4",
+                "ubuntu-server-12-04-3",
+                "ubuntu-server-12-04-2",
+                "ubuntu-server-12-04-1",
+                "ubuntu-server-12-04"
+              ]
+            },
+            {
+              "key": "server-10-04-lts",
+              "name": "Ubuntu 10.04 LTS",
+              "version_ids": [
+                "ubuntu-server-10-04-4",
+                "ubuntu-server-10-04-3",
+                "ubuntu-server-10-04-2",
+                "ubuntu-server-10-04-1",
+                "ubuntu-server-10-04"
+              ]
+            },
+            {
+              "key": "server-8-04-lts",
+              "name": "Ubuntu 8.04 LTS",
+              "version_ids": [
+                "ubuntu-server-8-04-4",
+                "ubuntu-server-8-04-3",
+                "ubuntu-server-8-04-2",
+                "ubuntu-server-8-04-1",
+                "ubuntu-server-8-04"
+              ]
+            },
+            {
+              "key": "server-6-06-lts",
+              "name": "Ubuntu 6.06 LTS",
+              "version_ids": [
+                "ubuntu-server-6-06-2",
+                "ubuntu-server-6-06-1",
+                "ubuntu-server-6-06"
+              ]
+            },
+            {
+              "key": "server-interim-archive",
+              "name": "Interim Archive",
+              "version_ids": [
+                "ubuntu-server-25-10",
+                "ubuntu-server-25-04",
+                "ubuntu-server-24-10",
+                "ubuntu-server-23-10",
+                "ubuntu-server-23-04",
+                "ubuntu-server-22-10",
+                "ubuntu-server-21-10",
+                "ubuntu-server-21-04",
+                "ubuntu-server-20-10",
+                "ubuntu-server-19-10",
+                "ubuntu-server-19-04",
+                "ubuntu-server-18-10",
+                "ubuntu-server-17-10-1",
+                "ubuntu-server-17-10",
+                "ubuntu-server-17-04",
+                "ubuntu-server-16-10",
+                "ubuntu-server-15-10",
+                "ubuntu-server-15-04",
+                "ubuntu-server-14-10",
+                "ubuntu-server-13-10",
+                "ubuntu-server-13-04",
+                "ubuntu-server-12-10",
+                "ubuntu-server-11-10",
+                "ubuntu-server-11-04",
+                "ubuntu-server-10-10",
+                "ubuntu-server-9-10",
+                "ubuntu-server-9-04",
+                "ubuntu-server-8-10",
+                "ubuntu-server-7-10",
+                "ubuntu-server-7-04",
+                "ubuntu-server-6-10",
+                "ubuntu-server-5-10"
+              ]
+            }
           ]
         },
         {
@@ -7064,6 +7574,3957 @@
                 "x64": "https://old-releases.ubuntu.com/releases/4.10/warty-release-install-amd64.iso"
               }
             }
+          ],
+          "primary_ids": [
+            "ubuntu-26-10"
+          ],
+          "collections": [
+            {
+              "key": "desktop-26-04-lts",
+              "name": "Ubuntu 26.04 LTS",
+              "version_ids": [
+                "ubuntu-26-04-1",
+                "ubuntu-26-04"
+              ]
+            },
+            {
+              "key": "desktop-24-04-lts",
+              "name": "Ubuntu 24.04 LTS",
+              "version_ids": [
+                "ubuntu-24-04-5-1",
+                "ubuntu-24-04-5",
+                "ubuntu-24-04-4",
+                "ubuntu-24-04-3",
+                "ubuntu-24-04-2",
+                "ubuntu-24-04-1",
+                "ubuntu-24-04"
+              ]
+            },
+            {
+              "key": "desktop-22-04-lts",
+              "name": "Ubuntu 22.04 LTS",
+              "version_ids": [
+                "ubuntu-22-04-5",
+                "ubuntu-22-04-4",
+                "ubuntu-22-04-3",
+                "ubuntu-22-04-2",
+                "ubuntu-22-04-1",
+                "ubuntu-22-04"
+              ]
+            },
+            {
+              "key": "desktop-20-04-lts",
+              "name": "Ubuntu 20.04 LTS",
+              "version_ids": [
+                "ubuntu-20-04-6",
+                "ubuntu-20-04-5",
+                "ubuntu-20-04-4",
+                "ubuntu-20-04-3",
+                "ubuntu-20-04-2",
+                "ubuntu-20-04-1",
+                "ubuntu-20-04"
+              ]
+            },
+            {
+              "key": "desktop-18-04-lts",
+              "name": "Ubuntu 18.04 LTS",
+              "version_ids": [
+                "ubuntu-18-04-6",
+                "ubuntu-18-04-5",
+                "ubuntu-18-04-4",
+                "ubuntu-18-04-3",
+                "ubuntu-18-04-2",
+                "ubuntu-18-04-1",
+                "ubuntu-18-04"
+              ]
+            },
+            {
+              "key": "desktop-16-04-lts",
+              "name": "Ubuntu 16.04 LTS",
+              "version_ids": [
+                "ubuntu-16-04-7",
+                "ubuntu-16-04-6",
+                "ubuntu-16-04-5",
+                "ubuntu-16-04-4",
+                "ubuntu-16-04-3",
+                "ubuntu-16-04-2",
+                "ubuntu-16-04-1",
+                "ubuntu-16-04"
+              ]
+            },
+            {
+              "key": "desktop-14-04-lts",
+              "name": "Ubuntu 14.04 LTS",
+              "version_ids": [
+                "ubuntu-14-04-6",
+                "ubuntu-14-04-5",
+                "ubuntu-14-04-4",
+                "ubuntu-14-04-3",
+                "ubuntu-14-04-2",
+                "ubuntu-14-04-1",
+                "ubuntu-14-04"
+              ]
+            },
+            {
+              "key": "desktop-12-04-lts",
+              "name": "Ubuntu 12.04 LTS",
+              "version_ids": [
+                "ubuntu-12-04-5",
+                "ubuntu-12-04-4",
+                "ubuntu-12-04-3",
+                "ubuntu-12-04-2",
+                "ubuntu-12-04-1",
+                "ubuntu-12-04"
+              ]
+            },
+            {
+              "key": "desktop-10-04-lts",
+              "name": "Ubuntu 10.04 LTS",
+              "version_ids": [
+                "ubuntu-10-04-4",
+                "ubuntu-10-04-3",
+                "ubuntu-10-04-2",
+                "ubuntu-10-04-1",
+                "ubuntu-10-04"
+              ]
+            },
+            {
+              "key": "desktop-8-04-lts",
+              "name": "Ubuntu 8.04 LTS",
+              "version_ids": [
+                "ubuntu-8-04-4",
+                "ubuntu-8-04-3",
+                "ubuntu-8-04-2",
+                "ubuntu-8-04-1",
+                "ubuntu-8-04"
+              ]
+            },
+            {
+              "key": "desktop-6-06-lts",
+              "name": "Ubuntu 6.06 LTS",
+              "version_ids": [
+                "ubuntu-6-06-1",
+                "ubuntu-6-06"
+              ]
+            },
+            {
+              "key": "desktop-interim-archive",
+              "name": "Interim Archive",
+              "version_ids": [
+                "ubuntu-25-10",
+                "ubuntu-25-04",
+                "ubuntu-24-10",
+                "ubuntu-23-10-1",
+                "ubuntu-23-10",
+                "ubuntu-23-04",
+                "ubuntu-22-10",
+                "ubuntu-21-10",
+                "ubuntu-21-04",
+                "ubuntu-20-10",
+                "ubuntu-19-10",
+                "ubuntu-19-04",
+                "ubuntu-18-10",
+                "ubuntu-17-10-1",
+                "ubuntu-17-10",
+                "ubuntu-17-04",
+                "ubuntu-16-10",
+                "ubuntu-15-10",
+                "ubuntu-15-04",
+                "ubuntu-14-10",
+                "ubuntu-13-10",
+                "ubuntu-13-04",
+                "ubuntu-12-10",
+                "ubuntu-11-10",
+                "ubuntu-11-04",
+                "ubuntu-10-10",
+                "ubuntu-9-10",
+                "ubuntu-9-04",
+                "ubuntu-8-10",
+                "ubuntu-7-10",
+                "ubuntu-7-04",
+                "ubuntu-6-10",
+                "ubuntu-5-10",
+                "ubuntu-5-04",
+                "ubuntu-4-10"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "cloud",
+          "name": "Cloud",
+          "devices": [
+            {
+              "name": "Ubuntu 26.04 LTS",
+              "codename": "ubuntu-cloud-26-04",
+              "source": "https://cloud-images.ubuntu.com/resolute/current/",
+              "release_date": "2026-04-23",
+              "evidence": "official-cloud-images",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img",
+                "arm64": "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-arm64.img"
+              }
+            },
+            {
+              "name": "Ubuntu 24.04 LTS",
+              "codename": "ubuntu-cloud-24-04",
+              "source": "https://cloud-images.ubuntu.com/noble/current/",
+              "release_date": "2024-04-25",
+              "evidence": "official-cloud-images",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img",
+                "arm64": "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-arm64.img"
+              }
+            },
+            {
+              "name": "Ubuntu 22.04 LTS",
+              "codename": "ubuntu-cloud-22-04",
+              "source": "https://cloud-images.ubuntu.com/jammy/current/",
+              "release_date": "2022-04-21",
+              "evidence": "official-cloud-images",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img",
+                "arm64": "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-arm64.img"
+              }
+            },
+            {
+              "name": "Ubuntu 20.04 LTS",
+              "codename": "ubuntu-cloud-20-04",
+              "source": "https://cloud-images.ubuntu.com/focal/current/",
+              "release_date": "2020-04-23",
+              "evidence": "official-cloud-images",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cloud-images.ubuntu.com/focal/current/focal-server-cloudimg-amd64.img",
+                "arm64": "https://cloud-images.ubuntu.com/focal/current/focal-server-cloudimg-arm64.img"
+              }
+            },
+            {
+              "name": "Ubuntu 18.04 LTS",
+              "codename": "ubuntu-cloud-18-04",
+              "source": "https://cloud-images.ubuntu.com/bionic/current/",
+              "release_date": "2018-04-26",
+              "evidence": "official-cloud-images",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cloud-images.ubuntu.com/bionic/current/bionic-server-cloudimg-amd64.img",
+                "arm64": "https://cloud-images.ubuntu.com/bionic/current/bionic-server-cloudimg-arm64.img"
+              }
+            }
+          ]
+        },
+        {
+          "key": "flavors",
+          "name": "Flavors",
+          "primary_ids": [],
+          "collections": [
+            {
+              "key": "kubuntu",
+              "name": "Kubuntu",
+              "version_ids": [
+                "kubuntu-26-04-1",
+                "kubuntu-24-04-5",
+                "kubuntu-22-04-5"
+              ]
+            },
+            {
+              "key": "xubuntu",
+              "name": "Xubuntu",
+              "version_ids": [
+                "xubuntu-26-04-1",
+                "xubuntu-24-04-5",
+                "xubuntu-22-04-5"
+              ]
+            },
+            {
+              "key": "ubuntu-mate",
+              "name": "Ubuntu MATE",
+              "version_ids": [
+                "ubuntu-mate-24-04-5",
+                "ubuntu-mate-22-04-5"
+              ]
+            }
+          ],
+          "devices": [
+            {
+              "name": "Kubuntu 26.04.1 LTS",
+              "codename": "kubuntu-26-04-1",
+              "source": "https://cdimage.ubuntu.com/kubuntu/releases/26.04.1/release/",
+              "release_date": "2026-08-27",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/kubuntu/releases/26.04.1/release/kubuntu-26.04.1-desktop-amd64.iso"
+              }
+            },
+            {
+              "name": "Kubuntu 24.04.5 LTS",
+              "codename": "kubuntu-24-04-5",
+              "source": "https://cdimage.ubuntu.com/kubuntu/releases/24.04/release/",
+              "release_date": "2026-09-10",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/kubuntu/releases/24.04/release/kubuntu-24.04.5-desktop-amd64.iso"
+              }
+            },
+            {
+              "name": "Kubuntu 22.04.5 LTS",
+              "codename": "kubuntu-22-04-5",
+              "source": "https://cdimage.ubuntu.com/kubuntu/releases/22.04/release/",
+              "release_date": "2024-09-12",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/kubuntu/releases/22.04/release/kubuntu-22.04.5-desktop-amd64.iso"
+              }
+            },
+            {
+              "name": "Xubuntu 26.04.1 LTS",
+              "codename": "xubuntu-26-04-1",
+              "source": "https://cdimage.ubuntu.com/xubuntu/releases/26.04/release/",
+              "release_date": "2026-08-27",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/xubuntu/releases/26.04/release/xubuntu-26.04.1-desktop-amd64.iso"
+              }
+            },
+            {
+              "name": "Xubuntu 24.04.5 LTS",
+              "codename": "xubuntu-24-04-5",
+              "source": "https://cdimage.ubuntu.com/xubuntu/releases/24.04/release/",
+              "release_date": "2026-09-10",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/xubuntu/releases/24.04/release/xubuntu-24.04.5-desktop-amd64.iso"
+              }
+            },
+            {
+              "name": "Xubuntu 22.04.5 LTS",
+              "codename": "xubuntu-22-04-5",
+              "source": "https://cdimage.ubuntu.com/xubuntu/releases/22.04/release/",
+              "release_date": "2024-09-12",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/xubuntu/releases/22.04/release/xubuntu-22.04.5-desktop-amd64.iso"
+              }
+            },
+            {
+              "name": "Ubuntu MATE 24.04.5 LTS",
+              "codename": "ubuntu-mate-24-04-5",
+              "source": "https://cdimage.ubuntu.com/ubuntu-mate/releases/24.04/release/",
+              "release_date": "2026-09-10",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/ubuntu-mate/releases/24.04/release/ubuntu-mate-24.04.5-desktop-amd64.iso"
+              }
+            },
+            {
+              "name": "Ubuntu MATE 22.04.5 LTS",
+              "codename": "ubuntu-mate-22-04-5",
+              "source": "https://cdimage.ubuntu.com/ubuntu-mate/releases/22.04/release/",
+              "release_date": "2024-09-12",
+              "evidence": "official-cdimage",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/ubuntu-mate/releases/22.04/release/ubuntu-mate-22.04.5-desktop-amd64.iso"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Debian",
+      "name": "Debian",
+      "icon": "Debian",
+      "groups": [
+        {
+          "key": "standard",
+          "name": "Standard",
+          "devices": [
+            {
+              "name": "Debian 13.8.0",
+              "codename": "debian-13-8-0",
+              "release_version": "13.8.0",
+              "lifecycle": "active",
+              "source": "https://cdimage.debian.org/debian-cd/13.8.0/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/",
+                "arm64": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/"
+              },
+              "release_date": "2026-11-21"
+            },
+            {
+              "name": "Debian 12.15.0",
+              "codename": "debian-12-15-0",
+              "release_version": "12.15.0",
+              "lifecycle": "lts",
+              "source": "https://cdimage.debian.org/cdimage/archive/12.15.0/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/",
+                "arm64": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/",
+                "x86": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/"
+              },
+              "release_date": "2026-07-11"
+            },
+            {
+              "name": "Debian 11.11.0",
+              "codename": "debian-11-11-0",
+              "release_version": "11.11.0",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.debian.org/cdimage/archive/11.11.0/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/",
+                "arm64": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/",
+                "x86": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/"
+              },
+              "release_date": "2024-08-31"
+            },
+            {
+              "name": "Debian 10.13.0",
+              "codename": "debian-10-13-0",
+              "release_version": "10.13.0",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.debian.org/cdimage/archive/10.13.0/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/",
+                "arm64": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/",
+                "x86": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/"
+              },
+              "release_date": "2022-09-10"
+            },
+            {
+              "name": "Debian 9.13.0",
+              "codename": "debian-9-13-0",
+              "release_version": "9.13.0",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.debian.org/cdimage/archive/9.13.0/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/",
+                "arm64": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/",
+                "x86": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/"
+              },
+              "release_date": "2020-07-18"
+            },
+            {
+              "name": "Debian 8.11.1",
+              "codename": "debian-8-11-1",
+              "release_version": "8.11.1",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.debian.org/cdimage/archive/8.11.1/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/",
+                "x86": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/"
+              },
+              "release_date": "2019-02-11"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "LinuxMint",
+      "name": "Linux Mint",
+      "icon": "LinuxMint",
+      "groups": [
+        {
+          "key": "main",
+          "name": "Main",
+          "devices": [
+            {
+              "name": "Linux Mint 22.3",
+              "codename": "linux-mint-22-3",
+              "release_version": "22.3",
+              "lifecycle": "lts",
+              "source": "https://linuxmint.com/edition.php?id=326",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/"
+              },
+              "release_date": "2026-01-13"
+            },
+            {
+              "name": "Linux Mint 21.3",
+              "codename": "linux-mint-21-3",
+              "release_version": "21.3",
+              "lifecycle": "lts",
+              "source": "https://linuxmint.com/edition.php?id=311",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirrors.edge.kernel.org/linuxmint/stable/21.3/"
+              },
+              "release_date": "2024-01-12"
+            },
+            {
+              "name": "Linux Mint 20.3",
+              "codename": "linux-mint-20-3",
+              "release_version": "20.3",
+              "lifecycle": "eol_classic",
+              "source": "https://blog.linuxmint.com/?p=4220",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirrors.edge.kernel.org/linuxmint/stable/20.3/"
+              },
+              "release_date": "2022-01-07"
+            },
+            {
+              "name": "Linux Mint 19.3",
+              "codename": "linux-mint-19-3",
+              "release_version": "19.3",
+              "lifecycle": "eol_classic",
+              "source": "https://blog.linuxmint.com/?p=3832",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/",
+                "x86": "https://mirrors.edge.kernel.org/linuxmint/stable/19.3/"
+              },
+              "release_date": "2019-12-18"
+            }
+          ]
+        },
+        {
+          "key": "lmde",
+          "name": "LMDE",
+          "devices": [
+            {
+              "name": "LMDE 7",
+              "codename": "linux-mint-lmde-7",
+              "release_version": "7",
+              "lifecycle": "lts",
+              "source": "https://linuxmint.com/edition.php?id=325",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirrors.edge.kernel.org/linuxmint/debian/"
+              },
+              "release_date": "2025-10-14"
+            },
+            {
+              "name": "LMDE 6",
+              "codename": "linux-mint-lmde-6",
+              "release_version": "6",
+              "lifecycle": "eol_classic",
+              "source": "https://blog.linuxmint.com/?p=4570",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+                "x86": "https://mirrors.edge.kernel.org/linuxmint/debian/"
+              },
+              "release_date": "2023-09-27"
+            },
+            {
+              "name": "LMDE 5",
+              "codename": "linux-mint-lmde-5",
+              "release_version": "5",
+              "lifecycle": "eol_classic",
+              "source": "https://blog.linuxmint.com/?p=4287",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirrors.edge.kernel.org/linuxmint/debian/",
+                "x86": "https://mirrors.edge.kernel.org/linuxmint/debian/"
+              },
+              "release_date": "2022-03-20"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Kali",
+      "name": "Kali Linux",
+      "icon": "Kali",
+      "groups": [
+        {
+          "key": "rolling",
+          "name": "Rolling",
+          "devices": [
+            {
+              "name": "Kali Linux 2026.3",
+              "codename": "kali-2026-3",
+              "release_version": "2026.3",
+              "lifecycle": "rolling",
+              "source": "https://cdimage.kali.org/current/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.kali.org/kali-2026.3/",
+                "arm64": "https://cdimage.kali.org/kali-2026.3/"
+              },
+              "release_date": "2026-10-26"
+            }
+          ]
+        },
+        {
+          "key": "archive",
+          "name": "Archive",
+          "devices": [
+            {
+              "name": "Kali Linux 2025.4",
+              "codename": "kali-2025-4",
+              "release_version": "2025.4",
+              "lifecycle": "eol_classic",
+              "source": "https://old.kali.org/kali-images/kali-2025.4/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://old.kali.org/kali-images/kali-2025.4/",
+                "arm64": "https://old.kali.org/kali-images/kali-2025.4/"
+              },
+              "release_date": "2025-12-12"
+            },
+            {
+              "name": "Kali Linux 2024.4",
+              "codename": "kali-2024-4",
+              "release_version": "2024.4",
+              "lifecycle": "eol_classic",
+              "source": "https://old.kali.org/kali-images/kali-2024.4/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://old.kali.org/kali-images/kali-2024.4/",
+                "arm64": "https://old.kali.org/kali-images/kali-2024.4/"
+              },
+              "release_date": "2024-12-16"
+            },
+            {
+              "name": "Kali Linux 2023.4",
+              "codename": "kali-2023-4",
+              "release_version": "2023.4",
+              "lifecycle": "eol_classic",
+              "source": "https://old.kali.org/kali-images/kali-2023.4/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://old.kali.org/kali-images/kali-2023.4/",
+                "arm64": "https://old.kali.org/kali-images/kali-2023.4/",
+                "x86": "https://old.kali.org/kali-images/kali-2023.4/"
+              },
+              "release_date": "2023-12-05"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Fedora",
+      "name": "Fedora",
+      "icon": "Fedora",
+      "groups": [
+        {
+          "key": "workstation",
+          "name": "Workstation",
+          "devices": [
+            {
+              "name": "Fedora Workstation 45",
+              "codename": "fedora-workstation-45",
+              "release_version": "45",
+              "lifecycle": "active",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Workstation/aarch64/iso/"
+              },
+              "release_date": "2026-11-03"
+            },
+            {
+              "name": "Fedora Workstation 44",
+              "codename": "fedora-workstation-44",
+              "release_version": "44",
+              "lifecycle": "active",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Workstation/aarch64/iso/"
+              },
+              "release_date": "2026-04-28"
+            },
+            {
+              "name": "Fedora Workstation 43",
+              "codename": "fedora-workstation-43",
+              "release_version": "43",
+              "lifecycle": "eol_classic",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Workstation/aarch64/iso/"
+              },
+              "release_date": "2025-10-28"
+            },
+            {
+              "name": "Fedora Workstation 42",
+              "codename": "fedora-workstation-42",
+              "release_version": "42",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Workstation/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Workstation/aarch64/iso/"
+              },
+              "release_date": "2025-04-15"
+            },
+            {
+              "name": "Fedora Workstation 40",
+              "codename": "fedora-workstation-40",
+              "release_version": "40",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Workstation/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Workstation/aarch64/iso/"
+              },
+              "release_date": "2024-04-23"
+            },
+            {
+              "name": "Fedora Workstation 38",
+              "codename": "fedora-workstation-38",
+              "release_version": "38",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Workstation/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Workstation/aarch64/iso/"
+              },
+              "release_date": "2023-04-18"
+            },
+            {
+              "name": "Fedora Workstation 36",
+              "codename": "fedora-workstation-36",
+              "release_version": "36",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Workstation/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Workstation/aarch64/iso/"
+              },
+              "release_date": "2022-05-10"
+            },
+            {
+              "name": "Fedora Workstation 33",
+              "codename": "fedora-workstation-33",
+              "release_version": "33",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Workstation/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Workstation/aarch64/iso/"
+              },
+              "release_date": "2020-10-27"
+            },
+            {
+              "name": "Fedora Workstation 26",
+              "codename": "fedora-workstation-26",
+              "release_version": "26",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/26/Workstation/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/26/Workstation/aarch64/iso/"
+              },
+              "release_date": "2017-07-11"
+            }
+          ]
+        },
+        {
+          "key": "kde",
+          "name": "KDE Plasma",
+          "devices": [
+            {
+              "name": "Fedora KDE Plasma Desktop 45",
+              "codename": "fedora-kde-45",
+              "release_version": "45",
+              "lifecycle": "active",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/aarch64/iso/"
+              },
+              "release_date": "2026-11-03"
+            },
+            {
+              "name": "Fedora KDE Plasma Desktop 44",
+              "codename": "fedora-kde-44",
+              "release_version": "44",
+              "lifecycle": "active",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/KDE/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/KDE/aarch64/iso/"
+              },
+              "release_date": "2026-04-28"
+            },
+            {
+              "name": "Fedora KDE Plasma Desktop 43",
+              "codename": "fedora-kde-43",
+              "release_version": "43",
+              "lifecycle": "eol_classic",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/KDE/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/KDE/aarch64/iso/"
+              },
+              "release_date": "2025-10-28"
+            },
+            {
+              "name": "Fedora KDE Plasma Desktop 42",
+              "codename": "fedora-kde-42",
+              "release_version": "42",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/KDE/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/KDE/aarch64/iso/"
+              },
+              "release_date": "2025-04-15"
+            }
+          ]
+        },
+        {
+          "key": "server",
+          "name": "Server",
+          "devices": [
+            {
+              "name": "Fedora Server 45",
+              "codename": "fedora-server-45",
+              "release_version": "45",
+              "lifecycle": "active",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/aarch64/iso/"
+              },
+              "release_date": "2026-11-03"
+            },
+            {
+              "name": "Fedora Server 44",
+              "codename": "fedora-server-44",
+              "release_version": "44",
+              "lifecycle": "active",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Server/aarch64/iso/"
+              },
+              "release_date": "2026-04-28"
+            },
+            {
+              "name": "Fedora Server 43",
+              "codename": "fedora-server-43",
+              "release_version": "43",
+              "lifecycle": "eol_classic",
+              "source": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Server/x86_64/iso/",
+                "arm64": "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Server/aarch64/iso/"
+              },
+              "release_date": "2025-10-28"
+            },
+            {
+              "name": "Fedora Server 42",
+              "codename": "fedora-server-42",
+              "release_version": "42",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Server/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/42/Server/aarch64/iso/"
+              },
+              "release_date": "2025-04-15"
+            },
+            {
+              "name": "Fedora Server 40",
+              "codename": "fedora-server-40",
+              "release_version": "40",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Server/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/40/Server/aarch64/iso/"
+              },
+              "release_date": "2024-04-23"
+            },
+            {
+              "name": "Fedora Server 38",
+              "codename": "fedora-server-38",
+              "release_version": "38",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Server/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/38/Server/aarch64/iso/"
+              },
+              "release_date": "2023-04-18"
+            },
+            {
+              "name": "Fedora Server 36",
+              "codename": "fedora-server-36",
+              "release_version": "36",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Server/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/36/Server/aarch64/iso/"
+              },
+              "release_date": "2022-05-10"
+            },
+            {
+              "name": "Fedora Server 33",
+              "codename": "fedora-server-33",
+              "release_version": "33",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Server/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/33/Server/aarch64/iso/"
+              },
+              "release_date": "2020-10-27"
+            },
+            {
+              "name": "Fedora Server 21",
+              "codename": "fedora-server-21",
+              "release_version": "21",
+              "lifecycle": "eol_classic",
+              "source": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/21/Server/x86_64/iso/",
+                "arm64": "https://archives.fedoraproject.org/pub/archive/fedora-secondary/releases/21/Server/aarch64/iso/"
+              },
+              "release_date": "2014-12-09"
+            }
+          ]
+        },
+        {
+          "key": "coreos",
+          "name": "CoreOS",
+          "devices": [
+            {
+              "name": "Fedora CoreOS Stable",
+              "codename": "fedora-coreos-stable",
+              "release_version": "45.20261118.3.1",
+              "release_date": "2026-12-03",
+              "lifecycle": "rolling",
+              "source": "https://fedoraproject.org/coreos/download",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://builds.coreos.fedoraproject.org/streams/stable.json",
+                "arm64": "https://builds.coreos.fedoraproject.org/streams/stable.json"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "CentOS",
+      "name": "CentOS",
+      "icon": "CentOS",
+      "groups": [
+        {
+          "key": "stream",
+          "name": "Stream",
+          "devices": [
+            {
+              "name": "CentOS Stream 10",
+              "codename": "centos-stream-10",
+              "release_version": "10",
+              "lifecycle": "rolling",
+              "source": "https://mirror.stream.centos.org/10-stream/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/iso/",
+                "arm64": "https://mirror.stream.centos.org/10-stream/BaseOS/aarch64/iso/"
+              }
+            },
+            {
+              "name": "CentOS Stream 9",
+              "codename": "centos-stream-9",
+              "release_version": "9",
+              "lifecycle": "rolling",
+              "source": "https://mirror.stream.centos.org/9-stream/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://mirror.stream.centos.org/9-stream/BaseOS/x86_64/iso/",
+                "arm64": "https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/iso/"
+              }
+            },
+            {
+              "name": "CentOS Stream 8",
+              "codename": "centos-stream-8",
+              "release_version": "8",
+              "lifecycle": "eol_classic",
+              "source": "https://vault.centos.org/8-stream/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://vault.centos.org/8-stream/isos/x86_64/",
+                "arm64": "https://vault.centos.org/8-stream/isos/aarch64/"
+              },
+              "release_date": "2019-09-24"
+            }
+          ]
+        },
+        {
+          "key": "linux-archive",
+          "name": "Linux Archive",
+          "devices": [
+            {
+              "name": "CentOS Linux 8.5.2111",
+              "codename": "centos-linux-8-5-2111",
+              "release_version": "8.5.2111",
+              "lifecycle": "eol_classic",
+              "source": "https://vault.centos.org/8.5.2111/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://vault.centos.org/8.5.2111/isos/x86_64/",
+                "arm64": "https://vault.centos.org/8.5.2111/isos/aarch64/"
+              },
+              "release_date": "2021-11-16"
+            },
+            {
+              "name": "CentOS Linux 7.9.2009",
+              "codename": "centos-linux-7-9-2009",
+              "release_version": "7.9.2009",
+              "lifecycle": "eol_classic",
+              "source": "https://vault.centos.org/7.9.2009/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://vault.centos.org/7.9.2009/isos/x86_64/",
+                "arm64": "https://vault.centos.org/altarch/7.9.2009/isos/aarch64/"
+              },
+              "release_date": "2020-11-12"
+            },
+            {
+              "name": "CentOS Linux 6.10",
+              "codename": "centos-linux-6-10",
+              "release_version": "6.10",
+              "lifecycle": "eol_classic",
+              "source": "https://vault.centos.org/6.10/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://vault.centos.org/6.10/isos/x86_64/",
+                "x86": "https://vault.centos.org/6.10/isos/i386/"
+              },
+              "release_date": "2018-07-03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "RHEL",
+      "name": "Red Hat Enterprise Linux",
+      "icon": "RHEL",
+      "groups": [
+        {
+          "key": "server",
+          "name": "Server",
+          "devices": [
+            {
+              "name": "Red Hat Enterprise Linux 10.3",
+              "codename": "rhel-10-3",
+              "release_version": "10.3",
+              "release_date": "2026-11-10",
+              "lifecycle": "active",
+              "source": "https://access.redhat.com/kb/3078",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://developers.redhat.com/products/rhel/download",
+                "arm64": "https://developers.redhat.com/products/rhel/download"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Red Hat Enterprise Linux 9.9",
+              "codename": "rhel-9-9",
+              "release_version": "9.9",
+              "release_date": "2026-11-10",
+              "lifecycle": "active",
+              "source": "https://access.redhat.com/kb/3078",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://developers.redhat.com/products/rhel/download",
+                "arm64": "https://developers.redhat.com/products/rhel/download"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Red Hat Enterprise Linux 8.10",
+              "codename": "rhel-8-10",
+              "release_version": "8.10",
+              "release_date": "2024-05-22",
+              "lifecycle": "active",
+              "source": "https://access.redhat.com/kb/3078",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://developers.redhat.com/products/rhel/download",
+                "arm64": "https://developers.redhat.com/products/rhel/download"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Red Hat Enterprise Linux 7.9",
+              "codename": "rhel-7-9",
+              "release_version": "7.9",
+              "release_date": "2020-09-29",
+              "lifecycle": "eol_classic",
+              "source": "https://access.redhat.com/kb/3078",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://access.redhat.com/downloads/content/69"
+              },
+              "build_number": null,
+              "notes": "常规维护已结束，延长生命周期支持须另行订阅。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "RockyLinux",
+      "name": "Rocky Linux",
+      "icon": "RockyLinux",
+      "groups": [
+        {
+          "key": "server",
+          "name": "Server",
+          "devices": [
+            {
+              "name": "Rocky Linux 10.3",
+              "codename": "rocky-linux-10-3",
+              "release_version": "10.3",
+              "release_date": "2026-11-16",
+              "lifecycle": "active",
+              "source": "https://docs.rockylinux.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+                "arm64": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Rocky Linux 9.9",
+              "codename": "rocky-linux-9-9",
+              "release_version": "9.9",
+              "release_date": "2026-11-16",
+              "lifecycle": "active",
+              "source": "https://docs.rockylinux.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+                "arm64": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Rocky Linux 8.10",
+              "codename": "rocky-linux-8-10",
+              "release_version": "8.10",
+              "release_date": "2024-05-31",
+              "lifecycle": "active",
+              "source": "https://docs.rockylinux.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+                "arm64": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/"
+              },
+              "build_number": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "AlmaLinux",
+      "name": "AlmaLinux",
+      "icon": "AlmaLinux",
+      "groups": [
+        {
+          "key": "server",
+          "name": "Server",
+          "devices": [
+            {
+              "name": "AlmaLinux 10.3",
+              "codename": "alma-linux-10-3",
+              "release_version": "10.3",
+              "release_date": "2026-11-16",
+              "lifecycle": "active",
+              "source": "https://wiki.almalinux.org/release-notes/10.3.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+                "arm64": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "AlmaLinux 9.9",
+              "codename": "alma-linux-9-9",
+              "release_version": "9.9",
+              "release_date": "2026-11-16",
+              "lifecycle": "active",
+              "source": "https://wiki.almalinux.org/release-notes/9.9.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+                "arm64": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "AlmaLinux 8.10",
+              "codename": "alma-linux-8-10",
+              "release_version": "8.10",
+              "release_date": "2024-05-28",
+              "lifecycle": "active",
+              "source": "https://wiki.almalinux.org/release-notes/8.10.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+                "arm64": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/"
+              },
+              "build_number": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "ArchLinux",
+      "name": "Arch Linux",
+      "icon": "ArchLinux",
+      "groups": [
+        {
+          "key": "rolling",
+          "name": "Rolling",
+          "devices": [
+            {
+              "name": "Arch Linux Rolling",
+              "codename": "arch-linux-rolling",
+              "release_version": "Rolling",
+              "lifecycle": "rolling",
+              "source": "https://geo.mirror.pkgbuild.com/iso/latest/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://geo.mirror.pkgbuild.com/iso/latest/"
+              },
+              "notes": "2026-12-06 核验的月度快照为 2026.12.01，latest 入口随上游更新。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Manjaro",
+      "name": "Manjaro",
+      "icon": "Manjaro",
+      "groups": [
+        {
+          "key": "desktop",
+          "name": "Desktop",
+          "devices": [
+            {
+              "name": "Manjaro 27.0 KDE Plasma",
+              "codename": "manjaro-27-0-kde",
+              "release_version": "27.0",
+              "lifecycle": "rolling",
+              "source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+              },
+              "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+              "release_date": "2026-11-23"
+            },
+            {
+              "name": "Manjaro 27.0 GNOME",
+              "codename": "manjaro-27-0-gnome",
+              "release_version": "27.0",
+              "lifecycle": "rolling",
+              "source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+              },
+              "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+              "release_date": "2026-11-23"
+            },
+            {
+              "name": "Manjaro 27.0 Xfce",
+              "codename": "manjaro-27-0-xfce",
+              "release_version": "27.0",
+              "lifecycle": "rolling",
+              "source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404"
+              },
+              "notes": "Caldonia 稳定版，选用 Linux 6.18 安装盘。",
+              "release_date": "2026-11-23"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "NixOS",
+      "name": "NixOS",
+      "icon": "NixOS",
+      "groups": [
+        {
+          "key": "graphical",
+          "name": "Graphical",
+          "devices": [
+            {
+              "name": "NixOS 26.11 Graphical",
+              "codename": "nixos-graphical-26-11",
+              "release_version": "26.11",
+              "lifecycle": "active",
+              "source": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+                "arm64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+              },
+              "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+              "release_date": "2026-12-03"
+            },
+            {
+              "name": "NixOS 26.05 Graphical",
+              "codename": "nixos-graphical-26-05",
+              "release_version": "26.05",
+              "lifecycle": "active",
+              "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+                "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+              },
+              "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+              "release_date": "2026-05-30"
+            },
+            {
+              "name": "NixOS 25.11 Graphical",
+              "codename": "nixos-graphical-25-11",
+              "release_version": "25.11",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+                "arm64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+              },
+              "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+              "release_date": "2025-11-30"
+            },
+            {
+              "name": "NixOS 25.05 Graphical",
+              "codename": "nixos-graphical-25-05",
+              "release_version": "25.05",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+                "arm64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+              },
+              "notes": "官方提供统一 Graphical 安装盘，桌面在安装时选择（含 GNOME 与 Plasma）。",
+              "release_date": "2025-05-23"
+            },
+            {
+              "name": "NixOS 24.11 Graphical",
+              "codename": "nixos-graphical-24-11",
+              "release_version": "24.11",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+                "arm64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+              },
+              "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+              "release_date": "2024-11-28"
+            },
+            {
+              "name": "NixOS 24.05 Graphical",
+              "codename": "nixos-graphical-24-05",
+              "release_version": "24.05",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f",
+                "arm64": "https://releases.nixos.org/nixos/24.05/nixos-24.05.7376.b134951a4c9f"
+              },
+              "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+              "release_date": "2024-05-31"
+            },
+            {
+              "name": "NixOS 23.11 Graphical",
+              "codename": "nixos-graphical-23-11",
+              "release_version": "23.11",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592",
+                "arm64": "https://releases.nixos.org/nixos/23.11/nixos-23.11.7870.205fd4226592"
+              },
+              "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+              "release_date": "2023-11-29"
+            },
+            {
+              "name": "NixOS 23.05 Graphical",
+              "codename": "nixos-graphical-23-05",
+              "release_version": "23.05",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff",
+                "arm64": "https://releases.nixos.org/nixos/23.05/nixos-23.05.5533.70bdadeb94ff"
+              },
+              "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+              "release_date": "2023-05-31"
+            },
+            {
+              "name": "NixOS 22.11 Graphical",
+              "codename": "nixos-graphical-22-11",
+              "release_version": "22.11",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4",
+                "arm64": "https://releases.nixos.org/nixos/22.11/nixos-22.11.4773.ea4c80b39be4"
+              },
+              "notes": "采用 GNOME 安装盘，同一构建另提供 Plasma 安装盘。",
+              "release_date": "2022-11-30"
+            }
+          ]
+        },
+        {
+          "key": "minimal",
+          "name": "Minimal",
+          "devices": [
+            {
+              "name": "NixOS 26.11 Minimal",
+              "codename": "nixos-minimal-26-11",
+              "release_version": "26.11",
+              "lifecycle": "active",
+              "source": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316",
+                "arm64": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316"
+              },
+              "release_date": "2026-12-03"
+            },
+            {
+              "name": "NixOS 26.05 Minimal",
+              "codename": "nixos-minimal-26-05",
+              "release_version": "26.05",
+              "lifecycle": "active",
+              "source": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff",
+                "arm64": "https://releases.nixos.org/nixos/26.05/nixos-26.05.15642.64ac961a07ff"
+              },
+              "release_date": "2026-05-30"
+            },
+            {
+              "name": "NixOS 25.11 Minimal",
+              "codename": "nixos-minimal-25-11",
+              "release_version": "25.11",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91",
+                "arm64": "https://releases.nixos.org/nixos/25.11/nixos-25.11.12484.b6018f87da91"
+              },
+              "release_date": "2025-11-30"
+            },
+            {
+              "name": "NixOS 25.05 Minimal",
+              "codename": "nixos-minimal-25-05",
+              "release_version": "25.05",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917",
+                "arm64": "https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917"
+              },
+              "release_date": "2025-05-23"
+            },
+            {
+              "name": "NixOS 24.11 Minimal",
+              "codename": "nixos-minimal-24-11",
+              "release_version": "24.11",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9",
+                "arm64": "https://releases.nixos.org/nixos/24.11/nixos-24.11.719113.50ab793786d9"
+              },
+              "release_date": "2024-11-28"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "openSUSE",
+      "name": "openSUSE",
+      "icon": "openSUSE",
+      "groups": [
+        {
+          "key": "leap",
+          "name": "Leap",
+          "devices": [
+            {
+              "name": "openSUSE Leap 16.1",
+              "codename": "opensuse-leap-16-1",
+              "release_version": "16.1",
+              "lifecycle": "active",
+              "source": "https://download.opensuse.org/distribution/leap/16.1/offline/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap/16.1/offline/",
+                "arm64": "https://download.opensuse.org/distribution/leap/16.1/offline/"
+              },
+              "release_date": "2026-11-03"
+            },
+            {
+              "name": "openSUSE Leap 16.0",
+              "codename": "opensuse-leap-16-0",
+              "release_version": "16.0",
+              "lifecycle": "active",
+              "source": "https://download.opensuse.org/distribution/leap/16.0/offline/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap/16.0/offline/",
+                "arm64": "https://download.opensuse.org/distribution/leap/16.0/offline/"
+              },
+              "release_date": "2025-10-01"
+            },
+            {
+              "name": "openSUSE Leap 15.6",
+              "codename": "opensuse-leap-15-6",
+              "release_version": "15.6",
+              "lifecycle": "eol_classic",
+              "source": "https://download.opensuse.org/distribution/leap/15.6/iso/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap/15.6/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap/15.6/iso/"
+              },
+              "release_date": "2024-06-12"
+            },
+            {
+              "name": "openSUSE Leap 15.5",
+              "codename": "opensuse-leap-15-5",
+              "release_version": "15.5",
+              "lifecycle": "eol_classic",
+              "source": "https://download.opensuse.org/distribution/leap/15.5/iso/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap/15.5/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap/15.5/iso/"
+              },
+              "release_date": "2023-06-07"
+            },
+            {
+              "name": "openSUSE Leap 15.4",
+              "codename": "opensuse-leap-15-4",
+              "release_version": "15.4",
+              "lifecycle": "eol_classic",
+              "source": "https://download.opensuse.org/distribution/leap/15.4/iso/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap/15.4/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap/15.4/iso/"
+              },
+              "release_date": "2022-06-08"
+            },
+            {
+              "name": "openSUSE Leap 15.3",
+              "codename": "opensuse-leap-15-3",
+              "release_version": "15.3",
+              "lifecycle": "eol_classic",
+              "source": "https://download.opensuse.org/distribution/leap/15.3/iso/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap/15.3/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap/15.3/iso/"
+              },
+              "release_date": "2021-06-02"
+            }
+          ]
+        },
+        {
+          "key": "rolling",
+          "name": "Rolling",
+          "devices": [
+            {
+              "name": "openSUSE Tumbleweed",
+              "codename": "opensuse-tumbleweed",
+              "release_version": "Tumbleweed",
+              "lifecycle": "rolling",
+              "source": "https://download.opensuse.org/tumbleweed/iso/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/tumbleweed/iso/",
+                "x86": "https://download.opensuse.org/ports/i586/tumbleweed/iso/",
+                "arm64": "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/"
+              },
+              "notes": "32 位安装盘由 LegacyX86 分支发布，各架构的快照日期可不同。"
+            },
+            {
+              "name": "openSUSE Slowroll",
+              "codename": "opensuse-slowroll",
+              "release_version": "Slowroll",
+              "lifecycle": "rolling",
+              "source": "https://download.opensuse.org/slowroll/iso/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/slowroll/iso/"
+              }
+            }
+          ]
+        },
+        {
+          "key": "micro",
+          "name": "MicroOS & Leap Micro",
+          "devices": [
+            {
+              "name": "openSUSE MicroOS",
+              "codename": "opensuse-microos",
+              "release_version": "MicroOS",
+              "lifecycle": "rolling",
+              "source": "https://get.opensuse.org/microos/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/tumbleweed/iso/",
+                "arm64": "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/"
+              },
+              "notes": "基于 Tumbleweed 的不可变容器与虚拟化宿主系统，提供离线 DVD 与 SelfInstall 自安装介质。"
+            },
+            {
+              "name": "openSUSE Leap Micro 6.2",
+              "codename": "opensuse-leap-micro-6-2",
+              "release_version": "6.2",
+              "lifecycle": "active",
+              "release_date": "2025-11-04",
+              "source": "https://get.opensuse.org/leapmicro/6.2/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/"
+              },
+              "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+            },
+            {
+              "name": "openSUSE Leap Micro 6.1",
+              "codename": "opensuse-leap-micro-6-1",
+              "release_version": "6.1",
+              "lifecycle": "active",
+              "release_date": "2024-12-06",
+              "source": "https://get.opensuse.org/leapmicro/6.1/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/"
+              },
+              "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+            },
+            {
+              "name": "openSUSE Leap Micro 6.0",
+              "codename": "opensuse-leap-micro-6-0",
+              "release_version": "6.0",
+              "lifecycle": "active",
+              "release_date": "2024-06-25",
+              "source": "https://get.opensuse.org/leapmicro/6.0/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/"
+              },
+              "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+            },
+            {
+              "name": "openSUSE Leap Micro 5.5",
+              "codename": "opensuse-leap-micro-5-5",
+              "release_version": "5.5",
+              "lifecycle": "eol_classic",
+              "release_date": "2023-10-12",
+              "source": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/",
+                "arm64": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/"
+              },
+              "notes": "经典 5.x 分支末版，提供传统离线 DVD 安装盘。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Alpine",
+      "name": "Alpine Linux",
+      "icon": "Alpine",
+      "groups": [
+        {
+          "key": "virtual",
+          "name": "Virtual",
+          "devices": [
+            {
+              "name": "Alpine Linux 3.25.0 Virtual",
+              "codename": "alpine-virtual-3-25-0",
+              "release_version": "3.25.0",
+              "release_date": "2026-12-03",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.25.0-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.24.4 Virtual",
+              "codename": "alpine-virtual-3-24-4",
+              "release_version": "3.24.4",
+              "release_date": "2026-11-05",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.23.8 Virtual",
+              "codename": "alpine-virtual-3-23-8",
+              "release_version": "3.23.8",
+              "release_date": "2026-11-05",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.22.8 Virtual",
+              "codename": "alpine-virtual-3-22-8",
+              "release_version": "3.22.8",
+              "release_date": "2026-11-05",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.21.10 Virtual",
+              "codename": "alpine-virtual-3-21-10",
+              "release_version": "3.21.10",
+              "release_date": "2026-11-05",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.20.10 Virtual",
+              "codename": "alpine-virtual-3-20-10",
+              "release_version": "3.20.10",
+              "release_date": "2026-04-15",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.20.10-3.21.7-3.22.4-3.23.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.19.9 Virtual",
+              "codename": "alpine-virtual-3-19-9",
+              "release_version": "3.19.9",
+              "release_date": "2025-10-08",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.19.9-3.20.8-3.21.5-3.22.2-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.18.12 Virtual",
+              "codename": "alpine-virtual-3-18-12",
+              "release_version": "3.18.12",
+              "release_date": "2025-02-13",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.18.12-3.19.7-3.20.6-3.21.3-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.17.10 Virtual",
+              "codename": "alpine-virtual-3-17-10",
+              "release_version": "3.17.10",
+              "release_date": "2024-09-06",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.17.10-3.18.9-3.19.4-3.20.3-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.16.9 Virtual",
+              "codename": "alpine-virtual-3-16-9",
+              "release_version": "3.16.9",
+              "release_date": "2024-01-26",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.16.9-3.17.7-3.18.6-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/"
+              },
+              "build_number": null
+            }
+          ]
+        },
+        {
+          "key": "standard",
+          "name": "Standard",
+          "devices": [
+            {
+              "name": "Alpine Linux 3.25.0 Standard",
+              "codename": "alpine-standard-3-25-0",
+              "release_version": "3.25.0",
+              "release_date": "2026-12-03",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.25.0-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.24.4 Standard",
+              "codename": "alpine-standard-3-24-4",
+              "release_version": "3.24.4",
+              "release_date": "2026-11-05",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.23.8 Standard",
+              "codename": "alpine-standard-3-23-8",
+              "release_version": "3.23.8",
+              "release_date": "2026-11-05",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.22.8 Standard",
+              "codename": "alpine-standard-3-22-8",
+              "release_version": "3.22.8",
+              "release_date": "2026-11-05",
+              "lifecycle": "active",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.21.10 Standard",
+              "codename": "alpine-standard-3-21-10",
+              "release_version": "3.21.10",
+              "release_date": "2026-11-05",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.21.10-3.22.8-3.23.8-3.24.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.20.10 Standard",
+              "codename": "alpine-standard-3-20-10",
+              "release_version": "3.20.10",
+              "release_date": "2026-04-15",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.20.10-3.21.7-3.22.4-3.23.4-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.19.9 Standard",
+              "codename": "alpine-standard-3-19-9",
+              "release_version": "3.19.9",
+              "release_date": "2025-10-08",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.19.9-3.20.8-3.21.5-3.22.2-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.18.12 Standard",
+              "codename": "alpine-standard-3-18-12",
+              "release_version": "3.18.12",
+              "release_date": "2025-02-13",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.18.12-3.19.7-3.20.6-3.21.3-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.17.10 Standard",
+              "codename": "alpine-standard-3-17-10",
+              "release_version": "3.17.10",
+              "release_date": "2024-09-06",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.17.10-3.18.9-3.19.4-3.20.3-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.17/releases/aarch64/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Alpine Linux 3.16.9 Standard",
+              "codename": "alpine-standard-3-16-9",
+              "release_version": "3.16.9",
+              "release_date": "2024-01-26",
+              "lifecycle": "eol_classic",
+              "source": "https://alpinelinux.org/posts/alpine-3.16.9-3.17.7-3.18.6-released/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86/",
+                "x64": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/x86_64/",
+                "arm64": "https://dl-cdn.alpinelinux.org/alpine/v3.16/releases/aarch64/"
+              },
+              "build_number": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "FreeBSD",
+      "name": "FreeBSD",
+      "icon": "FreeBSD",
+      "groups": [
+        {
+          "key": "release",
+          "name": "Release",
+          "devices": [
+            {
+              "name": "FreeBSD 15.1-RELEASE",
+              "codename": "freebsd-release-15-1-release",
+              "release_version": "15.1-RELEASE",
+              "release_date": "2026-06-16",
+              "lifecycle": "active",
+              "source": "https://www.freebsd.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+                "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FreeBSD 15.0-RELEASE",
+              "codename": "freebsd-release-15-0-release",
+              "release_version": "15.0-RELEASE",
+              "release_date": "2025-12-02",
+              "lifecycle": "eol_classic",
+              "source": "https://www.freebsd.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+                "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FreeBSD 14.5-RELEASE",
+              "codename": "freebsd-release-14-5-release",
+              "release_version": "14.5-RELEASE",
+              "release_date": "2026-09-08",
+              "lifecycle": "active",
+              "source": "https://www.freebsd.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+                "x64": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+                "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FreeBSD 14.4-RELEASE",
+              "codename": "freebsd-release-14-4-release",
+              "release_version": "14.4-RELEASE",
+              "release_date": "2026-03-10",
+              "lifecycle": "active",
+              "source": "https://www.freebsd.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+                "x64": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+                "arm64": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FreeBSD 14.3-RELEASE",
+              "codename": "freebsd-release-14-3-release",
+              "release_version": "14.3-RELEASE",
+              "release_date": "2025-06-10",
+              "lifecycle": "eol_classic",
+              "source": "https://www.freebsd.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+                "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+                "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FreeBSD 13.5-RELEASE",
+              "codename": "freebsd-release-13-5-release",
+              "release_version": "13.5-RELEASE",
+              "release_date": "2025-03-11",
+              "lifecycle": "eol_classic",
+              "source": "https://www.freebsd.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+                "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+                "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FreeBSD 12.4-RELEASE",
+              "codename": "freebsd-release-12-4-release",
+              "release_version": "12.4-RELEASE",
+              "release_date": "2022-12-05",
+              "lifecycle": "eol_classic",
+              "source": "https://www.freebsd.org/releases/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x86",
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x86": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+                "x64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+                "arm64": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/"
+              },
+              "build_number": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Deepin",
+      "name": "deepin",
+      "icon": "Deepin",
+      "groups": [
+        {
+          "key": "desktop",
+          "name": "Desktop",
+          "devices": [
+            {
+              "name": "deepin 25.3.0",
+              "codename": "deepin-desktop-25-3-0",
+              "release_version": "25.3.0",
+              "lifecycle": "active",
+              "source": "https://cdimage.deepin.com/releases/25.3.0/amd64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.deepin.com/releases/25.3.0/amd64/",
+                "arm64": "https://cdimage.deepin.com/releases/25.3.0/arm64/"
+              },
+              "release_date": "2026-11-11"
+            },
+            {
+              "name": "deepin 23.1",
+              "codename": "deepin-desktop-23-1",
+              "release_version": "23.1",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.deepin.com/releases/23.1/amd64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.deepin.com/releases/23.1/amd64/",
+                "arm64": "https://cdimage.deepin.com/releases/23.1/arm64/"
+              },
+              "release_date": "2025-04-16"
+            },
+            {
+              "name": "deepin 20.9",
+              "codename": "deepin-desktop-20-9",
+              "release_version": "20.9",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.deepin.com/releases/20.9/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.deepin.com/releases/20.9/"
+              },
+              "release_date": "2023-04-17"
+            },
+            {
+              "name": "deepin 15.11",
+              "codename": "deepin-desktop-15-11",
+              "release_version": "15.11",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.deepin.com/releases-archive/15.11/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.deepin.com/releases-archive/15.11/"
+              },
+              "release_date": "2019-07-19"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "openEuler",
+      "name": "openEuler",
+      "icon": "openEuler",
+      "groups": [
+        {
+          "key": "lts",
+          "name": "LTS",
+          "devices": [
+            {
+              "name": "openEuler 24.03 LTS SP4",
+              "codename": "open-euler-lts-24-03-lts-sp4",
+              "release_version": "24.03-LTS-SP4",
+              "lifecycle": "lts",
+              "source": "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/x86_64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/x86_64/",
+                "arm64": "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/ISO/aarch64/"
+              },
+              "release_date": "2026-06-30"
+            },
+            {
+              "name": "openEuler 22.03 LTS SP4",
+              "codename": "open-euler-lts-22-03-lts-sp4",
+              "release_version": "22.03-LTS-SP4",
+              "lifecycle": "lts",
+              "source": "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/x86_64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/x86_64/",
+                "arm64": "https://repo.openeuler.org/openEuler-22.03-LTS-SP4/ISO/aarch64/"
+              },
+              "release_date": "2024-06-30"
+            },
+            {
+              "name": "openEuler 20.03 LTS SP4",
+              "codename": "open-euler-lts-20-03-lts-sp4",
+              "release_version": "20.03-LTS-SP4",
+              "lifecycle": "lts",
+              "source": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/x86_64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/x86_64/",
+                "arm64": "https://repo.openeuler.org/openEuler-20.03-LTS-SP4/ISO/aarch64/"
+              },
+              "release_date": "2023-11-30"
+            }
+          ]
+        },
+        {
+          "key": "innovation",
+          "name": "Innovation",
+          "devices": [
+            {
+              "name": "openEuler 26.09",
+              "codename": "open-euler-innovation-26-09",
+              "release_version": "26.09",
+              "lifecycle": "active",
+              "source": "https://repo.openeuler.org/openEuler-26.09/ISO/x86_64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.openeuler.org/openEuler-26.09/ISO/x86_64/",
+                "arm64": "https://repo.openeuler.org/openEuler-26.09/ISO/aarch64/"
+              },
+              "release_date": "2026-09-30"
+            },
+            {
+              "name": "openEuler 25.09",
+              "codename": "open-euler-innovation-25-09",
+              "release_version": "25.09",
+              "lifecycle": "eol_classic",
+              "source": "https://repo.openeuler.org/openEuler-25.09/ISO/x86_64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.openeuler.org/openEuler-25.09/ISO/x86_64/",
+                "arm64": "https://repo.openeuler.org/openEuler-25.09/ISO/aarch64/"
+              },
+              "release_date": "2025-09-30"
+            },
+            {
+              "name": "openEuler 25.03",
+              "codename": "open-euler-innovation-25-03",
+              "release_version": "25.03",
+              "lifecycle": "eol_classic",
+              "source": "https://repo.openeuler.org/openEuler-25.03/ISO/x86_64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://repo.openeuler.org/openEuler-25.03/ISO/x86_64/",
+                "arm64": "https://repo.openeuler.org/openEuler-25.03/ISO/aarch64/"
+              },
+              "release_date": "2025-03-30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Kylin",
+      "name": "Kylin",
+      "icon": "Kylin",
+      "groups": [
+        {
+          "key": "openkylin",
+          "name": "openKylin",
+          "devices": [
+            {
+              "name": "openKylin 3.0 SP1",
+              "codename": "kylin-openkylin-desktop-3-0-sp1",
+              "release_version": "3.0-SP1",
+              "lifecycle": "active",
+              "release_date": "2026-11-12",
+              "source": "https://www.openkylin.top/downloads/index-cn.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.openkylin.top/3.0-SP1/",
+                "arm64": "https://releases.openkylin.top/3.0-SP1/"
+              }
+            },
+            {
+              "name": "openKylin 3.0 Server",
+              "codename": "kylin-openkylin-server-3-0",
+              "release_version": "3.0",
+              "lifecycle": "active",
+              "release_date": "2026-09-16",
+              "source": "https://www.openkylin.top/downloads/index-cn.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.openkylin.top/3.0/",
+                "arm64": "https://releases.openkylin.top/3.0/"
+              }
+            },
+            {
+              "name": "openKylin 2.0 SP2",
+              "codename": "kylin-openkylin-desktop-2-0-sp2",
+              "release_version": "2.0-SP2",
+              "lifecycle": "lts",
+              "release_date": "2026-08-13",
+              "source": "https://www.openkylin.top/downloads/index-cn.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://releases.openkylin.top/2.0-SP2/",
+                "arm64": "https://releases.openkylin.top/2.0-SP2/"
+              }
+            }
+          ]
+        },
+        {
+          "key": "ubuntu-kylin",
+          "name": "Ubuntu Kylin",
+          "devices": [
+            {
+              "name": "Ubuntu Kylin 26.04.1",
+              "codename": "kylin-ubuntu-kylin-26-04-1",
+              "release_version": "26.04.1",
+              "lifecycle": "lts",
+              "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/"
+              },
+              "release_date": "2026-08-27"
+            },
+            {
+              "name": "Ubuntu Kylin 24.04.5",
+              "codename": "kylin-ubuntu-kylin-24-04-5",
+              "release_version": "24.04.5",
+              "lifecycle": "lts",
+              "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/"
+              },
+              "release_date": "2026-09-10"
+            },
+            {
+              "name": "Ubuntu Kylin 22.04.5",
+              "codename": "kylin-ubuntu-kylin-22-04-5",
+              "release_version": "22.04.5",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/"
+              },
+              "release_date": "2024-09-12"
+            },
+            {
+              "name": "Ubuntu Kylin 20.04.6",
+              "codename": "kylin-ubuntu-kylin-20-04-6",
+              "release_version": "20.04.6",
+              "lifecycle": "eol_classic",
+              "source": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/"
+              },
+              "release_date": "2023-03-23"
+            }
+          ]
+        },
+        {
+          "key": "kylinos",
+          "name": "KylinOS",
+          "devices": [
+            {
+              "name": "银河麒麟桌面操作系统 V11（2603 Update1）",
+              "codename": "kylin-kylinos-desktop-v11-2603-update1",
+              "release_version": "V11（2603 Update1）",
+              "lifecycle": "active",
+              "source": "https://www.kylinos.cn/support/trial/download/",
+              "evidence": "official-trial-product-list",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://www.kylinos.cn/support/trial/download/",
+                "arm64": "https://www.kylinos.cn/support/trial/download/"
+              },
+              "notes": "申请页按处理器提供桌面版，ARM64 面板对应飞腾版。",
+              "release_date": "2026-08-18"
+            },
+            {
+              "name": "银河麒麟高级服务器操作系统 V11",
+              "codename": "kylin-kylinos-server-v11",
+              "release_version": "V11",
+              "lifecycle": "active",
+              "source": "https://www.kylinos.cn/support/trial/download/",
+              "evidence": "official-trial-product-list",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://www.kylinos.cn/support/trial/download/",
+                "arm64": "https://www.kylinos.cn/support/trial/download/"
+              },
+              "notes": "申请页分别列有 X86 版与 ARM64 版。",
+              "release_date": "2025-07-15"
+            },
+            {
+              "name": "银河麒麟桌面操作系统 V10",
+              "codename": "kylin-kylinos-desktop-v10",
+              "release_version": "V10",
+              "lifecycle": "active",
+              "source": "https://www.kylinos.cn/support/trial/download/",
+              "evidence": "official-trial-product-list",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://www.kylinos.cn/support/trial/download/",
+                "arm64": "https://www.kylinos.cn/support/trial/download/"
+              },
+              "notes": "申请页按处理器提供桌面版，ARM64 面板对应飞腾版。",
+              "release_date": "2025-04-30"
+            },
+            {
+              "name": "银河麒麟高级服务器操作系统 V10",
+              "codename": "kylin-kylinos-server-v10",
+              "release_version": "V10",
+              "lifecycle": "active",
+              "source": "https://www.kylinos.cn/support/trial/download/",
+              "evidence": "official-trial-product-list",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://www.kylinos.cn/support/trial/download/",
+                "arm64": "https://www.kylinos.cn/support/trial/download/"
+              },
+              "notes": "申请页分别列有 X86 版与 ARM64 版。",
+              "release_date": "2024-04-26"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "OpenWrt",
+      "name": "OpenWrt",
+      "icon": "OpenWrt",
+      "groups": [
+        {
+          "key": "stable",
+          "name": "Stable",
+          "devices": [
+            {
+              "name": "OpenWrt 25.12.6",
+              "codename": "openwrt-25-12-6",
+              "release_version": "25.12.6",
+              "release_date": "2026-10-18",
+              "lifecycle": "active",
+              "source": "https://openwrt.org/releases/25.12/notes-25.12.6",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/",
+                "x86": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/generic/",
+                "arm64": "https://downloads.openwrt.org/releases/25.12.6/targets/armsr/armv8/"
+              }
+            },
+            {
+              "name": "OpenWrt 24.10.8",
+              "codename": "openwrt-24-10-8",
+              "release_version": "24.10.8",
+              "release_date": "2026-07-26",
+              "lifecycle": "eol_classic",
+              "source": "https://openwrt.org/releases/24.10/notes-24.10.8",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/",
+                "x86": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/generic/",
+                "arm64": "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/"
+              }
+            },
+            {
+              "name": "OpenWrt 23.05.6",
+              "codename": "openwrt-23-05-6",
+              "release_version": "23.05.6",
+              "release_date": "2025-08-20",
+              "lifecycle": "eol_classic",
+              "source": "https://openwrt.org/releases/23.05/notes-23.05.6",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archive.openwrt.org/releases/23.05.6/targets/x86/64/",
+                "x86": "https://archive.openwrt.org/releases/23.05.6/targets/x86/generic/",
+                "arm64": "https://archive.openwrt.org/releases/23.05.6/targets/armsr/armv8/"
+              }
+            },
+            {
+              "name": "OpenWrt 22.03.7",
+              "codename": "openwrt-22-03-7",
+              "release_version": "22.03.7",
+              "release_date": "2024-07-25",
+              "lifecycle": "eol_classic",
+              "source": "https://openwrt.org/releases/22.03/notes-22.03.7",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archive.openwrt.org/releases/22.03.7/targets/x86/64/",
+                "x86": "https://archive.openwrt.org/releases/22.03.7/targets/x86/generic/"
+              }
+            },
+            {
+              "name": "OpenWrt 21.02.7",
+              "codename": "openwrt-21-02-7",
+              "release_version": "21.02.7",
+              "release_date": "2023-05-01",
+              "lifecycle": "eol_classic",
+              "source": "https://openwrt.org/releases/21.02/notes-21.02.7",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archive.openwrt.org/releases/21.02.7/targets/x86/64/",
+                "x86": "https://archive.openwrt.org/releases/21.02.7/targets/x86/generic/"
+              }
+            },
+            {
+              "name": "OpenWrt 19.07.10",
+              "codename": "openwrt-19-07-10",
+              "release_version": "19.07.10",
+              "release_date": "2022-04-20",
+              "lifecycle": "eol_classic",
+              "source": "https://openwrt.org/releases/19.07/notes-19.07.10",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://archive.openwrt.org/releases/19.07.10/targets/x86/64/",
+                "x86": "https://archive.openwrt.org/releases/19.07.10/targets/x86/generic/"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "iStoreOS",
+      "name": "iStoreOS",
+      "icon": "iStoreOS",
+      "groups": [
+        {
+          "key": "stable",
+          "name": "Stable",
+          "devices": [
+            {
+              "name": "iStoreOS 25.12.6-2026112721",
+              "codename": "istoreos-25-12-6-2026112721",
+              "release_version": "25.12.6-2026112721",
+              "release_date": "2026-11-27",
+              "lifecycle": "active",
+              "source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+                "arm64": "https://fw.koolcenter.com/iStoreOS/armsr/"
+              }
+            },
+            {
+              "name": "iStoreOS 24.10.8-2026073111",
+              "codename": "istoreos-24-10-8-2026073111",
+              "release_version": "24.10.8-2026073111",
+              "release_date": "2026-07-31",
+              "lifecycle": "eol_classic",
+              "source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "arm64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+                "arm64": "https://fw.koolcenter.com/iStoreOS/armsr/"
+              }
+            },
+            {
+              "name": "iStoreOS 22.03.7-2025050912",
+              "codename": "istoreos-22-03-7-2025050912",
+              "release_version": "22.03.7-2025050912",
+              "release_date": "2025-05-09",
+              "lifecycle": "eol_classic",
+              "source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "FnOS",
+      "name": "fnOS",
+      "icon": "FnOS",
+      "groups": [
+        {
+          "key": "release",
+          "name": "Release",
+          "devices": [
+            {
+              "name": "fnOS 1.2.1202",
+              "codename": "fnos-1-2-1202",
+              "release_version": "1.2.1202",
+              "release_date": "2026-12-03",
+              "lifecycle": "active",
+              "source": "https://fnnas.com/download",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://fnnas.com/download"
+              }
+            },
+            {
+              "name": "fnOS 1.2.1011 ARM64 UEFI",
+              "codename": "fnos-arm64-1-2-1011",
+              "release_version": "1.2.1011",
+              "release_date": "2026-11-16",
+              "lifecycle": "active",
+              "source": "https://fnnas.com/download-arm",
+              "evidence": "official-release-index",
+              "architectures": [
+                "arm64"
+              ],
+              "default_architecture": "arm64",
+              "architecture_sources": {
+                "arm64": "https://fnnas.com/download-arm"
+              },
+              "notes": "通用 UEFI ARM64 安装镜像 ISO，支持虚拟机及通用 UEFI ARM64 硬件平台。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "TrueNAS",
+      "name": "TrueNAS",
+      "icon": "TrueNAS",
+      "groups": [
+        {
+          "key": "scale",
+          "name": "Community Edition / SCALE",
+          "devices": [
+            {
+              "name": "TrueNAS Community Edition 25.10.8",
+              "codename": "truenas-scale-25-10-8",
+              "release_version": "25.10.8",
+              "release_date": "2026-11-05",
+              "lifecycle": "active",
+              "source": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/"
+              }
+            },
+            {
+              "name": "TrueNAS Community Edition 25.04.2.6",
+              "codename": "truenas-scale-25-04-2-6",
+              "release_version": "25.04.2.6",
+              "release_date": "2025-10-30",
+              "lifecycle": "eol_classic",
+              "source": "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/"
+              }
+            },
+            {
+              "name": "TrueNAS SCALE 24.10.2.4",
+              "codename": "truenas-scale-24-10-2-4",
+              "release_version": "24.10.2.4",
+              "release_date": "2025-08-07",
+              "lifecycle": "eol_classic",
+              "source": "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/"
+              }
+            },
+            {
+              "name": "TrueNAS SCALE 24.04.2.5",
+              "codename": "truenas-scale-24-04-2-5",
+              "release_version": "24.04.2.5",
+              "release_date": "2024-11-08",
+              "lifecycle": "eol_classic",
+              "source": "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/"
+              }
+            },
+            {
+              "name": "TrueNAS SCALE 23.10.2",
+              "codename": "truenas-scale-23-10-2",
+              "release_version": "23.10.2",
+              "release_date": "2024-02-22",
+              "lifecycle": "eol_classic",
+              "source": "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/"
+              }
+            },
+            {
+              "name": "TrueNAS SCALE 22.12.4.2",
+              "codename": "truenas-scale-22-12-4-2",
+              "release_version": "22.12.4.2",
+              "release_date": "2023-10-13",
+              "lifecycle": "eol_classic",
+              "source": "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/"
+              }
+            }
+          ]
+        },
+        {
+          "key": "core",
+          "name": "CORE",
+          "devices": [
+            {
+              "name": "TrueNAS CORE 13.3-U1.2",
+              "codename": "truenas-core-13-3-u1-2",
+              "release_version": "13.3-U1.2",
+              "release_date": "2025-04-29",
+              "lifecycle": "eol_classic",
+              "source": "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.freenas.org/13.3/STABLE/U1.2/x64/"
+              }
+            },
+            {
+              "name": "TrueNAS CORE 13.0-U6.8",
+              "codename": "truenas-core-13-0-u6-8",
+              "release_version": "13.0-U6.8",
+              "release_date": "2025-07-14",
+              "lifecycle": "eol_classic",
+              "source": "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://download.freenas.org/13.0/STABLE/U6.8/x64/"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Unraid",
+      "name": "Unraid",
+      "icon": "Unraid",
+      "groups": [
+        {
+          "key": "stable",
+          "name": "Stable",
+          "devices": [
+            {
+              "name": "Unraid 7.4.1",
+              "codename": "unraid-7-4-1",
+              "release_version": "7.4.1",
+              "release_date": "2026-11-20",
+              "lifecycle": "active",
+              "source": "https://releases.unraid.net/json?includePublic=1",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://docs.unraid.net/unraid-os/download_list/"
+              }
+            },
+            {
+              "name": "Unraid 7.3.6",
+              "codename": "unraid-7-3-6",
+              "release_version": "7.3.6",
+              "release_date": "2026-11-20",
+              "lifecycle": "active",
+              "source": "https://releases.unraid.net/json?includePublic=1",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://docs.unraid.net/unraid-os/download_list/"
+              }
+            },
+            {
+              "name": "Unraid 6.12.15",
+              "codename": "unraid-6-12-15",
+              "release_version": "6.12.15",
+              "release_date": "2025-01-21",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.unraid.net/json?includePublic=1",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://docs.unraid.net/unraid-os/download_list/"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "Android",
+      "name": "Android",
+      "icon": "Android",
+      "groups": [
+        {
+          "key": "bliss-os",
+          "name": "Bliss OS",
+          "devices": [
+            {
+              "name": "Bliss OS 16.9.7",
+              "codename": "android-bliss-os-16-9-7",
+              "release_version": "16.9.7",
+              "release_date": "2024-10-12",
+              "lifecycle": "eol_classic",
+              "source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Bliss OS 15.9.2",
+              "codename": "android-bliss-os-15-9-2",
+              "release_version": "15.9.2",
+              "release_date": "2024-10-11",
+              "lifecycle": "eol_classic",
+              "source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Bliss OS 14.10.3",
+              "codename": "android-bliss-os-14-10-3",
+              "release_version": "14.10.3",
+              "release_date": "2024-10-12",
+              "lifecycle": "eol_classic",
+              "source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/"
+              },
+              "build_number": null
+            }
+          ]
+        },
+        {
+          "key": "android-x86",
+          "name": "Android-x86",
+          "devices": [
+            {
+              "name": "Android-x86 9.0-r2",
+              "codename": "android-x86-9-0-r2",
+              "release_version": "9.0-r2",
+              "release_date": "2020-03-25",
+              "lifecycle": "eol_classic",
+              "source": "https://www.android-x86.org/releases/releasenote-9-0-r2.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://sourceforge.net/projects/android-x86/files/Release%209.0/",
+                "x86": "https://sourceforge.net/projects/android-x86/files/Release%209.0/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Android-x86 8.1-r6",
+              "codename": "android-x86-8-1-r6",
+              "release_version": "8.1-r6",
+              "release_date": "2021-06-23",
+              "lifecycle": "eol_classic",
+              "source": "https://www.android-x86.org/releases/releasenote-8-1-r6.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://sourceforge.net/projects/android-x86/files/Release%208.1/",
+                "x86": "https://sourceforge.net/projects/android-x86/files/Release%208.1/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "Android-x86 7.1-r5",
+              "codename": "android-x86-7-1-r5",
+              "release_version": "7.1-r5",
+              "release_date": "2021-02-14",
+              "lifecycle": "eol_classic",
+              "source": "https://www.android-x86.org/releases/releasenote-7-1-r5.html",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64",
+                "x86"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://sourceforge.net/projects/android-x86/files/Release%207.1/",
+                "x86": "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
+              },
+              "build_number": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "ChromeOS",
+      "name": "ChromeOS Flex",
+      "icon": "ChromeOS",
+      "groups": [
+        {
+          "key": "flex",
+          "name": "Flex",
+          "devices": [
+            {
+              "name": "ChromeOS Flex 158",
+              "codename": "chromeos-flex-16868-29-0",
+              "release_version": "16868.29.0",
+              "release_date": "2026-11-30",
+              "lifecycle": "active",
+              "source": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json"
+              },
+              "build_number": "16868.29.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "os_type": "FydeOS",
+      "name": "FydeOS",
+      "icon": "FydeOS",
+      "groups": [
+        {
+          "key": "pc",
+          "name": "for PC",
+          "devices": [
+            {
+              "name": "FydeOS for PC 23.1",
+              "codename": "fydeos-pc-23-1",
+              "release_version": "23.1",
+              "release_date": "2026-10-28",
+              "lifecycle": "active",
+              "source": "https://fydeos.io/download/pc/apu/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://fydeos.io/download/pc/apu/"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FydeOS for PC 18.1",
+              "codename": "fydeos-pc-18-1",
+              "release_version": "18.1",
+              "release_date": "2024-07-09",
+              "lifecycle": "eol_classic",
+              "source": "https://community.fydeos.io/t/topic/23786",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://community.fydeos.io/t/topic/23786"
+              },
+              "build_number": null
+            },
+            {
+              "name": "FydeOS for PC 17.1",
+              "codename": "fydeos-pc-17-1",
+              "release_version": "17.1",
+              "release_date": "2023-11-17",
+              "lifecycle": "eol_classic",
+              "source": "https://community.fydeos.io/t/topic/23786",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://community.fydeos.io/t/topic/23786"
+              },
+              "build_number": null
+            }
+          ]
+        },
+        {
+          "key": "vm",
+          "name": "for VM",
+          "devices": [
+            {
+              "name": "FydeOS for VMware 23.1 Preview1",
+              "codename": "fydeos-vm-23-1-preview1",
+              "release_version": "23.1 Preview1",
+              "release_date": "2026-10-30",
+              "lifecycle": "active",
+              "source": "https://fydeos.io/download/vm/x86_64/",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://fydeos.io/download/vm/x86_64/"
+              },
+              "build_number": null
+            }
+          ]
+        },
+        {
+          "key": "openfyde",
+          "name": "openFyde",
+          "devices": [
+            {
+              "name": "openFyde r144",
+              "codename": "fydeos-openfyde-r144",
+              "release_version": "r144",
+              "release_date": "2026-03-18",
+              "lifecycle": "active",
+              "source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144"
+              },
+              "build_number": null
+            },
+            {
+              "name": "openFyde r132",
+              "codename": "fydeos-openfyde-r132",
+              "release_version": "r132",
+              "release_date": "2025-06-04",
+              "lifecycle": "eol_classic",
+              "source": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132"
+              },
+              "build_number": null
+            }
           ]
         }
       ]
@@ -7372,7 +11833,7 @@
       "architecture": "arm64"
     }
   ],
-  "route_total": 453,
+  "route_total": 636,
   "version_aliases": [
     {
       "codename": "windows-xp-tablet-pc-edition",
@@ -7399,44 +11860,12 @@
       "base_version_id": "windows-xp-service-pack-2"
     },
     {
-      "codename": "windows-10-2015-ltsb",
-      "base_version_id": "windows-10-1507"
-    },
-    {
-      "codename": "windows-10-2016-ltsb",
-      "base_version_id": "windows-10-1607"
-    },
-    {
-      "codename": "windows-10-enterprise-ltsc-2019",
-      "base_version_id": "windows-10-1809"
-    },
-    {
-      "codename": "windows-10-enterprise-ltsc-2021",
-      "base_version_id": "windows-10-21h2"
-    },
-    {
-      "codename": "windows-11-enterprise-ltsc-2024",
-      "base_version_id": "windows-11-24h2"
-    },
-    {
-      "codename": "windows-11-iot-enterprise-ltsc-2024",
-      "base_version_id": "windows-11-24h2"
-    },
-    {
-      "codename": "windows-10-iot-enterprise-ltsc-2021",
-      "base_version_id": "windows-10-21h2"
-    },
-    {
-      "codename": "windows-10-iot-enterprise-ltsc-2019",
-      "base_version_id": "windows-10-1809"
-    },
-    {
       "codename": "windows-10-iot-enterprise-ltsb-2016",
-      "base_version_id": "windows-10-1607"
+      "base_version_id": "windows-10-2016-ltsb"
     },
     {
       "codename": "windows-10-iot-enterprise-ltsb-2015",
-      "base_version_id": "windows-10-1507"
+      "base_version_id": "windows-10-2015-ltsb"
     },
     {
       "codename": "windows-10-iot-enterprise-22h2",
@@ -7520,10 +11949,10 @@
     }
   ],
   "windows_build_audit": {
-    "checked_on": "2026-10-23",
+    "checked_on": "2026-12-06",
     "definition": "Base OS build; string for a single base, array only for a product family spanning multiple documented bases. Product version, SKU suite number and ADK package version are not substituted for OS build.",
-    "windows_records": 196,
-    "visible_windows_records": 131,
+    "windows_records": 204,
+    "visible_windows_records": 152,
     "pe10_base_builds": [
       "28000",
       "26100",
@@ -7541,7 +11970,7 @@
       "10586",
       "10240"
     ],
-    "known_build_records": 186,
+    "known_build_records": 194,
     "unverified_build_ids": [
       "windows-3-0a",
       "windows-3-0",
@@ -7564,5 +11993,40 @@
       "windows-nt-3-1-service-pack-2"
     ],
     "protected_scope": "Server navigation remains ten mainline/R2 entries; 65 hidden Server records remain hidden. IoT Core names/architectures/directory and all Ubuntu data are unchanged. No image/Hyper-V-test relation model is introduced."
+  },
+  "shard_merge": {
+    "merged_on": "2026-12-06",
+    "included_shards": [
+      "debian",
+      "linux-mint",
+      "kali",
+      "fedora",
+      "centos",
+      "rhel",
+      "rocky-linux",
+      "alma-linux",
+      "arch-linux",
+      "manjaro",
+      "nixos",
+      "opensuse",
+      "alpine",
+      "freebsd",
+      "deepin",
+      "open-euler",
+      "kylin",
+      "openwrt",
+      "istoreos",
+      "fnos",
+      "truenas",
+      "unraid",
+      "android",
+      "chromeos",
+      "fydeos"
+    ],
+    "pending_shards": [],
+    "skipped_os_types": [
+      "Linux",
+      "MacOS"
+    ]
   }
 }

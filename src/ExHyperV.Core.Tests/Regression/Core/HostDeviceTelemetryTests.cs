@@ -252,18 +252,18 @@ public sealed class HostDeviceTelemetryTests
     {
         Assert.AreEqual("LPDDR5 8448 MT/s",
             HostSystemInfoService.FormatMemoryDisplaySpec([(35u, 35u, 8448u, 8448u)]));
-        Assert.AreEqual("DDR5 5600 MT/s (2 根)",
+        Assert.AreEqual("DDR5 5600 MT/s",
             HostSystemInfoService.FormatMemoryDisplaySpec([(34u, 0u, 5600u, 5600u), (34u, 0u, 5600u, 5600u)]));
-        Assert.AreEqual("DDR5 4800 MT/s (4 根)",
+        Assert.AreEqual("DDR5 4800 MT/s",
             HostSystemInfoService.FormatMemoryDisplaySpec([
                 (34u, 0u, 4800u, 6000u), (34u, 0u, 4800u, 5600u),
                 (34u, 0u, 4800u, 6000u), (34u, 0u, 4800u, 5600u)
             ]));
-        Assert.AreEqual("DDR3 1600 MT/s (2 根)",
+        Assert.AreEqual("DDR3 1600 MT/s",
             HostSystemInfoService.FormatMemoryDisplaySpec([(0u, 24u, 0u, 1600u), (0u, 24u, null, 1600u)]));
         Assert.AreEqual(string.Empty,
             HostSystemInfoService.FormatMemoryDisplaySpec([(2u, 2u, 0u, 0u)]));
-        Assert.AreEqual("2 根内存",
+        Assert.AreEqual(string.Empty,
             HostSystemInfoService.FormatMemoryDisplaySpec([(0u, 0u, 0u, 0u), (0u, 0u, 0u, 0u)]));
         Assert.AreEqual(string.Empty, HostSystemInfoService.FormatMemoryDisplaySpec([]));
     }

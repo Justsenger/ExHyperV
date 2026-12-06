@@ -3,8 +3,8 @@
   font-size: 14px;
   font-weight: 600;
   --topbar-height: 68px;
-  --sidebar-width: 348px;
-  --nav-indent: 28px;
+  --sidebar-width: 264px;
+  --nav-indent: 18px;
   --topbar-bg: #081224;
   --background: #020610;
   --text: #eef5ff;
@@ -161,7 +161,7 @@ svg { display: block; fill: currentColor; flex-shrink: 0; }
   background: var(--searchColor);
   border: 1px solid var(--ui-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  margin: 0 14px 14px;
+  margin: 0 12px 12px;
   padding: 0;
   transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
 }
@@ -214,15 +214,15 @@ svg { display: block; fill: currentColor; flex-shrink: 0; }
   align-items: center;
   gap: 0;
   width: 100%;
-  min-height: 42px;
-  line-height: 42px;
-  padding: 0 16px;
+  min-height: 40px;
+  line-height: 40px;
+  padding: 0 10px 0 14px;
   border: 0;
   outline: 0;
   background: transparent;
   color: rgba(235, 244, 255, 0.90);
   text-align: start;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   transition: background-color .14s ease, color .14s ease;
 }
@@ -234,9 +234,9 @@ svg { display: block; fill: currentColor; flex-shrink: 0; }
   text-overflow: clip;
 }
 .dropdown-arrow {
-  width: 24px;
-  height: 20px;
-  margin-right: 10px;
+  width: 20px;
+  height: 18px;
+  margin-right: 4px;
   opacity: 0.65;
   transition: transform .2s ease, opacity .15s ease;
 }
@@ -245,34 +245,40 @@ li.active > .collapsible-header > .dropdown-arrow {
   opacity: 0.95;
 }
 .system-icon {
-  width: 22px;
-  height: 20px;
+  display: block;
+  width: 19px;
+  height: 19px;
   margin-right: 10px;
-  opacity: 0.9;
+  object-fit: contain;
+  flex-shrink: 0;
+  opacity: 0.94;
+}
+.system-icon[data-system="Debian"] {
+  filter: brightness(1.42) saturate(1.18);
 }
 .collapsible-header:hover {
   background: var(--highlightSelection);
   color: #ffffff;
 }
 .collapsible-body { padding-top: 4px; }
-.system-subcategories > li > .collapsible-header { padding-left: 48px; }
-.version-collections > li > .collapsible-header { padding-left: 62px; font-size: 13px; }
+.system-subcategories > li > .collapsible-header { padding-left: 38px; }
+.version-collections > li > .collapsible-header { padding-left: 48px; font-size: 12.5px; }
 
 .version-list {
-  margin-left: 34px;
-  margin-right: 12px;
+  margin-left: 24px;
+  margin-right: 10px;
 }
 .version-list.collection-versions {
-  margin-left: calc(40px + var(--nav-indent));
+  margin-left: calc(30px + var(--nav-indent));
 }
 .version-list > li > a {
   display: flex;
   align-items: center;
-  padding: 0 18px;
-  line-height: 38px;
-  min-height: 38px;
+  padding: 0 14px;
+  line-height: 36px;
+  min-height: 36px;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: rgba(218, 232, 250, 0.82);
   border-radius: 9px;
@@ -305,12 +311,12 @@ li.active > .collapsible-header > .dropdown-arrow {
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: 38px;
-  line-height: 38px;
-  margin: 0 12px 0 48px;
-  padding: 0 14px;
+  min-height: 36px;
+  line-height: 36px;
+  margin: 0 10px 0 38px;
+  padding: 0 12px;
   border-radius: 9px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: rgba(218, 232, 250, 0.82);
   white-space: nowrap;
@@ -344,8 +350,8 @@ li.active > .collapsible-header > .dropdown-arrow {
   outline-offset: -2px;
 }
 
-.navigation-tree > li > .collapsible-header { padding-left: calc(62px + var(--tree-depth) * var(--nav-indent)); }
-.navigation-tree > li > .single-product-link { margin-left: calc(48px + var(--tree-depth) * var(--nav-indent)); }
+.navigation-tree > li > .collapsible-header { padding-left: calc(48px + var(--tree-depth) * var(--nav-indent)); }
+.navigation-tree > li > .single-product-link { margin-left: calc(38px + var(--tree-depth) * var(--nav-indent)); }
 
 [data-full-name].has-name-overflow > .nav-label { padding-right: 26px; }
 .name-info {
@@ -365,7 +371,7 @@ li.active > .collapsible-header > .dropdown-arrow {
   opacity: .85;
   z-index: 1;
 }
-.collapsible-header + .name-info { right: 44px; top: 11px; }
+.collapsible-header + .name-info { right: 34px; top: 10px; }
 .name-info svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .name-info:hover, .name-info:focus-visible { color: var(--text); opacity: 1; outline: 1px solid var(--accent); outline-offset: 2px; }
 

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "os_id": "manjaro",
+  "os_type": "Manjaro",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://manjaro.org/products/download/x86",
+    "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+    "https://sourceforge.net/projects/manjarolinux/files/"
+  ],
+  "scope_summary": "当前稳定主线的 KDE Plasma、GNOME 和 Xfce 桌面安装盘。",
+  "records": {
+    "manjaro-27-0-kde": {
+      "version_source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/kde/27.0/manjaro-kde-27.0-261123-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/kde/27.0/manjaro-kde-27.0-261123-linux618.iso/download",
+          "https://manjaro.org/products/download/x86"
+        ]
+      }
+    },
+    "manjaro-27-0-gnome": {
+      "version_source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/gnome/27.0/manjaro-gnome-27.0-261123-linux618.iso/download",
+          "https://manjaro.org/products/download/x86"
+        ]
+      }
+    },
+    "manjaro-27-0-xfce": {
+      "version_source": "https://forum.manjaro.org/t/stable-update-2026-11-23-gnome-51-plasma-6-8-cinnamon-6-8-cosmic-1-11-0/191404",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.manjaro.org/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso",
+          "https://sourceforge.net/projects/manjarolinux/files/xfce/27.0/manjaro-xfce-27.0-261123-linux618.iso/download",
+          "https://manjaro.org/products/download/x86"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "Raspberry Pi、PinePhone 等设备镜像",
+      "reason": "面向特定板卡或手机。"
+    },
+    {
+      "name": "Manjaro ARM Generic EFI",
+      "reason": "ARM 团队另行发布，未核实对应 27.0 桌面主线的通用安装介质。",
+      "url": "https://manjaro.org/products/download/arm/?device=Generic+EFI"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "os_id": "rocky-linux",
+  "os_type": "RockyLinux",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://docs.rockylinux.org/releases/",
+    "https://download.rockylinux.org/pub/rocky/"
+  ],
+  "scope_summary": "收录 8 至 10 各主线最新正式点版，每版合列 DVD、Minimal 和 Boot 安装介质。",
+  "records": {
+    "rocky-linux-10-3": {
+      "version_source": "https://docs.rockylinux.org/releases/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso"
+        ],
+        "arm64": [
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
+        "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-9-9": {
+      "version_source": "https://docs.rockylinux.org/releases/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso"
+        ],
+        "arm64": [
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
+        "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM"
+      ]
+    },
+    "rocky-linux-8-10": {
+      "version_source": "https://docs.rockylinux.org/releases/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso"
+        ],
+        "arm64": [
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
+        "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM"
+      ]
+    }
+  },
+  "excluded_items": []
+}

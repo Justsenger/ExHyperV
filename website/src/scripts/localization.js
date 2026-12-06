@@ -1,6 +1,6 @@
 import { interfaceLanguage, languageStorageKey, normalizeLanguage, normalizeLanguagePreference } from '../data/languages.js';
 import { translate, translateGpuSignal } from '../data/interface-text.js';
-import { selectImageSources, sourceHref } from '../data/image-source-selection.js';
+import { selectImageSources, sourceHref, sourceFormatTag } from '../data/image-source-selection.js';
 
 const cachedSourceOptions = new WeakMap();
 
@@ -26,13 +26,13 @@ function readVars(element) {
   try { return JSON.parse(raw); } catch { return undefined; }
 }
 
-function updateSources(language, rootDoc = document) {
+function updateSources(mirrorLanguage, uiLanguage = mirrorLanguage, rootDoc = document) {
   for (const row of rootDoc.querySelectorAll('[data-image-sources]')) {
     if (!cachedSourceOptions.has(row)) {
       const options = row.querySelector('[data-image-source-options]');
       try { cachedSourceOptions.set(row, JSON.parse(options?.textContent || '[]')); } catch { cachedSourceOptions.set(row, []); }
     }
-    const sources = selectImageSources(cachedSourceOptions.get(row), { language });
+    const sources = selectImageSources(cachedSourceOptions.get(row), { language: mirrorLanguage, uiLanguage });
     const list = row.querySelector('.sources-list');
     const template = row.querySelector('[data-image-source-template]');
     if (!list || !template) continue;
@@ -45,8 +45,20 @@ function updateSources(language, rootDoc = document) {
       link.dataset.sourceMatch = source.match;
       link.dataset.sourceStatus = source.verification?.status || 'not_checked';
       link.dataset.sourceLanguage = source.language;
+      if (source.media_format) link.dataset.sourceFormat = source.media_format;
+      if (source.auth_required) link.dataset.sourceAuth = 'true';
       if (source.language !== 'und') link.hreflang = source.language;
-      item.querySelector('span').textContent = source.displayLabel + (source.match === 'search_candidate' ? ` ${translate('searchSuffix', language)}` : '');
+      const labelEl = item.querySelector('[data-source-label]') || item.querySelector('span');
+      labelEl.textContent = source.displayLabel + (source.match === 'search_candidate' ? ` ${translate('searchSuffix', uiLanguage)}` : '');
+      const badgeEl = item.querySelector('[data-source-badge]');
+      if (badgeEl) {
+        const formatTag = String(source.media_format || '').toUpperCase() === 'INSTALLER'
+          ? translate('installerFormat', uiLanguage)
+          : sourceFormatTag(source);
+        const tag = source.auth_required ? translate('authRequired', uiLanguage) : formatTag;
+        badgeEl.textContent = tag;
+        badgeEl.hidden = !tag;
+      }
       fragment.append(item);
     }
     list.replaceChildren(fragment);
@@ -177,7 +189,7 @@ export function initializeLocalization(preference, rootDoc = document) {
       : `${title} | ExHyperV${main?.dataset.version ? ` ${translate('wiki', language)}` : ''}`;
     main?.setAttribute('aria-label', `${title} ${translate('content', language)}`);
   }
-  updateSources(mirrorLanguage, rootDoc);
+  updateSources(mirrorLanguage, language, rootDoc);
   rootDoc.documentElement?.classList.remove('i18n-pending');
   if (rootDoc === document && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('exhyperv:language-change', {

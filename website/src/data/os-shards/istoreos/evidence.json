@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "os_id": "istoreos",
+  "os_type": "iStoreOS",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://fw.koolcenter.com/iStoreOS/",
+    "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+    "https://fw.koolcenter.com/iStoreOS/x86_64/",
+    "https://fw.koolcenter.com/iStoreOS/armsr/",
+    "https://doc.linkease.com/zh/guide/istoreos/"
+  ],
+  "scope_summary": "25.12、24.10、22.03 三个系列各取最新通用 x64（UEFI 与传统 BIOS）构建，匹配相同构建号的通用 ARM64 UEFI 镜像。",
+  "records": {
+    "istoreos-25-12-6-2026112721": {
+      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-25.12.6-2026112721-x86-64-squashfs-combined-efi.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-25.12.6-2026112721-x86-64-squashfs-combined.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/"
+        ],
+        "arm64": [
+          "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-25.12.6-2026112721-armsr-squashfs-combined-efi.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/"
+        ]
+      }
+    },
+    "istoreos-24-10-8-2026073111": {
+      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-24.10.8-2026073111-x86-64-squashfs-combined-efi.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-24.10.8-2026073111-x86-64-squashfs-combined.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/"
+        ],
+        "arm64": [
+          "https://fw.koolcenter.com/iStoreOS/armsr/istoreos-24.10.8-2026073111-armsr-squashfs-combined-efi.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/"
+        ]
+      }
+    },
+    "istoreos-22-03-7-2025050912": {
+      "version_source": "https://fw.koolcenter.com/iStoreOS/x86_64_efi/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://fw.koolcenter.com/iStoreOS/x86_64_efi/istoreos-22.03.7-2025050912-x86-64-squashfs-combined-efi.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/x86_64/istoreos-22.03.7-2025050912-x86-64-squashfs-combined.img.gz",
+          "https://fw.koolcenter.com/iStoreOS/"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "R2S、R4S、R5S、H68K、EasePi 与树莓派固件",
+      "reason": "按设备定制构建，仅收录通用 x86_64 与 ARM64 SystemReady 镜像。",
+      "url": "https://fw.koolcenter.com/iStoreOS/"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -73,8 +75,10 @@ internal static class GpuWindowsPlanMergerAndExecutor
         // Merge Intel runtime values by display-class slot and MDF COM paths by registry view.
         var intelBySubKey = new Dictionary<string, GpuIntelRuntimeSpec>(StringComparer.OrdinalIgnoreCase);
         var intelMdfByView = new Dictionary<GpuRegistryView, GpuIntelMdfSpec>();
+        var vgpuMetadata = new List<GpuVgpuDriverMetadataSpec>();
         foreach (GpuWindowsVendorPlan plan in orderedPlans)
         {
+            vgpuMetadata.AddRange(plan.VgpuMetadataSpecs ?? Array.Empty<GpuVgpuDriverMetadataSpec>());
             if (plan.IntelMdfSpecs != null)
             {
                 foreach (GpuIntelMdfSpec mdf in plan.IntelMdfSpecs)
@@ -150,13 +154,14 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 if (!PeArchitectureInspector.MatchesRegistryView(vk.BinaryArchitecture, guestCapabilities.NativeArchitecture, vk.View))
                     continue;
 
-                string key = $"{vk.View}|{vk.GuestJsonPath}";
+                string key = $"{(vk.IsVulkanSc ? "VKSC" : "VK")}|{vk.View}|{vk.GuestJsonPath}";
                 if (vulkanByViewAndPath.TryGetValue(key, out var prevVk))
                 {
                     vulkanByViewAndPath[key] = prevVk with
                     {
-                        IsDriverIcd = prevVk.IsDriverIcd || vk.IsDriverIcd,
-                        IsImplicitLayer = prevVk.IsImplicitLayer || vk.IsImplicitLayer
+                        IsDriverIcd = vk.IsVulkanSc ? false : (prevVk.IsDriverIcd || vk.IsDriverIcd),
+                        IsImplicitLayer = vk.IsVulkanSc ? false : (prevVk.IsImplicitLayer || vk.IsImplicitLayer),
+                        IsVulkanSc = prevVk.IsVulkanSc || vk.IsVulkanSc
                     };
                 }
                 else
@@ -210,7 +215,11 @@ internal static class GpuWindowsPlanMergerAndExecutor
             openClByViewAndPath.Values.OrderBy(o => o.View).ThenBy(o => o.GuestDllPath, StringComparer.OrdinalIgnoreCase).ToArray(),
             mergedNgx,
             mergedDrs,
-            intelMdfByView.Values.OrderBy(m => m.View).ToArray());
+            intelMdfByView.Values.OrderBy(m => m.View).ToArray(),
+            vgpuMetadata
+                .GroupBy(x => $"{x.PartitionChannelGuid ?? string.Empty}|{x.HostInstanceId ?? string.Empty}|{x.Vendor}|{x.PrimaryPackageName}|{x.DriverVersion}", StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .ToArray());
     }
 
     private static readonly HashSet<string> ProtectedGuestRedistributableNames = new(StringComparer.OrdinalIgnoreCase)
@@ -370,7 +379,9 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     new EnumerationOptions
                     {
                         MatchCasing = MatchCasing.CaseInsensitive,
-                        RecurseSubdirectories = string.IsNullOrEmpty(relDir)
+                        RecurseSubdirectories = string.IsNullOrEmpty(relDir),
+                        AttributesToSkip = FileAttributes.ReparsePoint,
+                        IgnoreInaccessible = true
                     }))
                 {
                     string relInPkg = Path.GetRelativePath(pkgRoot, f.FullName);
@@ -424,12 +435,13 @@ internal static class GpuWindowsPlanMergerAndExecutor
             $"{rightRule.PackagePlan.PrimaryPackageName}|{rightFile.FullName}");
     }
 
-    internal static void ApplySystemHivePlan(
+    internal static int ApplySystemHivePlan(
         RegistryKey mountedSystemRoot,
         string mountKeyName,
         GpuWindowsMergedPlan plan,
         Action<string>? onWarning = null)
     {
+        int vgpuMetadataUpdatedSlots = 0;
         IReadOnlyCollection<string> controlSets = GetOfflineControlSetNames(mountedSystemRoot, mountKeyName);
         string currentControlSet = GetOfflineCurrentControlSetName(mountedSystemRoot, mountKeyName);
 
@@ -482,6 +494,13 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     {
                         svcKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
                     }
+                    foreach (GpuNvidiaServiceSubkeySpec subkey in plan.NvidiaServiceSpec.Subkeys ?? Array.Empty<GpuNvidiaServiceSubkeySpec>())
+                    {
+                        using var child = SafeOfflineRegistry.CreateVerifiedSubKey(
+                            mountedSystemRoot, mountKeyName, $@"{cs}\Services\nvlddmkm\{subkey.RelativePath}");
+                        foreach (GpuRegistryValueSpec val in subkey.Values)
+                            child.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
+                    }
 
                     // Only remove bare-metal DCH marker DCHUVen in active control set.
                     if (cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase) &&
@@ -493,8 +512,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
             }
         }
 
-        if (plan.IntelRuntimeSpecs.Count == 0) return;
-
+        if (plan.IntelRuntimeSpecs.Count > 0)
+        {
         var driverPaths = plan.IntelRuntimeSpecs
             .Select(spec => spec.LevelZeroDriverPath?.Trim())
             .OfType<string>()
@@ -521,22 +540,29 @@ internal static class GpuWindowsPlanMergerAndExecutor
             }
 
             // The compute runtime reads the host-projected display-class slot even in a headless guest.
+            // Never overwrite UserModeDriverName* / UserModeDriverCompiler* on synthetic Hyper-V Video or RdpIdd slots.
             foreach (GpuIntelRuntimeSpec intelSpec in plan.IntelRuntimeSpecs)
             {
+                bool skipSyntheticDisplayUmd = false;
                 using (var existingRuntimeKey = SafeOfflineRegistry.OpenVerifiedSubKey(
                     mountedSystemRoot,
                     mountKeyName,
                     $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}",
                     writable: false))
                 {
-                    if (existingRuntimeKey != null && !IsCompatibleIntelRuntimeTarget(existingRuntimeKey))
+                    if (existingRuntimeKey != null)
                     {
-                        string conflictMsg = $"来宾离线显示类子键 {cs}\\{intelSpec.DisplayClassSubKeyName} 属于其他显示驱动，未写入 Intel 运行时注册表值。";
-                        if (isCurrentCs)
-                            HandleVendorSystemWarning(conflictMsg);
-                        else
-                            onWarning?.Invoke($"[GPU 注册表增强警告] {conflictMsg}");
-                        continue;
+                        if (!IsCompatibleIntelRuntimeTarget(existingRuntimeKey))
+                        {
+                            string conflictMsg = $"来宾离线显示类子键 {cs}\\{intelSpec.DisplayClassSubKeyName} 属于其他显示驱动，未写入 Intel 运行时注册表值。";
+                            if (isCurrentCs)
+                                HandleVendorSystemWarning(conflictMsg);
+                            else
+                                onWarning?.Invoke($"[GPU 注册表增强警告] {conflictMsg}");
+                            continue;
+                        }
+
+                        skipSyntheticDisplayUmd = IsSyntheticNonRenderDisplaySlot(existingRuntimeKey);
                     }
                 }
 
@@ -546,10 +572,495 @@ internal static class GpuWindowsPlanMergerAndExecutor
                     $@"{classRoot}\{intelSpec.DisplayClassSubKeyName}"))
                 {
                     foreach (GpuRegistryValueSpec val in intelSpec.RuntimeValues)
+                    {
+                        if (skipSyntheticDisplayUmd && IsIntelUserModeDriverEntryValueName(val.Name))
+                            continue;
                         runtimeKey.SetValue(val.Name, val.ToRegistryObject(), val.ToRegistryValueKind());
+                    }
                 }
             }
         }
+        }
+
+        ApplyVgpuDriverMetadata(mountedSystemRoot, mountKeyName, controlSets, currentControlSet, plan.VgpuMetadataSpecs, onWarning, ref vgpuMetadataUpdatedSlots);
+        return vgpuMetadataUpdatedSlots;
+    }
+
+    private const string VmbusVpciBusGuid = "{44c4f61d-4444-4400-9d52-802e27ede19f}";
+    private const string DeviceDriverPropSetGuid = "{a8b865dd-2e3d-4094-ad97-e593a70c75d6}";
+    private const uint RegSzType = 1u;
+    private const uint RegBinaryType = 3u;
+    private const uint DevPropTypeFileTime = 0xFFFF0010u;
+    private const uint DevPropTypeString = 0xFFFF0012u;
+    private static readonly Regex DriverSlotRegex = new(
+        $"^\\{{{Regex.Escape(GpuDriverPromotionBuilder.DisplayClassGuid.Trim('{', '}'))}\\}}\\\\(?<slot>[0-9]{{4}})$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex VpciSerialRegex = new(
+        @"\bSerial\s+(?<serial>[0-9]+)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private readonly record struct SavedRawRegistryValue(
+        string ParentPath,
+        string? ChildKeyName,
+        string ValueName,
+        bool ExistedBefore,
+        bool ChildKeyExistedBefore,
+        uint OriginalType,
+        byte[] OriginalData);
+
+    private static void ApplyVgpuDriverMetadata(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        IReadOnlyCollection<string> controlSets,
+        string currentControlSet,
+        IReadOnlyList<GpuVgpuDriverMetadataSpec>? metadataSpecs,
+        Action<string>? onWarning,
+        ref int updatedCurrentControlSetSlots)
+    {
+        if (metadataSpecs is not { Count: > 0 })
+            return;
+
+        foreach (string cs in controlSets)
+        {
+            bool isCurrentCs = cs.Equals(currentControlSet, StringComparison.OrdinalIgnoreCase);
+            var claimedSlots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var claimedInstances = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var resolvedTargets = new List<(GpuVgpuDriverMetadataSpec Spec, string InstancePath, string ClassPath, string PropertiesPath, string Slot)>();
+
+            bool anyChannelGuided = metadataSpecs.Any(s => !string.IsNullOrWhiteSpace(s.PartitionChannelGuid));
+            if (anyChannelGuided)
+            {
+                foreach (GpuVgpuDriverMetadataSpec spec in metadataSpecs)
+                {
+                    if (string.IsNullOrWhiteSpace(spec.PartitionChannelGuid) ||
+                        !Guid.TryParse(spec.PartitionChannelGuid.Trim(), out Guid channelGuid))
+                    {
+                        onWarning?.Invoke($"[GPU 注册表增强警告] 缺少有效的分区通道 GUID，已跳过离线 vGPU 元数据关联：{spec.PrimaryPackageName}");
+                        continue;
+                    }
+
+                    if (!TryResolveVgpuTargetByChannelGuid(
+                            mountedSystemRoot,
+                            mountKeyName,
+                            cs,
+                            channelGuid,
+                            onWarning,
+                            out string instancePath,
+                            out string classPath,
+                            out string propertiesPath,
+                            out string slot))
+                    {
+                        continue;
+                    }
+
+                    if (!claimedInstances.Add(instancePath) || !claimedSlots.Add(slot))
+                    {
+                        onWarning?.Invoke($"[GPU 注册表增强警告] 多张显卡指向同一来宾显示槽位 {cs}\\{slot}，已拒绝写入。");
+                        resolvedTargets.RemoveAll(t => t.Slot.Equals(slot, StringComparison.OrdinalIgnoreCase));
+                        continue;
+                    }
+
+                    resolvedTargets.Add((spec, instancePath, classPath, propertiesPath, slot));
+                }
+            }
+            else if (metadataSpecs.Count == 1)
+            {
+                // Single-GPU offline unit/synthetic path without VMBus channel context: only apply if there is uniquely ONE vrd.inf VEN_1414&DEV_008E instance.
+                if (TryResolveUniqueChannelLessVgpuTarget(
+                        mountedSystemRoot,
+                        mountKeyName,
+                        cs,
+                        onWarning,
+                        out string instancePath,
+                        out string classPath,
+                        out string propertiesPath,
+                        out string slot))
+                {
+                    resolvedTargets.Add((metadataSpecs[0], instancePath, classPath, propertiesPath, slot));
+                }
+            }
+            else
+            {
+                onWarning?.Invoke($"[GPU 注册表增强警告] 多卡场景缺少 VMBus 通道 GUID，拒绝按线索猜测 vGPU 元数据归属：{cs}");
+                continue;
+            }
+
+            foreach (var target in resolvedTargets)
+            {
+                if (TryApplyFiveVgpuValuesAtomically(
+                        mountedSystemRoot,
+                        mountKeyName,
+                        target.ClassPath,
+                        target.PropertiesPath,
+                        target.InstancePath,
+                        target.Spec,
+                        onWarning) && isCurrentCs)
+                {
+                    updatedCurrentControlSetSlots++;
+                }
+            }
+        }
+    }
+
+    private static bool TryResolveVgpuTargetByChannelGuid(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        string cs,
+        Guid channelGuid,
+        Action<string>? onWarning,
+        out string instancePath,
+        out string classPath,
+        out string propertiesPath,
+        out string slot)
+    {
+        instancePath = string.Empty;
+        classPath = string.Empty;
+        propertiesPath = string.Empty;
+        slot = string.Empty;
+
+        string vmbusBusPath = $@"{cs}\Enum\VMBUS\{VmbusVpciBusGuid}";
+        using RegistryKey? vmbusBusKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, vmbusBusPath, writable: false);
+        if (vmbusBusKey == null)
+            return false; // Pending guest first-boot enumeration.
+
+        string bracedGuid = channelGuid.ToString("B");
+        string bareGuid = channelGuid.ToString("D");
+        string[] matchingVmbusNodes = vmbusBusKey.GetSubKeyNames()
+            .Where(name =>
+                name.Equals(bracedGuid, StringComparison.OrdinalIgnoreCase) ||
+                name.Equals(bareGuid, StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith("&" + bracedGuid, StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith("&" + bareGuid, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        if (matchingVmbusNodes.Length == 0)
+            return false; // Pending enumeration for this channel.
+        if (matchingVmbusNodes.Length > 1)
+        {
+            onWarning?.Invoke($"[GPU 注册表增强警告] VMBus 通道 {bracedGuid} 在 {cs} 下存在多个重复节点，已跳过。");
+            return false;
+        }
+
+        using RegistryKey? vmbusInst = SafeOfflineRegistry.OpenVerifiedSubKey(
+            mountedSystemRoot, mountKeyName, $@"{vmbusBusPath}\{matchingVmbusNodes[0]}", writable: false);
+        string parentIdPrefix = (vmbusInst?.GetValue("ParentIdPrefix", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string)?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(parentIdPrefix))
+            return false;
+
+        using RegistryKey? pciRoot = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, $@"{cs}\Enum\PCI", writable: false);
+        if (pciRoot == null)
+            return false;
+
+        uint expectedSerial = BitConverter.ToUInt32(channelGuid.ToByteArray(), 0);
+        var matchedPciPaths = new List<string>();
+        foreach (string devName in pciRoot.GetSubKeyNames().Where(n => n.StartsWith("VEN_1414&DEV_008E", StringComparison.OrdinalIgnoreCase)))
+        {
+            using RegistryKey? devKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, $@"{cs}\Enum\PCI\{devName}", writable: false);
+            if (devKey == null) continue;
+            foreach (string instName in devKey.GetSubKeyNames())
+            {
+                if (!instName.Equals($"{parentIdPrefix}&0", StringComparison.OrdinalIgnoreCase) &&
+                    !instName.StartsWith($"{parentIdPrefix}&", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string candPath = $@"{cs}\Enum\PCI\{devName}\{instName}";
+                using RegistryKey? candInst = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, candPath, writable: false);
+                if (candInst == null) continue;
+
+                // Optional cross-check on Virtual PCI Bus Slot Serial when LocationInformation is present.
+                string locInfo = candInst.GetValue("LocationInformation", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? string.Empty;
+                Match serialMatch = VpciSerialRegex.Match(locInfo);
+                if (serialMatch.Success && uint.TryParse(serialMatch.Groups["serial"].Value, out uint parsedSerial) && parsedSerial != expectedSerial)
+                {
+                    onWarning?.Invoke($"[GPU 注册表增强警告] VPCI 槽位序号（{parsedSerial}）与通道 {bracedGuid} 首段（{expectedSerial}）不符，已跳过：{candPath}");
+                    return false;
+                }
+
+                matchedPciPaths.Add(candPath);
+            }
+        }
+
+        if (matchedPciPaths.Count == 0)
+            return false;
+        if (matchedPciPaths.Count > 1)
+        {
+            onWarning?.Invoke($"[GPU 注册表增强警告] ParentIdPrefix {parentIdPrefix} 在 {cs} 下匹配到多个 vGPU PCI 实例，已跳过。");
+            return false;
+        }
+
+        return TryValidateVrdInstanceAndProperties(
+            mountedSystemRoot,
+            mountKeyName,
+            cs,
+            matchedPciPaths[0],
+            onWarning,
+            out instancePath,
+            out classPath,
+            out propertiesPath,
+            out slot);
+    }
+
+    private static bool TryResolveUniqueChannelLessVgpuTarget(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        string cs,
+        Action<string>? onWarning,
+        out string instancePath,
+        out string classPath,
+        out string propertiesPath,
+        out string slot)
+    {
+        instancePath = string.Empty;
+        classPath = string.Empty;
+        propertiesPath = string.Empty;
+        slot = string.Empty;
+
+        using RegistryKey? pciRoot = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, $@"{cs}\Enum\PCI", writable: false);
+        if (pciRoot == null)
+            return false;
+
+        var candidates = new List<(string InstancePath, string ClassPath, string PropertiesPath, string Slot)>();
+        foreach (string devName in pciRoot.GetSubKeyNames().Where(n => n.StartsWith("VEN_1414&DEV_008E", StringComparison.OrdinalIgnoreCase)))
+        {
+            using RegistryKey? devKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, $@"{cs}\Enum\PCI\{devName}", writable: false);
+            if (devKey == null) continue;
+            foreach (string instName in devKey.GetSubKeyNames())
+            {
+                string candPath = $@"{cs}\Enum\PCI\{devName}\{instName}";
+                if (TryValidateVrdInstanceAndProperties(
+                        mountedSystemRoot,
+                        mountKeyName,
+                        cs,
+                        candPath,
+                        onWarning: null,
+                        out string vInst,
+                        out string vClass,
+                        out string vProps,
+                        out string vSlot))
+                {
+                    candidates.Add((vInst, vClass, vProps, vSlot));
+                }
+            }
+        }
+
+        if (candidates.Count == 0)
+            return false;
+        if (candidates.Count > 1)
+        {
+            onWarning?.Invoke($"[GPU 注册表增强警告] {cs} 下存在多个 vGPU 实例但未提供 VMBus 通道 GUID，已跳过离线元数据写入。");
+            return false;
+        }
+
+        (instancePath, classPath, propertiesPath, slot) = candidates[0];
+        return true;
+    }
+
+    private static bool TryValidateVrdInstanceAndProperties(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        string cs,
+        string candidateInstancePath,
+        Action<string>? onWarning,
+        out string instancePath,
+        out string classPath,
+        out string propertiesPath,
+        out string slot)
+    {
+        instancePath = string.Empty;
+        classPath = string.Empty;
+        propertiesPath = string.Empty;
+        slot = string.Empty;
+
+        using RegistryKey? instKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, candidateInstancePath, writable: false);
+        if (instKey == null)
+            return false;
+
+        string driver = (instKey.GetValue("Driver", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string)?.Trim() ?? string.Empty;
+        Match driverMatch = DriverSlotRegex.Match(driver);
+        if (!driverMatch.Success)
+            return false;
+
+        string candidateSlot = driverMatch.Groups["slot"].Value;
+        string candidateClassPath = $@"{cs}\Control\Class\{GpuDriverPromotionBuilder.DisplayClassGuid}\{candidateSlot}";
+        using RegistryKey? classKey = SafeOfflineRegistry.OpenVerifiedSubKey(mountedSystemRoot, mountKeyName, candidateClassPath, writable: false);
+        if (classKey == null)
+        {
+            onWarning?.Invoke($"[GPU 注册表增强警告] vGPU 显示类槽位不存在，已跳过：{candidateClassPath}");
+            return false;
+        }
+
+        string infPath = (classKey.GetValue("InfPath", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string)?.Trim() ?? string.Empty;
+        if (!infPath.Equals("vrd.inf", StringComparison.OrdinalIgnoreCase))
+        {
+            onWarning?.Invoke($"[GPU 注册表增强警告] 显示类槽位 {candidateClassPath} 的 InfPath 不是 vrd.inf（实际为 '{infPath}'），已拒绝覆盖。");
+            return false;
+        }
+
+        string candidatePropsPath = $@"{candidateInstancePath}\Properties\{DeviceDriverPropSetGuid}";
+        using RegistryKey? existingProps = SafeOfflineRegistry.OpenProtectedVerifiedSubKey(mountedSystemRoot, mountKeyName, candidatePropsPath, writable: false);
+        if (existingProps == null)
+        {
+            // Device has not finished PnP property population yet; defer to first boot rather than fabricating Properties keys.
+            return false;
+        }
+
+        instancePath = candidateInstancePath;
+        classPath = candidateClassPath;
+        propertiesPath = candidatePropsPath;
+        slot = candidateSlot;
+        return true;
+    }
+
+    private static bool TryApplyFiveVgpuValuesAtomically(
+        RegistryKey mountedSystemRoot,
+        string mountKeyName,
+        string classPath,
+        string propertiesPath,
+        string instancePath,
+        GpuVgpuDriverMetadataSpec spec,
+        Action<string>? onWarning)
+    {
+        if (spec.DriverDateData is not { Length: 8 })
+            return false;
+
+        byte[] expectedDateSz = Encoding.Unicode.GetBytes(spec.DriverDate + "\0");
+        byte[] expectedDateBin = spec.DriverDateData.ToArray();
+        byte[] expectedVerSz = Encoding.Unicode.GetBytes(spec.DriverVersion + "\0");
+
+        var operations = new (string ParentPath, string? ChildKey, string ValueName, uint ExpectedType, byte[] ExpectedBytes)[]
+        {
+            (classPath, null, "DriverDate", RegSzType, expectedDateSz),
+            (classPath, null, "DriverDateData", RegBinaryType, expectedDateBin),
+            (classPath, null, "DriverVersion", RegSzType, expectedVerSz),
+            (propertiesPath, "0002", string.Empty, DevPropTypeFileTime, expectedDateBin),
+            (propertiesPath, "0003", string.Empty, DevPropTypeString, expectedVerSz)
+        };
+
+        var undoLog = new List<SavedRawRegistryValue>(operations.Length);
+        try
+        {
+            var pendingWrites = new List<(string ParentPath, string? ChildKey, string ValueName, uint ExpectedType, byte[] ExpectedBytes, SavedRawRegistryValue Snapshot)>(operations.Length);
+            foreach (var op in operations)
+            {
+                string fullKeyPath = op.ChildKey == null ? op.ParentPath : $@"{op.ParentPath}\{op.ChildKey}";
+                bool childKeyExisted = true;
+                if (op.ChildKey != null)
+                {
+                    using RegistryKey? existingChild = SafeOfflineRegistry.OpenProtectedVerifiedSubKey(mountedSystemRoot, mountKeyName, fullKeyPath, writable: false);
+                    childKeyExisted = existingChild != null;
+                }
+
+                uint origType = 0;
+                byte[] origBytes = Array.Empty<byte>();
+                bool existed = childKeyExisted &&
+                               SafeOfflineRegistry.TryQueryRawValue(mountedSystemRoot, mountKeyName, fullKeyPath, op.ValueName, out origType, out origBytes);
+                if (!existed)
+                {
+                    origType = 0;
+                    origBytes = Array.Empty<byte>();
+                }
+
+                if (existed && origType == op.ExpectedType && origBytes.AsSpan().SequenceEqual(op.ExpectedBytes))
+                    continue; // alreadyCurrent — zero write!
+
+                var snapshot = new SavedRawRegistryValue(op.ParentPath, op.ChildKey, op.ValueName, existed, childKeyExisted, origType, origBytes);
+                pendingWrites.Add((op.ParentPath, op.ChildKey, op.ValueName, op.ExpectedType, op.ExpectedBytes, snapshot));
+            }
+
+            if (pendingWrites.Count == 0)
+                return true;
+
+            foreach (var write in pendingWrites)
+            {
+                if (write.ChildKey == null)
+                {
+                    int lastSep = write.ParentPath.LastIndexOf('\\');
+                    string pPath = lastSep > 0 ? write.ParentPath[..lastSep] : string.Empty;
+                    string cKey = lastSep > 0 ? write.ParentPath[(lastSep + 1)..] : write.ParentPath;
+                    SafeOfflineRegistry.SetRawValue(mountedSystemRoot, mountKeyName, pPath, cKey, write.ValueName, write.ExpectedType, write.ExpectedBytes);
+                }
+                else
+                {
+                    SafeOfflineRegistry.SetRawValue(mountedSystemRoot, mountKeyName, write.ParentPath, write.ChildKey, write.ValueName, write.ExpectedType, write.ExpectedBytes);
+                }
+                undoLog.Add(write.Snapshot);
+            }
+
+            // Read-back verification of all 5 values.
+            foreach (var op in operations)
+            {
+                string fullKeyPath = op.ChildKey == null ? op.ParentPath : $@"{op.ParentPath}\{op.ChildKey}";
+                if (!SafeOfflineRegistry.TryQueryRawValue(mountedSystemRoot, mountKeyName, fullKeyPath, op.ValueName, out uint readType, out byte[] readBytes) ||
+                    readType != op.ExpectedType ||
+                    !readBytes.AsSpan().SequenceEqual(op.ExpectedBytes))
+                {
+                    throw new IOException($"回读校验不匹配：{fullKeyPath}\\{op.ValueName}");
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
+        {
+            for (int i = undoLog.Count - 1; i >= 0; i--)
+            {
+                SavedRawRegistryValue saved = undoLog[i];
+                try
+                {
+                    if (saved.ExistedBefore)
+                    {
+                        if (saved.ChildKeyName == null)
+                        {
+                            int lastSep = saved.ParentPath.LastIndexOf('\\');
+                            string pPath = lastSep > 0 ? saved.ParentPath[..lastSep] : string.Empty;
+                            string cKey = lastSep > 0 ? saved.ParentPath[(lastSep + 1)..] : saved.ParentPath;
+                            SafeOfflineRegistry.SetRawValue(mountedSystemRoot, mountKeyName, pPath, cKey, saved.ValueName, saved.OriginalType, saved.OriginalData);
+                        }
+                        else
+                        {
+                            SafeOfflineRegistry.SetRawValue(mountedSystemRoot, mountKeyName, saved.ParentPath, saved.ChildKeyName, saved.ValueName, saved.OriginalType, saved.OriginalData);
+                        }
+                    }
+                    else
+                    {
+                        SafeOfflineRegistry.DeleteRawValueOrEmptyChildKey(
+                            mountedSystemRoot,
+                            mountKeyName,
+                            saved.ParentPath,
+                            saved.ChildKeyName,
+                            saved.ValueName,
+                            deleteChildKeyIfCreated: !saved.ChildKeyExistedBefore);
+                    }
+                }
+                catch (Exception rollbackEx)
+                {
+                    onWarning?.Invoke($"[GPU 注册表增强警告] vGPU 元数据回滚失败：{instancePath}（{rollbackEx.Message}）");
+                }
+            }
+
+            onWarning?.Invoke($"[GPU 注册表增强警告] vGPU 元数据事务写入失败并已回滚，已跳过：{instancePath}（{ex.Message}）");
+            return false;
+        }
+    }
+
+    private static bool IsIntelUserModeDriverEntryValueName(string valueName) =>
+        valueName.Equals("UserModeDriverName", StringComparison.OrdinalIgnoreCase) ||
+        valueName.Equals("UserModeDriverNameWow", StringComparison.OrdinalIgnoreCase) ||
+        valueName.Equals("UserModeDriverCompiler", StringComparison.OrdinalIgnoreCase) ||
+        valueName.Equals("UserModeDriverCompilerWow", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsSyntheticNonRenderDisplaySlot(RegistryKey runtimeKey)
+    {
+        string driverDesc = runtimeKey.GetValue("DriverDesc")?.ToString() ?? string.Empty;
+        string providerName = runtimeKey.GetValue("ProviderName")?.ToString() ?? string.Empty;
+        string infPath = runtimeKey.GetValue("InfPath")?.ToString() ?? string.Empty;
+        string matchingDeviceId = runtimeKey.GetValue("MatchingDeviceId")?.ToString() ?? string.Empty;
+        return IsHyperVVideoClassKey(driverDesc, providerName, infPath) ||
+               matchingDeviceId.Equals("RdpIdd_IndirectDisplay", StringComparison.OrdinalIgnoreCase) ||
+               matchingDeviceId.StartsWith(@"Root\", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static void ApplySoftwareHivePlan(
@@ -636,6 +1147,12 @@ internal static class GpuWindowsPlanMergerAndExecutor
         // 3. Khronos Vulkan Drivers & ImplicitLayers (preserve existing user enable/disable DWORD if already present).
         foreach (GpuVulkanManifestSpec vk in plan.VulkanSpecs)
         {
+            if (vk.IsVulkanSc && !vk.IsDriverIcd && !vk.IsImplicitLayer)
+            {
+                // Vulkan SC is an adapter-scoped manifest. It must not be promoted into
+                // the host-wide Khronos ICD/layer lists, which may contain third-party layers.
+                continue;
+            }
             string khronosPrefix = vk.View == GpuRegistryView.Wow64X86 ? @"Wow6432Node\Khronos" : "Khronos";
             if (vk.IsDriverIcd)
             {
@@ -720,7 +1237,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
 
     internal static bool HasSystemCustomizations(GpuWindowsMergedPlan plan) =>
         plan.NvidiaServiceSpec != null ||
-        plan.IntelRuntimeSpecs.Count > 0;
+        plan.IntelRuntimeSpecs.Count > 0 ||
+        (plan.VgpuMetadataSpecs?.Count ?? 0) > 0;
 
     private static IReadOnlyCollection<string> GetOfflineControlSetNames(RegistryKey mountedSystemRoot, string mountKeyName)
     {

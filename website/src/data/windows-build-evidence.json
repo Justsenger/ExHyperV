@@ -1,11 +1,11 @@
 {
-  "checked_on": "2026-10-23",
+  "checked_on": "2026-12-06",
   "definition": "Base OS build; string for a single base, array only for a product family spanning multiple documented bases. Product version, SKU suite number and ADK package version are not substituted for OS build.",
   "summary": {
-    "checked_on": "2026-10-23",
+    "checked_on": "2026-12-06",
     "definition": "Base OS build; string for a single base, array only for a product family spanning multiple documented bases. Product version, SKU suite number and ADK package version are not substituted for OS build.",
-    "windows_records": 196,
-    "visible_windows_records": 131,
+    "windows_records": 204,
+    "visible_windows_records": 152,
     "pe10_base_builds": [
       "28000",
       "26100",
@@ -23,7 +23,7 @@
       "10586",
       "10240"
     ],
-    "known_build_records": 186,
+    "known_build_records": 194,
     "unverified_build_ids": [
       "windows-3-0a",
       "windows-3-0",
@@ -2120,6 +2120,78 @@
         "https://download.microsoft.com/download/8/1/9/8197FEB9-FABE-48FD-A537-7D8709586715/adk/adksetup.exe"
       ],
       "note": "Base WinPE OS build. ADK package version and later servicing revision are separate; no image/boot-test association is created."
+    },
+    {
+      "id": "windows-11-enterprise-ltsc-2024",
+      "name": "Windows 11 Enterprise LTSC 2024",
+      "build_number": "26100",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information"
+      ]
+    },
+    {
+      "id": "windows-10-enterprise-ltsc-2021",
+      "name": "Windows 10 Enterprise LTSC 2021",
+      "build_number": "19044",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ]
+    },
+    {
+      "id": "windows-10-enterprise-ltsc-2019",
+      "name": "Windows 10 Enterprise LTSC 2019",
+      "build_number": "17763",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ]
+    },
+    {
+      "id": "windows-10-2016-ltsb",
+      "name": "Windows 10 Enterprise 2016 LTSB",
+      "build_number": "14393",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ]
+    },
+    {
+      "id": "windows-10-2015-ltsb",
+      "name": "Windows 10 Enterprise 2015 LTSB",
+      "build_number": "10240",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ]
+    },
+    {
+      "id": "windows-11-iot-enterprise-ltsc-2024",
+      "name": "Windows 11 IoT Enterprise LTSC 2024",
+      "build_number": "26100",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/iot/iot-enterprise/whats-new/windows-11-iot-enterprise-ltsc-2024"
+      ]
+    },
+    {
+      "id": "windows-10-iot-enterprise-ltsc-2021",
+      "name": "Windows 10 IoT Enterprise LTSC 2021",
+      "build_number": "19044",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ]
+    },
+    {
+      "id": "windows-10-iot-enterprise-ltsc-2019",
+      "name": "Windows 10 IoT Enterprise LTSC 2019",
+      "build_number": "17763",
+      "status": "confirmed",
+      "sources": [
+        "https://learn.microsoft.com/en-us/windows/release-health/release-information"
+      ]
     }
   ]
 }

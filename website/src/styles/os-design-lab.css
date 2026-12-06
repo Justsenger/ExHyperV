@@ -1,0 +1,458 @@
+/* System Gallery Open-Canvas Showcase Layout
+ * Preserves the official ExHyperV deep-blue background (site.css) and sidebar untouched.
+ */
+
+body[data-module="wiki"] {
+  --sidebar-width: 256px;
+  padding-top: 0;
+}
+
+body[data-module="wiki"] #wiki-content {
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+body[data-module="wiki"] .system-preview {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 78px 40px 24px;
+}
+
+@media (min-width: 1000px) {
+  body[data-module="wiki"] #slide-out {
+    padding-top: 0;
+  }
+  body[data-module="wiki"] #slide-out .sidebar {
+    padding-top: 14px;
+  }
+}
+
+/* Frameless two-column open canvas */
+body[data-module="wiki"] .preview-canvas {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "media head"
+    "media arch"
+    "media editorial"
+    "sources sources";
+  gap: 12px 36px;
+  align-items: start;
+}
+
+body[data-module="wiki"] .preview-layout:not([hidden]) {
+  display: contents;
+}
+body[data-module="wiki"] .version-copy {
+  display: contents;
+}
+body[data-module="wiki"] .version-header {
+  grid-area: head;
+  margin: 0;
+  padding: 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+body[data-module="wiki"] .version-toolbar {
+  grid-area: arch;
+  margin: 0;
+  padding: 0 0 14px;
+  border-bottom: 1px solid rgba(148, 198, 255, 0.13);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+body[data-module="wiki"] .toolbar-release-date {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: rgba(147, 176, 210, 0.84);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+body[data-module="wiki"] .architecture-options + .toolbar-release-date {
+  padding-left: 16px;
+}
+body[data-module="wiki"] .architecture-options + .toolbar-release-date::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: rgba(148, 198, 255, 0.18);
+}
+body[data-module="wiki"] .image-column {
+  grid-area: media;
+  min-width: 0;
+}
+body[data-module="wiki"] .gallery-upper {
+  grid-area: editorial;
+  min-width: 0;
+  padding: 2px 0 4px;
+  align-self: start;
+}
+body[data-module="wiki"] .gallery-upper:empty {
+  display: none;
+}
+body[data-module="wiki"] .gallery-sources {
+  grid-area: sources;
+  min-width: 0;
+  margin-top: 2px;
+  padding: 11px 0 0;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid rgba(148, 198, 255, 0.12);
+  background: none;
+  box-shadow: none;
+}
+body[data-module="wiki"] .gallery-sources:has(.image-sources[hidden]) {
+  display: none;
+}
+body[data-module="wiki"] .vm-chrome-bar,
+body[data-module="wiki"] .arch-crosshair {
+  display: none;
+}
+
+/* Heading */
+body[data-module="wiki"] .version-header h1 {
+  margin: 0;
+  font-size: clamp(26px, 2.7vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  color: #f4f8ff;
+}
+
+/* Fluent bottom-indicator architecture tabs */
+body[data-module="wiki"] .version-toolbar .architecture-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0;
+}
+body[data-module="wiki"] .version-toolbar .architecture-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(147, 176, 210, 0.80);
+  margin-right: 4px;
+}
+body[data-module="wiki"] .version-toolbar .architecture-choice,
+body[data-module="wiki"] .version-toolbar .architecture-only {
+  position: relative;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 198, 255, 0.15);
+  background: rgba(255, 255, 255, 0.035);
+  color: rgba(220, 234, 252, 0.82);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+}
+body[data-module="wiki"] .version-toolbar .architecture-choice:hover {
+  background: rgba(138, 198, 255, 0.10);
+  border-color: rgba(148, 198, 255, 0.28);
+  color: #ffffff;
+}
+body[data-module="wiki"] .version-toolbar .architecture-choice[aria-current="true"],
+body[data-module="wiki"] .version-toolbar .architecture-only {
+  background: rgba(88, 204, 255, 0.15);
+  border-color: rgba(88, 204, 255, 0.38);
+  color: #ffffff;
+  font-weight: 600;
+}
+body[data-module="wiki"] .version-toolbar .architecture-choice[aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 14px;
+  height: 2.5px;
+  border-radius: 99px;
+  transform: translateX(-50%);
+  background: #58ccff;
+}
+
+/* Media display bezel & placeholder */
+body[data-module="wiki"] .system-placeholder {
+  position: relative;
+  display: block;
+  aspect-ratio: var(--placeholder-aspect, 16 / 10);
+  width: 100%;
+  width: min(100%, calc(clamp(280px, 100dvh - 240px, 500px) * var(--placeholder-ratio, 1.6)));
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(158, 206, 255, 0.17);
+  background-color: rgba(4, 11, 25, 0.72);
+  background-image:
+    radial-gradient(ellipse 58% 52% at 50% 46%, color-mix(in srgb, var(--brand-accent, #58ccff) 14%, transparent) 0%, transparent 72%),
+    linear-gradient(160deg, rgba(16, 36, 68, 0.30) 0%, rgba(3, 9, 21, 0.14) 52%, rgba(2, 6, 16, 0.46) 100%),
+    radial-gradient(rgba(164, 208, 255, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  box-shadow:
+    0 24px 60px rgba(1, 5, 16, 0.50),
+    inset 0 1px 0 rgba(216, 238, 255, 0.10);
+  color: #eef5ff;
+}
+body[data-module="wiki"] .brand-watermark {
+  position: absolute;
+  right: 18px;
+  top: 10px;
+  font-size: clamp(56px, 12.5cqi, 128px);
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.05em;
+  color: rgba(186, 220, 255, 0.045);
+  user-select: none;
+  pointer-events: none;
+  white-space: nowrap;
+}
+body[data-module="wiki"] .brand-banner-body {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 13px;
+  padding: 24px;
+}
+body[data-module="wiki"] .brand-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+}
+body[data-module="wiki"] .brand-icon[data-system="Debian"] {
+  filter: brightness(1.42) saturate(1.18) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+}
+body[data-module="wiki"] .brand-title {
+  font-size: clamp(14.5px, 1.8cqi, 17px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(236, 245, 255, 0.90);
+}
+
+body[data-module="wiki"] .shot-zoom-trigger {
+  display: block;
+  aspect-ratio: var(--shot-aspect, 16 / 10);
+  width: 100%;
+  width: min(100%, calc(clamp(280px, 100dvh - 240px, 500px) * var(--shot-ratio, 1.6)));
+  max-width: 100%;
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid rgba(158, 206, 255, 0.18);
+  background: rgba(3, 9, 21, 0.82);
+  box-shadow:
+    0 24px 60px rgba(1, 5, 16, 0.50),
+    inset 0 1px 0 rgba(216, 238, 255, 0.08);
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: border-color .16s ease;
+}
+body[data-module="wiki"] .shot-zoom-trigger:hover {
+  border-color: rgba(88, 204, 255, 0.48);
+}
+body[data-module="wiki"] .shot-zoom-trigger > .system-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Editorial copy */
+body[data-module="wiki"] .release-editorial {
+  gap: 12px;
+}
+body[data-module="wiki"] .release-summary {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.88;
+  color: rgba(226, 238, 252, 0.88);
+}
+
+/* Full-width bottom source dock */
+body[data-module="wiki"] .gallery-sources .image-sources {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+body[data-module="wiki"] .gallery-sources .sources-label {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(154, 184, 218, 0.82);
+  margin-bottom: 0;
+  line-height: 34px;
+  padding-right: 2px;
+}
+body[data-module="wiki"] .gallery-sources .sources-list {
+  flex: 1 1 560px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 8px;
+}
+body[data-module="wiki"] .gallery-sources .sources-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 13px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 198, 255, 0.18);
+  background: rgba(10, 22, 44, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(234, 244, 255, 0.92);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+}
+body[data-module="wiki"] .gallery-sources .sources-list a:hover {
+  border-color: rgba(88, 204, 255, 0.46);
+  background: rgba(88, 204, 255, 0.13);
+  color: #ffffff;
+}
+body[data-module="wiki"] .gallery-sources .sources-list a > svg {
+  opacity: 0.56;
+  transition: transform .14s ease, opacity .14s ease;
+}
+body[data-module="wiki"] .gallery-sources .sources-list a:hover > svg {
+  opacity: 1;
+  transform: translate(1.5px, -1.5px);
+}
+body[data-module="wiki"] .gallery-sources .source-badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(148, 198, 255, 0.14);
+  color: rgba(186, 212, 240, 0.90);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+body[data-module="wiki"] .gallery-sources .sources-list li:first-child a {
+  border-color: transparent;
+  background: #58ccff;
+  color: #031120;
+  font-weight: 700;
+  padding: 5px 17px;
+}
+body[data-module="wiki"] .gallery-sources .sources-list li:first-child a .source-badge {
+  background: rgba(3, 17, 32, 0.16);
+  color: #031120;
+}
+body[data-module="wiki"] .gallery-sources .sources-list li:first-child a > svg {
+  opacity: 0.86;
+}
+body[data-module="wiki"] .gallery-sources .sources-list li:first-child a:hover {
+  background: #7ad8ff;
+  color: #020c18;
+}
+
+/* Responsive collapse (< 940px) */
+@media (max-width: 999px) {
+  body[data-module="wiki"] .system-preview {
+    padding: 76px 24px 32px;
+  }
+}
+
+@media (max-width: 940px) {
+  body[data-module="wiki"] .system-preview {
+    margin: 0 auto;
+    padding: 68px 16px 32px;
+  }
+  body[data-module="wiki"] .preview-canvas {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    grid-template-areas:
+      "head"
+      "arch"
+      "media"
+      "editorial"
+      "sources";
+    gap: 12px;
+    padding: 0;
+  }
+  body[data-module="wiki"] .version-header {
+    padding: 0;
+  }
+  body[data-module="wiki"] .version-header h1 {
+    font-size: clamp(22px, 6vw, 28px);
+  }
+  body[data-module="wiki"] .version-toolbar {
+    border-bottom: 0;
+    padding: 0 0 2px;
+    gap: 6px 12px;
+  }
+  body[data-module="wiki"] .image-column,
+  body[data-module="wiki"] .vm-frame {
+    width: 100%;
+    max-width: 100%;
+  }
+  body[data-module="wiki"] .system-placeholder,
+  body[data-module="wiki"] .shot-zoom-trigger {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 13px;
+  }
+  body[data-module="wiki"] .shot-zoom-trigger > .system-image {
+    width: 100%;
+    height: auto;
+  }
+  body[data-module="wiki"] .brand-icon {
+    width: 40px;
+    height: 40px;
+  }
+  body[data-module="wiki"] .gallery-sources {
+    margin-top: 4px;
+    padding-top: 14px;
+  }
+  body[data-module="wiki"] .gallery-sources .image-sources {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  body[data-module="wiki"] .gallery-sources .sources-label {
+    line-height: 1.4;
+  }
+  body[data-module="wiki"] .gallery-sources .sources-list {
+    flex-basis: auto;
+  }
+  body[data-module="wiki"] .gallery-sources .sources-list a {
+    max-width: 100%;
+  }
+}

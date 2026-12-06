@@ -191,6 +191,7 @@ internal static class VmGpuApiCases
     private static async Task VerifyDriverFilesAsync(ApiCaseContext c, DiskPartitionInfo partition, HostGpuInfo gpu)
     {
         var package = GpuDriverPackageResolver.Resolve(gpu.InstanceId, gpu.Manu);
+        string[] expectedPackages = package.AllKnownPackageNames.ToArray();
         var manifest = await WindowsTestCommand.RunAsync("""
             $mounted=$false
             try {$d=Mount-VHD -Path $a.path -NoDriveLetter -ReadOnly -PassThru|Get-Disk; $mounted=$true
@@ -198,19 +199,31 @@ internal static class VmGpuApiCases
                 $destination=Join-Path $volume.Path 'Windows\System32\HostDriverStore\FileRepository'
                 $source=Join-Path $a.repository $a.package; $target=Join-Path $destination $a.package
                 $mismatches=@();$count=0
-                foreach($file in Get-ChildItem -LiteralPath $a.repository -File -Recurse){$relative=$file.FullName.Substring($a.repository.TrimEnd('\').Length+1);$copy=Join-Path $destination $relative
-                    if(!(Test-Path -LiteralPath $copy) -or (Get-Item -LiteralPath $copy).Length -ne $file.Length){$mismatches+=$relative}}
+                foreach($pkg in $a.packages){
+                    $pkgSrc=Join-Path $a.repository $pkg; $pkgDst=Join-Path $destination $pkg
+                    if(!(Test-Path -LiteralPath $pkgSrc)){continue}
+                    foreach($file in Get-ChildItem -LiteralPath $pkgSrc -File -Recurse){
+                        $relative=$file.FullName.Substring($pkgSrc.TrimEnd('\').Length+1);$copy=Join-Path $pkgDst $relative
+                        if(!(Test-Path -LiteralPath $copy) -or (Get-Item -LiteralPath $copy).Length -ne $file.Length){$mismatches+="$pkg\$relative"}
+                    }
+                }
                 foreach($file in Get-ChildItem -LiteralPath $source -File -Recurse){$count++;$relative=$file.FullName.Substring($source.TrimEnd('\').Length+1);$copy=Join-Path $target $relative
                     if(!(Test-Path -LiteralPath $copy) -or (Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $copy).Hash){$mismatches+=$relative}}
                 @{files=$count;mismatches=$mismatches}|ConvertTo-Json -Depth 3
             }finally{if($mounted){Dismount-VHD -Path $a.path}}
-            """, new { path = partition.DiskPath, partition = partition.PartitionNumber, repository = package.HostFileRepository, package = package.PrimaryPackageName }, 600);
+            """, new { path = partition.DiskPath, partition = partition.PartitionNumber, repository = package.HostFileRepository, package = package.PrimaryPackageName, packages = expectedPackages }, 600);
         c.Require(manifest.GetProperty("files").GetInt32() > 0, "驱动主包包含可核对文件"); c.Equal(0, manifest.GetProperty("mismatches").GetArrayLength(), "驱动主包逐文件 SHA-256 与宿主一致");
     }
     private static async Task RequireDriverCapacityAsync(ApiCaseContext c, DiskPartitionInfo partition, HostGpuInfo gpu)
     {
         var package = GpuDriverPackageResolver.Resolve(gpu.InstanceId, gpu.Manu);
-        long bytes = Directory.EnumerateFiles(package.HostFileRepository, "*", SearchOption.AllDirectories).Sum(path => new FileInfo(path).Length);
+        var vendorPlan = GpuWindowsVendorProfileRegistry.CaptureHostPlan(package);
+        var merged = GpuWindowsPlanMergerAndExecutor.MergePlans(new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, true, false, true), [vendorPlan]);
+        var closure = GpuDriverClosureResolver.Resolve(package.HostFileRepository, [package], merged);
+        IEnumerable<string> roots = closure.IsMinimal
+            ? closure.SelectedPackageDirectories.Select(d => Path.Combine(package.HostFileRepository, d)).Where(Directory.Exists)
+            : [package.HostFileRepository];
+        long bytes = roots.SelectMany(r => Directory.EnumerateFiles(r, "*", SearchOption.AllDirectories)).Sum(path => new FileInfo(path).Length);
         long required = checked(bytes + 1024L * 1024 * 1024);
         long hostFree = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(c.DirectoryPath))!).AvailableFreeSpace;
         if (hostFree < required) throw new ApiCheckSkippedException($"GPU 驱动库约 {bytes / 1073741824d:F1} GiB，副本所在磁盘现有 {hostFree / 1073741824d:F1} GiB，需要额外 1 GiB 余量。");

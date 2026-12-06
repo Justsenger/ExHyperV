@@ -22,7 +22,9 @@ internal enum PeBinaryArchitecture : ushort
     X86 = 0x014C,
     X64 = 0x8664,
     Arm64 = 0xAA64,
-    Arm64Ec = 0xA641
+    Arm64Ec = 0xA641,
+    Arm64X = 0xAA65,
+    Chpe = 0x014D
 }
 
 internal enum GpuFilePresencePolicy
@@ -57,7 +59,7 @@ internal sealed record GuestWindowsCapabilities(
                 // open read-only while still pinning parent directories and rejecting reparse points or volume escapes.
                 using var handle = volume.OpenReadOnlyInboxFile(probePath);
                 PeBinaryArchitecture machine = PeArchitectureInspector.ReadMachine(handle);
-                if (machine is PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec)
+                if (machine is PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
                 {
                     nativeArch = GuestWindowsArchitecture.Arm64;
                     break;
@@ -147,19 +149,20 @@ internal sealed record GuestWindowsCapabilities(
         if (normSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) ||
             normSubDir.StartsWith(@"SysWOW64\", StringComparison.OrdinalIgnoreCase))
         {
-            return arch == PeBinaryArchitecture.X86;
+            return PeArchitectureInspector.IsX86Compatible(arch);
         }
 
         if (normSubDir.Equals("SyChpe32", StringComparison.OrdinalIgnoreCase) ||
             normSubDir.StartsWith(@"SyChpe32\", StringComparison.OrdinalIgnoreCase))
         {
-            return arch is PeBinaryArchitecture.X86 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64;
+            return PeArchitectureInspector.IsX86Compatible(arch) ||
+                   arch is PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64X;
         }
 
         return NativeArchitecture switch
         {
             GuestWindowsArchitecture.X64 => arch == PeBinaryArchitecture.X64,
-            GuestWindowsArchitecture.Arm64 => arch is PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.X64,
+            GuestWindowsArchitecture.Arm64 => arch is PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X or PeBinaryArchitecture.X64,
             _ => false
         };
     }
@@ -167,6 +170,9 @@ internal sealed record GuestWindowsCapabilities(
 
 internal static class PeArchitectureInspector
 {
+    internal static bool IsX86Compatible(PeBinaryArchitecture arch) =>
+        arch is PeBinaryArchitecture.X86 or PeBinaryArchitecture.Chpe;
+
     internal static bool RequiresPeArchitectureCheck(string filePath)
     {
         string ext = Path.GetExtension(filePath);
@@ -188,28 +194,260 @@ internal static class PeArchitectureInspector
         return ReadMachineFromStream(stream);
     }
 
+    private readonly record struct PeSectionHeader(uint VirtualAddress, uint VirtualSize, uint RawSize, uint RawPointer);
+
     private static PeBinaryArchitecture ReadMachineFromStream(FileStream stream)
     {
         if (stream.Length < 64)
             return PeBinaryArchitecture.Unknown;
 
-        Span<byte> dos = stackalloc byte[64];
+        byte[] dos = new byte[64];
         stream.ReadExactly(dos);
         if (dos[0] != (byte)'M' || dos[1] != (byte)'Z')
             return PeBinaryArchitecture.Unknown;
 
-        int peOffset = BitConverter.ToInt32(dos.Slice(60, 4));
-        if (peOffset < 0 || peOffset > stream.Length - 6)
+        int peOffset = BitConverter.ToInt32(dos, 60);
+        if (peOffset < 0 || peOffset > stream.Length - 24)
             return PeBinaryArchitecture.Unknown;
 
         stream.Position = peOffset;
-        Span<byte> pe = stackalloc byte[6];
+        byte[] pe = new byte[24];
         stream.ReadExactly(pe);
         if (pe[0] != (byte)'P' || pe[1] != (byte)'E' || pe[2] != 0 || pe[3] != 0)
             return PeBinaryArchitecture.Unknown;
 
-        ushort machine = BitConverter.ToUInt16(pe.Slice(4, 2));
-        return machine switch
+        ushort machine = BitConverter.ToUInt16(pe, 4);
+        ushort sectionCount = BitConverter.ToUInt16(pe, 6);
+        ushort optionalSize = BitConverter.ToUInt16(pe, 20);
+        long optionalOffset = peOffset + 24L;
+        if (optionalSize == 0)
+            return ClassicMachine(machine);
+        if (optionalSize < 2 || optionalOffset + optionalSize + sectionCount * 40L > stream.Length)
+            return PeBinaryArchitecture.Unknown;
+
+        byte[] optional = new byte[optionalSize];
+        stream.Position = optionalOffset;
+        stream.ReadExactly(optional);
+        ushort magic = BitConverter.ToUInt16(optional, 0);
+        if (magic != 0x20B && magic != 0x10B)
+            return PeBinaryArchitecture.Unknown;
+
+        int dataDirectoryOffset = magic == 0x20B ? 112 : 96;
+        int imageBaseOffset = magic == 0x20B ? 24 : 28;
+        if (optional.Length < imageBaseOffset + (magic == 0x20B ? 8 : 4))
+            return PeBinaryArchitecture.Unknown;
+
+        ulong imageBase = magic == 0x20B
+            ? BitConverter.ToUInt64(optional, imageBaseOffset)
+            : BitConverter.ToUInt32(optional, imageBaseOffset);
+
+        if (dataDirectoryOffset + 11 * 8 > optional.Length)
+            return ClassicMachine(machine);
+
+        uint loadConfigRva = BitConverter.ToUInt32(optional, dataDirectoryOffset + 10 * 8);
+        uint loadConfigDirSize = BitConverter.ToUInt32(optional, dataDirectoryOffset + 10 * 8 + 4);
+        if (loadConfigRva == 0 || loadConfigDirSize == 0)
+            return ClassicMachine(machine);
+
+        var sections = ReadSectionHeaders(stream, optionalOffset + optionalSize, sectionCount);
+        if (!TryRvaToFileOffset(sections, stream.Length, loadConfigRva, out long loadConfigOffset, out long sectionRemaining))
+            return PeBinaryArchitecture.Unknown;
+        if (sectionRemaining < 4)
+            return PeBinaryArchitecture.Unknown;
+
+        Span<byte> sizeBuf = stackalloc byte[4];
+        stream.Position = loadConfigOffset;
+        stream.ReadExactly(sizeBuf);
+        uint structSize = BitConverter.ToUInt32(sizeBuf);
+        if (structSize < 4)
+            return PeBinaryArchitecture.Unknown;
+
+        long readableLong = Math.Min(Math.Min((long)loadConfigDirSize, (long)structSize), sectionRemaining);
+        int readable = (int)Math.Min(readableLong, 0x4000L);
+        byte[] config = new byte[readable];
+        stream.Position = loadConfigOffset;
+        stream.ReadExactly(config);
+
+        ulong dynamicTableVa = 0;
+        ushort dynamicTableSection = 0;
+        uint dynamicTableOffset = 0;
+        ulong chpeMetadataVa = 0;
+        bool hasArm64XFixups = false;
+
+        if (magic == 0x20B)
+        {
+            if (readable >= 0xC8) dynamicTableVa = BitConverter.ToUInt64(config, 0xC0);
+            if (readable >= 0xD0) chpeMetadataVa = BitConverter.ToUInt64(config, 0xC8);
+            if (readable >= 0xE4) dynamicTableOffset = BitConverter.ToUInt32(config, 0xE0);
+            if (readable >= 0xE6) dynamicTableSection = BitConverter.ToUInt16(config, 0xE4);
+
+            if (chpeMetadataVa != 0)
+            {
+                if (chpeMetadataVa < imageBase || chpeMetadataVa - imageBase > uint.MaxValue ||
+                    !TryRvaToFileOffset(sections, stream.Length, (uint)(chpeMetadataVa - imageBase), out _, out _))
+                    return PeBinaryArchitecture.Unknown;
+            }
+
+            if (machine == (ushort)PeBinaryArchitecture.Arm64 && (dynamicTableVa != 0 || dynamicTableSection != 0))
+            {
+                if (!TryInspectArm64XDynamicRelocations(
+                        stream, sections, imageBase, dynamicTableVa, dynamicTableSection, dynamicTableOffset,
+                        out hasArm64XFixups))
+                    return PeBinaryArchitecture.Unknown;
+            }
+        }
+        else
+        {
+            if (readable >= 0x80) chpeMetadataVa = BitConverter.ToUInt32(config, 0x7C);
+            if (chpeMetadataVa != 0)
+            {
+                if (chpeMetadataVa < imageBase || chpeMetadataVa - imageBase > uint.MaxValue ||
+                    !TryRvaToFileOffset(sections, stream.Length, (uint)(chpeMetadataVa - imageBase), out _, out _))
+                    return PeBinaryArchitecture.Unknown;
+            }
+        }
+
+        return Classify(machine, magic, dynamicTableVa, dynamicTableSection, hasArm64XFixups, chpeMetadataVa);
+    }
+
+    private static PeBinaryArchitecture Classify(
+        ushort machine,
+        ushort magic,
+        ulong dynamicTableVa,
+        ushort dynamicTableSection,
+        bool hasArm64XFixups,
+        ulong chpeMetadataVa)
+    {
+        if (machine == (ushort)PeBinaryArchitecture.Arm64 && magic == 0x20B)
+        {
+            bool hasLocator = dynamicTableVa != 0 || dynamicTableSection != 0;
+            return hasLocator && hasArm64XFixups ? PeBinaryArchitecture.Arm64X : PeBinaryArchitecture.Arm64;
+        }
+        if (machine == (ushort)PeBinaryArchitecture.X86 && magic == 0x10B)
+            return chpeMetadataVa != 0 ? PeBinaryArchitecture.Chpe : PeBinaryArchitecture.X86;
+        return ClassicMachine(machine);
+    }
+
+    private static bool TryInspectArm64XDynamicRelocations(
+        FileStream stream,
+        PeSectionHeader[] sections,
+        ulong imageBase,
+        ulong dynamicTableVa,
+        ushort dynamicTableSection,
+        uint dynamicTableOffset,
+        out bool hasArm64XFixups)
+    {
+        hasArm64XFixups = false;
+        long tableFileOffset;
+        long maxTableBytes;
+        if (dynamicTableVa != 0)
+        {
+            if (dynamicTableVa < imageBase || dynamicTableVa - imageBase > uint.MaxValue)
+                return false;
+            if (!TryRvaToFileOffset(sections, stream.Length, (uint)(dynamicTableVa - imageBase), out tableFileOffset, out maxTableBytes))
+                return false;
+        }
+        else if (dynamicTableSection != 0)
+        {
+            if (dynamicTableSection > sections.Length)
+                return false;
+            PeSectionHeader sec = sections[dynamicTableSection - 1];
+            if (sec.RawPointer == 0 || dynamicTableOffset >= sec.RawSize)
+                return false;
+            tableFileOffset = (long)sec.RawPointer + dynamicTableOffset;
+            maxTableBytes = Math.Min((long)sec.RawSize - dynamicTableOffset, stream.Length - tableFileOffset);
+            if (tableFileOffset < 0 || maxTableBytes <= 0)
+                return false;
+        }
+        else
+        {
+            return true;
+        }
+
+        if (maxTableBytes < 8)
+            return false;
+
+        Span<byte> headerBuf = stackalloc byte[8];
+        stream.Position = tableFileOffset;
+        stream.ReadExactly(headerBuf);
+        uint version = BitConverter.ToUInt32(headerBuf[..4]);
+        uint tableSize = BitConverter.ToUInt32(headerBuf[4..8]);
+        if ((version != 1 && version != 2) || (long)tableSize > maxTableBytes - 8)
+            return false;
+        if (tableSize == 0)
+            return true;
+
+        byte[] payload = new byte[tableSize];
+        stream.ReadExactly(payload);
+
+        int pos = 0;
+        const ulong ImageDynamicRelocationArm64X = 6;
+        while (pos < payload.Length)
+        {
+            if (version == 1)
+            {
+                if (payload.Length - pos < 12) return false;
+                ulong symbol = BitConverter.ToUInt64(payload, pos);
+                uint baseRelocSize = BitConverter.ToUInt32(payload, pos + 8);
+                long next = (long)pos + 12L + baseRelocSize;
+                if (next > payload.Length) return false;
+                if (symbol == ImageDynamicRelocationArm64X) hasArm64XFixups = true;
+                pos = (int)next;
+            }
+            else
+            {
+                if (payload.Length - pos < 16) return false;
+                uint recHeaderSize = BitConverter.ToUInt32(payload, pos);
+                uint fixupInfoSize = BitConverter.ToUInt32(payload, pos + 4);
+                ulong symbol = BitConverter.ToUInt64(payload, pos + 8);
+                if (recHeaderSize < 16) return false;
+                long next = (long)pos + recHeaderSize + fixupInfoSize;
+                if (next > payload.Length) return false;
+                if (symbol == ImageDynamicRelocationArm64X) hasArm64XFixups = true;
+                pos = (int)next;
+            }
+        }
+        return true;
+    }
+
+    private static PeSectionHeader[] ReadSectionHeaders(FileStream stream, long sectionTableOffset, ushort sectionCount)
+    {
+        var sections = new PeSectionHeader[sectionCount];
+        byte[] buf = new byte[40];
+        for (int i = 0; i < sectionCount; i++)
+        {
+            stream.Position = sectionTableOffset + i * 40L;
+            stream.ReadExactly(buf);
+            sections[i] = new PeSectionHeader(
+                VirtualAddress: BitConverter.ToUInt32(buf, 12),
+                VirtualSize: BitConverter.ToUInt32(buf, 8),
+                RawSize: BitConverter.ToUInt32(buf, 16),
+                RawPointer: BitConverter.ToUInt32(buf, 20));
+        }
+        return sections;
+    }
+
+    private static bool TryRvaToFileOffset(PeSectionHeader[] sections, long fileLength, uint rva, out long offset, out long sectionRemaining)
+    {
+        offset = 0;
+        sectionRemaining = 0;
+        foreach (PeSectionHeader sec in sections)
+        {
+            if (sec.RawPointer != 0 && rva >= sec.VirtualAddress && rva - sec.VirtualAddress < sec.RawSize)
+            {
+                long delta = rva - sec.VirtualAddress;
+                offset = (long)sec.RawPointer + delta;
+                if (offset >= 0 && offset < fileLength)
+                {
+                    sectionRemaining = Math.Min((long)sec.RawSize - delta, fileLength - offset);
+                    return sectionRemaining > 0;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static PeBinaryArchitecture ClassicMachine(ushort machine) => machine switch
         {
             (ushort)PeBinaryArchitecture.X86 => PeBinaryArchitecture.X86,
             (ushort)PeBinaryArchitecture.X64 => PeBinaryArchitecture.X64,
@@ -217,7 +455,6 @@ internal static class PeArchitectureInspector
             (ushort)PeBinaryArchitecture.Arm64Ec => PeBinaryArchitecture.Arm64Ec,
             _ => PeBinaryArchitecture.Unknown
         };
-    }
 
     internal static bool MatchesRegistryView(
         PeBinaryArchitecture binaryArch,
@@ -226,11 +463,11 @@ internal static class PeArchitectureInspector
     {
         return view switch
         {
-            GpuRegistryView.Wow64X86 => binaryArch == PeBinaryArchitecture.X86,
+            GpuRegistryView.Wow64X86 => binaryArch is PeBinaryArchitecture.X86 or PeBinaryArchitecture.Chpe,
             GpuRegistryView.Native64 => guestArch switch
             {
                 GuestWindowsArchitecture.X64 => binaryArch == PeBinaryArchitecture.X64,
-                GuestWindowsArchitecture.Arm64 => binaryArch is PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.X64,
+                GuestWindowsArchitecture.Arm64 => binaryArch is PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X or PeBinaryArchitecture.X64,
                 _ => false
             },
             _ => false
@@ -303,7 +540,8 @@ internal sealed record GpuVulkanManifestSpec(
     string GuestJsonPath,
     PeBinaryArchitecture BinaryArchitecture,
     bool IsDriverIcd,
-    bool IsImplicitLayer);
+    bool IsImplicitLayer,
+    bool IsVulkanSc = false);
 
 internal sealed record GpuOpenClIcdSpec(
     GpuRegistryView View,
@@ -328,6 +566,15 @@ internal sealed record GpuIntelMdfSpec(
     string GuestPackagePath,
     PeBinaryArchitecture BinaryArchitecture);
 
+internal sealed record GpuVgpuDriverMetadataSpec(
+    GpuDriverVendor Vendor,
+    string PrimaryPackageName,
+    string DriverDate,
+    byte[] DriverDateData,
+    string DriverVersion,
+    string? PartitionChannelGuid = null,
+    string? HostInstanceId = null);
+
 internal sealed record GpuWindowsHostSnapshot(
     IReadOnlyList<GpuFilePromotionRule> RegistryFileRules,
     GpuNvidiaServiceSpec? NvidiaServiceSpec,
@@ -335,8 +582,10 @@ internal sealed record GpuWindowsHostSnapshot(
     IReadOnlyList<GpuMftRegistrationSpec> MftSpecs,
     IReadOnlyList<GpuVulkanManifestSpec> VulkanSpecs,
     IReadOnlyList<GpuOpenClIcdSpec> OpenClSpecs,
-    IReadOnlySet<string>? DisabledKhronosKeys = null)
+    IReadOnlySet<string>? DisabledKhronosKeys = null,
+    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null)
 {
+    internal IReadOnlyList<GpuVgpuDriverMetadataSpec> VgpuMetadataSpecsOrEmpty => VgpuMetadataSpecs ?? Array.Empty<GpuVgpuDriverMetadataSpec>();
     internal static GpuWindowsHostSnapshot Empty { get; } = new(
         Array.Empty<GpuFilePromotionRule>(),
         NvidiaServiceSpec: null,
@@ -344,7 +593,8 @@ internal sealed record GpuWindowsHostSnapshot(
         Array.Empty<GpuMftRegistrationSpec>(),
         Array.Empty<GpuVulkanManifestSpec>(),
         Array.Empty<GpuOpenClIcdSpec>(),
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        Array.Empty<GpuVgpuDriverMetadataSpec>());
 }
 
 internal sealed record GpuWindowsVendorPlan(
@@ -358,7 +608,8 @@ internal sealed record GpuWindowsVendorPlan(
     IReadOnlyList<GpuOpenClIcdSpec> OpenClSpecs,
     GpuNvidiaNgxSpec? NvidiaNgxSpec,
     GpuNvidiaDrsSpec? NvidiaDrsSpec,
-    IReadOnlyList<GpuIntelMdfSpec>? IntelMdfSpecs = null);
+    IReadOnlyList<GpuIntelMdfSpec>? IntelMdfSpecs = null,
+    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null);
 
 internal sealed record GpuBoundFilePromotion(
     GpuDriverPackagePlan PackagePlan,
@@ -374,4 +625,5 @@ internal sealed record GpuWindowsMergedPlan(
     IReadOnlyList<GpuOpenClIcdSpec> OpenClSpecs,
     GpuNvidiaNgxSpec? NvidiaNgxSpec,
     GpuNvidiaDrsSpec? NvidiaDrsSpec,
-    IReadOnlyList<GpuIntelMdfSpec>? IntelMdfSpecs = null);
+    IReadOnlyList<GpuIntelMdfSpec>? IntelMdfSpecs = null,
+    IReadOnlyList<GpuVgpuDriverMetadataSpec>? VgpuMetadataSpecs = null);

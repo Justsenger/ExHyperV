@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "os_id": "fydeos",
+  "os_type": "FydeOS",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://fydeos.io/download/",
+    "https://fydeos.io/download/pc/",
+    "https://fydeos.io/download/vm/",
+    "https://community.fydeos.io/t/topic/23786",
+    "https://api.github.com/repos/openFyde/overlay-amd64-openfyde_iris/releases/latest",
+    "https://api.github.com/repos/openFyde/overlay-amd64-openfyde/releases/latest",
+    "https://api.github.com/repos/openFyde/releases/releases/latest"
+  ],
+  "scope_summary": "通用 x64 PC 当前版和两个经典版、官方 VMware x64 预览镜像及 openFyde 通用 x64 单文件发行。",
+  "records": {
+    "fydeos-openfyde-r144": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r144/amd64-openfyde_apu-r144.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r144/amd64-openfyde_iris-r144.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r144/amd64-openfyde_slim-r144.bin.xz"
+        ]
+      },
+      "notes": "openFyde 面向 AMD Graphics、Intel Modern 与 Intel Slim 三个通用 x64 PC 分支的最新单文件 .bin.xz 正式构建。"
+    },
+    "fydeos-openfyde-r132": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde/releases/tag/r132",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r132/amd64-openfyde-r132.bin.xz"
+        ]
+      },
+      "notes": "overlay-amd64-openfyde 仓库面向较早代际 Intel HD Graphics 硬件的最新单文件 .bin.xz 构建。"
+    },
+    "fydeos-vm-23-1-preview1": {
+      "version_source": "https://fydeos.io/download/vm/x86_64/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-x86_64-io.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/vm/x86_64/"
+      ]
+    },
+    "fydeos-pc-23-1": {
+      "version_source": "https://fydeos.io/download/pc/apu/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-io.bin.zip"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/pc/apu/",
+        "https://fydeos.io/download/pc/intel-iris/",
+        "https://fydeos.io/download/pc/intel-slim/"
+      ]
+    },
+    "fydeos-pc-18-1": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_apu_v18.1-io-stable.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_iris_v18.1-io-stable.img.xz"
+        ]
+      },
+      "notes": "发布日期核对自官网 v18.1 批次页面与官方公告记录。"
+    },
+    "fydeos-pc-17-1": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/FydeOS_for_PC_apu_v17.1-io-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_iris_v17.1-io-stable.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ],
+      "notes": "发布日期核对自 FydeOS v17.1 官方发布记录。"
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "树莓派、Orange Pi、Radxa、Firefly、Fydetab、XpressReal、Surface 和 Chromebook",
+      "reason": "仅适用于特定开发板或专属机型硬件，不存在通用 UEFI arm64 裸机镜像。"
+    },
+    {
+      "name": "FydeOS for VMware arm64 Preview",
+      "reason": "官网明确标注仅面向 macOS Apple Silicon 平台的 VMware Fusion 13 虚拟包，非通用 UEFI 或 Hyper-V 镜像。"
+    },
+    {
+      "name": "openFyde r150 PC 分卷压缩包",
+      "reason": "openFyde/releases 仓库中的 r150 PC 原始镜像仅拆分为 .bin.7z.001 与 .bin.7z.002 多分卷归档，单链接无法独立解压使用。"
+    },
+    {
+      "name": "个人网盘镜像",
+      "reason": "历史版本仅采用归档中列出的官方直链。"
+    }
+  ]
+}

@@ -43,7 +43,8 @@ internal static class GpuWindowsVendorProfileRegistry
             snapshot.VulkanSpecs,
             snapshot.OpenClSpecs,
             NvidiaNgxSpec: null,
-            NvidiaDrsSpec: null);
+            NvidiaDrsSpec: null,
+            VgpuMetadataSpecs: snapshot.VgpuMetadataSpecsOrEmpty);
     }
 }
 
@@ -63,7 +64,7 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
                 packagePlan,
                 requirePeBinary: true,
                 out VerifiedPackageFile optixDll) &&
-            optixDll.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec &&
+        optixDll.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X &&
             GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                 packagePlan.PrimaryPackageName,
                 "nvoptix.bin",
@@ -94,7 +95,7 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
                 packagePlan,
                 requirePeBinary: true,
                 out VerifiedPackageFile ptx64) &&
-            ptx64.Architecture == PeBinaryArchitecture.X64)
+            ptx64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
         {
             vendorRules.Add(new GpuFilePromotionRule(
                 "nvptxJitCompiler64.dll",
@@ -111,7 +112,7 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
                 packagePlan,
                 requirePeBinary: true,
                 out VerifiedPackageFile ptx32) &&
-            ptx32.Architecture == PeBinaryArchitecture.X86)
+            PeArchitectureInspector.IsX86Compatible(ptx32.Architecture))
         {
             vendorRules.Add(new GpuFilePromotionRule(
                 "nvptxJitCompiler32.dll",
@@ -126,23 +127,50 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
         var ngxVerifiedDlls = new List<string>();
         foreach (string ngxDllName in new[] { "_nvngx.dll", "nvngx.dll" })
         {
-            if (GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+            bool foundNgx = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                     packagePlan.PrimaryPackageName,
                     ngxDllName,
                     packagePlan,
                     requirePeBinary: true,
-                    out VerifiedPackageFile ngxFile) &&
-                ngxFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec)
+                    out VerifiedPackageFile ngxFile) ||
+                GpuWindowsHostCollector.TryFindPackageFile(
+                    packagePlan.PrimaryPackageName,
+                    ngxDllName,
+                    packagePlan,
+                    requirePeBinary: true,
+                    out ngxFile);
+
+            if (foundNgx &&
+                ngxFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
             {
                 ngxVerifiedDlls.Add(ngxFile.PackageRelativePath);
                 vendorRules.Add(new GpuFilePromotionRule(
-                    ngxDllName,
+                    ngxFile.PackageRelativePath,
                     ngxDllName,
                     "System32",
                     GpuFilePromotionMode.WhenNewer,
                     packagePlan.PrimaryPackageNames,
+                    RequirePreferredPackage: true,
                     AllowAbsentInPackage: true));
             }
+        }
+
+        if (ngxVerifiedDlls.Count > 0 &&
+            (GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+                packagePlan.PrimaryPackageName,
+                @"ngx-builtins\nvngx_dlssd.dll",
+                packagePlan,
+                requirePeBinary: true,
+                out VerifiedPackageFile dlssd) ||
+             GpuWindowsHostCollector.TryFindPackageFile(
+                packagePlan.PrimaryPackageName,
+                "nvngx_dlssd.dll",
+                packagePlan,
+                requirePeBinary: true,
+                out dlssd)) &&
+            dlssd.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
+        {
+            ngxVerifiedDlls.Add(dlssd.PackageRelativePath);
         }
 
         foreach (string optionalNgxTool in new[] { "nvngx_update.exe", "nvdirectsr.dll" })
@@ -153,7 +181,7 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
                     packagePlan,
                     requirePeBinary: true,
                     out VerifiedPackageFile toolFile) &&
-                toolFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec)
+        toolFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
             {
                 vendorRules.Add(new GpuFilePromotionRule(
                     optionalNgxTool,
@@ -211,7 +239,8 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             vulkanSpecs,
             openClSpecs,
             ngxSpec,
-            drsSpec);
+            drsSpec,
+            VgpuMetadataSpecs: hostSnapshot.VgpuMetadataSpecsOrEmpty);
     }
 }
 
@@ -236,7 +265,7 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 packagePlan,
                 requirePeBinary: true,
                 out VerifiedPackageFile loader64) &&
-            loader64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec;
+        loader64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X;
 
         if (hasLoader64)
         {
@@ -255,7 +284,7 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 packagePlan,
                 requirePeBinary: true,
                 out VerifiedPackageFile loader32) &&
-            loader32.Architecture == PeBinaryArchitecture.X86;
+            PeArchitectureInspector.IsX86Compatible(loader32.Architecture);
 
         if (hasLoader32)
         {
@@ -331,7 +360,8 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
             openClSpecs,
             NvidiaNgxSpec: null,
             NvidiaDrsSpec: null,
-            mdfSpecs);
+            IntelMdfSpecs: mdfSpecs,
+            VgpuMetadataSpecs: hostSnapshot.VgpuMetadataSpecsOrEmpty);
     }
 
     private static bool TryFindVerifiedCmRuntime(
@@ -353,13 +383,13 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 continue;
             }
 
-            if (expectWow64 && resolved.Architecture == PeBinaryArchitecture.X86)
+            if (expectWow64 && PeArchitectureInspector.IsX86Compatible(resolved.Architecture))
             {
                 architecture = resolved.Architecture;
                 return true;
             }
 
-            if (!expectWow64 && resolved.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec)
+        if (!expectWow64 && resolved.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
             {
                 architecture = resolved.Architecture;
                 return true;
@@ -389,7 +419,8 @@ internal sealed class AmdWindowsGpuProfile : IGpuWindowsVendorProfile
             hostSnapshot.VulkanSpecs,
             hostSnapshot.OpenClSpecs,
             NvidiaNgxSpec: null,
-            NvidiaDrsSpec: null);
+            NvidiaDrsSpec: null,
+            VgpuMetadataSpecs: hostSnapshot.VgpuMetadataSpecsOrEmpty);
 }
 
 /// <summary>
@@ -424,7 +455,8 @@ internal sealed class QualcommWindowsGpuProfile : IGpuWindowsVendorProfile
             hostSnapshot.VulkanSpecs,
             hostSnapshot.OpenClSpecs,
             NvidiaNgxSpec: null,
-            NvidiaDrsSpec: null);
+            NvidiaDrsSpec: null,
+            VgpuMetadataSpecs: hostSnapshot.VgpuMetadataSpecsOrEmpty);
     }
 }
 
@@ -439,7 +471,7 @@ internal static class GpuVendorKhronosFallbackHelper
         IReadOnlyList<(string RelativeDllName, GpuRegistryView View)> openClCandidates)
     {
         var vulkanByKey = existingVulkan.ToDictionary(
-            v => $"{v.View}|{v.GuestJsonPath}",
+            v => $"{(v.IsVulkanSc ? "VKSC" : "VK")}|{v.View}|{v.GuestJsonPath}",
             v => v,
             StringComparer.OrdinalIgnoreCase);
 
@@ -455,8 +487,9 @@ internal static class GpuVendorKhronosFallbackHelper
                 continue;
             }
 
-            string key = $"{view}|{jsonFile.GuestRuntimePath}";
-            if (vulkanByKey.ContainsKey(key) || disabledKhronosKeys?.Contains(key) == true) continue;
+            string disabledKey = $"{view}|{jsonFile.GuestRuntimePath}";
+            string key = $"VK|{disabledKey}";
+            if (vulkanByKey.ContainsKey(key) || disabledKhronosKeys?.Contains(disabledKey) == true) continue;
 
             if (!GpuWindowsHostCollector.TryInspectVulkanJsonManifest(
                     jsonFile,
@@ -468,8 +501,8 @@ internal static class GpuVendorKhronosFallbackHelper
                 continue;
             }
 
-            if (view == GpuRegistryView.Wow64X86 && arch != PeBinaryArchitecture.X86) continue;
-            if (view == GpuRegistryView.Native64 && arch == PeBinaryArchitecture.X86) continue;
+            if (view == GpuRegistryView.Wow64X86 && !PeArchitectureInspector.IsX86Compatible(arch)) continue;
+            if (view == GpuRegistryView.Native64 && PeArchitectureInspector.IsX86Compatible(arch)) continue;
 
             vulkanByKey[key] = new GpuVulkanManifestSpec(
                 view,
@@ -498,8 +531,8 @@ internal static class GpuVendorKhronosFallbackHelper
                 continue;
             }
 
-            if (view == GpuRegistryView.Wow64X86 && dllFile.Architecture != PeBinaryArchitecture.X86) continue;
-            if (view == GpuRegistryView.Native64 && dllFile.Architecture == PeBinaryArchitecture.X86) continue;
+            if (view == GpuRegistryView.Wow64X86 && !PeArchitectureInspector.IsX86Compatible(dllFile.Architecture)) continue;
+            if (view == GpuRegistryView.Native64 && PeArchitectureInspector.IsX86Compatible(dllFile.Architecture)) continue;
 
             string key = $"{view}|{dllFile.GuestRuntimePath}";
             if (openClByKey.ContainsKey(key) || disabledKhronosKeys?.Contains(key) == true) continue;

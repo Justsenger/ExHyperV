@@ -56,7 +56,12 @@ test('opens a specific source page while retaining the actual download file sepa
 });
 
 test('keeps catalog visibility, architecture boundaries and Microsoft brand labels', () => {
-  assert.equal(catalog.total, 389);
+  const baselineTotal = catalog.categories
+    .filter(c => c.name === 'Windows' || c.name === 'Ubuntu')
+    .reduce((sum, c) => sum + c.groups.reduce((gSum, g) => gSum + g.devices.length, 0), 0);
+  assert.equal(baselineTotal, 410);
+  const actualTotal = catalog.categories.reduce((sum, c) => sum + c.groups.reduce((gSum, g) => gSum + g.devices.length, 0), 0);
+  assert.equal(catalog.total, actualTotal);
   const server = catalog.categories.find(c => c.name === 'Windows').groups.find(g => g.name === 'Windows Server');
   assert.equal(server.devices.length - server.primary_ids.length, 65);
   for (const language of ['zh-CN', 'zh-TW', 'en']) {

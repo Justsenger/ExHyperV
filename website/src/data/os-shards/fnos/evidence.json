@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "os_id": "fnos",
+  "os_type": "FnOS",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://fnnas.com/download",
+    "https://fnnas.com/download-arm",
+    "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
+    "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275"
+  ],
+  "scope_summary": "飞牛 fnOS 官网正式安装版与通用 ARM64 UEFI 虚拟机安装版，排除特定开发板刷机包。",
+  "records": {
+    "fnos-1-2-1202": {
+      "version_source": "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://fnnas.com/download",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=78121",
+          "https://iso.liveupdate.fnnas.com/x86_64/trim/fnos_Mainland-PE_x86_1.2.1202_3296.iso"
+        ]
+      }
+    },
+    "fnos-arm64-1-2-1011": {
+      "version_source": "https://fnnas.com/download-arm",
+      "architectures": [
+        "arm64"
+      ],
+      "media": {
+        "arm64": [
+          "https://fnnas.com/download-arm",
+          "https://club.fnnas.com/forum.php?mod=viewthread&tid=55275",
+          "https://iso.liveupdate.fnnas.com/arm/iso/armsr/fnos_Mainland-PE_arm_1.2.1011_armsr_3133.iso"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "Rockchip / Amlogic 等 ARM 开发板与盒子刷机镜像",
+      "reason": "特定单板设备刷机介质，仅收录通用 UEFI ARM64 ISO 虚拟机镜像。",
+      "url": "https://fnnas.com/download-arm"
+    }
+  ]
+}

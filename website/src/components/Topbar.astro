@@ -352,23 +352,40 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
 
   @media (max-width: 640px) {
     header.ex-top {
-      padding: 10px 10px 0;
+      padding: 10px 8px 0;
+    }
+    header.ex-top nav {
+      max-width: calc(100vw - 16px);
+      height: 40px;
     }
     header.ex-top .nav-wrapper {
-      padding: 0 10px;
-      gap: 4px;
+      padding: 0 8px;
+      gap: 3px;
     }
     header.ex-top .topbar-brand {
-      padding-right: 8px;
+      padding-right: 7px;
       margin-right: 2px;
     }
     header.ex-top .topbar-actions {
-      padding-left: 8px;
+      padding-left: 7px;
       margin-left: 2px;
+      gap: 4px;
+    }
+    header.ex-top .topbar-links {
+      gap: 1px;
     }
     header.ex-top .topbar-links a {
-      padding: 0 9px;
-      font-size: 13px;
+      height: 28px;
+      padding: 0 7px;
+      font-size: 12.5px;
+    }
+    header.ex-top .topbar-github {
+      width: 26px;
+      height: 26px;
+    }
+    header.ex-top .sidenav-trigger {
+      height: 26px;
+      padding: 0 6px;
     }
     header.ex-top .topbar-lang-trigger {
       width: 28px;

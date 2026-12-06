@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "os_id": "chromeos",
+  "os_type": "ChromeOS",
+  "checked_on": "2026-12-06",
+  "verification_scope": "核对上游索引和文件名，通过 HEAD 与 GET 探测候选入口，未完整下载或实测启动。",
+  "records": {
+    "chromeos-flex-16868-29-0": {
+      "x64": [
+        {
+          "label": "Google 官方恢复镜像",
+          "url": "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16868.29.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip",
+          "source_page_url": "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+          "direct_download_url": "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_16868.29.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "IMG_ZIP",
+          "media_role": "raw_disk_image",
+          "variant_slot": "recovery-bin",
+          "variant_label": {
+            "zh-CN": "恢复镜像包",
+            "zh-TW": "恢復映像包",
+            "en": "Recovery Image"
+          },
+          "auth_required": false,
+          "declared_file": {
+            "name": "chromeos_16868.29.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip",
+            "architecture": "x64",
+            "size_bytes": 1357714025
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://dl.google.com/dl/edgedl/chromeos/recovery/cloudready_recovery2.json",
+            "https://chromeos.google/products/chromeos-flex/",
+            "https://chromeenterprise.google/intl/en_us/os/chromeosflex/"
+          ],
+          "notes": "reven 稳定通道，Chrome 158.0.8127.98。可用恢复工具制作启动 U 盘。用于 Hyper-V 时须先解压 .bin.zip，再将原始磁盘转换为 VHDX，不能作为 ISO 挂载。"
+        },
+        {
+          "label": "Google 官方安装指引",
+          "url": "https://chromeenterprise.google/intl/en_us/os/chromeosflex/",
+          "source_page_url": "https://chromeos.google/products/chromeos-flex/",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "INSTALLER",
+          "media_role": "usb_archive",
+          "variant_slot": "install-guide",
+          "variant_label": {
+            "zh-CN": "官方安装指引",
+            "zh-TW": "官方安裝指引",
+            "en": "Install Guide"
+          },
+          "auth_required": false,
+          "declared_file": {
+            "name": "chromeos_16868.29.0_reven_recovery_stable-channel_RevenMPKeys-v11.bin.zip",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://chromeenterprise.google/intl/en_us/os/chromeosflex/",
+            "https://chromeos.google/products/chromeos-flex/"
+          ],
+          "notes": "Google 官方 ChromeOS Flex 门户与安装指引入口，提供通过恢复工具制作 USB 安装盘的流程。"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,1138 @@
+{
+  "schema_version": 1,
+  "os_id": "kali",
+  "os_type": "Kali",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布页、目录与校验文件使用 GET，ISO 与 7z 虚拟机压缩包使用 HEAD。未下载或启动镜像。",
+  "records": {
+    "kali-2026-3": {
+      "x64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "source_page_url": "https://cdimage.kali.org/kali-2026.3/",
+          "direct_download_url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 5047031808
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://kali.download/base-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Kali Linux 官方 Live",
+          "variant_slot": "live",
+          "variant_label": "Live",
+          "url": "https://www.kali.org/get-kali/#kali-live",
+          "source_page_url": "https://www.kali.org/get-kali/#kali-live",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "93a40ef53936719119824c3f0f0742ab50a045e2e082b95e382cf9f2f1f8acbb",
+          "declared_file": {
+            "name": "kali-linux-2026.3-live-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/get-kali/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ],
+          "notes": "上游自 2025.4 起将 Live ISO 改为通过官方下载页 BitTorrent 种子分发，HTTP 直链返回 404。"
+        },
+        {
+          "label": "Kali Linux 官方 Hyper-V VM",
+          "variant_slot": "hyperv-vm",
+          "variant_label": "Hyper-V VM",
+          "url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "source_page_url": "https://cdimage.kali.org/kali-2026.3/",
+          "direct_download_url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "7Z",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-hyperv-amd64.7z",
+            "architecture": "x64",
+            "size_bytes": 3924175648
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "f3a99b35d73126f3cb54d1375c2cef3e5b0ee217dfd1c051fcfe947d4cae1d3d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z"
+          },
+          "evidence_urls": [
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Kali Linux 官方 Purple",
+          "variant_slot": "purple",
+          "variant_label": "Purple",
+          "url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "source_page_url": "https://cdimage.kali.org/kali-2026.3/",
+          "direct_download_url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-purple-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 4971552768
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "9b2b39174d9ed447c36ee1d7dd09b6efc2453e99dec8d239b4f69b263b0d5ecb",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 5047031808
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Hyper-V VM",
+          "variant_slot": "hyperv-vm",
+          "variant_label": "Hyper-V VM",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "7Z",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-hyperv-amd64.7z",
+            "architecture": "x64",
+            "size_bytes": 3924175648
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "f3a99b35d73126f3cb54d1375c2cef3e5b0ee217dfd1c051fcfe947d4cae1d3d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "清华大学镜像 Purple",
+          "variant_slot": "purple",
+          "variant_label": "Purple",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-purple-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 4971552768
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "9b2b39174d9ed447c36ee1d7dd09b6efc2453e99dec8d239b4f69b263b0d5ecb",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 5047031808
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Hyper-V VM",
+          "variant_slot": "hyperv-vm",
+          "variant_label": "Hyper-V VM",
+          "url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "source_page_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "7Z",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-hyperv-amd64.7z",
+            "architecture": "x64",
+            "size_bytes": 3924175648
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "f3a99b35d73126f3cb54d1375c2cef3e5b0ee217dfd1c051fcfe947d4cae1d3d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Purple",
+          "variant_slot": "purple",
+          "variant_label": "Purple",
+          "url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-purple-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 4971552768
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "9b2b39174d9ed447c36ee1d7dd09b6efc2453e99dec8d239b4f69b263b0d5ecb",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "南京大学镜像 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 5047031808
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f",
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 5047031808
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/"
+          ]
+        },
+        {
+          "label": "浙江大学 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f",
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 5047031808
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "source_page_url": "https://cdimage.kali.org/kali-2026.3/",
+          "direct_download_url": "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 4051513344
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "c4a7f9bf3a0ff07c8263fe9e9b0edba0cc3d9b408f1d8f06c066df0afce23072",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirror.freedif.org/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Kali Linux 官方 Live",
+          "variant_slot": "live",
+          "variant_label": "Live",
+          "url": "https://www.kali.org/get-kali/#kali-live",
+          "source_page_url": "https://www.kali.org/get-kali/#kali-live",
+          "kind": "exact_release_page",
+          "match": "exact_version_arch_for_selected_files",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "4206885a661ed8a55d6bea660506f5d67c1f84e6ece52d8079e338993b20813f",
+          "declared_file": {
+            "name": "kali-linux-2026.3-live-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/get-kali/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ],
+          "notes": "上游自 2025.4 起将 Live ISO 改为通过官方下载页 BitTorrent 种子分发，HTTP 直链返回 404。"
+        },
+        {
+          "label": "清华大学镜像 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 4051513344
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "c4a7f9bf3a0ff07c8263fe9e9b0edba0cc3d9b408f1d8f06c066df0afce23072",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 4051513344
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "c4a7f9bf3a0ff07c8263fe9e9b0edba0cc3d9b408f1d8f06c066df0afce23072",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "南京大学镜像 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 4051513344
+          },
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "c4a7f9bf3a0ff07c8263fe9e9b0edba0cc3d9b408f1d8f06c066df0afce23072",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/",
+            "https://cdimage.kali.org/kali-2026.3/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "c4a7f9bf3a0ff07c8263fe9e9b0edba0cc3d9b408f1d8f06c066df0afce23072",
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 4051513344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/"
+          ]
+        },
+        {
+          "label": "浙江大学 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.kali.org/kali-2026.3/SHA256SUMS",
+          "sha256": "c4a7f9bf3a0ff07c8263fe9e9b0edba0cc3d9b408f1d8f06c066df0afce23072",
+          "declared_file": {
+            "name": "kali-linux-2026.3-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 4051513344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/"
+          ]
+        }
+      ]
+    },
+    "kali-2025-4": {
+      "x64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "url": "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
+          "source_page_url": "https://old.kali.org/kali-images/kali-2025.4/",
+          "direct_download_url": "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2025.4-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 4733116416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://old.kali.org/kali-images/kali-2025.4/"
+          ],
+          "variant_slot": "installer",
+          "variant_label": "Installer"
+        },
+        {
+          "label": "华为云镜像",
+          "url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2025.4-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 4733116416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/",
+            "https://old.kali.org/kali-images/kali-2025.4/"
+          ]
+        },
+        {
+          "label": "Kali Linux 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.kali.org/blog/kali-linux-2025-4-release/",
+          "source_page_url": "https://www.kali.org/blog/kali-linux-2025-4-release/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/blog/kali-linux-2025-4-release/",
+            "https://old.kali.org/kali-images/kali-2025.4/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "url": "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
+          "source_page_url": "https://old.kali.org/kali-images/kali-2025.4/",
+          "direct_download_url": "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2025.4-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 3976507392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://old.kali.org/kali-images/kali-2025.4/"
+          ],
+          "variant_slot": "installer",
+          "variant_label": "Installer"
+        },
+        {
+          "label": "华为云镜像",
+          "url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2025.4-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 3976507392
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/",
+            "https://old.kali.org/kali-images/kali-2025.4/"
+          ]
+        },
+        {
+          "label": "Kali Linux 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.kali.org/blog/kali-linux-2025-4-release/",
+          "source_page_url": "https://www.kali.org/blog/kali-linux-2025-4-release/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/blog/kali-linux-2025-4-release/",
+            "https://old.kali.org/kali-images/kali-2025.4/"
+          ]
+        }
+      ]
+    },
+    "kali-2024-4": {
+      "x64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "url": "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-amd64.iso",
+          "source_page_url": "https://old.kali.org/kali-images/kali-2024.4/",
+          "direct_download_url": "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2024.4-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 4373655552
+          },
+          "checksum_url": "https://old.kali.org/kali-images/kali-2024.4/SHA256SUMS",
+          "sha256": "beca4f8fd7f58eda290812f538e1323d3ba1f1a34df4b203e85de4be42525bb6",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://old.kali.org/kali-images/kali-2024.4/"
+          ],
+          "variant_slot": "installer",
+          "variant_label": "Installer"
+        },
+        {
+          "label": "Kali Linux 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.kali.org/blog/kali-linux-2024-4-release/",
+          "source_page_url": "https://www.kali.org/blog/kali-linux-2024-4-release/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/blog/kali-linux-2024-4-release/",
+            "https://old.kali.org/kali-images/kali-2024.4/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "url": "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-arm64.iso",
+          "source_page_url": "https://old.kali.org/kali-images/kali-2024.4/",
+          "direct_download_url": "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2024.4-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 3657740288
+          },
+          "checksum_url": "https://old.kali.org/kali-images/kali-2024.4/SHA256SUMS",
+          "sha256": "03308ecd80e25de59f5435858ee677afbcd8b70ed291f00a531941e6bcafe4c7",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://old.kali.org/kali-images/kali-2024.4/"
+          ],
+          "variant_slot": "installer",
+          "variant_label": "Installer"
+        },
+        {
+          "label": "Kali Linux 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.kali.org/blog/kali-linux-2024-4-release/",
+          "source_page_url": "https://www.kali.org/blog/kali-linux-2024-4-release/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/blog/kali-linux-2024-4-release/",
+            "https://old.kali.org/kali-images/kali-2024.4/"
+          ]
+        }
+      ]
+    },
+    "kali-2023-4": {
+      "x64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "variant_slot": "installer",
+          "variant_label": "Installer",
+          "url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-amd64.iso",
+          "source_page_url": "https://old.kali.org/kali-images/kali-2023.4/",
+          "direct_download_url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2023.4-installer-amd64.iso",
+            "architecture": "x64",
+            "size_bytes": 4236345344
+          },
+          "checksum_url": "https://old.kali.org/kali-images/kali-2023.4/SHA256SUMS",
+          "sha256": "49f6826e302659378ff0b18eda28121dad7eeab4da3b8d171df034da4996a75e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://old.kali.org/kali-images/kali-2023.4/",
+            "https://old.kali.org/kali-images/kali-2023.4/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Kali Linux 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
+          "source_page_url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/blog/kali-linux-2023-4-release/",
+            "https://old.kali.org/kali-images/kali-2023.4/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-arm64.iso",
+          "source_page_url": "https://old.kali.org/kali-images/kali-2023.4/",
+          "direct_download_url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2023.4-installer-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 3473190912
+          },
+          "checksum_url": "https://old.kali.org/kali-images/kali-2023.4/SHA256SUMS",
+          "sha256": "5cfca5f2c5136d743da4e9235fbfaad515d112115da486db2033d8d1d4c5ee67",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://old.kali.org/kali-images/kali-2023.4/"
+          ],
+          "variant_slot": "installer",
+          "variant_label": "Installer"
+        },
+        {
+          "label": "Kali Linux 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
+          "source_page_url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/blog/kali-linux-2023-4-release/",
+            "https://old.kali.org/kali-images/kali-2023.4/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Kali Linux 官方 Installer",
+          "url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-i386.iso",
+          "source_page_url": "https://old.kali.org/kali-images/kali-2023.4/",
+          "direct_download_url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-i386.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "kali-linux-2023.4-installer-i386.iso",
+            "architecture": "x86",
+            "size_bytes": 3556769792
+          },
+          "checksum_url": "https://old.kali.org/kali-images/kali-2023.4/SHA256SUMS",
+          "sha256": "edb01099437463d6975a33ed6ceaf1bc4cca4d805f3dcf1afb3bd1557ddd211a",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-i386.iso"
+          },
+          "evidence_urls": [
+            "https://old.kali.org/kali-images/kali-2023.4/"
+          ],
+          "variant_slot": "installer",
+          "variant_label": "Installer"
+        },
+        {
+          "label": "Kali Linux 官方发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
+          "source_page_url": "https://www.kali.org/blog/kali-linux-2023-4-release/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kali.org/blog/kali-linux-2023-4-release/",
+            "https://old.kali.org/kali-images/kali-2023.4/"
+          ]
+        }
+      ]
+    }
+  }
+}

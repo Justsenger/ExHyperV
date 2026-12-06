@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "os_id": "truenas",
+  "os_type": "TrueNAS",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://download.sys.truenas.net/",
+    "https://download.freenas.org/",
+    "https://www.truenas.com/download/",
+    "https://www.truenas.com/docs/software-status/",
+    "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/"
+  ],
+  "scope_summary": "SCALE 22.12 起各稳定系列和 CORE 13.0、13.3 的归档末版。25.04 起使用 Community Edition 名称。",
+  "records": {
+    "truenas-scale-25-10-8": {
+      "version_source": "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso",
+          "https://www.truenas.com/docs/scale/25.10/gettingstarted/versionnotes/"
+        ]
+      }
+    },
+    "truenas-scale-25-04-2-6": {
+      "version_source": "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.2.6/TrueNAS-SCALE-25.04.2.6.iso",
+          "https://www.truenas.com/docs/scale/25.04/gettingstarted/scalereleasenotes/"
+        ]
+      }
+    },
+    "truenas-scale-24-10-2-4": {
+      "version_source": "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.sys.truenas.net/TrueNAS-SCALE-ElectricEel/24.10.2.4/TrueNAS-SCALE-24.10.2.4.iso",
+          "https://www.truenas.com/docs/scale/24.10/gettingstarted/scalereleasenotes/"
+        ]
+      }
+    },
+    "truenas-scale-24-04-2-5": {
+      "version_source": "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Dragonfish/24.04.2.5/TrueNAS-SCALE-24.04.2.5.iso",
+          "https://www.truenas.com/docs/scale/24.04/gettingstarted/scalereleasenotes/"
+        ]
+      }
+    },
+    "truenas-scale-23-10-2": {
+      "version_source": "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Cobia/23.10.2/TrueNAS-SCALE-23.10.2.iso",
+          "https://www.truenas.com/docs/scale/23.10/gettingstarted/scalereleasenotes/"
+        ]
+      }
+    },
+    "truenas-scale-22-12-4-2": {
+      "version_source": "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.sys.truenas.net/TrueNAS-SCALE-Bluefin/22.12.4.2/TrueNAS-SCALE-22.12.4.2.iso",
+          "https://www.truenas.com/docs/scale/22.12/gettingstarted/scalereleasenotes/"
+        ]
+      }
+    },
+    "truenas-core-13-3-u1-2": {
+      "version_source": "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freenas.org/13.3/STABLE/U1.2/x64/TrueNAS-13.3-U1.2.iso",
+          "https://www.truenas.com/docs/core/13.3/gettingstarted/corereleasenotes/"
+        ]
+      }
+    },
+    "truenas-core-13-0-u6-8": {
+      "version_source": "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.freenas.org/13.0/STABLE/U6.8/x64/TrueNAS-13.0-U6.8.iso",
+          "https://www.truenas.com/docs/core/13.0/gettingstarted/corereleasenotes/"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "26 测试版、27 RC 与每日构建",
+      "reason": "官方稳定下载入口列出 25.10.8，预发布镜像不进入稳定分组。",
+      "url": "https://www.truenas.com/download-truenas-community-edition/"
+    }
+  ]
+}

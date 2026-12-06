@@ -1,0 +1,3001 @@
+{
+  "schema_version": 1,
+  "os_id": "freebsd",
+  "os_type": "FreeBSD",
+  "checked_on": "2026-12-06",
+  "verification_scope": "读取官方发布资料及 SHA256 校验元数据，对 disc1、dvd1 ISO 与 VM-IMAGES Hyper-V VHD.XZ 执行 HTTP HEAD 核验。",
+  "records": {
+    "freebsd-release-15-1-release": {
+      "x64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64",
+          "sha256": "fa27646f05a1440fd26ffbb85e06a50bc86e128242a4e9cb7bb3ea76e1aa5fd9",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1352255488
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64",
+          "sha256": "027504262c65e096d78bd345d74905a8a7216bbb3c6155d55634ae8328f76c5d",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-amd64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 4605024256
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-ufs.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-ufs.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+          "sha256": "a6b6632af7d6308008850480c1c9f1b0730455baa6351de517f226a2aa7c840b",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-amd64-ufs.vhd.xz",
+            "architecture": "x64",
+            "size_bytes": 665167912
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-ufs.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64",
+          "sha256": "fa27646f05a1440fd26ffbb85e06a50bc86e128242a4e9cb7bb3ea76e1aa5fd9",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1352255488
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64",
+          "sha256": "fa27646f05a1440fd26ffbb85e06a50bc86e128242a4e9cb7bb3ea76e1aa5fd9",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1352255488
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-amd64",
+          "sha256": "fa27646f05a1440fd26ffbb85e06a50bc86e128242a4e9cb7bb3ea76e1aa5fd9",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1352255488
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64",
+          "sha256": "e17805c6e5a1323d4a31919053b7b2b25876344f2fada3762a4d8009770f1d7f",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1196779520
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64",
+          "sha256": "6542055b12b873685abdc66e990b301c863cb4efa68e00a08f50f7b7874e7417",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-arm64-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 4298844160
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/FreeBSD-15.1-RELEASE-arm64-aarch64-ufs.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/FreeBSD-15.1-RELEASE-arm64-aarch64-ufs.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/CHECKSUM.SHA256",
+          "sha256": "f8973eb184b6c730a04b30dd0f1ba6e5f9a740ffcc4726518bce99d136b53a1d",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-arm64-aarch64-ufs.vhd.xz",
+            "architecture": "arm64",
+            "size_bytes": 594691488
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/FreeBSD-15.1-RELEASE-arm64-aarch64-ufs.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64",
+          "sha256": "e17805c6e5a1323d4a31919053b7b2b25876344f2fada3762a4d8009770f1d7f",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1196779520
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64",
+          "sha256": "e17805c6e5a1323d4a31919053b7b2b25876344f2fada3762a4d8009770f1d7f",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1196779520
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.1/CHECKSUM.SHA256-FreeBSD-15.1-RELEASE-arm64-aarch64",
+          "sha256": "e17805c6e5a1323d4a31919053b7b2b25876344f2fada3762a4d8009770f1d7f",
+          "declared_file": {
+            "name": "FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1196779520
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/FreeBSD-15.1-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.1/"
+          ]
+        }
+      ]
+    },
+    "freebsd-release-15-0-release": {
+      "x64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64",
+          "sha256": "cc73a14d4b1cfada880b78deb0b94ae0f439167418c32a6708f68f79563cb50c",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1359900672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64",
+          "sha256": "8cf8e03d8df16401fd5a507480a3270091aa30b59ecf79a9989f102338e359aa",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-amd64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 4405243904
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/FreeBSD-15.0-RELEASE-amd64-ufs.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/FreeBSD-15.0-RELEASE-amd64-ufs.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+          "sha256": "0727d7ed3b233075ef1f471e29c71c13be7c48b48263c5ae322ab99ad51ece69",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-amd64-ufs.vhd.xz",
+            "architecture": "x64",
+            "size_bytes": 655770396
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/FreeBSD-15.0-RELEASE-amd64-ufs.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64",
+          "sha256": "cc73a14d4b1cfada880b78deb0b94ae0f439167418c32a6708f68f79563cb50c",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1359900672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64",
+          "sha256": "cc73a14d4b1cfada880b78deb0b94ae0f439167418c32a6708f68f79563cb50c",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1359900672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64",
+          "sha256": "cc73a14d4b1cfada880b78deb0b94ae0f439167418c32a6708f68f79563cb50c",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1359900672
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64",
+          "sha256": "3662b0e4502a24c8186ac0754e962650ed1f7c98f44cb1f74c78ea7533581bc1",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1205809152
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64",
+          "sha256": "e9888362093d7d78911773340b39880657199cc69d955c59a0dfff40447d50d4",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-arm64-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 4121202688
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/FreeBSD-15.0-RELEASE-arm64-aarch64-ufs.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/FreeBSD-15.0-RELEASE-arm64-aarch64-ufs.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/CHECKSUM.SHA256",
+          "sha256": "6bc1a02c8bf3f6757328daa9cd09a99a925a16d54db25ff5483e0e16ef90b869",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-arm64-aarch64-ufs.vhd.xz",
+            "architecture": "arm64",
+            "size_bytes": 584832868
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/FreeBSD-15.0-RELEASE-arm64-aarch64-ufs.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/15.0-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64",
+          "sha256": "3662b0e4502a24c8186ac0754e962650ed1f7c98f44cb1f74c78ea7533581bc1",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1205809152
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64",
+          "sha256": "3662b0e4502a24c8186ac0754e962650ed1f7c98f44cb1f74c78ea7533581bc1",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1205809152
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-arm64-aarch64",
+          "sha256": "3662b0e4502a24c8186ac0754e962650ed1f7c98f44cb1f74c78ea7533581bc1",
+          "declared_file": {
+            "name": "FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1205809152
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/15.0/"
+          ]
+        }
+      ]
+    },
+    "freebsd-release-14-5-release": {
+      "x86": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386",
+          "sha256": "697280ea21c3c17d82391429a93d817f6cc0e14339802b2568fe27d2dbc9df1d",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1095493632
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386",
+          "sha256": "fb794435526bbef3d2da54be9046d141b4773f9daf59f25895e007a63f5fee39",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-i386-dvd1.iso",
+            "architecture": "x86",
+            "size_bytes": 2342832128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/FreeBSD-14.5-RELEASE-i386.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/FreeBSD-14.5-RELEASE-i386.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/CHECKSUM.SHA256",
+          "sha256": "33f1e6601f6a491800a92b09682d9387fb596200531e3e18cd1bf81958d5e6ed",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-i386.vhd.xz",
+            "architecture": "x86",
+            "size_bytes": 476191676
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/FreeBSD-14.5-RELEASE-i386.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/i386/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386",
+          "sha256": "697280ea21c3c17d82391429a93d817f6cc0e14339802b2568fe27d2dbc9df1d",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1095493632
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386",
+          "sha256": "697280ea21c3c17d82391429a93d817f6cc0e14339802b2568fe27d2dbc9df1d",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1095493632
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-i386",
+          "sha256": "697280ea21c3c17d82391429a93d817f6cc0e14339802b2568fe27d2dbc9df1d",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1095493632
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/"
+          ]
+        }
+      ],
+      "x64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64",
+          "sha256": "a7f360c8dbd4727a8d3213ac85f6eb9b51ee4ed2577a2c31aaebbcae3d921d56",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1323923456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64",
+          "sha256": "bda03fd9fe0cb09f19043d47a2686deacd495bd43fd620c6033ada3279f731e7",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-amd64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 4417687552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+          "sha256": "26bdacc73d4ea12163142e8d25a1a27cf9adc2a8b0ab751001d53fe2e005ef2b",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-amd64.vhd.xz",
+            "architecture": "x64",
+            "size_bytes": 627508928
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/FreeBSD-14.5-RELEASE-amd64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64",
+          "sha256": "a7f360c8dbd4727a8d3213ac85f6eb9b51ee4ed2577a2c31aaebbcae3d921d56",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1323923456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64",
+          "sha256": "a7f360c8dbd4727a8d3213ac85f6eb9b51ee4ed2577a2c31aaebbcae3d921d56",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1323923456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-amd64",
+          "sha256": "a7f360c8dbd4727a8d3213ac85f6eb9b51ee4ed2577a2c31aaebbcae3d921d56",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1323923456
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64",
+          "sha256": "e02942ca7856c7822577d7d5cb1e8fd60b02c2936612d73f2b6f0d8423f3844b",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1168562176
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64",
+          "sha256": "1587572fe117f5929ad99f39559521993897428639e4f5c16bfabc1e05139a74",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-arm64-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 4161505280
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/FreeBSD-14.5-RELEASE-arm64-aarch64.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/FreeBSD-14.5-RELEASE-arm64-aarch64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/CHECKSUM.SHA256",
+          "sha256": "a16e4b100b445b2cc9a23e5c57f217e5316c7a4a14e85c2371fd0dd2afcc9d80",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-arm64-aarch64.vhd.xz",
+            "architecture": "arm64",
+            "size_bytes": 561879052
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/FreeBSD-14.5-RELEASE-arm64-aarch64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/14.5-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64",
+          "sha256": "e02942ca7856c7822577d7d5cb1e8fd60b02c2936612d73f2b6f0d8423f3844b",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1168562176
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64",
+          "sha256": "e02942ca7856c7822577d7d5cb1e8fd60b02c2936612d73f2b6f0d8423f3844b",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1168562176
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.5/CHECKSUM.SHA256-FreeBSD-14.5-RELEASE-arm64-aarch64",
+          "sha256": "e02942ca7856c7822577d7d5cb1e8fd60b02c2936612d73f2b6f0d8423f3844b",
+          "declared_file": {
+            "name": "FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1168562176
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.5/"
+          ]
+        }
+      ]
+    },
+    "freebsd-release-14-4-release": {
+      "x86": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386",
+          "sha256": "7560fca3b0538d146b46a5802f981716168a1b052e0fa361b6e6cfedd6d0b50a",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1070032896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386",
+          "sha256": "998fd04eff63fa13576373dc7739f833f9965fccafc69f7b4f939d22ebcb11cb",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-i386-dvd1.iso",
+            "architecture": "x86",
+            "size_bytes": 3367301120
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/FreeBSD-14.4-RELEASE-i386.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/FreeBSD-14.4-RELEASE-i386.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/CHECKSUM.SHA256",
+          "sha256": "c0dba5125cd9c0205359fc81b09cc5e19da6d1c0302d35720221151d4ec28247",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-i386.vhd.xz",
+            "architecture": "x86",
+            "size_bytes": 483057692
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/FreeBSD-14.4-RELEASE-i386.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/i386/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386",
+          "sha256": "7560fca3b0538d146b46a5802f981716168a1b052e0fa361b6e6cfedd6d0b50a",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1070032896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386",
+          "sha256": "7560fca3b0538d146b46a5802f981716168a1b052e0fa361b6e6cfedd6d0b50a",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1070032896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-i386",
+          "sha256": "7560fca3b0538d146b46a5802f981716168a1b052e0fa361b6e6cfedd6d0b50a",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1070032896
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/"
+          ]
+        }
+      ],
+      "x64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64",
+          "sha256": "ade3d84e77fc601d1207ced8d6dd8952c3fb7685afa3cf6b6b44d76ed94b2d8e",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1294698496
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64",
+          "sha256": "953814f2a4dcfc32958902f3b1f30cf34b5ab872f405668793491481abfd177e",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-amd64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 4291674112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/FreeBSD-14.4-RELEASE-amd64.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/FreeBSD-14.4-RELEASE-amd64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+          "sha256": "7a66dc7e697ff8a3d72bd02df20742f0f05c72002a44cbf91b789bd641ef0ec2",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-amd64.vhd.xz",
+            "architecture": "x64",
+            "size_bytes": 633902872
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/FreeBSD-14.4-RELEASE-amd64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64",
+          "sha256": "ade3d84e77fc601d1207ced8d6dd8952c3fb7685afa3cf6b6b44d76ed94b2d8e",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1294698496
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64",
+          "sha256": "ade3d84e77fc601d1207ced8d6dd8952c3fb7685afa3cf6b6b44d76ed94b2d8e",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1294698496
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-amd64",
+          "sha256": "ade3d84e77fc601d1207ced8d6dd8952c3fb7685afa3cf6b6b44d76ed94b2d8e",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1294698496
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "FreeBSD 官方 Disc1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64",
+          "sha256": "32a63ed91ace4967441baab0bbfb3ac33c13c02018a2f4eeb3a741d373681d7c",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1140250624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso",
+          "source_page_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64",
+          "sha256": "902a685c9f39e631962bf215c5f91a9e55bf0804d1e32bbea7241252ed81937a",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 4027125760
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/FreeBSD-14.4-RELEASE-arm64-aarch64.vhd.xz",
+          "source_page_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/",
+          "direct_download_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/FreeBSD-14.4-RELEASE-arm64-aarch64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/CHECKSUM.SHA256",
+          "sha256": "1dc6047ac1ed24564cf27c0b3e3262e1b8afc413c10b0c23fcecbafb13d8eff8",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-arm64-aarch64.vhd.xz",
+            "architecture": "arm64",
+            "size_bytes": 567433004
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/FreeBSD-14.4-RELEASE-arm64-aarch64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/",
+            "https://download.freebsd.org/releases/VM-IMAGES/14.4-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "南京大学开源镜像站 Disc1",
+          "url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64",
+          "sha256": "32a63ed91ace4967441baab0bbfb3ac33c13c02018a2f4eeb3a741d373681d7c",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1140250624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.nju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "中国科学技术大学开源软件镜像 Disc1",
+          "url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64",
+          "sha256": "32a63ed91ace4967441baab0bbfb3ac33c13c02018a2f4eeb3a741d373681d7c",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1140250624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://mirrors.ustc.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+            "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "浙江大学 Disc1",
+          "variant_slot": "disc1",
+          "variant_label": "Disc1",
+          "url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/CHECKSUM.SHA256-FreeBSD-14.4-RELEASE-arm64-aarch64",
+          "sha256": "32a63ed91ace4967441baab0bbfb3ac33c13c02018a2f4eeb3a741d373681d7c",
+          "declared_file": {
+            "name": "FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1140250624
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/freebsd/releases/ISO-IMAGES/14.4/"
+          ]
+        }
+      ]
+    },
+    "freebsd-release-14-3-release": {
+      "x86": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-i386",
+          "sha256": "a3d4d1b885ecf8fcdb1c28ba47ad20508c8831c36d58c6afca53132ce598645e",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 1082796032
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-i386",
+          "sha256": "5e38cd7c1846d8a17c03096a0b5cc3c265dfe7eaff2dfa138afab6e973f7dbbd",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-i386-dvd1.iso",
+            "architecture": "x86",
+            "size_bytes": 3551707136
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-i386-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-i386"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/FreeBSD-14.3-RELEASE-i386.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/FreeBSD-14.3-RELEASE-i386.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/CHECKSUM.SHA256",
+          "sha256": "b2fcc912a8595fd34d25a7fa81dfcc24592ec1d1e7a95ee003bd493e3fe69e55",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-i386.vhd.xz",
+            "architecture": "x86",
+            "size_bytes": 689311372
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/FreeBSD-14.3-RELEASE-i386.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/i386/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/14.3R/",
+          "source_page_url": "https://www.freebsd.org/releases/14.3R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/14.3R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/14.3R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ],
+      "x64": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-amd64",
+          "sha256": "f564822bc72d420d1e1a6faacb72f6056d828fcf539dfafd52e08503ef5fab68",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1302714368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-amd64",
+          "sha256": "3e285faab79b139a8f75dfdc2650e6a79e68fdbe0aa82645828de8f3cf584da1",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-amd64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 4464642048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-amd64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-amd64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/FreeBSD-14.3-RELEASE-amd64.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/FreeBSD-14.3-RELEASE-amd64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+          "sha256": "5189c34a356425ba9b47b1599cf5e0b371d2d932896ef546c44c8f4d77b566ae",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-amd64.vhd.xz",
+            "architecture": "x64",
+            "size_bytes": 846119932
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/FreeBSD-14.3-RELEASE-amd64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/14.3R/",
+          "source_page_url": "https://www.freebsd.org/releases/14.3R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/14.3R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/14.3R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-arm64-aarch64",
+          "sha256": "5dc944961a58d7951f53b8e2d4a4590b60185ba9db83b1e145218550aa2617d1",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1145993216
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-arm64-aarch64",
+          "sha256": "1c41fdca8fcd8c746eb05f31a82a4bff2ad866c5fde1808f16b822a6df3f0de5",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-arm64-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 3729408000
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/FreeBSD-14.3-RELEASE-arm64-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/14.3/CHECKSUM.SHA256-FreeBSD-14.3-RELEASE-arm64-aarch64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/FreeBSD-14.3-RELEASE-arm64-aarch64.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/FreeBSD-14.3-RELEASE-arm64-aarch64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/CHECKSUM.SHA256",
+          "sha256": "6d42d2c648383a1a1fac50b83cfdb4b3e626e75c23ad4018d48c1818fc38fb70",
+          "declared_file": {
+            "name": "FreeBSD-14.3-RELEASE-arm64-aarch64.vhd.xz",
+            "architecture": "arm64",
+            "size_bytes": 777271528
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/FreeBSD-14.3-RELEASE-arm64-aarch64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/14.3-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/14.3R/",
+          "source_page_url": "https://www.freebsd.org/releases/14.3R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/14.3R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/14.3R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ]
+    },
+    "freebsd-release-13-5-release": {
+      "x86": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-i386",
+          "sha256": "5b79ed2f5401e1c3efb4b656f1ab57d9a918847a93dcf3f6c0d2a01be5c43578",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 942673920
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-i386",
+          "sha256": "390b9419e715cfa0f7c3639cca4f0d0dbee3bb182a18880c0392b3572f51a24c",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-i386-dvd1.iso",
+            "architecture": "x86",
+            "size_bytes": 2618105856
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-i386-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-i386"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/FreeBSD-13.5-RELEASE-i386.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/FreeBSD-13.5-RELEASE-i386.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/CHECKSUM.SHA256",
+          "sha256": "6681e8310e269ec926672513a6c9930efdcb809f7187eba65630d6da12d616e6",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-i386.vhd.xz",
+            "architecture": "x86",
+            "size_bytes": 651390632
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/FreeBSD-13.5-RELEASE-i386.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/i386/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/13.5R/",
+          "source_page_url": "https://www.freebsd.org/releases/13.5R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/13.5R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/13.5R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ],
+      "x64": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-amd64",
+          "sha256": "12ada1eb745df5b4f42a1afde4f0d2f333d389c8a7f07244e562b922443c2de7",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1141905408
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-amd64",
+          "sha256": "257fb8a37919dd98d84fb83f9630d242f1cff5509a07179d93db5fec5d9cafea",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-amd64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 3951409152
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-amd64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-amd64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/FreeBSD-13.5-RELEASE-amd64.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/FreeBSD-13.5-RELEASE-amd64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+          "sha256": "9484a55eb576fac7425c44fc7d527c0d5f7bf206c16fd09a48bd2f295d73e6fd",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-amd64.vhd.xz",
+            "architecture": "x64",
+            "size_bytes": 805908448
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/FreeBSD-13.5-RELEASE-amd64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/13.5R/",
+          "source_page_url": "https://www.freebsd.org/releases/13.5R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/13.5R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/13.5R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-arm64-aarch64",
+          "sha256": "f02e02ff9e73320a8a3736178baf9c830da63415ffe9e68161db3fd83f1dc49d",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 906934272
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-arm64-aarch64",
+          "sha256": "38c3e1e0df76275fcb2f822a14bca05e39e5da62956c01fefa2d473609a31933",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-arm64-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 3279128576
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/FreeBSD-13.5-RELEASE-arm64-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/13.5/CHECKSUM.SHA256-FreeBSD-13.5-RELEASE-arm64-aarch64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/FreeBSD-13.5-RELEASE-arm64-aarch64.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/FreeBSD-13.5-RELEASE-arm64-aarch64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/CHECKSUM.SHA256",
+          "sha256": "0515322f1012d5ec7e9bb68af51b30ab6056b0eab8c3463567e290a86e4737b2",
+          "declared_file": {
+            "name": "FreeBSD-13.5-RELEASE-arm64-aarch64.vhd.xz",
+            "architecture": "arm64",
+            "size_bytes": 639651288
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/FreeBSD-13.5-RELEASE-arm64-aarch64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/13.5-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/13.5R/",
+          "source_page_url": "https://www.freebsd.org/releases/13.5R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/13.5R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/13.5R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ]
+    },
+    "freebsd-release-12-4-release": {
+      "x86": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-i386",
+          "sha256": "73f4e4875ae4ab9e8695d1ec2cd42f1e4ab4c66b12d99194809eb623a18a7b0d",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-i386-disc1.iso",
+            "architecture": "x86",
+            "size_bytes": 838727680
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-i386"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-i386",
+          "sha256": "6ec4329e85bf628bfe2b80677a3db1b2b9ee9332f8cd2625977135ef75216128",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-i386-dvd1.iso",
+            "architecture": "x86",
+            "size_bytes": 3858663424
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-i386-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-i386"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/FreeBSD-12.4-RELEASE-i386.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/FreeBSD-12.4-RELEASE-i386.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/CHECKSUM.SHA256",
+          "sha256": "1463d59d03c88deffd35e9b095a213fe108e83d0d8246618a9b717b599ed98c9",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-i386.vhd.xz",
+            "architecture": "x86",
+            "size_bytes": 521558544
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/FreeBSD-12.4-RELEASE-i386.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/i386/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/12.4R/",
+          "source_page_url": "https://www.freebsd.org/releases/12.4R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/12.4R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/12.4R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ],
+      "x64": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-amd64",
+          "sha256": "606435637b76991f96df68f561badf03266f3d5452e9f72ed9b130d96b188800",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-amd64-disc1.iso",
+            "architecture": "x64",
+            "size_bytes": 1006014464
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-amd64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-amd64",
+          "sha256": "f889113f4cb0dc50b443b3e5753861cfda1b6c08beb0c9bfc6b212572f19dc9f",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-amd64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 4635680768
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-amd64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-amd64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/FreeBSD-12.4-RELEASE-amd64.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/FreeBSD-12.4-RELEASE-amd64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/CHECKSUM.SHA256",
+          "sha256": "3b70ed257a563780079570658055ad98e2a6b52ce0c4b9f693bc9ba74d18b55b",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-amd64.vhd.xz",
+            "architecture": "x64",
+            "size_bytes": 642692656
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/FreeBSD-12.4-RELEASE-amd64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/12.4R/",
+          "source_page_url": "https://www.freebsd.org/releases/12.4R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/12.4R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/12.4R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "FreeBSD 官方归档 Disc1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-disc1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-disc1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-arm64-aarch64",
+          "sha256": "daa57f093f43804087b79f98aa7751c33b56c91c1f593041a015a59f4cbe3dbc",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-arm64-aarch64-disc1.iso",
+            "architecture": "arm64",
+            "size_bytes": 741689344
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-disc1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-arm64-aarch64"
+          ],
+          "variant_slot": "disc1",
+          "variant_label": "Disc1"
+        },
+        {
+          "label": "FreeBSD 官方归档 DVD1",
+          "variant_slot": "dvd1",
+          "variant_label": "DVD1",
+          "url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-dvd1.iso",
+          "source_page_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-arm64-aarch64",
+          "sha256": "b20afd320d5a15394c376077a93f57b3433455d274047d90d7447b6f356789b1",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-arm64-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 1689765888
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/FreeBSD-12.4-RELEASE-arm64-aarch64-dvd1.iso"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/",
+            "https://archive.freebsd.org/old-releases/ISO-IMAGES/12.4/CHECKSUM.SHA256-FreeBSD-12.4-RELEASE-arm64-aarch64"
+          ]
+        },
+        {
+          "label": "FreeBSD 官方归档 Hyper-V VHD",
+          "variant_slot": "vhd",
+          "variant_label": "Hyper-V VHD",
+          "url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/FreeBSD-12.4-RELEASE-arm64-aarch64.vhd.xz",
+          "source_page_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/",
+          "direct_download_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/FreeBSD-12.4-RELEASE-arm64-aarch64.vhd.xz",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "VHD_XZ",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "checksum_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/CHECKSUM.SHA256",
+          "sha256": "3bd04f8b617f60cecb730676707a4bd80d7d18ced003229d636a5452335c26f4",
+          "declared_file": {
+            "name": "FreeBSD-12.4-RELEASE-arm64-aarch64.vhd.xz",
+            "architecture": "arm64",
+            "size_bytes": 480607332
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/FreeBSD-12.4-RELEASE-arm64-aarch64.vhd.xz"
+          },
+          "evidence_urls": [
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/",
+            "https://archive.freebsd.org/old-releases/VM-IMAGES/12.4-RELEASE/aarch64/Latest/CHECKSUM.SHA256"
+          ]
+        },
+        {
+          "label": "FreeBSD 发布说明",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.freebsd.org/releases/12.4R/",
+          "source_page_url": "https://www.freebsd.org/releases/12.4R/",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-06",
+            "method": "head",
+            "final_url": "https://www.freebsd.org/releases/12.4R/"
+          },
+          "evidence_urls": [
+            "https://www.freebsd.org/releases/12.4R/",
+            "https://www.freebsd.org/releases/"
+          ]
+        }
+      ]
+    }
+  }
+}

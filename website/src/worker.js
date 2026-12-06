@@ -1,4 +1,13 @@
 const SURVIVALCRAFT_KEY = 'survivalcraft-api.wow';
+const LINUX_GPUPV_PREFIX = '/packages/linux-gpupv/';
+const LINUX_GPUPV_R2_PREFIX = 'linux-gpupv';
+const LINUX_GPUPV_UPSTREAM_BASE = 'https://github.com/Justsenger/hyperv-linux-gpupv/releases';
+const LINUX_GPUPV_CANONICAL_ORIGIN = 'https://exhyperv.com';
+const LINUX_GPUPV_SUMS_TTL_SEC = 300;
+const LINUX_GPUPV_MAX_SUMS_BYTES = 65536;
+const LINUX_GPUPV_MAX_BUFFER_BYTES = 32 * 1024 * 1024;
+const RE_LINUX_GPUPV_ASSET = /^linuxpv-bundle-(x86_64|aarch64)-([A-Za-z0-9][A-Za-z0-9._-]{0,63})\.zip$/;
+const RE_SHA256_SUM_LINE = /^([0-9a-fA-F]{64})\s+\*?([^\r\n]+)$/;
 const SNAPSHOT_PREFIX = 'gpu-compat/v5';
 const SNAPSHOT_INDEX_KEY = `${SNAPSHOT_PREFIX}/index.json`;
 const MAX_REPORT_BYTES = 16384;
@@ -1014,6 +1023,298 @@ async function serveSurvivalcraftPackage(request, env) {
   });
 }
 
+function getDefaultEdgeCache() {
+  return typeof caches !== 'undefined' && caches?.default ? caches.default : null;
+}
+
+function scheduleBackground(ctx, promise) {
+  const safePromise = Promise.resolve(promise).catch((err) => {
+    console.warn('Background CDN cache task failed', err instanceof Error ? err.message : String(err));
+  });
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(safePromise);
+  }
+}
+
+async function sha256HexBytes(bytes) {
+  return toHex(await crypto.subtle.digest('SHA-256', bytes));
+}
+
+function isValidLinuxGpuPvSums(text) {
+  if (typeof text !== 'string' || !text.trim()) return false;
+  let bundleEntryCount = 0;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = RE_SHA256_SUM_LINE.exec(line);
+    if (!match) return false;
+    const fileName = match[2].trim();
+    if (RE_LINUX_GPUPV_ASSET.test(fileName)) {
+      bundleEntryCount++;
+    }
+  }
+  return bundleEntryCount > 0;
+}
+
+async function readBoundedBytes(response, maxBytes) {
+  const clHeader = response.headers.get('Content-Length');
+  if (clHeader && Number(clHeader) > maxBytes) {
+    return { exceeded: true };
+  }
+  if (!response.body) {
+    return { bytes: new Uint8Array(0) };
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      try { await reader.cancel(); } catch {}
+      return { exceeded: true };
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return { bytes: merged };
+}
+
+function isZipHeader(bytes) {
+  return bytes.byteLength >= 4
+    && bytes[0] === 0x50
+    && bytes[1] === 0x4b
+    && bytes[2] === 0x03
+    && bytes[3] === 0x04;
+}
+
+async function handleLinuxGpuPvSums(request, env, ctx) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const isHead = request.method === 'HEAD';
+  const cache = getDefaultEdgeCache();
+  const cacheKey = new Request(`${LINUX_GPUPV_CANONICAL_ORIGIN}${LINUX_GPUPV_PREFIX}SHA256SUMS`, { method: 'GET' });
+
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      return isHead
+        ? new Response(null, { status: cached.status, headers: cached.headers })
+        : cached;
+    }
+  }
+
+  const r2Key = `${LINUX_GPUPV_R2_PREFIX}/SHA256SUMS`;
+  const bucket = env.WOW_PACKAGES;
+  const upstreamUrl = `${LINUX_GPUPV_UPSTREAM_BASE}/latest/download/SHA256SUMS`;
+
+  let normalizedText = null;
+  let source = 'upstream';
+  try {
+    const upstream = await fetch(upstreamUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'ExHyperV-CDN/2.0',
+        Accept: 'text/plain, */*',
+      },
+    });
+    if (upstream.ok) {
+      const readRes = await readBoundedBytes(upstream, LINUX_GPUPV_MAX_SUMS_BYTES);
+      if (!readRes.exceeded && readRes.bytes) {
+        const text = new TextDecoder().decode(readRes.bytes);
+        if (isValidLinuxGpuPvSums(text)) {
+          normalizedText = `${text.replace(/\r\n/g, '\n').trimEnd()}\n`;
+        }
+      }
+    }
+  } catch (error) {
+    console.warn('Linux GPU-PV SHA256SUMS upstream fetch failed', error instanceof Error ? error.message : String(error));
+  }
+
+  if (!normalizedText && bucket) {
+    const fallbackObj = await bucket.get(r2Key);
+    if (fallbackObj) {
+      const fallbackText = await fallbackObj.text();
+      if (isValidLinuxGpuPvSums(fallbackText)) {
+        normalizedText = `${fallbackText.replace(/\r\n/g, '\n').trimEnd()}\n`;
+        source = 'r2-fallback';
+      }
+    }
+  }
+
+  if (!normalizedText) {
+    return new Response('Upstream SHA256SUMS unavailable\n', {
+      status: 502,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+
+  const bodyBytes = new TextEncoder().encode(normalizedText);
+  const etag = `"${(await sha256HexBytes(bodyBytes)).slice(0, 32)}"`;
+  const ttl = source === 'upstream' ? LINUX_GPUPV_SUMS_TTL_SEC : 60;
+  const headers = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Content-Length': String(bodyBytes.byteLength),
+    ETag: etag,
+    'Cache-Control': `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=3600`,
+    'X-Content-Type-Options': 'nosniff',
+    'X-ExHyperV-Source': source,
+  };
+
+  if (source === 'upstream' && bucket) {
+    scheduleBackground(
+      ctx,
+      bucket.put(r2Key, bodyBytes, {
+        httpMetadata: { contentType: 'text/plain; charset=utf-8' },
+      }),
+    );
+  }
+  if (cache) {
+    scheduleBackground(ctx, cache.put(cacheKey, new Response(bodyBytes, { status: 200, headers })));
+  }
+
+  return new Response(isHead ? null : bodyBytes, { status: 200, headers });
+}
+
+async function handleLinuxGpuPvAsset(request, env, ctx, assetName) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const match = RE_LINUX_GPUPV_ASSET.exec(assetName);
+  if (!match) {
+    return new Response('Not Found\n', { status: 404 });
+  }
+
+  const isHead = request.method === 'HEAD';
+  const versionTag = match[2];
+  const cache = getDefaultEdgeCache();
+  const cacheKey = new Request(`${LINUX_GPUPV_CANONICAL_ORIGIN}${LINUX_GPUPV_PREFIX}${assetName}`, { method: 'GET' });
+
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      return isHead
+        ? new Response(null, { status: cached.status, headers: cached.headers })
+        : cached;
+    }
+  }
+
+  const r2Key = `${LINUX_GPUPV_R2_PREFIX}/${assetName}`;
+  const bucket = env.WOW_PACKAGES;
+  if (bucket) {
+    const obj = isHead ? await bucket.head(r2Key) : await bucket.get(r2Key);
+    if (obj) {
+      const headers = {
+        'Content-Type': 'application/zip',
+        'Content-Length': String(obj.size),
+        ETag: obj.httpEtag,
+        'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
+        'Content-Disposition': `attachment; filename="${assetName}"`,
+        'X-Content-Type-Options': 'nosniff',
+        'X-ExHyperV-Source': 'r2',
+      };
+      if (isHead) {
+        return new Response(null, { status: 200, headers });
+      }
+      if (cache && obj.size <= LINUX_GPUPV_MAX_BUFFER_BYTES && typeof obj.body?.tee === 'function') {
+        const [toClient, toCache] = obj.body.tee();
+        scheduleBackground(ctx, cache.put(cacheKey, new Response(toCache, { status: 200, headers })));
+        return new Response(toClient, { status: 200, headers });
+      }
+      return new Response(obj.body, { status: 200, headers });
+    }
+  }
+
+  const upstreamUrl = `${LINUX_GPUPV_UPSTREAM_BASE}/download/${encodeURIComponent(versionTag)}/${encodeURIComponent(assetName)}`;
+  const upstream = await fetch(upstreamUrl, {
+    method: isHead ? 'HEAD' : 'GET',
+    redirect: 'follow',
+    headers: {
+      'User-Agent': 'ExHyperV-CDN/2.0',
+      Accept: 'application/zip, application/octet-stream, */*',
+    },
+  });
+
+  if (upstream.status === 404) {
+    return new Response('Not Found\n', { status: 404, headers: { 'Cache-Control': 'public, max-age=60' } });
+  }
+  if (!upstream.ok) {
+    return new Response('Upstream bundle fetch failed\n', {
+      status: 502,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+
+  const clRaw = upstream.headers.get('Content-Length');
+  const contentLength = clRaw && /^\d+$/.test(clRaw) ? Number(clRaw) : 0;
+
+  if (isHead) {
+    const headers = {
+      'Content-Type': 'application/zip',
+      ...(contentLength > 0 ? { 'Content-Length': String(contentLength) } : {}),
+      'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
+      'Content-Disposition': `attachment; filename="${assetName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'X-ExHyperV-Source': 'upstream',
+    };
+    return new Response(null, { status: 200, headers });
+  }
+
+  if (contentLength > LINUX_GPUPV_MAX_BUFFER_BYTES) {
+    const headers = {
+      'Content-Type': 'application/zip',
+      'Content-Length': String(contentLength),
+      'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
+      'Content-Disposition': `attachment; filename="${assetName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'X-ExHyperV-Source': 'upstream-stream',
+    };
+    return new Response(upstream.body, { status: 200, headers });
+  }
+
+  const readRes = await readBoundedBytes(upstream, LINUX_GPUPV_MAX_BUFFER_BYTES);
+  if (readRes.exceeded || !readRes.bytes || !isZipHeader(readRes.bytes)) {
+    return new Response('Invalid upstream bundle payload\n', {
+      status: 502,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+
+  const bytes = readRes.bytes;
+  const etag = `"${(await sha256HexBytes(bytes)).slice(0, 32)}"`;
+  const headers = {
+    'Content-Type': 'application/zip',
+    'Content-Length': String(bytes.byteLength),
+    ETag: etag,
+    'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
+    'Content-Disposition': `attachment; filename="${assetName}"`,
+    'X-Content-Type-Options': 'nosniff',
+    'X-ExHyperV-Source': 'upstream',
+  };
+
+  if (bucket) {
+    scheduleBackground(
+      ctx,
+      bucket.put(r2Key, bytes, {
+        httpMetadata: { contentType: 'application/zip' },
+      }),
+    );
+  }
+  if (cache) {
+    scheduleBackground(ctx, cache.put(cacheKey, new Response(bytes, { status: 200, headers })));
+  }
+
+  return new Response(bytes, { status: 200, headers });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1035,6 +1336,13 @@ export default {
       if (url.pathname === '/packages/survivalcraft-api.sha256') {
         const response = await serveSurvivalcraftDigest(request, env);
         if (response) return response;
+      }
+      if (url.pathname === `${LINUX_GPUPV_PREFIX}SHA256SUMS`) {
+        return await handleLinuxGpuPvSums(request, env, ctx);
+      }
+      if (url.pathname.startsWith(LINUX_GPUPV_PREFIX)) {
+        const assetName = url.pathname.slice(LINUX_GPUPV_PREFIX.length);
+        return await handleLinuxGpuPvAsset(request, env, ctx, assetName);
       }
     } catch (error) {
       console.error(

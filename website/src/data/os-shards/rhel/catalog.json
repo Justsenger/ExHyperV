@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "os_id": "rhel",
+  "os_type": "RHEL",
+  "checked_on": "2026-12-06",
+  "scope_note": "收录 7 至 10 各主线最新正式点版。下载需要 Red Hat 账号和相应订阅权限。",
+  "category": {
+    "name": "Red Hat Enterprise Linux",
+    "icon": "RHEL",
+    "groups": [
+      {
+        "key": "server",
+        "name": "Server",
+        "devices": [
+          {
+            "name": "Red Hat Enterprise Linux 10.3",
+            "codename": "rhel-10-3",
+            "release_version": "10.3",
+            "release_date": "2026-11-10",
+            "lifecycle": "active",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Red Hat Enterprise Linux 9.9",
+            "codename": "rhel-9-9",
+            "release_version": "9.9",
+            "release_date": "2026-11-10",
+            "lifecycle": "active",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Red Hat Enterprise Linux 8.10",
+            "codename": "rhel-8-10",
+            "release_version": "8.10",
+            "release_date": "2024-05-22",
+            "lifecycle": "active",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://developers.redhat.com/products/rhel/download",
+              "arm64": "https://developers.redhat.com/products/rhel/download"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Red Hat Enterprise Linux 7.9",
+            "codename": "rhel-7-9",
+            "release_version": "7.9",
+            "release_date": "2020-09-29",
+            "lifecycle": "eol_classic",
+            "source": "https://access.redhat.com/kb/3078",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://access.redhat.com/downloads/content/69"
+            },
+            "build_number": null,
+            "notes": "常规维护已结束，延长生命周期支持须另行订阅。"
+          }
+        ]
+      }
+    ]
+  }
+}

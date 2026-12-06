@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "os_id": "deepin",
+  "os_type": "Deepin",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://cdimage.deepin.com/releases/",
+    "https://cdimage.deepin.com/releases-archive/",
+    "https://www.deepin.org/en/release-notes/",
+    "https://www.deepin.org/en/deepin-community-monthly-report-2026-5/",
+    "https://sourceforge.net/projects/deepin/files/"
+  ],
+  "scope_summary": "15、20、23、25 系列最新正式桌面安装盘。",
+  "records": {
+    "deepin-desktop-25-3-0": {
+      "version_source": "https://www.deepin.org/en/release-notes/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.deepin.com/releases/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso"
+        ],
+        "arm64": [
+          "https://cdimage.deepin.com/releases/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.deepin.com/releases/25.3.0/amd64/SHA256SUMS",
+        "https://cdimage.deepin.com/releases/25.3.0/arm64/SHA256SUMS"
+      ]
+    },
+    "deepin-desktop-23-1": {
+      "version_source": "https://www.deepin.org/en/2025/04/16/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.deepin.com/releases/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "https://mirrors.ustc.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "https://mirrors.zju.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso"
+        ],
+        "arm64": [
+          "https://cdimage.deepin.com/releases/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "https://mirrors.ustc.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "https://mirrors.zju.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.deepin.com/releases/23.1/amd64/SHA256SUMS",
+        "https://cdimage.deepin.com/releases/23.1/arm64/SHA256SUMS"
+      ]
+    },
+    "deepin-desktop-20-9": {
+      "version_source": "https://www.deepin.org/en/2023/04/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.deepin.com/releases/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "https://mirrors.ustc.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "https://mirrors.bfsu.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "https://mirrors.zju.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.deepin.com/releases/20.9/SHA256SUMS"
+      ]
+    },
+    "deepin-desktop-15-11": {
+      "version_source": "https://www.deepin.org/en/2019/07/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.deepin.com/releases-archive/15.11/deepin-15.11-amd64.iso",
+          "https://sourceforge.net/projects/deepin/files/15.11/deepin-15.11-amd64.iso/download"
+        ]
+      },
+      "checksum_urls": [
+        "https://cdimage.deepin.com/releases-archive/15.11/SHA256SUMS"
+      ]
+    }
+  },
+  "excluded_items": []
+}

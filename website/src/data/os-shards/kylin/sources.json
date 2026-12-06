@@ -1,0 +1,1315 @@
+{
+  "schema_version": 1,
+  "os_id": "kylin",
+  "os_type": "Kylin",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布目录 GET 与 ISO HEAD 核验。商业试用入口与产品详情页以页面内容核验。未下载完整镜像或测试启动。",
+  "records": {
+    "kylin-openkylin-desktop-3-0-sp1": {
+      "x64": [
+        {
+          "label": "openKylin 官方下载",
+          "url": "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "source_page_url": "https://releases.openkylin.top/3.0-SP1/",
+          "direct_download_url": "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 7640821760
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0-SP1/",
+            "https://www.openkylin.top/downloads/index-cn.html",
+            "https://www.openkylin.top/news/4224-cn.html"
+          ]
+        },
+        {
+          "label": "浙江大学镜像站",
+          "url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 7640821760
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0-SP1/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        },
+        {
+          "label": "华中科技大学镜像站",
+          "url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "source_page_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/",
+          "direct_download_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 7640821760
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0-SP1/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "openKylin 官方下载",
+          "url": "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "source_page_url": "https://releases.openkylin.top/3.0-SP1/",
+          "direct_download_url": "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 7122788352
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://releases.openkylin.top/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0-SP1/",
+            "https://www.openkylin.top/downloads/index-cn.html",
+            "https://www.openkylin.top/news/4224-cn.html"
+          ]
+        },
+        {
+          "label": "浙江大学镜像站",
+          "url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 7122788352
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0-SP1/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        },
+        {
+          "label": "华中科技大学镜像站",
+          "url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "source_page_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/",
+          "direct_download_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V3.0-SP1-20261110-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 7122788352
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0-SP1/openKylin-Desktop-V3.0-SP1-20261110-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0-SP1/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        }
+      ]
+    },
+    "kylin-openkylin-server-3-0": {
+      "x64": [
+        {
+          "label": "openKylin 官方下载",
+          "url": "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "source_page_url": "https://releases.openkylin.top/3.0/",
+          "direct_download_url": "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Server-V3.0-20260916-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1827266560
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-20260916-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0/",
+            "https://www.openkylin.top/downloads/index-cn.html",
+            "https://www.openkylin.top/news/4098-cn.html"
+          ]
+        },
+        {
+          "label": "浙江大学镜像站",
+          "url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Server-V3.0-20260916-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1827266560
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        },
+        {
+          "label": "华中科技大学镜像站",
+          "url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "source_page_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/",
+          "direct_download_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Server-V3.0-20260916-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 1827266560
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-20260916-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "openKylin 官方下载",
+          "url": "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "source_page_url": "https://releases.openkylin.top/3.0/",
+          "direct_download_url": "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 1748994048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://releases.openkylin.top/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0/",
+            "https://www.openkylin.top/downloads/index-cn.html",
+            "https://www.openkylin.top/news/4098-cn.html"
+          ]
+        },
+        {
+          "label": "浙江大学镜像站",
+          "url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 1748994048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        },
+        {
+          "label": "华中科技大学镜像站",
+          "url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "source_page_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/",
+          "direct_download_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Server-V3.0-2026.8.27-3-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 1748994048
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/3.0/openKylin-Server-V3.0-2026.8.27-3-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/3.0/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        }
+      ]
+    },
+    "kylin-openkylin-desktop-2-0-sp2": {
+      "x64": [
+        {
+          "label": "openKylin 官方下载",
+          "url": "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "source_page_url": "https://releases.openkylin.top/2.0-SP2/",
+          "direct_download_url": "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 8930932736
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/2.0-SP2/",
+            "https://www.openkylin.top/downloads/index-cn.html",
+            "https://www.openkylin.top/news/3844-cn.html"
+          ]
+        },
+        {
+          "label": "浙江大学镜像站",
+          "url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 8930932736
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/2.0-SP2/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        },
+        {
+          "label": "华中科技大学镜像站",
+          "url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "source_page_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/",
+          "direct_download_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso",
+            "architecture": "x64",
+            "size_bytes": 8930932736
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-x86_64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/2.0-SP2/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "openKylin 官方下载",
+          "url": "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "source_page_url": "https://releases.openkylin.top/2.0-SP2/",
+          "direct_download_url": "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 7725232128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://releases.openkylin.top/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/2.0-SP2/",
+            "https://www.openkylin.top/downloads/index-cn.html",
+            "https://www.openkylin.top/news/3844-cn.html"
+          ]
+        },
+        {
+          "label": "浙江大学镜像站",
+          "url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 7725232128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/2.0-SP2/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        },
+        {
+          "label": "华中科技大学镜像站",
+          "url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "source_page_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/",
+          "direct_download_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "openKylin-Desktop-V2.0-SP2-20260813-arm64.iso",
+            "architecture": "arm64",
+            "size_bytes": 7725232128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.hust.edu.cn/openkylin-cdimage/2.0-SP2/openKylin-Desktop-V2.0-SP2-20260813-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://releases.openkylin.top/2.0-SP2/",
+            "https://www.openkylin.top/downloads/mirrors-cn.html"
+          ]
+        }
+      ]
+    },
+    "kylin-ubuntu-kylin-26-04-1": {
+      "x64": [
+        {
+          "label": "Ubuntu Kylin 官方下载",
+          "url": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "source_page_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/",
+          "direct_download_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-26.04.1-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/SHA256SUMS",
+          "sha256": "53d34c1255a9ba3e83c1e6e69619e494de2ac10e7d01559fd61fb822a25c645e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/"
+          ]
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-26.04.1-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/SHA256SUMS",
+          "sha256": "53d34c1255a9ba3e83c1e6e69619e494de2ac10e7d01559fd61fb822a25c645e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-26.04.1-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/SHA256SUMS",
+          "sha256": "53d34c1255a9ba3e83c1e6e69619e494de2ac10e7d01559fd61fb822a25c645e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/26.04.1/release/ubuntukylin-26.04.1-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/26.04.1/release/"
+          ]
+        }
+      ]
+    },
+    "kylin-ubuntu-kylin-24-04-5": {
+      "x64": [
+        {
+          "label": "Ubuntu Kylin 官方下载",
+          "url": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "source_page_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/",
+          "direct_download_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-24.04.5-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/SHA256SUMS",
+          "sha256": "8c3c89a59b50d3fc9d1affd087d19a3a670ecc5b34cc1e3ab05137bd7ec1b553",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/"
+          ]
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-24.04.5-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/SHA256SUMS",
+          "sha256": "8c3c89a59b50d3fc9d1affd087d19a3a670ecc5b34cc1e3ab05137bd7ec1b553",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-24.04.5-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/SHA256SUMS",
+          "sha256": "8c3c89a59b50d3fc9d1affd087d19a3a670ecc5b34cc1e3ab05137bd7ec1b553",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/"
+          ]
+        }
+      ]
+    },
+    "kylin-ubuntu-kylin-22-04-5": {
+      "x64": [
+        {
+          "label": "Ubuntu Kylin 官方下载",
+          "url": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "source_page_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/",
+          "direct_download_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-22.04.5-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/SHA256SUMS",
+          "sha256": "4b9829e8e51ad6d7ff37e2fd9cf6b5a3e673160ff8c9b54dc84ca2130acd9b8d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/"
+          ]
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-22.04.5-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/SHA256SUMS",
+          "sha256": "4b9829e8e51ad6d7ff37e2fd9cf6b5a3e673160ff8c9b54dc84ca2130acd9b8d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-22.04.5-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/SHA256SUMS",
+          "sha256": "4b9829e8e51ad6d7ff37e2fd9cf6b5a3e673160ff8c9b54dc84ca2130acd9b8d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/22.04.5/release/ubuntukylin-22.04.5-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/22.04.5/release/"
+          ]
+        }
+      ]
+    },
+    "kylin-ubuntu-kylin-20-04-6": {
+      "x64": [
+        {
+          "label": "Ubuntu Kylin 官方下载",
+          "url": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "source_page_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/",
+          "direct_download_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-20.04.6-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/SHA256SUMS",
+          "sha256": "bb51f54c635953d503c86eb588cfad9ae0b8669ed8338ced46ee070c41e9d5a6",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/"
+          ]
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-20.04.6-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/SHA256SUMS",
+          "sha256": "bb51f54c635953d503c86eb588cfad9ae0b8669ed8338ced46ee070c41e9d5a6",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "ubuntukylin-20.04.6-desktop-amd64.iso",
+            "architecture": "x64"
+          },
+          "checksum_url": "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/SHA256SUMS",
+          "sha256": "bb51f54c635953d503c86eb588cfad9ae0b8669ed8338ced46ee070c41e9d5a6",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntukylin/releases/20.04.6/release/ubuntukylin-20.04.6-desktop-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.ubuntu.com/ubuntukylin/releases/20.04.6/release/"
+          ]
+        }
+      ]
+    },
+    "kylin-kylinos-desktop-v11-2603-update1": {
+      "x64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2066723466357432321.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟桌面操作系统V11（2603 Update1）及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟桌面操作系统 V11 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/desktop/desktopMainV11/",
+          "source_page_url": "https://www.kylinos.cn/productPc/desktop/desktopMainV11/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/desktop/desktopMainV11/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2066723466357432321.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2066723466357432321.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟桌面操作系统V11（2603 Update1）及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟桌面操作系统 V11 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/desktop/desktopMainV11/",
+          "source_page_url": "https://www.kylinos.cn/productPc/desktop/desktopMainV11/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/desktop/desktopMainV11/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2066723466357432321.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ]
+    },
+    "kylin-kylinos-server-v11": {
+      "x64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/serverNote/2066705970141257729.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟高级服务器操作系统V11及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟高级服务器操作系统 V11 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/server/serverMainV11/",
+          "source_page_url": "https://www.kylinos.cn/productPc/server/serverMainV11/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/server/serverMainV11/",
+            "https://www.kylinos.cn/issueNote/serverNote/2066705970141257729.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/serverNote/2066705970141257729.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟高级服务器操作系统V11及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟高级服务器操作系统 V11 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/server/serverMainV11/",
+          "source_page_url": "https://www.kylinos.cn/productPc/server/serverMainV11/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/server/serverMainV11/",
+            "https://www.kylinos.cn/issueNote/serverNote/2066705970141257729.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ]
+    },
+    "kylin-kylinos-desktop-v10": {
+      "x64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2057274760692424706.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟桌面操作系统V10及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟桌面操作系统 V10 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/desktop/desktopMain/",
+          "source_page_url": "https://www.kylinos.cn/productPc/desktop/desktopMain/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/desktop/desktopMain/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2057274760692424706.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2057274760692424706.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟桌面操作系统V10及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟桌面操作系统 V10 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/desktop/desktopMain/",
+          "source_page_url": "https://www.kylinos.cn/productPc/desktop/desktopMain/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/desktop/desktopMain/",
+            "https://www.kylinos.cn/issueNote/desktopNote/2057274760692424706.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ]
+    },
+    "kylin-kylinos-server-v10": {
+      "x64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/serverNote/2068954413609967617.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟高级服务器操作系统V10及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟高级服务器操作系统 V10 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/server/serverMain/",
+          "source_page_url": "https://www.kylinos.cn/productPc/server/serverMain/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/server/serverMain/",
+            "https://www.kylinos.cn/issueNote/serverNote/2068954413609967617.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ],
+      "arm64": [
+        {
+          "label": "麒麟软件官方试用申请",
+          "url": "https://www.kylinos.cn/support/trial/download/",
+          "source_page_url": "https://www.kylinos.cn/support/trial/download/",
+          "kind": "account_portal",
+          "match": "family_collection",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/support/trial/download/",
+            "https://www.kylinos.cn/issueNote/serverNote/2068954413609967617.html"
+          ],
+          "notes": "在下载列表中选择银河麒麟高级服务器操作系统V10及对应处理器。",
+          "variant_slot": "trial",
+          "variant_label": {
+            "zh-CN": "试用申请",
+            "zh-TW": "試用申請",
+            "en": "Trial Portal"
+          }
+        },
+        {
+          "label": "银河麒麟高级服务器操作系统 V10 官方产品页",
+          "url": "https://www.kylinos.cn/productPc/server/serverMain/",
+          "source_page_url": "https://www.kylinos.cn/productPc/server/serverMain/",
+          "kind": "account_portal",
+          "match": "exact_version",
+          "media_format": "PORTAL",
+          "media_role": "account_portal",
+          "auth_required": true,
+          "variant_slot": "product",
+          "variant_label": {
+            "zh-CN": "产品详情",
+            "zh-TW": "產品詳情",
+            "en": "Product Info"
+          },
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.kylinos.cn/productPc/server/serverMain/",
+            "https://www.kylinos.cn/issueNote/serverNote/2068954413609967617.html"
+          ],
+          "notes": "麒麟软件官方产品概览与技术规格页面，获取安装介质需通过官方试用申请或商业授权。"
+        }
+      ]
+    }
+  }
+}

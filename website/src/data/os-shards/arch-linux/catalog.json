@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "os_id": "arch-linux",
+  "os_type": "ArchLinux",
+  "checked_on": "2026-12-06",
+  "scope_note": "滚动入口对应核验当天最新月度 ISO。",
+  "category": {
+    "name": "Arch Linux",
+    "icon": "ArchLinux",
+    "groups": [
+      {
+        "key": "rolling",
+        "name": "Rolling",
+        "devices": [
+          {
+            "name": "Arch Linux Rolling",
+            "codename": "arch-linux-rolling",
+            "release_version": "Rolling",
+            "lifecycle": "rolling",
+            "source": "https://geo.mirror.pkgbuild.com/iso/latest/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://geo.mirror.pkgbuild.com/iso/latest/"
+            },
+            "notes": "2026-12-06 核验的月度快照为 2026.12.01，latest 入口随上游更新。"
+          }
+        ]
+      }
+    ]
+  }
+}

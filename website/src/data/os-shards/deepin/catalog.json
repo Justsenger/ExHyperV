@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "os_id": "deepin",
+  "os_type": "Deepin",
+  "checked_on": "2026-12-06",
+  "scope_note": "15、20、23、25 系列最新正式桌面安装盘。",
+  "category": {
+    "name": "deepin",
+    "icon": "Deepin",
+    "groups": [
+      {
+        "key": "desktop",
+        "name": "Desktop",
+        "devices": [
+          {
+            "name": "deepin 25.3.0",
+            "codename": "deepin-desktop-25-3-0",
+            "release_version": "25.3.0",
+            "lifecycle": "active",
+            "source": "https://cdimage.deepin.com/releases/25.3.0/amd64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.deepin.com/releases/25.3.0/amd64/",
+              "arm64": "https://cdimage.deepin.com/releases/25.3.0/arm64/"
+            },
+            "release_date": "2026-11-11"
+          },
+          {
+            "name": "deepin 23.1",
+            "codename": "deepin-desktop-23-1",
+            "release_version": "23.1",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.deepin.com/releases/23.1/amd64/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.deepin.com/releases/23.1/amd64/",
+              "arm64": "https://cdimage.deepin.com/releases/23.1/arm64/"
+            },
+            "release_date": "2025-04-16"
+          },
+          {
+            "name": "deepin 20.9",
+            "codename": "deepin-desktop-20-9",
+            "release_version": "20.9",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.deepin.com/releases/20.9/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.deepin.com/releases/20.9/"
+            },
+            "release_date": "2023-04-17"
+          },
+          {
+            "name": "deepin 15.11",
+            "codename": "deepin-desktop-15-11",
+            "release_version": "15.11",
+            "lifecycle": "eol_classic",
+            "source": "https://cdimage.deepin.com/releases-archive/15.11/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://cdimage.deepin.com/releases-archive/15.11/"
+            },
+            "release_date": "2019-07-19"
+          }
+        ]
+      }
+    ]
+  }
+}

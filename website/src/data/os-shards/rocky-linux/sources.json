@@ -1,0 +1,1119 @@
+{
+  "schema_version": 1,
+  "os_id": "rocky-linux",
+  "os_type": "RockyLinux",
+  "checked_on": "2026-12-06",
+  "verification_scope": "GET 核对发布记录、目录及官方 CHECKSUM，HEAD 核对 ISO 响应。SHA-256 来自上游清单，未下载完整镜像或测试启动。",
+  "records": {
+    "rocky-linux-10-3": {
+      "x64": [
+        {
+          "label": "Rocky Linux 官方 DVD",
+          "variant_slot": "dvd",
+          "variant_label": "DVD",
+          "url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "de2e4426cd5177ff9f4760bfa2b5b4dea44f771dfef5daeffde1680d6223e1d0",
+          "declared_file": {
+            "name": "Rocky-10.3-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10823598080
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "3018fdb8c0a648dbf3e13798b9afadae4f739b79d817b05d20277cfcb2dd7ada",
+          "declared_file": {
+            "name": "Rocky-10.3-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 955719680
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Minimal",
+          "variant_slot": "minimal",
+          "variant_label": "Minimal",
+          "url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "878a3f92281d3eb91ca9d1a195794d47b5bce4e02a85f351c606709e98481cc4",
+          "declared_file": {
+            "name": "Rocky-10.3-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 1592983552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科大镜像站 DVD",
+          "url": "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "de2e4426cd5177ff9f4760bfa2b5b4dea44f771dfef5daeffde1680d6223e1d0",
+          "declared_file": {
+            "name": "Rocky-10.3-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10823598080
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/rocky/10.3/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "de2e4426cd5177ff9f4760bfa2b5b4dea44f771dfef5daeffde1680d6223e1d0",
+          "declared_file": {
+            "name": "Rocky-10.3-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 10823598080
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/x86_64/CHECKSUM",
+          "sha256": "3018fdb8c0a648dbf3e13798b9afadae4f739b79d817b05d20277cfcb2dd7ada",
+          "declared_file": {
+            "name": "Rocky-10.3-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 955719680
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/rocky/10.3/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Rocky Linux 官方 DVD",
+          "variant_slot": "dvd",
+          "variant_label": "DVD",
+          "url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "a12a68503346e9bf0a513704231821fd539e13d4b1a7afc46f984a2badd81375",
+          "declared_file": {
+            "name": "Rocky-10.3-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10236133376
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "3713f3f4a782c94ecd239c6f756cb18d8a9a287dbf4c5f44e6ad13c8e1b3af6e",
+          "declared_file": {
+            "name": "Rocky-10.3-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1062293504
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Minimal",
+          "variant_slot": "minimal",
+          "variant_label": "Minimal",
+          "url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "8d6c133ce49897e2ca5d29bfa223abd392a19e252887bc92c5f18791e73b2668",
+          "declared_file": {
+            "name": "Rocky-10.3-aarch64-minimal.iso",
+            "architecture": "arm64",
+            "size_bytes": 1646985216
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科大镜像站 DVD",
+          "url": "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "a12a68503346e9bf0a513704231821fd539e13d4b1a7afc46f984a2badd81375",
+          "declared_file": {
+            "name": "Rocky-10.3-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10236133376
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/rocky/10.3/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "a12a68503346e9bf0a513704231821fd539e13d4b1a7afc46f984a2badd81375",
+          "declared_file": {
+            "name": "Rocky-10.3-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 10236133376
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/rocky/10.3/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/10.3/isos/aarch64/CHECKSUM",
+          "sha256": "3713f3f4a782c94ecd239c6f756cb18d8a9a287dbf4c5f44e6ad13c8e1b3af6e",
+          "declared_file": {
+            "name": "Rocky-10.3-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1062293504
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/Rocky-10.3-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/rocky/10.3/isos/aarch64/"
+          ]
+        }
+      ]
+    },
+    "rocky-linux-9-9": {
+      "x64": [
+        {
+          "label": "Rocky Linux 官方 DVD",
+          "variant_slot": "dvd",
+          "variant_label": "DVD",
+          "url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "ace30c575470160d8f6bad42e751bde492d117034da63d4ec55c9b9f04da9263",
+          "declared_file": {
+            "name": "Rocky-9.9-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 15918825472
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "2fda244142dcf746dcbfb476acd66f3ca757081edfa560f907c125142c47617c",
+          "declared_file": {
+            "name": "Rocky-9.9-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1563197440
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Minimal",
+          "variant_slot": "minimal",
+          "variant_label": "Minimal",
+          "url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "56772c6c07464ea8e55b64cb5ec2448d16e1b4673b8041678dacfd540131401c",
+          "declared_file": {
+            "name": "Rocky-9.9-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 2950234112
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科大镜像站 DVD",
+          "url": "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "ace30c575470160d8f6bad42e751bde492d117034da63d4ec55c9b9f04da9263",
+          "declared_file": {
+            "name": "Rocky-9.9-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 15918825472
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/rocky/9.9/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "ace30c575470160d8f6bad42e751bde492d117034da63d4ec55c9b9f04da9263",
+          "declared_file": {
+            "name": "Rocky-9.9-x86_64-dvd.iso",
+            "architecture": "x64",
+            "size_bytes": 15918825472
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/rocky/9.9/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/x86_64/CHECKSUM",
+          "sha256": "2fda244142dcf746dcbfb476acd66f3ca757081edfa560f907c125142c47617c",
+          "declared_file": {
+            "name": "Rocky-9.9-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1563197440
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/Rocky-9.9-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/rocky/9.9/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Rocky Linux 官方 DVD",
+          "variant_slot": "dvd",
+          "variant_label": "DVD",
+          "url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "f22b7c8e0d02d9d8bfcdcb98d84c7ba0811d7eee2ffa315755f01883821a5213",
+          "declared_file": {
+            "name": "Rocky-9.9-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 13675921408
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "4f0bd148a7b9dad1c25f431125b6606afbf3b3f021ff379a5a6d3a9b7082cbd0",
+          "declared_file": {
+            "name": "Rocky-9.9-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1502394368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Minimal",
+          "variant_slot": "minimal",
+          "variant_label": "Minimal",
+          "url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "8e0376c4cf4e17b5f16024adbcae18d0bc56c58b5e6062be8053af302b7ea7e2",
+          "declared_file": {
+            "name": "Rocky-9.9-aarch64-minimal.iso",
+            "architecture": "arm64",
+            "size_bytes": 2723479552
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科大镜像站 DVD",
+          "url": "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "f22b7c8e0d02d9d8bfcdcb98d84c7ba0811d7eee2ffa315755f01883821a5213",
+          "declared_file": {
+            "name": "Rocky-9.9-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 13675921408
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/rocky/9.9/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-dvd.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "f22b7c8e0d02d9d8bfcdcb98d84c7ba0811d7eee2ffa315755f01883821a5213",
+          "declared_file": {
+            "name": "Rocky-9.9-aarch64-dvd.iso",
+            "architecture": "arm64",
+            "size_bytes": 13675921408
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/rocky/9.9/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/9.9/isos/aarch64/CHECKSUM",
+          "sha256": "4f0bd148a7b9dad1c25f431125b6606afbf3b3f021ff379a5a6d3a9b7082cbd0",
+          "declared_file": {
+            "name": "Rocky-9.9-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1502394368
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/Rocky-9.9-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/rocky/9.9/isos/aarch64/"
+          ]
+        }
+      ]
+    },
+    "rocky-linux-8-10": {
+      "x64": [
+        {
+          "label": "Rocky Linux 官方 DVD",
+          "variant_slot": "dvd",
+          "variant_label": "DVD",
+          "url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "260e253a09146c85b253d0cccf1e3fb05dc514b5cd5791f87132055a3094cb24",
+          "declared_file": {
+            "name": "Rocky-8.10-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 16487612416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "5987b4b0bdbb3189e91248353d45e0bf37f05747b0ba746664a2d1e8e7936ed7",
+          "declared_file": {
+            "name": "Rocky-8.10-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1442840576
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Minimal",
+          "variant_slot": "minimal",
+          "variant_label": "Minimal",
+          "url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "231d21db029e900b305d8e23ff7a61d06bb4e873cb170bd4a85f4e6dd896748f",
+          "declared_file": {
+            "name": "Rocky-8.10-x86_64-minimal.iso",
+            "architecture": "x64",
+            "size_bytes": 3368943616
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科大镜像站 DVD",
+          "url": "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "260e253a09146c85b253d0cccf1e3fb05dc514b5cd5791f87132055a3094cb24",
+          "declared_file": {
+            "name": "Rocky-8.10-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 16487612416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/rocky/8.10/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "260e253a09146c85b253d0cccf1e3fb05dc514b5cd5791f87132055a3094cb24",
+          "declared_file": {
+            "name": "Rocky-8.10-x86_64-dvd1.iso",
+            "architecture": "x64",
+            "size_bytes": 16487612416
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/rocky/8.10/isos/x86_64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/x86_64/CHECKSUM",
+          "sha256": "5987b4b0bdbb3189e91248353d45e0bf37f05747b0ba746664a2d1e8e7936ed7",
+          "declared_file": {
+            "name": "Rocky-8.10-x86_64-boot.iso",
+            "architecture": "x64",
+            "size_bytes": 1442840576
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/Rocky-8.10-x86_64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/rocky/8.10/isos/x86_64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Rocky Linux 官方 DVD",
+          "variant_slot": "dvd",
+          "variant_label": "DVD",
+          "url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "4e3c2339f61510a293b631495571e72d1df852b1f2b765100defad193433467f",
+          "declared_file": {
+            "name": "Rocky-8.10-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13147439104
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "ea439ff35f987d263ddbdebb55424b092eed516a73e44be1992a550237c6a36c",
+          "declared_file": {
+            "name": "Rocky-8.10-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1359646720
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "Rocky Linux 官方 Minimal",
+          "variant_slot": "minimal",
+          "variant_label": "Minimal",
+          "url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "source_page_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/",
+          "direct_download_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-minimal.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "911a048c8b7b70eb671c3e6e161b02b47d182cd0b68c1ab97d16dc95a0d466d9",
+          "declared_file": {
+            "name": "Rocky-8.10-aarch64-minimal.iso",
+            "architecture": "arm64",
+            "size_bytes": 3017539584
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "中国科大镜像站 DVD",
+          "url": "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "4e3c2339f61510a293b631495571e72d1df852b1f2b765100defad193433467f",
+          "declared_file": {
+            "name": "Rocky-8.10-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13147439104
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/rocky/8.10/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "南京大学镜像站 DVD",
+          "url": "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "source_page_url": "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-dvd1.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "4e3c2339f61510a293b631495571e72d1df852b1f2b765100defad193433467f",
+          "declared_file": {
+            "name": "Rocky-8.10-aarch64-dvd1.iso",
+            "architecture": "arm64",
+            "size_bytes": 13147439104
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "checked_on": "2026-12-05",
+            "method": "head"
+          },
+          "evidence_urls": [
+            "https://mirrors.nju.edu.cn/rocky/8.10/isos/aarch64/",
+            "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM"
+          ]
+        },
+        {
+          "label": "浙江大学 Boot",
+          "variant_slot": "boot",
+          "variant_label": "Boot",
+          "url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://download.rockylinux.org/pub/rocky/8.10/isos/aarch64/CHECKSUM",
+          "sha256": "ea439ff35f987d263ddbdebb55424b092eed516a73e44be1992a550237c6a36c",
+          "declared_file": {
+            "name": "Rocky-8.10-aarch64-boot.iso",
+            "architecture": "arm64",
+            "size_bytes": 1359646720
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/Rocky-8.10-aarch64-boot.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/rocky/8.10/isos/aarch64/"
+          ]
+        }
+      ]
+    }
+  }
+}

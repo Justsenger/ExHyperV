@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "os_id": "android",
+  "os_type": "Android",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://sourceforge.net/projects/blissos-x86/files/Official/",
+    "https://sourceforge.net/projects/blissos-x86/rss?path=/Official",
+    "https://blissos.org/download.html",
+    "https://github.com/BlissRoms-x86/support/releases",
+    "https://www.android-x86.org/releases.html",
+    "https://sourceforge.net/projects/android-x86/files/",
+    "https://sourceforge.net/projects/android-x86/rss?path=/"
+  ],
+  "scope_summary": "Bliss OS 通用 x64 FOSS 归档及 Android-x86 三个经典分支的最终 x86 与 x64 安装镜像。",
+  "records": {
+    "android-bliss-os-16-9-7": {
+      "version_source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download"
+        ]
+      },
+      "notes": "日期取所选通用 FOSS ISO 在官方 SourceForge 目录的 UTC 发布日期。经 2026-12-06 核对 SourceForge Official RSS，16.9.7 仍为 BlissOS 16 分支最新通用正式版 ISO。",
+      "checksum_urls": [
+        "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso.sha256/download"
+      ]
+    },
+    "android-bliss-os-15-9-2": {
+      "version_source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso/download"
+        ]
+      },
+      "notes": "日期取所选通用 FOSS ISO 在官方 SourceForge 目录的 UTC 发布日期。经 2026-12-06 核对 SourceForge Official RSS，15.9.2 仍为 BlissOS 15 分支最新通用正式版 ISO。",
+      "checksum_urls": [
+        "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso.sha256/download"
+      ]
+    },
+    "android-bliss-os-14-10-3": {
+      "version_source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/Bliss-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso/download"
+        ]
+      },
+      "notes": "日期取所选通用 FOSS ISO 在官方 SourceForge 目录的 UTC 发布日期。经 2026-12-06 核对 SourceForge Official RSS，14.10.3 仍为 BlissOS 14 分支最新通用正式版 ISO。"
+    },
+    "android-x86-9-0-r2": {
+      "version_source": "https://www.android-x86.org/releases/releasenote-9-0-r2.html",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86-9.0-r2.iso/download"
+        ]
+      }
+    },
+    "android-x86-8-1-r6": {
+      "version_source": "https://www.android-x86.org/releases/releasenote-8-1-r6.html",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86-8.1-r6.iso/download"
+        ]
+      }
+    },
+    "android-x86-7-1-r5": {
+      "version_source": "https://www.android-x86.org/releases/releasenote-7-1-r5.html",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86_64-7.1-r5.iso/download"
+        ],
+        "x86": [
+          "https://sourceforge.net/projects/android-x86/files/Release%207.1/android-x86-7.1-r5.iso/download"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "WSA、Windows 安卓模拟器和手机 ROM",
+      "reason": "仅收录通用 PC 启动及安装介质。"
+    },
+    {
+      "name": "Bliss OS 17 与 20 DesktopAlpha OTA 包",
+      "reason": "2026-12-06 核对 SourceForge 根目录 RSS 仅见 /OTA/desktopalpha/ 下的平板 DesktopAlpha ZIP 更新包，未发布通用稳定安装 ISO。"
+    },
+    {
+      "name": "通用 UEFI arm64 ISO",
+      "reason": "Bliss OS 与 Android-x86 官方仓库均未发布通用 UEFI arm64 安装镜像。"
+    },
+    {
+      "name": "Bliss OS Surface 与 Go 专用分支",
+      "reason": "硬件专用镜像。"
+    }
+  ]
+}

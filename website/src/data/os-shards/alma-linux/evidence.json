@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "os_id": "alma-linux",
+  "os_type": "AlmaLinux",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://wiki.almalinux.org/release-notes/",
+    "https://repo.almalinux.org/almalinux/"
+  ],
+  "scope_summary": "收录 8 至 10 各主线最新正式点版，每版合列 DVD、Minimal 和 Boot 安装介质。",
+  "records": {
+    "alma-linux-10-3": {
+      "version_source": "https://wiki.almalinux.org/release-notes/10.3.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-minimal.iso",
+          "https://mirrors.huaweicloud.com/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "https://mirrors.nju.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-dvd.iso",
+          "https://mirrors.zju.edu.cn/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso",
+          "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/x86_64/AlmaLinux-10.3-x86_64-boot.iso"
+        ],
+        "arm64": [
+          "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-minimal.iso",
+          "https://mirrors.huaweicloud.com/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "https://mirrors.nju.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "https://mirrors.sjtug.sjtu.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-dvd.iso",
+          "https://mirrors.cloud.tencent.com/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso",
+          "https://mirrors.zju.edu.cn/almalinux/10.3/isos/aarch64/AlmaLinux-10.3-aarch64-boot.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/CHECKSUM",
+        "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/CHECKSUM"
+      ]
+    },
+    "alma-linux-9-9": {
+      "version_source": "https://wiki.almalinux.org/release-notes/9.9.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "https://mirrors.huaweicloud.com/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-dvd.iso",
+          "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso",
+          "https://mirrors.zju.edu.cn/almalinux/9.9/isos/x86_64/AlmaLinux-9.9-x86_64-boot.iso"
+        ],
+        "arm64": [
+          "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "https://mirrors.huaweicloud.com/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "https://mirrors.sjtug.sjtu.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-dvd.iso",
+          "https://mirrors.zju.edu.cn/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso",
+          "https://mirrors.cloud.tencent.com/almalinux/9.9/isos/aarch64/AlmaLinux-9.9-aarch64-boot.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/CHECKSUM",
+        "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/CHECKSUM"
+      ]
+    },
+    "alma-linux-8-10": {
+      "version_source": "https://wiki.almalinux.org/release-notes/8.10.html",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-minimal.iso",
+          "https://mirrors.nju.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "https://mirrors.huaweicloud.com/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-dvd.iso",
+          "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso",
+          "https://mirrors.zju.edu.cn/almalinux/8.10/isos/x86_64/AlmaLinux-8.10-x86_64-boot.iso"
+        ],
+        "arm64": [
+          "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-minimal.iso",
+          "https://mirrors.nju.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "https://mirrors.huaweicloud.com/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "https://mirrors.sjtug.sjtu.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-dvd.iso",
+          "https://mirrors.cloud.tencent.com/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso",
+          "https://mirrors.zju.edu.cn/almalinux/8.10/isos/aarch64/AlmaLinux-8.10-aarch64-boot.iso"
+        ]
+      },
+      "checksum_urls": [
+        "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/CHECKSUM",
+        "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/CHECKSUM"
+      ]
+    }
+  },
+  "excluded_items": []
+}

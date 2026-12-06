@@ -36,6 +36,35 @@ test('does not trade a confirmed architecture match for a preferred-language fam
   assert.equal(selectImageSources(candidates)[0].url, candidates[0].url);
 });
 
+test('preserves distinct variant_slot media specs on the same host and distinguishes Ubuntu Kylin / openKylin', () => {
+  const fydeSpecs = [
+    { url: 'https://download.fydeos.io/amd.img.zip', match: 'exact_version_arch', kind: 'official_media', variant_slot: 'amd-gpu', variant_label: 'AMD Graphics' },
+    { url: 'https://download.fydeos.io/intel-modern.img.zip', match: 'exact_version_arch', kind: 'official_media', variant_slot: 'intel-modern', variant_label: 'Intel Modern' },
+    { url: 'https://download.fydeos.io/intel-slim.img.zip', match: 'exact_version_arch', kind: 'official_media', variant_slot: 'intel-slim', variant_label: 'Intel Slim' },
+  ];
+  const selectedZh = selectImageSources(fydeSpecs, { language: 'zh-CN' });
+  assert.equal(selectedZh.length, 3);
+  assert.deepEqual(selectedZh.map(s => s.displayLabel), [
+    'FydeOS 官方 (AMD Graphics)',
+    'FydeOS 官方 (Intel Modern)',
+    'FydeOS 官方 (Intel Slim)',
+  ]);
+  const selectedEn = selectImageSources(fydeSpecs, { language: 'en' });
+  assert.deepEqual(selectedEn.map(s => s.displayLabel), [
+    'FydeOS official (AMD Graphics)',
+    'FydeOS official (Intel Modern)',
+    'FydeOS official (Intel Slim)',
+  ]);
+  const kylinSources = [
+    { url: 'https://cdimage.ubuntu.com/ubuntukylin/releases/24.04.5/release/ubuntukylin-24.04.5-desktop-amd64.iso', match: 'exact_version_arch', kind: 'official_media' },
+    { url: 'https://releases.openkylin.top/2.0/openKylin-2.0-x86_64.iso', match: 'exact_version_arch', kind: 'official_media' },
+  ];
+  const kylinZh = selectImageSources(kylinSources, { language: 'zh-CN' });
+  assert.deepEqual(kylinZh.map(s => s.displayLabel), ['优麒麟官方', '开放麒麟官方']);
+  const kylinTw = selectImageSources(kylinSources, { language: 'zh-TW' });
+  assert.deepEqual(kylinTw.map(s => s.displayLabel), ['優麒麟官方', '開放麒麟官方']);
+});
+
 test('blocks HelloWindows, Xunlei redirects, retired pc528 and their subdomains', () => {
   for (const url of ['https://hellowindows.cn/', 'https://www.hellowindows.cn/file', 'https://pan.xunlei.com/s/example', 'https://www.pc528.net/file']) {
     assert(isBlockedSource({ url }));

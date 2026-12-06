@@ -1188,6 +1188,86 @@
       "description": ""
     }
   },
+  "windows-11-enterprise-ltsc-2024": {
+    "x64": {
+      "image": null,
+      "build_number": "26100",
+      "wddm": "3.2",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": "26100",
+      "wddm": "3.2",
+      "wddm_scope": "os-supported",
+      "description": ""
+    }
+  },
+  "windows-10-enterprise-ltsc-2021": {
+    "x86": {
+      "image": null,
+      "build_number": "19044",
+      "wddm": "2.7",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "19044",
+      "wddm": "2.7",
+      "wddm_scope": "os-supported",
+      "description": ""
+    }
+  },
+  "windows-10-enterprise-ltsc-2019": {
+    "x86": {
+      "image": null,
+      "build_number": "17763",
+      "wddm": "2.5",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "17763",
+      "wddm": "2.5",
+      "wddm_scope": "os-supported",
+      "description": ""
+    }
+  },
+  "windows-10-2016-ltsb": {
+    "x86": {
+      "image": null,
+      "build_number": "14393",
+      "wddm": "2.1",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "14393",
+      "wddm": "2.1",
+      "wddm_scope": "os-supported",
+      "description": ""
+    }
+  },
+  "windows-10-2015-ltsb": {
+    "x86": {
+      "image": null,
+      "build_number": "10240",
+      "wddm": "2.0",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "10240",
+      "wddm": "2.0",
+      "wddm_scope": "os-supported",
+      "description": ""
+    }
+  },
   "windows-server-iot-2025": {
     "default": {
       "image": null,
@@ -1198,6 +1278,12 @@
   },
   "server-2025": {
     "x64": {
+      "image": null,
+      "build_number": "26100",
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
       "image": null,
       "build_number": "26100",
       "wddm": null,
@@ -1285,7 +1371,7 @@
     }
   },
   "hyper-v-server-2019": {
-    "default": {
+    "x64": {
       "image": null,
       "build_number": "17763",
       "wddm": null,
@@ -1333,7 +1419,7 @@
     }
   },
   "hyper-v-server-2016": {
-    "default": {
+    "x64": {
       "image": null,
       "build_number": "14393",
       "wddm": null,
@@ -1357,7 +1443,7 @@
     }
   },
   "hyper-v-server-2012-r2": {
-    "default": {
+    "x64": {
       "image": null,
       "build_number": "9600",
       "wddm": null,
@@ -1440,7 +1526,7 @@
     }
   },
   "windows-server-2008-r2-service-pack-1": {
-    "default": {
+    "x64": {
       "image": null,
       "build_number": "7601",
       "wddm": null,
@@ -1544,7 +1630,13 @@
     }
   },
   "windows-server-2008-service-pack-2": {
-    "default": {
+    "x86": {
+      "image": null,
+      "build_number": "6002",
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
       "image": null,
       "build_number": "6002",
       "wddm": null,
@@ -1638,7 +1730,7 @@
     }
   },
   "windows-server-2003-service-pack-2": {
-    "default": {
+    "x86": {
       "image": null,
       "build_number": "3790",
       "wddm": null,
@@ -1646,7 +1738,13 @@
     }
   },
   "windows-server-2003-r2-service-pack-2": {
-    "default": {
+    "x86": {
+      "image": null,
+      "build_number": "3790",
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
       "image": null,
       "build_number": "3790",
       "wddm": null,
@@ -1746,7 +1844,7 @@
     }
   },
   "windows-2000-server": {
-    "default": {
+    "x86": {
       "image": null,
       "build_number": "2195",
       "wddm": null,
@@ -1754,7 +1852,7 @@
     }
   },
   "windows-2000-advanced-server": {
-    "default": {
+    "x86": {
       "image": null,
       "build_number": "2195",
       "wddm": null,
@@ -1778,7 +1876,7 @@
     }
   },
   "windows-nt-server-4-0": {
-    "default": {
+    "x86": {
       "image": null,
       "build_number": "1381",
       "wddm": null,
@@ -1786,7 +1884,7 @@
     }
   },
   "windows-nt-server-3-51": {
-    "default": {
+    "x86": {
       "image": null,
       "build_number": "1057",
       "wddm": null,
@@ -1794,7 +1892,7 @@
     }
   },
   "windows-nt-server-3-5": {
-    "default": {
+    "x86": {
       "image": null,
       "build_number": "807",
       "wddm": null,
@@ -1802,7 +1900,7 @@
     }
   },
   "windows-nt-advanced-server-3-1": {
-    "default": {
+    "x86": {
       "image": null,
       "build_number": [
         "511",
@@ -2299,6 +2397,54 @@
       "image": null,
       "build_number": "10240",
       "wddm": null,
+      "description": ""
+    }
+  },
+  "windows-11-iot-enterprise-ltsc-2024": {
+    "x64": {
+      "image": null,
+      "build_number": "26100",
+      "wddm": "3.2",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": "26100",
+      "wddm": "3.2",
+      "wddm_scope": "os-supported",
+      "description": ""
+    }
+  },
+  "windows-10-iot-enterprise-ltsc-2021": {
+    "x64": {
+      "image": null,
+      "build_number": "19044",
+      "wddm": "2.7",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": "19044",
+      "wddm": "2.7",
+      "wddm_scope": "os-supported",
+      "description": ""
+    }
+  },
+  "windows-10-iot-enterprise-ltsc-2019": {
+    "x86": {
+      "image": null,
+      "build_number": "17763",
+      "wddm": "2.5",
+      "wddm_scope": "os-supported",
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": "17763",
+      "wddm": "2.5",
+      "wddm_scope": "os-supported",
       "description": ""
     }
   },
@@ -4781,6 +4927,2484 @@
       "wddm": null,
       "description": ""
     },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "ubuntu-cloud-26-04": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "ubuntu-cloud-24-04": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "ubuntu-cloud-22-04": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "ubuntu-cloud-20-04": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "ubuntu-cloud-18-04": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kubuntu-26-04-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kubuntu-24-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kubuntu-22-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "xubuntu-26-04-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "xubuntu-24-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "xubuntu-22-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "ubuntu-mate-24-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "ubuntu-mate-22-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "debian-13-8-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "debian-12-15-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "debian-11-11-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "debian-10-13-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "debian-9-13-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "debian-8-11-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "linux-mint-22-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "linux-mint-21-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "linux-mint-20-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "linux-mint-19-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "linux-mint-lmde-7": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "linux-mint-lmde-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "linux-mint-lmde-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kali-2026-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kali-2025-4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kali-2024-4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kali-2023-4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-45": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-44": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-43": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-42": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-40": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-38": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-36": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-33": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-workstation-26": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-kde-45": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-kde-44": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-kde-43": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-kde-42": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-45": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-44": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-43": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-42": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-40": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-38": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-36": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-33": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-server-21": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fedora-coreos-stable": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "centos-stream-10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "centos-stream-9": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "centos-stream-8": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "centos-linux-8-5-2111": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "centos-linux-7-9-2009": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "centos-linux-6-10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "rhel-10-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "rhel-9-9": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "rhel-8-10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "rhel-7-9": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "rocky-linux-10-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "rocky-linux-9-9": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "rocky-linux-8-10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alma-linux-10-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alma-linux-9-9": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alma-linux-8-10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "arch-linux-rolling": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "manjaro-27-0-kde": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "manjaro-27-0-gnome": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "manjaro-27-0-xfce": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-26-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-26-05": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-25-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-25-05": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-24-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-24-05": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-23-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-23-05": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-graphical-22-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-minimal-26-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-minimal-26-05": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-minimal-25-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-minimal-25-05": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "nixos-minimal-24-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-16-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-16-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-15-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-15-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-15-4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-15-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-tumbleweed": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-slowroll": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-microos": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-micro-6-2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-micro-6-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-micro-6-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "opensuse-leap-micro-5-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-25-0": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-24-4": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-23-8": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-22-8": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-21-10": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-20-10": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-19-9": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-18-12": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-17-10": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-virtual-3-16-9": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-25-0": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-24-4": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-23-8": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-22-8": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-21-10": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-20-10": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-19-9": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-18-12": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-17-10": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "alpine-standard-3-16-9": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "freebsd-release-15-1-release": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "freebsd-release-15-0-release": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "freebsd-release-14-5-release": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "freebsd-release-14-4-release": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "freebsd-release-14-3-release": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "freebsd-release-13-5-release": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "freebsd-release-12-4-release": {
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "deepin-desktop-25-3-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "deepin-desktop-23-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "deepin-desktop-20-9": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "deepin-desktop-15-11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "open-euler-lts-24-03-lts-sp4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "open-euler-lts-22-03-lts-sp4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "open-euler-lts-20-03-lts-sp4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "open-euler-innovation-26-09": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "open-euler-innovation-25-09": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "open-euler-innovation-25-03": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-openkylin-desktop-3-0-sp1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-openkylin-server-3-0": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-openkylin-desktop-2-0-sp2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-ubuntu-kylin-26-04-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-ubuntu-kylin-24-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-ubuntu-kylin-22-04-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-ubuntu-kylin-20-04-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-kylinos-desktop-v11-2603-update1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-kylinos-server-v11": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-kylinos-desktop-v10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "kylin-kylinos-server-v10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "openwrt-25-12-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "openwrt-24-10-8": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "openwrt-23-05-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "openwrt-22-03-7": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "openwrt-21-02-7": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "openwrt-19-07-10": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "istoreos-25-12-6-2026112721": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "istoreos-24-10-8-2026073111": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "istoreos-22-03-7-2025050912": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fnos-1-2-1202": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fnos-arm64-1-2-1011": {
+    "arm64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-scale-25-10-8": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-scale-25-04-2-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-scale-24-10-2-4": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-scale-24-04-2-5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-scale-23-10-2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-scale-22-12-4-2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-core-13-3-u1-2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "truenas-core-13-0-u6-8": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "unraid-7-4-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "unraid-7-3-6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "unraid-6-12-15": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-bliss-os-16-9-7": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-bliss-os-15-9-2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-bliss-os-14-10-3": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-x86-9-0-r2": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-x86-8-1-r6": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "android-x86-7-1-r5": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    },
+    "x86": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "chromeos-flex-16868-29-0": {
+    "x64": {
+      "image": null,
+      "build_number": "16868.29.0",
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-pc-23-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-pc-18-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-pc-17-1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-vm-23-1-preview1": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-openfyde-r144": {
+    "x64": {
+      "image": null,
+      "build_number": null,
+      "wddm": null,
+      "description": ""
+    }
+  },
+  "fydeos-openfyde-r132": {
     "x64": {
       "image": null,
       "build_number": null,

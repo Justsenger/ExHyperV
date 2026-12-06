@@ -1,0 +1,2491 @@
+{
+  "schema_version": 1,
+  "os_id": "debian",
+  "os_type": "Debian",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布页、目录与校验文件使用 GET，ISO 与 QCOW2 镜像使用 HEAD。未下载或启动镜像。",
+  "records": {
+    "debian-13-8-0": {
+      "x64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 794820608
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://laotzu.ftp.acc.umu.se/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-amd64-DVD-1.iso",
+            "architecture": "x64",
+            "size_bytes": 3964551168
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-dvd/SHA256SUMS",
+          "sha256": "971a58f2dc7468bbefda667074d18703f7437e92ac375e5f2047d2fbed1c41a0",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/debian-cd/13.8.0/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-dvd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Live GNOME",
+          "variant_slot": "live-gnome",
+          "variant_label": "Live GNOME",
+          "url": "https://cdimage.debian.org/debian-cd/13.8.0-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-gnome.iso",
+          "source_page_url": "https://cdimage.debian.org/debian-cd/13.8.0-live/amd64/iso-hybrid/",
+          "direct_download_url": "https://cdimage.debian.org/debian-cd/13.8.0-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-gnome.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-live-13.8.0-amd64-gnome.iso",
+            "architecture": "x64",
+            "size_bytes": 3821469696
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0-live/amd64/iso-hybrid/SHA256SUMS",
+          "sha256": "2135003cc5d324312720ab26161c1546b5e0a1a382d5e1a18bf0092bdeb7ff9c",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/debian-cd/13.8.0-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-gnome.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/debian-cd/13.8.0-live/amd64/iso-hybrid/",
+            "https://cdimage.debian.org/debian-cd/13.8.0-live/amd64/iso-hybrid/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Generic Cloud",
+          "variant_slot": "cloud",
+          "variant_label": "Generic Cloud",
+          "url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2",
+          "source_page_url": "https://cloud.debian.org/images/cloud/trixie/latest/",
+          "direct_download_url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13-generic-amd64.qcow2",
+            "architecture": "x64",
+            "size_bytes": 438632448
+          },
+          "checksum_url": "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
+          },
+          "evidence_urls": [
+            "https://cloud.debian.org/images/cloud/trixie/latest/",
+            "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS"
+          ]
+        },
+        {
+          "label": "清华大学镜像",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/amd64/iso-cd/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 794820608
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像",
+          "url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/amd64/iso-cd/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 794820608
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/"
+          ]
+        },
+        {
+          "label": "华为云镜像",
+          "url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/amd64/iso-cd/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 794820608
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/debian-cd/13.8.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/"
+          ]
+        },
+        {
+          "label": "南京大学镜像",
+          "url": "https://mirrors.nju.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "direct_download_url": "https://mirrors.nju.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 794820608
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.nju.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Netinst",
+          "variant_slot": "netinst",
+          "variant_label": "Netinst",
+          "url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/amd64/iso-cd/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e",
+          "declared_file": {
+            "name": "debian-13.8.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 794820608
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/amd64/iso-cd/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 737456128
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "f4e05f67b5c74e3ff7b24c2a8f889960f9eb31fe0c1ac8513d27d5656958b6b3",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-dvd/debian-13.8.0-arm64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-dvd/debian-13.8.0-arm64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-arm64-DVD-1.iso",
+            "architecture": "arm64",
+            "size_bytes": 3993284608
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-dvd/SHA256SUMS",
+          "sha256": "3a58d90491353ab3f9a84b7b37a6bd8a0dab7ae096f910f5cd9a3cc9f9a6ece0",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/debian-cd/13.8.0/arm64/iso-dvd/debian-13.8.0-arm64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-dvd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Generic Cloud",
+          "variant_slot": "cloud",
+          "variant_label": "Generic Cloud",
+          "url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-arm64.qcow2",
+          "source_page_url": "https://cloud.debian.org/images/cloud/trixie/latest/",
+          "direct_download_url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-arm64.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13-generic-arm64.qcow2",
+            "architecture": "arm64",
+            "size_bytes": 432865280
+          },
+          "checksum_url": "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/images/cloud/trixie/latest/debian-13-generic-arm64.qcow2"
+          },
+          "evidence_urls": [
+            "https://cloud.debian.org/images/cloud/trixie/latest/",
+            "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS"
+          ]
+        },
+        {
+          "label": "清华大学镜像",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/arm64/iso-cd/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 737456128
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "f4e05f67b5c74e3ff7b24c2a8f889960f9eb31fe0c1ac8513d27d5656958b6b3",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/"
+          ]
+        },
+        {
+          "label": "中国科学技术大学镜像",
+          "url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/arm64/iso-cd/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 737456128
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "f4e05f67b5c74e3ff7b24c2a8f889960f9eb31fe0c1ac8513d27d5656958b6b3",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/"
+          ]
+        },
+        {
+          "label": "华为云镜像",
+          "url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "source_page_url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/arm64/iso-cd/",
+          "direct_download_url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 737456128
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "f4e05f67b5c74e3ff7b24c2a8f889960f9eb31fe0c1ac8513d27d5656958b6b3",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.huaweicloud.com/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.huaweicloud.com/debian-cd/13.8.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/"
+          ]
+        },
+        {
+          "label": "南京大学镜像",
+          "url": "https://mirrors.nju.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "direct_download_url": "https://mirrors.nju.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-13.8.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 737456128
+          },
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "f4e05f67b5c74e3ff7b24c2a8f889960f9eb31fe0c1ac8513d27d5656958b6b3",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.nju.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "北京外国语大学 Netinst",
+          "variant_slot": "netinst",
+          "variant_label": "Netinst",
+          "url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/arm64/iso-cd/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "f4e05f67b5c74e3ff7b24c2a8f889960f9eb31fe0c1ac8513d27d5656958b6b3",
+          "declared_file": {
+            "name": "debian-13.8.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 737456128
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/arm64/iso-cd/"
+          ]
+        }
+      ]
+    },
+    "debian-12-15-0": {
+      "x64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 709885952
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "cd4462c06aa8892e692c0c4b9c17802f38c8ab8690e85cbfb5ccaa5956e9af17",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-dvd/debian-12.15.0-amd64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-dvd/debian-12.15.0-amd64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-amd64-DVD-1.iso",
+            "architecture": "x64",
+            "size_bytes": 3989078016
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-dvd/SHA256SUMS",
+          "sha256": "484e1250d3dd29c8d7f83f30a08efb22f922830b8fe9f1e299e89a21c895955f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/12.15.0/amd64/iso-dvd/debian-12.15.0-amd64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Live GNOME",
+          "variant_slot": "live-gnome",
+          "variant_label": "Live GNOME",
+          "url": "https://cdimage.debian.org/cdimage/archive/12.15.0-live/amd64/iso-hybrid/debian-live-12.15.0-amd64-gnome.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/12.15.0-live/amd64/iso-hybrid/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/12.15.0-live/amd64/iso-hybrid/debian-live-12.15.0-amd64-gnome.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-live-12.15.0-amd64-gnome.iso",
+            "architecture": "x64",
+            "size_bytes": 3533078528
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0-live/amd64/iso-hybrid/SHA256SUMS",
+          "sha256": "759f75ee6b7d7ba70c8209fb825e3bc4769ed7855427e71978c857033ae995ca",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/12.15.0-live/amd64/iso-hybrid/debian-live-12.15.0-amd64-gnome.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0-live/amd64/iso-hybrid/",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0-live/amd64/iso-hybrid/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Generic Cloud",
+          "variant_slot": "cloud",
+          "variant_label": "Generic Cloud",
+          "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2",
+          "source_page_url": "https://cloud.debian.org/images/cloud/bookworm/latest/",
+          "direct_download_url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12-generic-amd64.qcow2",
+            "architecture": "x64",
+            "size_bytes": 437649408
+          },
+          "checksum_url": "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2"
+          },
+          "evidence_urls": [
+            "https://cloud.debian.org/images/cloud/bookworm/latest/",
+            "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 709885952
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "cd4462c06aa8892e692c0c4b9c17802f38c8ab8690e85cbfb5ccaa5956e9af17",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2026/2026071102",
+          "source_page_url": "https://www.debian.org/News/2026/2026071102",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2026/2026071102",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 555003904
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "2ff1c33f31bbfae04251267d9fd1cb098c055f7cf39d9943b0cf8d5e73a17eba",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-dvd/debian-12.15.0-arm64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-dvd/debian-12.15.0-arm64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-arm64-DVD-1.iso",
+            "architecture": "arm64",
+            "size_bytes": 3993284608
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-dvd/SHA256SUMS",
+          "sha256": "98356f6bf95e1fbfb3236646f7c5b911c1bc4ea852a8cd24c082d20a3c4c2a6e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/12.15.0/arm64/iso-dvd/debian-12.15.0-arm64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Generic Cloud",
+          "variant_slot": "cloud",
+          "variant_label": "Generic Cloud",
+          "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-arm64.qcow2",
+          "source_page_url": "https://cloud.debian.org/images/cloud/bookworm/latest/",
+          "direct_download_url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-arm64.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12-generic-arm64.qcow2",
+            "architecture": "arm64",
+            "size_bytes": 434503680
+          },
+          "checksum_url": "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/images/cloud/bookworm/latest/debian-12-generic-arm64.qcow2"
+          },
+          "evidence_urls": [
+            "https://cloud.debian.org/images/cloud/bookworm/latest/",
+            "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 555003904
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "2ff1c33f31bbfae04251267d9fd1cb098c055f7cf39d9943b0cf8d5e73a17eba",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2026/2026071102",
+          "source_page_url": "https://www.debian.org/News/2026/2026071102",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2026/2026071102",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 687865856
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "71506f6fa501d4ad50d0835666f5102e9c9b090123ca2668b995a911009c0a69",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-dvd/debian-12.15.0-i386-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-dvd/debian-12.15.0-i386-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-i386-DVD-1.iso",
+            "architecture": "x86",
+            "size_bytes": 3992977408
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-dvd/SHA256SUMS",
+          "sha256": "71fba315ff66bab30418021a0950ff2dd7ef7dbb84d5a82e5447b731801a528d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/cdimage/archive/12.15.0/i386/iso-dvd/debian-12.15.0-i386-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-12.15.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 687865856
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "71506f6fa501d4ad50d0835666f5102e9c9b090123ca2668b995a911009c0a69",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2026/2026071102",
+          "source_page_url": "https://www.debian.org/News/2026/2026071102",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2026/2026071102",
+            "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/"
+          ]
+        }
+      ]
+    },
+    "debian-11-11-0": {
+      "x64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 408944640
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "cd5b2a6fc22050affa1d141adb3857af07e94ff886dca1ce17214e2761a3b316",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-dvd/debian-11.11.0-amd64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-dvd/debian-11.11.0-amd64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-amd64-DVD-1.iso",
+            "architecture": "x64",
+            "size_bytes": 3992977408
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-dvd/SHA256SUMS",
+          "sha256": "4cd8d17e3cd6ccb065decc52bff1fc8e4dbc3756e98e34e9acb004dc14ee3d69",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/11.11.0/amd64/iso-dvd/debian-11.11.0-amd64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Live GNOME",
+          "variant_slot": "live-gnome",
+          "variant_label": "Live GNOME",
+          "url": "https://cdimage.debian.org/cdimage/archive/11.11.0-live/amd64/iso-hybrid/debian-live-11.11.0-amd64-gnome.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/11.11.0-live/amd64/iso-hybrid/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/11.11.0-live/amd64/iso-hybrid/debian-live-11.11.0-amd64-gnome.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-live-11.11.0-amd64-gnome.iso",
+            "architecture": "x64",
+            "size_bytes": 2774138880
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0-live/amd64/iso-hybrid/SHA256SUMS",
+          "sha256": "097ba00a2453cbb4c483c9d40af7c2e9f8fbfd02ff32d82d929f075cb1c995cc",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/11.11.0-live/amd64/iso-hybrid/debian-live-11.11.0-amd64-gnome.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0-live/amd64/iso-hybrid/",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0-live/amd64/iso-hybrid/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Generic Cloud",
+          "variant_slot": "cloud",
+          "variant_label": "Generic Cloud",
+          "url": "https://cloud.debian.org/images/cloud/bullseye/latest/debian-11-generic-amd64.qcow2",
+          "source_page_url": "https://cloud.debian.org/images/cloud/bullseye/latest/",
+          "direct_download_url": "https://cloud.debian.org/images/cloud/bullseye/latest/debian-11-generic-amd64.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11-generic-amd64.qcow2",
+            "architecture": "x64",
+            "size_bytes": 365428736
+          },
+          "checksum_url": "https://cloud.debian.org/images/cloud/bullseye/latest/SHA512SUMS",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/images/cloud/bullseye/latest/debian-11-generic-amd64.qcow2"
+          },
+          "evidence_urls": [
+            "https://cloud.debian.org/images/cloud/bullseye/latest/",
+            "https://cloud.debian.org/images/cloud/bullseye/latest/SHA512SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 408944640
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "cd5b2a6fc22050affa1d141adb3857af07e94ff886dca1ce17214e2761a3b316",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2024/2024083102",
+          "source_page_url": "https://www.debian.org/News/2024/2024083102",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2024/2024083102",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 345288704
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "c81b6081d5dc5cfac49310b104eb9843252fd3c97cedbcd69ec0388798e7ef7e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-dvd/debian-11.11.0-arm64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-dvd/debian-11.11.0-arm64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-arm64-DVD-1.iso",
+            "architecture": "arm64",
+            "size_bytes": 3933843456
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-dvd/SHA256SUMS",
+          "sha256": "f929b6d9bc0d9d34657a3baa1d06712f2e0f0ee764ff860fe4ce6394156f8b76",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/11.11.0/arm64/iso-dvd/debian-11.11.0-arm64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Generic Cloud",
+          "variant_slot": "cloud",
+          "variant_label": "Generic Cloud",
+          "url": "https://cloud.debian.org/images/cloud/bullseye/latest/debian-11-generic-arm64.qcow2",
+          "source_page_url": "https://cloud.debian.org/images/cloud/bullseye/latest/",
+          "direct_download_url": "https://cloud.debian.org/images/cloud/bullseye/latest/debian-11-generic-arm64.qcow2",
+          "kind": "official_media",
+          "match": "current_release_arch",
+          "media_format": "QCOW2",
+          "media_role": "vm_disk_image",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11-generic-arm64.qcow2",
+            "architecture": "arm64",
+            "size_bytes": 331546624
+          },
+          "checksum_url": "https://cloud.debian.org/images/cloud/bullseye/latest/SHA512SUMS",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/images/cloud/bullseye/latest/debian-11-generic-arm64.qcow2"
+          },
+          "evidence_urls": [
+            "https://cloud.debian.org/images/cloud/bullseye/latest/",
+            "https://cloud.debian.org/images/cloud/bullseye/latest/SHA512SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 345288704
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "c81b6081d5dc5cfac49310b104eb9843252fd3c97cedbcd69ec0388798e7ef7e",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2024/2024083102",
+          "source_page_url": "https://www.debian.org/News/2024/2024083102",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2024/2024083102",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 504365056
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "cc7bb888562a02e9f49bc93233c49be1f2decdb9934bd5b805f114a4eeb9e052",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-dvd/debian-11.11.0-i386-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-dvd/debian-11.11.0-i386-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-i386-DVD-1.iso",
+            "architecture": "x86",
+            "size_bytes": 3968434176
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-dvd/SHA256SUMS",
+          "sha256": "4b0312e4c5c2487a7db999c5ab83543833b47e2c97f0ac902f68789b830fbfba",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/11.11.0/i386/iso-dvd/debian-11.11.0-i386-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-11.11.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 504365056
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "cc7bb888562a02e9f49bc93233c49be1f2decdb9934bd5b805f114a4eeb9e052",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2024/2024083102",
+          "source_page_url": "https://www.debian.org/News/2024/2024083102",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2024/2024083102",
+            "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/"
+          ]
+        }
+      ]
+    },
+    "debian-10-13-0": {
+      "x64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 353370112
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "75aa64071060402a594dcf1e14afd669ca0f8bf757b56d4c9c1a31b8f7c8f931",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-dvd/debian-10.13.0-amd64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-dvd/debian-10.13.0-amd64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-amd64-DVD-1.iso",
+            "architecture": "x64",
+            "size_bytes": 3864182784
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-dvd/SHA256SUMS",
+          "sha256": "07d493c305aa5313e767181af5ef2c2b2758a4a3f57e78fb4a4fcba1dcefb198",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/10.13.0/amd64/iso-dvd/debian-10.13.0-amd64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Live GNOME",
+          "variant_slot": "live-gnome",
+          "variant_label": "Live GNOME",
+          "url": "https://cdimage.debian.org/cdimage/archive/10.13.0-live/amd64/iso-hybrid/debian-live-10.13.0-amd64-gnome.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/10.13.0-live/amd64/iso-hybrid/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/10.13.0-live/amd64/iso-hybrid/debian-live-10.13.0-amd64-gnome.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-live-10.13.0-amd64-gnome.iso",
+            "architecture": "x64",
+            "size_bytes": 2740715520
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0-live/amd64/iso-hybrid/SHA256SUMS",
+          "sha256": "7bebde59f2aa928340033ca17a3c4ccb06a0427f34ef333069a54a726477c239",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/10.13.0-live/amd64/iso-hybrid/debian-live-10.13.0-amd64-gnome.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0-live/amd64/iso-hybrid/",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0-live/amd64/iso-hybrid/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 353370112
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "75aa64071060402a594dcf1e14afd669ca0f8bf757b56d4c9c1a31b8f7c8f931",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2022/20220910",
+          "source_page_url": "https://www.debian.org/News/2022/20220910",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2022/20220910",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 263499776
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "a20a5437e243186ac8d678202cf55a253e8d37df2b187da885796d5071ba829f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-dvd/debian-10.13.0-arm64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-dvd/debian-10.13.0-arm64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-arm64-DVD-1.iso",
+            "architecture": "arm64",
+            "size_bytes": 3993284608
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-dvd/SHA256SUMS",
+          "sha256": "5c6f6df5febf691e95c08b630db3b1c13b9c5b3d19ea4b1515207f09385e186d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/10.13.0/arm64/iso-dvd/debian-10.13.0-arm64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 263499776
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "a20a5437e243186ac8d678202cf55a253e8d37df2b187da885796d5071ba829f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2022/20220910",
+          "source_page_url": "https://www.debian.org/News/2022/20220910",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2022/20220910",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 449839104
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "af48af8142c6a162e15d70d1f7c77d205ab86e070270939961d0c3021557179f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-dvd/debian-10.13.0-i386-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-dvd/debian-10.13.0-i386-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-i386-DVD-1.iso",
+            "architecture": "x86",
+            "size_bytes": 3992977408
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-dvd/SHA256SUMS",
+          "sha256": "7361471a2bddd6db44f9072715d75ad326213cd7897344a75b8061159f9a76b7",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://laotzu.ftp.acc.umu.se/cdimage/archive/10.13.0/i386/iso-dvd/debian-10.13.0-i386-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-10.13.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 449839104
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "af48af8142c6a162e15d70d1f7c77d205ab86e070270939961d0c3021557179f",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2022/20220910",
+          "source_page_url": "https://www.debian.org/News/2022/20220910",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2022/20220910",
+            "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/"
+          ]
+        }
+      ]
+    },
+    "debian-9-13-0": {
+      "x64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 306184192
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "71c7e9eb292acc880f84605b1ca2b997f25737fe0a43fc9586f61d35cd2eb43b",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-dvd/debian-9.13.0-amd64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-dvd/debian-9.13.0-amd64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-amd64-DVD-1.iso",
+            "architecture": "x64",
+            "size_bytes": 3747086336
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-dvd/SHA256SUMS",
+          "sha256": "49bb623175eb560589652976a48d21efcc0e882838dfddb12d2fb7fdc9849ea7",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://chuangtzu.ftp.acc.umu.se/cdimage/archive/9.13.0/amd64/iso-dvd/debian-9.13.0-amd64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方 Live GNOME",
+          "variant_slot": "live-gnome",
+          "variant_label": "Live GNOME",
+          "url": "https://cdimage.debian.org/cdimage/archive/9.13.0-live/amd64/iso-hybrid/debian-live-9.13.0-amd64-gnome.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/9.13.0-live/amd64/iso-hybrid/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/9.13.0-live/amd64/iso-hybrid/debian-live-9.13.0-amd64-gnome.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "live_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-live-9.13.0-amd64-gnome.iso",
+            "architecture": "x64",
+            "size_bytes": 2423193600
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0-live/amd64/iso-hybrid/SHA256SUMS",
+          "sha256": "57994752f3dfe3765f0ff3a1bf8b3fa5cf060cd3c0481c0a75332e8be5fd4eb1",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/9.13.0-live/amd64/iso-hybrid/debian-live-9.13.0-amd64-gnome.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0-live/amd64/iso-hybrid/",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0-live/amd64/iso-hybrid/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 306184192
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/SHA256SUMS",
+          "sha256": "71c7e9eb292acc880f84605b1ca2b997f25737fe0a43fc9586f61d35cd2eb43b",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2020/20200718",
+          "source_page_url": "https://www.debian.org/News/2020/20200718",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2020/20200718",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 212119552
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "ea321c9de60a6fe9dfaf438b8e16f1945d6d2239e9f0d3cfe6872d4280eba10c",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-dvd/debian-9.13.0-arm64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-dvd/debian-9.13.0-arm64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-arm64-DVD-1.iso",
+            "architecture": "arm64",
+            "size_bytes": 3976507392
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-dvd/SHA256SUMS",
+          "sha256": "75f1c12de4c8e4db189392a050e14df72684b30868ae504f20658f166463e35d",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/9.13.0/arm64/iso-dvd/debian-9.13.0-arm64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-arm64-netinst.iso",
+            "architecture": "arm64",
+            "size_bytes": 212119552
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/SHA256SUMS",
+          "sha256": "ea321c9de60a6fe9dfaf438b8e16f1945d6d2239e9f0d3cfe6872d4280eba10c",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2020/20200718",
+          "source_page_url": "https://www.debian.org/News/2020/20200718",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2020/20200718",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 397410304
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "27de998af87007bf5daa3030d3863d3ef801b948c29f5bbce232be4f928eedba",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-dvd/debian-9.13.0-i386-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-dvd/debian-9.13.0-i386-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-i386-DVD-1.iso",
+            "architecture": "x86",
+            "size_bytes": 3888513024
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-dvd/SHA256SUMS",
+          "sha256": "570fdf0068bd1ced824cce891f92cb01090399391e51563617d110422af9ce8b",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/9.13.0/i386/iso-dvd/debian-9.13.0-i386-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-9.13.0-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 397410304
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/SHA256SUMS",
+          "sha256": "27de998af87007bf5daa3030d3863d3ef801b948c29f5bbce232be4f928eedba",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2020/20200718",
+          "source_page_url": "https://www.debian.org/News/2020/20200718",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2020/20200718",
+            "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/"
+          ]
+        }
+      ]
+    },
+    "debian-8-11-1": {
+      "x64": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-8.11.1-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 263192576
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/SHA256SUMS",
+          "sha256": "ea444d6f8ac95fd51d2aedb8015c57410d1ad19b494cedec6914c17fda02733c",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-dvd/debian-8.11.1-amd64-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-dvd/debian-8.11.1-amd64-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-8.11.1-amd64-DVD-1.iso",
+            "architecture": "x64",
+            "size_bytes": 3976200192
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-dvd/SHA256SUMS",
+          "sha256": "a3bd67cd363b609e1340cea06a666cb476b63fc79abf4380c0475dd1b6dc8a31",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/8.11.1/amd64/iso-dvd/debian-8.11.1-amd64-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-8.11.1-amd64-netinst.iso",
+            "architecture": "x64",
+            "size_bytes": 263192576
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/SHA256SUMS",
+          "sha256": "ea444d6f8ac95fd51d2aedb8015c57410d1ad19b494cedec6914c17fda02733c",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2018/20180623",
+          "source_page_url": "https://www.debian.org/News/2018/20180623",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2018/20180623",
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/"
+          ]
+        }
+      ],
+      "x86": [
+        {
+          "label": "Debian 官方 Netinst",
+          "url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-8.11.1-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 336592896
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/SHA256SUMS",
+          "sha256": "3741a984d170770f433ef694c823227298f7e8a2ff9c6486dc0b466ef9f8e710",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/"
+          ],
+          "variant_slot": "netinst",
+          "variant_label": "Netinst"
+        },
+        {
+          "label": "Debian 官方 DVD-1",
+          "variant_slot": "dvd",
+          "variant_label": "DVD-1",
+          "url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-dvd/debian-8.11.1-i386-DVD-1.iso",
+          "source_page_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-dvd/",
+          "direct_download_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-dvd/debian-8.11.1-i386-DVD-1.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-8.11.1-i386-DVD-1.iso",
+            "architecture": "x86",
+            "size_bytes": 3914366976
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-dvd/SHA256SUMS",
+          "sha256": "06b6faafa5c2c74a2bbaa398589a0448ff0c2755fe9bab4c1013f40781fb4a2a",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://gemmei.ftp.acc.umu.se/cdimage/archive/8.11.1/i386/iso-dvd/debian-8.11.1-i386-DVD-1.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-dvd/",
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-dvd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Umeå University 归档镜像",
+          "url": "https://ftp.acc.umu.se/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso",
+          "direct_download_url": "https://ftp.acc.umu.se/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "declared_file": {
+            "name": "debian-8.11.1-i386-netinst.iso",
+            "architecture": "x86",
+            "size_bytes": 336592896
+          },
+          "checksum_url": "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/SHA256SUMS",
+          "sha256": "3741a984d170770f433ef694c823227298f7e8a2ff9c6486dc0b466ef9f8e710",
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://saimei.ftp.acc.umu.se/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/",
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/SHA256SUMS"
+          ]
+        },
+        {
+          "label": "Debian 官方发布公告",
+          "variant_slot": "release-notes",
+          "variant_label": {
+            "zh-CN": "发布说明",
+            "zh-TW": "發布說明",
+            "en": "Release Notes"
+          },
+          "url": "https://www.debian.org/News/2018/20180623",
+          "source_page_url": "https://www.debian.org/News/2018/20180623",
+          "kind": "exact_release_page",
+          "match": "exact_version",
+          "media_format": "ISO",
+          "media_role": "netinst_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "verification": {
+            "status": "page_accessible",
+            "http_status": 200,
+            "method": "get_page",
+            "checked_on": "2026-12-06"
+          },
+          "evidence_urls": [
+            "https://www.debian.org/News/2018/20180623",
+            "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/"
+          ]
+        }
+      ]
+    }
+  }
+}

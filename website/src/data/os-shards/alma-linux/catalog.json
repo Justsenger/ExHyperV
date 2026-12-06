@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "os_id": "alma-linux",
+  "os_type": "AlmaLinux",
+  "checked_on": "2026-12-06",
+  "scope_note": "收录 8 至 10 各主线最新正式点版，每版合列 DVD、Minimal 和 Boot 安装介质。",
+  "category": {
+    "name": "AlmaLinux",
+    "icon": "AlmaLinux",
+    "groups": [
+      {
+        "key": "server",
+        "name": "Server",
+        "devices": [
+          {
+            "name": "AlmaLinux 10.3",
+            "codename": "alma-linux-10-3",
+            "release_version": "10.3",
+            "release_date": "2026-11-16",
+            "lifecycle": "active",
+            "source": "https://wiki.almalinux.org/release-notes/10.3.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.almalinux.org/almalinux/10.3/isos/x86_64/",
+              "arm64": "https://repo.almalinux.org/almalinux/10.3/isos/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "AlmaLinux 9.9",
+            "codename": "alma-linux-9-9",
+            "release_version": "9.9",
+            "release_date": "2026-11-16",
+            "lifecycle": "active",
+            "source": "https://wiki.almalinux.org/release-notes/9.9.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.almalinux.org/almalinux/9.9/isos/x86_64/",
+              "arm64": "https://repo.almalinux.org/almalinux/9.9/isos/aarch64/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "AlmaLinux 8.10",
+            "codename": "alma-linux-8-10",
+            "release_version": "8.10",
+            "release_date": "2024-05-28",
+            "lifecycle": "active",
+            "source": "https://wiki.almalinux.org/release-notes/8.10.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://repo.almalinux.org/almalinux/8.10/isos/x86_64/",
+              "arm64": "https://repo.almalinux.org/almalinux/8.10/isos/aarch64/"
+            },
+            "build_number": null
+          }
+        ]
+      }
+    ]
+  }
+}

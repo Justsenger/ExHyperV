@@ -11,6 +11,78 @@ namespace ExHyperV.Tools;
 /// <remarks>修改设备或 HKLM hive 通常需要相应管理员权限。此层提供原生能力，调用方仍负责业务校验、目标身份、资源所有权和失败恢复。</remarks>
 internal static class Win32Api
 {
+    internal static (bool Success, IReadOnlyList<string> ExtensionPackages, IReadOnlyList<string> SoftwareComponentPackages) ProbeGpuDriverDependencies(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId)) return (false, Array.Empty<string>(), Array.Empty<string>());
+        string normalized = instanceId.Trim();
+        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal)) normalized = normalized[4..];
+        int braceIndex = normalized.IndexOf('{');
+        if (braceIndex >= 0) normalized = normalized[..braceIndex];
+        normalized = normalized.Replace('#', '\\').TrimEnd('\\');
+        if (string.IsNullOrWhiteSpace(normalized)) return (false, Array.Empty<string>(), Array.Empty<string>());
+
+        try
+        {
+            if (NativeMethods.CM_Locate_DevNode(out uint devInst, normalized, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
+                return (false, Array.Empty<string>(), Array.Empty<string>());
+
+            Guid driverKeyGuid = new("A8B865DD-2E3D-4094-AD97-E593A70C75D6");
+            Guid extendedConfigGuid = new("540B947E-8B40-45BC-A8A2-6A0B894CBDA2");
+            Guid relationsGuid = new("4340A6C5-93FA-4706-972C-7B648008A5A7");
+
+            var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, extendedConfigGuid, 15))
+                AddPackageFromPublishedInf(entry, extensions);
+            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 16))
+                AddPackageFromPublishedInf(entry, extensions);
+            foreach (string entry in GetDevNodeStringListProperty(devInst, normalized, driverKeyGuid, 20))
+                AddPackageFromPublishedInf(entry, extensions);
+
+            var software = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var visitedSwd = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var pendingSwd = new Queue<string>();
+            foreach (string child in GetDevNodeStringListProperty(devInst, normalized, relationsGuid, 9))
+            {
+                if (child.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(child))
+                    pendingSwd.Enqueue(child);
+            }
+
+            while (pendingSwd.Count > 0)
+            {
+                string child = pendingSwd.Dequeue();
+                if (NativeMethods.CM_Locate_DevNode(out uint childInst, child, NativeMethods.CM_LOCATE_DEVNODE_NORMAL) != NativeMethods.CR_SUCCESS)
+                    continue;
+                string inf = GetDevNodeStringProperty(childInst, child, driverKeyGuid, 5);
+                AddPackageFromPublishedInf(inf, software);
+                foreach (string ext in GetDevNodeStringListProperty(childInst, child, extendedConfigGuid, 15))
+                    AddPackageFromPublishedInf(ext, software);
+                foreach (string ext in GetDevNodeStringListProperty(childInst, child, driverKeyGuid, 16))
+                    AddPackageFromPublishedInf(ext, software);
+                foreach (string grandChild in GetDevNodeStringListProperty(childInst, child, relationsGuid, 9))
+                {
+                    if (grandChild.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase) && visitedSwd.Add(grandChild))
+                        pendingSwd.Enqueue(grandChild);
+                }
+            }
+
+            return (true, extensions.ToArray(), software.ToArray());
+        }
+        catch
+        {
+            return (false, Array.Empty<string>(), Array.Empty<string>());
+        }
+
+        static void AddPackageFromPublishedInf(string published, HashSet<string> destination)
+        {
+            if (string.IsNullOrWhiteSpace(published)) return;
+            string head = published.Split(':')[0].Trim().Trim('"');
+            string name = Path.GetFileName(head);
+            if (!name.StartsWith("oem", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".inf", StringComparison.OrdinalIgnoreCase)) return;
+            string path = GetInfDriverStoreLocation(name);
+            string? directory = Directory.GetParent(path)?.Name;
+            if (!string.IsNullOrWhiteSpace(directory)) destination.Add(directory);
+        }
+    }
     /// <summary>根据系统发布的 INF 名称查询 DriverStore 中实际原始 INF 路径。</summary>
     /// <returns>原始 INF 完整路径；空输入抛出 ArgumentException，SetupAPI 失败抛出 Win32Exception。</returns>
     /// <param name="publishedInfName">系统发布的 INF 名称，例如 oem35.inf。</param>

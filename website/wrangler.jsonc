@@ -4,7 +4,7 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-02",
   "routes": [
-    { "pattern": "preview.exhyperv.com", "custom_domain": true }
+    { "pattern": "exhyperv.com", "custom_domain": true }
   ],
   "observability": {
     "enabled": true,
@@ -18,6 +18,7 @@
     "run_worker_first": [
       "/packages/survivalcraft-api.wow",
       "/packages/survivalcraft-api.sha256",
+      "/packages/linux-gpupv/*",
       "/api/gpu-compat.json",
       "/api/gpu-models/*",
       "/api/gpu-report"

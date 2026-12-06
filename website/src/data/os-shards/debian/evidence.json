@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "os_id": "debian",
+  "os_type": "Debian",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://www.debian.org/releases/",
+    "https://www.debian.org/News/",
+    "https://cdimage.debian.org/debian-cd/current/",
+    "https://cdimage.debian.org/cdimage/archive/",
+    "https://cloud.debian.org/images/cloud/"
+  ],
+  "scope_summary": "Debian 8 至 13 各大版本最新点版，合列 Netinst、DVD-1、Live GNOME 与 Generic Cloud 镜像。",
+  "records": {
+    "debian-13-8-0": {
+      "version_source": "https://cdimage.debian.org/debian-cd/13.8.0/",
+      "release_date_source": "https://www.debian.org/News/2026/20261121",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso",
+          "https://cdimage.debian.org/debian-cd/13.8.0-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-gnome.iso",
+          "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2",
+          "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "https://mirrors.huaweicloud.com/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "https://mirrors.nju.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
+          "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+        ],
+        "arm64": [
+          "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "https://cdimage.debian.org/debian-cd/13.8.0/arm64/iso-dvd/debian-13.8.0-arm64-DVD-1.iso",
+          "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-arm64.qcow2",
+          "https://mirrors.tuna.tsinghua.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "https://mirrors.ustc.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "https://mirrors.huaweicloud.com/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "https://mirrors.nju.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso",
+          "https://mirrors.bfsu.edu.cn/debian-cd/13.8.0/arm64/iso-cd/debian-13.8.0-arm64-netinst.iso"
+        ]
+      }
+    },
+    "debian-12-15-0": {
+      "version_source": "https://cdimage.debian.org/cdimage/archive/12.15.0/",
+      "release_date_source": "https://www.debian.org/News/2026/2026071102",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/12.15.0/amd64/iso-dvd/debian-12.15.0-amd64-DVD-1.iso",
+          "https://cdimage.debian.org/cdimage/archive/12.15.0-live/amd64/iso-hybrid/debian-live-12.15.0-amd64-gnome.iso",
+          "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2",
+          "https://ftp.acc.umu.se/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+          "https://www.debian.org/News/2026/2026071102"
+        ],
+        "arm64": [
+          "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/12.15.0/arm64/iso-dvd/debian-12.15.0-arm64-DVD-1.iso",
+          "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-arm64.qcow2",
+          "https://ftp.acc.umu.se/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso",
+          "https://www.debian.org/News/2026/2026071102"
+        ],
+        "x86": [
+          "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/12.15.0/i386/iso-dvd/debian-12.15.0-i386-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/12.15.0/i386/iso-cd/debian-12.15.0-i386-netinst.iso",
+          "https://www.debian.org/News/2026/2026071102"
+        ]
+      }
+    },
+    "debian-11-11-0": {
+      "version_source": "https://cdimage.debian.org/cdimage/archive/11.11.0/",
+      "release_date_source": "https://www.debian.org/News/2024/2024083102",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/11.11.0/amd64/iso-dvd/debian-11.11.0-amd64-DVD-1.iso",
+          "https://cdimage.debian.org/cdimage/archive/11.11.0-live/amd64/iso-hybrid/debian-live-11.11.0-amd64-gnome.iso",
+          "https://cloud.debian.org/images/cloud/bullseye/latest/debian-11-generic-amd64.qcow2",
+          "https://ftp.acc.umu.se/cdimage/archive/11.11.0/amd64/iso-cd/debian-11.11.0-amd64-netinst.iso",
+          "https://www.debian.org/News/2024/2024083102"
+        ],
+        "arm64": [
+          "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/11.11.0/arm64/iso-dvd/debian-11.11.0-arm64-DVD-1.iso",
+          "https://cloud.debian.org/images/cloud/bullseye/latest/debian-11-generic-arm64.qcow2",
+          "https://ftp.acc.umu.se/cdimage/archive/11.11.0/arm64/iso-cd/debian-11.11.0-arm64-netinst.iso",
+          "https://www.debian.org/News/2024/2024083102"
+        ],
+        "x86": [
+          "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/11.11.0/i386/iso-dvd/debian-11.11.0-i386-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/11.11.0/i386/iso-cd/debian-11.11.0-i386-netinst.iso",
+          "https://www.debian.org/News/2024/2024083102"
+        ]
+      }
+    },
+    "debian-10-13-0": {
+      "version_source": "https://cdimage.debian.org/cdimage/archive/10.13.0/",
+      "release_date_source": "https://www.debian.org/News/2022/20220910",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/10.13.0/amd64/iso-dvd/debian-10.13.0-amd64-DVD-1.iso",
+          "https://cdimage.debian.org/cdimage/archive/10.13.0-live/amd64/iso-hybrid/debian-live-10.13.0-amd64-gnome.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/10.13.0/amd64/iso-cd/debian-10.13.0-amd64-netinst.iso",
+          "https://www.debian.org/News/2022/20220910"
+        ],
+        "arm64": [
+          "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/10.13.0/arm64/iso-dvd/debian-10.13.0-arm64-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/10.13.0/arm64/iso-cd/debian-10.13.0-arm64-netinst.iso",
+          "https://www.debian.org/News/2022/20220910"
+        ],
+        "x86": [
+          "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/10.13.0/i386/iso-dvd/debian-10.13.0-i386-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/10.13.0/i386/iso-cd/debian-10.13.0-i386-netinst.iso",
+          "https://www.debian.org/News/2022/20220910"
+        ]
+      }
+    },
+    "debian-9-13-0": {
+      "version_source": "https://cdimage.debian.org/cdimage/archive/9.13.0/",
+      "release_date_source": "https://www.debian.org/News/2020/20200718",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/9.13.0/amd64/iso-dvd/debian-9.13.0-amd64-DVD-1.iso",
+          "https://cdimage.debian.org/cdimage/archive/9.13.0-live/amd64/iso-hybrid/debian-live-9.13.0-amd64-gnome.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/9.13.0/amd64/iso-cd/debian-9.13.0-amd64-netinst.iso",
+          "https://www.debian.org/News/2020/20200718"
+        ],
+        "arm64": [
+          "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/9.13.0/arm64/iso-dvd/debian-9.13.0-arm64-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/9.13.0/arm64/iso-cd/debian-9.13.0-arm64-netinst.iso",
+          "https://www.debian.org/News/2020/20200718"
+        ],
+        "x86": [
+          "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/9.13.0/i386/iso-dvd/debian-9.13.0-i386-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/9.13.0/i386/iso-cd/debian-9.13.0-i386-netinst.iso",
+          "https://www.debian.org/News/2020/20200718"
+        ]
+      }
+    },
+    "debian-8-11-1": {
+      "version_source": "https://cdimage.debian.org/cdimage/archive/8.11.1/",
+      "release_date_source": "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/",
+      "architectures": [
+        "x64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/8.11.1/amd64/iso-dvd/debian-8.11.1-amd64-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/8.11.1/amd64/iso-cd/debian-8.11.1-amd64-netinst.iso",
+          "https://www.debian.org/News/2018/20180623"
+        ],
+        "x86": [
+          "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso",
+          "https://cdimage.debian.org/cdimage/archive/8.11.1/i386/iso-dvd/debian-8.11.1-i386-DVD-1.iso",
+          "https://ftp.acc.umu.se/cdimage/archive/8.11.1/i386/iso-cd/debian-8.11.1-i386-netinst.iso",
+          "https://www.debian.org/News/2018/20180623"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "未收录架构与变体",
+      "reason": "排除非通用架构、分卷 DVD-2 及后续盘、Edu 和 Mac 专用盘。13.8.0 无 i386，8.11.1 无 arm64 与 Live 介质。"
+    }
+  ]
+}

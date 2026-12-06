@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "os_id": "kali",
+  "os_type": "Kali",
+  "checked_on": "2026-12-06",
+  "upstream_indexes": [
+    "https://cdimage.kali.org/current/",
+    "https://old.kali.org/kali-images/",
+    "https://www.kali.org/get-kali/",
+    "https://www.kali.org/blog/"
+  ],
+  "scope_summary": "最新季度正式版（合列 Installer、Live、Hyper-V VM 与 Purple）及前三个年度末版归档。",
+  "records": {
+    "kali-2026-3": {
+      "version_source": "https://cdimage.kali.org/current/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2026-3-release/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://www.kali.org/get-kali/#kali-live",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-hyperv-amd64.7z",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-purple-amd64.iso",
+          "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso"
+        ],
+        "arm64": [
+          "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://www.kali.org/get-kali/#kali-live",
+          "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.ustc.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.nju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.bfsu.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso",
+          "https://mirrors.zju.edu.cn/kali-images/kali-2026.3/kali-linux-2026.3-installer-arm64.iso"
+        ]
+      }
+    },
+    "kali-2025-4": {
+      "version_source": "https://old.kali.org/kali-images/kali-2025.4/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2025-4-release/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-amd64.iso",
+          "https://www.kali.org/blog/kali-linux-2025-4-release/"
+        ],
+        "arm64": [
+          "https://old.kali.org/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
+          "https://mirrors.huaweicloud.com/kali-images/kali-2025.4/kali-linux-2025.4-installer-arm64.iso",
+          "https://www.kali.org/blog/kali-linux-2025-4-release/"
+        ]
+      }
+    },
+    "kali-2024-4": {
+      "version_source": "https://old.kali.org/kali-images/kali-2024.4/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2024-4-release/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-amd64.iso",
+          "https://www.kali.org/blog/kali-linux-2024-4-release/"
+        ],
+        "arm64": [
+          "https://old.kali.org/kali-images/kali-2024.4/kali-linux-2024.4-installer-arm64.iso",
+          "https://www.kali.org/blog/kali-linux-2024-4-release/"
+        ]
+      }
+    },
+    "kali-2023-4": {
+      "version_source": "https://old.kali.org/kali-images/kali-2023.4/",
+      "release_date_source": "https://www.kali.org/blog/kali-linux-2023-4-release/",
+      "architectures": [
+        "x64",
+        "arm64",
+        "x86"
+      ],
+      "media": {
+        "x64": [
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-amd64.iso",
+          "https://www.kali.org/blog/kali-linux-2023-4-release/"
+        ],
+        "arm64": [
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-arm64.iso",
+          "https://www.kali.org/blog/kali-linux-2023-4-release/"
+        ],
+        "x86": [
+          "https://old.kali.org/kali-images/kali-2023.4/kali-linux-2023.4-installer-i386.iso",
+          "https://www.kali.org/blog/kali-linux-2023-4-release/"
+        ]
+      }
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "未收录变体与设备固件",
+      "reason": "排除非关键季度归档、weekly 快照、NetHunter 及开发板专用 ARM 镜像。2026.3 Live ISO 上游仅提供 BitTorrent 种子，收录官方下载页入口。"
+    }
+  ]
+}

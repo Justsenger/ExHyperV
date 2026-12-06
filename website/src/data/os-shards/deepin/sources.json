@@ -1,0 +1,764 @@
+{
+  "schema_version": 1,
+  "os_id": "deepin",
+  "os_type": "Deepin",
+  "checked_on": "2026-12-06",
+  "verification_scope": "发布目录 GET 与 ISO HEAD 核验。商业试用入口以页面内容核验。未下载完整镜像或测试启动。",
+  "records": {
+    "deepin-desktop-25-3-0": {
+      "x64": [
+        {
+          "label": "deepin 官方下载",
+          "url": "https://cdimage.deepin.com/releases/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "source_page_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/",
+          "direct_download_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/SHA256SUMS",
+          "sha256": "580b40c25ab5c437581db27dbd0fa3157499145e76dfcfefa0ec3c69ff3fe4ef"
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/amd64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/SHA256SUMS",
+          "sha256": "580b40c25ab5c437581db27dbd0fa3157499145e76dfcfefa0ec3c69ff3fe4ef"
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/amd64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/SHA256SUMS",
+          "sha256": "580b40c25ab5c437581db27dbd0fa3157499145e76dfcfefa0ec3c69ff3fe4ef"
+        },
+        {
+          "label": "北京外国语大学镜像站",
+          "url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/amd64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/SHA256SUMS",
+          "sha256": "580b40c25ab5c437581db27dbd0fa3157499145e76dfcfefa0ec3c69ff3fe4ef"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/amd64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/amd64/SHA256SUMS",
+          "sha256": "580b40c25ab5c437581db27dbd0fa3157499145e76dfcfefa0ec3c69ff3fe4ef",
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/amd64/deepin-desktop-community-25.3.0-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/amd64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "deepin 官方下载",
+          "url": "https://cdimage.deepin.com/releases/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "source_page_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/",
+          "direct_download_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/SHA256SUMS",
+          "sha256": "8ebedac44fdbc408183f4acbdf9243abdf683e760698dbbe66bef87574ee6f3a"
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/arm64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/SHA256SUMS",
+          "sha256": "8ebedac44fdbc408183f4acbdf9243abdf683e760698dbbe66bef87574ee6f3a"
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/arm64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/SHA256SUMS",
+          "sha256": "8ebedac44fdbc408183f4acbdf9243abdf683e760698dbbe66bef87574ee6f3a"
+        },
+        {
+          "label": "北京外国语大学镜像站",
+          "url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/arm64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/25.3.0/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/SHA256SUMS",
+          "sha256": "8ebedac44fdbc408183f4acbdf9243abdf683e760698dbbe66bef87574ee6f3a"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/arm64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.deepin.com/releases/25.3.0/arm64/SHA256SUMS",
+          "sha256": "8ebedac44fdbc408183f4acbdf9243abdf683e760698dbbe66bef87574ee6f3a",
+          "declared_file": {
+            "name": "deepin-desktop-community-25.3.0-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/arm64/deepin-desktop-community-25.3.0-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/deepin-cd/25.3.0/arm64/"
+          ]
+        }
+      ]
+    },
+    "deepin-desktop-23-1": {
+      "x64": [
+        {
+          "label": "deepin 官方下载",
+          "url": "https://cdimage.deepin.com/releases/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "source_page_url": "https://cdimage.deepin.com/releases/23.1/amd64/",
+          "direct_download_url": "https://cdimage.deepin.com/releases/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.deepin.com/releases/23.1/amd64/deepin-desktop-community-23.1-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/amd64/SHA256SUMS",
+          "sha256": "9289035fe9fbf0d0c5894b412bcfe86ef79807f061f5ea41a6c93c1d455dceec"
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/amd64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/amd64/SHA256SUMS",
+          "sha256": "9289035fe9fbf0d0c5894b412bcfe86ef79807f061f5ea41a6c93c1d455dceec"
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/amd64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/amd64/SHA256SUMS",
+          "sha256": "9289035fe9fbf0d0c5894b412bcfe86ef79807f061f5ea41a6c93c1d455dceec"
+        },
+        {
+          "label": "北京外国语大学镜像站",
+          "url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/amd64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/amd64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/amd64/SHA256SUMS",
+          "sha256": "9289035fe9fbf0d0c5894b412bcfe86ef79807f061f5ea41a6c93c1d455dceec"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/amd64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/amd64/SHA256SUMS",
+          "sha256": "9289035fe9fbf0d0c5894b412bcfe86ef79807f061f5ea41a6c93c1d455dceec",
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/amd64/deepin-desktop-community-23.1-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/deepin-cd/23.1/amd64/"
+          ]
+        }
+      ],
+      "arm64": [
+        {
+          "label": "deepin 官方下载",
+          "url": "https://cdimage.deepin.com/releases/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "source_page_url": "https://cdimage.deepin.com/releases/23.1/arm64/",
+          "direct_download_url": "https://cdimage.deepin.com/releases/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.deepin.com/releases/23.1/arm64/deepin-desktop-community-23.1-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/arm64/SHA256SUMS",
+          "sha256": "447729097f675321f884aab9a66cdf33f611f63c4336927457f060183f0eadfd"
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/arm64/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/arm64/SHA256SUMS",
+          "sha256": "447729097f675321f884aab9a66cdf33f611f63c4336927457f060183f0eadfd"
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/arm64/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/arm64/SHA256SUMS",
+          "sha256": "447729097f675321f884aab9a66cdf33f611f63c4336927457f060183f0eadfd"
+        },
+        {
+          "label": "北京外国语大学镜像站",
+          "url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/arm64/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/23.1/arm64/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/arm64/SHA256SUMS",
+          "sha256": "447729097f675321f884aab9a66cdf33f611f63c4336927457f060183f0eadfd"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/arm64/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.deepin.com/releases/23.1/arm64/SHA256SUMS",
+          "sha256": "447729097f675321f884aab9a66cdf33f611f63c4336927457f060183f0eadfd",
+          "declared_file": {
+            "name": "deepin-desktop-community-23.1-arm64.iso",
+            "architecture": "arm64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/deepin-cd/23.1/arm64/deepin-desktop-community-23.1-arm64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/deepin-cd/23.1/arm64/"
+          ]
+        }
+      ]
+    },
+    "deepin-desktop-20-9": {
+      "x64": [
+        {
+          "label": "deepin 官方下载",
+          "url": "https://cdimage.deepin.com/releases/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "source_page_url": "https://cdimage.deepin.com/releases/20.9/",
+          "direct_download_url": "https://cdimage.deepin.com/releases/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-20.9-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.deepin.com/releases/20.9/deepin-desktop-community-20.9-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/20.9/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/20.9/SHA256SUMS",
+          "sha256": "da7de4e0314c0eab80c072e3208ef5a051421caf830b02c1a50184c5c52dcb79"
+        },
+        {
+          "label": "清华大学镜像站",
+          "url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "source_page_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/20.9/",
+          "direct_download_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-20.9-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://mirrors.tuna.tsinghua.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/20.9/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/20.9/SHA256SUMS",
+          "sha256": "da7de4e0314c0eab80c072e3208ef5a051421caf830b02c1a50184c5c52dcb79"
+        },
+        {
+          "label": "中国科学技术大学镜像站",
+          "url": "https://mirrors.ustc.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "source_page_url": "https://mirrors.ustc.edu.cn/deepin-cd/20.9/",
+          "direct_download_url": "https://mirrors.ustc.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-20.9-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.ustc.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/20.9/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/20.9/SHA256SUMS",
+          "sha256": "da7de4e0314c0eab80c072e3208ef5a051421caf830b02c1a50184c5c52dcb79"
+        },
+        {
+          "label": "北京外国语大学镜像站",
+          "url": "https://mirrors.bfsu.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "source_page_url": "https://mirrors.bfsu.edu.cn/deepin-cd/20.9/",
+          "direct_download_url": "https://mirrors.bfsu.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-desktop-community-20.9-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.bfsu.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases/20.9/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases/20.9/SHA256SUMS",
+          "sha256": "da7de4e0314c0eab80c072e3208ef5a051421caf830b02c1a50184c5c52dcb79"
+        },
+        {
+          "label": "浙江大学",
+          "url": "https://mirrors.zju.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "source_page_url": "https://mirrors.zju.edu.cn/deepin-cd/20.9/",
+          "direct_download_url": "https://mirrors.zju.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "display_eligible": true,
+          "checksum_url": "https://cdimage.deepin.com/releases/20.9/SHA256SUMS",
+          "sha256": "da7de4e0314c0eab80c072e3208ef5a051421caf830b02c1a50184c5c52dcb79",
+          "declared_file": {
+            "name": "deepin-desktop-community-20.9-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://mirrors.zju.edu.cn/deepin-cd/20.9/deepin-desktop-community-20.9-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://mirrors.zju.edu.cn/deepin-cd/20.9/"
+          ]
+        }
+      ]
+    },
+    "deepin-desktop-15-11": {
+      "x64": [
+        {
+          "label": "deepin 官方下载",
+          "url": "https://cdimage.deepin.com/releases-archive/15.11/deepin-15.11-amd64.iso",
+          "source_page_url": "https://cdimage.deepin.com/releases-archive/15.11/",
+          "direct_download_url": "https://cdimage.deepin.com/releases-archive/15.11/deepin-15.11-amd64.iso",
+          "kind": "official_media",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-15.11-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-05",
+            "final_url": "https://cdimage.deepin.com/releases-archive/15.11/deepin-15.11-amd64.iso"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases-archive/15.11/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases-archive/15.11/SHA256SUMS",
+          "sha256": "3b61802d83ec40c5c32eb6719ea641de75b8fa72b5e8bced48429172bc53f0f7"
+        },
+        {
+          "label": "SourceForge 镜像下载",
+          "url": "https://sourceforge.net/projects/deepin/files/15.11/deepin-15.11-amd64.iso/download",
+          "source_page_url": "https://sourceforge.net/projects/deepin/files/15.11/",
+          "direct_download_url": "https://sourceforge.net/projects/deepin/files/15.11/deepin-15.11-amd64.iso/download",
+          "kind": "mirror",
+          "match": "exact_version_arch",
+          "media_format": "ISO",
+          "media_role": "full_install_iso",
+          "auth_required": false,
+          "declared_file": {
+            "name": "deepin-15.11-amd64.iso",
+            "architecture": "x64"
+          },
+          "verification": {
+            "status": "headers_accessible",
+            "http_status": 200,
+            "method": "head",
+            "checked_on": "2026-12-06",
+            "final_url": "https://sourceforge.net/projects/deepin/files/15.11/deepin-15.11-amd64.iso/download"
+          },
+          "evidence_urls": [
+            "https://cdimage.deepin.com/releases-archive/15.11/",
+            "https://sourceforge.net/projects/deepin/files/15.11/"
+          ],
+          "checksum_url": "https://cdimage.deepin.com/releases-archive/15.11/SHA256SUMS",
+          "sha256": "3b61802d83ec40c5c32eb6719ea641de75b8fa72b5e8bced48429172bc53f0f7"
+        }
+      ]
+    }
+  }
+}

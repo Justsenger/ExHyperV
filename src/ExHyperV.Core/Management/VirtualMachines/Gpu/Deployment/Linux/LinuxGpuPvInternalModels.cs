@@ -16,6 +16,12 @@ internal sealed class LinuxBundleManifest
     [JsonPropertyName("probeSha256")]
     public string ProbeSha256 { get; set; } = string.Empty;
 
+    [JsonPropertyName("modulesArchive")]
+    public string? ModulesArchive { get; set; }
+
+    [JsonPropertyName("modulesSha256")]
+    public string? ModulesSha256 { get; set; }
+
     [JsonPropertyName("libraries")]
     public Dictionary<string, string> Libraries { get; set; } = new(StringComparer.Ordinal);
 
@@ -57,6 +63,14 @@ internal sealed class LinuxIsoDeviceManifest
 
     [JsonPropertyName("adapters")]
     public List<LinuxIsoAdapterEntry> Adapters { get; set; } = new();
+
+    [JsonPropertyName("links")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? Links { get; set; }
+
+    [JsonPropertyName("executables")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? Executables { get; set; }
 }
 
 internal sealed class LinuxIsoAdapterEntry

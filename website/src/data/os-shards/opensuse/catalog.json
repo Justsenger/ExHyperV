@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "os_id": "opensuse",
+  "os_type": "openSUSE",
+  "checked_on": "2026-12-06",
+  "scope_note": "Leap 收录 15.3 至 16.1 的离线安装盘，Rolling 收录 Tumbleweed 与 Slowroll，Micro 组收录 MicroOS 与 Leap Micro 5.5 至 6.2。",
+  "category": {
+    "name": "openSUSE",
+    "icon": "openSUSE",
+    "groups": [
+      {
+        "key": "leap",
+        "name": "Leap",
+        "devices": [
+          {
+            "name": "openSUSE Leap 16.1",
+            "codename": "opensuse-leap-16-1",
+            "release_version": "16.1",
+            "lifecycle": "active",
+            "source": "https://download.opensuse.org/distribution/leap/16.1/offline/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/16.1/offline/",
+              "arm64": "https://download.opensuse.org/distribution/leap/16.1/offline/"
+            },
+            "release_date": "2026-11-03"
+          },
+          {
+            "name": "openSUSE Leap 16.0",
+            "codename": "opensuse-leap-16-0",
+            "release_version": "16.0",
+            "lifecycle": "active",
+            "source": "https://download.opensuse.org/distribution/leap/16.0/offline/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/16.0/offline/",
+              "arm64": "https://download.opensuse.org/distribution/leap/16.0/offline/"
+            },
+            "release_date": "2025-10-01"
+          },
+          {
+            "name": "openSUSE Leap 15.6",
+            "codename": "opensuse-leap-15-6",
+            "release_version": "15.6",
+            "lifecycle": "eol_classic",
+            "source": "https://download.opensuse.org/distribution/leap/15.6/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/15.6/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap/15.6/iso/"
+            },
+            "release_date": "2024-06-12"
+          },
+          {
+            "name": "openSUSE Leap 15.5",
+            "codename": "opensuse-leap-15-5",
+            "release_version": "15.5",
+            "lifecycle": "eol_classic",
+            "source": "https://download.opensuse.org/distribution/leap/15.5/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/15.5/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap/15.5/iso/"
+            },
+            "release_date": "2023-06-07"
+          },
+          {
+            "name": "openSUSE Leap 15.4",
+            "codename": "opensuse-leap-15-4",
+            "release_version": "15.4",
+            "lifecycle": "eol_classic",
+            "source": "https://download.opensuse.org/distribution/leap/15.4/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/15.4/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap/15.4/iso/"
+            },
+            "release_date": "2022-06-08"
+          },
+          {
+            "name": "openSUSE Leap 15.3",
+            "codename": "opensuse-leap-15-3",
+            "release_version": "15.3",
+            "lifecycle": "eol_classic",
+            "source": "https://download.opensuse.org/distribution/leap/15.3/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap/15.3/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap/15.3/iso/"
+            },
+            "release_date": "2021-06-02"
+          }
+        ]
+      },
+      {
+        "key": "rolling",
+        "name": "Rolling",
+        "devices": [
+          {
+            "name": "openSUSE Tumbleweed",
+            "codename": "opensuse-tumbleweed",
+            "release_version": "Tumbleweed",
+            "lifecycle": "rolling",
+            "source": "https://download.opensuse.org/tumbleweed/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/tumbleweed/iso/",
+              "x86": "https://download.opensuse.org/ports/i586/tumbleweed/iso/",
+              "arm64": "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/"
+            },
+            "notes": "32 位安装盘由 LegacyX86 分支发布，各架构的快照日期可不同。"
+          },
+          {
+            "name": "openSUSE Slowroll",
+            "codename": "opensuse-slowroll",
+            "release_version": "Slowroll",
+            "lifecycle": "rolling",
+            "source": "https://download.opensuse.org/slowroll/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/slowroll/iso/"
+            }
+          }
+        ]
+      },
+      {
+        "key": "micro",
+        "name": "MicroOS & Leap Micro",
+        "devices": [
+          {
+            "name": "openSUSE MicroOS",
+            "codename": "opensuse-microos",
+            "release_version": "MicroOS",
+            "lifecycle": "rolling",
+            "source": "https://get.opensuse.org/microos/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/tumbleweed/iso/",
+              "arm64": "https://download.opensuse.org/ports/aarch64/tumbleweed/iso/"
+            },
+            "notes": "基于 Tumbleweed 的不可变容器与虚拟化宿主系统，提供离线 DVD 与 SelfInstall 自安装介质。"
+          },
+          {
+            "name": "openSUSE Leap Micro 6.2",
+            "codename": "opensuse-leap-micro-6-2",
+            "release_version": "6.2",
+            "lifecycle": "active",
+            "release_date": "2025-11-04",
+            "source": "https://get.opensuse.org/leapmicro/6.2/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap-micro/6.2/appliances/iso/"
+            },
+            "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+          },
+          {
+            "name": "openSUSE Leap Micro 6.1",
+            "codename": "opensuse-leap-micro-6-1",
+            "release_version": "6.1",
+            "lifecycle": "active",
+            "release_date": "2024-12-06",
+            "source": "https://get.opensuse.org/leapmicro/6.1/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap-micro/6.1/appliances/iso/"
+            },
+            "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+          },
+          {
+            "name": "openSUSE Leap Micro 6.0",
+            "codename": "opensuse-leap-micro-6-0",
+            "release_version": "6.0",
+            "lifecycle": "active",
+            "release_date": "2024-06-25",
+            "source": "https://get.opensuse.org/leapmicro/6.0/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap-micro/6.0/appliances/iso/"
+            },
+            "notes": "采用 Default SelfInstall 可引导自安装 ISO。"
+          },
+          {
+            "name": "openSUSE Leap Micro 5.5",
+            "codename": "opensuse-leap-micro-5-5",
+            "release_version": "5.5",
+            "lifecycle": "eol_classic",
+            "release_date": "2023-10-12",
+            "source": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "arm64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/",
+              "arm64": "https://download.opensuse.org/distribution/leap-micro/5.5/product/iso/"
+            },
+            "notes": "经典 5.x 分支末版，提供传统离线 DVD 安装盘。"
+          }
+        ]
+      }
+    ]
+  }
+}

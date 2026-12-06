@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "os_id": "android",
+  "os_type": "Android",
+  "checked_on": "2026-12-06",
+  "scope_note": "Bliss OS 通用 x64 FOSS 归档及 Android-x86 三个经典分支的最终 x86 与 x64 安装镜像。",
+  "category": {
+    "name": "Android",
+    "icon": "Android",
+    "groups": [
+      {
+        "key": "bliss-os",
+        "name": "Bliss OS",
+        "devices": [
+          {
+            "name": "Bliss OS 16.9.7",
+            "codename": "android-bliss-os-16-9-7",
+            "release_version": "16.9.7",
+            "release_date": "2024-10-12",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Bliss OS 15.9.2",
+            "codename": "android-bliss-os-15-9-2",
+            "release_version": "15.9.2",
+            "release_date": "2024-10-11",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS15/FOSS/Generic/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Bliss OS 14.10.3",
+            "codename": "android-bliss-os-14-10-3",
+            "release_version": "14.10.3",
+            "release_date": "2024-10-12",
+            "lifecycle": "eol_classic",
+            "source": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Generic/"
+            },
+            "build_number": null
+          }
+        ]
+      },
+      {
+        "key": "android-x86",
+        "name": "Android-x86",
+        "devices": [
+          {
+            "name": "Android-x86 9.0-r2",
+            "codename": "android-x86-9-0-r2",
+            "release_version": "9.0-r2",
+            "release_date": "2020-03-25",
+            "lifecycle": "eol_classic",
+            "source": "https://www.android-x86.org/releases/releasenote-9-0-r2.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/android-x86/files/Release%209.0/",
+              "x86": "https://sourceforge.net/projects/android-x86/files/Release%209.0/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Android-x86 8.1-r6",
+            "codename": "android-x86-8-1-r6",
+            "release_version": "8.1-r6",
+            "release_date": "2021-06-23",
+            "lifecycle": "eol_classic",
+            "source": "https://www.android-x86.org/releases/releasenote-8-1-r6.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/android-x86/files/Release%208.1/",
+              "x86": "https://sourceforge.net/projects/android-x86/files/Release%208.1/"
+            },
+            "build_number": null
+          },
+          {
+            "name": "Android-x86 7.1-r5",
+            "codename": "android-x86-7-1-r5",
+            "release_version": "7.1-r5",
+            "release_date": "2021-02-14",
+            "lifecycle": "eol_classic",
+            "source": "https://www.android-x86.org/releases/releasenote-7-1-r5.html",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64",
+              "x86"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://sourceforge.net/projects/android-x86/files/Release%207.1/",
+              "x86": "https://sourceforge.net/projects/android-x86/files/Release%207.1/"
+            },
+            "build_number": null
+          }
+        ]
+      }
+    ]
+  }
+}

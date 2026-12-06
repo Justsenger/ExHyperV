@@ -26,6 +26,14 @@ internal sealed class GpuDriverPackagePlan
     public required string DisplayClassSubKeyName { get; init; }
     public required string HostFileRepository { get; init; }
     public required string PrimaryPackageName { get; init; }
+    public string? HostInstanceId { get; init; }
+    internal string? PrimaryInfRelativePath { get; init; }
+    public string? PrimaryInfSection { get; init; }
+    public string? PrimaryInfSectionExt { get; init; }
+    public string? PartitionChannelGuid { get; init; }
+    public IReadOnlyList<string> ExtensionPackageNames { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> SoftwareComponentPackageNames { get; init; } = Array.Empty<string>();
+    public bool HostPnpExtensionsProbed { get; init; }
     public required IReadOnlyList<string> PackageNames { get; init; }
     public IReadOnlyList<string> AmdOpenClPackageNames { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> AmdWinPackageNames { get; init; } = Array.Empty<string>();
@@ -38,16 +46,32 @@ internal sealed class GpuDriverPackagePlan
         string.Equals(ResolvedDeviceClassGuid, GpuDriverPackageResolver.ComputeAcceleratorClassGuid, StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<string> PrimaryPackageNames => new[] { PrimaryPackageName };
+
+    internal IReadOnlyList<string> AllKnownPackageNames =>
+        PackageNames
+            .Concat(ExtensionPackageNames)
+            .Concat(SoftwareComponentPackageNames)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    internal IReadOnlyList<string> ResolveActiveInfSections(IReadOnlyCollection<string> localSections) =>
+        GpuDriverPackageResolver.ResolveActiveInfSections(localSections, PrimaryInfSection, PrimaryInfSectionExt, PrimaryPackageName);
 }
 
 internal static class GpuDriverPackageResolver
 {
     internal const string DisplayClassGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
     internal const string ComputeAcceleratorClassGuid = "{f01a9d53-3ff6-48d2-9f97-c8a7004be10c}";
+    private static readonly Regex InfNtArchRegex = new(@"(?:^|\.)NT(amd64|arm64|x86|arm)(?:\.|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    public static GpuDriverPackagePlan Resolve(string gpuInstancePath, string gpuManufacturer)
+    public static GpuDriverPackagePlan Resolve(string gpuInstancePath, string gpuManufacturer) =>
+        Resolve(gpuInstancePath, gpuManufacturer, partitionChannelGuid: null);
+
+    public static GpuDriverPackagePlan Resolve(string gpuInstancePath, string gpuManufacturer, string? partitionChannelGuid)
     {
         using RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        string normalizedInstanceId = NormalizeGpuInstanceId(gpuInstancePath);
         var (classGuid, classSubKeyName) = GetSelectedClassKey(baseKey, gpuInstancePath);
         if (string.IsNullOrWhiteSpace(classSubKeyName))
             throw new InvalidOperationException(Properties.Resources.GpuDriverPackage_InstanceMapFailed);
@@ -85,6 +109,9 @@ internal static class GpuDriverPackageResolver
         IReadOnlyList<string> openClPackages = Array.Empty<string>();
         IReadOnlyList<string> amdWinPackages = Array.Empty<string>();
         var warnings = new List<string>();
+        string? primaryInfSection = adapterKey.GetValue("InfSection")?.ToString();
+        string? primaryInfSectionExt = adapterKey.GetValue("InfSectionExt")?.ToString();
+        var pnpProbe = Win32Api.ProbeGpuDriverDependencies(normalizedInstanceId);
 
         // 完整 FileRepository 会在复制阶段统一进入来宾。此处仍要精确定位 AMD 映射实际消费的
         // 两个独立软件组件包，供后续链接查找限定来源；CopyINF 中其他设备包无需建立 GPU 文件链接。
@@ -97,6 +124,10 @@ internal static class GpuDriverPackageResolver
                 name.Equals("amdocl.inf", StringComparison.OrdinalIgnoreCase));
             string? amdWinInfName = declaredDependencies.FirstOrDefault(name =>
                 name.StartsWith("amdwin-", StringComparison.OrdinalIgnoreCase));
+            string? amdVlkInfName = declaredDependencies.FirstOrDefault(name =>
+                name.Equals("amdvlk.inf", StringComparison.OrdinalIgnoreCase));
+            string? amdOglInfName = declaredDependencies.FirstOrDefault(name =>
+                name.Equals("amdogl.inf", StringComparison.OrdinalIgnoreCase));
 
             if (openClInfName != null)
             {
@@ -135,6 +166,21 @@ internal static class GpuDriverPackageResolver
                         ex.Message));
                 }
             }
+
+            foreach (string? companionInf in new[] { amdVlkInfName, amdOglInfName })
+            {
+                if (companionInf == null) continue;
+                try
+                {
+                    DriverPackage companion = SelectCompanionPackage(fileRepository, packages[0], companionInf);
+                    if (packages.All(p => !p.Directory.Name.Equals(companion.Directory.Name, StringComparison.OrdinalIgnoreCase)))
+                        packages.Add(companion);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    warnings.Add($"AMD companion INF {companionInf} was skipped: {ex.Message}");
+                }
+            }
         }
 
         return new GpuDriverPackagePlan
@@ -144,11 +190,152 @@ internal static class GpuDriverPackageResolver
             DisplayClassSubKeyName = classSubKeyName,
             HostFileRepository = fileRepository.FullName,
             PrimaryPackageName = primaryDirectory.Name,
+            HostInstanceId = normalizedInstanceId,
+            PrimaryInfRelativePath = Path.GetRelativePath(primaryDirectory.FullName, primaryInfPath),
+            PrimaryInfSection = primaryInfSection,
+            PrimaryInfSectionExt = primaryInfSectionExt,
+            PartitionChannelGuid = partitionChannelGuid,
             PackageNames = packages.Select(package => package.Directory.Name).ToArray(),
+            ExtensionPackageNames = pnpProbe.ExtensionPackages,
+            SoftwareComponentPackageNames = pnpProbe.SoftwareComponentPackages,
+            HostPnpExtensionsProbed = pnpProbe.Success,
             AmdOpenClPackageNames = openClPackages,
             AmdWinPackageNames = amdWinPackages,
             Warnings = warnings
         };
+    }
+
+    internal static string NormalizeGpuInstanceId(string? gpuInstancePath)
+    {
+        if (string.IsNullOrWhiteSpace(gpuInstancePath))
+            return string.Empty;
+
+        string normalized = gpuInstancePath.Trim();
+        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal))
+            normalized = normalized[4..];
+        int suffixIndex = normalized.IndexOf('{');
+        if (suffixIndex >= 0)
+            normalized = normalized[..suffixIndex];
+        return normalized.Replace('#', '\\').TrimEnd('\\');
+    }
+
+    internal static IReadOnlyList<string> ResolveActiveInfSections(
+        IReadOnlyCollection<string> localSections,
+        string? infSection,
+        string? infSectionExt,
+        string? packageName = null)
+    {
+        string? expectedArch = InferInfArchToken(packageName, infSectionExt);
+        bool MatchesArch(string sectionName)
+        {
+            if (string.IsNullOrEmpty(expectedArch))
+                return true;
+            Match m = InfNtArchRegex.Match(sectionName);
+            return !m.Success || m.Groups[1].Value.Equals(expectedArch, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (string.IsNullOrWhiteSpace(infSection))
+            return localSections.Where(MatchesArch).ToArray();
+
+        string baseSec = infSection.Trim();
+        string ext = infSectionExt?.Trim() ?? string.Empty;
+        if (ext.Length > 0 && !ext.StartsWith('.'))
+            ext = "." + ext;
+
+        if (ext.Length > 0)
+        {
+            string decorated = baseSec + ext;
+            string[] decoratedMatches = localSections
+                .Where(s => s.Equals(decorated, StringComparison.OrdinalIgnoreCase) ||
+                            s.StartsWith(decorated + ".", StringComparison.OrdinalIgnoreCase))
+                .Where(MatchesArch)
+                .ToArray();
+            if (decoratedMatches.Length > 0)
+                return decoratedMatches;
+        }
+
+        return localSections
+            .Where(s => s.Equals(baseSec, StringComparison.OrdinalIgnoreCase) ||
+                        s.StartsWith(baseSec + ".", StringComparison.OrdinalIgnoreCase))
+            .Where(MatchesArch)
+            .ToArray();
+    }
+
+    internal static IReadOnlyList<string> ExpandSectionsWithLocalNeeds(
+        DriverInfFile inf,
+        IEnumerable<string> rootSections,
+        string? packageName = null,
+        string? infSectionExt = null)
+    {
+        var allSections = inf.ReadSectionNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string? expectedArch = InferInfArchToken(packageName, infSectionExt);
+        bool MatchesArch(string sectionName)
+        {
+            if (string.IsNullOrEmpty(expectedArch))
+                return true;
+            Match m = InfNtArchRegex.Match(sectionName);
+            return !m.Success || m.Groups[1].Value.Equals(expectedArch, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var queue = new Queue<string>();
+
+        void EnqueueWithSubsections(string target)
+        {
+            foreach (string candidate in allSections)
+            {
+                if (!MatchesArch(candidate)) continue;
+                if ((candidate.Equals(target, StringComparison.OrdinalIgnoreCase) ||
+                     candidate.StartsWith(target + ".", StringComparison.OrdinalIgnoreCase)) &&
+                    visited.Add(candidate))
+                {
+                    queue.Enqueue(candidate);
+                }
+            }
+        }
+
+        foreach (string sec in rootSections)
+        {
+            if (MatchesArch(sec) && visited.Add(sec))
+                queue.Enqueue(sec);
+        }
+
+        while (queue.Count > 0)
+        {
+            string current = queue.Dequeue();
+            foreach ((string key, string[] fields) in inf.ReadKeyValueSection(current))
+            {
+                if (!key.Equals("Needs", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                foreach (string rawNeed in fields)
+                {
+                    string need = rawNeed.Trim().Trim('"');
+                    if (need.Length > 0)
+                        EnqueueWithSubsections(need);
+                }
+            }
+        }
+
+        return visited.ToArray();
+    }
+
+    private static string? InferInfArchToken(string? packageName, string? infSectionExt)
+    {
+        if (!string.IsNullOrWhiteSpace(infSectionExt))
+        {
+            Match m = InfNtArchRegex.Match(infSectionExt);
+            if (m.Success)
+                return m.Groups[1].Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(packageName))
+        {
+            if (packageName.Contains("_amd64_", StringComparison.OrdinalIgnoreCase)) return "amd64";
+            if (packageName.Contains("_arm64_", StringComparison.OrdinalIgnoreCase)) return "arm64";
+            if (packageName.Contains("_x86_", StringComparison.OrdinalIgnoreCase)) return "x86";
+        }
+
+        return null;
     }
 
     private static DriverPackage SelectExactCompanionPackage(
@@ -195,6 +382,34 @@ internal static class GpuDriverPackageResolver
                 dependencyInfName,
                 primaryDriverVersion))
         };
+    }
+
+    private static DriverPackage SelectCompanionPackage(
+        DirectoryInfo fileRepository,
+        DriverPackage primaryPackage,
+        string dependencyInfName)
+    {
+        if (dependencyInfName.Equals("amdvlk.inf", StringComparison.OrdinalIgnoreCase) ||
+            dependencyInfName.Equals("amdogl.inf", StringComparison.OrdinalIgnoreCase))
+            return SelectExactCompanionPackage(fileRepository, primaryPackage, dependencyInfName);
+
+        string? primaryVersion = ReadDriverVersion(primaryPackage.Inf);
+        var candidates = new List<DriverPackage>();
+        foreach (DirectoryInfo directory in fileRepository.EnumerateDirectories())
+        {
+            if (!directory.Name.StartsWith($"{dependencyInfName}_", StringComparison.OrdinalIgnoreCase)) continue;
+            FileInfo[] infs;
+            try { infs = directory.GetFiles(dependencyInfName, SearchOption.AllDirectories); }
+            catch (UnauthorizedAccessException) { continue; }
+            if (infs.Length == 1) candidates.Add(new DriverPackage(directory, infs[0]));
+        }
+
+        var exact = candidates.Where(c => primaryVersion != null &&
+            string.Equals(ReadDriverVersion(c.Inf), primaryVersion, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (exact.Length == 1) return exact[0];
+        if (exact.Length > 1) throw new InvalidOperationException($"Multiple exact candidates were found for {dependencyInfName}.");
+        return candidates.Count == 1 ? candidates[0] :
+            throw new InvalidOperationException($"No unique candidate was found for {dependencyInfName}.");
     }
 
     private static IReadOnlyList<string> ReadCopyInfNames(FileInfo inf)

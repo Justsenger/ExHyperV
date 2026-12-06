@@ -1,0 +1,384 @@
+{
+  "schema_version": 1,
+  "updated_on": "2026-12-05",
+  "source_of_truth": "src/ExHyperV.Core/Management/VirtualMachines/Metadata/OsImages.cs",
+  "scope_policy": "active_and_classic_latest_point_releases",
+  "allowed_architectures": [
+    "x86",
+    "x64",
+    "arm64"
+  ],
+  "baseline": [
+    {
+      "id": "windows",
+      "os_type": "Windows",
+      "display_name": "Windows",
+      "icon": "Windows",
+      "status": "existing_baseline"
+    },
+    {
+      "id": "ubuntu",
+      "os_type": "Ubuntu",
+      "display_name": "Ubuntu",
+      "icon": "Ubuntu",
+      "status": "existing_baseline"
+    }
+  ],
+  "skipped": [
+    {
+      "id": "linux",
+      "os_type": "Linux",
+      "reason": "通用兜底图标，非单一操作系统发行版，暂不建镜像条目。"
+    },
+    {
+      "id": "macos",
+      "os_type": "MacOS",
+      "reason": "按项目决定暂时跳过，暂不建镜像条目。"
+    }
+  ],
+  "shards": [
+    {
+      "id": "debian",
+      "os_type": "Debian",
+      "display_name": "Debian",
+      "icon": "Debian",
+      "thread": "T1",
+      "default_groups": [
+        { "key": "standard", "name": "Standard" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 12,
+      "policy_notes": "在维护及经典大版本（约 Debian 8 起至最新正式版）各大版仅收最新点版，Netinst 与 DVD/Live 可合并到同版本候选来源。"
+    },
+    {
+      "id": "linux-mint",
+      "os_type": "LinuxMint",
+      "display_name": "Linux Mint",
+      "icon": "LinuxMint",
+      "thread": "T1",
+      "default_groups": [
+        { "key": "main", "name": "Main" },
+        { "key": "lmde", "name": "LMDE" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 12,
+      "policy_notes": "按主线（19.3/20.3/21.3/22.x 等最新点版）与 LMDE（5/6/7 等）分组，桌面环境（Cinnamon/MATE/Xfce）不拆独立版本条目。"
+    },
+    {
+      "id": "kali",
+      "os_type": "Kali",
+      "display_name": "Kali Linux",
+      "icon": "Kali",
+      "thread": "T1",
+      "default_groups": [
+        { "key": "rolling", "name": "Rolling" },
+        { "key": "archive", "name": "Archive" }
+      ],
+      "min_versions": 2,
+      "max_recommended_versions": 12,
+      "policy_notes": "Rolling 最新入口必收（含 Installer、Live、Hyper-V VM 与 Purple 规格），外加近 2 至 3 年关键季度/年度里程碑归档，禁止平铺全部历史快照。"
+    },
+    {
+      "id": "fedora",
+      "os_type": "Fedora",
+      "display_name": "Fedora",
+      "icon": "Fedora",
+      "thread": "T2",
+      "default_groups": [
+        { "key": "workstation", "name": "Workstation" },
+        { "key": "kde", "name": "KDE Plasma" },
+        { "key": "server", "name": "Server" },
+        { "key": "coreos", "name": "CoreOS" }
+      ],
+      "min_versions": 6,
+      "max_recommended_versions": 34,
+      "policy_notes": "收录 Workstation、升格为官方主线的 KDE Plasma、Server 及 CoreOS（含 Hyper-V VHDX），经典 EOL 收代表性大版本。"
+    },
+    {
+      "id": "centos",
+      "os_type": "CentOS",
+      "display_name": "CentOS",
+      "icon": "CentOS",
+      "thread": "T2",
+      "default_groups": [
+        { "key": "stream", "name": "Stream" },
+        { "key": "linux-archive", "name": "Linux Archive" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 10,
+      "policy_notes": "CentOS Stream（8/9/10 等）与经典 CentOS Linux Vault 末版（6.10/7.9.2009/8.5.2111）。"
+    },
+    {
+      "id": "rhel",
+      "os_type": "RHEL",
+      "display_name": "Red Hat Enterprise Linux",
+      "icon": "RHEL",
+      "thread": "T3",
+      "default_groups": [
+        { "key": "server", "name": "Server" }
+      ],
+      "min_versions": 3,
+      "max_recommended_versions": 8,
+      "require_auth_portal": true,
+      "policy_notes": "仅收录 Red Hat 官方版本下载/登录入口页（7.9/8.10/9.x/10.x 最新点版），所有入口必须标记 auth_required=true，严禁第三方搬运 ISO。"
+    },
+    {
+      "id": "rocky-linux",
+      "os_type": "RockyLinux",
+      "display_name": "Rocky Linux",
+      "icon": "RockyLinux",
+      "thread": "T3",
+      "default_groups": [
+        { "key": "server", "name": "Server" }
+      ],
+      "min_versions": 2,
+      "max_recommended_versions": 10,
+      "policy_notes": "各大主线（8/9/10 等）最新点版（DVD/Minimal/Boot 在来源中说明，不拆版本），优先官方与国内镜像站。"
+    },
+    {
+      "id": "alma-linux",
+      "os_type": "AlmaLinux",
+      "display_name": "AlmaLinux",
+      "icon": "AlmaLinux",
+      "thread": "T3",
+      "default_groups": [
+        { "key": "server", "name": "Server" }
+      ],
+      "min_versions": 2,
+      "max_recommended_versions": 10,
+      "policy_notes": "各大主线（8/9/10 等）最新点版，优先官方与国内镜像站，排除 v2 以外非常规变体膨胀。"
+    },
+    {
+      "id": "arch-linux",
+      "os_type": "ArchLinux",
+      "display_name": "Arch Linux",
+      "icon": "ArchLinux",
+      "thread": "T4",
+      "default_groups": [
+        { "key": "rolling", "name": "Rolling" }
+      ],
+      "min_versions": 1,
+      "max_recommended_versions": 4,
+      "policy_notes": "滚动发行版，仅收 Rolling 最新月度 ISO 入口（可选加 1 至 2 个年度归档入口），严禁平铺历史月度快照。官方仅 x64（不混入非官方 ARM32/开发板包）。"
+    },
+    {
+      "id": "manjaro",
+      "os_type": "Manjaro",
+      "display_name": "Manjaro",
+      "icon": "Manjaro",
+      "thread": "T4",
+      "default_groups": [
+        { "key": "desktop", "name": "Desktop" }
+      ],
+      "min_versions": 1,
+      "max_recommended_versions": 6,
+      "policy_notes": "滚动发行版，仅收当前稳定主线及少量关键大版本里程碑（GNOME/KDE/Xfce 合并为来源或按主线少量列出，不铺历史小构建）。"
+    },
+    {
+      "id": "nixos",
+      "os_type": "NixOS",
+      "display_name": "NixOS",
+      "icon": "NixOS",
+      "thread": "T4",
+      "default_groups": [
+        { "key": "graphical", "name": "Graphical" },
+        { "key": "minimal", "name": "Minimal" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 16,
+      "policy_notes": "在维护及近 3 至 4 年半年稳定版（YY.05 / YY.11），核验 x64 与 arm64 官方通用 ISO。"
+    },
+    {
+      "id": "opensuse",
+      "os_type": "openSUSE",
+      "display_name": "openSUSE",
+      "icon": "openSUSE",
+      "thread": "T4",
+      "default_groups": [
+        { "key": "leap", "name": "Leap" },
+        { "key": "rolling", "name": "Rolling" },
+        { "key": "micro", "name": "MicroOS & Leap Micro" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 18,
+      "policy_notes": "Rolling 组收 Tumbleweed 与 Slowroll，Leap 组收在维护及经典 15.x / 16.x 正式版，Micro 组收 MicroOS 与 Leap Micro。"
+    },
+    {
+      "id": "alpine",
+      "os_type": "Alpine",
+      "display_name": "Alpine Linux",
+      "icon": "Alpine",
+      "thread": "T5",
+      "default_groups": [
+        { "key": "virtual", "name": "Virtual" },
+        { "key": "standard", "name": "Standard" }
+      ],
+      "min_versions": 6,
+      "max_recommended_versions": 20,
+      "policy_notes": "3.16 起各 3.x 分支仅取最新修订版 3.x.y，优先收录面向虚拟机的 Virtual ISO 与 Standard ISO，支持 x86/x64/arm64。"
+    },
+    {
+      "id": "freebsd",
+      "os_type": "FreeBSD",
+      "display_name": "FreeBSD",
+      "icon": "FreeBSD",
+      "thread": "T5",
+      "default_groups": [
+        { "key": "release", "name": "Release" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 14,
+      "policy_notes": "在维护及经典大版本最新 RELEASE（如 12.4 / 13.x / 14.x / 15.x），可同时收录 disc1/dvd1 ISO 与官方 VM-IMAGES（VHD/RAW）说明页。"
+    },
+    {
+      "id": "deepin",
+      "os_type": "Deepin",
+      "display_name": "deepin",
+      "icon": "Deepin",
+      "thread": "T6",
+      "default_groups": [
+        { "key": "desktop", "name": "Desktop" }
+      ],
+      "min_versions": 3,
+      "max_recommended_versions": 10,
+      "policy_notes": "经典与在维护主线最新点版（15.11 / 20.9 / 23.x / 25.x 等，按官方发布页核验），优先官网与国内镜像站。"
+    },
+    {
+      "id": "open-euler",
+      "os_type": "openEuler",
+      "display_name": "openEuler",
+      "icon": "openEuler",
+      "thread": "T6",
+      "default_groups": [
+        { "key": "lts", "name": "LTS" },
+        { "key": "innovation", "name": "Innovation" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 12,
+      "policy_notes": "LTS 组收 20.03 / 22.03 / 24.03 / 26.03（如已发布）各自最新 SP；Innovation 组仅收近 1 至 2 年创新版。"
+    },
+    {
+      "id": "kylin",
+      "os_type": "Kylin",
+      "display_name": "Kylin",
+      "icon": "Kylin",
+      "thread": "T6",
+      "default_groups": [
+        { "key": "openkylin", "name": "openKylin" },
+        { "key": "ubuntu-kylin", "name": "Ubuntu Kylin" },
+        { "key": "kylinos", "name": "KylinOS" }
+      ],
+      "min_versions": 3,
+      "max_recommended_versions": 16,
+      "policy_notes": "openKylin（开放麒麟）收开源社区免登录正式版（x64/arm64），Ubuntu Kylin（优麒麟）收开源社区免费 LTS 最新点版，KylinOS（银河麒麟）仅收麒麟软件官网试用申请页并标 auth_required=true，严禁网盘泄露盘。"
+    },
+    {
+      "id": "openwrt",
+      "os_type": "OpenWrt",
+      "display_name": "OpenWrt",
+      "icon": "OpenWrt",
+      "thread": "T7",
+      "default_groups": [
+        { "key": "stable", "name": "Stable" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 10,
+      "policy_notes": "仅收通用 x86/64（combined-efi.img.gz）、早期 x86/generic 及 armsr/armv8（UEFI ARM64）；严禁收录任何路由器/开发板专用固件。"
+    },
+    {
+      "id": "istoreos",
+      "os_type": "iStoreOS",
+      "display_name": "iStoreOS",
+      "icon": "iStoreOS",
+      "thread": "T7",
+      "default_groups": [
+        { "key": "stable", "name": "Stable" }
+      ],
+      "min_versions": 1,
+      "max_recommended_versions": 6,
+      "policy_notes": "仅收官方通用 x86_64（及若有的通用 arm64 UEFI）镜像（.img.gz），排除硬路由与 ARM 盒子固件。"
+    },
+    {
+      "id": "fnos",
+      "os_type": "FnOS",
+      "display_name": "fnOS",
+      "icon": "FnOS",
+      "thread": "T7",
+      "default_groups": [
+        { "key": "release", "name": "Release" }
+      ],
+      "min_versions": 1,
+      "max_recommended_versions": 6,
+      "policy_notes": "飞牛 fnOS，仅收官网正式安装 ISO 与官方发布页，标注实际支持的架构（x64 及核验是否有官方通用 arm64）。"
+    },
+    {
+      "id": "truenas",
+      "os_type": "TrueNAS",
+      "display_name": "TrueNAS",
+      "icon": "TrueNAS",
+      "thread": "T7",
+      "default_groups": [
+        { "key": "scale", "name": "Community Edition / SCALE" },
+        { "key": "core", "name": "CORE" }
+      ],
+      "min_versions": 4,
+      "max_recommended_versions": 12,
+      "policy_notes": "SCALE / Community Edition 收 22.12 起各大版本最新点版；CORE 收 13.0 / 13.3 经典归档末版。"
+    },
+    {
+      "id": "unraid",
+      "os_type": "Unraid",
+      "display_name": "Unraid",
+      "icon": "Unraid",
+      "thread": "T7",
+      "default_groups": [
+        { "key": "stable", "name": "Stable" }
+      ],
+      "min_versions": 2,
+      "max_recommended_versions": 6,
+      "policy_notes": "无原生传统 ISO，仅收官网 6.12 LTS 与 7.x 稳定主线的 USB Creator / 官方 ZIP 归档页，明确标注 media_format 与 U 盘授权限制，严禁破解版。"
+    },
+    {
+      "id": "android",
+      "os_type": "Android",
+      "display_name": "Android",
+      "icon": "Android",
+      "thread": "T8",
+      "default_groups": [
+        { "key": "bliss-os", "name": "Bliss OS" },
+        { "key": "android-x86", "name": "Android-x86" }
+      ],
+      "min_versions": 3,
+      "max_recommended_versions": 10,
+      "policy_notes": "Bliss OS 收在维护稳定主线 ISO；Android-x86 收 7.1 / 8.1 / 9.0 经典末版 ISO。严禁收录 WSA、Windows 模拟器与手机刷机 ROM。"
+    },
+    {
+      "id": "chromeos",
+      "os_type": "ChromeOS",
+      "display_name": "ChromeOS Flex",
+      "icon": "ChromeOS",
+      "thread": "T8",
+      "default_groups": [
+        { "key": "flex", "name": "Flex" }
+      ],
+      "min_versions": 1,
+      "max_recommended_versions": 4,
+      "policy_notes": "原版 ChromeOS 仅限 Chromebook，改收 Google 官方 ChromeOS Flex 通用 x64 恢复镜像入口与说明页，标注 media_format=IMG_ZIP 或 INSTALLER。"
+    },
+    {
+      "id": "fydeos",
+      "os_type": "FydeOS",
+      "display_name": "FydeOS",
+      "icon": "FydeOS",
+      "thread": "T8",
+      "default_groups": [
+        { "key": "pc", "name": "for PC" },
+        { "key": "vm", "name": "for VM" },
+        { "key": "openfyde", "name": "openFyde" }
+      ],
+      "min_versions": 2,
+      "max_recommended_versions": 8,
+      "policy_notes": "收 FydeOS for PC（通用 x64）、官方虚拟化版（如有）及 openFyde 通用构建，排除树莓派/平板/Chromebook 专用镜像；无对应条目的分组可省略。"
+    }
+  ]
+}
