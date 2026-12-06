@@ -28,10 +28,11 @@ if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProces
   return
 }
 
-# Ensure TLS 1.2+ on older Windows PowerShell 5.1 builds
+# Ensure TLS 1.2+ and disable Expect: 100-continue on Windows PowerShell 5.1
 try {
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 12288 } catch {}
+  [Net.ServicePointManager]::Expect100Continue = $false
 } catch {}
 
 $probeCSharp = @'
@@ -1859,31 +1860,251 @@ try {
 } catch {
   return
 }
+function Test-HasGlobalIPv6 {
+  try {
+    foreach ($ni in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+      if ($ni.OperationalStatus -ne [Net.NetworkInformation.OperationalStatus]::Up) { continue }
+      if ($ni.NetworkInterfaceType -eq [Net.NetworkInformation.NetworkInterfaceType]::Loopback) { continue }
+      foreach ($ua in $ni.GetIPProperties().UnicastAddresses) {
+        $addr = $ua.Address
+        if ($addr.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetworkV6) { continue }
+        if ($addr.IsIPv6LinkLocal -or $addr.IsIPv6SiteLocal -or $addr.IsIPv6Teredo -or $addr.IsIPv6Multicast) { continue }
+        $bytes = $addr.GetAddressBytes()
+        if (($bytes[0] -band 0xFE) -eq 0xFC) { continue }
+        return $true
+      }
+    }
+  } catch {}
+  return $false
+}
+
+function Get-UploadCandidateIps {
+  param(
+    [Parameter(Mandatory = $true)][Uri]$Uri,
+    [bool]$IncludeIPv6 = $false
+  )
+  $parsed = $null
+  if ([Net.IPAddress]::TryParse($Uri.Host, [ref]$parsed)) {
+    return @()
+  }
+  $v4 = New-Object System.Collections.Generic.List[string]
+  $v6 = New-Object System.Collections.Generic.List[string]
+  try {
+    foreach ($addr in [Net.Dns]::GetHostAddresses($Uri.Host)) {
+      if ($addr.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork) {
+        $s = $addr.IPAddressToString
+        if (-not $v4.Contains($s)) { [void]$v4.Add($s) }
+      } elseif ($IncludeIPv6 -and $addr.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetworkV6) {
+        $s = ($addr.IPAddressToString -split '%')[0]
+        if (-not $v6.Contains($s)) { [void]$v6.Add($s) }
+      }
+    }
+  } catch {}
+
+  # Interleave IPv6 and IPv4 so retries cycle across address families and anycast IPs
+  $ordered = New-Object System.Collections.Generic.List[string]
+  $max = [Math]::Max($v4.Count, $v6.Count)
+  for ($i = 0; $i -lt $max; $i++) {
+    if ($i -lt $v6.Count) { [void]$ordered.Add($v6[$i]) }
+    if ($i -lt $v4.Count) { [void]$ordered.Add($v4[$i]) }
+  }
+  return @($ordered.ToArray())
+}
+
+function Invoke-GpuReportCurlPost {
+  param(
+    [Parameter(Mandatory = $true)][string]$CurlPath,
+    [Parameter(Mandatory = $true)][Uri]$Uri,
+    [Parameter(Mandatory = $true)][byte[]]$BodyBytes,
+    [string]$ResolveIp = "",
+    [bool]$ForceIPv4 = $false,
+    [int]$ConnectTimeoutSec = 10,
+    [int]$MaxTimeSec = 22
+  )
+  $tmpRoot = [IO.Path]::GetTempPath()
+  $token = [Guid]::NewGuid().ToString("N")
+  $bodyFile = Join-Path $tmpRoot ("exhv_req_{0}.json" -f $token)
+  $respFile = Join-Path $tmpRoot ("exhv_rsp_{0}.json" -f $token)
+  $proc = $null
+  try {
+    [IO.File]::WriteAllBytes($bodyFile, $BodyBytes)
+    $argList = New-Object System.Collections.Generic.List[string]
+    [void]$argList.Add("--silent")
+    [void]$argList.Add("--show-error")
+    [void]$argList.Add("--connect-timeout")
+    [void]$argList.Add([string]$ConnectTimeoutSec)
+    [void]$argList.Add("--max-time")
+    [void]$argList.Add([string]$MaxTimeSec)
+    if ($ResolveIp -ne "") {
+      $fmtIp = if ($ResolveIp.Contains(":")) { "[{0}]" -f $ResolveIp } else { $ResolveIp }
+      [void]$argList.Add("--resolve")
+      [void]$argList.Add(('"{0}:{1}:{2}"' -f $Uri.Host, $Uri.Port, $fmtIp))
+    } elseif ($ForceIPv4) {
+      [void]$argList.Add("-4")
+    }
+    [void]$argList.Add("-X")
+    [void]$argList.Add("POST")
+    [void]$argList.Add("-H")
+    [void]$argList.Add('"Content-Type: application/json; charset=utf-8"')
+    [void]$argList.Add("-H")
+    [void]$argList.Add('"Expect:"')
+    [void]$argList.Add("--data-binary")
+    [void]$argList.Add(('"@{0}"' -f $bodyFile))
+    [void]$argList.Add("--output")
+    [void]$argList.Add(('"{0}"' -f $respFile))
+    [void]$argList.Add("--write-out")
+    [void]$argList.Add('"%{http_code}"')
+    [void]$argList.Add(('"{0}"' -f $Uri.AbsoluteUri))
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $CurlPath
+    $psi.Arguments = ($argList -join " ")
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $proc.StandardOutput.ReadToEndAsync()
+    $errTask = $proc.StandardError.ReadToEndAsync()
+    $waitMs = ($MaxTimeSec + 5) * 1000
+    if (-not $proc.WaitForExit($waitMs)) {
+      try { $proc.Kill() } catch {}
+      return @{ ok = $false; statusCode = 0; message = ("Request timed out after {0}s" -f $MaxTimeSec); response = $null }
+    }
+    $outText = ""
+    $errText = ""
+    try {
+      if ($outTask.Wait(2000)) { $outText = $outTask.Result }
+    } catch {}
+    try {
+      if ($errTask.Wait(2000)) { $errText = $errTask.Result }
+    } catch {}
+    $statusCode = 0
+    [void][int]::TryParse(($outText -replace '[^0-9]', ''), [ref]$statusCode)
+    $respText = ""
+    if (Test-Path $respFile) {
+      $respText = [IO.File]::ReadAllText($respFile, [Text.Encoding]::UTF8)
+    }
+
+    if ($proc.ExitCode -ne 0) {
+      $msg = ($errText -replace '\r?\n', ' ').Trim()
+      if ($msg -eq "") { $msg = ("curl exit code {0}" -f $proc.ExitCode) }
+      $msg = $msg -replace '^curl:\s*\(\d+\)\s*', ''
+      return @{ ok = $false; statusCode = 0; message = $msg; response = $null }
+    }
+    if ($statusCode -ge 200 -and $statusCode -lt 300) {
+      $parsedResp = $null
+      if ($respText.Trim() -ne "") {
+        try { $parsedResp = $respText | ConvertFrom-Json } catch {}
+      }
+      if ($null -eq $parsedResp) {
+        $parsedResp = [PSCustomObject]@{ status = ("HTTP {0}" -f $statusCode) }
+      }
+      return @{ ok = $true; statusCode = $statusCode; message = ""; response = $parsedResp }
+    }
+    $snippet = ($respText -replace '\r?\n', ' ').Trim()
+    if ($snippet.Length -gt 120) { $snippet = $snippet.Substring(0, 120) }
+    $httpMsg = if ($snippet -ne "") { "HTTP {0}: {1}" -f $statusCode, $snippet } else { "HTTP {0}" -f $statusCode }
+    return @{ ok = $false; statusCode = $statusCode; message = $httpMsg; response = $null }
+  } finally {
+    if ($null -ne $proc) { try { $proc.Dispose() } catch {} }
+    if (Test-Path $bodyFile) { try { Remove-Item $bodyFile -Force -ErrorAction SilentlyContinue } catch {} }
+    if (Test-Path $respFile) { try { Remove-Item $respFile -Force -ErrorAction SilentlyContinue } catch {} }
+  }
+}
+
 if ($choice -eq "" -or $choice -match '^[Yy]') {
+  $endpointUri = $null
+  $uriOk = [Uri]::TryCreate($Endpoint, [UriKind]::Absolute, [ref]$endpointUri)
+  $hasEnvProxy = [bool]($env:HTTPS_PROXY -or $env:HTTP_PROXY -or $env:ALL_PROXY)
+  $hasSysProxy = $false
+  if ($uriOk) {
+    try {
+      $sysProxy = [Net.WebRequest]::GetSystemWebProxy()
+      if ($null -ne $sysProxy -and -not $sysProxy.IsBypassed($endpointUri)) {
+        $proxyUri = $sysProxy.GetProxy($endpointUri)
+        if ($null -ne $proxyUri -and $proxyUri.AbsoluteUri -ne $endpointUri.AbsoluteUri) {
+          $hasSysProxy = $true
+        }
+      }
+    } catch {}
+  }
+  $curlPath = Join-Path $env:SystemRoot "System32\curl.exe"
+  $safeUriForCurl = $uriOk -and ($endpointUri.AbsoluteUri.IndexOf('"') -lt 0) -and ($endpointUri.AbsoluteUri -notmatch '[\r\n\x00]')
+  # Use inbox curl.exe for direct links (fast connect-timeout + IP rotation) and env proxies;
+  # keep Invoke-RestMethod when Windows WinINET system proxy is configured or curl.exe is unavailable.
+  $useCurl = $safeUriForCurl -and (Test-Path $curlPath) -and ($hasEnvProxy -or -not $hasSysProxy)
+  $hasGlobalV6 = if ($useCurl -and -not $hasEnvProxy -and -not $hasSysProxy) { Test-HasGlobalIPv6 } else { $false }
+  $baseCandidateIps = if ($useCurl -and -not $hasEnvProxy -and -not $hasSysProxy) {
+    @(Get-UploadCandidateIps -Uri $endpointUri -IncludeIPv6 $hasGlobalV6)
+  } else {
+    @()
+  }
+  $preferredIp = ""
+
   foreach ($item in $uploadItems) {
     $body = $item | ConvertTo-Json -Depth 6
-    $maxAttempts = 3
+    $bodyBytes = [Text.Encoding]::UTF8.GetBytes($body)
+    $attemptIps = @()
+    if ($baseCandidateIps.Count -gt 0) {
+      if ($preferredIp -ne "" -and ($baseCandidateIps -contains $preferredIp)) {
+        $attemptIps = @($preferredIp) + @($baseCandidateIps | Where-Object { $_ -ne $preferredIp })
+      } else {
+        $attemptIps = $baseCandidateIps
+      }
+    }
+    $maxAttempts = 6
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
-      try {
-        Write-ProbeStep ("Submitting report for {0} (attempt {1}/{2})..." -f $item.model, $attempt, $maxAttempts)
-        $resp = Invoke-RestMethod -Uri $Endpoint -Method Post -ContentType "application/json; charset=utf-8" -Body $body -TimeoutSec 30
-        Write-Host ("[{0}] Submitted: {1}" -f $item.model, $resp.status) -ForegroundColor Green
-        break
-      } catch {
-        $statusCode = 0
-        $errorResponse = $null
-        try { $errorResponse = $_.Exception.Response } catch { }
-        if ($null -ne $errorResponse) {
-          try { $statusCode = [int]$errorResponse.StatusCode } catch { $statusCode = 0 }
+      $statusCode = 0
+      $errMessage = ""
+      $targetIp = if ($attemptIps.Count -gt 0) { $attemptIps[($attempt - 1) % $attemptIps.Count] } else { "" }
+      Write-ProbeStep ("Submitting report for {0} (attempt {1}/{2})..." -f $item.model, $attempt, $maxAttempts)
+
+      if ($useCurl) {
+        try {
+          $curlRes = Invoke-GpuReportCurlPost -CurlPath $curlPath -Uri $endpointUri -BodyBytes $bodyBytes `
+            -ResolveIp $targetIp -ForceIPv4 (-not $hasEnvProxy -and -not $hasGlobalV6) `
+            -ConnectTimeoutSec 8 -MaxTimeSec 15
+          if ($curlRes.ok) {
+            if ($targetIp -ne "") { $preferredIp = $targetIp }
+            $statusLabel = if ($null -ne $curlRes.response -and $curlRes.response.status) { $curlRes.response.status } else { "accepted" }
+            Write-Host ("[{0}] Submitted: {1}" -f $item.model, $statusLabel) -ForegroundColor Green
+            break
+          }
+          $statusCode = [int]$curlRes.statusCode
+          $errMessage = [string]$curlRes.message
+        } catch {
+          # Fall back to Invoke-RestMethod if curl.exe cannot be spawned
+          $useCurl = $false
+          $errMessage = $_.Exception.Message
         }
-        $retryable = ($statusCode -eq 0) -or ($statusCode -eq 408) -or ($statusCode -eq 429) -or ($statusCode -ge 500)
-        if ($attempt -lt $maxAttempts -and $retryable) {
-          Write-Host ("[{0}] Submit attempt {1}/{2} failed: {3}. Retrying..." -f $item.model, $attempt, $maxAttempts, $_.Exception.Message) -ForegroundColor DarkYellow
-          Start-Sleep -Seconds (2 * $attempt)
-        } else {
-          Write-Host ("[{0}] Submit failed: {1}" -f $item.model, $_.Exception.Message) -ForegroundColor Yellow
+      }
+
+      if (-not $useCurl) {
+        try {
+          try { [Net.ServicePointManager]::DnsRefreshTimeout = 0 } catch {}
+          $resp = Invoke-RestMethod -Uri $Endpoint -Method Post -ContentType "application/json; charset=utf-8" -Body $bodyBytes -TimeoutSec 25
+          $statusLabel = if ($null -ne $resp -and $resp.status) { $resp.status } else { "accepted" }
+          Write-Host ("[{0}] Submitted: {1}" -f $item.model, $statusLabel) -ForegroundColor Green
           break
+        } catch {
+          $errorResponse = $null
+          try { $errorResponse = $_.Exception.Response } catch {}
+          if ($null -ne $errorResponse) {
+            try { $statusCode = [int]$errorResponse.StatusCode } catch { $statusCode = 0 }
+          }
+          $errMessage = $_.Exception.Message
         }
+      }
+
+      $retryable = ($statusCode -eq 0) -or ($statusCode -eq 408) -or ($statusCode -eq 429) -or ($statusCode -ge 500)
+      if ($attempt -lt $maxAttempts -and $retryable) {
+        Write-Host ("[{0}] Submit attempt {1}/{2} failed: {3}. Retrying..." -f $item.model, $attempt, $maxAttempts, $errMessage) -ForegroundColor DarkYellow
+        Start-Sleep -Seconds ([Math]::Min([int][Math]::Ceiling($attempt / 2.0), 3))
+      } else {
+        Write-Host ("[{0}] Submit failed: {1}" -f $item.model, $errMessage) -ForegroundColor Yellow
+        break
       }
     }
   }
