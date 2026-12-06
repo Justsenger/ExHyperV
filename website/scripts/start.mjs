@@ -64,8 +64,13 @@ function probeManifest(port, useHttps) {
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-spawnSync(process.execPath, [path.join(root, 'scripts/sync-winonweb.mjs')], { cwd: root, stdio: 'inherit', windowsHide: true });
-spawnSync(process.execPath, [path.join(root, 'scripts/sync-exhyperv-wow.mjs')], { cwd: root, stdio: 'inherit', windowsHide: true });
+for (const syncScript of ['scripts/sync-winonweb.mjs', 'scripts/sync-exhyperv-wow.mjs']) {
+  const result = spawnSync(process.execPath, [path.join(root, syncScript)], { cwd: root, stdio: 'inherit', windowsHide: true });
+  if (result.error || result.status !== 0) {
+    console.error(`前端资源同步失败（${syncScript}）${result.error ? `：${result.error.message}` : ''}`);
+    process.exit(result.status || 1);
+  }
+}
 const astro = path.join(root, 'node_modules/astro/bin/astro.mjs');
 if (!existsSync(astro)) {
   console.log('首次启动：安装 website 的锁定依赖，需要 Node.js 24、pnpm 11.25 和 .NET 11 SDK。');

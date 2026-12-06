@@ -94,41 +94,18 @@ const showCandidatePanel =
 
       const mountConsoleBridge = (api: DesktopApi) => {
         const consoleVmByCid = new Map<string, string>();
+        const consoleUnsubs = new Map<string, () => void>();
         let activeConsoleFsVariant = 'compact-dock';
-        const exhypervId = api.launchApp('exhyperv');
-        if (!exhypervId) return;
+        let activeExhypervId: string | null = null;
+        let unsubExhyperv: (() => void) | null = null;
 
-        const broadcastConsoleCandidate = (payload: Record<string, unknown>) => {
-          if (typeof payload.consoleFsVariant === 'string' && payload.consoleFsVariant) {
-            activeConsoleFsVariant = payload.consoleFsVariant;
-          }
-          if (consoleVmByCid.size === 0 && (payload.consoleFsVariant || payload.consoleFsPreview)) {
-            const cid = api.launchApp('exhyperv-console', {
-              vm: {
-                id: 'vm-win11',
-                name: 'Windows 11 Dev',
-                running: true,
-                osIcon: 'Windows.svg',
-                generation: 2,
-                mode: 'enhanced'
-              },
-              adv: { consoleSupport: true, shielding: false },
-              consoleFsVariant: activeConsoleFsVariant,
-              autoFullscreen: true
-            });
-            if (cid) {
-              consoleVmByCid.set(cid, 'vm-win11');
-              broadcastOpenVms();
-            }
-            return;
-          }
-          for (const cid of consoleVmByCid.keys()) {
-            try {
-              api.sendToInstance(cid, 'exhyperv:host-candidate', payload);
-            } catch {}
+        const cleanupConsoleCid = (cid: string) => {
+          consoleUnsubs.get(cid)?.();
+          consoleUnsubs.delete(cid);
+          if (consoleVmByCid.delete(cid)) {
+            broadcastOpenVms();
           }
         };
-        (window as unknown as Record<string, unknown>).__EXHYPERV_BROADCAST_CONSOLE_CANDIDATE__ = broadcastConsoleCandidate;
 
         const broadcastOpenVms = () => {
           const vmIds = Array.from(new Set(consoleVmByCid.values())).filter(Boolean);
@@ -142,11 +119,16 @@ const showCandidatePanel =
         const focusConsoleByVmId = (vmId: string) => {
           for (const [cid, ownedVmId] of consoleVmByCid.entries()) {
             if (ownedVmId === vmId) {
+              const winExists = document.querySelector(`.w11-window[data-instance-id="${CSS.escape(cid)}"]`);
+              if (!winExists && document.querySelector('[data-windows-layer]')) {
+                cleanupConsoleCid(cid);
+                continue;
+              }
               try {
                 api.sendToInstance(cid, 'exhyperv:console-focus-self', {});
                 return true;
               } catch {
-                consoleVmByCid.delete(cid);
+                cleanupConsoleCid(cid);
               }
             }
           }
@@ -170,44 +152,7 @@ const showCandidatePanel =
           spacer.style.width = `${width}px`;
         };
 
-        const openConsoleWindow = (payload: Record<string, unknown>) => {
-          const vmId = typeof payload.id === 'string' ? payload.id : '';
-          if (vmId && focusConsoleByVmId(vmId)) {
-            return null;
-          }
-          const cid = api.launchApp('exhyperv-console', payload);
-          if (!cid) return null;
-          consoleVmByCid.set(cid, vmId);
-          broadcastOpenVms();
-          api.subscribeAppEvents(cid, (cChannel, cPayload) => {
-            if (cChannel === 'exhyperv:console-power') {
-              const enriched = cPayload && typeof cPayload === 'object' ? { ...(cPayload as Record<string, unknown>), cid } : cPayload;
-              api.sendToInstance(exhypervId, 'exhyperv:console-power', enriched);
-            } else if (cChannel === 'exhyperv:console-need-ticket') {
-              const enriched = cPayload && typeof cPayload === 'object' ? { ...(cPayload as Record<string, unknown>), cid } : { cid };
-              api.sendToInstance(exhypervId, 'exhyperv:console-need-ticket', enriched);
-            } else if (cChannel === 'exhyperv:console-active-vm' && cPayload && typeof cPayload === 'object') {
-              const nextId = (cPayload as { vmId?: string }).vmId;
-              if (typeof nextId === 'string') {
-                consoleVmByCid.set(cid, nextId);
-                broadcastOpenVms();
-              }
-            } else if (cChannel === 'exhyperv:console-focus-vm' && cPayload && typeof cPayload === 'object') {
-              const targetId = (cPayload as { vmId?: string }).vmId;
-              if (typeof targetId === 'string') focusConsoleByVmId(targetId);
-            } else if (cChannel === 'exhyperv:console-new-window' && cPayload && typeof cPayload === 'object') {
-              openConsoleWindow(cPayload as Record<string, unknown>);
-            } else if (cChannel === 'exhyperv:console-drag-rect' && cPayload && typeof cPayload === 'object') {
-              updateConsoleSpacerDrag(cid, cPayload as Record<string, unknown>);
-            } else if (cChannel === 'exhyperv:console-closed') {
-              consoleVmByCid.delete(cid);
-              broadcastOpenVms();
-            }
-          });
-          return cid;
-        };
-
-        api.subscribeAppEvents(exhypervId, (channel, payload) => {
+        const handleExhypervEvent = (channel: string, payload: unknown) => {
           if (channel === 'exhyperv:open-console' && payload && typeof payload === 'object') {
             openConsoleWindow(payload as Record<string, unknown>);
             return;
@@ -222,7 +167,126 @@ const showCandidatePanel =
               api.sendToInstance(targetCid, channel, payload);
             }
           }
-        });
+        };
+
+        const bindExhypervInstance = (nextId: string | null) => {
+          if (nextId === activeExhypervId) return activeExhypervId;
+          unsubExhyperv?.();
+          unsubExhyperv = null;
+          activeExhypervId = nextId;
+          if (nextId) {
+            unsubExhyperv = api.subscribeAppEvents(nextId, handleExhypervEvent);
+          }
+          return activeExhypervId;
+        };
+
+        const resolveExhypervInstance = (autoLaunch = false) => {
+          const winLayer = document.querySelector('[data-windows-layer]');
+          const domWin = document.querySelector<HTMLElement>('.w11-window[data-app="exhyperv"]');
+          const domId = domWin?.dataset.instanceId || null;
+          if (domId) {
+            return bindExhypervInstance(domId);
+          }
+          if (winLayer && activeExhypervId) {
+            bindExhypervInstance(null);
+          }
+          if (autoLaunch) {
+            const launched = api.launchApp('exhyperv');
+            if (launched) return bindExhypervInstance(launched);
+          }
+          return activeExhypervId;
+        };
+
+        const openConsoleWindow = (payload: Record<string, unknown>, vmIdOverride?: string) => {
+          const vmId = vmIdOverride ?? (typeof payload.id === 'string' ? payload.id : '');
+          if (vmId && focusConsoleByVmId(vmId)) {
+            return null;
+          }
+          const cid = api.launchApp('exhyperv-console', payload);
+          if (!cid) return null;
+          consoleVmByCid.set(cid, vmId);
+          broadcastOpenVms();
+          const unsub = api.subscribeAppEvents(cid, (cChannel, cPayload) => {
+            if (cChannel === 'exhyperv:console-power') {
+              const hostId = resolveExhypervInstance(true);
+              if (hostId) {
+                const enriched = cPayload && typeof cPayload === 'object' ? { ...(cPayload as Record<string, unknown>), cid } : cPayload;
+                api.sendToInstance(hostId, 'exhyperv:console-power', enriched);
+              }
+            } else if (cChannel === 'exhyperv:console-need-ticket') {
+              const hostId = resolveExhypervInstance(true);
+              if (hostId) {
+                const enriched = cPayload && typeof cPayload === 'object' ? { ...(cPayload as Record<string, unknown>), cid } : { cid };
+                api.sendToInstance(hostId, 'exhyperv:console-need-ticket', enriched);
+              }
+            } else if (cChannel === 'exhyperv:console-active-vm' && cPayload && typeof cPayload === 'object') {
+              const nextId = (cPayload as { vmId?: string }).vmId;
+              if (typeof nextId === 'string') {
+                consoleVmByCid.set(cid, nextId);
+                broadcastOpenVms();
+              }
+            } else if (cChannel === 'exhyperv:console-focus-vm' && cPayload && typeof cPayload === 'object') {
+              const targetId = (cPayload as { vmId?: string }).vmId;
+              if (typeof targetId === 'string') focusConsoleByVmId(targetId);
+            } else if (cChannel === 'exhyperv:console-new-window' && cPayload && typeof cPayload === 'object') {
+              openConsoleWindow(cPayload as Record<string, unknown>);
+            } else if (cChannel === 'exhyperv:console-drag-rect' && cPayload && typeof cPayload === 'object') {
+              updateConsoleSpacerDrag(cid, cPayload as Record<string, unknown>);
+            } else if (cChannel === 'exhyperv:console-closed') {
+              cleanupConsoleCid(cid);
+            }
+          });
+          consoleUnsubs.set(cid, unsub);
+          return cid;
+        };
+
+        const broadcastConsoleCandidate = (payload: Record<string, unknown>) => {
+          if (typeof payload.consoleFsVariant === 'string' && payload.consoleFsVariant) {
+            activeConsoleFsVariant = payload.consoleFsVariant;
+          }
+          if (consoleVmByCid.size === 0 && (payload.consoleFsVariant || payload.consoleFsPreview)) {
+            openConsoleWindow(
+              {
+                vm: {
+                  id: 'vm-win11',
+                  name: 'Windows 11 Dev',
+                  running: true,
+                  osIcon: 'Windows.svg',
+                  generation: 2,
+                  mode: 'enhanced'
+                },
+                adv: { consoleSupport: true, shielding: false },
+                consoleFsVariant: activeConsoleFsVariant,
+                autoFullscreen: true
+              },
+              'vm-win11'
+            );
+            return;
+          }
+          for (const cid of Array.from(consoleVmByCid.keys())) {
+            try {
+              api.sendToInstance(cid, 'exhyperv:host-candidate', payload);
+            } catch {
+              cleanupConsoleCid(cid);
+            }
+          }
+        };
+        (window as unknown as Record<string, unknown>).__EXHYPERV_BROADCAST_CONSOLE_CANDIDATE__ = broadcastConsoleCandidate;
+
+        resolveExhypervInstance(true);
+
+        const windowsLayer = document.querySelector('[data-windows-layer]');
+        if (windowsLayer && typeof MutationObserver !== 'undefined') {
+          const observer = new MutationObserver(() => {
+            resolveExhypervInstance(false);
+            for (const cid of Array.from(consoleUnsubs.keys())) {
+              if (!windowsLayer.querySelector(`.w11-window[data-instance-id="${CSS.escape(cid)}"]`)) {
+                cleanupConsoleCid(cid);
+              }
+            }
+          });
+          observer.observe(windowsLayer, { childList: true });
+        }
       };
 
       const mountCandidatePanel = (api: DesktopApi) => {
@@ -274,15 +338,32 @@ const showCandidatePanel =
           }
         };
 
-        const ensureExHypervInstance = () => {
-          const id = api.launchApp('exhyperv');
-          if (id && id !== activeInstanceId) {
-            unsubAppEvents?.();
-            activeInstanceId = id;
+        const bindCandidateInstance = (id: string | null) => {
+          if (id === activeInstanceId) return activeInstanceId;
+          unsubAppEvents?.();
+          unsubAppEvents = null;
+          activeInstanceId = id;
+          if (id) {
             unsubAppEvents = api.subscribeAppEvents(id, handleAppEvent);
           }
           return activeInstanceId;
         };
+
+        const ensureExHypervInstance = () => {
+          const domId = document.querySelector<HTMLElement>('.w11-window[data-app="exhyperv"]')?.dataset.instanceId || null;
+          if (domId) return bindCandidateInstance(domId);
+          const id = api.launchApp('exhyperv');
+          return bindCandidateInstance(id);
+        };
+
+        const candidateWinLayer = document.querySelector('[data-windows-layer]');
+        if (candidateWinLayer && typeof MutationObserver !== 'undefined') {
+          const obs = new MutationObserver(() => {
+            const domId = candidateWinLayer.querySelector<HTMLElement>('.w11-window[data-app="exhyperv"]')?.dataset.instanceId || null;
+            bindCandidateInstance(domId);
+          });
+          obs.observe(candidateWinLayer, { childList: true });
+        }
 
         const sendHostCandidateMsg = (payload: Record<string, unknown>) => {
           const id = ensureExHypervInstance();

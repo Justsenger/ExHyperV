@@ -7,6 +7,7 @@ const DAILY_WRITE_BUDGET = 60000;
 const DAILY_NEW_IDENTITY_BUDGET = 120;
 const MAX_OBS_PER_SOURCE_HOUR = 120;
 const MAX_NEW_MODELS_PER_SOURCE_HOUR = 6;
+const INDEX_FULL_REBUILD_THROTTLE_MS = 60_000;
 
 const BLACKLISTED_VENDOR_IDS = new Set(['1414', '1234', '15AD', '80EE', '1AF4', '1AB8']);
 const BLACKLISTED_MODEL_RE = /microsoft basic|microsoft virtual render driver|hyper-v|remote display|warp|vmware|virtualbox|qxl|paravirtual|virtual display|parsec|nimue/i;
@@ -165,15 +166,30 @@ function normalizeClientPrefix(rawIp) {
   return { family: 'v6', prefixHex: toHex(v6.subarray(0, 8)) }; // IPv6 /64
 }
 
-async function computeSourceGroup(request, env, epoch) {
+function isLocalDevRequest(request) {
+  try {
+    const host = new URL(request.url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.localhost');
+  } catch {
+    return false;
+  }
+}
+
+function resolveVoteHmacSecret(request, env) {
+  const configured = typeof env?.VOTE_HMAC_SECRET === 'string' ? env.VOTE_HMAC_SECRET.trim() : '';
+  if (configured) return configured;
+  if (isLocalDevRequest(request)) return 'dev-ephemeral-fallback';
+  return null;
+}
+
+async function computeSourceGroup(request, voteSecret, epoch) {
   const rawIp = request.headers.get('CF-Connecting-IP') || '';
   const norm = normalizeClientPrefix(rawIp);
   const asn = Number.isFinite(Number(request.cf?.asn)) ? Math.max(0, Math.trunc(Number(request.cf.asn))) : 0;
   if (!norm) {
     return { sourceGroup: 'unknown', hasNetworkVote: false, asn };
   }
-  const secret = String(env.VOTE_HMAC_SECRET || 'dev-ephemeral-fallback');
-  const mac = await hmacSha256Hex(secret, `vote|v5|${epoch}|${norm.family}|${norm.prefixHex}`);
+  const mac = await hmacSha256Hex(voteSecret, `vote|v5|${epoch}|${norm.family}|${norm.prefixHex}`);
   return { sourceGroup: mac.slice(0, 32), hasNetworkVote: true, asn };
 }
 
@@ -462,14 +478,43 @@ function toIso(unixSec) {
   return new Date(Number(unixSec) * 1000).toISOString();
 }
 
-async function publishSnapshots(env, changedGpuId) {
+function mapIndexModelRow(m) {
+  return {
+    id: m.gpu_id,
+    vendor: m.canonical_vendor,
+    hardware_id: m.vendor_id && m.device_id ? `${m.vendor_id}:${m.device_id}` : '',
+    model: m.canonical_name,
+    identity_state: m.state,
+    gpupv_samples: Number(m.gpupv_obs || 0),
+    gpupv_sources: Number(m.gpupv_sources || 0),
+    native_samples: Number(m.native_obs || 0),
+    samples: Number(m.total_obs || 0),
+    last_reported_at: m.last_ts ? toIso(m.last_ts) : toIso(m.decided_at),
+  };
+}
+
+function compareIndexRows(a, b) {
+  const va = a.identity_state === 'verified' ? 1 : 0;
+  const vb = b.identity_state === 'verified' ? 1 : 0;
+  if (vb !== va) return vb - va;
+  const sa = Number(a.gpupv_sources || 0);
+  const sb = Number(b.gpupv_sources || 0);
+  if (sb !== sa) return sb - sa;
+  const ta = String(a.last_reported_at || '');
+  const tb = String(b.last_reported_at || '');
+  if (tb !== ta) return tb.localeCompare(ta);
+  return String(a.id || '').localeCompare(String(b.id || ''));
+}
+
+async function publishSnapshots(env, changedGpuId, { forceFullIndex = false } = {}) {
   const db = env.GPU_COMPAT_DB;
   const bucket = env.WOW_PACKAGES;
   if (!db || !bucket) return;
 
-  const generatedAt = new Date().toISOString();
+  const nowMs = Date.now();
+  const generatedAt = new Date(nowMs).toISOString();
 
-  // 1. Rebuild per-model snapshot if changedGpuId is published
+  // 1. Rebuild per-model snapshot strictly scoped to changedGpuId
   if (changedGpuId) {
     const ident = await db
       .prepare('SELECT gpu_id, bus_namespace, vendor_id, device_id, canonical_vendor, canonical_name, state, decided_at FROM gpu_identity WHERE gpu_id = ?')
@@ -537,7 +582,69 @@ async function publishSnapshots(env, changedGpuId) {
     }
   }
 
-  // 2. Rebuild public index snapshot (ONLY verified & community models; never expose pending counts)
+  // 2. Throttle full-table index rebuilds; use single-GPU incremental update within the 60s window
+  if (changedGpuId && !forceFullIndex) {
+    try {
+      const existingObj = await bucket.get(SNAPSHOT_INDEX_KEY);
+      if (existingObj) {
+        const existingIndex = typeof existingObj.json === 'function'
+          ? await existingObj.json()
+          : JSON.parse(await new Response(existingObj.body).text());
+        const lastFullSyncMs = Date.parse(existingIndex?.full_sync_at || existingIndex?.generated_at || '');
+        if (
+          existingIndex &&
+          existingIndex.schema_version === 5 &&
+          Array.isArray(existingIndex.rows) &&
+          Number.isFinite(lastFullSyncMs) &&
+          nowMs - lastFullSyncMs >= 0 &&
+          nowMs - lastFullSyncMs < INDEX_FULL_REBUILD_THROTTLE_MS
+        ) {
+          const singleModel = await db.prepare(`
+            SELECT
+              i.gpu_id, i.bus_namespace, i.vendor_id, i.device_id, i.canonical_vendor, i.canonical_name, i.state, i.decided_at,
+              COALESCE(SUM(CASE WHEN e.mode = 'gpupv' THEN 1 ELSE 0 END), 0) AS gpupv_obs,
+              COALESCE(SUM(CASE WHEN e.mode = 'native' THEN 1 ELSE 0 END), 0) AS native_obs,
+              COUNT(o.event_id) AS total_obs,
+              COUNT(DISTINCT CASE WHEN e.mode = 'gpupv' THEN o.source_group END) AS gpupv_sources,
+              MAX(o.received_at) AS last_ts
+            FROM gpu_identity i
+            LEFT JOIN gpu_observation o ON o.gpu_id = i.gpu_id
+            LEFT JOIN gpu_environment e ON e.env_id = o.env_id
+            WHERE i.gpu_id = ? AND i.state IN ('verified', 'community')
+            GROUP BY i.gpu_id
+          `).bind(changedGpuId).first();
+
+          const nextRows = existingIndex.rows.filter((r) => r && r.id !== changedGpuId);
+          if (singleModel) {
+            nextRows.push(mapIndexModelRow(singleModel));
+          }
+          nextRows.sort(compareIndexRows);
+          const trimmedRows = nextRows.slice(0, 500);
+          const totalGpupv = trimmedRows.reduce((sum, r) => sum + Number(r.gpupv_samples || 0), 0);
+          const latestUpdatedAt = trimmedRows.reduce((max, r) => (r.last_reported_at > max ? r.last_reported_at : max), '');
+
+          await bucket.put(
+            SNAPSHOT_INDEX_KEY,
+            JSON.stringify({
+              schema_version: 5,
+              source: 'r2-snapshot',
+              generated_at: generatedAt,
+              full_sync_at: existingIndex.full_sync_at || existingIndex.generated_at,
+              updated_at: latestUpdatedAt || generatedAt,
+              total_reports: totalGpupv,
+              rows: trimmedRows,
+            }),
+            { httpMetadata: { contentType: 'application/json; charset=utf-8' } },
+          );
+          return;
+        }
+      }
+    } catch {
+      // Fall through to full index rebuild if existing R2 index cannot be read/parsed
+    }
+  }
+
+  // Full public index snapshot rebuild (ONLY verified & community models; never expose pending counts)
   const { results: pubModels } = await db.prepare(`
       SELECT
         i.gpu_id, i.bus_namespace, i.vendor_id, i.device_id, i.canonical_vendor, i.canonical_name, i.state, i.decided_at,
@@ -555,19 +662,7 @@ async function publishSnapshots(env, changedGpuId) {
       LIMIT 500
     `).all();
 
-  const rows = (pubModels || []).map((m) => ({
-    id: m.gpu_id,
-    vendor: m.canonical_vendor,
-    hardware_id: m.vendor_id && m.device_id ? `${m.vendor_id}:${m.device_id}` : '',
-    model: m.canonical_name,
-    identity_state: m.state,
-    gpupv_samples: Number(m.gpupv_obs || 0),
-    gpupv_sources: Number(m.gpupv_sources || 0),
-    native_samples: Number(m.native_obs || 0),
-    samples: Number(m.total_obs || 0),
-    last_reported_at: m.last_ts ? toIso(m.last_ts) : toIso(m.decided_at),
-  }));
-
+  const rows = (pubModels || []).map(mapIndexModelRow);
   const totalGpupv = rows.reduce((sum, r) => sum + r.gpupv_samples, 0);
   const latestUpdatedAt = rows.reduce((max, r) => (r.last_reported_at > max ? r.last_reported_at : max), '');
 
@@ -575,6 +670,7 @@ async function publishSnapshots(env, changedGpuId) {
     schema_version: 5,
     source: 'r2-snapshot',
     generated_at: generatedAt,
+    full_sync_at: generatedAt,
     updated_at: latestUpdatedAt || generatedAt,
     total_reports: totalGpupv,
     rows,
@@ -585,6 +681,17 @@ async function publishSnapshots(env, changedGpuId) {
     JSON.stringify(indexPayload),
     { httpMetadata: { contentType: 'application/json; charset=utf-8' } },
   );
+}
+
+async function scheduleSnapshotPublish(env, ctx, gpuId, options = {}) {
+  const task = publishSnapshots(env, gpuId, options).catch((err) => {
+    console.error('Snapshot publish error', gpuId, err instanceof Error ? err.stack || err.message : String(err));
+  });
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(task);
+    return;
+  }
+  await task;
 }
 
 // Public GET/HEAD: ZERO D1 queries (strictly reads R2 snapshot or static asset fallback)
@@ -641,12 +748,17 @@ async function handleGpuModelGet(request, env, gpuId) {
   return new Response(null, { status: 404 });
 }
 
-async function handleGpuReportPost(request, env) {
+async function handleGpuReportPost(request, env, ctx) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { Allow: 'POST, OPTIONS' } });
   }
   if (request.method !== 'POST') {
     return new Response(null, { status: 405, headers: { Allow: 'POST, OPTIONS' } });
+  }
+
+  const voteSecret = resolveVoteHmacSecret(request, env);
+  if (!voteSecret) {
+    return jsonResponse({ error: 'Service misconfigured: missing VOTE_HMAC_SECRET' }, 503, { 'Cache-Control': 'no-store' });
   }
 
   const readRes = await readBoundedJson(request, MAX_REPORT_BYTES);
@@ -667,7 +779,7 @@ async function handleGpuReportPost(request, env) {
   const nowSec = Math.floor(Date.now() / 1000);
   const epoch = Math.floor(nowSec / EPOCH_SECONDS);
   const utcDay = new Date(nowSec * 1000).toISOString().slice(0, 10);
-  const { sourceGroup, hasNetworkVote, asn } = await computeSourceGroup(request, env, epoch);
+  const { sourceGroup, hasNetworkVote, asn } = await computeSourceGroup(request, voteSecret, epoch);
 
   const canonicalPayload = JSON.stringify([
     n.gpuId, n.vendor, n.model, n.mode, n.deviceStatus,
@@ -677,14 +789,24 @@ async function handleGpuReportPost(request, env) {
   const payloadHash = (await sha256Hex(canonicalPayload)).slice(0, 32);
   const eventId = n.eventId || `srv-${(await sha256Hex(`${sourceGroup}|${Math.floor(nowSec / 3600)}|${payloadHash}`)).slice(0, 32)}`;
 
-  // 1. Idempotency check (same eventId => 0 writes, opaque 202 response to prevent probing)
+  // 1. Idempotency check (same eventId => 0 D1 writes; allow retry repair if R2 snapshot is missing)
   const existingObs = await db
-    .prepare('SELECT payload_hash FROM gpu_observation WHERE event_id = ?')
+    .prepare('SELECT payload_hash, disposition FROM gpu_observation WHERE event_id = ?')
     .bind(eventId)
     .first();
   if (existingObs) {
     if (existingObs.payload_hash !== payloadHash) {
       console.warn('gpu-report dropped:event_conflict', eventId);
+      return opaqueAccepted();
+    }
+    if (existingObs.disposition === 'accepted' && env.WOW_PACKAGES) {
+      const [modelHead, indexHead] = await Promise.all([
+        env.WOW_PACKAGES.head(`${SNAPSHOT_PREFIX}/models/${n.gpuId}.json`),
+        env.WOW_PACKAGES.head(SNAPSHOT_INDEX_KEY),
+      ]);
+      if (!modelHead || !indexHead) {
+        await scheduleSnapshotPublish(env, ctx, n.gpuId, { forceFullIndex: !indexHead });
+      }
     }
     return opaqueAccepted();
   }
@@ -812,15 +934,18 @@ async function handleGpuReportPost(request, env) {
   }
   const finalState = identityState === 'pending' ? 'community' : identityState;
 
-  // 6. Publish static R2 snapshots for visible models (skip admin-hidden identities)
+  // 6. Publish static R2 snapshots asynchronously for visible models (skip admin-hidden identities)
   if (finalState === 'verified' || finalState === 'community') {
-    await publishSnapshots(env, n.gpuId);
+    await scheduleSnapshotPublish(env, ctx, n.gpuId);
   }
 
   return opaqueAccepted();
 }
 
-async function serveSurvivalcraftDigest(env) {
+async function serveSurvivalcraftDigest(request, env) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
   const bucket = env.WOW_PACKAGES;
   if (!bucket) return null;
   const metadata = await bucket.head(SURVIVALCRAFT_KEY);
@@ -856,7 +981,8 @@ async function serveSurvivalcraftDigest(env) {
     }
   }
 
-  return new Response(`${toHex(hash)}\n`, {
+  const bodyText = `${toHex(hash)}\n`;
+  return new Response(request.method === 'HEAD' ? null : bodyText, {
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
       'Cache-Control': 'no-cache',
@@ -889,7 +1015,7 @@ async function serveSurvivalcraftPackage(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/api/gpu-compat.json') {
@@ -900,14 +1026,14 @@ export default {
         return await handleGpuModelGet(request, env, gpuId);
       }
       if (url.pathname === '/api/gpu-report') {
-        return await handleGpuReportPost(request, env);
+        return await handleGpuReportPost(request, env, ctx);
       }
       if (url.pathname === '/packages/survivalcraft-api.wow') {
         const response = await serveSurvivalcraftPackage(request, env);
         if (response) return response;
       }
       if (url.pathname === '/packages/survivalcraft-api.sha256') {
-        const response = await serveSurvivalcraftDigest(env);
+        const response = await serveSurvivalcraftDigest(request, env);
         if (response) return response;
       }
     } catch (error) {

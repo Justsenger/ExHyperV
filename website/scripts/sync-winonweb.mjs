@@ -7,8 +7,35 @@ const WEBSITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const REPO_ROOT = path.resolve(WEBSITE_ROOT, '..');
 const DEFAULT_SIBLING = path.resolve(REPO_ROOT, '..', 'WinOnWeb');
 const CACHE_CLONE = path.join(WEBSITE_ROOT, '.cache', 'winonweb');
-const REMOTE_URL = process.env.WINONWEB_REPO || 'https://github.com/Justsenger/WinOnWeb.git';
-const REMOTE_REF = process.env.WINONWEB_REF || 'main';
+const SAFE_GIT_REF_RE = /^(?!\/|-)(?!.*(?:\.\.|\/\/|@\{|\\))[\w./-]{1,128}(?<!\.lock|\/|\.)$/;
+
+function validateGitRef(rawRef) {
+  const trimmed = String(rawRef || '').trim();
+  if (!SAFE_GIT_REF_RE.test(trimmed)) {
+    throw new Error(`[sync-winonweb] Unsafe WINONWEB_REF rejected: ${JSON.stringify(rawRef)}`);
+  }
+  return trimmed;
+}
+
+function validateGitRepoUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed || trimmed.startsWith('-')) {
+    throw new Error(`[sync-winonweb] Unsafe WINONWEB_REPO rejected: ${JSON.stringify(rawUrl)}`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`[sync-winonweb] Invalid WINONWEB_REPO URL: ${JSON.stringify(rawUrl)}`);
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`[sync-winonweb] WINONWEB_REPO must use https://: ${trimmed}`);
+  }
+  return trimmed;
+}
+
+const REMOTE_URL = validateGitRepoUrl(process.env.WINONWEB_REPO || 'https://github.com/Justsenger/WinOnWeb.git');
+const REMOTE_REF = validateGitRef(process.env.WINONWEB_REF || 'main');
 
 function hasShellSource(dir) {
   return (
@@ -30,7 +57,7 @@ function resolveSourceRoot() {
   mkdirSync(path.dirname(CACHE_CLONE), { recursive: true });
   if (existsSync(path.join(CACHE_CLONE, '.git'))) {
     try {
-      execFileSync('git', ['-C', CACHE_CLONE, 'fetch', '--depth', '1', 'origin', REMOTE_REF], {
+      execFileSync('git', ['-C', CACHE_CLONE, 'fetch', '--depth', '1', '--', 'origin', REMOTE_REF], {
         stdio: 'inherit',
       });
       execFileSync('git', ['-C', CACHE_CLONE, 'checkout', '-f', 'FETCH_HEAD'], { stdio: 'inherit' });
@@ -43,7 +70,7 @@ function resolveSourceRoot() {
     }
   } else {
     rmSync(CACHE_CLONE, { recursive: true, force: true });
-    execFileSync('git', ['clone', '--depth', '1', '--branch', REMOTE_REF, REMOTE_URL, CACHE_CLONE], {
+    execFileSync('git', ['clone', '--depth', '1', `--branch=${REMOTE_REF}`, '--', REMOTE_URL, CACHE_CLONE], {
       stdio: 'inherit',
     });
   }

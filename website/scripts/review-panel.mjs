@@ -1,14 +1,13 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
+
+const LOOPBACK_REMOTE_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 // Optional development-only bridge. Review storage and automation stay in the local service.
 export function createReviewPanelBridge(websiteRoot) {
   const configPath = path.join(websiteRoot, '.cache/api-review.json');
-  const hosts = new Set(['localhost', '127.0.0.1', '[::1]',
-    ...Object.values(os.networkInterfaces()).flat().filter(Boolean)
-      .map(item => item.address.includes(':') ? `[${item.address}]` : item.address)]);
+  const hosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
   async function target() {
     let config;
@@ -28,7 +27,10 @@ export function createReviewPanelBridge(websiteRoot) {
   }
 
   async function middleware(req, res, next) {
-    if (!req.url?.startsWith('/__review/')) return next();
+    if (!req.url?.startsWith('/__review/') && !req.url?.startsWith('/__review-api')) return next();
+    if (!LOOPBACK_REMOTE_ADDRESSES.has(req.socket?.remoteAddress || '')) {
+      return fail(res, 403, '仅允许本机回环地址访问意见服务');
+    }
     try {
       const upstream = await target();
       if (!upstream) return next();

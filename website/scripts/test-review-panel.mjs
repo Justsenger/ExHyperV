@@ -89,3 +89,25 @@ test('remote targets are rejected without forwarding requests', async t => {
   assert.equal((await fetch(f.origin + '/__review/session')).status, 503);
   await assert.rejects(f.bridge.inject('<body>API</body>'), /loopback/);
 });
+
+test('non-loopback socket remoteAddress is blocked with 403', async t => {
+  const f = await fixture(t);
+  await f.configure('http://127.0.0.1:5186');
+  let statusCode = 0;
+  let nextCalled = false;
+  const fakeReq = {
+    url: '/__review/session',
+    method: 'GET',
+    headers: { host: 'localhost:5189' },
+    socket: { remoteAddress: '192.168.1.42', encrypted: false },
+    on() {}
+  };
+  const fakeRes = {
+    headersSent: false,
+    writeHead(code) { statusCode = code; this.headersSent = true; },
+    end() {}
+  };
+  await f.bridge.middleware(fakeReq, fakeRes, () => { nextCalled = true; });
+  assert.equal(statusCode, 403);
+  assert.equal(nextCalled, false);
+});

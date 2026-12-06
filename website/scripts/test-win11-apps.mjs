@@ -2282,7 +2282,7 @@ test('console controller resets frame dimensions across Basic to Enhanced switch
 
     enhancedWs.emitJson({ type: 'state', state: 'Connected' });
     assert.equal(emptyState.hidden, false);
-    assert.equal(emptyTitle.textContent, '正在等待显示画面...');
+    assert.equal(emptyTitle.textContent, '正在等待显示画面…');
     assert.equal(liveCanvas.hidden, true);
     assert.equal(cadBtn.disabled, true);
     assert.equal(shotBtn.disabled, true);

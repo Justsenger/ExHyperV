@@ -169,8 +169,8 @@ function envTagClass(mode?: string) {
   return 'is-other';
 }
 
-function formatDateFull(iso: string) {
-  if (!iso) return '—';
+function formatDateFull(iso?: string | null) {
+  if (typeof iso !== 'string' || !iso) return '—';
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : iso.slice(0, 16);
 }
@@ -212,7 +212,7 @@ function formatDateFull(iso: string) {
     <input
       type="search"
       class="doc-compat-search"
-      placeholder="搜索显卡型号或品牌..."
+      placeholder="搜索显卡型号或品牌…"
       aria-label="搜索显卡型号或品牌"
       data-compat-search
     />
@@ -353,7 +353,7 @@ function formatDateFull(iso: string) {
                                       {rep.compute?.text || '—'}
                                     </td>
                                     <td class="mono">{rep.count || 1}</td>
-                                    <td class="mono doc-inner-time" title={rep.time}>{rep.time.slice(0, 16)}</td>
+                                    <td class="mono doc-inner-time" title={rep.time || undefined}>{formatDateFull(rep.time)}</td>
                                   </tr>
                                 );
                               })}
@@ -375,7 +375,7 @@ function formatDateFull(iso: string) {
       </tbody>
     </table>
   </div>
-  <script type="application/json" data-known-issues set:html={JSON.stringify(knownIssues)}></script>
+  <script type="application/json" data-known-issues set:html={JSON.stringify(knownIssues).replaceAll('<', '\\u003c')}></script>
 </div>
 
 <script>
@@ -648,7 +648,7 @@ function formatDateFull(iso: string) {
             ? ''
             : hasInlineReports
               ? renderReportsTable(row.recent_reports)
-              : '<div class="doc-report-empty"><span>正在加载实测明细...</span></div>';
+              : '<div class="doc-report-empty"><span>正在加载实测明细…</span></div>';
           const lazyAttr = (!row.known_issue_only && !hasInlineReports) ? ' data-lazy-detail="true"' : '';
 
           html.push(

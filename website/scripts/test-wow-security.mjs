@@ -462,10 +462,20 @@ test('server-client unwraps background OperationResult, surfaces failures, deliv
   }
 });
 
-test('every Core API ID referenced in server-adapter.js exists in ExHyperV.Core API.json', async () => {
-  const apiJsonRaw = await readFile(path.resolve(websiteRoot, '../src/ExHyperV.Core/Contracts/API.json'), 'utf8');
+test('every Core API ID referenced in server-adapter.js exists in ExHyperV.Core API.json / catalog.json', async () => {
+  const [apiJsonRaw, catalogRaw] = await Promise.all([
+    readFile(path.resolve(websiteRoot, '../src/ExHyperV.Core/Contracts/API.json'), 'utf8'),
+    readFile(path.resolve(websiteRoot, '../src/ExHyperV.Core/Contracts/catalog.json'), 'utf8')
+  ]);
   const apiDoc = JSON.parse(apiJsonRaw);
-  const validUids = new Set();
+  const catalogDoc = JSON.parse(catalogRaw);
+  const validUids = new Set([
+    ...Object.keys(catalogDoc.types || {}),
+    ...Object.keys(catalogDoc.members || {})
+  ]);
+  for (const uid of Object.keys(catalogDoc.types || {})) {
+    if (uid.startsWith('T:')) validUids.add(`M:${uid.slice(2)}.#ctor`);
+  }
   for (const t of apiDoc.types || []) {
     validUids.add(t.uid);
     // Default parameterless constructors on concrete classes may be invoked by #ctor even when implicit in C#
@@ -646,4 +656,162 @@ test('guest clipboard input requires the negotiated capability and session permi
     { mode: 'basic' }, { watchOnly: true }, { capabilities: null }, { capabilities: { clipboardAvailable: false } },
     { rights: ['Watch'] }, { adv: { consoleClipboard: false } }, { vm: { clipboardEnabled: false } }
   ]) assert.equal(canReceiveGuestClipboard({ ...enabled, ...changes }), false);
+});
+
+test('server-adapter handles HTTP 401 disconnect, stale handle retry, and Core API contracts', async () => {
+  const { createServerAdapter } = await viteServer.ssrLoadModule(path.join(exhypervWowRoot, 'scripts/server-adapter.js'));
+  const prevFetch = globalThis.fetch;
+  try {
+    let queryHandleSeq = 0;
+    let failFirstQueryCall = false;
+    let trigger401 = false;
+    const callRecords = [];
+
+    globalThis.fetch = async (url, init = {}) => {
+      const u = new URL(url);
+      if (u.pathname === '/api/v1/health') {
+        return new Response(JSON.stringify({ version: '2.0.0', authRequired: true }), { status: 200 });
+      }
+      if (u.pathname === '/api/v1/auth/login') {
+        return new Response(JSON.stringify({ token: 'sess-tok-1', sessionId: 'sid-1' }), { status: 200 });
+      }
+      if (u.pathname === '/api/v1/server/info') {
+        return new Response(JSON.stringify({ version: '2.0.0', authenticationMode: 'password', toolsets: ['vm', 'host'] }), { status: 200 });
+      }
+      if (trigger401) {
+        return new Response(JSON.stringify({ error: '会话已撤销' }), { status: 401 });
+      }
+      if (u.pathname === '/api/v1/core/call') {
+        const body = JSON.parse(init.body || '{}');
+        callRecords.push(body);
+        if (body.apiId === 'M:ExHyperV.Services.VmQueryService.#ctor') {
+          return new Response(JSON.stringify({ success: true, result: { $handle: `hq-${++queryHandleSeq}` } }), { status: 200 });
+        }
+        if (body.apiId === 'M:ExHyperV.Services.VmQueryService.GetVmListAsync') {
+          if (failFirstQueryCall) {
+            failFirstQueryCall = false;
+            return new Response(JSON.stringify({ error: '对象编号已失效，请重新取得 Core 对象。', errorKind: 'InvalidArgument' }), { status: 400 });
+          }
+          return new Response(JSON.stringify({ success: true, result: [] }), { status: 200 });
+        }
+        if (body.apiId.includes('CpuAffinityService.SaveAsync')) {
+          return new Response(JSON.stringify({ success: true, result: { Status: 'Failed', Error: '所选逻辑核心超出拓扑范围' } }), { status: 200 });
+        }
+        if (body.apiId.includes('HostOpenHclService.SetFirmwareLoadFromFileEnabled')) {
+          return new Response(JSON.stringify({ success: true, result: { Item1: false, Item2: '注册表写入被拒绝' } }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ success: true, result: { Success: true } }), { status: 200 });
+      }
+      return new Response(null, { status: 204 });
+    };
+
+    const switched = [];
+    const adapter = createServerAdapter({
+      onModeSwitched: (mode, meta) => switched.push({ mode, meta })
+    });
+    await adapter.connectToServer({ url: 'http://127.0.0.1:5191', password: 'secret' });
+    assert.equal(adapter.isLive, true);
+    assert.equal(adapter.state.vmQueryHandle, 'hq-1');
+
+    // Stale handle auto-invalidates and retries once
+    failFirstQueryCall = true;
+    await adapter.refreshVmList();
+    assert.equal(adapter.state.vmQueryHandle, 'hq-2');
+
+    // Contract checks
+    await assert.rejects(() => adapter.saveCpuAffinity('00000000-0000-0000-0000-000000000001', [0, 1]), /所选逻辑核心超出拓扑范围/);
+    await assert.rejects(() => adapter.executeHostAction('openHclFirmware', { enabled: true }), /注册表写入被拒绝/);
+    await adapter.setVmBootNumLock('00000000-0000-0000-0000-000000000001', true);
+    const numLockCall = callRecords.find((c) => c.apiId.includes('SetBootNumLockAsync'));
+    assert.deepEqual(numLockCall?.arguments, { vmId: '00000000-0000-0000-0000-000000000001', enable: true });
+
+    // HTTP 401 automatically disconnects and switches back to demo mode
+    trigger401 = true;
+    await adapter.refreshVmList();
+    assert.equal(adapter.isLive, false);
+    assert.equal(adapter.state.mode, 'demo');
+    assert.equal(switched.at(-1)?.meta?.reason, 'unauthorized');
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('H.264 resolution switch resets decoder queue and worker enforces VOTE_HMAC_SECRET & 405 digest guard', async () => {
+  const prevVideoDecoder = globalThis.VideoDecoder;
+  const prevChunk = globalThis.EncodedVideoChunk;
+  const prevWindow = globalThis.window;
+  try {
+    let decoderCb = null;
+    let resetCalls = 0;
+    let audioClosed = 0;
+    globalThis.EncodedVideoChunk = class { constructor(init) { Object.assign(this, init); } };
+    globalThis.VideoDecoder = class {
+      constructor(cb) { decoderCb = cb; this.state = 'configured'; }
+      configure() { this.state = 'configured'; }
+      decode() {}
+      reset() { resetCalls++; }
+      close() { this.state = 'closed'; }
+    };
+    globalThis.window = {
+      AudioContext: class {
+        constructor() { this.currentTime = 0; this.state = 'running'; this.destination = {}; }
+        createBuffer() { return { duration: 0.02, getChannelData: () => new Float32Array(4) }; }
+        createBufferSource() { return { connect() {}, start() {} }; }
+        close() { audioClosed++; return Promise.resolve(); }
+      }
+    };
+    const displayed = [];
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage() {}, clearRect() {}, putImageData() {} }) };
+    const renderer = consoleWireMod.createConsoleRenderer(canvas, {
+      scheduleFrame: (cb) => { cb(); return 0; },
+      cancelFrame: () => {},
+      onDisplayed: (seq) => displayed.push(seq)
+    });
+    const keyPayload = new Uint8Array([0, 0, 0, 1, 0x67, 0x4d, 0x40, 0x1f, 0, 0, 0, 1, 0x65, 1]);
+    renderer.enqueueVideo({ kind: 'h264', isKeyFrame: true, sequence: 10, width: 800, height: 600, timestampUs: 0, payload: keyPayload });
+    renderer.enqueueVideo({ kind: 'h264', isKeyFrame: false, sequence: 11, width: 800, height: 600, timestampUs: 16000, payload: new Uint8Array([0, 0, 0, 1, 0x41, 1]) });
+    // Switch resolution before seq 10 & 11 finish decoding
+    renderer.enqueueVideo({ kind: 'h264', isKeyFrame: true, sequence: 50, width: 1280, height: 720, timestampUs: 32000, payload: keyPayload });
+    assert.equal(resetCalls, 1);
+    decoderCb.output({ displayWidth: 1280, displayHeight: 720, close() {} });
+    assert.deepEqual(displayed, [50], 'onDisplayed must report new resolution keyframe sequence 50, not stale 10');
+
+    renderer.playAudio({ kind: 'audio', sampleFormat: 's16le', channels: 1, sampleRate: 48000, samples: new Uint8Array(8) }, false);
+    renderer.reset();
+    assert.equal(audioClosed, 1, 'renderer.reset() must close active AudioContext');
+  } finally {
+    globalThis.VideoDecoder = prevVideoDecoder;
+    globalThis.EncodedVideoChunk = prevChunk;
+    globalThis.window = prevWindow;
+  }
+
+  const workerMod = await import('../src/worker.js');
+  const prodMissingSecret = await workerMod.default.fetch(
+    new Request('https://preview.exhyperv.com/api/gpu-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    }),
+    {}
+  );
+  assert.equal(prodMissingSecret.status, 503);
+
+  const localDevAllowed = await workerMod.default.fetch(
+    new Request('http://127.0.0.1:8787/api/gpu-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    }),
+    {}
+  );
+  assert.equal(localDevAllowed.status, 202);
+
+  const postDigest = await workerMod.default.fetch(
+    new Request('https://exhyperv.com/packages/survivalcraft-api.sha256', { method: 'POST' }),
+    { WOW_PACKAGES: { head: async () => null } }
+  );
+  assert.equal(postDigest.status, 405);
+
+  const gpuEmbedSrc = await readFile(path.join(websiteRoot, 'src/components/docs/GpuCompatibilityEmbed.astro'), 'utf8');
+  assert.ok(gpuEmbedSrc.includes(".replaceAll('<', '\\\\u003c')"), 'GpuCompatibilityEmbed must escape < in inline JSON script');
 });
