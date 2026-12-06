@@ -52,7 +52,7 @@ jobs:
             throw "Project versions must match before release: $details"
           }
           $ver = $unique[0]
-          if ($ver -notmatch '^[0-9A-Za-z][0-9A-Za-z._-]*$') {
+          if ($ver -notmatch '^[0-9A-Za-z][0-9A-Za-z.-]*$') {
             throw "Unsafe version string: $ver"
           }
           $tag = "V$ver"

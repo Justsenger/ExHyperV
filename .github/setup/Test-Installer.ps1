@@ -16,14 +16,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
-$installDirectory = Join-Path $env:LOCALAPPDATA "Programs\ExHyperV"
+$installDirectory = Join-Path $env:ProgramFiles "ExHyperV"
 $installedExe = Join-Path $installDirectory "ExHyperV.exe"
-$startMenuShortcut = Join-Path ([Environment]::GetFolderPath("Programs")) "ExHyperV\ExHyperV.lnk"
-$desktopShortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "ExHyperV.lnk"
+$startMenuShortcut = Join-Path ([Environment]::GetFolderPath("CommonPrograms")) "ExHyperV\ExHyperV.lnk"
+$desktopShortcut = Join-Path ([Environment]::GetFolderPath("CommonDesktopDirectory")) "ExHyperV.lnk"
 $uninstaller = Join-Path $installDirectory "unins000.exe"
 
 function Get-UninstallEntries {
-    $entries = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue |
+    $entries = Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue |
         Where-Object { $_.DisplayName -eq "ExHyperV" }
     return ,@($entries)
 }

@@ -5,11 +5,13 @@
 #include <shlobj.h>
 #include <sddl.h>
 #include <array>
+#include <cwctype>
 #include <cstring>
 #include <filesystem>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -37,6 +39,151 @@ static DWORD number(Bytes& data)
     DWORD value;
     std::memcpy(&value, take(data, sizeof(value)).data(), sizeof(value));
     return value;
+}
+
+static bool isHexDigitW(wchar_t c)
+{
+    return (c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f') || (c >= L'A' && c <= L'F');
+}
+
+static bool isPortableIdSuffix(std::wstring_view suffix)
+{
+    if (suffix.size() == 32)
+    {
+        for (wchar_t c : suffix)
+        {
+            if (!isHexDigitW(c)) return false;
+        }
+        return true;
+    }
+    if (suffix.size() == 38 && suffix.front() == L'{' && suffix.back() == L'}')
+    {
+        for (size_t i = 1; i + 1 < suffix.size(); ++i)
+        {
+            wchar_t c = suffix[i];
+            bool expectDash = (i == 9 || i == 14 || i == 19 || i == 24);
+            if (expectDash ? (c != L'-') : !isHexDigitW(c)) return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+static std::wstring formatCompactGuid(const GUID& g)
+{
+    wchar_t buf[33]{};
+    swprintf_s(buf, L"%08lx%04x%04x%02x%02x%02x%02x%02x%02x%02x%02x",
+        g.Data1, g.Data2, g.Data3,
+        g.Data4[0], g.Data4[1], g.Data4[2], g.Data4[3],
+        g.Data4[4], g.Data4[5], g.Data4[6], g.Data4[7]);
+    return std::wstring(buf, 32);
+}
+
+static bool deleteDirectoryNoReparse(const fs::path& dir, bool scheduleDelayOnFail)
+{
+    DWORD attrs = GetFileAttributesW(dir.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES)
+        return GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND;
+    if ((attrs & FILE_ATTRIBUTE_DIRECTORY) == 0 || (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+        return false;
+
+    bool allRemoved = true;
+    std::wstring pattern = (dir / L"*").wstring();
+    WIN32_FIND_DATAW findData{};
+    HANDLE find = FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &findData, FindExSearchNameMatch, nullptr, 0);
+    if (find != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            std::wstring_view entryName(findData.cFileName);
+            if (entryName == L"." || entryName == L"..") continue;
+            fs::path child = dir / entryName;
+            if ((findData.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+            {
+                BOOL removed = (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                    ? RemoveDirectoryW(child.c_str())
+                    : DeleteFileW(child.c_str());
+                if (!removed) allRemoved = false;
+                continue;
+            }
+            if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+            {
+                if (!deleteDirectoryNoReparse(child, scheduleDelayOnFail))
+                    allRemoved = false;
+            }
+            else
+            {
+                if ((findData.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0)
+                    SetFileAttributesW(child.c_str(), FILE_ATTRIBUTE_NORMAL);
+                if (!DeleteFileW(child.c_str()))
+                {
+                    allRemoved = false;
+                    if (scheduleDelayOnFail)
+                        MoveFileExW(child.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                }
+            }
+        }
+        while (FindNextFileW(find, &findData));
+        FindClose(find);
+    }
+
+    if ((attrs & FILE_ATTRIBUTE_READONLY) != 0)
+        SetFileAttributesW(dir.c_str(), FILE_ATTRIBUTE_DIRECTORY);
+    if (!RemoveDirectoryW(dir.c_str()))
+    {
+        DWORD err = GetLastError();
+        if (err != ERROR_FILE_NOT_FOUND && err != ERROR_PATH_NOT_FOUND)
+        {
+            allRemoved = false;
+            if (scheduleDelayOnFail)
+                MoveFileExW(dir.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+        }
+    }
+    return allRemoved;
+}
+
+static void sweepOrphanDirectories(const fs::path& parent)
+{
+    constexpr std::wstring_view prefix = L"ExHyperV-";
+    std::wstring searchPattern = (parent / L"ExHyperV-*").wstring();
+    WIN32_FIND_DATAW findData{};
+    HANDLE find = FindFirstFileExW(searchPattern.c_str(), FindExInfoBasic, &findData, FindExSearchNameMatch, nullptr, 0);
+    if (find == INVALID_HANDLE_VALUE) return;
+
+    do
+    {
+        if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+            (findData.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+        {
+            continue;
+        }
+        std::wstring_view name(findData.cFileName);
+        if (name.size() <= prefix.size() || name.substr(0, prefix.size()) != prefix)
+            continue;
+        std::wstring_view suffix = name.substr(prefix.size());
+        if (!isPortableIdSuffix(suffix))
+            continue;
+
+        std::wstring mutexName = L"Local\\ExHyperV-Portable-" + std::wstring(suffix);
+        HANDLE existing = OpenMutexW(SYNCHRONIZE, FALSE, mutexName.c_str());
+        if (existing != nullptr)
+        {
+            DWORD waitRc = WaitForSingleObject(existing, 0);
+            if (waitRc == WAIT_OBJECT_0 || waitRc == WAIT_ABANDONED)
+            {
+                deleteDirectoryNoReparse(parent / name, false);
+                ReleaseMutex(existing);
+            }
+            CloseHandle(existing);
+        }
+        else if (GetLastError() == ERROR_FILE_NOT_FOUND)
+        {
+            deleteDirectoryNoReparse(parent / name, false);
+        }
+    }
+    while (FindNextFileW(find, &findData));
+
+    FindClose(find);
 }
 
 static std::vector<unsigned char> unpack(HINSTANCE module)
@@ -95,6 +242,7 @@ static std::vector<unsigned char> unpack(HINSTANCE module)
 class ExtractedApplication
 {
     fs::path root;
+    HANDLE instanceMutex = nullptr;
     std::vector<fs::path> files;
     std::vector<fs::path> folders;
 
@@ -114,30 +262,74 @@ public:
             CoTaskMemFree(path);
         }
         else parent = fs::temp_directory_path();
+
+        sweepOrphanDirectories(parent);
+
         GUID guid{};
-        wchar_t name[40];
-        if (FAILED(CoCreateGuid(&guid)) || !StringFromGUID2(guid, name, 40))
+        if (FAILED(CoCreateGuid(&guid)))
             throw std::runtime_error("Cannot create extraction identifier");
-        root = parent / (std::wstring(L"ExHyperV-") + name);
+        std::wstring id = formatCompactGuid(guid);
+        std::wstring mutexName = L"Local\\ExHyperV-Portable-" + id;
+        instanceMutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
+        if (!instanceMutex || GetLastError() == ERROR_ALREADY_EXISTS)
+        {
+            if (instanceMutex) CloseHandle(instanceMutex);
+            instanceMutex = nullptr;
+            throw std::runtime_error("Cannot acquire portable instance lock");
+        }
+
+        root = parent / (L"ExHyperV-" + id);
         PSECURITY_DESCRIPTOR security = nullptr;
         SECURITY_ATTRIBUTES attributes{sizeof(attributes), nullptr, FALSE};
         if (elevation.TokenIsElevated)
         {
-            check(ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                L"O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", SDDL_REVISION_1, &security, nullptr));
+            if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                L"O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", SDDL_REVISION_1, &security, nullptr))
+            {
+                DWORD sdErr = GetLastError();
+                ReleaseMutex(instanceMutex);
+                CloseHandle(instanceMutex);
+                instanceMutex = nullptr;
+                throw std::system_error(sdErr, std::system_category());
+            }
             attributes.lpSecurityDescriptor = security;
         }
         BOOL created = CreateDirectoryW(root.c_str(), security ? &attributes : nullptr);
         DWORD error = GetLastError();
         if (security) LocalFree(security);
-        if (!created) throw std::system_error(error, std::system_category());
+        if (!created)
+        {
+            ReleaseMutex(instanceMutex);
+            CloseHandle(instanceMutex);
+            instanceMutex = nullptr;
+            throw std::system_error(error, std::system_category());
+        }
     }
 
     ~ExtractedApplication()
     {
-        for (auto it = files.rbegin(); it != files.rend(); ++it) DeleteFileW(it->c_str());
-        for (auto it = folders.rbegin(); it != folders.rend(); ++it) RemoveDirectoryW(it->c_str());
-        RemoveDirectoryW(root.c_str());
+        bool cleaned = false;
+        for (int attempt = 0; attempt < 5; ++attempt)
+        {
+            for (auto it = files.rbegin(); it != files.rend(); ++it) DeleteFileW(it->c_str());
+            for (auto it = folders.rbegin(); it != folders.rend(); ++it) RemoveDirectoryW(it->c_str());
+            if (deleteDirectoryNoReparse(root, false))
+            {
+                cleaned = true;
+                break;
+            }
+            Sleep(60);
+        }
+        if (!cleaned)
+        {
+            deleteDirectoryNoReparse(root, true);
+        }
+        if (instanceMutex)
+        {
+            ReleaseMutex(instanceMutex);
+            CloseHandle(instanceMutex);
+            instanceMutex = nullptr;
+        }
     }
 
     void write(Bytes data)
@@ -186,7 +378,7 @@ public:
         check(SetEnvironmentVariableW(L"EXHYPERV_PORTABLE_LAUNCHER", launcher.c_str()));
         STARTUPINFOW startup{sizeof(startup)};
         PROCESS_INFORMATION process{};
-        check(CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process));
+        check(CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &startup, &process));
         CloseHandle(process.hThread);
         DWORD status = ERROR_PROCESS_ABORTED;
         if (WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0)
@@ -198,6 +390,7 @@ public:
 
 int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR arguments, int)
 {
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     try
     {
         ExtractedApplication application;

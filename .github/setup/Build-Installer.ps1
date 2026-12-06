@@ -70,7 +70,7 @@ function Get-NumericVersion([string]$value) {
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = Get-ProjectVersion
 }
-if ($Version -notmatch '^[0-9A-Za-z][0-9A-Za-z._-]*$') {
+if ($Version -notmatch '^[0-9A-Za-z][0-9A-Za-z.-]*$') {
     throw "Version contains characters that are unsafe in a path or file name: $Version"
 }
 

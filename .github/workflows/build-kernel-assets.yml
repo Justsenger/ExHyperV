@@ -6,45 +6,65 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-and-deploy-to-branch:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: 检出 ExHyperV 仓库
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: 安装基础工具
         run: sudo apt-get install -y patch git
 
       - name: 构建驱动压缩包
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p output
-          
-          # 克隆 Locietta 补丁集
-          git clone --depth 1 https://github.com/Locietta/xanmod-kernel-WSL2.git l-patches
-          
+
+          LOCIETTA_REPO="https://github.com/Locietta/xanmod-kernel-WSL2.git"
+          LOCIETTA_SHA="40829ebe9cb4e828d4df6df233c6537059681156"
+          WSL2_KERNEL_REPO="https://github.com/microsoft/WSL2-Linux-Kernel.git"
+          WSL2_515_SHA="6ac7abbd97a07d5b0bc4bbdb0f3b364f8eb2a22b"
+          WSL2_66_SHA="a07f9ea8a99139913acbcc1c160b132cb2a49c81"
+
+          # 按固定 Commit SHA 检出 Locietta 补丁集
+          rm -rf l-patches && mkdir l-patches && cd l-patches
+          git init -q
+          git remote add origin "$LOCIETTA_REPO"
+          git fetch --depth 1 origin "$LOCIETTA_SHA" -q
+          git checkout FETCH_HEAD -q
+          cd ..
+
           # 物理剔除 Locietta 中与本地 0002 补丁冲突的项目
           rm -f l-patches/patches/0003-drivers-hv-dxgkrnl-Remove-argument-in-eventfd_signal.patch
 
-          # 矩阵配置
-          VERSIONS=("linux-msft-wsl-5.15.y:5.15:false" "linux-msft-wsl-6.6.y:6.6:false" "linux-msft-wsl-6.6.y:6.12:true")
+          # 矩阵配置（固定上游 Commit SHA，杜绝分支漂移与供应链投毒）
+          VERSIONS=(
+            "${WSL2_515_SHA}:5.15:false"
+            "${WSL2_66_SHA}:6.6:false"
+            "${WSL2_66_SHA}:6.12:true"
+          )
 
           for item in "${VERSIONS[@]}"; do
-            IFS=':' read -r RAW_VER SHORT_VER USE_LOCIETTA <<< "$item"
+            IFS=':' read -r KERNEL_SHA SHORT_VER USE_LOCIETTA <<< "$item"
             BUILD_DIR="dxgkrnl-${SHORT_VER}-patched"
-            echo ">>> [开始构建] 版本: $SHORT_VER"
+            echo ">>> [开始构建] 版本: $SHORT_VER ($KERNEL_SHA)"
 
-            # 1. 提取官方源码
+            # 1. 按固定 Commit SHA 稀疏提取官方源码
             rm -rf ms-kernel && mkdir ms-kernel && cd ms-kernel
             git init -q
-            git remote add origin https://github.com/microsoft/WSL2-Linux-Kernel.git
+            git remote add origin "$WSL2_KERNEL_REPO"
             git config core.sparseCheckout true
             echo "drivers/hv/dxgkrnl/" >> .git/info/sparse-checkout
             echo "include/" >> .git/info/sparse-checkout
-            git pull --depth 1 origin "$RAW_VER" -q
+            git fetch --depth 1 origin "$KERNEL_SHA" -q
+            git checkout FETCH_HEAD -q
             cd ..
 
             # 2. 应用本地基础补丁
@@ -94,11 +114,19 @@ jobs:
           done
 
       - name: 强制推送到独立资源分支
+        env:
+          GH_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPOSITORY: ${{ github.repository }}
         run: |
+          set -euo pipefail
           cd output
-          git init
+          git init -q
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .
           git commit -m "自动更新修复版驱动组件 $(date +'%Y-%m-%d %H:%M:%S')"
-          git push "https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/kernel-assets --force
+          AUTH_B64=$(printf 'x-access-token:%s' "$GH_PUSH_TOKEN" | base64 -w 0)
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}" \
+          git push "https://github.com/${GH_REPOSITORY}.git" HEAD:refs/heads/kernel-assets --force

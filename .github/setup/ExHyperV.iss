@@ -24,11 +24,11 @@ AppVersion={#AppVersion}
 AppVerName=ExHyperV {#AppVersion}
 UninstallDisplayName=ExHyperV
 AppPublisher=Justsenger
-DefaultDirName={localappdata}\Programs\ExHyperV
+DefaultDirName={autopf}\ExHyperV
 DefaultGroupName=ExHyperV
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 ArchitecturesAllowed={#Architecture}
 ArchitecturesInstallIn64BitMode={#Architecture}
 OutputDir={#OutputDirectory}
@@ -76,13 +76,17 @@ Name: "{group}\ExHyperV"; Filename: "{app}\ExHyperV.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\ExHyperV"; Filename: "{app}\ExHyperV.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ExHyperV.exe"; Description: "{cm:LaunchProgram,ExHyperV}"; WorkingDir: "{app}"; Verb: "runas"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\ExHyperV.exe"; Description: "{cm:LaunchProgram,ExHyperV}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent runascurrentuser
 
 [CustomMessages]
 english.ApplicationInUse=Please close ExHyperV and run Setup again.
 chinesesimplified.ApplicationInUse=请关闭 ExHyperV 后重新运行安装程序。
 english.ApplicationCheckFailed=Setup could not determine whether ExHyperV.exe is in use. No application files have been replaced. Please retry or cancel Setup.%n%nFile: %1%nDetails: %2
 chinesesimplified.ApplicationCheckFailed=无法确认 ExHyperV.exe 是否被占用，尚未替换主程序文件。请重试或取消安装。%n%n文件：%1%n详细信息：%2
+english.UninstallApplicationInUse=Please close ExHyperV and run Uninstall again.
+chinesesimplified.UninstallApplicationInUse=请关闭 ExHyperV 后重新运行卸载程序。
+english.UninstallApplicationCheckFailed=Uninstall could not determine whether ExHyperV.exe is in use. No application files have been removed. Please retry or cancel Uninstall.%n%nFile: %1%nDetails: %2
+chinesesimplified.UninstallApplicationCheckFailed=无法确认 ExHyperV.exe 是否被占用，尚未移除主程序文件。请重试或取消卸载。%n%n文件：%1%n详细信息：%2
 
 [Code]
 function RmStartSession(var SessionHandle: DWORD; SessionFlags: DWORD;
@@ -126,7 +130,12 @@ begin
       Status := RmGetList(SessionHandle, Needed, Count, 0, RebootReasons);
       Log(Format('Application occupancy check: %s; status=%d; count=%d; reasons=%d', [TargetFile, Status, Needed, RebootReasons]));
       if (Status = 234) or ((Status = 0) and (Needed > 0)) then
-        Result := CustomMessage('ApplicationInUse')
+      begin
+        if IsUninstaller then
+          Result := CustomMessage('UninstallApplicationInUse')
+        else
+          Result := CustomMessage('ApplicationInUse');
+      end
       else if Status <> 0 then
         RaiseException(Format('RmGetList: %d', [Status]))
       else if RebootReasons <> 0 then
@@ -138,7 +147,10 @@ begin
     end;
   except
     Details := GetExceptionMessage;
-    Result := FmtMessage(CustomMessage('ApplicationCheckFailed'), [TargetFile, Details]);
+    if IsUninstaller then
+      Result := FmtMessage(CustomMessage('UninstallApplicationCheckFailed'), [TargetFile, Details])
+    else
+      Result := FmtMessage(CustomMessage('ApplicationCheckFailed'), [TargetFile, Details]);
   end;
   if Result <> '' then
     Log(Result);
@@ -165,4 +177,14 @@ begin
       MsgBox(Error, mbError, MB_OK);
     Abort;
   end;
+end;
+
+function InitializeUninstall(): Boolean;
+var
+  Error: String;
+begin
+  Error := ApplicationExitError;
+  Result := (Error = '');
+  if not Result and not UninstallSilent then
+    MsgBox(Error, mbError, MB_OK);
 end;
