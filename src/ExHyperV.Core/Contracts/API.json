@@ -3,7 +3,7 @@
   "version": "2.0.0-Alpha",
   "source": {
     "revision": null,
-    "contentSha256": "0b7df4a82381fe8a5fb18325750b9298307eeb667ccac050fd83682157b95b30"
+    "contentSha256": "093b753e7be8b210267cb0f50b14e5ff181fdfab9f4c8cde1910473b02b0ef6f"
   },
   "defaultTypeId": "overview",
   "queryPath": [
@@ -96983,8 +96983,8 @@
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
           "order": 74,
-          "signature": "public static async Task\u003CVmDeletionResult\u003E DeleteVmAsync(string vmName, Guid vmId);",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-ca976d50d35e3e64\u0022\u003EVmDeletionResult\u003C/a\u003E\u0026gt; DeleteVmAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vmName, Guid vmId);",
+          "signature": "public static Task\u003CVmDeletionResult\u003E DeleteVmAsync(string vmName, Guid vmId);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-ca976d50d35e3e64\u0022\u003EVmDeletionResult\u003C/a\u003E\u0026gt; DeleteVmAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vmName, Guid vmId);",
           "presentation": {
             "expression": "VmDeleteService.DeleteVmAsync",
             "valueType": "Task\u003CVmDeletionResult\u003E",
@@ -97120,9 +97120,9 @@
           "source": "Management/VirtualMachines/Instances/Deletion/VmDeleteService.cs",
           "kind": "\u65B9\u6CD5",
           "group": "\u9759\u6001\u65B9\u6CD5",
-          "order": 166,
-          "signature": "public static async Task\u003CVmDeletionResult\u003E PurgeVmAsync(string vmName, Guid vmId);",
-          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E async Task\u0026lt;\u003Ca href=\u0022#api-ca976d50d35e3e64\u0022\u003EVmDeletionResult\u003C/a\u003E\u0026gt; PurgeVmAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vmName, Guid vmId);",
+          "order": 171,
+          "signature": "public static Task\u003CVmDeletionResult\u003E PurgeVmAsync(string vmName, Guid vmId);",
+          "signatureHtml": "\u003Cspan class=\u0022keyword\u0022\u003Epublic\u003C/span\u003E \u003Cspan class=\u0022keyword\u0022\u003Estatic\u003C/span\u003E Task\u0026lt;\u003Ca href=\u0022#api-ca976d50d35e3e64\u0022\u003EVmDeletionResult\u003C/a\u003E\u0026gt; PurgeVmAsync(\u003Cspan class=\u0022keyword\u0022\u003Estring\u003C/span\u003E vmName, Guid vmId);",
           "presentation": {
             "expression": "VmDeleteService.PurgeVmAsync",
             "valueType": "Task\u003CVmDeletionResult\u003E",

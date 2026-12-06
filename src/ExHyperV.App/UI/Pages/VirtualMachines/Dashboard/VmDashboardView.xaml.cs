@@ -343,6 +343,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     }
 
     internal event Action<bool>? ImmersiveRequested;
+    internal event Action<Guid>? VmRemoved;
     private bool settingsImmersive;
 
     public VmListItem? SelectedVm => current;
@@ -563,10 +564,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                         nextPoll = await WaitForNextMetricPollAsync(nextPoll, token);
                         continue;
                     }
-                    InvalidateTelemetryHistory(id);
-                    state = null;
-                    PowerButton.Visibility = PowerMenu.Visibility = Visibility.Collapsed;
-                    throw new InvalidOperationException(L10n.Get("Dash_VmRemoved"));
+                    NotifyVmRemoved(id);
+                    return;
                 }
                 bool retryGpuWarmup = false;
                 if (metrics.HasData && metrics.Data!.VirtualMachines.FirstOrDefault() is { } sample)
@@ -704,7 +703,8 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                 var response = await Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
                 if (!response.HasData) throw new InvalidOperationException(
                     response.Success ? L10n.Get("Dash_ReadVmError") : CoreMessageResolver.ResolveError(response));
-                row = response.Data!.VirtualMachines.FirstOrDefault() ?? throw new InvalidOperationException(L10n.Get("Dash_VmNotInHost"));
+                row = response.Data!.VirtualMachines.FirstOrDefault()
+                    ?? throw new VmRemovedFromHostException(id, L10n.Get("Dash_VmNotInHost"));
             }
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(displayedConfiguration, row)) ShowConfiguration(row, preserveLiveIdentity: stateVerified);
@@ -718,12 +718,39 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             OverviewPane.Visibility = Visibility.Visible;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (VmRemovedFromHostException)
+        {
+            if (token.IsCancellationRequested) return;
+            NotifyVmRemoved(id);
+        }
         catch (Exception ex)
         {
             if (token.IsCancellationRequested) return;
             LoadingBar.Visibility = Visibility.Collapsed;
             ShowError(CoreMessageResolver.ResolveException(ex));
         }
+    }
+
+    private void NotifyVmRemoved(Guid id)
+    {
+        if (stopped || current?.Id != id) return;
+        InvalidateTelemetryHistory(id);
+        state = null;
+        stateVerified = false;
+        PowerButton.Visibility = PowerMenu.Visibility = Visibility.Collapsed;
+        LoadingBar.Visibility = Visibility.Collapsed;
+        VmRemoved?.Invoke(id);
+        if (!stopped && current?.Id == id)
+            ShowError(L10n.Get("Dash_VmRemoved"));
+    }
+
+    internal void ClearRemovedVm(Guid vmId)
+    {
+        if (current?.Id != vmId) return;
+        selectionVersion++;
+        InvalidateTelemetryHistory(vmId);
+        DiscardSettingsForRemovedVm();
+        Select(null);
     }
 
     public void SetCache(VmInfoCache value) => cache = value;

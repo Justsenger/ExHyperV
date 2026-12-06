@@ -828,6 +828,53 @@ public sealed partial class VmDashboardView
         finally { SettingsHost.IsEnabled = true; }
     }
 
+    private void DiscardSettingsForRemovedVm()
+    {
+        SetPageTabsTrailingAction(null);
+        HideSuccessToast();
+        ClearSettingsNotice();
+        DashboardNoticeBanner.Hide();
+        detachSettingsProgress?.Invoke();
+        detachSettingsProgress = null;
+        SetSettingsImmersive(false);
+        SetSettingsBusy(false);
+
+        if (subViewCache.Count > 0)
+        {
+            var cachedSlots = subViewCache.Values.ToArray();
+            subViewCache.Clear();
+            activeSubView = null;
+            subViewCacheVmId = Guid.Empty;
+            subViewCacheTopKey = "";
+            foreach (var slot in cachedSlots)
+            {
+                slot.Feedback.IsActive = false;
+                slot.Detach();
+                _ = UiEvent.RunAsync(async () => { try { await slot.View.StopAsync(); } catch { } }, _ => { });
+            }
+        }
+        else
+        {
+            activeSubView = null;
+        }
+
+        if (stopSettings != null)
+        {
+            var pendingStop = stopSettings;
+            stopSettings = null;
+            _ = UiEvent.RunAsync(async () => { try { await pendingStop(); } catch { } }, _ => { });
+        }
+
+        sectionedSettings = null;
+        SettingsHost.Content = null;
+        ClearSettingsNavigation();
+        SettingsArea.Visibility = Visibility.Collapsed;
+        OverviewArea.Visibility = Visibility.Visible;
+        StopDeviceAccess();
+        activeTopKey = "overview";
+        UpdateSettingsAreaLayout();
+    }
+
     public async Task<bool> TryCloseSettingsAsync(bool keepSettingsAreaVisible = false)
     {
         try { await CloseSettings(keepSettingsAreaVisible); return true; }
@@ -860,7 +907,8 @@ public sealed partial class VmDashboardView
                 var result = await Task.Run(() => query.QueryAsync(new VmQueryRequest(ConfigurationFields, (Guid[])[id]), token), token);
                 if (!result.HasData) throw new InvalidOperationException(
                     result.Success ? L10n.Get("Dash_RefreshConfigError") : CoreMessageResolver.ResolveError(result));
-                row = result.Data!.VirtualMachines.FirstOrDefault() ?? throw new InvalidOperationException(L10n.Get("Dash_VmNotInHost"));
+                row = result.Data!.VirtualMachines.FirstOrDefault()
+                    ?? throw new VmRemovedFromHostException(id, L10n.Get("Dash_VmNotInHost"));
             }
             token.ThrowIfCancellationRequested();
             if (!stopped && IsLoaded && ReferenceEquals(current, selected) && ReferenceEquals(cancellation, source))
@@ -869,6 +917,11 @@ public sealed partial class VmDashboardView
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             // The previous selection no longer needs a configuration refresh.
+        }
+        catch (VmRemovedFromHostException)
+        {
+            if (!stopped && IsLoaded && ReferenceEquals(current, selected) && ReferenceEquals(cancellation, source))
+                NotifyVmRemoved(id);
         }
         catch (Exception exception)
         {
