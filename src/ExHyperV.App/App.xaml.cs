@@ -24,6 +24,7 @@ public partial class App : Microsoft.UI.Xaml.Application
     }
 
     private MainWindow? window;
+    private SingleInstanceCoordinator? singleInstance;
     private readonly AppearanceSettings settings;
     private readonly ConsoleIpcClient ipcClient;
     private int shutdownRequested;
@@ -54,8 +55,13 @@ public partial class App : Microsoft.UI.Xaml.Application
         bool silentLogin = login && settings.AutoStart == StartupMode.Silent;
 #if DEBUG
         bool isDebugSnapshot = DebugUiSnapshot.TryParse(commandLineArgs, out var snapshotOptions);
-        if (!isDebugSnapshot && !silentLogin) PerfCounterWarmup.Start();
+        if (!isDebugSnapshot)
+        {
+            if (!TryAcquirePrimaryInstance(silentLogin)) { Shutdown(); return; }
+            if (!silentLogin) PerfCounterWarmup.Start();
+        }
 #else
+        if (!TryAcquirePrimaryInstance(silentLogin)) { Shutdown(); return; }
         if (!silentLogin) PerfCounterWarmup.Start();
 #endif
         Appearance = new AppAppearance(settings);
@@ -73,12 +79,57 @@ public partial class App : Microsoft.UI.Xaml.Application
         _ = WindowsInstallCoordinator.RecoverOnLaunchAsync();
         if (!silentLogin || !window.TryHideToTray())
             window.Activate();
+        AttachSingleInstanceListener();
         if (Appearance.Settings.AutoCheckUpdate) window.CheckForStartupUpdate();
+    }
+
+    private bool TryAcquirePrimaryInstance(bool silentLogin)
+    {
+        var acquisition = SingleInstanceCoordinator.TryAcquire(activateExisting: !silentLogin);
+        if (acquisition.Coordinator is not { } coordinator)
+        {
+            AppDiagnostics.Write("Lifecycle", "SecondaryInstanceExited",
+                $"signaled={acquisition.SignaledExisting} silentLogin={silentLogin}");
+            return false;
+        }
+        Interlocked.Exchange(ref singleInstance, coordinator)?.Dispose();
+        return true;
+    }
+
+    private void AttachSingleInstanceListener()
+    {
+        var coordinator = Volatile.Read(ref singleInstance);
+        var currentWindow = window;
+        if (coordinator == null || currentWindow == null) return;
+        // Capture the agile DispatcherQueue on the UI thread; Window itself is thread-affine.
+        var dispatcher = currentWindow.DispatcherQueue;
+        coordinator.StartListening(
+            () => dispatcher.TryEnqueue(currentWindow.RestoreFromActivation),
+            error => AppDiagnostics.Failure("Lifecycle", "SingleInstanceActivateFailed", error));
+    }
+
+    internal void ReleaseSingleInstance() =>
+        Interlocked.Exchange(ref singleInstance, null)?.Dispose();
+
+    internal void ResumeSingleInstanceAfterCancelledClose()
+    {
+        if (Volatile.Read(ref shutdownRequested) != 0 || Volatile.Read(ref singleInstance) != null || window == null)
+            return;
+        var acquisition = SingleInstanceCoordinator.TryAcquire(activateExisting: false);
+        if (acquisition.Coordinator is not { } coordinator)
+            return;
+        if (Interlocked.CompareExchange(ref singleInstance, coordinator, null) != null)
+        {
+            coordinator.Dispose();
+            return;
+        }
+        AttachSingleInstanceListener();
     }
 
     internal void Shutdown()
     {
         if (Interlocked.Exchange(ref shutdownRequested, 1) != 0) return;
+        ReleaseSingleInstance();
         var watchdog = new Thread(() =>
         {
             Thread.Sleep(2500);

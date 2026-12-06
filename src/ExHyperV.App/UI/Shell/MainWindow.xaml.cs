@@ -362,7 +362,7 @@ public sealed partial class MainWindow : Window
             () => DispatcherQueue.TryEnqueue(RestoreWindow),
             () => DispatcherQueue.TryEnqueue(async () => await UiEvent.RunAsync(async () =>
             {
-                if (closed) return;
+                if (closed || closeAfterCleanup || cleanupInProgress) return;
                 RestoreWindow();
                 await CloseAfterCleanupAsync();
             })),
@@ -378,13 +378,24 @@ public sealed partial class MainWindow : Window
         return true;
     }
 
+    internal void RestoreFromActivation()
+    {
+        if (closed || closeAfterCleanup || cleanupInProgress) return;
+        Diagnostics.AppDiagnostics.Write("Lifecycle", "PrimaryInstanceActivated", $"fromTray={tray != null} visible={AppWindow.IsVisible}");
+        RestoreWindow();
+    }
+
     private void RestoreWindow()
     {
+        if (closed || closeAfterCleanup || cleanupInProgress) return;
         PerfCounterWarmup.Start();
         tray?.Dispose();
         tray = null;
         AppWindow.Show();
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            presenter.Restore();
         Activate();
+        SingleInstanceCoordinator.BringWindowToFront(WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
     internal async void CheckForStartupUpdate()
@@ -418,6 +429,7 @@ public sealed partial class MainWindow : Window
     private async void OnClosed(object sender, WindowEventArgs args) => await UiEvent.RunAsync(async () =>
     {
         closed = true;
+        ((App)Application.Current).ReleaseSingleInstance();
         tray?.Dispose();
         tray = null;
         L10n.LanguageChanged -= OnLanguageChanged;
@@ -488,6 +500,7 @@ public sealed partial class MainWindow : Window
         {
             // Give active VM settings a chance to cancel exit before hiding the main window.
             await Task.WhenAll(active.Select(page => page.PrepareCloseAsync()));
+            ((App)Application.Current).ReleaseSingleInstance();
             AppWindow.Hide();
             await Task.WhenAll(active.Select(page => page.StopAsync()));
             await Task.WhenAll(hostPages.Select(page => page.StopAsync()));
@@ -499,6 +512,7 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException)
         {
             closeAfterCleanup = false;
+            ((App)Application.Current).ResumeSingleInstanceAfterCancelledClose();
             if (!AppWindow.IsVisible) AppWindow.Show();
             Root.IsHitTestVisible = true;
             cleanupInProgress = false;
@@ -506,6 +520,7 @@ public sealed partial class MainWindow : Window
         catch (Exception exception)
         {
             closeAfterCleanup = false;
+            ((App)Application.Current).ResumeSingleInstanceAfterCancelledClose();
             if (!AppWindow.IsVisible) AppWindow.Show();
             Root.IsHitTestVisible = true;
             cleanupInProgress = false;

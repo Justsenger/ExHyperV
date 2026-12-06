@@ -43,6 +43,7 @@
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSwapChainRenderer.Scaling.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleRenderWorker.cs" Link="Scenarios/%(Filename)%(Extension)" />
     <Compile Include="../ExHyperV.App/UI/Pages/VirtualMachines/Console/ConsoleSessionLifetime.cs" Link="Scenarios/ConsoleSessionLifetime.cs" />
+    <Compile Include="../ExHyperV.App/UI/Shell/SingleInstanceCoordinator.cs" Link="Scenarios/SingleInstanceCoordinator.cs" />
     <Compile Remove="Diagnostics/**;Tools/**" />
     <Compile Include="Diagnostics/*Checks.cs"
              Exclude="Diagnostics/NativeChecks.cs;Diagnostics/HostNetworkChecks.cs"
