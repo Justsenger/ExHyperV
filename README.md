@@ -34,7 +34,7 @@ If you want to integrate it into your own apps, we provide [ExHyperV.Core](src/E
 
 Due to limited personal time and hardware environments, some scenarios may not be covered yet. If you run into issues, feel free to report them via [Issues](https://github.com/Justsenger/ExHyperV/issues) or join our groups for further help.
 
-[Download](https://github.com/Justsenger/ExHyperV/releases/latest) | [Online Demo](https://exhyperv.com/desktop/)
+[Download](https://github.com/Justsenger/ExHyperV/releases/latest) | [Online Demo](https://demo.exhyperv.com/desktop/)
 
 <p align="center">
   <img alt="ExHyperV preview" src=".github/assets/preview.png" width="100%" />

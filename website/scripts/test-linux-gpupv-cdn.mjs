@@ -220,3 +220,49 @@ test('Linux GPU-PV bundle asset caches immutably in Edge + R2, validates ZIP hea
     globalThis.caches = origCaches;
   }
 });
+
+test('Worker enforces API CORS allowlist and splits api/demo host routing', async () => {
+  const r2 = createMemoryR2();
+  await r2.put('gpu-compat/v5/index.json', JSON.stringify({ source: 'r2-snapshot', rows: [] }));
+  const env = { WOW_PACKAGES: r2 };
+
+  const allowedGet = await workerMod.fetch(
+    new Request('https://api.exhyperv.com/api/gpu-compat.json', {
+      headers: { Origin: 'https://exhyperv.com' },
+    }),
+    env,
+  );
+  assert.equal(allowedGet.status, 200);
+  assert.equal(allowedGet.headers.get('Access-Control-Allow-Origin'), 'https://exhyperv.com');
+  assert.match(allowedGet.headers.get('Vary') || '', /Origin/);
+
+  const disallowedGet = await workerMod.fetch(
+    new Request('https://api.exhyperv.com/api/gpu-compat.json', {
+      headers: { Origin: 'https://evil.example' },
+    }),
+    env,
+  );
+  assert.equal(disallowedGet.status, 200);
+  assert.equal(disallowedGet.headers.get('Access-Control-Allow-Origin'), null);
+
+  const preflight = await workerMod.fetch(
+    new Request('https://api.exhyperv.com/api/gpu-report', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://exhyperv.com' },
+    }),
+    env,
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'https://exhyperv.com');
+
+  const apiHome = await workerMod.fetch(new Request('https://api.exhyperv.com/'), env);
+  assert.equal(apiHome.status, 404);
+
+  const demoRoot = await workerMod.fetch(new Request('https://demo.exhyperv.com/'), env);
+  assert.equal(demoRoot.status, 302);
+  assert.equal(demoRoot.headers.get('Location'), 'https://demo.exhyperv.com/desktop/');
+
+  const demoDocs = await workerMod.fetch(new Request('https://demo.exhyperv.com/docs/gpu/'), env);
+  assert.equal(demoDocs.status, 302);
+  assert.equal(demoDocs.headers.get('Location'), 'https://exhyperv.com/docs/gpu/');
+});

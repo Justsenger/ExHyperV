@@ -2,7 +2,15 @@ const SURVIVALCRAFT_KEY = 'survivalcraft-api.wow';
 const LINUX_GPUPV_PREFIX = '/packages/linux-gpupv/';
 const LINUX_GPUPV_R2_PREFIX = 'linux-gpupv';
 const LINUX_GPUPV_UPSTREAM_BASE = 'https://github.com/Justsenger/hyperv-linux-gpupv/releases';
-const LINUX_GPUPV_CANONICAL_ORIGIN = 'https://exhyperv.com';
+const LINUX_GPUPV_CANONICAL_ORIGIN = 'https://api.exhyperv.com';
+const PUBLIC_SITE_ORIGIN = 'https://exhyperv.com';
+const DEMO_SITE_HOST = 'demo.exhyperv.com';
+const API_SITE_HOST = 'api.exhyperv.com';
+const ALLOWED_API_ORIGINS = new Set([
+  'https://exhyperv.com',
+  'https://www.exhyperv.com',
+  'https://demo.exhyperv.com',
+]);
 const LINUX_GPUPV_SUMS_TTL_SEC = 300;
 const LINUX_GPUPV_MAX_SUMS_BYTES = 65536;
 const LINUX_GPUPV_MAX_BUFFER_BYTES = 32 * 1024 * 1024;
@@ -1315,19 +1323,85 @@ async function handleLinuxGpuPvAsset(request, env, ctx, assetName) {
   return new Response(bytes, { status: 200, headers });
 }
 
+function appendVaryHeader(headers, value) {
+  const existing = headers.get('Vary');
+  if (!existing) {
+    headers.set('Vary', value);
+    return;
+  }
+  const parts = existing.split(',').map((item) => item.trim().toLowerCase());
+  if (!parts.includes(value.toLowerCase())) {
+    headers.set('Vary', `${existing}, ${value}`);
+  }
+}
+
+function withApiCors(request, response, allowMethods, allowHeaders = '') {
+  const origin = request.headers.get('Origin');
+  if (!origin || !ALLOWED_API_ORIGINS.has(origin)) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', origin);
+  headers.set('Access-Control-Allow-Methods', allowMethods);
+  if (allowHeaders) {
+    headers.set('Access-Control-Allow-Headers', allowHeaders);
+  }
+  if (request.method === 'OPTIONS') {
+    headers.set('Access-Control-Max-Age', '86400');
+  }
+  appendVaryHeader(headers, 'Origin');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function shouldRedirectDemoPathToMain(pathname) {
+  return (
+    pathname === '/check.ps1' ||
+    pathname === '/os' ||
+    pathname.startsWith('/os/') ||
+    pathname === '/docs' ||
+    pathname.startsWith('/docs/') ||
+    pathname === '/api' ||
+    pathname === '/api/' ||
+    pathname === '/api/index.html' ||
+    pathname === '/api/API.json' ||
+    pathname === '/api/API.md'
+  );
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const host = url.hostname.toLowerCase();
     try {
       if (url.pathname === '/api/gpu-compat.json') {
-        return await handleGpuCompatGet(request, env);
+        if (request.method === 'OPTIONS') {
+          return withApiCors(request, new Response(null, { status: 204, headers: { Allow: 'GET, HEAD, OPTIONS' } }), 'GET, HEAD, OPTIONS');
+        }
+        return withApiCors(request, await handleGpuCompatGet(request, env), 'GET, HEAD, OPTIONS');
       }
       if (url.pathname.startsWith('/api/gpu-models/') && url.pathname.endsWith('.json')) {
+        if (request.method === 'OPTIONS') {
+          return withApiCors(request, new Response(null, { status: 204, headers: { Allow: 'GET, HEAD, OPTIONS' } }), 'GET, HEAD, OPTIONS');
+        }
         const gpuId = url.pathname.slice('/api/gpu-models/'.length, -'.json'.length);
-        return await handleGpuModelGet(request, env, gpuId);
+        return withApiCors(request, await handleGpuModelGet(request, env, gpuId), 'GET, HEAD, OPTIONS');
       }
       if (url.pathname === '/api/gpu-report') {
-        return await handleGpuReportPost(request, env, ctx);
+        return withApiCors(request, await handleGpuReportPost(request, env, ctx), 'POST, OPTIONS', 'Content-Type');
+      }
+      if (url.pathname === `${LINUX_GPUPV_PREFIX}SHA256SUMS`) {
+        return await handleLinuxGpuPvSums(request, env, ctx);
+      }
+      if (url.pathname.startsWith(LINUX_GPUPV_PREFIX)) {
+        const assetName = url.pathname.slice(LINUX_GPUPV_PREFIX.length);
+        return await handleLinuxGpuPvAsset(request, env, ctx, assetName);
+      }
+      if (host === API_SITE_HOST) {
+        return new Response('Not Found\n', { status: 404, headers: { 'Cache-Control': 'no-store' } });
       }
       if (url.pathname === '/packages/survivalcraft-api.wow') {
         const response = await serveSurvivalcraftPackage(request, env);
@@ -1337,12 +1411,13 @@ export default {
         const response = await serveSurvivalcraftDigest(request, env);
         if (response) return response;
       }
-      if (url.pathname === `${LINUX_GPUPV_PREFIX}SHA256SUMS`) {
-        return await handleLinuxGpuPvSums(request, env, ctx);
-      }
-      if (url.pathname.startsWith(LINUX_GPUPV_PREFIX)) {
-        const assetName = url.pathname.slice(LINUX_GPUPV_PREFIX.length);
-        return await handleLinuxGpuPvAsset(request, env, ctx, assetName);
+      if (host === DEMO_SITE_HOST) {
+        if (url.pathname === '/') {
+          return Response.redirect(`https://${DEMO_SITE_HOST}/desktop/`, 302);
+        }
+        if (shouldRedirectDemoPathToMain(url.pathname)) {
+          return Response.redirect(`${PUBLIC_SITE_ORIGIN}${url.pathname}${url.search}`, 302);
+        }
       }
     } catch (error) {
       console.error(

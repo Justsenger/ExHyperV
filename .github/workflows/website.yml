@@ -2,7 +2,7 @@ name: Website and API documentation
 
 on:
   push:
-    branches: ['2.0.0']
+    branches: ['main', '2.0.0']
     paths:
       - 'website/**'
       - 'src/ExHyperV.Core/**'
@@ -11,7 +11,7 @@ on:
       - '**/Directory.Build.*'
       - '**/global.json'
   pull_request:
-    branches: ['2.0.0']
+    branches: ['main', '2.0.0']
     paths:
       - 'website/**'
       - 'src/ExHyperV.Core/**'
@@ -54,14 +54,20 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm verify
+      - run: pnpm pages:prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: exhyperv-website
           path: website/dist/
           if-no-files-found: error
           retention-days: 14
+      - name: Upload GitHub Pages artifact
+        if: github.repository == 'Justsenger/ExHyperV' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/2.0.0') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist-pages/
       - name: Validate deployment configuration
-        if: github.repository == 'Justsenger/ExHyperV' && github.ref == 'refs/heads/2.0.0' && ((github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.WEBSITE_DEPLOY_ENABLED == 'true'))
+        if: github.repository == 'Justsenger/ExHyperV' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/2.0.0') && ((github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.WEBSITE_DEPLOY_ENABLED == 'true'))
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -74,10 +80,26 @@ jobs:
           if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(process.env.WORKER_NAME)) throw new Error('Invalid Worker name');
           JS
       - name: Deploy the complete static website
-        if: github.repository == 'Justsenger/ExHyperV' && github.ref == 'refs/heads/2.0.0' && ((github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.WEBSITE_DEPLOY_ENABLED == 'true'))
+        if: github.repository == 'Justsenger/ExHyperV' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/2.0.0') && ((github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.WEBSITE_DEPLOY_ENABLED == 'true'))
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: website
           command: deploy --name ${{ vars.CLOUDFLARE_WORKER_NAME }}
+
+  deploy-pages:
+    if: github.repository == 'Justsenger/ExHyperV' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/2.0.0') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-pages/
 .astro/
 .cache/
 public/api/

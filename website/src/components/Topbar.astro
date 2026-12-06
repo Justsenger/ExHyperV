@@ -1,6 +1,6 @@
 ---
 const { module } = Astro.props;
-const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['docs', '文档', '/docs/'], ['uiDesign', '在线体验', '/desktop/'] ];
+const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['docs', '文档', '/docs/'], ['uiDesign', '在线体验', 'https://demo.exhyperv.com/desktop/'] ];
 ---
 <header class="ex-top"><nav aria-label="主站导航" data-i18n-aria="navigation"><div class="nav-wrapper">
   <a class="topbar-brand" href="/" aria-label="ExHyperV">
@@ -53,6 +53,20 @@ const links = [ ['home', '首页', '/'], ['wiki', '系统图鉴', '/os/'], ['doc
     try {
       const header = document.currentScript?.previousElementSibling;
       if (!header) return;
+      const host = window.location.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+      const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.localhost');
+      const demoLink = header.querySelector('.topbar-links a[data-module="uiDesign"]');
+      if (isLocal || host === 'demo.exhyperv.com') {
+        if (demoLink) demoLink.setAttribute('href', '/desktop/');
+      }
+      if (host === 'demo.exhyperv.com') {
+        const brandLink = header.querySelector('.topbar-brand');
+        if (brandLink) brandLink.setAttribute('href', 'https://exhyperv.com/');
+        for (const [mod, path] of [['home', '/'], ['wiki', '/os/'], ['docs', '/docs/']]) {
+          const el = header.querySelector(`.topbar-links a[data-module="${mod}"]`);
+          if (el) el.setAttribute('href', `https://exhyperv.com${path}`);
+        }
+      }
       const langRoot = header.querySelector('[data-site-language]');
       if (langRoot?.hidden) {
         try { localStorage.removeItem('exhyperv.language'); } catch {}

@@ -16,7 +16,7 @@ internal static class LinuxGpuPvBundleService
 {
     internal const string GuestSetupCommand = "sudo mount -L GPUPV /mnt && sudo sh /mnt/setup";
     internal const string IsoVolumeLabel = "GPUPV";
-    internal const string DefaultCdnBaseUrl = "https://exhyperv.com/packages/linux-gpupv";
+    internal const string DefaultCdnBaseUrl = "https://api.exhyperv.com/packages/linux-gpupv";
     private const string Sha256SumsAssetName = "SHA256SUMS";
     private const int MaxJsonEntryBytes = 4 * 1024 * 1024;
     private const int MaxSha256SumsBytes = 1 * 1024 * 1024;

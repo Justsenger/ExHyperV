@@ -33,7 +33,7 @@ ExHyperV 是基于 WinUI 3 打造的 Hyper-V 桌面管理平台，涵盖了使�
 
 由于个人精力和硬件环境有限，部分场景可能尚未覆盖。如果在使用中遇到问题，欢迎通过 [Issues](https://github.com/Justsenger/ExHyperV/issues) 反馈，或加入群组获得进一步的帮助。
 
-[下载](https://github.com/Justsenger/ExHyperV/releases/latest) | [在线体验](https://exhyperv.com/desktop/)
+[下载](https://github.com/Justsenger/ExHyperV/releases/latest) | [在线体验](https://demo.exhyperv.com/desktop/)
 
 <p align="center">
   <img alt="ExHyperV 界面预览" src="assets/preview.png" width="100%" />

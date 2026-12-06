@@ -15,6 +15,7 @@
     "https:trust": "node scripts/trust-dev-https.mjs",
     "prebuild": "node scripts/sync-winonweb.mjs && node scripts/sync-exhyperv-wow.mjs",
     "build": "node scripts/sync-core-api.mjs && astro build",
+    "pages:prepare": "node scripts/prepare-gh-pages.mjs",
     "api:sync": "node scripts/sync-core-api.mjs",
     "api:verify": "node scripts/verify-core-api.mjs",
     "prepreview": "node scripts/sync-winonweb.mjs && node scripts/sync-exhyperv-wow.mjs",
