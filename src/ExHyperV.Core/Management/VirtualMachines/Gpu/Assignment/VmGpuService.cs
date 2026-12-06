@@ -48,7 +48,7 @@ namespace ExHyperV.Services
             if (!File.Exists(hivePath))
             {
                 string missingMsg = $"[GPU 注册表增强警告] 未加载，临时键：HKLM\\{mountKey}，文件：{hivePath}，原因：离线 {Path.GetFileName(hivePath)} 注册表文件不存在。";
-                CoreDiagnostics.Report("RegistryEnhancementWarning");
+                CoreDiagnostics.Report("RegistryEnhancementWarning", details: "stage=missing_hive");
                 _linkWarnings.Value?.Enqueue(missingMsg);
                 return new GpuRegistryApplyOutcome(GpuRegistryApplyStatus.SkippedOrPartialWarning, mountKey, hivePath);
             }
@@ -66,16 +66,14 @@ namespace ExHyperV.Services
                     hivePath,
                     mountKey,
                     edit,
-                    warning =>
-                    {
-                        CoreDiagnostics.Report("RegistryEnhancementWarning");
-                        warnings?.Enqueue(warning);
-                    },
+                    warning => warnings?.Enqueue(warning),
                     onHiveStillMounted: stuck =>
                     {
                         onStuckHive?.Invoke(stuck);
                         GpuDiskRecovery.OfflineHive(stuck.MountKey, stuck.HivePath, recoveryJournal);
-                    });
+                    },
+                    onDiagnostic: (stage, error) =>
+                        CoreDiagnostics.Report("RegistryEnhancementWarning", error: error, details: $"stage={stage}"));
             }
             finally { foreach (var handle in logs) handle.Dispose(); }
         }
@@ -1184,6 +1182,8 @@ namespace ExHyperV.Services
                         string systemHiveFile = Path.Combine(guestRoot, "Windows", "System32", "Config", "SYSTEM");
                         string sysMountKey = $"ExHyperVOfflineSystem_{Guid.NewGuid():N}";
                         int updatedVgpuSlots = 0;
+                        // 临时特权线程不继承 AsyncLocal，先捕获警告队列引用。
+                        var systemWarnings = _linkWarnings.Value;
                         ApplyOptionalRegistryEnhancement(
                             systemHiveFile,
                             sysMountKey,
@@ -1193,7 +1193,7 @@ namespace ExHyperV.Services
                                     offlineSystem,
                                     sysMountKey,
                                     mergedPlan,
-                                    warn => _linkWarnings.Value?.Enqueue(warn));
+                                    warn => systemWarnings?.Enqueue(warn));
                                 IReadOnlyList<GpuVgpuDriverMetadataSpec> vgpuSpecs =
                                     mergedPlan.VgpuMetadataSpecs ?? Array.Empty<GpuVgpuDriverMetadataSpec>();
                                 if (vgpuSpecs.Count > 0)
@@ -1436,14 +1436,34 @@ namespace ExHyperV.Services
                     pair => volume.CopyFile(pair.Source, pair.Destination, readOnly));
             });
 
-        private static readonly Lazy<byte[]> VgpuMetaOnceServiceBinary = new(CompileVgpuMetaOnceServiceBinary);
+        private static readonly object VgpuMetaOnceBinaryLock = new();
+        private static byte[]? _vgpuMetaOnceServiceBinary;
+
+        private static byte[] GetOrCompileVgpuMetaOnceServiceBinary()
+        {
+            byte[]? cached = Volatile.Read(ref _vgpuMetaOnceServiceBinary);
+            if (cached != null)
+                return cached;
+
+            lock (VgpuMetaOnceBinaryLock)
+            {
+                if (_vgpuMetaOnceServiceBinary != null)
+                    return _vgpuMetaOnceServiceBinary;
+
+                // 仅在编译成功后缓存，避免瞬时或环境异常在进程生命周期内被永久锁死。
+                byte[] compiled = CompileVgpuMetaOnceServiceBinary();
+                Volatile.Write(ref _vgpuMetaOnceServiceBinary, compiled);
+                return compiled;
+            }
+        }
 
         internal static void ScheduleVgpuMetadataOnce(
             GuestVolumeFiles volume,
             RegistryKey systemRoot,
             string mountKeyName,
             IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata,
-            int updatedSlots)
+            int updatedSlots,
+            Func<byte[]>? binaryProvider = null)
         {
             string activeControlSet = ResolveActiveOfflineControlSet(systemRoot, mountKeyName);
             string hostDriverStoreDir = Path.Combine(volume.Root, "Windows", "System32", "HostDriverStore");
@@ -1455,32 +1475,57 @@ namespace ExHyperV.Services
 
             if (metadata.Count == 0 || updatedSlots >= metadata.Count)
             {
-                foreach (string sub in systemRoot.GetSubKeyNames().Where(n => n.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase)))
-                {
-                    using RegistryKey? csServices = SafeOfflineRegistry.OpenVerifiedSubKey(systemRoot, mountKeyName, $@"{sub}\Services", writable: true);
-                    csServices?.DeleteSubKeyTree("ExHyperVVgpuMetaOnce", throwOnMissingSubKey: false);
-                }
-                try { volume.DeleteFileIfExists(exePath); } catch { }
-                try { volume.DeleteFileIfExists(dataPath); } catch { }
-                try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
+                CleanupScheduledVgpuMetadataOnce(volume, systemRoot, mountKeyName, exePath, dataPath, legacyScriptPath);
                 return;
             }
 
             try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
 
-            string payload = SerializeVgpuMetadataDataLines(metadata);
-            volume.WriteAllBytes(dataPath, new System.Text.UTF8Encoding(false).GetBytes(payload), readOnly: false);
-            volume.WriteAllBytes(exePath, VgpuMetaOnceServiceBinary.Value, readOnly: false);
+            // 先准备完整可执行负载与数据，再落盘并注册服务，任一步失败则清理残留孤儿文件。
+            byte[] serviceBinary = (binaryProvider ?? GetOrCompileVgpuMetaOnceServiceBinary)();
+            byte[] dataBytes = new System.Text.UTF8Encoding(false).GetBytes(SerializeVgpuMetadataDataLines(metadata));
+            try
+            {
+                volume.WriteAllBytes(exePath, serviceBinary, readOnly: false);
+                volume.WriteAllBytes(dataPath, dataBytes, readOnly: false);
 
-            using RegistryKey service = SafeOfflineRegistry.CreateVerifiedSubKey(systemRoot, mountKeyName, servicePath);
-            service.SetValue("Type", 0x10, RegistryValueKind.DWord);
-            service.SetValue("Start", 2, RegistryValueKind.DWord);
-            service.SetValue("ErrorControl", 0, RegistryValueKind.DWord);
-            service.SetValue("ObjectName", "LocalSystem", RegistryValueKind.String);
-            service.SetValue(
-                "ImagePath",
-                "\"%SystemRoot%\\System32\\HostDriverStore\\.exhyperv-vgpu-meta-once.exe\"",
-                RegistryValueKind.ExpandString);
+                using RegistryKey service = SafeOfflineRegistry.CreateVerifiedSubKey(systemRoot, mountKeyName, servicePath);
+                service.SetValue("Type", 0x10, RegistryValueKind.DWord);
+                service.SetValue("Start", 2, RegistryValueKind.DWord);
+                service.SetValue("ErrorControl", 0, RegistryValueKind.DWord);
+                service.SetValue("ObjectName", "LocalSystem", RegistryValueKind.String);
+                service.SetValue(
+                    "ImagePath",
+                    "\"%SystemRoot%\\System32\\HostDriverStore\\.exhyperv-vgpu-meta-once.exe\"",
+                    RegistryValueKind.ExpandString);
+            }
+            catch
+            {
+                CleanupScheduledVgpuMetadataOnce(volume, systemRoot, mountKeyName, exePath, dataPath, legacyScriptPath);
+                throw;
+            }
+        }
+
+        private static void CleanupScheduledVgpuMetadataOnce(
+            GuestVolumeFiles volume,
+            RegistryKey systemRoot,
+            string mountKeyName,
+            string exePath,
+            string dataPath,
+            string legacyScriptPath)
+        {
+            foreach (string sub in systemRoot.GetSubKeyNames().Where(n => n.StartsWith("ControlSet", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    using RegistryKey? csServices = SafeOfflineRegistry.OpenVerifiedSubKey(systemRoot, mountKeyName, $@"{sub}\Services", writable: true);
+                    csServices?.DeleteSubKeyTree("ExHyperVVgpuMetaOnce", throwOnMissingSubKey: false);
+                }
+                catch { }
+            }
+            try { volume.DeleteFileIfExists(exePath); } catch { }
+            try { volume.DeleteFileIfExists(dataPath); } catch { }
+            try { volume.DeleteFileIfExists(legacyScriptPath); } catch { }
         }
 
         private static string SerializeVgpuMetadataDataLines(IReadOnlyList<GpuVgpuDriverMetadataSpec> metadata)
@@ -1507,7 +1552,7 @@ namespace ExHyperV.Services
             return value.Replace('\t', ' ').Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
         }
 
-        private static byte[] CompileVgpuMetaOnceServiceBinary()
+        internal static byte[] CompileVgpuMetaOnceServiceBinary()
         {
             string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             string[] candidates =
@@ -1520,6 +1565,18 @@ namespace ExHyperV.Services
             if (cscPath == null)
                 throw new FileNotFoundException("Inbox .NET Framework csc.exe was not found under Windows\\Microsoft.NET.");
 
+            // 显式锁定 .NET Framework 参考程序集完整路径并隔离工作目录，
+            // 防止自包含 .NET 宿主目录中的 System.dll / System.ServiceProcess.dll 转发桩劫持 csc.exe（CS1070）。
+            string fxDir = Path.GetDirectoryName(cscPath)!;
+            string mscorlibRef = Path.Combine(fxDir, "mscorlib.dll");
+            string systemRef = Path.Combine(fxDir, "System.dll");
+            string serviceProcessRef = Path.Combine(fxDir, "System.ServiceProcess.dll");
+            foreach (string requiredRef in new[] { mscorlibRef, systemRef, serviceProcessRef })
+            {
+                if (!File.Exists(requiredRef))
+                    throw new FileNotFoundException($"Inbox .NET Framework reference assembly was not found: {Path.GetFileName(requiredRef)}", requiredRef);
+            }
+
             string tempDir = Path.Combine(Path.GetTempPath(), $"exhv-vgpu-once-{Guid.NewGuid():N}");
             Directory.CreateDirectory(tempDir);
             try
@@ -1531,24 +1588,44 @@ namespace ExHyperV.Services
                 var psi = new ProcessStartInfo
                 {
                     FileName = cscPath,
-                    Arguments = $"/nologo /optimize+ /target:exe /platform:anycpu /r:System.dll /r:System.ServiceProcess.dll /out:\"{outExe}\" \"{srcFile}\"",
+                    WorkingDirectory = tempDir,
+                    Arguments = $"/nologo /noconfig /nostdlib+ /optimize+ /target:exe /platform:anycpu /r:\"{mscorlibRef}\" /r:\"{systemRef}\" /r:\"{serviceProcessRef}\" /out:\"{outExe}\" \"{srcFile}\"",
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
                 };
                 using Process proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start csc.exe.");
+                Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
                 string stdout = proc.StandardOutput.ReadToEnd();
-                string stderr = proc.StandardError.ReadToEnd();
+                string stderr = stderrTask.GetAwaiter().GetResult();
                 proc.WaitForExit();
                 if (proc.ExitCode != 0 || !File.Exists(outExe))
                     throw new InvalidOperationException($"Failed to compile ExHyperVVgpuMetaOnce service (exit={proc.ExitCode}): {stdout} {stderr}".Trim());
 
-                return File.ReadAllBytes(outExe);
+                return ReadFileBytesWithRetry(outExe);
             }
             finally
             {
                 try { Directory.Delete(tempDir, recursive: true); } catch { }
+            }
+        }
+
+        private static byte[] ReadFileBytesWithRetry(string path)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                    var bytes = new byte[stream.Length];
+                    stream.ReadExactly(bytes);
+                    return bytes;
+                }
+                catch (Exception ex) when (attempt < 5 && (ex is IOException or UnauthorizedAccessException))
+                {
+                    Thread.Sleep(50 * (attempt + 1));
+                }
             }
         }
 

@@ -32,12 +32,21 @@ internal static class GpuRegistryEnhancement
         string mountKey,
         Action<RegistryKey> edit,
         Action<string> reportWarning,
-        Action<GpuRegistryApplyOutcome>? onHiveStillMounted = null)
+        Action<GpuRegistryApplyOutcome>? onHiveStillMounted = null,
+        Action<string, Exception?>? onDiagnostic = null)
     {
         bool hadWarning = false;
-        void Warn(string stage, string details)
+        void Warn(string stage, string stageCode, string details, Exception? error = null)
         {
             hadWarning = true;
+            try
+            {
+                onDiagnostic?.Invoke(stageCode, error);
+            }
+            catch (Exception diagnosticError)
+            {
+                CoreDiagnostics.Report("WarningObserverFailed", error: diagnosticError);
+            }
             try
             {
                 reportWarning($"[GPU 注册表增强警告] {stage}，临时键：HKLM\\{mountKey}，文件：{hivePath}，原因：{details}");
@@ -51,7 +60,7 @@ internal static class GpuRegistryEnhancement
         string hiveName = Path.GetFileName(hivePath);
         if (!File.Exists(hivePath))
         {
-            Warn("未加载", $"离线 {hiveName} 注册表文件不存在。");
+            Warn("未加载", "missing_hive", $"离线 {hiveName} 注册表文件不存在。");
             return new GpuRegistryApplyOutcome(GpuRegistryApplyStatus.SkippedOrPartialWarning, mountKey, hivePath);
         }
 
@@ -63,22 +72,25 @@ internal static class GpuRegistryEnhancement
             {
                 bool loaded = false;
                 string stage = "加载失败";
+                string stageCode = "load_failed";
                 try
                 {
                     var load = Win32Api.LoadHive(mountKey, hivePath);
                     if (!load.Success)
                     {
-                        Warn(stage, $"{load.Error}（{load.ErrorSource}：{load.Code}）");
+                        Warn(stage, stageCode, $"{load.Error}（{load.ErrorSource}：{load.Code}）", load.Exception);
                         return 0;
                     }
 
                     loaded = true;
                     stage = "打开失败";
+                    stageCode = "open_failed";
                     using (var root = Registry.LocalMachine.OpenSubKey(mountKey, writable: true)
                         ?? throw new IOException("无法打开已加载的离线注册表。"))
                     {
                         SafeOfflineRegistry.EnsureKeyInsideMountedHive(root.Handle, mountKey, mountKey);
                         stage = "写入失败";
+                        stageCode = "write_failed";
                         try
                         {
                             edit(root);
@@ -86,15 +98,16 @@ internal static class GpuRegistryEnhancement
                         }
                         catch (Exception error) when (!GuestVolumeBoundaryException.IsBoundaryFailure(error))
                         {
-                            Warn(stage, error.Message);
+                            Warn(stage, stageCode, error.Message, error);
                         }
 
                         stage = "键句柄关闭失败";
+                        stageCode = "close_failed";
                     }
                 }
                 catch (Exception error) when (!GuestVolumeBoundaryException.IsBoundaryFailure(error))
                 {
-                    Warn(stage, error.Message);
+                    Warn(stage, stageCode, error.Message, error);
                 }
                 finally
                 {
@@ -113,13 +126,13 @@ internal static class GpuRegistryEnhancement
                             if (!unload.Success)
                             {
                                 unloadFailure = $"{unload.Error}（{unload.ErrorSource}：{unload.Code}）";
-                                Warn("卸载失败且仍有残留挂载", unloadFailure);
+                                Warn("卸载失败且仍有残留挂载", "unload_failed", unloadFailure, unload.Exception);
                             }
                         }
                         catch (Exception error)
                         {
                             unloadFailure = error.Message;
-                            Warn("卸载失败且仍有残留挂载", unloadFailure);
+                            Warn("卸载失败且仍有残留挂载", "unload_failed", unloadFailure, error);
                         }
 
                         if (unloadFailure != null)
@@ -139,7 +152,7 @@ internal static class GpuRegistryEnhancement
         }
         catch (Exception error) when (!GuestVolumeBoundaryException.IsBoundaryFailure(error))
         {
-            Warn("临时操作执行或收尾失败", error.Message);
+            Warn("临时操作执行或收尾失败", "privilege_failed", error.Message, error);
         }
 
         if (unloadFailure != null)

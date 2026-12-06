@@ -51,6 +51,7 @@ public sealed partial class VirtualMachinesPage : Page
     private TextBlock? activeRenameLabel;
     private DateTime inlineRenameOpenedAtUtc;
     private bool committingRename;
+    private readonly HashSet<Guid> deletingVmIds = [];
 
     internal event Action<bool>? ImmersiveRequested;
 
@@ -73,6 +74,7 @@ public sealed partial class VirtualMachinesPage : Page
         VmList.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(OnVmListPointerCaptureLost), true);
         Dashboard.SetCache(ViewModel.Cache);
         Dashboard.ImmersiveRequested += SetImmersiveMode;
+        Dashboard.VmRemoved += OnDashboardVmRemoved;
         AddVmView.Closed += CloseAddVmView;
         AddVmView.Created += OnVmCreatedAsync;
         AddVmView.ConsoleRequested += OpenInstallConsoleAsync;
@@ -99,9 +101,12 @@ public sealed partial class VirtualMachinesPage : Page
             int version = ++selectionVersion;
             if (!await Dashboard.SelectAsync(ViewModel.Selected) && version == selectionVersion && !stopped)
             {
-                restoringSelection = true;
-                try { ViewModel.Selected = Dashboard.SelectedVm; SyncListSelectionToViewModel(); }
-                finally { restoringSelection = false; }
+                if (Dashboard.SelectedVm is { } existing && ViewModel.ContainsVm(existing.Id))
+                {
+                    restoringSelection = true;
+                    try { ViewModel.Selected = existing; SyncListSelectionToViewModel(); }
+                    finally { restoringSelection = false; }
+                }
             }
         }, ShowNotice);
     }
@@ -439,6 +444,7 @@ public sealed partial class VirtualMachinesPage : Page
         {
             Text = L10n.Get("Cp_MenuDelete"),
             Foreground = deleteBrush,
+            IsEnabled = !deletingVmIds.Contains(entry.Vm.Id),
             Icon = new FontIcon { Glyph = "\uE74D", Foreground = deleteBrush }
         };
         deleteItem.Click += async (_, _) => await UiEvent.RunAsync(() => ShowDeleteVmDialogAsync(entry.Vm), ShowNotice);
@@ -699,8 +705,41 @@ public sealed partial class VirtualMachinesPage : Page
         await FileShell.RevealInExplorerAsync(cfgPath, L10n.Format("Dev_OpenFolderFailed", cfgPath));
     }
 
+    private void OnDashboardVmRemoved(Guid vmId)
+    {
+        if (stopped) return;
+        bool initiatedByUser = deletingVmIds.Contains(vmId);
+        bool removed = HandleVmUnregistered(vmId, initiatedByUser);
+        if (!initiatedByUser)
+        {
+            if (removed)
+                ShowNotice(L10n.Get("Dash_VmRemoved"), InfoBarSeverity.Warning);
+            if (!ViewModel.RefreshCommand.IsRunning)
+                _ = UiEvent.RunAsync(async () =>
+                {
+                    await ViewModel.RefreshCommand.ExecuteAsync(null);
+                    SyncListSelectionToViewModel();
+                    SyncRightPaneVisibility();
+                }, ShowNotice);
+        }
+    }
+
+    private bool HandleVmUnregistered(Guid vmId, bool initiatedByUser)
+    {
+        if (stopped) return false;
+        if (initiatedByUser)
+            ViewModel.MarkUnregistered(vmId);
+        if (Dashboard.SelectedVm?.Id == vmId)
+            Dashboard.ClearRemovedVm(vmId);
+        bool removed = ViewModel.RemoveVm(vmId);
+        SyncListSelectionToViewModel();
+        SyncRightPaneVisibility();
+        return removed;
+    }
+
     private async Task ShowDeleteVmDialogAsync(VmListItem vm)
     {
+        if (deletingVmIds.Contains(vm.Id)) return;
         var deleteDisksCheck = new CheckBox
         {
             Content = L10n.Get("VmList_DeleteFiles")
@@ -817,12 +856,28 @@ public sealed partial class VirtualMachinesPage : Page
 
         ListNoticeBanner.Hide();
         bool purge = deleteDisksCheck.IsChecked == true;
-        var result = purge
-            ? await VmDeleteService.PurgeVmAsync(vm.Name, vm.Id)
-            : await VmDeleteService.DeleteVmAsync(vm.Name, vm.Id);
+        if (!deletingVmIds.Add(vm.Id)) return;
+        VmDeletionResult result;
+        try
+        {
+            // Hyper-V 完成注销后立即移出左侧列表并切走详情页，不等后续大磁盘删除或配置还原收尾。
+            void OnUnregistered() => DispatcherQueue.TryEnqueue(() => HandleVmUnregistered(vm.Id, initiatedByUser: true));
+            result = purge
+                ? await VmDeleteService.PurgeVmAsync(vm.Name, vm.Id, OnUnregistered)
+                : await VmDeleteService.DeleteVmAsync(vm.Name, vm.Id, OnUnregistered);
+            if (result.RegistrationState == VmRegistrationState.Unregistered)
+                HandleVmUnregistered(vm.Id, initiatedByUser: true);
+        }
+        finally
+        {
+            deletingVmIds.Remove(vm.Id);
+            ViewModel.ClearUnregisteredSuppression(vm.Id);
+        }
         if (result.Success || result.RegistrationState != VmRegistrationState.Registered)
         {
+            await (ViewModel.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
             await ViewModel.RefreshCommand.ExecuteAsync(null);
+            SyncListSelectionToViewModel();
             SyncRightPaneVisibility();
         }
         if (!result.Success)

@@ -292,7 +292,7 @@ public sealed partial class ConsoleWindow
         if (!autoDynamic && (UsesGuestDesktopScale || zoom == 0) && !manualWindowSize && !fullscreen && windowed.State == Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
             FitWindowToAspect(width, height);
         else if (ShouldAutoResizeGuest() && ViewportNeedsGuestResize(width, height))
-            ScheduleAutoGuestResize();
+            ScheduleAutoGuestResize(resetAttempts: guestLoggedIn);
         SizeSurface();
         Render();
     }
@@ -664,21 +664,27 @@ public sealed partial class ConsoleWindow
             return;
         userResizePending = false;
         var source = connection;
-        long token = await EnsureResizeFreezeVisibleAsync(source, targetW, targetH);
-        if (closing || token != resizeFreezeToken || source != connection || !ShouldAutoResizeGuest() ||
-            !TryGetViewportPixelSize(out int latestW, out int latestH))
+        // 仅在已完成登录且首次发送时抓取冻结帧；重连/通道尚未就绪的重试阶段避免每 400ms 反复回读 GPU 帧并闪烁遮罩。
+        bool useFreeze = guestLoggedIn && autoResizeAttempts == 0;
+        long token = 0;
+        if (useFreeze)
         {
-            if (token == resizeFreezeToken) ClearResizeFreeze();
-            return;
-        }
-        targetW = latestW;
-        targetH = latestH;
-        targetScale = EffectiveDesktopScale(targetW);
-        if (liveSize is { } curLive && Math.Abs(curLive.Width - targetW) <= 4 && Math.Abs(curLive.Height - targetH) <= 4 &&
-            appliedGuestScale == targetScale)
-        {
-            ClearResizeFreeze();
-            return;
+            token = await EnsureResizeFreezeVisibleAsync(source, targetW, targetH);
+            if (closing || token != resizeFreezeToken || source != connection || !ShouldAutoResizeGuest() ||
+                !TryGetViewportPixelSize(out int latestW, out int latestH))
+            {
+                if (token == resizeFreezeToken) ClearResizeFreeze();
+                return;
+            }
+            targetW = latestW;
+            targetH = latestH;
+            targetScale = EffectiveDesktopScale(targetW);
+            if (liveSize is { } curLive && Math.Abs(curLive.Width - targetW) <= 4 && Math.Abs(curLive.Height - targetH) <= 4 &&
+                appliedGuestScale == targetScale)
+            {
+                ClearResizeFreeze();
+                return;
+            }
         }
         resizeTargetSize = (targetW, targetH);
         SuppressAutoRelativeMouse(1500);
@@ -688,7 +694,8 @@ public sealed partial class ConsoleWindow
             appliedGuestScale = targetScale;
             return;
         }
-        if (token == resizeFreezeToken) ClearResizeFreeze();
+        if (useFreeze && token == resizeFreezeToken) ClearResizeFreeze();
+        else resizeTargetSize = null;
         if (++autoResizeAttempts < 6)
         {
             autoResizeTimer.Interval = TimeSpan.FromMilliseconds(400);

@@ -72,6 +72,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
     private VmListItem[] currentVisible = [];
     private IReadOnlyList<VmGroup> groups = [];
     private readonly HashSet<Guid> collapsedGroupIds = [];
+    private readonly HashSet<Guid> suppressedRemovedIds = [];
     private bool hasLoadedOnce, lastLoadSucceeded;
     private VmListItem? selected;
     private string filter = "";
@@ -108,6 +109,27 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
 
     public void Cancel() => RefreshCommand.Cancel();
 
+    internal bool ContainsVm(Guid vmId) => all.Any(vm => vm.Id == vmId);
+
+    internal void MarkUnregistered(Guid vmId) => suppressedRemovedIds.Add(vmId);
+
+    internal void ClearUnregisteredSuppression(Guid vmId) => suppressedRemovedIds.Remove(vmId);
+
+    internal bool RemoveVm(Guid vmId)
+    {
+        var target = all.FirstOrDefault(vm => vm.Id == vmId);
+        if (target == null) return false;
+
+        int previousVisibleIndex = Array.FindIndex(currentVisible, vm => vm.Id == vmId);
+        target.PropertyChanged -= OnVmPropertyChanged;
+        all = all.Where(vm => vm.Id != vmId).ToArray();
+        Cache.Invalidate(vmId);
+        Cache.Retain(all.Select(vm => vm.Id).ToHashSet());
+        ApplyFilter(preferredFallbackIndex: previousVisibleIndex);
+        OnPropertyChanged(nameof(IsEmptyHost));
+        return true;
+    }
+
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
         try
@@ -133,6 +155,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
             foreach (var row in response.Data!.VirtualMachines)
             {
                 var id = Guid.Parse(row.Key);
+                if (suppressedRemovedIds.Contains(id)) continue;
                 previous.TryGetValue(id, out var old);
                 var name = row.Get(VmIdentityFields.Name);
                 var state = row.Get(VmIdentityFields.State);
@@ -174,7 +197,7 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
         if (args.PropertyName == nameof(VmListItem.IsRunning)) ApplyFilter();
     }
 
-    private void ApplyFilter()
+    private void ApplyFilter(int preferredFallbackIndex = -1)
     {
         var selectedId = Selected?.Id;
         var visible = all.Where(vm => vm.Name.Contains(Filter, StringComparison.CurrentCultureIgnoreCase)
@@ -192,7 +215,12 @@ public sealed partial class VirtualMachinesPageViewModel : ObservableObject
 
         currentVisible = visible;
         RebuildSidebarEntries(visible);
-        Selected = Items.FirstOrDefault(vm => vm.Id == selectedId) ?? Items.FirstOrDefault();
+        var fallback = Items.Count == 0
+            ? null
+            : preferredFallbackIndex >= 0
+                ? Items[Math.Clamp(preferredFallbackIndex, 0, Items.Count - 1)]
+                : Items[0];
+        Selected = Items.FirstOrDefault(vm => vm.Id == selectedId) ?? fallback;
     }
 
     private void RebuildSidebarEntries(VmListItem[] visible)

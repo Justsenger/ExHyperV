@@ -5,6 +5,11 @@ using ExHyperV.Services;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines;
 
+internal sealed class VmRemovedFromHostException(Guid vmId, string message) : InvalidOperationException(message)
+{
+    internal Guid VmId { get; } = vmId;
+}
+
 public sealed class VmInfoCache
 {
     internal VmSettingsCache Settings { get; } = new();
@@ -45,7 +50,8 @@ public sealed class VmInfoCache
                 var result = await Task.Run(() => query.QueryAsync(new VmQueryRequest(VmDashboardView.ConfigurationFields, (Guid[])[id]), token), token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 if (!result.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(result));
-                var row = result.Data!.VirtualMachines.FirstOrDefault() ?? throw new InvalidOperationException(L10n.Get("Dash_VmNotInHost"));
+                var row = result.Data!.VirtualMachines.FirstOrDefault()
+                    ?? throw new VmRemovedFromHostException(id, L10n.Get("Dash_VmNotInHost"));
                 if (revisions.GetValueOrDefault(id) != revision) continue;
                 details[id] = new(row, DateTimeOffset.UtcNow, revision);
                 return row;

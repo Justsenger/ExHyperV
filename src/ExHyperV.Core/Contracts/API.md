@@ -663,7 +663,7 @@ public static async Task<ConsoleDisconnectInfo> ObserveConsoleAsync(
 
 <!-- api-reference:start -->
 
-<!-- source-sha256: fe79b39a5d80fc64e966e516f5f91e3e8c4f4134dce6a9e009cf58a746363f45 -->
+<!-- source-sha256: 093b753e7be8b210267cb0f50b14e5ff181fdfab9f4c8cde1910473b02b0ef6f -->
 
 程序集：`ExHyperV.Core.dll`，版本：`2.0.0-Alpha`。
 
@@ -30156,9 +30156,9 @@ public Guid? VmId { get; init; }
 
 | 成员 | 说明 |
 | --- | --- |
-| [` public static async Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId) `](#api-efc4cae2801b6dbc) | 保存恢复配置后注销一台虚拟机，保留其磁盘文件。 |
+| [` public static Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId) `](#api-efc4cae2801b6dbc) | 保存恢复配置后注销一台虚拟机，保留其磁盘文件。 |
 | [` public static async Task<ApiResponse<PurgePreview>> PreviewPurgeAsync(Guid vmId) `](#api-313eb39e56fc2f69) | 只读收集当前可证明属于该虚拟机的配置和磁盘清理目标。 |
-| [` public static async Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId) `](#api-53daa375428d2e8e) | 注销一台虚拟机，并删除已确认由它独占的配置和磁盘文件。 |
+| [` public static Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId) `](#api-53daa375428d2e8e) | 注销一台虚拟机，并删除已确认由它独占的配置和磁盘文件。 |
 
 #### 详细说明
 
@@ -30175,7 +30175,7 @@ public static class VmDeleteService
 ##### 注销虚拟机（方法）
 
 ```csharp
-public static async Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId);
+public static Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId);
 ```
 
 保存恢复配置后注销一台虚拟机，保留其磁盘文件。
@@ -30214,7 +30214,7 @@ public static async Task<ApiResponse<PurgePreview>> PreviewPurgeAsync(Guid vmId)
 ##### 删除虚拟机及专属文件（方法）
 
 ```csharp
-public static async Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId);
+public static Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId);
 ```
 
 注销一台虚拟机，并删除已确认由它独占的配置和磁盘文件。

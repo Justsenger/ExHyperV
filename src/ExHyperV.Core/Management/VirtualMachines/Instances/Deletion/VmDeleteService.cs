@@ -71,7 +71,10 @@ public static class VmDeleteService
     /// <step>调用 <c>DeleteVmAsync</c>。Core 先保存不含磁盘副本的恢复配置，再注销虚拟机并将配置放回原目录。</step>
     /// <step>读取 <c>VmDeletionResult</c>，分别确认注销状态和配置保留情况。处理多台虚拟机时，由调用方逐次提交并记录每台结果。</step>
     /// </instanceentry>
-    public static async Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId)
+    public static Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId) =>
+        DeleteVmAsync(vmName, vmId, onUnregistered: null);
+
+    internal static async Task<VmDeletionResult> DeleteVmAsync(string vmName, Guid vmId, Action? onUnregistered)
     {
         string recoveryRoot = Path.Combine(Path.GetTempPath(), "ExHyperV", "DeleteRecovery", Guid.NewGuid().ToString("N"));
         string? recoveryPackage = null;
@@ -109,6 +112,8 @@ public static class VmDeleteService
                     destroyAttempted = true;
                     var destroy = await DestroyAsync(vmName, vmId);
                     state = destroy.RegistrationState;
+                    if (state == VmRegistrationState.Unregistered)
+                        InvokeUnregisteredCallback(onUnregistered);
                     if (!destroy.Success)
                         result = destroy with { RecoveryPath = recoveryPackage, RetainedPaths = [recoveryPackage] };
                     else
@@ -163,7 +168,10 @@ public static class VmDeleteService
     /// <step>确认使用彻底删除模式后调用 <c>PurgeVmAsync</c>，传入目标 GUID 和显示名称。处理多台虚拟机时，由调用方逐次提交并决定遇到失败是否继续。</step>
     /// <step>读取删除结果及保留路径。共享磁盘、依赖无法确认的磁盘和清理失败的文件会保留并报告。</step>
     /// </instanceentry>
-    public static async Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId)
+    public static Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId) =>
+        PurgeVmAsync(vmName, vmId, onUnregistered: null);
+
+    internal static async Task<VmDeletionResult> PurgeVmAsync(string vmName, Guid vmId, Action? onUnregistered)
     {
         VmRegistrationState state = VmRegistrationState.Unknown;
         var pendingPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -179,6 +187,8 @@ public static class VmDeleteService
             PurgeTargets targets = await CollectPurgeTargetsAsync(vmId.ToString("D"), forPurge: true);
             var destroy = await DestroyAsync(vmName, vmId);
             state = destroy.RegistrationState;
+            if (state == VmRegistrationState.Unregistered)
+                InvokeUnregisteredCallback(onUnregistered);
             if (!destroy.Success) return destroy;
 
             var plan = targets.DiskPlan!;
@@ -280,6 +290,13 @@ public static class VmDeleteService
         {
             return new(false, state, null, pendingPaths.Where(path => !IsPathMissing(path)).ToArray(), ex.Message) { Failure = ApiFailure.From(ex) };
         }
+    }
+
+    private static void InvokeUnregisteredCallback(Action? onUnregistered)
+    {
+        if (onUnregistered == null) return;
+        try { onUnregistered(); }
+        catch (Exception error) { CoreDiagnostics.Report("DeleteObserverFailed", error: error); }
     }
 
     internal static async Task<ApiResponse<List<string>>> ReadRegisteredDiskPathsAsync()
