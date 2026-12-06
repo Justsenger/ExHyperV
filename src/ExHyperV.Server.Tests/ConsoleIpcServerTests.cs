@@ -49,6 +49,7 @@ public sealed partial class ConsoleFanoutTests
     [TestMethod, DataRow(true), DataRow(false)]
     public async Task DefaultProviderFallsBackPerDeliveryAndRevokedViewerReceivesZeroNewFrames(bool namedPipe)
     {
+        if (!ConsoleH264Encoder.HardwareAvailable) Assert.Inconclusive("Hardware H.264 encoding is unavailable.");
         using var peer = new ConsoleIpcTestPeer(namedPipe) { Gpu = true };
         await using var host = await IpcHost(peer);
         var login = await Login(host);

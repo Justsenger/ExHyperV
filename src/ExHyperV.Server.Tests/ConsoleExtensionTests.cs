@@ -114,6 +114,7 @@ public sealed partial class ConsoleFanoutTests
     [DataRow(true, "silent")]
     public async Task UnopenableGpuSurfaceFallsBackOnlyForItsEncoder(bool service, string firstFrame)
     {
+        if (!ConsoleH264Encoder.HardwareAvailable) Assert.Inconclusive("Hardware H.264 encoding is unavailable.");
         var fake = new ExtensionConsole { FrameBeforeSubscription = firstFrame == "before-subscription" };
         var provider = new Provider(fake);
         var independent = (GpuPath)fake.OpenDelivery();

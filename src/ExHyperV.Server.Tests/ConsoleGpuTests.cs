@@ -113,7 +113,7 @@ public sealed unsafe class ConsoleGpuTests
         Assert.AreEqual(2UL, frame.ReturnKey);
 
         using var encoder = ConsoleH264Encoder.TryCreate(320, 240, true, out _, texture.Adapter);
-        if (encoder is not null)
+        if (ConsoleH264Encoder.Probe.VideoProcessorAvailable && encoder is { IsHardware: true })
         {
             bool ok = encoder.EncodePacket([], 0, 0, true, frame, out var packet, out bool key);
             using (packet)
