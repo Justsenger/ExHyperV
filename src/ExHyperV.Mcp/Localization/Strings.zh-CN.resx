@@ -2535,4 +2535,10 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Audio_InvalidConversionFormat" xml:space="preserve">
     <value>PCM 转换支持 1 至 8 个声道，采样率范围为 8000 至 192000 Hz。</value>
   </data>
+  <data name="Local_StatePathReparse" xml:space="preserve">
+    <value>状态路径不能是重解析点。</value>
+  </data>
+  <data name="Task_LockTimeout" xml:space="preserve">
+    <value>等待任务存储锁超时。</value>
+  </data>
 </root>

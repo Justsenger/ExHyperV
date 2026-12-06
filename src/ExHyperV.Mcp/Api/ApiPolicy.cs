@@ -50,15 +50,27 @@ public sealed class ApiPolicy(ApiCatalog catalog, McpLaunchOptions launch)
         if (launch.AllowedIsoPaths is not { Count: > 0 }) return false;
         Type? owner = member as Type ?? member.DeclaringType;
         return owner == typeof(IsoBuilderService)
-            || owner == typeof(VmStorageService) && member.Name is nameof(VmStorageService.ModifyDvdDrivePathAsync) or nameof(VmStorageService.AddDriveAsync)
+            || owner == typeof(ExHyperV.Vmcx.VmcxDocument)
+            || owner == typeof(ExHyperV.Vmcx.VmcxEditSession)
+            || owner == typeof(VmImportService)
+            || owner == typeof(VmStorageService) && member.Name is nameof(VmStorageService.ModifyDvdDrivePathAsync)
+                or nameof(VmStorageService.ModifyHardDrivePathAsync)
+                or nameof(VmStorageService.AddDriveAsync)
+                or nameof(VmStorageService.PrepareAddRequest)
+                or nameof(VmStorageService.ReconnectParentDiskAsync)
+            || owner == typeof(HostDiskService) && member.Name is nameof(HostDiskService.MountDiskImageAsync)
+                or nameof(HostDiskService.MountVhdxAsync)
             || owner == typeof(WindowsInstallationMedia) && member.Name == nameof(WindowsInstallationMedia.ProbeAsync);
     }
 
     private bool IsBlockedByVmScope(MemberInfo member, string group, bool write = false)
     {
         Type? owner = member as Type ?? member.DeclaringType;
-        if (owner == typeof(VmGroupService) || owner == typeof(HostSystemInfoService)
-            && member.Name == nameof(HostSystemInfoService.TryReadVmMemoryNodePlacements)) return true;
+        if (owner == typeof(VmGroupService)
+            || owner == typeof(HostSystemInfoService) && member.Name == nameof(HostSystemInfoService.TryReadVmMemoryNodePlacements)
+            || owner == typeof(HyperVSwitchService) && member.Name is nameof(HyperVSwitchService.GetNetworkInfoAsync)
+                or nameof(HyperVSwitchService.GetFullSwitchNetworkStateAsync))
+            return true;
         if (group is "vm" or "devices" or "console" or "utilities") return true;
         if (group == "host" && (write || !catalog.ContractReviewed || !catalog.IsReadOnly(member)))
             return true;

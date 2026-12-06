@@ -161,4 +161,56 @@ public sealed class JournalAndTaskStoreTests
         Assert.AreEqual("Completed", row.GetProperty("State").GetString());
         journal.Forget(id);
     }
+
+    [TestMethod]
+    public async Task TaskStoreTrimsOversizedInlineMediaOnDiskWhilePreservingMemoryCopy()
+    {
+        using var store = new PersistentTaskStore(directory);
+        var task = await store.CreateTaskAsync();
+        string largeBase64 = new('A', PersistentTaskStore.MaxPersistedInlineMediaChars + 1024);
+        var fullPayload = JsonSerializer.SerializeToElement(new
+        {
+            content = new object[]
+            {
+                new { type = "image", mimeType = "image/png", data = largeBase64 },
+                new { type = "text", text = "summary" }
+            }
+        });
+        await store.SetCompletedAsync(task.TaskId, fullPayload);
+
+        // In-memory task keeps full inline image block for the active process.
+        var inMemory = (await store.GetTaskAsync(task.TaskId))!;
+        Assert.AreEqual("image", inMemory.Result!.Value.GetProperty("content")[0].GetProperty("type").GetString());
+        Assert.AreEqual(largeBase64.Length, inMemory.Result!.Value.GetProperty("content")[0].GetProperty("data").GetString()!.Length);
+
+        // On-disk JSON replaces oversized inline base64 with compact placeholder text.
+        string diskText = File.ReadAllText(Path.Combine(directory, task.TaskId + ".json"));
+        Assert.IsFalse(diskText.Contains(largeBase64, StringComparison.Ordinal));
+        Assert.Contains("omitted image payload", diskText);
+    }
+
+    [TestMethod]
+    public async Task JournalEvictsAnonymousVerificationReceiptsAtCapWhilePreservingKeyedReceipts()
+    {
+        var journal = new InvocationJournal(directory);
+        var emptyArgs = JsonDocument.Parse("{}").RootElement;
+
+        // 1 explicit keyed receipt with RequiresVerification must survive eviction.
+        await journal.RunAsync("explicit-key-1", "test_tool", emptyArgs,
+            () => Task.FromResult(ToolReply.Error("uncertain", ApiErrorKind.OutcomeUnknown)));
+
+        // Fill remaining 1023 slots with anonymous RequiresVerification receipts, then add 1 more anonymous call.
+        for (int i = 0; i < 1024; i++)
+        {
+            await journal.RunAsync(null, "anon_tool", emptyArgs,
+                () => Task.FromResult(ToolReply.Error("anon uncertain", ApiErrorKind.OutcomeUnknown)));
+        }
+
+        var firstPage = JsonSerializer.SerializeToElement(journal.List(offset: 0, limit: 100));
+        int total = firstPage.GetProperty("total").GetInt32();
+        Assert.IsTrue(total < 1024 && total >= 960, $"Expected batch eviction below 1024, got {total}.");
+        var tailPage = JsonSerializer.SerializeToElement(journal.List(offset: Math.Max(0, total - 50), limit: 100));
+        var entries = tailPage.GetProperty("entries").EnumerateArray().ToList();
+        Assert.IsTrue(entries.Any(e => e.GetProperty("Tool").GetString() == "test_tool"));
+    }
 }

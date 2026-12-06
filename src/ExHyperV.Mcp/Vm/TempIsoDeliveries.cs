@@ -188,24 +188,60 @@ public sealed class TempIsoDeliveries
                 TryDeleteFile(isoFile);
                 TryDeleteFile(pidFile);
             }
+            foreach (string pidFile in Directory.EnumerateFiles(directory, "deliver-*.iso.pid"))
+            {
+                if (!IsProcessSignatureAlive(File.ReadAllText(pidFile).Trim()))
+                {
+                    string isoFile = pidFile[..^4];
+                    TryDeleteFile(isoFile);
+                    TryDeleteFile(pidFile);
+                }
+            }
         }
         catch { }
     }
 
-    private static bool IsProcessSignatureAlive(string content)
+    internal static bool IsProcessSignatureAlive(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
         string[] parts = content.Split(':', 2);
-        if (!int.TryParse(parts[0], out int pid)) return false;
+        if (!int.TryParse(parts[0], out int pid) || pid <= 0) return false;
+        Process proc;
         try
         {
-            using var proc = Process.GetProcessById(pid);
-            if (proc.HasExited) return false;
-            if (parts.Length == 2 && long.TryParse(parts[1], out long expectedTicks))
-                return proc.StartTime.ToUniversalTime().Ticks == expectedTicks;
+            proc = Process.GetProcessById(pid);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5)
+        {
             return true;
         }
-        catch { return false; }
+        catch
+        {
+            return false;
+        }
+
+        using (proc)
+        {
+            try
+            {
+                if (proc.HasExited) return false;
+                if (parts.Length == 2 && long.TryParse(parts[1], out long expectedTicks))
+                    return proc.StartTime.ToUniversalTime().Ticks == expectedTicks;
+                return true;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5)
+            {
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 
     private static string DefaultIsoDirectory()
@@ -309,8 +345,18 @@ public sealed class TempIsoDeliveries
                 if (count == 0)
                     throw new ArgumentException(L.Get("Iso_NoFilesFound"));
 
+                string pidPath = isoPath + ".pid";
+                string tempPidPath = $"{pidPath}.{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    File.WriteAllText(tempPidPath, CurrentProcessSignature());
+                    File.Move(tempPidPath, pidPath, overwrite: true);
+                }
+                finally
+                {
+                    TryDeleteFile(tempPidPath);
+                }
                 buildIso(stagingDir, isoPath, cleanLabel);
-                try { File.WriteAllText(isoPath + ".pid", CurrentProcessSignature()); } catch { }
                 return (count, bytes);
             }, cancellationToken);
         }

@@ -230,6 +230,7 @@ public sealed class ConsoleSessionTools
         if (connectTimeoutSeconds is < 1 or > 120) throw new ArgumentException(L.Get("Con_ConnectTimeoutRange"));
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
 
+        using var lease = sessions.Use(sessionId);
         var session = await sessions.ReconnectAsync(sessionId, backend, width, height, desktopScale, connectTimeoutSeconds, waitForFirstFrameMs, cancellationToken, wakeOnBlank);
         session.RecordScreenInspection();
         var (image, marks) = await CaptureSessionVisualAsync(
@@ -262,16 +263,12 @@ public sealed class ConsoleSessionTools
         requireAdministrator();
         if (waitForFirstFrameMs is < 0 or > 30000) throw new ArgumentException(L.Get("Con_WaitFirstFrameRange"));
 
-        Guid vmId;
-        string targetCheckpointId;
-        using (var lease = sessions.Use(sessionId))
-        {
-            var session = (ManagedConsoleSession)lease.Value;
-            vmId = session.VmId;
-            targetCheckpointId = !string.IsNullOrWhiteSpace(checkpointId)
-                ? checkpointId.Trim()
-                : session.BoundCheckpointId ?? throw new ArgumentException(L.Get("Con_NoBoundCheckpoint"));
-        }
+        using var lease = sessions.Use(sessionId);
+        var session = (ManagedConsoleSession)lease.Value;
+        Guid vmId = session.VmId;
+        string targetCheckpointId = !string.IsNullOrWhiteSpace(checkpointId)
+            ? checkpointId.Trim()
+            : session.BoundCheckpointId ?? throw new ArgumentException(L.Get("Con_NoBoundCheckpoint"));
 
         string appliedName = await applyCheckpoint(vmId, targetCheckpointId);
         var reconnected = await sessions.ReconnectAsync(sessionId, backend, null, null, null, null, waitForFirstFrameMs, cancellationToken, wakeOnBlank: true);

@@ -37,7 +37,7 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         {
             if (handle.ValueKind != JsonValueKind.String || !handle.TryGetGuid(out var id))
                 throw new ArgumentException(L.Format("Codec_ValueRequired", "$handle"));
-            if (operation != null) objects.Acquire(id, operation.Held);
+            if (operation != null) lock (operation) objects.Acquire(id, operation.Held);
             object value = objects.Get(id);
             if (type == typeof(ReadOnlyMemory<byte>) && value is byte[] memory) return new ReadOnlyMemory<byte>(memory);
             if (type == typeof(Memory<byte>) && value is byte[] buffer) return new Memory<byte>(buffer);
@@ -254,6 +254,20 @@ public sealed class ApiCodec(ApiCatalog catalog, ApiObjects objects, ApiPolicy? 
         || name.Contains("AuthToken", StringComparison.OrdinalIgnoreCase);
     public object? Pack(object? value, bool owned = true, int depth = 8, bool retain = false, Guid? parent = null) =>
         Pack(value, owned, depth, retain, parent, false, new(ReferenceEqualityComparer.Instance));
+
+    internal bool TryTransferPacket(object?[] packet, out object?[] arguments)
+    {
+        arguments = packet;
+        var frames = packet.OfType<ConsoleFrame>().ToArray();
+        if (frames.Length == 0) return true;
+        // Collect metadata while the queue still owns every lease. After registration a client can release its ID.
+        var metadata = frames.Select(frame => (Dictionary<string, object?>)Snapshot(frame)!).ToArray();
+        if (!objects.TryAddFrames(frames, out var ids)) return false;
+        for (int i = 0; i < ids.Length; i++) metadata[i]["$handle"] = ids[i];
+        int index = 0;
+        arguments = packet.Select(value => value is ConsoleFrame ? metadata[index++] : value).ToArray();
+        return true;
+    }
 
     // Event snapshots never allocate handles. Dropping a packet then also drops all its data.
     internal object? Snapshot(object? value, int depth = 4) =>

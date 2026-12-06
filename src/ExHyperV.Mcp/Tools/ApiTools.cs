@@ -96,47 +96,77 @@ public sealed class ApiTools(ApiCatalog catalog, ApiObjects objects, ApiCodec co
 
     [McpServerTool(Name = "core_api_get", Title = "Read Core Property or Field", ReadOnly = true, OpenWorld = true)]
     [Description("Read a public property, indexer, constant, or field. Binary payloads are returned as Base64 or chunked handles.")]
-    public Task<CallToolResult> Get(string apiId, Guid? target = null, JsonElement? arguments = null, string[]? typeArguments = null) => ToolReply.Run(() =>
+    public Task<CallToolResult> Get(string apiId, Guid? target = null, JsonElement? arguments = null, string[]? typeArguments = null,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
-        using var lease = target.HasValue ? objects.Use(target.Value) : null;
-        object? instance = lease?.Value;
         var definition = catalog.Find(apiId);
         policy.Demand(definition);
+        objects.RequireCapacity();
+        using var lease = target.HasValue ? objects.Use(target.Value) : null;
+        object? instance = lease?.Value;
         MemberInfo member = catalog.Close(definition, typeArguments, null, instance);
-        object? result = member switch
+        var callGate = target.HasValue ? objects.Calls(target.Value) : null;
+        if (callGate != null) await callGate.WaitAsync(cancellationToken);
+        var tempOp = new ApiOperation { Feed = new(codec) };
+        try
         {
-            PropertyInfo { GetMethod.IsPublic: true } or FieldInfo when ApiCodec.IsSecretMemberName(member.Name) => L.Get("Codec_RedactedSecret"),
-            PropertyInfo property when instance is ConsoleFrame frame && property.Name == "Pixels" => frame.CopyPixels(),
-            PropertyInfo property when instance is ConsoleAudioPacket packet && property.Name == "Samples" => packet.CopySamples(),
-            PropertyInfo { GetMethod.IsPublic: true } property => property.GetValue(instance, IndexArguments(property, arguments ?? default)),
-            FieldInfo field => field.GetValue(instance),
-            _ => throw new ArgumentException(L.Get("Api_NotReadableMember"))
-        };
-        return Task.FromResult(ToolReply.Result(new { success = true, value = codec.Pack(result, owned: false, parent: target) }));
+            object? result = member switch
+            {
+                PropertyInfo { GetMethod.IsPublic: true } or FieldInfo when ApiCodec.IsSecretMemberName(member.Name) => L.Get("Codec_RedactedSecret"),
+                PropertyInfo property when instance is ConsoleFrame frame && property.Name == "Pixels" => frame.CopyPixels(),
+                PropertyInfo property when instance is ConsoleAudioPacket packet && property.Name == "Samples" => packet.CopySamples(),
+                PropertyInfo { GetMethod.IsPublic: true } property => property.GetValue(instance, IndexArguments(property, arguments ?? default, tempOp)),
+                FieldInfo field => field.GetValue(instance),
+                _ => throw new ArgumentException(L.Get("Api_NotReadableMember"))
+            };
+            return ToolReply.Result(new { success = true, value = codec.Pack(result, owned: false, parent: target) });
+        }
+        finally
+        {
+            objects.Return(tempOp.Held);
+            tempOp.Feed.Dispose();
+            tempOp.Cancellation.Dispose();
+            callGate?.Release();
+        }
     });
 
     [McpServerTool(Name = "core_api_set", Title = "Write Core Property or Field", Destructive = true, OpenWorld = true)]
     [Description("Assign a writable public property or field. Model edits still require calling the corresponding Core save method to take effect on the host.")]
-    public Task<CallToolResult> Set(string apiId, JsonElement value, Guid? target = null, JsonElement? arguments = null, string[]? typeArguments = null) => ToolReply.Run(() =>
+    public Task<CallToolResult> Set(string apiId, JsonElement value, Guid? target = null, JsonElement? arguments = null, string[]? typeArguments = null,
+        CancellationToken cancellationToken = default) => ToolReply.Run(async () =>
     {
         ToolReply.RequireAdministrator();
-        using var lease = target.HasValue ? objects.Use(target.Value) : null;
-        object? instance = lease?.Value;
         var definition = catalog.Find(apiId);
         policy.Demand(definition, write: true);
+        objects.RequireCapacity();
+        using var lease = target.HasValue ? objects.Use(target.Value) : null;
+        object? instance = lease?.Value;
         MemberInfo member = catalog.Close(definition, typeArguments, null, instance);
-        switch (member)
+        var callGate = target.HasValue ? objects.Calls(target.Value) : null;
+        if (callGate != null) await callGate.WaitAsync(cancellationToken);
+        var tempOp = new ApiOperation { Feed = new(codec) };
+        try
         {
-            case PropertyInfo property when ApiCatalog.Writable(property): property.SetValue(instance, codec.Decode(value, property.PropertyType, memberName: property.Name), IndexArguments(property, arguments ?? default)); break;
-            case FieldInfo { IsLiteral: false, IsInitOnly: false } field: field.SetValue(instance, codec.Decode(value, field.FieldType, memberName: field.Name)); break;
-            default: throw new ArgumentException(L.Get("Api_ReadOnlyMember"));
+            switch (member)
+            {
+                case PropertyInfo property when ApiCatalog.Writable(property): property.SetValue(instance, codec.Decode(value, property.PropertyType, tempOp, memberName: property.Name), IndexArguments(property, arguments ?? default, tempOp)); break;
+                case FieldInfo { IsLiteral: false, IsInitOnly: false } field: field.SetValue(instance, codec.Decode(value, field.FieldType, tempOp, memberName: field.Name)); break;
+                default: throw new ArgumentException(L.Get("Api_ReadOnlyMember"));
+            }
+            return ToolReply.Result(new { success = true });
         }
-        return Task.FromResult(ToolReply.Result(new { success = true }));
+        finally
+        {
+            objects.Return(tempOp.Held);
+            tempOp.Feed.Dispose();
+            tempOp.Cancellation.Dispose();
+            callGate?.Release();
+        }
     });
 
-    private object?[] IndexArguments(PropertyInfo property, JsonElement arguments) => property.GetIndexParameters().Select(parameter =>
+    private object?[] IndexArguments(PropertyInfo property, JsonElement arguments, ApiOperation operation) => property.GetIndexParameters().Select(parameter =>
         arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(parameter.Name!, out var input)
-            ? codec.Decode(input, parameter.ParameterType, memberName: parameter.Name) : parameter.HasDefaultValue ? parameter.DefaultValue : throw new ArgumentException(L.Format("Api_MissingIndexerArg", parameter.Name))).ToArray();
+            ? codec.Decode(input, parameter.ParameterType, operation, memberName: parameter.Name) : parameter.HasDefaultValue ? parameter.DefaultValue : throw new ArgumentException(L.Format("Api_MissingIndexerArg", parameter.Name))).ToArray();
 
     [McpServerTool(Name = "core_operation_status", Title = "Get Core Operation Status", ReadOnly = true, OpenWorld = false)]
     [Description("Read background operation state, final result, progress events, and pending callbacks.")]

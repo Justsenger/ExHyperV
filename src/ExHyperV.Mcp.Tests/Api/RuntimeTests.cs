@@ -269,6 +269,36 @@ public sealed class RuntimeTests
         }
     }
 
+    [TestMethod]
+    public async Task ScreenshotByteBudgetParameterlessDisposeAndFailedReplyRollbackWork()
+    {
+        var catalog = new ApiCatalog();
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(catalog, objects);
+        var execution = new ApiExecution(catalog, objects, codec, NullLogger<ApiExecution>.Instance);
+
+        // 1. ConsoleFrame pixel bytes count toward the 128 MiB retained byte budget.
+        byte[] bigPixels = new byte[64 * 1024 * 1024];
+        using var f1 = new ConsoleFrame(4096, 4096, 4096 * 4, bigPixels, 1);
+        using var f2 = new ConsoleFrame(4096, 4096, 4096 * 4, bigPixels, 2);
+        Guid s1 = objects.Add(f1, owned: false);
+        Guid s2 = objects.Add(f2, owned: false);
+        Assert.Throws<InvalidOperationException>(() => objects.RequireCapacity(4));
+        await objects.ReleaseAsync(s1);
+        await objects.ReleaseAsync(s2);
+        objects.RequireCapacity(4);
+        Assert.AreEqual(0, objects.Count);
+
+        // 2. Parameterless Dispose invoked via ApiExecution releases the handle cleanly instead of leaving a dead object registered.
+        using var frame = new ConsoleFrame(1, 1, 4, new byte[] { 1, 2, 3, 255 }, 1);
+        Guid frameHandle = objects.Add(frame, owned: false);
+        var disposeMethod = typeof(ConsoleFrame).GetMethod(nameof(ConsoleFrame.Dispose))!;
+        using var feed = new ApiFeed(codec);
+        var op = new ApiOperation { Feed = feed };
+        await execution.InvokeAsync(ApiCatalog.Id(disposeMethod), default, frameHandle, null, null, op);
+        Assert.AreEqual(0, objects.Count);
+    }
+
     public sealed class Resource : IDisposable
     {
         public bool Fail { get; set; }

@@ -11,7 +11,7 @@ using ModelContextProtocol.Server;
 namespace ExHyperV.Mcp.Tools;
 
 [McpServerToolType]
-public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryService query, VmScopeGuard? scopeGuard = null)
+public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryService query, VmScopeGuard? scopeGuard = null, McpLaunchOptions? launch = null)
 {
     private readonly VmScopeGuard scopeGuard = scopeGuard ?? VmScopeGuard.Unrestricted;
 
@@ -108,13 +108,19 @@ public sealed class GpuTools(GpuSessions sessions, VmGpuService gpu, VmQueryServ
     public Task<CallToolResult> LinuxBundle(Guid sessionId, Guid requestId, GpuLinuxBundleSource source,
         [Description("Local .zip bundle path when source is LocalFile, or null when Online.")] string? localBundlePath = null,
         CancellationToken cancellationToken = default) =>
-        Change(sessionId, session => session.SubmitDecisionAsync(new GpuLinuxBundleSelection(requestId, source,
-            string.IsNullOrEmpty(localBundlePath) ? localBundlePath : LocalFilePaths.Normalize(localBundlePath))), cancellationToken);
+        Change(sessionId, session => session.SubmitDecisionAsync(
+            (GpuLinuxBundleSelection)LocalFilePaths.NormalizeModel(
+                new GpuLinuxBundleSelection(requestId, source, localBundlePath),
+                launch?.AllowedIsoPaths)!), cancellationToken);
 
     [McpServerTool(Name = "gpu_linux_bundle_inspect", Title = "Inspect Local Linux GPU-PV Bundle", ReadOnly = true, OpenWorld = false)]
     [Description("Validate manifest, architecture, ELF64 binaries, and SHA-256 checksums of a local Linux GPU-PV .zip bundle.")]
     public Task<CallToolResult> InspectLinuxBundle(string bundlePath, CancellationToken cancellationToken = default) =>
-        ToolReply.Run(async () => ToolReply.From(await VmGpuService.InspectLinuxGpuPvBundleAsync(LocalFilePaths.Normalize(bundlePath), cancellationToken)));
+        ToolReply.Run(async () => ToolReply.From(await VmGpuService.InspectLinuxGpuPvBundleAsync(
+            launch?.AllowedIsoPaths is { Count: > 0 } roots
+                ? LocalFilePaths.ValidateIsoSource(bundlePath, roots)
+                : LocalFilePaths.Normalize(bundlePath),
+            cancellationToken)));
 
     [McpServerTool(Name = "gpu_deployment_cancel", Title = "Cancel GPU Deployment", Destructive = true, OpenWorld = false)]
     [Description("Request cancellation and wait for Core cleanup to settle.")]

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using ExHyperV.Mcp.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ExHyperV.Mcp.Tests.Hosting;
 
@@ -114,6 +115,58 @@ public sealed class ToolRegistryTests
         var groupEnum = apiListProps.GetProperty("group").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
         CollectionAssert.Contains(kindEnum, "Method");
         CollectionAssert.Contains(groupEnum, "host");
+    }
+
+    [TestMethod]
+    public async Task LiteProfileRuntimeStripsHiddenParametersBeforeInvokingTool()
+    {
+        var liteTools = ToolRegistry.Create(McpLaunchOptions.Parse(["--profile", "lite"]));
+        var liteWait = liteTools.Single(t => t.ProtocolTool.Name == "console_wait");
+
+        var objects = new ExHyperV.Mcp.Api.ApiObjects();
+        var fake = new ExHyperV.Mcp.Tests.Fakes.FakeConsoleConnection(ExHyperV.Services.ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+        {
+            OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(800, 600, 1); }
+        };
+        var sessions = new ExHyperV.Mcp.Console.ConsoleSessions(objects, (_, _) => fake);
+        var suite = new ExHyperV.Mcp.Tests.Fakes.ConsoleToolSuite(sessions, launch: McpLaunchOptions.Parse(["--profile", "lite"]));
+
+        var session = await sessions.ConnectAsync(new ExHyperV.Services.ConsoleConnectionOptions { VmId = Guid.NewGuid() }, ExHyperV.Services.ConsoleService.RdpBasicBackendId, 1000, CancellationToken.None);
+        var services = new ServiceCollection()
+            .AddSingleton(sessions)
+            .AddSingleton(suite.Vision)
+            .BuildServiceProvider();
+
+        // Pass hidden non-lite parameter settleMs=-999 alongside allowed timeoutMs=250 & untilIdle=true:
+        // without runtime filtering settleMs=-999 would fail Geom_SettleRange, with runtime filtering it is stripped!
+        var args = new Dictionary<string, System.Text.Json.JsonElement>
+        {
+            ["sessionId"] = System.Text.Json.JsonSerializer.SerializeToElement(session.SessionId),
+            ["timeoutMs"] = System.Text.Json.JsonSerializer.SerializeToElement(250),
+            ["untilIdle"] = System.Text.Json.JsonSerializer.SerializeToElement(true),
+            ["settleMs"] = System.Text.Json.JsonSerializer.SerializeToElement(-999)
+        };
+        var (s1, s2) = ExHyperV.Mcp.Tests.Fakes.LoopbackDuplexStream.CreatePair();
+        await using var server = ModelContextProtocol.Server.McpServer.Create(
+            new ModelContextProtocol.Server.StreamServerTransport(s1, s1),
+            new ModelContextProtocol.Server.McpServerOptions(),
+            loggerFactory: null,
+            serviceProvider: services);
+        var callParams = new ModelContextProtocol.Protocol.CallToolRequestParams { Name = "console_wait", Arguments = args };
+        var ctx = new ModelContextProtocol.Server.RequestContext<ModelContextProtocol.Protocol.CallToolRequestParams>(
+            server,
+            new ModelContextProtocol.Protocol.JsonRpcRequest { Method = "tools/call" },
+            callParams)
+        {
+            Services = services
+        };
+        var reply = await liteWait.InvokeAsync(ctx, CancellationToken.None);
+        Assert.IsFalse(reply.IsError == true);
+        Assert.IsFalse(ctx.Params!.Arguments!.ContainsKey("settleMs"));
+
+        await sessions.DisconnectAsync(session.SessionId);
+        await s1.DisposeAsync();
+        await s2.DisposeAsync();
     }
 
     [TestMethod]

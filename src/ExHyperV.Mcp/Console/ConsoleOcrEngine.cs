@@ -246,12 +246,14 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
             {
                 string usedLanguage = GetEngineLanguageTag(engine);
                 nint bitmap = CreateSoftwareBitmap(bgra, bgraLength, ocrW, ocrH);
+                bool completed = false;
                 try
                 {
                     nint asyncOp = StartRecognizeAsync(engine, bitmap);
                     try
                     {
                         WaitAsyncOperation(asyncOp, cancellationToken);
+                        completed = true;
                         nint ocrResult = GetAsyncResult(asyncOp);
                         try
                         {
@@ -261,13 +263,13 @@ internal sealed class WindowsConsoleOcrEngine : IConsoleOcrEngine
                     }
                     finally
                     {
-                        TryClose(asyncOp);
+                        if (completed) TryClose(asyncOp);
                         Release(asyncOp);
                     }
                 }
                 finally
                 {
-                    TryClose(bitmap);
+                    if (completed) TryClose(bitmap);
                     Release(bitmap);
                 }
             }

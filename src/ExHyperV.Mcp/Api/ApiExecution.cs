@@ -60,16 +60,16 @@ public sealed class ApiFeed(ApiCodec codec) : IDisposable
         lock (gate)
         {
             List<object> result = [];
+            bool limited = false;
             while (packets.Count > 0 && result.Count < limit)
             {
                 var packet = packets.Peek();
-                if (packet.Arguments.Any(item => item is ConsoleFrame) && !codec.CanRetain) break;
-                // Ownership of each retained frame now moves to the handle table.
-                result.Add(new { packet.Sequence, packet.Time, packet.Name, packet.RequestId,
-                    arguments = packet.Arguments.Select(item => item is ConsoleFrame image ? codec.Pack(image) : item).ToArray() });
+                if (!codec.TryTransferPacket(packet.Arguments, out var arguments)) { limited = true; break; }
+                // Ownership of each retained frame now moves atomically to the handle table.
+                result.Add(new { packet.Sequence, packet.Time, packet.Name, packet.RequestId, arguments });
                 packets.Dequeue();
             }
-            return new { events = result, dropped, remaining = packets.Count, resourceLimitReached = !codec.CanRetain };
+            return new { events = result, dropped, remaining = packets.Count, resourceLimitReached = limited || !codec.CanRetain };
         }
     }
 
@@ -83,7 +83,9 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     private readonly ConcurrentDictionary<Guid, Subscription> subscriptions = new();
     private readonly object lifecycle = new();
     private readonly SemaphoreSlim concurrency = new(8);
+    private readonly SemaphoreSlim stopGate = new(1, 1);
     private bool stopping;
+    private bool stopCompleted;
     private sealed record Subscription(EventInfo Event, ApiObjects.Lease? Lease, Delegate Handler, ApiFeed Feed);
 
     public ApiOperation Start(Func<ApiOperation, Task<object?>> action, bool retainResult = false, string? apiId = null)
@@ -140,9 +142,13 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
 
     public async Task<object?> InvokeAsync(string apiId, JsonElement arguments, Guid? targetId, string[]? typeArguments, string[]? methodArguments, ApiOperation operation)
     {
+        var definition = catalog.Find(apiId);
+        if (targetId is Guid handle && definition is MethodInfo { IsStatic: false, Name: "Dispose" or "DisposeAsync" } cleanup
+            && cleanup.GetParameters().Length == 0 && cleanup.DeclaringType!.IsInstanceOfType(objects.Get(handle)))
+            return await objects.ReleaseAsync(handle);
         object? target = targetId.HasValue ? Hold(targetId.Value, operation) : null;
         using var cancellation = target is GpuDeploymentSession gpu ? operation.Cancellation.Token.Register(gpu.RequestCancellation) : default;
-        var member = catalog.Close(catalog.Find(apiId), typeArguments, methodArguments, target);
+        var member = catalog.Close(definition, typeArguments, methodArguments, target);
         if (member is not MethodBase callable) throw new ArgumentException(L.Get("Exec_NotCallableMember"));
         if (callable is MethodInfo { IsStatic: false } && target == null) throw new ArgumentException(L.Get("Exec_InstanceRequiresTarget"));
         var callGate = targetId.HasValue ? objects.Calls(targetId.Value) : null;
@@ -182,7 +188,14 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         return member is ConstructorInfo ctor ? ctor.Invoke(values) : ((MethodInfo)member).Invoke(target, values);
     }
 
-    private object Hold(Guid id, ApiOperation operation) { objects.Acquire(id, operation.Held); return objects.Get(id); }
+    private object Hold(Guid id, ApiOperation operation)
+    {
+        lock (operation)
+        {
+            objects.Acquire(id, operation.Held);
+            return objects.Get(id);
+        }
+    }
 
     private object? Argument(ParameterInfo parameter, Dictionary<string, JsonElement> inputs, ApiOperation operation)
     {
@@ -203,26 +216,7 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         if (inputs.TryGetValue(parameter.Name!, out var value))
         {
             var decoded = codec.Decode(value, type == typeof(ReadOnlySpan<byte>) ? typeof(byte[]) : type, operation, memberName: parameter.Name);
-            var owner = parameter.Member.DeclaringType;
-            string method = parameter.Member.Name;
-            if (launch?.AllowedIsoPaths is { Count: > 0 } roots)
-            {
-                if (owner == typeof(VmCreateService) && decoded is ExHyperV.Models.VmCreationParameters creation
-                    && !string.IsNullOrEmpty(creation.IsoPath))
-                    creation.IsoPath = LocalFilePaths.ValidateIsoSource(creation.IsoPath, roots);
-                if (owner == typeof(WindowsUnattendedInstallService) && parameter.Name == "isoPath" && decoded is string iso)
-                    return LocalFilePaths.ValidateIsoSource(iso, roots);
-            }
-            if (owner == typeof(VmStorageService) && method == nameof(VmStorageService.GetVirtualDiskSizesAsync)
-                && decoded is IEnumerable<string> paths)
-                return paths.Select(LocalFilePaths.Normalize).ToArray();
-            if (decoded is string path && (owner == typeof(WindowsInstallationMedia) && method == nameof(WindowsInstallationMedia.ProbeAsync)
-                || owner == typeof(ExHyperV.Vmcx.VmcxDocument) && method == nameof(ExHyperV.Vmcx.VmcxDocument.Read)
-                || owner == typeof(VmStorageService) && (method == nameof(VmStorageService.InspectDifferencingChainAsync)
-                    || method == nameof(VmStorageService.GetMediaPathError) && !string.IsNullOrWhiteSpace(path))
-                || owner == typeof(VmGpuService) && method == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync)))
-                return LocalFilePaths.Normalize(path);
-            return decoded;
+            return LocalFilePaths.NormalizeArgument(parameter, decoded, launch?.AllowedIsoPaths);
         }
         if (parameter.HasDefaultValue) return parameter.DefaultValue;
         throw new ArgumentException(L.Format("Exec_MissingParam", parameter.Name));
@@ -246,10 +240,14 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         Type resultType = returnType.IsGenericType && (returnType.GetGenericTypeDefinition() == typeof(Task<>) || returnType.GetGenericTypeDefinition() == typeof(ValueTask<>))
             ? returnType.GetGenericArguments()[0] : returnType == typeof(Task) || returnType == typeof(ValueTask) ? typeof(object) : returnType;
         Guid id = Guid.NewGuid();
-        if (operation.Decisions.Count >= 64) throw new InvalidOperationException(L.Get("Exec_MaxCallbacks"));
         var decision = new ApiCallback(resultType, new(TaskCreationOptions.RunContinuationsAsynchronously), name, arguments.Select(value => codec.Snapshot(value)).ToArray());
-        operation.Decisions[id] = decision;
-        operation.Feed.Publish(name, arguments, id);
+        lock (operation)
+        {
+            if (operation.Decisions.Count >= 64) throw new InvalidOperationException(L.Get("Exec_MaxCallbacks"));
+            operation.Decisions[id] = decision;
+            try { operation.Feed.Publish(name, arguments, id); }
+            catch { operation.Decisions.TryRemove(id, out _); throw; }
+        }
         async Task<object?> Wait()
         {
             try { return await decision.Completion.Task.WaitAsync(operation.Cancellation.Token); }
@@ -274,8 +272,22 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         {
             if (operation.Task.IsCompleted || operation.Cancellation.IsCancellationRequested || !operation.Decisions.TryGetValue(requestId, out var decision))
                 throw new ArgumentException(L.Get("Exec_CallbackExpired"));
-            object? response = codec.Decode(value, decision.ReturnType, operation, memberName: string.Empty);
-            if (!decision.Completion.TrySetResult(response)) throw new InvalidOperationException(L.Get("Exec_CallbackAlreadySubmitted"));
+            if (decision.Completion.Task.IsCompleted) throw new InvalidOperationException(L.Get("Exec_CallbackAlreadySubmitted"));
+            var previous = operation.Held.ToHashSet();
+            try
+            {
+                object? response = LocalFilePaths.NormalizeModel(
+                    codec.Decode(value, decision.ReturnType, operation, memberName: string.Empty),
+                    launch?.AllowedIsoPaths);
+                decision.Completion.SetResult(response);
+            }
+            catch
+            {
+                var acquired = operation.Held.Except(previous).ToHashSet();
+                operation.Held.ExceptWith(acquired);
+                objects.Return(acquired);
+                throw;
+            }
         }
     }
 
@@ -316,7 +328,10 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     {
         var operation = Get(id);
         if (!operation.Task.IsCompleted) throw new InvalidOperationException(L.Get("Exec_WaitOperationComplete"));
-        operations.TryRemove(id, out _); operation.Feed.Dispose(); operation.Cancellation.Dispose();
+        lock (lifecycle)
+        {
+            if (operations.TryRemove(id, out _)) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
+        }
     }
 
     public Guid Subscribe(EventInfo evt, Guid? target)
@@ -336,9 +351,12 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
     public object Events(Guid id, int limit) => subscriptions.TryGetValue(id, out var subscription) ? subscription.Feed.Read(limit) : throw new ArgumentException(L.Get("Exec_InvalidSubscriptionId"));
     public void Unsubscribe(Guid id)
     {
-        if (!subscriptions.TryGetValue(id, out var subscription)) throw new ArgumentException(L.Get("Exec_InvalidSubscriptionId"));
-        subscription.Event.RemoveEventHandler(subscription.Lease?.Value, subscription.Handler);
-        subscriptions.TryRemove(id, out _); subscription.Feed.Dispose(); subscription.Lease?.Dispose();
+        lock (lifecycle)
+        {
+            if (!subscriptions.TryGetValue(id, out var subscription)) throw new ArgumentException(L.Get("Exec_InvalidSubscriptionId"));
+            subscription.Event.RemoveEventHandler(subscription.Lease?.Value, subscription.Handler);
+            subscriptions.TryRemove(id, out _); subscription.Feed.Dispose(); subscription.Lease?.Dispose();
+        }
     }
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -347,25 +365,35 @@ public sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCode
         lock (lifecycle) stopping = true;
         objects.RequestStop();
         foreach (var operation in operations.Values)
-            try { operation.Cancellation.Cancel(); } catch (Exception error) { logger.LogError(error, "Operation {OperationId} cancellation callback failed", operation.Id); }
-        try { await Task.WhenAll(operations.Values.Select(item => item.Task)).WaitAsync(cancellationToken); }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            try { if (!operation.Task.IsCompleted) operation.Cancellation.Cancel(); } catch (Exception error) { logger.LogError(error, "Operation {OperationId} cancellation callback failed", operation.Id); }
+        try { await stopGate.WaitAsync(cancellationToken); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+        try
         {
-            logger.LogWarning("Shutdown timeout reached, active operations remain until process exit: {Operations}",
-                operations.Values.Where(item => !item.Task.IsCompleted).Select(item => item.Id).ToArray());
-            return;
+            if (stopCompleted) return;
+            try { await Task.WhenAll(operations.Values.Select(item => item.Task)).WaitAsync(cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning("Shutdown timeout reached, active operations remain until process exit: {Operations}",
+                    operations.Values.Where(item => !item.Task.IsCompleted).Select(item => item.Id).ToArray());
+                return;
+            }
+            foreach (Guid id in subscriptions.Keys) try { Unsubscribe(id); } catch (Exception error) { logger.LogError(error, "Event subscription cleanup failed"); }
+            try { await objects.WaitForIdleAsync(cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            { logger.LogWarning("Shutdown timeout reached, Core handles still in use remain active for state reconciliation"); return; }
+            bool timedOut = false;
+            foreach (Guid id in objects.ReverseOrder())
+            {
+                if (cancellationToken.IsCancellationRequested) { timedOut = true; break; }
+                try { await Task.Run(() => objects.ReleaseAsync(id)).WaitAsync(cancellationToken); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { logger.LogWarning("Shutdown cleanup of handle {Handle} is still running", id); timedOut = true; break; }
+                catch (Exception error) { logger.LogError(error, "Failed to release Core object {Handle}", id); }
+            }
+            if (timedOut) return;
+            foreach (var operation in operations.Values) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
+            stopCompleted = true;
         }
-        foreach (Guid id in subscriptions.Keys) try { Unsubscribe(id); } catch (Exception error) { logger.LogError(error, "Event subscription cleanup failed"); }
-        try { await objects.WaitForIdleAsync(cancellationToken); }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        { logger.LogWarning("Shutdown timeout reached, Core handles still in use remain active for state reconciliation"); return; }
-        foreach (Guid id in objects.ReverseOrder())
-        {
-            if (cancellationToken.IsCancellationRequested) break;
-            try { await Task.Run(() => objects.ReleaseAsync(id)).WaitAsync(cancellationToken); }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { logger.LogWarning("Shutdown cleanup of handle {Handle} is still running", id); break; }
-            catch (Exception error) { logger.LogError(error, "Failed to release Core object {Handle}", id); }
-        }
-        foreach (var operation in operations.Values) { operation.Feed.Dispose(); operation.Cancellation.Dispose(); }
+        finally { stopGate.Release(); }
     }
 }

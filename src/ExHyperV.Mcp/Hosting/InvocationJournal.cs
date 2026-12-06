@@ -34,7 +34,7 @@ public sealed class InvocationJournal
                 if (previous.Fingerprint != fingerprint) throw new ArgumentException(L.Get("Journal_KeyParamMismatch"));
                 return previous.Result.Value;
             }
-            Directory.CreateDirectory(directory);
+            LocalFilePaths.EnsurePrivateDirectory(directory);
             string file = Path.Combine(directory, id + ".json");
             if (File.Exists(file))
                 throw new InvalidOperationException(L.Get("Journal_KeyAlreadyExecuted"));
@@ -81,26 +81,29 @@ public sealed class InvocationJournal
             lock (gate)
             {
                 Write(file, receipt with { State = state, EndedAt = DateTimeOffset.UtcNow, OperationId = operation });
-                if (isAnonymous && state is "Completed" or "Failed")
+                if (isAnonymous && !(accepted && operation.HasValue && operationResult != null))
                     running.Remove(receipt.Id);
             }
             if (accepted && operation.HasValue && operationResult != null)
             {
                 var pending = operationResult(operation.Value);
                 lock (gate) operations[receipt.Id] = pending;
-                _ = TrackOperation(receipt, file, operation.Value, pending);
+                _ = TrackOperation(receipt, file, isAnonymous, operation.Value, pending);
             }
             return result;
         }
         catch
         {
             lock (gate)
+            {
                 Write(file, receipt with { State = "RequiresVerification", EndedAt = DateTimeOffset.UtcNow });
+                if (isAnonymous) running.Remove(receipt.Id);
+            }
             throw;
         }
     }
 
-    private async Task TrackOperation(Receipt receipt, string file, Guid id, Task<CallToolResult> pending)
+    private async Task TrackOperation(Receipt receipt, string file, bool isAnonymous, Guid id, Task<CallToolResult> pending)
     {
         try
         {
@@ -110,6 +113,17 @@ public sealed class InvocationJournal
                     EndedAt = DateTimeOffset.UtcNow, OperationId = id });
         }
         catch { /* The durable Accepted receipt remains available for reconciliation. */ }
+        finally
+        {
+            if (isAnonymous)
+            {
+                lock (gate)
+                {
+                    running.Remove(receipt.Id);
+                    operations.Remove(receipt.Id);
+                }
+            }
+        }
     }
 
     public object List(int offset = 0, int limit = 50)
@@ -181,10 +195,13 @@ public sealed class InvocationJournal
 
     private void EvictFinishedAnonymousReceipts(int count)
     {
-        // Anonymous receipts (key == null -> 32-char GUID id) have no client-supplied idempotency key;
-        // FIFO-evicting oldest Completed/Failed ones prevents 7x24 loops from hitting the 1024 cap.
+        // Anonymous receipts (key == null -> 32-char GUID id) have no client-supplied idempotency key.
+        // Evict oldest finished anonymous records (including anonymous RequiresVerification) while keeping explicit 64-char requestKey receipts.
         var oldest = ReadAll()
-            .Where(r => r.Id.Length == 32 && r.State is "Completed" or "Failed")
+            .Where(r => r.Id.Length == 32
+                && r.State is "Completed" or "Failed" or "RequiresVerification"
+                && (!running.TryGetValue(r.Id, out var run) || run.Result.Value.IsCompleted)
+                && (!operations.TryGetValue(r.Id, out var op) || op.IsCompleted))
             .OrderBy(r => r.EndedAt ?? r.StartedAt)
             .Take(count)
             .ToList();
@@ -197,10 +214,17 @@ public sealed class InvocationJournal
     }
     private static void Write(string file, Receipt receipt)
     {
-        string temporary = file + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
-        { JsonSerializer.Serialize(stream, receipt); stream.Flush(flushToDisk: true); }
-        File.Move(temporary, file, overwrite: true);
+        string temporary = $"{file}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            { JsonSerializer.Serialize(stream, receipt); stream.Flush(flushToDisk: true); }
+            File.Move(temporary, file, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+        }
     }
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
     private static string Canonical(JsonElement value, int depth = 0)

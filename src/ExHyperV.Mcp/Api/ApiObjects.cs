@@ -39,9 +39,35 @@ public sealed class ApiObjects
         }
     }
 
+    // Frame callbacks transfer existing leases. Admit the entire packet atomically or leave it in the queue.
+    internal bool TryAddFrames(ConsoleFrame[] frames, out Guid[] ids)
+    {
+        lock (gate)
+        {
+            ids = [];
+            if (stopping || entries.Count + frames.Length > 4096 ||
+                entries.Values.Sum(e => RetainedBytes(e.Value)) + frames.Sum(f => (long)f.ByteLength) > 128L * 1024 * 1024)
+                return false;
+            ids = frames.Select(frame => Add(frame)).ToArray();
+            return true;
+        }
+    }
+
     private static long RetainedBytes(object value)
     {
-        try { return value switch { byte[] buffer => buffer.LongLength, MemoryStream stream => stream.Length, _ => 0L }; }
+        try
+        {
+            return value switch
+            {
+                byte[] buffer => buffer.LongLength,
+                MemoryStream stream => stream.Length,
+                ConsoleFrame frame => frame.ByteLength,
+                ExHyperV.Models.VmScreenshotImage image => image.Stride > 0
+                    ? (long)image.Stride * image.Height
+                    : (long)image.Width * image.Height * 2L,
+                _ => 0L
+            };
+        }
         catch (ObjectDisposedException) { return 0; }
     }
 

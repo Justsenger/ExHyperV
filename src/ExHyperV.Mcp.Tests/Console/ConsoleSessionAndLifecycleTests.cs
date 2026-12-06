@@ -415,4 +415,61 @@ public sealed class ConsoleSessionAndLifecycleTests
         Assert.IsFalse(lbGuide.Contains("console_serial_connect", StringComparison.Ordinal));
         await liteSuite.Session.Disconnect(lbData.GetProperty("session").GetProperty("sessionId").GetGuid());
     }
+
+    [TestMethod]
+    public async Task RollbackHoldsSessionLeaseAgainstConcurrentSessionCapEviction()
+    {
+        var objects = new ApiObjects();
+        var applyEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowApplyFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var createdConns = new List<FakeConsoleConnection>();
+        var sessions = new ConsoleSessions(objects, (_, _) =>
+        {
+            var conn = new FakeConsoleConnection(ConsoleService.RdpBasicBackendId, supportsResize: false, clipboardAvailable: false)
+            {
+                OnStart = c => { c.EmitConnected(); c.EmitPatternFrame(800, 600, 1); }
+            };
+            lock (createdConns) createdConns.Add(conn);
+            return conn;
+        });
+        var suite = new ConsoleToolSuite(
+            sessions,
+            createCheckpoint: (_, name) => Task.FromResult(("cp-lease-1", name ?? "LeaseBase")),
+            applyCheckpoint: async (_, _) =>
+            {
+                applyEntered.SetResult();
+                await allowApplyFinish.Task;
+                return "LeaseBase";
+            });
+
+        var first = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, checkpointName: "LeaseBase", includeScreenshot: false));
+        Guid rollingSessionId = first.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid();
+
+        // Fill remaining 15 slots up to the 16-session cap, and mark one unleased slot passively disconnected.
+        var extraIds = new List<Guid>();
+        for (int i = 0; i < 15; i++)
+        {
+            var extra = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false));
+            extraIds.Add(extra.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid());
+        }
+        createdConns[1].EmitDisconnected(0, "idle drop");
+
+        // Start Rollback on the first session (which disconnects its current transport before applyCheckpoint);
+        // while applyCheckpoint is in progress, a 17th Connect must evict only the unleased dead session and preserve the leased rolling-back session!
+        var rollbackTask = suite.Session.Rollback(rollingSessionId, backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false);
+        await applyEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var seventeenth = ToolReply.Normalize(await suite.Session.Connect(Guid.NewGuid(), backend: ConsoleService.RdpBasicBackendId, includeScreenshot: false));
+        Assert.IsFalse(seventeenth.IsError == true);
+        extraIds.Add(seventeenth.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid());
+
+        allowApplyFinish.SetResult();
+        var rollbackReply = ToolReply.Normalize(await rollbackTask);
+        Assert.IsFalse(rollbackReply.IsError == true);
+        Assert.AreEqual(rollingSessionId, rollbackReply.StructuredContent!.Value.GetProperty("data").GetProperty("session").GetProperty("sessionId").GetGuid());
+
+        await suite.Session.Disconnect(rollingSessionId);
+        foreach (Guid id in extraIds)
+            await suite.Session.Disconnect(id);
+    }
 }

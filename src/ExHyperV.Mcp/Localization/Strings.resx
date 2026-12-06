@@ -2535,4 +2535,10 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Audio_InvalidConversionFormat" xml:space="preserve">
     <value>PCM conversion supports 1 to 8 channels and rates from 8000 to 192000 Hz.</value>
   </data>
+  <data name="Local_StatePathReparse" xml:space="preserve">
+    <value>State path cannot be a reparse point.</value>
+  </data>
+  <data name="Task_LockTimeout" xml:space="preserve">
+    <value>Timed out waiting for the task store lock.</value>
+  </data>
 </root>

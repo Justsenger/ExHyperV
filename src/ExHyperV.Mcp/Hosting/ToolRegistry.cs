@@ -138,7 +138,7 @@ public static class ToolRegistry
         bool hasConsoleSessionId = name.StartsWith("console_", StringComparison.Ordinal)
             && input["properties"] is JsonObject propsObj && propsObj.ContainsKey("sessionId");
         protocol.InputSchema = JsonSerializer.SerializeToElement(input);
-        return new RegisteredTool(inner, protocol, journaled, launch.IsLite, hasConsoleSessionId);
+        return new RegisteredTool(inner, protocol, journaled, launch.IsLite, hasConsoleSessionId, liteAllowed);
     }
 
     private static void ConstrainToolProperty(string toolName, string propertyName, JsonObject propObj)
@@ -176,7 +176,7 @@ public static class ToolRegistry
         _ => true
     };
 
-    private static HashSet<string>? LiteAllowedParameters(string name) => name switch
+    internal static HashSet<string>? LiteAllowedParameters(string name) => name switch
     {
         "vm_query" => new(["names", "vmIds"], StringComparer.Ordinal),
         "vm_power" => new(["vmId", "action"], StringComparer.Ordinal),
@@ -359,7 +359,13 @@ public static class ToolRegistry
         else if (node is JsonArray array) foreach (var child in array) if (child != null) CamelCaseProperties(child);
     }
 
-    private sealed class RegisteredTool(McpServerTool inner, Tool protocol, bool journaled, bool isLite, bool hasConsoleSessionId) : McpServerTool
+    private sealed class RegisteredTool(
+        McpServerTool inner,
+        Tool protocol,
+        bool journaled,
+        bool isLite,
+        bool hasConsoleSessionId,
+        HashSet<string>? liteAllowed) : McpServerTool
     {
         public override IReadOnlyList<object> Metadata => inner.Metadata;
         public override Tool ProtocolTool => protocol;
@@ -367,6 +373,9 @@ public static class ToolRegistry
         {
             var result = await ToolReply.Run(async () =>
             {
+                if (FilterLiteArguments(request.Params?.Arguments, isLite, liteAllowed) is { } filteredArgs)
+                    request.Params!.Arguments = filteredArgs;
+
                 if (hasConsoleSessionId)
                 {
                     if (PrepareConsoleSessionArguments(request.Params?.Arguments, request.Services?.GetService<ConsoleSessions>(), isLite) is { } updatedArgs)
@@ -393,6 +402,22 @@ public static class ToolRegistry
             });
             return ToolReply.Normalize(result);
         }
+    }
+
+    internal static Dictionary<string, JsonElement>? FilterLiteArguments(
+        IDictionary<string, JsonElement>? rawArgs,
+        bool isLite,
+        HashSet<string>? liteAllowed)
+    {
+        if (!isLite || liteAllowed is null || rawArgs is not { Count: > 0 })
+            return null;
+        var filtered = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var pair in rawArgs)
+        {
+            if (liteAllowed.Contains(pair.Key))
+                filtered[pair.Key] = pair.Value;
+        }
+        return filtered;
     }
 
     internal static Dictionary<string, JsonElement>? PrepareConsoleSessionArguments(

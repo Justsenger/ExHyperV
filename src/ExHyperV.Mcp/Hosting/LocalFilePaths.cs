@@ -1,4 +1,9 @@
+using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using ExHyperV.Mcp.Localization;
+using ExHyperV.Models;
+using ExHyperV.Services;
 
 namespace ExHyperV.Mcp.Hosting;
 
@@ -27,6 +32,199 @@ internal static class LocalFilePaths
         CheckComponents(full);
         return full;
     }
+
+    internal static void EnsurePrivateDirectory(string directory)
+    {
+        string full = Path.GetFullPath(directory);
+        for (var current = new DirectoryInfo(full); current is not null; current = current.Parent)
+        {
+            try
+            {
+                if ((File.GetAttributes(current.FullName) & FileAttributes.ReparsePoint) != 0)
+                    throw new UnauthorizedAccessException(L.Get("Local_StatePathReparse"));
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+
+        FileSystemAclExtensions.CreateDirectory(CreatePrivateDirectorySecurity(), full);
+        if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException(L.Get("Local_StatePathReparse"));
+    }
+
+    internal static DirectorySecurity CreatePrivateDirectorySecurity()
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        using var identity = WindowsIdentity.GetCurrent();
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        var principals = new HashSet<SecurityIdentifier>
+        {
+            administrators,
+            new(WellKnownSidType.LocalSystemSid, null)
+        };
+        if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+            security.SetOwner(administrators);
+        if (identity.User is not null)
+            principals.Add(identity.User);
+        foreach (var sid in principals)
+        {
+            security.AddAccessRule(new FileSystemAccessRule(
+                sid,
+                FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+        }
+        return security;
+    }
+
+    internal static object? NormalizeModel(object? decoded, IReadOnlyList<string>? allowedIsoRoots = null)
+    {
+        bool hasSandbox = allowedIsoRoots is { Count: > 0 };
+        switch (decoded)
+        {
+            case VmCreationParameters creation:
+                if (!string.IsNullOrWhiteSpace(creation.Path))
+                    creation.Path = Normalize(creation.Path);
+                if (!string.IsNullOrEmpty(creation.IsoPath))
+                    creation.IsoPath = hasSandbox
+                        ? ValidateIsoSource(creation.IsoPath, allowedIsoRoots)
+                        : Normalize(creation.IsoPath);
+                if (hasSandbox && creation.DiskMode == 1)
+                    creation.VhdPath = ValidateIsoSource(creation.VhdPath, allowedIsoRoots);
+                else if (!string.IsNullOrWhiteSpace(creation.VhdPath))
+                    creation.VhdPath = Normalize(creation.VhdPath);
+                if (hasSandbox && (creation.CreateDifferencingDisk || !string.IsNullOrWhiteSpace(creation.DifferencingDiskRoot)))
+                    creation.DifferencingDiskRoot = ValidateIsoSource(creation.DifferencingDiskRoot, allowedIsoRoots);
+                else if (!string.IsNullOrWhiteSpace(creation.DifferencingDiskRoot))
+                    creation.DifferencingDiskRoot = Normalize(creation.DifferencingDiskRoot);
+                if (!string.IsNullOrWhiteSpace(creation.OpenHclIgvmPath))
+                    creation.OpenHclIgvmPath = hasSandbox
+                        ? ValidateIsoSource(creation.OpenHclIgvmPath, allowedIsoRoots)
+                        : Normalize(creation.OpenHclIgvmPath);
+                return creation;
+
+            case VmStorageAddRequest addReq:
+                return addReq with
+                {
+                    PathOrNumber = !addReq.IsPhysical && !string.IsNullOrWhiteSpace(addReq.PathOrNumber)
+                        ? (hasSandbox ? ValidateIsoSource(addReq.PathOrNumber, allowedIsoRoots) : Normalize(addReq.PathOrNumber))
+                        : addReq.PathOrNumber,
+                    ParentPath = !string.IsNullOrWhiteSpace(addReq.ParentPath)
+                        ? (hasSandbox ? ValidateIsoSource(addReq.ParentPath, allowedIsoRoots) : Normalize(addReq.ParentPath))
+                        : addReq.ParentPath,
+                    IsoSourcePath = !string.IsNullOrWhiteSpace(addReq.IsoSourcePath)
+                        ? (hasSandbox ? ValidateIsoSource(addReq.IsoSourcePath, allowedIsoRoots) : Normalize(addReq.IsoSourcePath))
+                        : addReq.IsoSourcePath,
+                    IsoOutputPath = !string.IsNullOrWhiteSpace(addReq.IsoOutputPath)
+                        ? Normalize(addReq.IsoOutputPath)
+                        : addReq.IsoOutputPath
+                };
+
+            case VmImportArchiveOptions archive when !string.IsNullOrWhiteSpace(archive.TemporaryDirectory):
+                return new VmImportArchiveOptions
+                {
+                    Password = archive.Password,
+                    MaxEntries = archive.MaxEntries,
+                    MaxEntryBytes = archive.MaxEntryBytes,
+                    MaxTotalBytes = archive.MaxTotalBytes,
+                    TemporaryDirectory = Normalize(archive.TemporaryDirectory)
+                };
+
+            case VmImportOptions importOpts:
+                string? cfgDir = !string.IsNullOrWhiteSpace(importOpts.ConfigurationDirectory)
+                    ? Normalize(importOpts.ConfigurationDirectory)
+                    : importOpts.ConfigurationDirectory;
+                string? diskDir = !string.IsNullOrWhiteSpace(importOpts.DiskDirectory)
+                    ? Normalize(importOpts.DiskDirectory)
+                    : importOpts.DiskDirectory;
+                return cfgDir == importOpts.ConfigurationDirectory && diskDir == importOpts.DiskDirectory
+                    ? importOpts
+                    : new VmImportOptions(importOpts.GuidMode)
+                    {
+                        Name = importOpts.Name,
+                        ConfigurationDirectory = cfgDir,
+                        DiskDirectory = diskDir,
+                        SwitchMappings = importOpts.SwitchMappings
+                    };
+
+            case GpuLinuxBundleSelection linuxBundle
+                when linuxBundle.Source == GpuLinuxBundleSource.LocalFile || !string.IsNullOrWhiteSpace(linuxBundle.LocalBundlePath):
+                string bundlePath = linuxBundle.LocalBundlePath ?? string.Empty;
+                return linuxBundle with
+                {
+                    LocalBundlePath = hasSandbox ? ValidateIsoSource(bundlePath, allowedIsoRoots) : Normalize(bundlePath)
+                };
+
+            default:
+                return decoded;
+        }
+    }
+
+    internal static object? NormalizeArgument(ParameterInfo parameter, object? decoded, IReadOnlyList<string>? allowedIsoRoots = null)
+    {
+        decoded = NormalizeModel(decoded, allowedIsoRoots);
+        var owner = parameter.Member.DeclaringType;
+        string method = parameter.Member.Name;
+        string? paramName = parameter.Name;
+
+        // Named pipe serial port endpoints legitimately use \\.\pipe\<name> and are validated by Core.
+        if (owner == typeof(VmSerialPortService))
+            return decoded;
+
+        if (owner == typeof(VmStorageService) && method == nameof(VmStorageService.GetVirtualDiskSizesAsync)
+            && decoded is IEnumerable<string> paths)
+            return paths.Select(Normalize).ToArray();
+
+        if (decoded is not string path)
+            return decoded;
+
+        if (owner == typeof(WindowsUnattendedInstallService) && paramName == "isoPath")
+            return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
+
+        if (owner == typeof(VmGpuService) && method == nameof(VmGpuService.InspectLinuxGpuPvBundleAsync))
+            return allowedIsoRoots is { Count: > 0 } ? ValidateIsoSource(path, allowedIsoRoots) : Normalize(path);
+
+        if (IsRequiredLocalPath(owner, method, paramName))
+            return Normalize(path);
+
+        if (IsOptionalLocalPath(owner, method, paramName) && !string.IsNullOrWhiteSpace(path))
+            return Normalize(path);
+
+        return decoded;
+    }
+
+    private static bool IsRequiredLocalPath(Type? owner, string method, string? paramName) =>
+        (owner == typeof(WindowsInstallationMedia) && method == nameof(WindowsInstallationMedia.ProbeAsync) && paramName == "isoPath")
+        || (owner == typeof(ExHyperV.Vmcx.VmcxDocument) && method == nameof(ExHyperV.Vmcx.VmcxDocument.Read))
+        || (owner == typeof(HostDiskService) && method is nameof(HostDiskService.MountDiskImageAsync)
+            or nameof(HostDiskService.MountVhdxAsync)
+            or nameof(HostDiskService.DismountVhdxAsync)
+            or nameof(HostDiskService.SetDefaultVirtualHardDiskPathAsync))
+        || (owner == typeof(HyperVHostSettingsService) && method == nameof(HyperVHostSettingsService.SetDefaultVirtualMachinePathAsync))
+        || (owner == typeof(VmStorageService) && method is nameof(VmStorageService.InspectDifferencingChainAsync)
+            or nameof(VmStorageService.CompactDiskAsync)
+            or nameof(VmStorageService.ReconnectParentDiskAsync)
+            or nameof(VmStorageService.ExportDifferencingDiskAsync)
+            or nameof(VmStorageService.MergeDifferencingDiskAsync))
+        || (owner == typeof(IsoBuilderService) && method == nameof(IsoBuilderService.BuildUdfIso)
+            && paramName is "sourceDirectory" or "targetIsoPath")
+        || (owner == typeof(VmExportService) && method == nameof(VmExportService.ExportAsync) && paramName == "destinationRoot")
+        || (owner == typeof(VmExportPackagingService) && method == nameof(VmExportPackagingService.CreatePackageAsync)
+            && paramName is "sourceDirectory" or "destinationArchivePath")
+        || (owner == typeof(VmImportService) && method == nameof(VmImportService.PreparePreviewsAsync) && paramName == "sourcePath")
+        || (owner == typeof(VmSecurityService) && method == nameof(VmSecurityService.ExportLocalGuardianAsync) && paramName == "path")
+        || (owner == typeof(VmSecurityService) && method == nameof(VmSecurityService.GrantHostAccessAsync) && paramName == "path");
+
+    private static bool IsOptionalLocalPath(Type? owner, string method, string? paramName) =>
+        (owner == typeof(VmStorageService) && method is nameof(VmStorageService.GetMediaPathError)
+            or nameof(VmStorageService.ModifyDvdDrivePathAsync)
+            or nameof(VmStorageService.ModifyHardDrivePathAsync))
+        || (owner == typeof(ExHyperV.Vmcx.VmcxEditSession) && method == nameof(ExHyperV.Vmcx.VmcxEditSession.AddScsiDrive)
+            && paramName == "mediaPath")
+        || (owner == typeof(VmSecurityService) && method == nameof(VmSecurityService.GrantHostAccessAsync)
+            && paramName == "metadataPath");
 
     private static void CheckComponents(string path)
     {

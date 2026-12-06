@@ -105,6 +105,20 @@ public sealed class SecurityAndRecognitionTests
             await HttpAccess.InvokeAsync(throttled, _ => Task.CompletedTask, options);
             Assert.AreEqual(StatusCodes.Status429TooManyRequests, throttled.Response.StatusCode);
             Assert.IsFalse(string.IsNullOrEmpty(throttled.Response.Headers.RetryAfter.ToString()));
+
+            // 8. Spraying >1024 distinct IPs with single failures must evict unlocked buckets first, keeping locked-out IP throttled.
+            for (int i = 0; i < 1100; i++)
+            {
+                var sprayIp = IPAddress.Parse($"10.250.{(i >> 8) & 0xFF}.{i & 0xFF}");
+                var sprayCtx = MakeContext(remoteIp: sprayIp);
+                sprayCtx.Request.Headers.Authorization = "Bearer WrongTokenValue_0123456789abcdef012345";
+                await HttpAccess.InvokeAsync(sprayCtx, _ => Task.CompletedTask, options);
+                Assert.AreEqual(StatusCodes.Status401Unauthorized, sprayCtx.Response.StatusCode);
+            }
+            var stillThrottled = MakeContext(remoteIp: attackerIp);
+            stillThrottled.Request.Headers.Authorization = "Bearer " + strongToken;
+            await HttpAccess.InvokeAsync(stillThrottled, _ => Task.CompletedTask, options);
+            Assert.AreEqual(StatusCodes.Status429TooManyRequests, stillThrottled.Response.StatusCode);
         }
         finally
         {
@@ -209,12 +223,26 @@ public sealed class SecurityAndRecognitionTests
         var unrestricted = new ApiPolicy(catalog, McpLaunchOptions.Parse([]));
         foreach (var method in new[] { typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyDvdDrivePathAsync))!,
             typeof(VmStorageService).GetMethod(nameof(VmStorageService.AddDriveAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyHardDrivePathAsync))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.PrepareAddRequest))!,
+            typeof(VmStorageService).GetMethod(nameof(VmStorageService.ReconnectParentDiskAsync))!,
+            typeof(HostDiskService).GetMethod(nameof(HostDiskService.MountDiskImageAsync))!,
+            typeof(HostDiskService).GetMethod(nameof(HostDiskService.MountVhdxAsync))!,
+            typeof(VmImportService).GetMethods().First(m => m.Name == nameof(VmImportService.PreparePreviewsAsync)),
+            typeof(ExHyperV.Vmcx.VmcxDocument).GetMethod(nameof(ExHyperV.Vmcx.VmcxDocument.Read))!,
+            typeof(ExHyperV.Vmcx.VmcxEditSession).GetMethod(nameof(ExHyperV.Vmcx.VmcxEditSession.AddScsiDrive))!,
             typeof(WindowsInstallationMedia).GetMethod(nameof(WindowsInstallationMedia.ProbeAsync))! })
         {
-            Assert.IsFalse(policy.Visible(method));
-            Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(method));
+            Assert.IsFalse(policy.Visible(method), method.Name);
+            Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(method), method.Name);
             unrestricted.Demand(method);
         }
+
+        // VmCreationParameters with existing disk or differencing parent outside allowed ISO roots must be rejected.
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            LocalFilePaths.NormalizeModel(new VmCreationParameters { DiskMode = 1, VhdPath = @"C:\outside\boot.vhdx" }, [root]));
+        Assert.Throws<UnauthorizedAccessException>(() =>
+            LocalFilePaths.NormalizeModel(new VmCreationParameters { CreateDifferencingDisk = true, DifferencingDiskRoot = @"C:\outside\base.vhdx" }, [root]));
     }
 
     [TestMethod]
@@ -238,6 +266,23 @@ public sealed class SecurityAndRecognitionTests
         var method = typeof(VmStorageService).GetMethod(nameof(VmStorageService.GetVirtualDiskSizesAsync))!;
         var args = JsonSerializer.SerializeToElement(new { paths = new[] { @"C:\local.vhdx", @"C:\local.vhdx:other" } });
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => execution.InvokeAsync(ApiCatalog.Id(method), args, null, null, null, op));
+
+        // Non-read-only disk/host path methods also reject UNC and ADS before calling Core, while preserving empty eject and serial pipe syntax.
+        var mountVhdx = typeof(HostDiskService).GetMethod(nameof(HostDiskService.MountVhdxAsync))!;
+        var uncMount = JsonSerializer.SerializeToElement(new { imagePath = @"\\127.0.0.1\share\disk.vhdx", readOnly = true });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => execution.InvokeAsync(ApiCatalog.Id(mountVhdx), uncMount, null, null, null, op));
+
+        var compact = typeof(VmStorageService).GetMethods().First(
+            m => m.Name == nameof(VmStorageService.CompactDiskAsync) && m.GetParameters()[0].ParameterType == typeof(string));
+        var adsCompact = JsonSerializer.SerializeToElement(new { vhdPath = @"C:\vm\disk.vhdx:hidden" });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => execution.InvokeAsync(ApiCatalog.Id(compact), adsCompact, null, null, null, op));
+
+        var pipeParam = typeof(VmSerialPortService).GetMethod(nameof(VmSerialPortService.GetPipePathError))!.GetParameters()[0];
+        Assert.AreEqual(@"\\.\pipe\com1", LocalFilePaths.NormalizeArgument(pipeParam, @"\\.\pipe\com1"));
+
+        var ejectParam = typeof(VmStorageService).GetMethod(nameof(VmStorageService.ModifyHardDrivePathAsync))!.GetParameters()[2];
+        Assert.AreEqual(string.Empty, LocalFilePaths.NormalizeArgument(ejectParam, string.Empty));
+        Assert.Throws<UnauthorizedAccessException>(() => LocalFilePaths.NormalizeArgument(ejectParam, @"\\attacker\share\disk.vhdx"));
     }
 
     [TestMethod]
@@ -351,6 +396,29 @@ public sealed class SecurityAndRecognitionTests
             Assert.IsTrue(badLabel.IsError);
             Assert.AreEqual("InvalidArgument", badLabel.StructuredContent!.Value.GetProperty("error").GetProperty("kind").GetString());
 
+            // Protected system process (PID 4) is treated as alive even when non-admin OpenProcess returns Access Denied (Win32 error 5).
+            Assert.IsTrue(TempIsoDeliveries.IsProcessSignatureAlive("4"));
+
+            // PID marker file must be pre-written atomically before buildIso runs so concurrent sweeps never delete an in-flight ISO.
+            bool pidExistedDuringBuild = false;
+            var prePidDeliveries = new TempIsoDeliveries(
+                objects,
+                Path.Combine(tempRoot, "isos-prepid"),
+                (_, isoPath, _) =>
+                {
+                    pidExistedDuringBuild = File.Exists(isoPath + ".pid");
+                    File.WriteAllBytes(isoPath, [1, 2, 3]);
+                },
+                _ => Task.FromResult(ApiResponse<List<VmStorageAttachment>>.Ok([new() { DriveType = "DvdDrive", DiskType = "Empty", ControllerType = "SCSI", ControllerNumber = 0, ControllerLocation = 1 }])),
+                (_, _, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult(ApiResponse<VmStorageSlot>.Fail("unused")),
+                (_, _) => Task.FromResult(ApiResponse.Ok()),
+                (_, _) => Task.FromResult((2, true)),
+                allowedSourceRoots: [shareDir]);
+            var mounted = await prePidDeliveries.MountFilesAsync(vmId, [okFile], "PREPID", CancellationToken.None);
+            Assert.IsTrue(pidExistedDuringBuild);
+            await prePidDeliveries.EjectAsync(mounted.DeliveryId);
+
             // IsoBuilderService direct Core reflection must be blocked when ISO sandbox is configured.
             var catalog = new ApiCatalog();
             var sandboxLaunch = McpLaunchOptions.Parse(["--allowed-iso-paths", shareDir]);
@@ -409,6 +477,8 @@ public sealed class SecurityAndRecognitionTests
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(ArpSnoopService).GetMethod(nameof(ArpSnoopService.Start))!));
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(VmGroupService).GetMethod(nameof(VmGroupService.ReadAsync))!));
         Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HostSystemInfoService).GetMethod(nameof(HostSystemInfoService.TryReadVmMemoryNodePlacements))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HyperVSwitchService).GetMethod(nameof(HyperVSwitchService.GetNetworkInfoAsync))!));
+        Assert.Throws<UnauthorizedAccessException>(() => policy.Demand(typeof(HyperVSwitchService).GetMethod(nameof(HyperVSwitchService.GetFullSwitchNetworkStateAsync))!));
         policy.Demand(typeof(HostSystemInfoService).GetMethod(nameof(HostSystemInfoService.GetSystemInfoAsync))!);
     }
 

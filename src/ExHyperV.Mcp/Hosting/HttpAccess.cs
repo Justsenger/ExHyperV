@@ -155,6 +155,16 @@ internal static class HttpAccess
         }
     }
 
+    private static bool IsBucketLocked(FailureBucket bucket, long cutoff)
+    {
+        lock (bucket.Gate)
+        {
+            while (bucket.TimestampsMs.Count > 0 && bucket.TimestampsMs.Peek() < cutoff)
+                bucket.TimestampsMs.Dequeue();
+            return bucket.TimestampsMs.Count >= AuthFailureLimitPerWindow;
+        }
+    }
+
     private static void RecordAuthFailure(string clientKey)
     {
         long now = Environment.TickCount64;
@@ -167,8 +177,14 @@ internal static class HttpAccess
                 {
                     if (AuthFailureBuckets.Count >= MaxTrackedClientBuckets)
                     {
-                        var oldest = AuthFailureBuckets.MinBy(pair => Volatile.Read(ref pair.Value.LastSeenMs));
-                        AuthFailureBuckets.TryRemove(oldest.Key, out _);
+                        string? victimKey = AuthFailureBuckets
+                            .Where(pair => !IsBucketLocked(pair.Value, cutoff))
+                            .OrderBy(pair => Volatile.Read(ref pair.Value.LastSeenMs))
+                            .Select(pair => pair.Key)
+                            .FirstOrDefault()
+                            ?? AuthFailureBuckets.MinBy(pair => Volatile.Read(ref pair.Value.LastSeenMs)).Key;
+                        if (victimKey is not null)
+                            AuthFailureBuckets.TryRemove(victimKey, out _);
                     }
                     bucket = new FailureBucket { LastSeenMs = now };
                     AuthFailureBuckets[clientKey] = bucket;
