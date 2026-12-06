@@ -9,7 +9,15 @@ param(
 
     [string]$ApplicationOutputDirectory = ".cache/installer-work",
 
-    [switch]$EnableSigning
+    [switch]$EnableSigning,
+
+    [switch]$PublishOnly,
+
+    [string]$StageDirectory,
+
+    [string]$PrebuiltPublishRoot,
+
+    [switch]$FastCompression
 )
 
 $ErrorActionPreference = "Stop"
@@ -74,8 +82,15 @@ if ($Version -notmatch '^[0-9A-Za-z][0-9A-Za-z.-]*$') {
     throw "Version contains characters that are unsafe in a path or file name: $Version"
 }
 
+if ($PublishOnly -and $PrebuiltPublishRoot) {
+    throw "PublishOnly and PrebuiltPublishRoot cannot be used together"
+}
+if ($PublishOnly -and ($Architecture.Count -ne 1 -or [string]::IsNullOrWhiteSpace($StageDirectory))) {
+    throw "PublishOnly requires a single Architecture and StageDirectory"
+}
+
 $msbuild = Find-MSBuild
-$iscc = Find-InnoCompiler
+$iscc = if ($PublishOnly) { $null } else { Find-InnoCompiler }
 $numericVersion = Get-NumericVersion $Version
 $outputPath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($repoRoot, $OutputDirectory))
 $applicationRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($repoRoot, $ApplicationOutputDirectory))
@@ -91,17 +106,35 @@ $builtFiles = @()
 foreach ($item in $Architecture) {
     $definition = $definitions[$item]
     $buildDirectory = Join-Path $applicationRoot $definition.Runtime
-    # Reusing a publish directory can accidentally ship obsolete DLLs from an earlier SDK.
-    $publishDirectory = Join-Path $buildDirectory ("publish-" + [Guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Path $publishDirectory -Force | Out-Null
+    $prebuiltToolPath = $null
+    $prebuiltBrotliDir = $null
+    $prebuiltNoticesDir = $null
 
-    & $msbuild $projectPath /restore /t:Publish /nologo /nr:false '/clp:ErrorsOnly;Summary' "/p:Configuration=Release" `
-        "/p:UseArtifactsOutput=true" "/p:ArtifactsPath=$buildDirectory" "/p:Platform=$($definition.Platform)" `
-        "/p:Version=$Version" "/p:PublishAot=true" "/p:SelfContained=true" `
-        "/p:RuntimeIdentifier=$($definition.Runtime)" "/p:ExHyperVConsoleRuntime=$($definition.Runtime)" `
-        "/p:DebugType=none" "/p:DebugSymbols=false" "/p:PublishDir=$publishDirectory"
-    if ($LASTEXITCODE -ne 0) {
-        throw "Application publishing failed for $item"
+    if ($PrebuiltPublishRoot) {
+        $stageRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($repoRoot, $PrebuiltPublishRoot))
+        $archStage = Join-Path $stageRoot $definition.Runtime
+        $publishDirectory = Join-Path $archStage 'publish'
+        if (-not (Test-Path -LiteralPath $publishDirectory)) {
+            throw "Prebuilt publish directory was not found: $publishDirectory"
+        }
+        $prebuiltToolPath = Join-Path $archStage 'tool\WinUI.Publish.dll'
+        $prebuiltBrotliDir = Join-Path $archStage 'brotli'
+        $prebuiltNoticesDir = Join-Path $archStage 'notices'
+        New-Item -ItemType Directory -Path $buildDirectory -Force | Out-Null
+    }
+    else {
+        # Reusing a publish directory can accidentally ship obsolete DLLs from an earlier SDK.
+        $publishDirectory = Join-Path $buildDirectory ("publish-" + [Guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $publishDirectory -Force | Out-Null
+
+        & $msbuild $projectPath /restore /t:Publish /nologo /nr:false '/clp:ErrorsOnly;Summary' "/p:Configuration=Release" `
+            "/p:UseArtifactsOutput=true" "/p:ArtifactsPath=$buildDirectory" "/p:Platform=$($definition.Platform)" `
+            "/p:Version=$Version" "/p:PublishAot=true" "/p:SelfContained=true" `
+            "/p:RuntimeIdentifier=$($definition.Runtime)" "/p:ExHyperVConsoleRuntime=$($definition.Runtime)" `
+            "/p:DebugType=none" "/p:DebugSymbols=false" "/p:PublishDir=$publishDirectory"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Application publishing failed for $item"
+        }
     }
 
     $sourceExe = Join-Path $publishDirectory "ExHyperV.exe"
@@ -109,12 +142,67 @@ foreach ($item in $Architecture) {
         throw "Published application was not found: $sourceExe"
     }
 
+    if ($PublishOnly) {
+        $stagePath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($repoRoot, $StageDirectory))
+        $stagePublish = Join-Path $stagePath 'publish'
+        $stageTool = Join-Path $stagePath 'tool'
+        $stageBrotli = Join-Path $stagePath 'brotli'
+        $stageNotices = Join-Path $stagePath 'notices'
+        if (Test-Path -LiteralPath $stagePath) {
+            Remove-Item -LiteralPath $stagePath -Recurse -Force
+        }
+        New-Item -ItemType Directory -Path $stagePublish, $stageTool, $stageBrotli, $stageNotices -Force | Out-Null
+        Copy-Item -Path (Join-Path $publishDirectory '*') -Destination $stagePublish -Recurse -Force
+
+        $toolProject = Join-Path $repoRoot '.github/build/winui-publish/WinUI.Publish.csproj'
+        & $msbuild $toolProject /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:UseArtifactsOutput=true "/p:ArtifactsPath=$buildDirectory/tool"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Native archive tool build failed for $item"
+        }
+        Copy-Item -Path (Join-Path $buildDirectory 'tool/bin/WinUI.Publish/release/*') -Destination $stageTool -Recurse -Force
+
+        $assets = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $buildDirectory 'obj/ExHyperV.App/project.assets.json') | ConvertFrom-Json
+        $pack = "Microsoft.NETCore.App.Runtime.NativeAOT.$($definition.Runtime)"
+        $download = $assets.project.frameworks.PSObject.Properties.Value.downloadDependencies | Where-Object name -eq $pack | Select-Object -First 1
+        if (-not $download -or $download.version -notmatch '^\[([^,\]]+)') {
+            throw "Cannot resolve the NativeAOT runtime pack for $item"
+        }
+        $packVersion = $Matches[1]
+        $nativeLibDir = $assets.packageFolders.PSObject.Properties.Name | ForEach-Object {
+            Join-Path $_ "$($pack.ToLowerInvariant())/$packVersion/runtimes/$($definition.Runtime)/native"
+        } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'brotlidec.lib') } | Select-Object -First 1
+        if (-not $nativeLibDir) {
+            throw "The Brotli decoder was not found in $pack $packVersion"
+        }
+        $packRoot = (Get-Item -LiteralPath $nativeLibDir).Parent.Parent.Parent.FullName
+        Copy-Item -LiteralPath (Join-Path $nativeLibDir 'brotlidec.lib') -Destination $stageBrotli -Force
+        Copy-Item -LiteralPath (Join-Path $nativeLibDir 'brotlicommon.lib') -Destination $stageBrotli -Force
+        Copy-Item -LiteralPath (Join-Path $packRoot 'LICENSE.TXT') -Destination $stageNotices -Force
+        Copy-Item -LiteralPath (Join-Path $packRoot 'THIRD-PARTY-NOTICES.TXT') -Destination $stageNotices -Force
+        Write-Host "Staged unsigned desktop build for $($definition.Runtime): $stagePath"
+        continue
+    }
+
     if ($EnableSigning) {
         & $singleFileSigningScript -FilePath $sourceExe
         if ($LASTEXITCODE -ne 0) { throw "Application signing failed for $item" }
     }
-    & (Join-Path $PSScriptRoot 'Build-NativePortable.ps1') -MSBuild $msbuild -PublishDirectory $publishDirectory `
-        -WorkDirectory $buildDirectory -Architecture $item -Version $Version -NumericVersion $numericVersion
+    $brotliQuality = if ($FastCompression) { 6 } else { 11 }
+    $portableParams = @{
+        MSBuild = $msbuild
+        PublishDirectory = $publishDirectory
+        WorkDirectory = $buildDirectory
+        Architecture = $item
+        Version = $Version
+        NumericVersion = $numericVersion
+        BrotliQuality = $brotliQuality
+    }
+    if ($prebuiltToolPath) {
+        $portableParams.NativeArchiveToolPath = $prebuiltToolPath
+        $portableParams.BrotliLibraryDirectory = $prebuiltBrotliDir
+        $portableParams.DotNetNoticesDirectory = $prebuiltNoticesDir
+    }
+    & (Join-Path $PSScriptRoot 'Build-NativePortable.ps1') @portableParams
     $portableExe = Join-Path $buildDirectory 'portable/ExHyperV.exe'
     (Get-FileHash -Algorithm SHA256 -LiteralPath $sourceExe).Hash | Set-Content -LiteralPath (Join-Path $buildDirectory 'application.sha256') -Encoding ASCII
     if ($EnableSigning) {
@@ -131,6 +219,9 @@ foreach ($item in $Architecture) {
         "/DOutputDirectory=$buildDirectory",
         "/DOutputBaseFilename=$baseName"
     )
+    if ($FastCompression) {
+        $arguments += "/DFastCompression=1"
+    }
     if ($EnableSigning) {
         $shellPath = (Get-Process -Id $PID).Path
         if (-not $shellPath) {

@@ -1,4 +1,4 @@
-name: Core tests
+name: Core 验证
 
 on:
   pull_request:
@@ -54,6 +54,12 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: core-${{ matrix.runtime }}-nuget-${{ hashFiles('src/ExHyperV.Core**/packages.lock.json', 'src/ExHyperV.Core*/*.csproj') }}
+          restore-keys: |
+            core-${{ matrix.runtime }}-nuget-
       - name: Run regression and offline Windows integration tests
         shell: pwsh
         run: ./src/ExHyperV.Core.Tests/Scripts/Test-Core.ps1 -Runtime ${{ matrix.runtime }} -Suite All -LockedRestore
@@ -63,10 +69,10 @@ jobs:
         run: |
           Get-ChildItem .cache/1x/core-tests/results -Filter summary.json -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
             $s = Get-Content $_.FullName -Raw | ConvertFrom-Json
-            "Core $($s.runtime): $($s.status); $($s.passed)/$($s.total) passed; $($s.failed) failed; $($s.notExecuted) unexecuted." >> $env:GITHUB_STEP_SUMMARY
+            "Core $($s.runtime): $($s.status), $($s.passed)/$($s.total) passed, $($s.failed) failed, $($s.notExecuted) unexecuted." >> $env:GITHUB_STEP_SUMMARY
             foreach ($problem in $s.problems) { "- $problem" >> $env:GITHUB_STEP_SUMMARY }
             if ($null -ne $s.lineCoverage) {
-              "Managed Core coverage: lines $([math]::Round(100 * $s.lineCoverage, 2))%; branches $([math]::Round(100 * $s.branchCoverage, 2))%." >> $env:GITHUB_STEP_SUMMARY
+              "Managed Core coverage: lines $([math]::Round(100 * $s.lineCoverage, 2))%, branches $([math]::Round(100 * $s.branchCoverage, 2))%." >> $env:GITHUB_STEP_SUMMARY
             }
           }
       - name: Upload test reports and build logs

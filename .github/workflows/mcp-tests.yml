@@ -1,4 +1,4 @@
-name: MCP 接入检查
+name: MCP 验证
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: MCP（${{ matrix.runtime }}）
+    name: MCP (${{ matrix.runtime }})
     strategy:
       fail-fast: false
       matrix:
@@ -30,10 +30,16 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
-      - name: 编译最新 Core 并检查 MCP
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: mcp-${{ matrix.runtime }}-nuget-${{ hashFiles('src/ExHyperV.Core**/packages.lock.json', 'src/ExHyperV.Mcp**/packages.lock.json', 'src/ExHyperV.Core/*.csproj', 'src/ExHyperV.Mcp*/*.csproj') }}
+          restore-keys: |
+            mcp-${{ matrix.runtime }}-nuget-
+      - name: 运行 MCP 测试
         shell: pwsh
         run: ./src/ExHyperV.Mcp.Tests/Test-Mcp.ps1 -Runtime ${{ matrix.runtime }}
-      - name: 保存检查报告
+      - name: 上传测试报告
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

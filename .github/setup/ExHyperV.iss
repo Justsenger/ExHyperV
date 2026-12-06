@@ -35,10 +35,16 @@ OutputDir={#OutputDirectory}
 OutputBaseFilename={#OutputBaseFilename}
 SetupIconFile=..\..\src\ExHyperV.App\Assets\AppIcon.ico
 UninstallDisplayIcon={app}\ExHyperV.exe
+#ifdef FastCompression
+Compression=lzma2/fast
+InternalCompressLevel=fast
+SolidCompression=no
+#else
 Compression=lzma2/ultra64
 InternalCompressLevel=ultra64
 LZMANumFastBytes=273
 SolidCompression=yes
+#endif
 WizardStyle=modern
 ; Lossless indexed encoding of Inno Setup 6.7.3's stock WIZARDIMAGE150.
 WizardImageFile=Wizard\Welcome.png

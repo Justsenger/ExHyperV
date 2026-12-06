@@ -5,30 +5,48 @@ param(
     [Parameter(Mandatory)][string]$WorkDirectory,
     [Parameter(Mandatory)][ValidateSet("arm64","x64")][string]$Architecture,
     [Parameter(Mandatory)][string]$Version,
-    [Parameter(Mandatory)][string]$NumericVersion
+    [Parameter(Mandatory)][string]$NumericVersion,
+    [ValidateRange(0, 11)][int]$BrotliQuality = 11,
+    [string]$NativeArchiveToolPath,
+    [string]$BrotliLibraryDirectory,
+    [string]$DotNetNoticesDirectory
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $null = New-Item -Type Directory -Force -Path $WorkDirectory
-$tool = Join-Path $repo '.github/build/winui-publish/WinUI.Publish.csproj'
-& $MSBuild $tool /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:UseArtifactsOutput=true "/p:ArtifactsPath=$WorkDirectory/tool"
-if ($LASTEXITCODE) { throw "Native archive tool build failed" }
-$assets = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $WorkDirectory 'obj/ExHyperV.App/project.assets.json') | ConvertFrom-Json
-$pack = "Microsoft.NETCore.App.Runtime.NativeAOT.win-$Architecture"
-$download = $assets.project.frameworks.PSObject.Properties.Value.downloadDependencies | Where-Object name -eq $pack | Select-Object -First 1
-if (!$download -or $download.version -notmatch '^\[([^,\]]+)') { throw "Cannot resolve the NativeAOT runtime pack for $Architecture" }
-$packVersion = $Matches[1]
-$lib = $assets.packageFolders.PSObject.Properties.Name | ForEach-Object {
-    Join-Path $_ "$($pack.ToLowerInvariant())/$packVersion/runtimes/win-$Architecture/native"
-} | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'brotlidec.lib') } | Select-Object -First 1
-if (!$lib) { throw "The Brotli decoder was not found in $pack $packVersion" }
-$packRoot = (Get-Item -LiteralPath $lib).Parent.Parent.Parent.FullName
+if ($NativeArchiveToolPath) {
+    $toolDll = [System.IO.Path]::GetFullPath($NativeArchiveToolPath)
+    if (!(Test-Path -LiteralPath $toolDll)) { throw "Prebuilt native archive tool was not found: $toolDll" }
+} else {
+    $tool = Join-Path $repo '.github/build/winui-publish/WinUI.Publish.csproj'
+    & $MSBuild $tool /restore /t:Build /nologo /nr:false /v:q /p:Configuration=Release /p:UseArtifactsOutput=true "/p:ArtifactsPath=$WorkDirectory/tool"
+    if ($LASTEXITCODE) { throw "Native archive tool build failed" }
+    $toolDll = Join-Path $WorkDirectory 'tool/bin/WinUI.Publish/release/WinUI.Publish.dll'
+}
+if ($BrotliLibraryDirectory -and $DotNetNoticesDirectory) {
+    $lib = [System.IO.Path]::GetFullPath($BrotliLibraryDirectory)
+    $packRoot = [System.IO.Path]::GetFullPath($DotNetNoticesDirectory)
+    if (!(Test-Path -LiteralPath (Join-Path $lib 'brotlidec.lib')) -or !(Test-Path -LiteralPath (Join-Path $lib 'brotlicommon.lib'))) {
+        throw "Prestaged Brotli libraries were not found in $lib"
+    }
+} else {
+    $assets = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $WorkDirectory 'obj/ExHyperV.App/project.assets.json') | ConvertFrom-Json
+    $pack = "Microsoft.NETCore.App.Runtime.NativeAOT.win-$Architecture"
+    $download = $assets.project.frameworks.PSObject.Properties.Value.downloadDependencies | Where-Object name -eq $pack | Select-Object -First 1
+    if (!$download -or $download.version -notmatch '^\[([^,\]]+)') { throw "Cannot resolve the NativeAOT runtime pack for $Architecture" }
+    $packVersion = $Matches[1]
+    $lib = $assets.packageFolders.PSObject.Properties.Name | ForEach-Object {
+        Join-Path $_ "$($pack.ToLowerInvariant())/$packVersion/runtimes/win-$Architecture/native"
+    } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'brotlidec.lib') } | Select-Object -First 1
+    if (!$lib) { throw "The Brotli decoder was not found in $pack $packVersion" }
+    $packRoot = (Get-Item -LiteralPath $lib).Parent.Parent.Parent.FullName
+}
 $notices = Join-Path $PublishDirectory 'ThirdPartyNotices'
 $null = New-Item -Type Directory -Force -Path $notices
 Copy-Item -LiteralPath (Join-Path $packRoot 'LICENSE.TXT') -Destination (Join-Path $notices 'DotNet.txt') -Force
 Copy-Item -LiteralPath (Join-Path $packRoot 'THIRD-PARTY-NOTICES.TXT') -Destination (Join-Path $notices 'DotNet-ThirdParty.txt') -Force
 $payload = Join-Path $WorkDirectory 'payload.br'
-& dotnet (Join-Path $WorkDirectory 'tool/bin/WinUI.Publish/release/WinUI.Publish.dll') native-archive $PublishDirectory $payload "win-$Architecture"
+& dotnet $toolDll native-archive $PublishDirectory $payload "win-$Architecture" $BrotliQuality
 if ($LASTEXITCODE) { throw "Invalid native application payload" }
 
 $source = Join-Path $repo 'src/ExHyperV.App'

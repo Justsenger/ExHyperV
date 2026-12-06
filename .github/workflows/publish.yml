@@ -83,7 +83,7 @@ jobs:
           Write-Host "Version=$ver Mode=$mode Tag=$tag"
 
   test:
-    name: 双架构基础测试（${{ matrix.architecture }}）
+    name: 基础测试 (${{ matrix.architecture }})
     needs: prepare
     strategy:
       fail-fast: false
@@ -102,6 +102,12 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: publish-test-${{ matrix.architecture }}-nuget-${{ hashFiles('**/packages.lock.json', 'src/**/*.csproj') }}
+          restore-keys: |
+            publish-test-${{ matrix.architecture }}-nuget-
       - name: Run Core regression tests
         shell: pwsh
         run: ./src/ExHyperV.Core.Tests/Scripts/Test-Core.ps1 -Runtime win-${{ matrix.architecture }} -Suite Regression -LockedRestore
@@ -112,11 +118,15 @@ jobs:
         shell: pwsh
         run: ./src/ExHyperV.Server.Tests/Test-Server.ps1 -Runtime win-${{ matrix.architecture }}
 
-  build_and_sign:
-    name: 构建并签名双架构产物
-    needs: [prepare, test]
+  build:
+    name: 并行编译 (${{ matrix.architecture }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, arm64]
     runs-on: windows-2025-vs2026
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -124,6 +134,69 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: publish-build-${{ matrix.architecture }}-nuget-${{ hashFiles('**/packages.lock.json', 'src/**/*.csproj', '.github/build/**/*.csproj') }}
+          restore-keys: |
+            publish-build-${{ matrix.architecture }}-nuget-
+      - name: Ensure VS ARM64 C++ tools
+        if: matrix.architecture == 'arm64'
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vsPath = & $vswhere -latest -products '*' -version '[18.0,19.0)' -property installationPath | Select-Object -First 1
+          if (-not $vsPath) { throw 'Visual Studio 2026 was not found' }
+          $hasArm64 = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath | Select-Object -First 1
+          if (-not $hasArm64) {
+            Write-Host 'Installing VS 2026 ARM64 C++ build tools...'
+            $setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/setup.exe'
+            $proc = Start-Process -FilePath $setup -ArgumentList 'modify', '--installPath', "`"$vsPath`"", '--add', 'Microsoft.VisualStudio.Component.VC.Tools.ARM64', '--quiet', '--norestart', '--nocache' -Wait -PassThru
+            if ($proc.ExitCode -notin 0, 3010) { throw "Visual Studio ARM64 C++ installation failed: $($proc.ExitCode)" }
+          }
+      - name: Build unsigned App, Server and MCP
+        shell: pwsh
+        run: |
+          $arch = '${{ matrix.architecture }}'
+          $runtime = "win-$arch"
+          $version = '${{ needs.prepare.outputs.version }}'
+          $stage = ".cache/unsigned/$runtime"
+          ./.github/setup/Build-Installer.ps1 -Architecture $arch -Version $version -PublishOnly -StageDirectory $stage
+          ./src/ExHyperV.Server/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/server"
+          ./src/ExHyperV.Mcp/Build.ps1 -Runtime $runtime -OutputDirectory "$stage/mcp"
+          $packageRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
+          $framework = Join-Path $packageRoot "microsoft.windowsappsdk.runtime/2.6.5/tools/MSIX/win10-$arch/Microsoft.WindowsAppRuntime.2.msix"
+          if (-not (Test-Path -LiteralPath $framework)) { throw "Missing Windows App Runtime MSIX: $framework" }
+          Copy-Item -LiteralPath $framework -Destination (Join-Path $stage 'Microsoft.WindowsAppRuntime.2.msix') -Force
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned-${{ matrix.architecture }}
+          path: .cache/unsigned/win-${{ matrix.architecture }}
+          compression-level: 1
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: error
+
+  build_and_sign:
+    name: 签名并打包双架构产物
+    needs: [prepare, test, build]
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned-x64
+          path: .cache/unsigned/win-x64
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned-arm64
+          path: .cache/unsigned/win-arm64
       - name: Ensure Inno Setup and VS ARM64 C++ tools
         shell: pwsh
         run: |
@@ -176,26 +249,28 @@ jobs:
           done
           echo "ERROR: Certum authentication failed after 10 attempts"
           exit 1
-      - name: Build and sign desktop Setup and Portable executables (x64 & arm64)
+      - name: Sign and package desktop Setup and Portable executables (x64 & arm64)
         shell: pwsh
         env:
           CERTUM_CERTIFICATE_SHA1: ${{ secrets.CERTUM_CERTIFICATE_SHA1 }}
         run: |
-          ./.github/setup/Build-Installer.ps1 -Architecture x64,arm64 -Version '${{ needs.prepare.outputs.version }}' -EnableSigning
-      - name: Build, sign and zip ExHyperV.Server & ExHyperV.Mcp (x64 & arm64)
+          $fast = '${{ needs.prepare.outputs.mode }}' -eq 'beta'
+          ./.github/setup/Build-Installer.ps1 -Architecture x64,arm64 -Version '${{ needs.prepare.outputs.version }}' `
+            -EnableSigning -PrebuiltPublishRoot '.cache/unsigned' -FastCompression:$fast
+      - name: Sign and zip ExHyperV.Server & ExHyperV.Mcp (x64 & arm64)
         shell: pwsh
         env:
           CERTUM_CERTIFICATE_SHA1: ${{ secrets.CERTUM_CERTIFICATE_SHA1 }}
         run: |
           $version = '${{ needs.prepare.outputs.version }}'
+          $fast = '${{ needs.prepare.outputs.mode }}' -eq 'beta'
+          $zipLevel = if ($fast) { 'Fastest' } else { 'Optimal' }
           $stageRoot = '.cache/verify-stage'
-          $packageRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
           New-Item -ItemType Directory -Path '.cache/release' -Force | Out-Null
           foreach ($arch in @('x64', 'arm64')) {
             $runtime = "win-$arch"
-            ./src/ExHyperV.Server/Build.ps1 -Runtime $runtime
-            ./src/ExHyperV.Mcp/Build.ps1 -Runtime $runtime
-            foreach ($dir in @(".cache/server/$runtime", ".cache/mcp/$runtime")) {
+            $unsignedRoot = ".cache/unsigned/$runtime"
+            foreach ($dir in @("$unsignedRoot/server", "$unsignedRoot/mcp")) {
               $targets = @(Get-ChildItem -LiteralPath $dir -Recurse -File | Where-Object { $_.Name -like 'ExHyperV.*' -and $_.Extension -iin @('.exe', '.dll') })
               if ($targets.Count -eq 0) { throw "No ExHyperV binaries found in $dir" }
               foreach ($file in $targets) {
@@ -206,10 +281,10 @@ jobs:
             }
             $serverZip = ".cache/release/ExHyperV.Server_V${version}_${runtime}.zip"
             $mcpZip = ".cache/release/ExHyperV.Mcp_V${version}_${runtime}.zip"
-            Compress-Archive -Path "./.cache/server/$runtime/*" -DestinationPath $serverZip -CompressionLevel Optimal -Force
-            Compress-Archive -Path "./.cache/mcp/$runtime/*" -DestinationPath $mcpZip -CompressionLevel Optimal -Force
+            Compress-Archive -Path "./$unsignedRoot/server/*" -DestinationPath $serverZip -CompressionLevel $zipLevel -Force
+            Compress-Archive -Path "./$unsignedRoot/mcp/*" -DestinationPath $mcpZip -CompressionLevel $zipLevel -Force
 
-            $framework = Join-Path $packageRoot "microsoft.windowsappsdk.runtime/2.6.5/tools/MSIX/win10-$arch/Microsoft.WindowsAppRuntime.2.msix"
+            $framework = "$unsignedRoot/Microsoft.WindowsAppRuntime.2.msix"
             if (-not (Test-Path -LiteralPath $framework)) { throw "Missing Windows App Runtime MSIX: $framework" }
 
             $archStage = Join-Path $stageRoot $arch
@@ -227,23 +302,28 @@ jobs:
           path: |
             .cache/release/*.exe
             .cache/release/*.zip
+          compression-level: 0
           include-hidden-files: true
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: signed-verify-x64
           path: .cache/verify-stage/x64/*
+          compression-level: 0
+          retention-days: 1
           include-hidden-files: true
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: signed-verify-arm64
           path: .cache/verify-stage/arm64/*
+          compression-level: 0
+          retention-days: 1
           include-hidden-files: true
           if-no-files-found: error
 
   verify:
-    name: 实机验证已签名产物（${{ matrix.architecture }}）
+    name: 实机验证 (${{ matrix.architecture }})
     needs: [prepare, build_and_sign]
     strategy:
       fail-fast: false
@@ -356,7 +436,14 @@ jobs:
           TAG='${{ needs.prepare.outputs.tag }}'
           BUILD_TIME=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M')
           NOTES=$(printf '🧪 这是于 %s（UTC+8）生成的测试版本，包含预览性的功能改进或修复，随时可能被后续测试版本覆盖，具体改动请查看提交记录。\n\n🧪 This is a preview build generated at %s (UTC+8), containing preview changes that may be superseded by later test builds. Please check the commit history for details.' "$BUILD_TIME" "$BUILD_TIME")
-          gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$TAG" --notes "$NOTES" --prerelease
+          set +e
+          GH_DEBUG=api gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$TAG" --notes "$NOTES" --prerelease 2>release-create.log
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            sed -E 's/(Authorization:[[:space:]]*).*/\1[REDACTED]/Ig' release-create.log | tail -n 80 >&2
+            exit "$rc"
+          fi
       - name: Create Official Release
         if: needs.prepare.outputs.mode == 'release'
         shell: bash
@@ -365,7 +452,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG='${{ needs.prepare.outputs.tag }}'
-          gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$TAG" --generate-notes
+          set +e
+          GH_DEBUG=api gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$TAG" --generate-notes 2>release-create.log
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            sed -E 's/(Authorization:[[:space:]]*).*/\1[REDACTED]/Ig' release-create.log | tail -n 80 >&2
+            exit "$rc"
+          fi
       - name: Check Winget token
         id: winget
         if: needs.prepare.outputs.mode == 'release'

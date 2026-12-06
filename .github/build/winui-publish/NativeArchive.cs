@@ -6,8 +6,11 @@ using System.Text;
 
 internal static class NativeArchive
 {
-    internal static void Create(string directory, string archive, string rid)
+    internal static void Create(string directory, string archive, string rid, int quality = 11)
     {
+        if (quality is < 0 or > 11)
+            throw new ArgumentOutOfRangeException(nameof(quality), "Brotli quality must be between 0 and 11.");
+        int window = quality >= 10 ? 24 : 22;
         var expectedMachine = rid switch
         {
             "win-arm64" => Machine.Arm64,
@@ -52,7 +55,7 @@ internal static class NativeArchive
         // compress together. The launcher restores the exact bytes before checking the hash.
         EncodeBranches(data.AsSpan(codeOffset, codeLength), expectedMachine);
         var compressed = new byte[BrotliEncoder.GetMaxCompressedLength(data.Length)];
-        if (!BrotliEncoder.TryCompress(data, compressed, out int length, quality: 11, window: 24))
+        if (!BrotliEncoder.TryCompress(data, compressed, out int length, quality: quality, window: window))
             throw new InvalidDataException("Portable payload compression failed.");
         using var output = new BinaryWriter(File.Create(archive));
         output.Write(data.Length);

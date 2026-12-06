@@ -1,4 +1,4 @@
-name: Website and API documentation
+name: 官网构建
 
 on:
   push:
@@ -35,6 +35,7 @@ concurrency:
 
 jobs:
   build:
+    name: 官网与 API 文档
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -42,12 +43,14 @@ jobs:
         working-directory: website
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: website/.node-version
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: website/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: website/.node-version
+          cache: 'pnpm'
+          cache-dependency-path: website/pnpm-lock.yaml
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: '11.0.x'
