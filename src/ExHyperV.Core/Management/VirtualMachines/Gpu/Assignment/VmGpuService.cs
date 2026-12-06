@@ -1175,6 +1175,52 @@ namespace ExHyperV.Services
                                 return true;
                             }
                         });
+
+                        if (ngxFilesVerifiedInGuest && mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.Count > 0)
+                        {
+                            int presentBuiltins = 0;
+                            foreach (string rel in mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty)
+                            {
+                                string guestBuiltin = Path.Combine(guestPkgDir, rel);
+                                if (!File.Exists(guestBuiltin)) continue;
+                                try
+                                {
+                                    using (volume.PinFile(guestBuiltin))
+                                    {
+                                        presentBuiltins++;
+                                    }
+                                }
+                                catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
+                                {
+                                    Log($"[GPU Optional] NGX optional snippet verification skipped ({rel}): {ex.Message}");
+                                }
+                            }
+                            if (presentBuiltins > 0)
+                            {
+                                Log($"[GPU NGX] Verified {presentBuiltins}/{mergedPlan.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.Count} optional driver-bundled NGX feature snippet(s).");
+                            }
+                        }
+
+                        // NVIDIA NGX loaders (NGXGetPathUsingQAI inside both SDK & _nvngx.dll) query the host registry path
+                        // via D3DKMT without path translation, yielding C:\Windows\System32\DriverStore\FileRepository\<pkg>.
+                        // Mirror only the selected package folder as an NTFS junction into HostDriverStore without touching
+                        // DriverStore\FileRepository ownership/ACL or real PnP packages.
+                        if (ngxFilesVerifiedInGuest)
+                        {
+                            try
+                            {
+                                string guestDriverStoreRepo = Path.Combine(guestRoot, "Windows", "System32", "DriverStore", "FileRepository");
+                                GuestDirectoryJunctionStatus juncStatus = volume.EnsureHostDriverStoreJunction(
+                                    guestDriverStoreRepo,
+                                    mergedPlan.NvidiaNgxSpec.PrimaryPackageName,
+                                    useBackupRestorePrivilege: true);
+                                Log($"[GPU NGX] DriverStore compatibility junction ({mergedPlan.NvidiaNgxSpec.PrimaryPackageName}): {juncStatus}.");
+                            }
+                            catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
+                            {
+                                Log($"[GPU Optional] DriverStore compatibility junction skipped ({mergedPlan.NvidiaNgxSpec.PrimaryPackageName}): {ex.Message}");
+                            }
+                        }
                     }
 
                     if (GpuWindowsPlanMergerAndExecutor.HasSystemCustomizations(mergedPlan))

@@ -57,74 +57,147 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
     {
         var vendorRules = new List<GpuFilePromotionRule>(GpuDriverPromotionBuilder.GetVendorPromotions(packagePlan));
 
-        // Pair-verify OptiX DLL + BIN in the selected primary package before scheduling promotion.
-        if (GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+        // Verify OptiX runtime in the selected primary package (supports root & nested layouts).
+        // R512+ drivers split kernel archives into nvoptix.bin (pair-verified), whereas pre-R512 legacy drivers
+        // (e.g., 472.12 / 475.14 / 497.29) ship a self-contained monolithic nvoptix.dll without nvoptix.bin.
+        bool foundOptixDll =
+            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                 packagePlan.PrimaryPackageName,
                 "nvoptix.dll",
                 packagePlan,
                 requirePeBinary: true,
-                out VerifiedPackageFile optixDll) &&
-        optixDll.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X &&
-            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+                out VerifiedPackageFile optixDll) ||
+            GpuWindowsHostCollector.TryFindPackageFile(
                 packagePlan.PrimaryPackageName,
-                "nvoptix.bin",
+                "nvoptix.dll",
                 packagePlan,
-                requirePeBinary: false,
-                out _))
+                requirePeBinary: true,
+                out optixDll);
+
+        if (foundOptixDll &&
+            optixDll.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
         {
-            vendorRules.Add(new GpuFilePromotionRule(
-                "nvoptix.dll",
-                "nvoptix.dll",
-                "System32",
-                GpuFilePromotionMode.WhenNewer,
-                packagePlan.PrimaryPackageNames,
-                AllowAbsentInPackage: true));
-            vendorRules.Add(new GpuFilePromotionRule(
-                "nvoptix.bin",
-                "nvoptix.bin",
-                "System32",
-                GpuFilePromotionMode.WhenNewer,
-                packagePlan.PrimaryPackageNames,
-                AllowAbsentInPackage: true));
+            string? optixDir = Path.GetDirectoryName(optixDll.PackageRelativePath);
+            string siblingBinRel = string.IsNullOrEmpty(optixDir) ? "nvoptix.bin" : Path.Combine(optixDir, "nvoptix.bin");
+            bool foundOptixBin =
+                GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+                    packagePlan.PrimaryPackageName,
+                    siblingBinRel,
+                    packagePlan,
+                    requirePeBinary: false,
+                    out VerifiedPackageFile optixBin) ||
+                (!siblingBinRel.Equals("nvoptix.bin", StringComparison.OrdinalIgnoreCase) &&
+                 GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+                    packagePlan.PrimaryPackageName,
+                    "nvoptix.bin",
+                    packagePlan,
+                    requirePeBinary: false,
+                    out optixBin)) ||
+                GpuWindowsHostCollector.TryFindPackageFile(
+                    packagePlan.PrimaryPackageName,
+                    "nvoptix.bin",
+                    packagePlan,
+                    requirePeBinary: false,
+                    out optixBin);
+
+            if (foundOptixBin)
+            {
+                vendorRules.Add(new GpuFilePromotionRule(
+                    optixDll.PackageRelativePath,
+                    "nvoptix.dll",
+                    "System32",
+                    GpuFilePromotionMode.WhenNewer,
+                    packagePlan.PrimaryPackageNames,
+                    RequirePreferredPackage: true,
+                    AllowAbsentInPackage: true));
+                vendorRules.Add(new GpuFilePromotionRule(
+                    optixBin.PackageRelativePath,
+                    "nvoptix.bin",
+                    "System32",
+                    GpuFilePromotionMode.WhenNewer,
+                    packagePlan.PrimaryPackageNames,
+                    RequirePreferredPackage: true,
+                    AllowAbsentInPackage: true));
+            }
+            else if (IsStandaloneLegacyOptixConfirmedByInf(packagePlan))
+            {
+                Tools.CoreDiagnostics.Report(
+                    "NvidiaOptixStandaloneLegacy",
+                    details: $"{packagePlan.PrimaryPackageName}:{optixDll.PackageRelativePath}");
+                vendorRules.Add(new GpuFilePromotionRule(
+                    optixDll.PackageRelativePath,
+                    "nvoptix.dll",
+                    "System32",
+                    GpuFilePromotionMode.WhenNewer,
+                    packagePlan.PrimaryPackageNames,
+                    RequirePreferredPackage: true,
+                    AllowAbsentInPackage: true));
+            }
+            else
+            {
+                Tools.CoreDiagnostics.Report(
+                    "NvidiaOptixMissingCompanionBin",
+                    details: $"{packagePlan.PrimaryPackageName}:{optixDll.PackageRelativePath}");
+            }
         }
 
         // Verify PTX runtime JIT compilers by PE architecture before scheduling promotion.
-        if (GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+        bool foundPtx64 =
+            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                 packagePlan.PrimaryPackageName,
                 "nvptxJitCompiler64.dll",
                 packagePlan,
                 requirePeBinary: true,
-                out VerifiedPackageFile ptx64) &&
+                out VerifiedPackageFile ptx64) ||
+            GpuWindowsHostCollector.TryFindPackageFile(
+                packagePlan.PrimaryPackageName,
+                "nvptxJitCompiler64.dll",
+                packagePlan,
+                requirePeBinary: true,
+                out ptx64);
+
+        if (foundPtx64 &&
             ptx64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
         {
             vendorRules.Add(new GpuFilePromotionRule(
-                "nvptxJitCompiler64.dll",
+                ptx64.PackageRelativePath,
                 "nvptxJitCompiler64.dll",
                 "System32",
                 GpuFilePromotionMode.WhenNewer,
                 packagePlan.PrimaryPackageNames,
+                RequirePreferredPackage: true,
                 AllowAbsentInPackage: true));
         }
 
-        if (GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+        bool foundPtx32 =
+            GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                 packagePlan.PrimaryPackageName,
                 "nvptxJitCompiler32.dll",
                 packagePlan,
                 requirePeBinary: true,
-                out VerifiedPackageFile ptx32) &&
+                out VerifiedPackageFile ptx32) ||
+            GpuWindowsHostCollector.TryFindPackageFile(
+                packagePlan.PrimaryPackageName,
+                "nvptxJitCompiler32.dll",
+                packagePlan,
+                requirePeBinary: true,
+                out ptx32);
+
+        if (foundPtx32 &&
             PeArchitectureInspector.IsX86Compatible(ptx32.Architecture))
         {
             vendorRules.Add(new GpuFilePromotionRule(
-                "nvptxJitCompiler32.dll",
+                ptx32.PackageRelativePath,
                 "nvptxJitCompiler32.dll",
                 "SysWOW64",
                 GpuFilePromotionMode.WhenNewer,
                 packagePlan.PrimaryPackageNames,
+                RequirePreferredPackage: true,
                 AllowAbsentInPackage: true));
         }
 
         // Verify NGX / DLSS / DirectSR binaries directly in the selected primary package (never blindly from host registry).
-        var ngxVerifiedDlls = new List<string>();
+        var ngxVerifiedCoreDlls = new List<string>();
         foreach (string ngxDllName in new[] { "_nvngx.dll", "nvngx.dll" })
         {
             bool foundNgx = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
@@ -143,7 +216,7 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             if (foundNgx &&
                 ngxFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
             {
-                ngxVerifiedDlls.Add(ngxFile.PackageRelativePath);
+                ngxVerifiedCoreDlls.Add(ngxFile.PackageRelativePath);
                 vendorRules.Add(new GpuFilePromotionRule(
                     ngxFile.PackageRelativePath,
                     ngxDllName,
@@ -155,49 +228,78 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             }
         }
 
-        if (ngxVerifiedDlls.Count > 0 &&
-            (GpuWindowsHostCollector.TryResolvePackageRelativeFile(
-                packagePlan.PrimaryPackageName,
-                @"ngx-builtins\nvngx_dlssd.dll",
-                packagePlan,
-                requirePeBinary: true,
-                out VerifiedPackageFile dlssd) ||
-             GpuWindowsHostCollector.TryFindPackageFile(
-                packagePlan.PrimaryPackageName,
-                "nvngx_dlssd.dll",
-                packagePlan,
-                requirePeBinary: true,
-                out dlssd)) &&
-            dlssd.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
+        // Track optional driver-bundled NGX feature snippets separately so a missing optional snippet
+        // never blocks core HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore registration.
+        var ngxOptionalBuiltins = new List<string>();
+        if (ngxVerifiedCoreDlls.Count > 0)
         {
-            ngxVerifiedDlls.Add(dlssd.PackageRelativePath);
+            foreach ((string preferredRel, string fileName) in new[]
+            {
+                (@"ngx-builtins\nvngx_dlssd.dll", "nvngx_dlssd.dll"),
+                ("nvngx_dlss.dll", "nvngx_dlss.dll"),
+                ("nvngxdlss.dll", "nvngxdlss.dll"),
+                ("nvngx_dlssg.dll", "nvngx_dlssg.dll")
+            })
+            {
+                bool foundBuiltin =
+                    GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+                        packagePlan.PrimaryPackageName,
+                        preferredRel,
+                        packagePlan,
+                        requirePeBinary: true,
+                        out VerifiedPackageFile builtinFile) ||
+                    GpuWindowsHostCollector.TryFindPackageFile(
+                        packagePlan.PrimaryPackageName,
+                        fileName,
+                        packagePlan,
+                        requirePeBinary: true,
+                        out builtinFile);
+
+                if (foundBuiltin &&
+                    builtinFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X &&
+                    !ngxOptionalBuiltins.Contains(builtinFile.PackageRelativePath, StringComparer.OrdinalIgnoreCase))
+                {
+                    ngxOptionalBuiltins.Add(builtinFile.PackageRelativePath);
+                }
+            }
         }
 
         foreach (string optionalNgxTool in new[] { "nvngx_update.exe", "nvdirectsr.dll" })
         {
-            if (GpuWindowsHostCollector.TryResolvePackageRelativeFile(
+            bool foundTool =
+                GpuWindowsHostCollector.TryResolvePackageRelativeFile(
                     packagePlan.PrimaryPackageName,
                     optionalNgxTool,
                     packagePlan,
                     requirePeBinary: true,
-                    out VerifiedPackageFile toolFile) &&
-        toolFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
+                    out VerifiedPackageFile toolFile) ||
+                GpuWindowsHostCollector.TryFindPackageFile(
+                    packagePlan.PrimaryPackageName,
+                    optionalNgxTool,
+                    packagePlan,
+                    requirePeBinary: true,
+                    out toolFile);
+
+            if (foundTool &&
+                toolFile.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X)
             {
                 vendorRules.Add(new GpuFilePromotionRule(
-                    optionalNgxTool,
+                    toolFile.PackageRelativePath,
                     optionalNgxTool,
                     "System32",
                     GpuFilePromotionMode.WhenNewer,
                     packagePlan.PrimaryPackageNames,
+                    RequirePreferredPackage: true,
                     AllowAbsentInPackage: true));
             }
         }
 
-        GpuNvidiaNgxSpec? ngxSpec = ngxVerifiedDlls.Count > 0
+        GpuNvidiaNgxSpec? ngxSpec = ngxVerifiedCoreDlls.Count > 0
             ? new GpuNvidiaNgxSpec(
                 packagePlan.PrimaryPackageName,
                 $@"C:\Windows\System32\HostDriverStore\FileRepository\{packagePlan.PrimaryPackageName}",
-                ngxVerifiedDlls)
+                ngxVerifiedCoreDlls,
+                ngxOptionalBuiltins)
             : null;
 
         GpuNvidiaDrsSpec? drsSpec = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
@@ -241,6 +343,47 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             ngxSpec,
             drsSpec,
             VgpuMetadataSpecs: hostSnapshot.VgpuMetadataSpecsOrEmpty);
+    }
+
+    private static bool IsStandaloneLegacyOptixConfirmedByInf(GpuDriverPackagePlan packagePlan)
+    {
+        if (string.IsNullOrWhiteSpace(packagePlan.HostFileRepository) ||
+            string.IsNullOrWhiteSpace(packagePlan.PrimaryPackageName))
+        {
+            return false;
+        }
+
+        string pkgDir = Path.Combine(packagePlan.HostFileRepository, packagePlan.PrimaryPackageName);
+        if (!Directory.Exists(pkgDir))
+            return false;
+
+        try
+        {
+            string[] infFiles = Directory.GetFiles(pkgDir, "*.inf", new EnumerationOptions
+            {
+                RecurseSubdirectories = false,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                MatchCasing = MatchCasing.CaseInsensitive,
+                IgnoreInaccessible = true
+            });
+            if (infFiles.Length == 0)
+                return false;
+
+            bool referencesDll = false;
+            foreach (string inf in infFiles)
+            {
+                string content = File.ReadAllText(inf);
+                if (content.Contains("nvoptix.bin", StringComparison.OrdinalIgnoreCase))
+                    return false;
+                if (content.Contains("nvoptix.dll", StringComparison.OrdinalIgnoreCase))
+                    referencesDll = true;
+            }
+            return referencesDll;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
 

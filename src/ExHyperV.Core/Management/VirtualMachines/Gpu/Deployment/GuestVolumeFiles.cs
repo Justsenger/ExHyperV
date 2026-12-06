@@ -11,6 +11,16 @@ internal sealed class GuestVolumeBoundaryException(string message) : IOException
         || error is AggregateException aggregate && aggregate.Flatten().InnerExceptions.Any(IsBoundaryFailure);
 }
 
+internal enum GuestDirectoryJunctionStatus
+{
+    Created,
+    Updated,
+    Unchanged,
+    SkippedParentMissing,
+    SkippedRealEntry,
+    SkippedForeignReparsePoint
+}
+
 // Paths used after mounting are relative to a specific volume GUID. Hold each
 // directory open without write/delete sharing until the operation below it ends.
 internal sealed class GuestVolumeFiles : IDisposable
@@ -325,6 +335,228 @@ internal sealed class GuestVolumeFiles : IDisposable
         internal System.Runtime.InteropServices.ComTypes.FILETIME Creation, Access, Write;
         internal uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
     }
+
+    /// <summary>
+    /// 在来宾卷内创建或校对指向 <c>C:\Windows\System32\HostDriverStore\FileRepository\&lt;pkg&gt;</c> 的 NTFS 目录联接（Mount Point），
+    /// 使用 <c>SeRestorePrivilege</c> 配合句柄相对 <c>NtCreateFile</c> 执行，不修改父目录（如 <c>DriverStore\FileRepository</c>）的所有者或 ACL，
+    /// 且绝不覆盖真实目录、普通文件或指向其他路径的重解析点。
+    /// </summary>
+    internal GuestDirectoryJunctionStatus EnsureHostDriverStoreJunction(string parentDirectory, string packageFolderName, bool useBackupRestorePrivilege = true)
+    {
+        if (string.IsNullOrWhiteSpace(packageFolderName) ||
+            packageFolderName is "." or ".." ||
+            packageFolderName.Contains('\\') ||
+            packageFolderName.Contains('/') ||
+            packageFolderName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new GuestVolumeBoundaryException($"无效的驱动包目录名：{packageFolderName}");
+        }
+
+        string fullParent = Path.GetFullPath(parentDirectory);
+        if (!Directory.Exists(fullParent))
+            return GuestDirectoryJunctionStatus.SkippedParentMissing;
+
+        const string allowedPrefix = @"C:\Windows\System32\HostDriverStore\FileRepository\";
+        string guestPrintTarget = allowedPrefix + packageFolderName;
+        string guestSubstituteTarget = @"\??\" + guestPrintTarget;
+
+        GuestDirectoryJunctionStatus ExecuteCore()
+        {
+            using var ancestorPins = PinDirectory(Path.GetDirectoryName(fullParent)!, create: false);
+            CheckLeafName(fullParent);
+            // FILE_ADD_SUBDIRECTORY (0x04) | FILE_READ_ATTRIBUTES (0x80) | SYNCHRONIZE (0x100000)
+            using SafeFileHandle parentHandle = Open(fullParent, 0x00100084u, 1u, 3u, directory: true);
+            CheckVolume(parentHandle, directory: true, fullParent);
+
+            string leafFullPath = Path.Combine(fullParent, packageFolderName);
+            using SafeFileHandle? leafHandle = NtOpenOrCreateRelativeDirectory(parentHandle, packageFolderName, out bool created, out bool notADirectory, leafFullPath);
+            if (notADirectory || leafHandle == null)
+                return GuestDirectoryJunctionStatus.SkippedRealEntry;
+            if (created)
+            {
+                try
+                {
+                    SetMountPointReparsePoint(leafHandle, guestSubstituteTarget, guestPrintTarget, leafFullPath);
+                    return GuestDirectoryJunctionStatus.Created;
+                }
+                catch
+                {
+                    try { DeleteByHandle(leafHandle, FileAttributes.Directory); } catch { }
+                    throw;
+                }
+            }
+
+            if (!GetFileInformationByHandle(leafHandle, out var info))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), leafFullPath);
+            if (info.Volume != volumeSerial)
+                throw new GuestVolumeBoundaryException($"目录联接目标位于来宾卷之外：{leafFullPath}");
+            if (!info.Attributes.HasFlag(FileAttributes.Directory) || (info.Attributes & FileAttributes.ReparsePoint) == 0)
+                return GuestDirectoryJunctionStatus.SkippedRealEntry;
+
+            if (!TryReadMountPointTarget(leafHandle, out string existingPrintTarget))
+                return GuestDirectoryJunctionStatus.SkippedForeignReparsePoint;
+
+            string normalizedExisting = NormalizeMountPointTarget(existingPrintTarget);
+            if (string.Equals(normalizedExisting, guestPrintTarget, StringComparison.OrdinalIgnoreCase))
+                return GuestDirectoryJunctionStatus.Unchanged;
+
+            if (!normalizedExisting.StartsWith(allowedPrefix, StringComparison.OrdinalIgnoreCase))
+                return GuestDirectoryJunctionStatus.SkippedForeignReparsePoint;
+
+            SetMountPointReparsePoint(leafHandle, guestSubstituteTarget, guestPrintTarget, leafFullPath);
+            return GuestDirectoryJunctionStatus.Updated;
+        }
+
+        return useBackupRestorePrivilege
+            ? ExHyperV.Tools.TemporaryPrivileges.Run(["SeRestorePrivilege", "SeBackupPrivilege"], ExecuteCore)
+            : ExecuteCore();
+    }
+
+    private static string NormalizeMountPointTarget(string raw)
+    {
+        string trimmed = raw.Trim();
+        if (trimmed.StartsWith(@"\??\", StringComparison.Ordinal))
+            trimmed = trimmed[4..];
+        return trimmed.TrimEnd('\\');
+    }
+
+    private static unsafe SafeFileHandle? NtOpenOrCreateRelativeDirectory(
+        SafeFileHandle parentHandle,
+        string leafName,
+        out bool created,
+        out bool notADirectory,
+        string displayPath)
+    {
+        const uint desiredAccess = 0x40110080u; // GENERIC_WRITE | DELETE | SYNCHRONIZE | FILE_READ_ATTRIBUTES
+        const uint shareAccess = 7u;            // READ | WRITE | DELETE
+        const uint fileOpenIf = 3u;
+        const uint createOptions = 0x00204021u; // FILE_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_FOR_BACKUP_INTENT | FILE_OPEN_REPARSE_POINT
+        const uint objCaseInsensitive = 0x40u;
+        const int statusNotADirectory = unchecked((int)0xC0000103);
+        const int statusFileIsADirectory = unchecked((int)0xC00000BA);
+
+        created = false;
+        notADirectory = false;
+        byte[] nameBytes = Encoding.Unicode.GetBytes(leafName);
+        fixed (byte* namePtr = nameBytes)
+        {
+            var unicodeName = new UnicodeString
+            {
+                Length = checked((ushort)nameBytes.Length),
+                MaximumLength = checked((ushort)nameBytes.Length),
+                Buffer = (nint)namePtr
+            };
+            var objAttr = new ObjectAttributes
+            {
+                Length = Marshal.SizeOf<ObjectAttributes>(),
+                RootDirectory = parentHandle.DangerousGetHandle(),
+                ObjectName = (nint)(&unicodeName),
+                Attributes = objCaseInsensitive
+            };
+            var ioStatus = new IoStatusBlock();
+            nint rawHandle = 0;
+            bool addedRef = false;
+            try
+            {
+                parentHandle.DangerousAddRef(ref addedRef);
+                int status = NtCreateFile(
+                    out rawHandle,
+                    desiredAccess,
+                    ref objAttr,
+                    ref ioStatus,
+                    nint.Zero,
+                    (uint)FileAttributes.Directory,
+                    shareAccess,
+                    fileOpenIf,
+                    createOptions,
+                    nint.Zero,
+                    0);
+                if (status == statusNotADirectory || status == statusFileIsADirectory)
+                {
+                    notADirectory = true;
+                    return null;
+                }
+                if (status < 0)
+                {
+                    int win32 = (int)RtlNtStatusToDosError(status);
+                    throw new Win32Exception(win32, $"{displayPath} (NTSTATUS=0x{(uint)status:X8})");
+                }
+                created = ioStatus.Information == 2; // FILE_CREATED
+                return new SafeFileHandle(rawHandle, ownsHandle: true);
+            }
+            finally
+            {
+                if (addedRef) parentHandle.DangerousRelease();
+            }
+        }
+    }
+
+    private static void SetMountPointReparsePoint(SafeFileHandle dirHandle, string substituteName, string printName, string displayPath)
+    {
+        const uint fsctlSetReparsePoint = 0x000900A4u;
+        const uint ioReparseTagMountPoint = 0xA0000003u;
+
+        byte[] subBytes = Encoding.Unicode.GetBytes(substituteName);
+        byte[] printBytes = Encoding.Unicode.GetBytes(printName);
+        int pathBufferLen = subBytes.Length + 2 + printBytes.Length + 2;
+        int reparseDataLen = 8 + pathBufferLen; // 4 ushort offsets/lengths + PathBuffer
+        byte[] buffer = new byte[8 + reparseDataLen];
+
+        BitConverter.GetBytes(ioReparseTagMountPoint).CopyTo(buffer, 0);
+        BitConverter.GetBytes(checked((ushort)reparseDataLen)).CopyTo(buffer, 4);
+        BitConverter.GetBytes((ushort)0).CopyTo(buffer, 6);
+        // MountPointReparseBuffer header
+        BitConverter.GetBytes((ushort)0).CopyTo(buffer, 8);                                  // SubstituteNameOffset
+        BitConverter.GetBytes(checked((ushort)subBytes.Length)).CopyTo(buffer, 10);          // SubstituteNameLength
+        BitConverter.GetBytes(checked((ushort)(subBytes.Length + 2))).CopyTo(buffer, 12);    // PrintNameOffset
+        BitConverter.GetBytes(checked((ushort)printBytes.Length)).CopyTo(buffer, 14);        // PrintNameLength
+        subBytes.CopyTo(buffer, 16);
+        printBytes.CopyTo(buffer, 16 + subBytes.Length + 2);
+
+        if (!DeviceIoControl(dirHandle, fsctlSetReparsePoint, buffer, (uint)buffer.Length, null, 0, out _, nint.Zero))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), displayPath);
+    }
+
+    private static bool TryReadMountPointTarget(SafeFileHandle dirHandle, out string target)
+    {
+        const uint fsctlGetReparsePoint = 0x000900A8u;
+        const uint ioReparseTagMountPoint = 0xA0000003u;
+        target = string.Empty;
+
+        byte[] buffer = new byte[16384];
+        if (!DeviceIoControl(dirHandle, fsctlGetReparsePoint, null, 0, buffer, (uint)buffer.Length, out uint returned, nint.Zero))
+            return false;
+        if (returned < 16)
+            return false;
+        uint tag = BitConverter.ToUInt32(buffer, 0);
+        if (tag != ioReparseTagMountPoint)
+            return false;
+
+        ushort subOffset = BitConverter.ToUInt16(buffer, 8);
+        ushort subLength = BitConverter.ToUInt16(buffer, 10);
+        if (subLength == 0 || 16 + subOffset + subLength > returned)
+            return false;
+
+        target = Encoding.Unicode.GetString(buffer, 16 + subOffset, subLength);
+        return true;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct UnicodeString { internal ushort Length, MaximumLength; internal nint Buffer; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ObjectAttributes { internal int Length; internal nint RootDirectory, ObjectName; internal uint Attributes; internal nint SecurityDescriptor, SecurityQualityOfService; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoStatusBlock { internal nint Status, Information; }
+
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    private static extern int NtCreateFile(out nint fileHandle, uint desiredAccess, ref ObjectAttributes objectAttributes,
+        ref IoStatusBlock ioStatusBlock, nint allocationSize, uint fileAttributes, uint shareAccess,
+        uint createDisposition, uint createOptions, nint eaBuffer, uint eaLength);
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    private static extern uint RtlNtStatusToDosError(int status);
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern bool DeviceIoControl(SafeFileHandle device, uint controlCode, byte[]? inBuffer, uint inSize,
+        byte[]? outBuffer, uint outSize, out uint bytesReturned, nint overlapped);
 
     [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string path, uint access, uint share, nint security, uint disposition, uint flags, nint template);

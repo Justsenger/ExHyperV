@@ -409,9 +409,168 @@ internal static class GpuDriverPromotionBuilder
             new("vulkaninfo32.exe", "vulkaninfo.exe", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames),
             new("vulkaninfo32.exe", "vulkaninfo-1-999-0-0-0.exe", sw64, GpuFilePromotionMode.WhenNewer, selectedPackageNames)
         };
+        MergeAmdDiscoveredRules(baseline, DiscoverAmdComputeAndRayTracingPromotions(packagePlan));
         AddInfSupplements(baseline, ReadInfCopyFilePromotions(packagePlan));
         return baseline;
     }
+
+    private static void MergeAmdDiscoveredRules(List<GpuFilePromotionRule> baseline, IReadOnlyList<GpuFilePromotionRule> discovered)
+    {
+        if (discovered.Count == 0)
+            return;
+
+        var indexByTarget = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < baseline.Count; i++)
+        {
+            indexByTarget.TryAdd($"{baseline[i].TargetSubDir}|{baseline[i].TargetName}", i);
+        }
+
+        foreach (GpuFilePromotionRule rule in discovered)
+        {
+            string key = $"{rule.TargetSubDir}|{rule.TargetName}";
+            if (!indexByTarget.TryGetValue(key, out int existingIndex))
+            {
+                indexByTarget[key] = baseline.Count;
+                baseline.Add(rule);
+                continue;
+            }
+
+            GpuFilePromotionRule existing = baseline[existingIndex];
+            // When an AMD package ships unified compute files inside the display package (no separate amdocl CAB),
+            // replace the unresolvable empty-package baseline entry with the verified package-scoped rule.
+            if (existing.RequirePreferredPackage && (existing.PreferredPackageNames == null || existing.PreferredPackageNames.Count == 0))
+            {
+                baseline[existingIndex] = rule;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Dynamically discovers AMD HIP / COMGR / HIPRT compute and ray tracing runtimes inside the selected
+    /// package scope so legacy (amdhip64.dll / amd_comgr.dll), HIP 6 (amdhip64_6.dll / amd_comgr_2.dll),
+    /// HIP 7+ (amdhip64_7.dll / amd_comgr_3.dll), and future HIPRT libraries &amp; .hipfb archives are promoted
+    /// without hardcoded version ceilings or cross-package borrowing.
+    /// </summary>
+    internal static IReadOnlyList<GpuFilePromotionRule> DiscoverAmdComputeAndRayTracingPromotions(GpuDriverPackagePlan packagePlan)
+    {
+        if (string.IsNullOrWhiteSpace(packagePlan.HostFileRepository))
+            return Array.Empty<GpuFilePromotionRule>();
+
+        var scopePackages = new List<string>();
+        var seenPackages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string pkg in packagePlan.AmdOpenClPackageNames.Concat(packagePlan.PrimaryPackageNames))
+        {
+            if (!string.IsNullOrWhiteSpace(pkg) && seenPackages.Add(pkg))
+                scopePackages.Add(pkg);
+        }
+
+        if (scopePackages.Count == 0)
+            return Array.Empty<GpuFilePromotionRule>();
+
+        var discovered = new List<GpuFilePromotionRule>();
+        var seenTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string pkgName in scopePackages)
+        {
+            string pkgDir = Path.Combine(packagePlan.HostFileRepository, pkgName);
+            if (!Directory.Exists(pkgDir))
+                continue;
+
+            IEnumerable<FileInfo> files;
+            try
+            {
+                files = new DirectoryInfo(pkgDir)
+                    .EnumerateFiles("*", new EnumerationOptions
+                    {
+                        RecurseSubdirectories = true,
+                        AttributesToSkip = FileAttributes.ReparsePoint,
+                        MatchCasing = MatchCasing.CaseInsensitive,
+                        IgnoreInaccessible = true
+                    })
+                    .OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+            catch
+            {
+                continue;
+            }
+
+            IReadOnlyList<string> boundPkg = [pkgName];
+            foreach (FileInfo fi in files)
+            {
+                string fileName = fi.Name;
+                string relPath = Path.GetRelativePath(pkgDir, fi.FullName);
+                if (relPath.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relPath))
+                    continue;
+
+                if (IsAmdComputeBlobFileName(fileName))
+                {
+                    string key = $"System32|{fileName}";
+                    if (seenTargets.Add(key))
+                    {
+                        discovered.Add(new GpuFilePromotionRule(
+                            relPath,
+                            fileName,
+                            "System32",
+                            GpuFilePromotionMode.PreserveExisting,
+                            boundPkg,
+                            RequirePreferredPackage: true,
+                            AllowAbsentInPackage: true));
+                    }
+                    continue;
+                }
+
+                if (!IsAmdComputeDllFileName(fileName))
+                    continue;
+
+                PeBinaryArchitecture arch;
+                try
+                {
+                    arch = PeArchitectureInspector.ReadMachine(fi.FullName);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                string? targetSubDir = arch switch
+                {
+                    PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X => "System32",
+                    _ when PeArchitectureInspector.IsX86Compatible(arch) => "SysWOW64",
+                    _ => null
+                };
+                if (targetSubDir == null)
+                    continue;
+
+                string dllKey = $"{targetSubDir}|{fileName}";
+                if (seenTargets.Add(dllKey))
+                {
+                    discovered.Add(new GpuFilePromotionRule(
+                        relPath,
+                        fileName,
+                        targetSubDir,
+                        GpuFilePromotionMode.PreserveExisting,
+                        boundPkg,
+                        RequirePreferredPackage: true,
+                        AllowAbsentInPackage: true));
+                }
+            }
+        }
+
+        return discovered;
+    }
+
+    private static bool IsAmdComputeDllFileName(string fileName) =>
+        fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
+        (fileName.StartsWith("amdhip", StringComparison.OrdinalIgnoreCase) ||
+         fileName.StartsWith("amd_comgr", StringComparison.OrdinalIgnoreCase) ||
+         fileName.StartsWith("hiprt", StringComparison.OrdinalIgnoreCase) ||
+         fileName.StartsWith("amdmmcl", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsAmdComputeBlobFileName(string fileName) =>
+        fileName.EndsWith(".hipfb", StringComparison.OrdinalIgnoreCase) &&
+        (fileName.StartsWith("hiprt", StringComparison.OrdinalIgnoreCase) ||
+         fileName.StartsWith("oro_compiled_kernels", StringComparison.OrdinalIgnoreCase));
 
     internal static IReadOnlyList<GpuFilePromotionRule> ReadInfCopyFilePromotions(GpuDriverPackagePlan plan)
     {

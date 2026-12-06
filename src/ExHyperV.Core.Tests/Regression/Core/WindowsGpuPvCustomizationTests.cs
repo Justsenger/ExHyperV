@@ -2620,6 +2620,236 @@ public sealed class WindowsGpuPvCustomizationTests
         }
     }
 
+    [TestMethod]
+    public void NvidiaProfile_SupportsNestedOptix_InfWitnessedStandaloneLegacyOptix_AndOptionalNgxBuiltins()
+    {
+        string tempRoot = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(tempRoot, "FileRepository");
+
+            // 1. Nested nvoptix.dll + nvoptix.bin + nested nvdirectsr.dll + nvngx_dlssd.dll separated into OptionalBuiltinDllNames.
+            string nestedPkg = "nv_dispi.inf_amd64_nestedrt01";
+            string nestedDir = Path.Combine(repo, nestedPkg);
+            Directory.CreateDirectory(Path.Combine(nestedDir, "optix"));
+            Directory.CreateDirectory(Path.Combine(nestedDir, "ngx-builtins"));
+            Directory.CreateDirectory(Path.Combine(nestedDir, "tools"));
+            File.WriteAllBytes(Path.Combine(nestedDir, "optix", "nvoptix.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(nestedDir, "optix", "nvoptix.bin"), new byte[] { 0x4F, 0x50, 0x54, 0x58 });
+            File.WriteAllBytes(Path.Combine(nestedDir, "tools", "nvptxJitCompiler64.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(nestedDir, "tools", "nvdirectsr.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(nestedDir, "_nvngx.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(nestedDir, "ngx-builtins", "nvngx_dlssd.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(nestedDir, "nvngx_dlssg.dll"), MakePeBinary(0x8664));
+
+            var nestedPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "9999",
+                HostFileRepository = repo,
+                PrimaryPackageName = nestedPkg,
+                PackageNames = new[] { nestedPkg }
+            };
+
+            var profile = new NvidiaWindowsGpuProfile();
+            GpuWindowsVendorPlan nestedResult = profile.BuildVendorPlan(nestedPlan, GpuWindowsHostSnapshot.Empty);
+
+            Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
+                r.TargetName == "nvoptix.dll" && r.SourceName.Equals(@"optix\nvoptix.dll", StringComparison.OrdinalIgnoreCase) && r.RequirePreferredPackage));
+            Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
+                r.TargetName == "nvoptix.bin" && r.SourceName.Equals(@"optix\nvoptix.bin", StringComparison.OrdinalIgnoreCase) && r.RequirePreferredPackage));
+            Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
+                r.TargetName == "nvptxJitCompiler64.dll" && r.SourceName.Equals(@"tools\nvptxJitCompiler64.dll", StringComparison.OrdinalIgnoreCase)));
+            Assert.IsTrue(nestedResult.VendorFileRules.Any(r =>
+                r.TargetName == "nvdirectsr.dll" && r.SourceName.Equals(@"tools\nvdirectsr.dll", StringComparison.OrdinalIgnoreCase)));
+            Assert.IsNotNull(nestedResult.NvidiaNgxSpec);
+            CollectionAssert.AreEquivalent(new[] { "_nvngx.dll" }, nestedResult.NvidiaNgxSpec.VerifiedHostDllNames.ToList());
+            CollectionAssert.Contains(nestedResult.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.ToList(), @"ngx-builtins\nvngx_dlssd.dll");
+            CollectionAssert.Contains(nestedResult.NvidiaNgxSpec.OptionalBuiltinDllNamesOrEmpty.ToList(), "nvngx_dlssg.dll");
+
+            // 2. Legacy pre-R512 monolithic nvoptix.dll witnessed by INF (mentions nvoptix.dll, NOT nvoptix.bin) -> promoted.
+            string legacyPkg = "nv_dispi.inf_amd64_legacy472";
+            string legacyDir = Path.Combine(repo, legacyPkg);
+            Directory.CreateDirectory(legacyDir);
+            File.WriteAllText(Path.Combine(legacyDir, "nv_dispi.inf"), "[SourceDisksFiles]\r\nnvoptix.dll = 1\r\n");
+            File.WriteAllBytes(Path.Combine(legacyDir, "nvoptix.dll"), MakePeBinary(0x8664));
+
+            var legacyPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "9999",
+                HostFileRepository = repo,
+                PrimaryPackageName = legacyPkg,
+                PackageNames = new[] { legacyPkg }
+            };
+
+            GpuWindowsVendorPlan legacyResult = profile.BuildVendorPlan(legacyPlan, GpuWindowsHostSnapshot.Empty);
+            Assert.IsTrue(legacyResult.VendorFileRules.Any(r => r.TargetName == "nvoptix.dll" && r.TargetSubDir == "System32"));
+            Assert.IsFalse(legacyResult.VendorFileRules.Any(r => r.TargetName == "nvoptix.bin"));
+
+            // 3. Modern R512+ package whose INF references nvoptix.bin, yet nvoptix.bin is missing -> rejected.
+            string brokenPkg = "nv_dispi.inf_amd64_brokenr615";
+            string brokenDir = Path.Combine(repo, brokenPkg);
+            Directory.CreateDirectory(brokenDir);
+            File.WriteAllText(Path.Combine(brokenDir, "nv_dispi.inf"), "[SourceDisksFiles]\r\nnvoptix.dll = 1\r\nnvoptix.bin = 1\r\n");
+            File.WriteAllBytes(Path.Combine(brokenDir, "nvoptix.dll"), MakePeBinary(0x8664));
+
+            var brokenPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Nvidia,
+                DisplayClassSubKeyName = "9999",
+                HostFileRepository = repo,
+                PrimaryPackageName = brokenPkg,
+                PackageNames = new[] { brokenPkg }
+            };
+
+            GpuWindowsVendorPlan brokenResult = profile.BuildVendorPlan(brokenPlan, GpuWindowsHostSnapshot.Empty);
+            Assert.IsFalse(brokenResult.VendorFileRules.Any(r => r.TargetName.Equals("nvoptix.dll", StringComparison.OrdinalIgnoreCase)));
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void AmdPromotion_DynamicallyDiscoversLegacyHip6Hip7AndFutureHiprtWithoutHardcodedVersions()
+    {
+        string tempRoot = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(tempRoot, "FileRepository");
+
+            // Case 1: Split display + amdocl package with HIP 7, legacy HIP, and future HIPRT 03000 + non-AMD fatbin excluded.
+            string dispPkg = "u0400000.inf_amd64_disp01";
+            string oclPkg = "amdocl.inf_amd64_ocl01";
+            Directory.CreateDirectory(Path.Combine(repo, dispPkg));
+            string oclSub = Path.Combine(repo, oclPkg, "amdocl");
+            Directory.CreateDirectory(oclSub);
+            File.WriteAllBytes(Path.Combine(oclSub, "amdhip64.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(oclSub, "amdhip64_7.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(oclSub, "amd_comgr.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(oclSub, "amd_comgr_3.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(oclSub, "amd_comgr32.dll"), MakePeBinary(0x014C));
+            File.WriteAllBytes(Path.Combine(oclSub, "hiprt0300064.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(oclSub, "hiprt03000_amd.hipfb"), new byte[] { 1, 2, 3 });
+            File.WriteAllBytes(Path.Combine(oclSub, "oro_compiled_kernels_v2.hipfb"), new byte[] { 4, 5, 6 });
+            File.WriteAllBytes(Path.Combine(oclSub, "hiprt02000_nv.fatbin"), new byte[] { 9, 9 });
+            File.WriteAllBytes(Path.Combine(oclSub, "amdhip64_corrupt.dll"), new byte[] { 0, 0, 0, 0 });
+            File.WriteAllBytes(Path.Combine(oclSub, "amdhip_swapped.dll"), MakePeBinary(0x014C));
+
+            // Unrelated package in the same FileRepository must NEVER be borrowed.
+            string foreignPkg = "amdocl.inf_amd64_foreign";
+            Directory.CreateDirectory(Path.Combine(repo, foreignPkg));
+            File.WriteAllBytes(Path.Combine(repo, foreignPkg, "amdhip64_9.dll"), MakePeBinary(0x8664));
+
+            var splitPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Amd,
+                DisplayClassSubKeyName = "9998",
+                HostFileRepository = repo,
+                PrimaryPackageName = dispPkg,
+                PackageNames = new[] { dispPkg, oclPkg },
+                AmdOpenClPackageNames = new[] { oclPkg }
+            };
+
+            IReadOnlyList<GpuFilePromotionRule> splitRules = GpuDriverPromotionBuilder.GetVendorPromotions(splitPlan);
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amdhip64.dll" && r.TargetSubDir == "System32" && r.RequirePreferredPackage));
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amdhip64_7.dll" && r.TargetSubDir == "System32" && r.PreferredPackageNames!.Contains(oclPkg)));
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amd_comgr.dll" && r.TargetSubDir == "System32"));
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amd_comgr_3.dll" && r.TargetSubDir == "System32"));
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "hiprt0300064.dll" && r.TargetSubDir == "System32"));
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "hiprt03000_amd.hipfb" && r.TargetSubDir == "System32"));
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "oro_compiled_kernels_v2.hipfb" && r.TargetSubDir == "System32"));
+            Assert.IsTrue(splitRules.Any(r => r.TargetName == "amdhip_swapped.dll" && r.TargetSubDir == "SysWOW64"));
+            Assert.IsFalse(splitRules.Any(r => r.TargetName == "hiprt02000_nv.fatbin"));
+            Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_corrupt.dll"));
+            Assert.IsFalse(splitRules.Any(r => r.TargetName == "amdhip64_9.dll"));
+
+            // Case 2: Unified display package (no separate amdocl CAB) replaces empty-package baseline hiprt0200064/amdhip64_6 entries.
+            string unifiedPkg = "u0400001.inf_amd64_unified";
+            string unifiedSub = Path.Combine(repo, unifiedPkg, "B026806");
+            Directory.CreateDirectory(unifiedSub);
+            File.WriteAllBytes(Path.Combine(unifiedSub, "amdhip64_6.dll"), MakePeBinary(0x8664));
+            File.WriteAllBytes(Path.Combine(unifiedSub, "hiprt0200064.dll"), MakePeBinary(0x8664));
+
+            var unifiedPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Amd,
+                DisplayClassSubKeyName = "9997",
+                HostFileRepository = repo,
+                PrimaryPackageName = unifiedPkg,
+                PackageNames = new[] { unifiedPkg },
+                AmdOpenClPackageNames = Array.Empty<string>()
+            };
+
+            IReadOnlyList<GpuFilePromotionRule> unifiedRules = GpuDriverPromotionBuilder.GetVendorPromotions(unifiedPlan);
+            var hip6Rule = unifiedRules.Single(r => r.TargetName == "amdhip64_6.dll" && r.TargetSubDir == "System32");
+            var hiprtRule = unifiedRules.Single(r => r.TargetName == "hiprt0200064.dll" && r.TargetSubDir == "System32");
+            Assert.AreEqual(unifiedPkg, hip6Rule.PreferredPackageNames!.Single());
+            Assert.AreEqual(unifiedPkg, hiprtRule.PreferredPackageNames!.Single());
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void GuestVolumeFiles_EnsureHostDriverStoreJunction_IsIdempotentAndProtectsRealEntries()
+    {
+        string tempRoot = CreateTempDirectory();
+        try
+        {
+            string repo = Path.Combine(tempRoot, "Windows", "System32", "DriverStore", "FileRepository");
+            Directory.CreateDirectory(repo);
+
+            using var volume = new GuestVolumeFiles(tempRoot);
+
+            // 1. Create and re-verify idempotent junction without backup privilege requirement on normal temp folder.
+            const string pkg = "nvinsi.inf_amd64_testjunc01";
+            Assert.AreEqual(GuestDirectoryJunctionStatus.Created, volume.EnsureHostDriverStoreJunction(repo, pkg, useBackupRestorePrivilege: false));
+            string juncPath = Path.Combine(repo, pkg);
+            var juncInfo = new DirectoryInfo(juncPath);
+            Assert.IsTrue(juncInfo.Exists);
+            Assert.AreNotEqual(0, (int)(juncInfo.Attributes & FileAttributes.ReparsePoint));
+            Assert.AreEqual(GuestDirectoryJunctionStatus.Unchanged, volume.EnsureHostDriverStoreJunction(repo, pkg, useBackupRestorePrivilege: false));
+
+            // 2. Real non-reparse directory must NEVER be replaced or modified.
+            const string realDirPkg = "nvinsi.inf_amd64_realdir";
+            string realDirPath = Path.Combine(repo, realDirPkg);
+            Directory.CreateDirectory(realDirPath);
+            string sentinel = Path.Combine(realDirPath, "keep.txt");
+            File.WriteAllText(sentinel, "preserve");
+            Assert.AreEqual(GuestDirectoryJunctionStatus.SkippedRealEntry, volume.EnsureHostDriverStoreJunction(repo, realDirPkg, useBackupRestorePrivilege: false));
+            Assert.IsTrue(File.Exists(sentinel));
+            Assert.AreEqual(0, (int)(new DirectoryInfo(realDirPath).Attributes & FileAttributes.ReparsePoint));
+
+            // 3. Real file must NEVER be replaced.
+            const string realFilePkg = "nvinsi.inf_amd64_realfile";
+            File.WriteAllText(Path.Combine(repo, realFilePkg), "keep-file");
+            Assert.AreEqual(GuestDirectoryJunctionStatus.SkippedRealEntry, volume.EnsureHostDriverStoreJunction(repo, realFilePkg, useBackupRestorePrivilege: false));
+            Assert.AreEqual("keep-file", File.ReadAllText(Path.Combine(repo, realFilePkg)));
+
+            // 4. Path traversal package names must throw GuestVolumeBoundaryException.
+            Assert.ThrowsExactly<GuestVolumeBoundaryException>(() =>
+                volume.EnsureHostDriverStoreJunction(repo, @"..\escape", useBackupRestorePrivilege: false));
+            Assert.ThrowsExactly<GuestVolumeBoundaryException>(() =>
+                volume.EnsureHostDriverStoreJunction(repo, @"a\b", useBackupRestorePrivilege: false));
+
+            // 5. Missing parent directory cleanly returns SkippedParentMissing.
+            Assert.AreEqual(GuestDirectoryJunctionStatus.SkippedParentMissing,
+                volume.EnsureHostDriverStoreJunction(Path.Combine(tempRoot, "MissingParent"), pkg, useBackupRestorePrivilege: false));
+
+            // Remove the junction leaf explicitly before recursive temp cleanup.
+            Directory.Delete(juncPath, recursive: false);
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NtUnicodeString
     {
