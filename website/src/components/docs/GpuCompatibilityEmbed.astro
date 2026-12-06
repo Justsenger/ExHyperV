@@ -486,13 +486,18 @@ function formatDateFull(iso?: string | null) {
       }).join('')}</tbody></table></div>`;
     };
 
+    const apiOrigin =
+      window.location.hostname === 'exhyperv.com' || window.location.hostname === 'www.exhyperv.com'
+        ? 'https://api.exhyperv.com'
+        : '';
+
     const loadModelDetail = async (id: string, detailRow: HTMLTableRowElement) => {
       if (detailRow.dataset.detailLoaded === 'true') return;
       const slot = detailRow.querySelector('.doc-report-table-slot') || detailRow.querySelector('.doc-report-drawer');
       if (!slot) return;
       detailRow.dataset.detailLoaded = 'loading';
       try {
-        const res = await fetch(`/api/gpu-models/${encodeURIComponent(id)}.json`);
+        const res = await fetch(`${apiOrigin}/api/gpu-models/${encodeURIComponent(id)}.json`);
         if (!res.ok) {
           detailRow.dataset.detailLoaded = 'fallback';
           return;
@@ -607,7 +612,7 @@ function formatDateFull(iso?: string | null) {
     };
 
     // Live R2 snapshot hydration (0 D1 queries on public GET; details loaded lazily per model)
-    fetch('/api/gpu-compat.json')
+    fetch(`${apiOrigin}/api/gpu-compat.json`)
       .then((res) => (res.ok ? res.json() : null))
       .then((live) => {
         if (!tbody || !live || (live.source !== 'r2-snapshot' && live.source !== 'live-d1') || !Array.isArray(live.rows)) return;

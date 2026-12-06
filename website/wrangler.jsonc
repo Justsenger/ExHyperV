@@ -4,7 +4,8 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-02",
   "routes": [
-    { "pattern": "exhyperv.com", "custom_domain": true }
+    { "pattern": "api.exhyperv.com", "custom_domain": true },
+    { "pattern": "demo.exhyperv.com", "custom_domain": true }
   ],
   "observability": {
     "enabled": true,
@@ -16,12 +17,17 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "run_worker_first": [
+      "/",
+      "/os",
+      "/os/*",
+      "/docs",
+      "/docs/*",
+      "/check.ps1",
       "/packages/survivalcraft-api.wow",
       "/packages/survivalcraft-api.sha256",
       "/packages/linux-gpupv/*",
-      "/api/gpu-compat.json",
-      "/api/gpu-models/*",
-      "/api/gpu-report"
+      "/api",
+      "/api/*"
     ]
   },
   "r2_buckets": [

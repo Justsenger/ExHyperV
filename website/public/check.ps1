@@ -3,13 +3,22 @@
 # Supports Windows 10 / 11 / Server (x64 & ARM64)
 
 param(
-  [string]$Endpoint = "https://exhyperv.com/api/gpu-report",
+  [string]$Endpoint = "https://api.exhyperv.com/api/gpu-report",
   [switch]$NoUpload,
   [switch]$RawJson
 )
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+function Write-ProbeStep {
+  param([string]$Message)
+  if (-not $RawJson) {
+    Write-Host ("[ExHyperV] {0}" -f $Message) -ForegroundColor DarkGray
+  }
+}
+
+Write-ProbeStep "Script loaded. Preparing GPU probe..."
 
 # Block 32-bit PowerShell (x86 / WOW64) on 64-bit Windows to prevent false negatives
 if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
@@ -1376,6 +1385,7 @@ public static class ExHyperVGpuCheckV2
 '@
 
 if (-not ('ExHyperVGpuCheckV2' -as [type])) {
+  Write-ProbeStep "Compiling native GPU probe..."
   Add-Type -TypeDefinition $probeCSharp -Language CSharp
 }
 
@@ -1532,6 +1542,7 @@ function Resolve-WmiControllerMatch {
   return $fallbackMatch
 }
 
+Write-ProbeStep "Probing DXGI / DirectX / DirectML / HW Decode..."
 $dxgiAdapters = @(Select-VerifiedGpuAdapters -RawAdapters ([ExHyperVGpuCheckV2]::ProbeAdapters()))
 
 $allWmiControllers = @()
@@ -1543,9 +1554,13 @@ $wmiControllers = $allWmiControllers | Where-Object {
 $presentInfo = [ExHyperVGpuCheckV2]::ProbePresentAdapter()
 $presentAdapter = Normalize-PresentAdapter $presentInfo
 $hostHvBuild = [ExHyperVGpuCheckV2]::ProbeHostOsBuild()
+Write-ProbeStep "Probing OpenGL..."
 $glInfo = [ExHyperVGpuCheckV2]::ProbeOpenGl()
+Write-ProbeStep "Probing Vulkan..."
 $vkDevices = [ExHyperVGpuCheckV2]::ProbeVulkan()
+Write-ProbeStep "Probing Compute (CUDA / OpenCL)..."
 $computeInfo = [ExHyperVGpuCheckV2]::ProbeCompute()
+Write-ProbeStep "Probing HW Encoders..."
 
 $osBuild = ""
 try {
@@ -1845,6 +1860,7 @@ if ($choice -eq "" -or $choice -match '^[Yy]') {
     $maxAttempts = 3
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
       try {
+        Write-ProbeStep ("Submitting report for {0} (attempt {1}/{2})..." -f $item.model, $attempt, $maxAttempts)
         $resp = Invoke-RestMethod -Uri $Endpoint -Method Post -ContentType "application/json; charset=utf-8" -Body $body -TimeoutSec 30
         Write-Host ("[{0}] Submitted: {1}" -f $item.model, $resp.status) -ForegroundColor Green
         break

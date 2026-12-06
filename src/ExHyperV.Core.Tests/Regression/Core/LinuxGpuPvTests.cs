@@ -213,7 +213,7 @@ public sealed class LinuxGpuPvTests
             string zipSha = Convert.ToHexStringLower(SHA256.HashData(zipBytes));
             string sumsBody = $"{zipSha}  {assetName}\n";
 
-            Assert.AreEqual("https://exhyperv.com/packages/linux-gpupv", LinuxGpuPvBundleService.DefaultCdnBaseUrl);
+            Assert.AreEqual("https://api.exhyperv.com/packages/linux-gpupv", LinuxGpuPvBundleService.DefaultCdnBaseUrl);
 
             int downloadRequests = 0;
             string? capturedSumsUrl = null;
@@ -242,8 +242,8 @@ public sealed class LinuxGpuPvTests
 
             Assert.IsTrue(File.Exists(downloaded));
             Assert.AreEqual(1, downloadRequests);
-            Assert.AreEqual("https://exhyperv.com/packages/linux-gpupv/SHA256SUMS", capturedSumsUrl);
-            Assert.AreEqual($"https://exhyperv.com/packages/linux-gpupv/{assetName}", capturedZipUrl);
+            Assert.AreEqual("https://api.exhyperv.com/packages/linux-gpupv/SHA256SUMS", capturedSumsUrl);
+            Assert.AreEqual($"https://api.exhyperv.com/packages/linux-gpupv/{assetName}", capturedZipUrl);
             Assert.Contains(100, progressValues);
 
             string cachedHit = await LinuxGpuPvBundleService.DownloadLatestCoreAsync(
