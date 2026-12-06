@@ -1136,7 +1136,8 @@ namespace ExHyperV.Services
                                 bound.Rule.PreferredPackageNames,
                                 bound.Rule.RequirePreferredPackage,
                                 bound.Rule.AllowAbsentInPackage,
-                                guestCaps);
+                                guestCaps,
+                                bound.Rule.UsePhysicalCopy);
                         }
                         catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
                         {
@@ -1433,7 +1434,7 @@ namespace ExHyperV.Services
                 Parallel.ForEach(
                     filesToCopy,
                     new ParallelOptions { MaxDegreeOfParallelism = 32 },
-                    pair => volume.CopyFile(pair.Source, pair.Destination, readOnly));
+                    pair => volume.CopyFile(pair.Source, pair.Destination, readOnly, preserveTimestamps: readOnly));
             });
 
         private static readonly object VgpuMetaOnceBinaryLock = new();
@@ -2161,6 +2162,45 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
             return false;
         }
 
+        internal void PromoteBoundFile(
+            GuestVolumeFiles volume,
+            GpuDeploymentFileOperations files,
+            string guestRoot,
+            GpuBoundFilePromotion bound,
+            GuestWindowsCapabilities? guestCapabilities = null,
+            ConcurrentQueue<string>? warnings = null)
+        {
+            GuestVolumeFiles? prevVolume = _guestVolume.Value;
+            GpuDeploymentFileOperations? prevFiles = _deploymentFiles.Value;
+            GpuDriverPackagePlan? prevPlan = _activeDriverPackagePlan.Value;
+            ConcurrentQueue<string>? prevWarnings = _linkWarnings.Value;
+            try
+            {
+                _guestVolume.Value = volume;
+                _deploymentFiles.Value = files;
+                _activeDriverPackagePlan.Value = bound.PackagePlan;
+                _linkWarnings.Value = warnings;
+                LinkSingleFile(
+                    guestRoot,
+                    bound.Rule.SourceName,
+                    bound.Rule.TargetName,
+                    bound.Rule.TargetSubDir,
+                    bound.Rule.Mode,
+                    bound.Rule.PreferredPackageNames,
+                    bound.Rule.RequirePreferredPackage,
+                    bound.Rule.AllowAbsentInPackage,
+                    guestCapabilities,
+                    bound.Rule.UsePhysicalCopy);
+            }
+            finally
+            {
+                _guestVolume.Value = prevVolume;
+                _deploymentFiles.Value = prevFiles;
+                _activeDriverPackagePlan.Value = prevPlan;
+                _linkWarnings.Value = prevWarnings;
+            }
+        }
+
         private void LinkSingleFile(
             string assignedDriveLetter,
             string sourceName,
@@ -2170,7 +2210,8 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
             IReadOnlyCollection<string>? preferredPackageNames = null,
             bool requirePreferredPackage = false,
             bool allowAbsentInPackage = false,
-            GuestWindowsCapabilities? guestCapabilities = null)
+            GuestWindowsCapabilities? guestCapabilities = null,
+            bool usePhysicalCopy = false)
         {
             try
             {
@@ -2269,7 +2310,7 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                     string? existingLinkTarget = null;
                     try { existingLinkTarget = new FileInfo(hostLinkPath).LinkTarget; }
                     catch { existingLinkTarget = null; }
-                    if (string.Equals(existingLinkTarget, guestInternalTarget, StringComparison.OrdinalIgnoreCase)) return;
+                    if (!usePhysicalCopy && string.Equals(existingLinkTarget, guestInternalTarget, StringComparison.OrdinalIgnoreCase)) return;
                     if (!IsConfirmedHostDriverLinkTarget(hostLinkPath, existingLinkTarget, assignedDriveLetter))
                         throw new GuestVolumeBoundaryException($"目标是未确认的重解析点：{hostLinkPath}");
                 }
@@ -2284,7 +2325,8 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
                         return;
                     }
 
-                    bool shouldReplace = promotionMode switch
+                    // 升级既有虚拟机时，只要目标改走实体拷贝且当前仍为已确认的 HostDriverStore 符号链接，必须迁移为只读实体副本。
+                    bool shouldReplace = (isReparsePoint && usePhysicalCopy) || promotionMode switch
                     {
                         GpuFilePromotionMode.Overwrite => true,
                         GpuFilePromotionMode.WhenNewer => IsSourceNewerThanDestination(
@@ -2298,7 +2340,11 @@ internal sealed class ExHyperVVgpuMetaOnceService : ServiceBase
 
                     if (!shouldReplace) return;
                 }
-                files.ReplaceWithLink(hostLinkPath, guestInternalTarget, targetPathExists);
+
+                if (usePhysicalCopy)
+                    files.ReplaceWithCopy(hostSourceFile, hostLinkPath, targetPathExists, readOnly: true);
+                else
+                    files.ReplaceWithLink(hostLinkPath, guestInternalTarget, targetPathExists);
             }
             catch (Exception ex) when (!GuestVolumeBoundaryException.IsBoundaryFailure(ex))
             {

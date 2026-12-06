@@ -19,7 +19,8 @@ internal sealed record GpuFilePromotionRule(
     GpuFilePromotionMode Mode = GpuFilePromotionMode.PreserveExisting,
     IReadOnlyList<string>? PreferredPackageNames = null,
     bool RequirePreferredPackage = false,
-    bool AllowAbsentInPackage = false);
+    bool AllowAbsentInPackage = false,
+    bool UsePhysicalCopy = false);
 
 internal sealed record GpuRegistryValueSpec(
     string Name,
@@ -150,7 +151,15 @@ internal static class GpuDriverPromotionBuilder
 
             if (!string.IsNullOrEmpty(sourceSearch) && !string.IsNullOrEmpty(targetLinkName))
             {
-                destination.Add(new GpuFilePromotionRule(sourceSearch, targetLinkName, targetSubDir, mode, preferredPackageNames));
+                // 来宾启动时 dxgkrnl!DxgkpPopulateFile 会对 CopyToVm* 目标执行 ZwDeleteFile（无 FILE_OPEN_REPARSE_POINT），
+                // 若目标为符号链接会穿透删除 HostDriverStore 源文件，因此显式声明的 CopyToVm* 统一走只读实体拷贝。
+                destination.Add(new GpuFilePromotionRule(
+                    sourceSearch,
+                    targetLinkName,
+                    targetSubDir,
+                    mode,
+                    preferredPackageNames,
+                    UsePhysicalCopy: true));
             }
         }
     }

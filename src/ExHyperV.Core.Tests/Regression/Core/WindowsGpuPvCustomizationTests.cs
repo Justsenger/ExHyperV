@@ -1209,14 +1209,22 @@ public sealed class WindowsGpuPvCustomizationTests
 
                 var mfxRule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "libmfxhw64.dll");
                 Assert.AreEqual("mfx_loader_dll_hw64.dll", mfxRule.Rule.SourceName);
+                Assert.IsTrue(mfxRule.Rule.UsePhysicalCopy, "Suppressed CopyToVmOverwrite libmfxhw64.dll replacement must stay a read-only physical copy.");
+                var mfx32Rule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "SysWOW64" && p.Rule.TargetName == "libmfxhw32.dll");
+                Assert.AreEqual("mfx_loader_dll_hw32.dll", mfx32Rule.Rule.SourceName);
+                Assert.IsTrue(mfx32Rule.Rule.UsePhysicalCopy, "Suppressed CopyToVmOverwriteWow64 libmfxhw32.dll replacement must stay a read-only physical copy.");
                 var vplGen64Rule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "libmfx64-gen.dll");
                 Assert.AreEqual(GpuFilePromotionMode.WhenNewer, vplGen64Rule.Rule.Mode);
+                Assert.IsFalse(vplGen64Rule.Rule.UsePhysicalCopy, "Non-CopyToVm vendor rules should stay symbolic links.");
                 var vplGen32Rule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "SysWOW64" && p.Rule.TargetName == "libmfx32-gen.dll");
                 Assert.AreEqual(GpuFilePromotionMode.WhenNewer, vplGen32Rule.Rule.Mode);
+                Assert.IsFalse(vplGen32Rule.Rule.UsePhysicalCopy);
                 var vcRule = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "msvcp140.dll");
                 Assert.AreEqual(GpuFilePromotionMode.PreserveExisting, vcRule.Rule.Mode, "Bundled VC++ runtime must use PreserveExisting so guest redistributables are never overwritten.");
+                Assert.IsFalse(vcRule.Rule.UsePhysicalCopy);
                 var vcRuntimeRules = mergedIN.FilePromotions.Where(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "vcruntime140.dll").ToArray();
                 Assert.IsTrue(vcRuntimeRules.All(r => r.Rule.Mode == GpuFilePromotionMode.PreserveExisting), "CopyToVmOverwrite on vcruntime140.dll must be clamped to PreserveExisting.");
+                Assert.IsTrue(vcRuntimeRules.All(r => r.Rule.UsePhysicalCopy), "CopyToVmOverwrite target vcruntime140.dll must still preserve UsePhysicalCopy when promoted.");
                 Assert.IsNotNull(mergedIN.IntelMdfSpecs);
                 Assert.AreEqual(2, mergedIN.IntelMdfSpecs.Count);
 
@@ -1240,8 +1248,11 @@ public sealed class WindowsGpuPvCustomizationTests
                 var vkWinner2 = mergedNI.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "vulkan-1.dll");
                 Assert.AreEqual("vulkan-1-x64.dll", vkWinner1.Rule.SourceName);
                 Assert.AreEqual("vulkan-1-x64.dll", vkWinner2.Rule.SourceName);
+                Assert.IsTrue(vkWinner1.Rule.UsePhysicalCopy, "Shared CopyToVm target winner must inherit UsePhysicalCopy regardless of winning vendor.");
+                Assert.IsTrue(vkWinner2.Rule.UsePhysicalCopy, "Shared CopyToVm target winner must stay order-independent.");
                 var oclWinner = mergedIN.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName == "OpenCL.dll");
                 Assert.AreEqual("OpenCL64.dll", oclWinner.Rule.SourceName);
+                Assert.IsTrue(oclWinner.Rule.UsePhysicalCopy);
 
                 // Verify ApplySoftwareHivePlan writes Intel MDF DriverStorePath under both Classes\CLSID and Classes\Wow6432Node\CLSID.
                 string currentUserSidForSoft = WindowsIdentity.GetCurrent().User!.Value;
@@ -2359,6 +2370,280 @@ public sealed class WindowsGpuPvCustomizationTests
         SafeRegistryHandle hKey,
         string lpFile,
         nint lpSecurityAttributes);
+
+    [TestMethod]
+    public void CopyToVmPromotions_MaterializeReadOnlyPhysicalCopiesAndMigrateLegacySymlinks()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), "ExHyperV-CopyToVm-" + Guid.NewGuid().ToString("N"));
+        string guestSys32 = Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "System32")).FullName;
+        string guestSysWow64 = Directory.CreateDirectory(Path.Combine(tempRoot, "Windows", "SysWOW64")).FullName;
+        string guestRepo = Directory.CreateDirectory(Path.Combine(guestSys32, "HostDriverStore", "FileRepository")).FullName;
+        const string amdPkg = "u0206030.inf_amd64_1234567890abcdef";
+        string amdSubDir = Directory.CreateDirectory(Path.Combine(guestRepo, amdPkg, "B026806")).FullName;
+        DateTime baselineTime = new(2026, 9, 15, 12, 30, 0, DateTimeKind.Utc);
+        DateTime newerTime = new(2026, 11, 20, 8, 0, 0, DateTimeKind.Utc);
+
+        try
+        {
+            byte[] amf64Bytes = MakePeWithPayload(0x8664, "amfrt64-v1");
+            byte[] amf32Bytes = MakePeWithPayload(0x014C, "amfrt32-v1");
+            byte[] ocl64Bytes = MakePeWithPayload(0x8664, "amd_opencl64-v1");
+            byte[] ocl32Bytes = MakePeWithPayload(0x014C, "amd_opencl32-v1");
+            byte[] whenNewerOldBytes = MakePeWithPayload(0x8664, "whennewer-v1");
+            byte[] whenNewerNewBytes = MakePeWithPayload(0x8664, "whennewer-v2");
+            byte[] dxx64Bytes = MakePeWithPayload(0x8664, "atidxxstub64-v1");
+            byte[] vc64Bytes = MakePeWithPayload(0x8664, "driver-vcruntime");
+
+            string srcAmf64 = WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "amfrt64.dll"), amf64Bytes, baselineTime);
+            string srcAmf32 = WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "amfrt32.dll"), amf32Bytes, baselineTime);
+            string srcOcl64 = WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "amd_opencl64.dll"), ocl64Bytes, baselineTime);
+            string srcOcl32 = WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "amd_opencl32.dll"), ocl32Bytes, baselineTime);
+            string srcWhenNewer = WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "nvcuda_loader64.dll"), whenNewerOldBytes, baselineTime);
+            WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "atidxxstub64.dll"), dxx64Bytes, baselineTime);
+            WriteTimedReadOnlyFile(Path.Combine(amdSubDir, "vcruntime140.dll"), vc64Bytes, baselineTime);
+
+            var pkgPlan = new GpuDriverPackagePlan
+            {
+                Vendor = GpuDriverVendor.Amd,
+                DisplayClassSubKeyName = "0000",
+                HostFileRepository = guestRepo,
+                PrimaryPackageName = amdPkg,
+                PackageNames = new[] { amdPkg },
+                HostPnpExtensionsProbed = true
+            };
+
+            var snapshot = new GpuWindowsHostSnapshot(
+                new[]
+                {
+                    new GpuFilePromotionRule(@"B026806\amfrt64.dll", "amfrt64.dll", "System32", GpuFilePromotionMode.Overwrite, new[] { amdPkg }),
+                    new GpuFilePromotionRule(@"B026806\amfrt32.dll", "amfrt32.dll", "SysWOW64", GpuFilePromotionMode.Overwrite, new[] { amdPkg }),
+                    new GpuFilePromotionRule(@"B026806\amd_opencl64.dll", "opencl.dll", "System32", GpuFilePromotionMode.Overwrite, new[] { amdPkg }),
+                    new GpuFilePromotionRule(@"B026806\amd_opencl32.dll", "opencl.dll", "SysWOW64", GpuFilePromotionMode.Overwrite, new[] { amdPkg }),
+                    new GpuFilePromotionRule(@"B026806\nvcuda_loader64.dll", "nvcuda.dll", "System32", GpuFilePromotionMode.WhenNewer, new[] { amdPkg }),
+                    new GpuFilePromotionRule(@"B026806\vcruntime140.dll", "vcruntime140.dll", "System32", GpuFilePromotionMode.Overwrite, new[] { amdPkg })
+                },
+                NvidiaServiceSpec: null,
+                IntelRuntimeSpec: null,
+                Array.Empty<GpuMftRegistrationSpec>(),
+                Array.Empty<GpuVulkanManifestSpec>(),
+                Array.Empty<GpuOpenClIcdSpec>());
+
+            GpuWindowsVendorPlan vendorPlan = new AmdWindowsGpuProfile().BuildVendorPlan(pkgPlan, snapshot);
+            var guestCaps = new GuestWindowsCapabilities(GuestWindowsArchitecture.X64, HasSysWow64: true, HasSyChpe32: false, HasProgramData: true);
+            GpuWindowsMergedPlan merged = GpuWindowsPlanMergerAndExecutor.MergePlans(guestCaps, new[] { vendorPlan });
+
+            // Overlapping fixed AMD amfrt64/32 rules must also inherit UsePhysicalCopy so they can never downgrade the copy back to a symlink.
+            var amf64Rules = merged.FilePromotions.Where(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName.Equals("amfrt64.dll", StringComparison.OrdinalIgnoreCase)).ToArray();
+            var amf32Rules = merged.FilePromotions.Where(p => p.Rule.TargetSubDir == "SysWOW64" && p.Rule.TargetName.Equals("amfrt32.dll", StringComparison.OrdinalIgnoreCase)).ToArray();
+            Assert.IsGreaterThanOrEqualTo(1, amf64Rules.Length);
+            Assert.IsTrue(amf64Rules.All(p => p.Rule.UsePhysicalCopy));
+            Assert.IsTrue(amf32Rules.All(p => p.Rule.UsePhysicalCopy));
+            Assert.IsTrue(merged.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName.Equals("opencl.dll", StringComparison.OrdinalIgnoreCase)).Rule.UsePhysicalCopy);
+            Assert.IsTrue(merged.FilePromotions.Single(p => p.Rule.TargetSubDir == "SysWOW64" && p.Rule.TargetName.Equals("opencl.dll", StringComparison.OrdinalIgnoreCase)).Rule.UsePhysicalCopy);
+            var dxx64Rule = merged.FilePromotions.Single(p => p.Rule.TargetSubDir == "System32" && p.Rule.TargetName.Equals("atidxx64.dll", StringComparison.OrdinalIgnoreCase));
+            Assert.IsFalse(dxx64Rule.Rule.UsePhysicalCopy);
+
+            // Seed an existing inbox vcruntime140.dll (must remain untouched due to PreserveExisting clamp).
+            string dstVc = Path.Combine(guestSys32, "vcruntime140.dll");
+            byte[] existingVc = MakePeWithPayload(0x8664, "guest-vcruntime-inbox");
+            File.WriteAllBytes(dstVc, existingVc);
+
+            string dstAmf64 = Path.Combine(guestSys32, "amfrt64.dll");
+            string dstAmf32 = Path.Combine(guestSysWow64, "amfrt32.dll");
+            string dstOcl64 = Path.Combine(guestSys32, "opencl.dll");
+            string dstOcl32 = Path.Combine(guestSysWow64, "opencl.dll");
+            string dstWhenNewer = Path.Combine(guestSys32, "nvcuda.dll");
+            string dstDxx64 = Path.Combine(guestSys32, "atidxx64.dll");
+
+            bool canCreateSymlinks = TryCreateSymbolicLink(
+                dstAmf64,
+                $@"C:\Windows\System32\HostDriverStore\FileRepository\{amdPkg}\B026806\amfrt64.dll");
+            if (canCreateSymlinks)
+            {
+                // Dangling legacy HostDriverStore symlink (same state as issue #319 after reboot) and identical WhenNewer symlink.
+                File.CreateSymbolicLink(dstOcl64, $@"C:\Windows\System32\HostDriverStore\FileRepository\{amdPkg}\B026806\deleted_old.dll");
+                File.CreateSymbolicLink(dstWhenNewer, $@"C:\Windows\System32\HostDriverStore\FileRepository\{amdPkg}\B026806\nvcuda_loader64.dll");
+            }
+
+            var service = new VmGpuService(new VmQueryService());
+            using var volume = new GuestVolumeFiles(tempRoot);
+            var files = new GpuDeploymentFileOperations(volume, _ => { });
+            var warnings = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
+            foreach (GpuBoundFilePromotion bound in merged.FilePromotions.Where(p =>
+                p.Rule.TargetName.Equals("amfrt64.dll", StringComparison.OrdinalIgnoreCase) ||
+                p.Rule.TargetName.Equals("amfrt32.dll", StringComparison.OrdinalIgnoreCase) ||
+                p.Rule.TargetName.Equals("opencl.dll", StringComparison.OrdinalIgnoreCase) ||
+                p.Rule.TargetName.Equals("nvcuda.dll", StringComparison.OrdinalIgnoreCase) ||
+                p.Rule.TargetName.Equals("vcruntime140.dll", StringComparison.OrdinalIgnoreCase)))
+            {
+                service.PromoteBoundFile(volume, files, tempRoot, bound, guestCaps, warnings);
+            }
+
+            AssertPhysicalReadOnlyCopy(dstAmf64, amf64Bytes, baselineTime);
+            AssertPhysicalReadOnlyCopy(dstAmf32, amf32Bytes, baselineTime);
+            AssertPhysicalReadOnlyCopy(dstOcl64, ocl64Bytes, baselineTime);
+            AssertPhysicalReadOnlyCopy(dstOcl32, ocl32Bytes, baselineTime);
+            AssertPhysicalReadOnlyCopy(dstWhenNewer, whenNewerOldBytes, baselineTime);
+            CollectionAssert.AreEqual(existingVc, File.ReadAllBytes(dstVc), "Clamped vcruntime140.dll must not overwrite an existing guest file.");
+
+            // Re-deployment pass must succeed with Links == 1 on HostDriverStore sources (no GuestVolumeBoundaryException).
+            foreach (GpuBoundFilePromotion bound in amf64Rules)
+                service.PromoteBoundFile(volume, files, tempRoot, bound, guestCaps, warnings);
+            AssertPhysicalReadOnlyCopy(dstAmf64, amf64Bytes, baselineTime);
+
+            // WhenNewer updates the physical copy when source has a newer LastWriteTimeUtc (same version).
+            File.SetAttributes(srcWhenNewer, FileAttributes.Normal);
+            File.WriteAllBytes(srcWhenNewer, whenNewerNewBytes);
+            File.SetLastWriteTimeUtc(srcWhenNewer, newerTime);
+            File.SetAttributes(srcWhenNewer, FileAttributes.ReadOnly);
+            GpuBoundFilePromotion whenNewerRule = merged.FilePromotions.Single(p => p.Rule.TargetName.Equals("nvcuda.dll", StringComparison.OrdinalIgnoreCase));
+            service.PromoteBoundFile(volume, files, tempRoot, whenNewerRule, guestCaps, warnings);
+            AssertPhysicalReadOnlyCopy(dstWhenNewer, whenNewerNewBytes, newerTime);
+
+            // WhenNewer preserves a newer existing regular guest file.
+            File.SetAttributes(srcWhenNewer, FileAttributes.Normal);
+            File.WriteAllBytes(srcWhenNewer, whenNewerOldBytes);
+            File.SetLastWriteTimeUtc(srcWhenNewer, baselineTime);
+            File.SetAttributes(srcWhenNewer, FileAttributes.ReadOnly);
+            service.PromoteBoundFile(volume, files, tempRoot, whenNewerRule, guestCaps, warnings);
+            AssertPhysicalReadOnlyCopy(dstWhenNewer, whenNewerNewBytes, newerTime);
+
+            // Simulate guest dxgkrnl!DxgkpDeleteFile -> ZwDeleteFile (without FILE_OPEN_REPARSE_POINT):
+            // 1) ReadOnly blocks deletion (protects Intel MFX shim / multi-GPU shared winners).
+            int roDeleteStatus = CallNtDeleteFile($@"\??\{dstAmf64}");
+            Assert.AreEqual(unchecked((int)0xC0000121), roDeleteStatus, "Read-only CopyToVm copy should resist dxgkrnl ZwDeleteFile.");
+            Assert.IsTrue(File.Exists(dstAmf64));
+            Assert.IsTrue(File.Exists(srcAmf64));
+
+            // 2) Even if ReadOnly is cleared externally, ZwDeleteFile removes only System32\amfrt64.dll and NEVER deletes HostDriverStore source.
+            File.SetAttributes(dstAmf64, FileAttributes.Normal);
+            File.SetAttributes(srcAmf64, FileAttributes.Normal);
+            int rwDeleteStatus = CallNtDeleteFile($@"\??\{dstAmf64}");
+            Assert.AreEqual(0, rwDeleteStatus);
+            Assert.IsFalse(File.Exists(dstAmf64));
+            Assert.IsTrue(File.Exists(srcAmf64), "HostDriverStore source file must survive guest ZwDeleteFile on the System32 target.");
+            CollectionAssert.AreEqual(amf64Bytes, File.ReadAllBytes(srcAmf64));
+
+            if (canCreateSymlinks)
+            {
+                // Non-CopyToVm rule continues to create a symbolic link.
+                service.PromoteBoundFile(volume, files, tempRoot, dxx64Rule, guestCaps, warnings);
+                Assert.IsTrue(File.GetAttributes(dstDxx64).HasFlag(FileAttributes.ReparsePoint));
+
+                // Unconfirmed symlink pointing outside HostDriverStore must still be rejected even when UsePhysicalCopy is true.
+                File.CreateSymbolicLink(dstAmf64, @"C:\Outside\evil.dll");
+                Assert.ThrowsExactly<GuestVolumeBoundaryException>(() =>
+                    service.PromoteBoundFile(volume, files, tempRoot, amf64Rules[0], guestCaps, warnings));
+            }
+        }
+        finally
+        {
+            ClearReadOnlyAndDelete(tempRoot);
+        }
+    }
+
+    private static byte[] MakePeWithPayload(ushort machine, string marker)
+    {
+        byte[] pe = MakePeBinary(machine);
+        byte[] tag = Encoding.ASCII.GetBytes(marker);
+        byte[] combined = new byte[pe.Length + tag.Length];
+        pe.CopyTo(combined, 0);
+        tag.CopyTo(combined, pe.Length);
+        return combined;
+    }
+
+    private static string WriteTimedReadOnlyFile(string path, byte[] data, DateTime utcWriteTime)
+    {
+        File.WriteAllBytes(path, data);
+        File.SetCreationTimeUtc(path, utcWriteTime);
+        File.SetLastWriteTimeUtc(path, utcWriteTime);
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        return path;
+    }
+
+    private static void AssertPhysicalReadOnlyCopy(string path, byte[] expectedBytes, DateTime expectedWriteTimeUtc)
+    {
+        Assert.IsTrue(File.Exists(path), $"Expected promoted physical copy to exist: {path}");
+        FileAttributes attrs = File.GetAttributes(path);
+        Assert.IsFalse(attrs.HasFlag(FileAttributes.ReparsePoint), $"Expected regular file rather than symlink: {path}");
+        Assert.IsTrue(attrs.HasFlag(FileAttributes.ReadOnly), $"Expected read-only attribute on promoted copy: {path}");
+        CollectionAssert.AreEqual(expectedBytes, File.ReadAllBytes(path));
+        Assert.AreEqual(expectedWriteTimeUtc, File.GetLastWriteTimeUtc(path));
+    }
+
+    private static bool TryCreateSymbolicLink(string linkPath, string target)
+    {
+        try
+        {
+            File.CreateSymbolicLink(linkPath, target);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static void ClearReadOnlyAndDelete(string root)
+    {
+        if (!Directory.Exists(root)) return;
+        foreach (string file in Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true }))
+        {
+            try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
+        }
+        try { Directory.Delete(root, recursive: true); } catch { }
+    }
+
+    private static int CallNtDeleteFile(string ntPath)
+    {
+        RtlInitUnicodeString(out NtUnicodeString us, ntPath);
+        nint pUs = Marshal.AllocHGlobal(Marshal.SizeOf<NtUnicodeString>());
+        try
+        {
+            Marshal.StructureToPtr(us, pUs, false);
+            var oa = new NtObjectAttributes
+            {
+                Length = Marshal.SizeOf<NtObjectAttributes>(),
+                ObjectName = pUs,
+                Attributes = 0x40 // OBJ_CASE_INSENSITIVE
+            };
+            return NtDeleteFile(ref oa);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(pUs);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NtUnicodeString
+    {
+        public ushort Length;
+        public ushort MaximumLength;
+        public nint Buffer;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NtObjectAttributes
+    {
+        public int Length;
+        public nint RootDirectory;
+        public nint ObjectName;
+        public uint Attributes;
+        public nint SecurityDescriptor;
+        public nint SecurityQualityOfService;
+    }
+
+    [DllImport("ntdll.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern void RtlInitUnicodeString(out NtUnicodeString destinationString, string sourceString);
+
+    [DllImport("ntdll.dll", ExactSpelling = true)]
+    private static extern int NtDeleteFile(ref NtObjectAttributes objectAttributes);
 
     [DllImport("ntdll.dll", ExactSpelling = true)]
     private static extern int NtDeleteKey(SafeRegistryHandle keyHandle);

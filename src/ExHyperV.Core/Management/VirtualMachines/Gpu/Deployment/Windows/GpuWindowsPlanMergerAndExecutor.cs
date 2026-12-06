@@ -186,24 +186,39 @@ internal static class GpuWindowsPlanMergerAndExecutor
         }
 
         // 7. Filter file promotions by GuestWindowsCapabilities, protect shared guest redistributables from driver CopyToVm* overwrites,
+        //    keep any destination touched by CopyToVm* materialized as a read-only physical copy (so guest dxgkrnl!DxgkpPopulateFile
+        //    can never traverse a symlink via ZwDeleteFile and delete files inside HostDriverStore),
         //    and deterministically resolve multi-GPU shared targets (e.g., System32\vulkan-1.dll, OpenCL.dll) so GPU order never changes the winning binary.
         var allBoundRules = new List<GpuBoundFilePromotion>();
+        var physicalCopyDestinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (GpuWindowsVendorPlan plan in orderedPlans)
         {
             foreach (GpuFilePromotionRule regRule in plan.RegistryFileRules)
             {
                 if (guestCapabilities.SupportsTargetSubDir(regRule.TargetSubDir))
-                    allBoundRules.Add(new GpuBoundFilePromotion(plan.PackagePlan, ClampProtectedRedistributableMode(regRule)));
+                {
+                    physicalCopyDestinations.Add(NormalizeDestinationKey(regRule.TargetSubDir, regRule.TargetName));
+                    allBoundRules.Add(new GpuBoundFilePromotion(
+                        plan.PackagePlan,
+                        ClampProtectedRedistributableMode(regRule with { UsePhysicalCopy = true })));
+                }
             }
 
             foreach (GpuFilePromotionRule vendorRule in plan.VendorFileRules)
             {
                 if (guestCapabilities.SupportsTargetSubDir(vendorRule.TargetSubDir))
+                {
+                    if (vendorRule.UsePhysicalCopy)
+                        physicalCopyDestinations.Add(NormalizeDestinationKey(vendorRule.TargetSubDir, vendorRule.TargetName));
                     allBoundRules.Add(new GpuBoundFilePromotion(plan.PackagePlan, ClampProtectedRedistributableMode(vendorRule)));
+                }
             }
         }
 
-        IReadOnlyList<GpuBoundFilePromotion> resolvedPromotions = ResolveSharedTargetWinners(guestCapabilities, allBoundRules);
+        IReadOnlyList<GpuBoundFilePromotion> resolvedPromotions = ResolveSharedTargetWinners(
+            guestCapabilities,
+            allBoundRules,
+            physicalCopyDestinations);
 
         return new GpuWindowsMergedPlan(
             guestCapabilities,
@@ -257,9 +272,17 @@ internal static class GpuWindowsPlanMergerAndExecutor
         return $"{item.PackagePlan.PrimaryPackageName}[{string.Join(",", scopes.OrderBy(s => s, StringComparer.OrdinalIgnoreCase))}]";
     }
 
+    private static string NormalizeDestinationKey(string targetSubDir, string targetName)
+    {
+        string subDir = targetSubDir.Trim().Replace('/', '\\').Trim('\\');
+        string target = targetName.Trim().Replace('/', '\\').Trim('\\');
+        return $@"{subDir}\{target}";
+    }
+
     private static IReadOnlyList<GpuBoundFilePromotion> ResolveSharedTargetWinners(
         GuestWindowsCapabilities guestCapabilities,
-        IReadOnlyList<GpuBoundFilePromotion> candidates)
+        IReadOnlyList<GpuBoundFilePromotion> candidates,
+        IReadOnlySet<string> physicalCopyDestinations)
     {
         // Within a single package scope, CopyToVm* registry rules run before fixed vendor rules; preserve that intra-plan order
         // unless multiple distinct package scopes compete for the exact same destination path.
@@ -268,7 +291,7 @@ internal static class GpuWindowsPlanMergerAndExecutor
 
         foreach (GpuBoundFilePromotion item in candidates)
         {
-            string destKey = $@"{item.Rule.TargetSubDir.Trim('\\')}\{item.Rule.TargetName}";
+            string destKey = NormalizeDestinationKey(item.Rule.TargetSubDir, item.Rule.TargetName);
             if (!byDestination.TryGetValue(destKey, out var group))
             {
                 group = new List<GpuBoundFilePromotion>();
@@ -281,10 +304,14 @@ internal static class GpuWindowsPlanMergerAndExecutor
         var finalList = new List<GpuBoundFilePromotion>(destinationOrder.Count);
         foreach (string destKey in destinationOrder)
         {
+            bool requirePhysicalCopy = physicalCopyDestinations.Contains(destKey);
             List<GpuBoundFilePromotion> group = byDestination[destKey];
             if (group.Count == 1)
             {
-                finalList.Add(group[0]);
+                GpuBoundFilePromotion single = group[0];
+                finalList.Add(requirePhysicalCopy && !single.Rule.UsePhysicalCopy
+                    ? single with { Rule = single.Rule with { UsePhysicalCopy = true } }
+                    : single);
                 continue;
             }
 
@@ -302,7 +329,11 @@ internal static class GpuWindowsPlanMergerAndExecutor
                 foreach (GpuBoundFilePromotion item in group)
                 {
                     if (seenIntra.Add($"{CanonicalPackageScopeKey(item)}|{item.Rule.SourceName}|{item.Rule.Mode}|{item.Rule.RequirePreferredPackage}"))
-                        finalList.Add(item);
+                    {
+                        finalList.Add(requirePhysicalCopy && !item.Rule.UsePhysicalCopy
+                            ? item with { Rule = item.Rule with { UsePhysicalCopy = true } }
+                            : item);
+                    }
                 }
                 continue;
             }
@@ -345,7 +376,8 @@ internal static class GpuWindowsPlanMergerAndExecutor
                         SourceName = bestPkgRelativePath,
                         Mode = winnerMode,
                         PreferredPackageNames = new[] { bestPkgName },
-                        RequirePreferredPackage = true
+                        RequirePreferredPackage = true,
+                        UsePhysicalCopy = requirePhysicalCopy || best.Rule.UsePhysicalCopy
                     })
                 });
             }

@@ -85,7 +85,7 @@ internal sealed class GuestVolumeFiles : IDisposable
         catch { handle.Dispose(); throw; }
     }
 
-    internal void CopyFile(string source, string destination, bool readOnly)
+    internal void CopyFile(string source, string destination, bool readOnly, bool preserveTimestamps = false)
     {
         CheckLeafName(destination);
         using var parents = PinDirectory(Path.GetDirectoryName(destination)!, create: true);
@@ -120,7 +120,14 @@ internal sealed class GuestVolumeFiles : IDisposable
         output.SetLength(0);
         input.CopyTo(output);
         output.Flush();
-        if (readOnly) SetAttributes(target, info.Attributes | FileAttributes.ReadOnly);
+        if (readOnly || preserveTimestamps)
+        {
+            FileAttributes targetAttributes = readOnly ? (info.Attributes | FileAttributes.ReadOnly) : 0;
+            long creationTime = preserveTimestamps ? ToPositiveFileTime(sourceInfo.Creation) : 0;
+            long writeTime = preserveTimestamps ? ToPositiveFileTime(sourceInfo.Write) : 0;
+            if (targetAttributes != 0 || creationTime != 0 || writeTime != 0)
+                SetBasicInfo(target, targetAttributes, creationTime, writeTime);
+        }
     }
 
     internal void WriteAllBytes(string destination, byte[] data, bool readOnly = false)
@@ -282,11 +289,25 @@ internal sealed class GuestVolumeFiles : IDisposable
         throw new Win32Exception(error, path);
     }
 
-    private static void SetAttributes(SafeFileHandle handle, FileAttributes attributes)
+    private static void SetAttributes(SafeFileHandle handle, FileAttributes attributes) =>
+        SetBasicInfo(handle, attributes == 0 ? FileAttributes.Normal : attributes);
+
+    private static void SetBasicInfo(SafeFileHandle handle, FileAttributes attributes, long creationTime = 0, long writeTime = 0)
     {
-        var basic = new BasicInfo { Attributes = attributes == 0 ? FileAttributes.Normal : attributes };
+        var basic = new BasicInfo
+        {
+            Creation = creationTime,
+            Write = writeTime,
+            Attributes = attributes
+        };
         if (!SetFileInformationByHandle(handle, 0, ref basic, (uint)Marshal.SizeOf<BasicInfo>()))
             throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    private static long ToPositiveFileTime(System.Runtime.InteropServices.ComTypes.FILETIME value)
+    {
+        long raw = ((long)(uint)value.dwHighDateTime << 32) | (uint)value.dwLowDateTime;
+        return raw > 0 ? raw : 0;
     }
 
     private sealed class DirectoryPins : IDisposable

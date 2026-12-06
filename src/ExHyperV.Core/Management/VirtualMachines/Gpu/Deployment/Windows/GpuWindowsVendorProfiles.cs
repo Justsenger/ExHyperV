@@ -267,6 +267,10 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 out VerifiedPackageFile loader64) &&
         loader64.Architecture is PeBinaryArchitecture.X64 or PeBinaryArchitecture.Arm64 or PeBinaryArchitecture.Arm64Ec or PeBinaryArchitecture.Arm64X;
 
+        bool hasCopyToVmMfx64 = hostSnapshot.RegistryFileRules.Any(rule =>
+            rule.TargetSubDir.Equals("System32", StringComparison.OrdinalIgnoreCase) &&
+            rule.TargetName.Equals("libmfxhw64.dll", StringComparison.OrdinalIgnoreCase));
+
         if (hasLoader64)
         {
             vendorRules.Add(new GpuFilePromotionRule(
@@ -275,7 +279,8 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 "System32",
                 GpuFilePromotionMode.Overwrite,
                 packagePlan.PrimaryPackageNames,
-                RequirePreferredPackage: true));
+                RequirePreferredPackage: true,
+                UsePhysicalCopy: hasCopyToVmMfx64));
         }
 
         bool hasLoader32 = GpuWindowsHostCollector.TryResolvePackageRelativeFile(
@@ -286,6 +291,10 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 out VerifiedPackageFile loader32) &&
             PeArchitectureInspector.IsX86Compatible(loader32.Architecture);
 
+        bool hasCopyToVmMfx32 = hostSnapshot.RegistryFileRules.Any(rule =>
+            rule.TargetSubDir.Equals("SysWOW64", StringComparison.OrdinalIgnoreCase) &&
+            rule.TargetName.Equals("libmfxhw32.dll", StringComparison.OrdinalIgnoreCase));
+
         if (hasLoader32)
         {
             vendorRules.Add(new GpuFilePromotionRule(
@@ -294,7 +303,8 @@ internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile
                 "SysWOW64",
                 GpuFilePromotionMode.Overwrite,
                 packagePlan.PrimaryPackageNames,
-                RequirePreferredPackage: true));
+                RequirePreferredPackage: true,
+                UsePhysicalCopy: hasCopyToVmMfx32));
         }
 
         IReadOnlyList<GpuFilePromotionRule> filteredRegRules = hostSnapshot.RegistryFileRules

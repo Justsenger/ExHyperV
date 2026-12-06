@@ -203,6 +203,12 @@ public sealed class WriteBoundaryTests
             var files = new GpuDeploymentFileOperations(guest, _ => { });
             Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => files.PrepareDirectory(link));
             Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => files.ReplaceWithLink(Path.Combine(link, "new"), "guest", false));
+            Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => files.ReplaceWithCopy("unused", Path.Combine(link, "copied"), false));
+            string selfFile = Path.Combine(root, "self.dll");
+            File.WriteAllText(selfFile, "self");
+            Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => files.ReplaceWithCopy(selfFile, selfFile, true));
+            Assert.ThrowsExactly<System.ComponentModel.Win32Exception>(() => files.ReplaceWithCopy(Path.Combine(root, "missing.dll"), selfFile, true));
+            Assert.AreEqual("self", File.ReadAllText(selfFile));
             Assert.ThrowsExactly<GuestVolumeBoundaryException>(() => guest.CopyFile("unused", Path.Combine(link, "file"), false));
             Assert.ThrowsExactly<IOException>(() => IsoBuilderService.BuildUdfIso(link, Path.Combine(root, "out.iso"), "TEST"));
             Assert.IsEmpty(Directory.GetFileSystemEntries(Path.Combine(root, "regular")));

@@ -113,6 +113,67 @@ internal sealed class GpuDeploymentFileOperations(GuestVolumeFiles volume, Actio
         }
     }
 
+    internal void ReplaceWithCopy(string sourcePath, string destinationPath, bool replaceExisting, bool readOnly = true)
+    {
+        string fullSource = Path.GetFullPath(sourcePath);
+        string fullDestination = Path.GetFullPath(destinationPath);
+        if (string.Equals(fullSource, fullDestination, StringComparison.OrdinalIgnoreCase))
+            throw new GuestVolumeBoundaryException($"拒绝用源文件覆盖自身：{destinationPath}");
+
+        using var parents = volume.PinDirectory(Path.GetDirectoryName(fullDestination)!);
+        string? backupPath = null;
+        string? identity = null;
+        if (replaceExisting)
+        {
+            backupPath = $"{fullDestination}.exhyperv-backup-{Guid.NewGuid():N}";
+            // 在已固定且无重解析点的来宾父目录中按句柄暂存备份（兼容硬链接与已确认旧链接），失败时按同一身份移回。
+            identity = volume.StageExistingLeafForReplacement(fullDestination, backupPath);
+        }
+
+        try
+        {
+            // 保留源时间戳并设为只读独立文件（Links == 1）：既避免 dxgkrnl!DxgkpPopulateFile 经由符号链接穿透删除
+            // HostDriverStore 源文件，又防止 Intel MFX 垫片及多卡胜出者在开机时被 dxgkrnl 覆盖。
+            volume.CopyFile(fullSource, fullDestination, readOnly, preserveTimestamps: true);
+        }
+        catch (Exception createError)
+        {
+            if (!GuestVolumeBoundaryException.IsBoundaryFailure(createError))
+            {
+                try { volume.DeleteFileIfExists(fullDestination); }
+                catch (Exception cleanupError)
+                {
+                    Warn("GuestCopyPartialCleanupFailed", cleanupError, $"[GPU Copy] Partial target cleanup failed for {fullDestination}: {cleanupError.Message}");
+                }
+            }
+
+            if (backupPath != null)
+            {
+                try { volume.RestoreStagedLeaf(backupPath, fullDestination, identity!); }
+                catch (Exception restoreError)
+                {
+                    // 目标若被其他操作占用，不删除它，保留备份并报告恢复位置。
+                    throw new AggregateException(
+                        $"Unable to copy promoted file {fullDestination}. Rollback failed. Backup retained at {backupPath}.",
+                        createError, restoreError);
+                }
+            }
+            throw;
+        }
+
+        if (backupPath != null)
+        {
+            try
+            {
+                volume.DeleteStagedLeaf(backupPath, identity!);
+            }
+            catch (Exception error)
+            {
+                Warn("GuestCopyBackupCleanupFailed", error, $"[GPU Copy] File copied, but backup cleanup failed for {backupPath}: {error.Message}");
+            }
+        }
+    }
+
     private void Warn(string eventName, Exception error, string message)
     {
         CoreDiagnostics.Report(eventName, error: error);
