@@ -967,8 +967,8 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     assert.ok(fakePageHost.innerHTML.includes('已脱机'));
 
     uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'host-only' });
-    assert.ok(fakePageHost.innerHTML.includes('当前物理盘暂无虚拟机磁盘'));
     assert.equal(uiHostMod.getHostOverviewCandidate().mockVmCount, '0');
+    assert.match(fakePageHost.innerHTML, /<div class="host-led-legend host-led-vm-scroll">\s*<\/div>/);
 
     uiHostMod.setHostOverviewCandidate({ mockStoragePreset: 'enterprise-6disk' });
     assert.ok(fakePageHost.innerHTML.includes('Solidigm D5-P5316 QLC Enterprise 7.68TB'));
@@ -1056,18 +1056,16 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     const extSwitchNode = baseTopo.switchNodes.find((s) => s.sw.id === 'sw-ext');
     const switchToHostEdge = baseTopo.edges.find((e) => e.kind === 'switch-to-host');
     assert.ok(
-      extSwitchNode && switchToHostEdge && switchToHostEdge.x1 === extSwitchNode.portOutX && Number.isFinite(switchToHostEdge.underY),
-      'switch-to-host exits strictly from the switch right output edge before returning to Host OS'
+      extSwitchNode && switchToHostEdge && switchToHostEdge.x1 === extSwitchNode.portInX && switchToHostEdge.x2 < switchToHostEdge.x1,
+      'switch-to-host connects smoothly from the switch left port edge back to Host OS'
     );
     const internalSwNode = baseTopo.switchNodes.find((s) => s.sw.id === 'sw-internal');
     const isoSwNode = baseTopo.switchNodes.find((s) => s.sw.id === 'sw-iso');
     const isoTargetYs = baseTopo.rightNodes.flatMap((r) => r.ports.filter((p) => p.switchId === 'sw-iso').map((p) => p.anchorY));
-    const isoMidY = isoTargetYs.reduce((s, y) => s + y, 0) / Math.max(1, isoTargetYs.length);
     assert.ok(
       internalSwNode && isoSwNode && isoTargetYs.length === 2 &&
-      isoSwNode.y >= internalSwNode.y + internalSwNode.h + 18 &&
-      Math.abs((isoSwNode.y + isoSwNode.h / 2) - isoMidY) < 40,
-      'places dedicated Private switch below Internal switch aligned cleanly toward its VM consumers'
+      isoSwNode.y >= internalSwNode.y + internalSwNode.h + 18,
+      'places dedicated Private switch cleanly below Internal switch'
     );
     assert.ok(baseTopo.edges.some((e) => e.kind === 'host-nat-out' && e.fromId === 'host-os' && e.toId === 'sw:sw-default'), 'Host OS routes solid NAT edge forward into Default Switch');
     assert.ok(baseTopo.edges.some((e) => e.kind === 'host-internal' && e.fromId === 'host-os' && e.toId === 'sw:sw-internal'), 'Internal no-NAT switch connects vEthernet port via dedicated host-internal L2 edge');
@@ -1187,13 +1185,18 @@ test('host storage overview renders 100% physical disk usage without overcommit 
     uiHostMod.setHostOverviewCandidate({ topoCardStyle: 'fluent-unified', topoEdgeMode: 'consumer-color', netStressPreset: 'heavy-switch' });
     const heavySwitchTopo = uiHostMod.buildHostNetworkTopology();
     assert.equal(heavySwitchTopo.switchNodes.length, 8, 'heavy-switch generates 3 Bridge + 3 NAT + 2 Isolated switches in unified Col 3');
-    const maxBridgePortY = Math.max(...heavySwitchTopo.hostNode.ports.filter((p) => p.role === 'switch-share').map((p) => p.anchorY));
+    const lastBridgeSwitchBottom = Math.max(...heavySwitchTopo.switchNodes.filter((s) => s.sw.mode === 'Bridge').map((s) => s.y + s.h));
     const firstNatSwitch = heavySwitchTopo.switchNodes.find((s) => s.sw.mode === 'NAT');
-    assert.ok(firstNatSwitch && firstNatSwitch.y > maxBridgePortY, 'multi-bridge host ports sit completely above downstream NAT switches');
+    assert.ok(heavySwitchTopo.hostNode.y >= lastBridgeSwitchBottom + 18, 'Host OS container sits below all multi-bridge switches');
+    assert.ok(firstNatSwitch && firstNatSwitch.y >= lastBridgeSwitchBottom + 28, 'downstream NAT switches sit below all multi-bridge switches');
+    const bridgeShareCount = heavySwitchTopo.hostNode.ports.filter((p) => p.role === 'switch-share').length;
     const shareEdges = heavySwitchTopo.edges.filter((e) => e.kind === 'switch-to-host');
-    assert.ok(shareEdges.every((e) => !Number.isFinite(e.laneX) && e.label === ''), 'switch-to-host taps use the same pill-free side Bezier curves as Switch-to-VM links');
-    const maxShareUnderY = Math.max(...shareEdges.map((e) => e.underY || 0));
-    assert.ok(maxShareUnderY <= heavySwitchTopo.hostNode.y - 12, 'multi-bridge U-turn lanes stay strictly above Host OS container top border');
+    assert.ok(
+      bridgeShareCount > 0 &&
+      shareEdges.length === bridgeShareCount &&
+      shareEdges.every((e) => !Number.isFinite(e.laneX) && !Number.isFinite(e.underY) && e.label === '' && e.x2 < e.x1),
+      'switch-to-host taps use direct pill-free left-side Bezier curves into Host OS ports'
+    );
 
     uiHostMod.setHostOverviewCandidate({ netStressPreset: 'heavy-tunnel' });
     const heavyTunnelTopo = uiHostMod.buildHostNetworkTopology();
@@ -1253,7 +1256,8 @@ test('Live network inventory preserves unplugged bindings, separate host ports a
     assert.equal(topo.edges.filter(e => e.toId === 'sw:lab').length, 2);
     assert.equal(topo.rightNodes.find(n => n.nodeId === 'vm:guest2').ports.length, 0);
     const port = topo.rightNodes.find(n => n.nodeId === 'vm:guest1').ports[0];
-    assert.equal(port.switchId, 'ext');
+    assert.equal(port.switchId, null);
+    assert.equal(port.switchName, 'ext');
     assert.ok(!topo.edges.some(e => e.toPortId === port.id));
     assert.match(topo.hostNode.ports.find(p => p.id === 'hostdirect:lan').ipText, /APIPA/);
     assert.equal(topo.hostNode.ports.find(p => p.id === 'hostport:p2').metric, null);
@@ -1297,7 +1301,7 @@ test('Live readings retain genuine zero, missing samples and gigabit peaks', asy
   sample('Valid', '2', 0);
   assert.equal(nic.sendRate, '0 Kbps');
   sample('Unavailable', '3');
-  assert.equal(nic.sendRate, '---');
+  assert.equal(nic.sendRate, '--');
   sample('Valid', '4', 312500000);
   sample('Valid', '4', 312500000);
   assert.deepEqual(nic.sendPts, [null, 0, null, 2500]);

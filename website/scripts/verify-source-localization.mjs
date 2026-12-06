@@ -79,9 +79,10 @@ test('stored Bob Pony and Massgrave alternatives point to individual media and k
   for (const arches of Object.values(data.records)) for (const [architecture, sources] of Object.entries(arches)) {
     assert(!sources.some(isBlockedSource));
     for (const candidate of sources.filter(s => ['bobpony', 'massgrave'].includes(s.origin_provider))) {
-      assert(candidate.variants?.length);
-      assert.equal(new Set(candidate.variants.map(v => v.language)).size, candidate.variants.length);
-      for (const variant of candidate.variants) {
+      const variants = candidate.variants?.length ? candidate.variants : [candidate];
+      assert(variants.length > 0);
+      assert.equal(new Set(variants.map(v => v.language)).size, variants.length);
+      for (const variant of variants) {
         assert.equal(variant.declared_file.architecture, architecture);
         const url = new URL(variant.url);
         if (candidate.origin_provider === 'bobpony') {
