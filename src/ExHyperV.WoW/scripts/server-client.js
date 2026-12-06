@@ -106,7 +106,7 @@ function formatHttpFailure(status, body, baseUrl, actionLabel) {
   return msg || `${actionLabel}失败（HTTP ${status}）`;
 }
 
-export function createServerClient() {
+export function createServerClient(hooks = {}) {
   let baseUrl = '';
   let token = '';
   let sessionId = '';
@@ -219,6 +219,14 @@ export function createServerClient() {
       const error = new Error(formatted);
       error.status = response.status;
       error.payload = payload;
+      if (response.status === 401 && !overrideBaseUrl && baseUrl) {
+        const wasConnected = Boolean(serverInfo);
+        clearStoredSession(root);
+        clearSessionState();
+        if (wasConnected) {
+          hooks.onUnauthorized?.(error);
+        }
+      }
       throw error;
     }
     return payload;
@@ -473,6 +481,9 @@ export function createServerClient() {
     call,
     retainService,
     releaseObject,
+    forgetHandle: (objectId) => {
+      if (objectId) retainedHandles.delete(objectId);
+    },
     getProp,
     setProp,
     consoleBackends: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/backends`, 'GET'),

@@ -1029,9 +1029,13 @@ function isAccentMode() {
   return sw ? sw.classList.contains('on') : true;
 }
 
-function labelHtml(title, desc) {
-  const infoBtn = desc
-    ? `<button type="button" class="setting-info-btn" data-info-desc="${esc(desc)}" title="${esc(desc)}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
+function labelHtml(title, desc, disabledReason = '', reasonTone = 'action') {
+  const safeDesc = desc ? esc(desc) : '';
+  const safeReason = disabledReason ? esc(disabledReason) : '';
+  const reasonAttrs = safeReason ? ` data-info-reason="${safeReason}" data-info-tone="${esc(reasonTone || 'action')}"` : '';
+  const titleAttr = [safeDesc, safeReason].filter(Boolean).join('\n\n');
+  const infoBtn = (safeDesc || safeReason)
+    ? `<button type="button" class="setting-info-btn" data-info-desc="${safeDesc}"${reasonAttrs} title="${titleAttr}"><span class="fi" style="font-size:15px;">&#xE946;</span></button>`
     : '';
   return `
     <div class="setting-label-grid">
@@ -1190,7 +1194,7 @@ function renderHostSegmentedBarHtml({
 }
 
 function formatCompactRate(sendRate, recvRate, format = hostState.railRateFormat) {
-  if (hostState.isLive && (!sendRate || !recvRate || sendRate === '---' || recvRate === '---')) return '---';
+  if (hostState.isLive && (!sendRate || !recvRate || sendRate === '--' || recvRate === '--')) return '--';
   const normalizeUnit = (rawUnit) => {
     const lower = String(rawUnit || 'Kbps').toLowerCase();
     if (lower === 'gbps') return 'Gbps';
@@ -1587,7 +1591,7 @@ function renderHostMemoryLegendSidebar(mem, focusSet, hoveredKey) {
   const isMultiNuma = (mem.nodes || []).length > 1;
   const makeChip = (it, extraCls = '') => {
     const nodeSummary = isMultiNuma ? (it.nodeIndices || []).map((idx) => `NUMA ${idx}`).join(' / ') : '';
-    const tipText = nodeSummary ? `${it.name} (${it.gb.toFixed(1)} GB / ${nodeSummary})` : `${it.name} (${it.gb.toFixed(1)} GB)`;
+    const tipText = nodeSummary ? `${it.name} (${formatStorageSizeGb(it.gb)} / ${nodeSummary})` : `${it.name} (${formatStorageSizeGb(it.gb)})`;
     return `
       <button type="button"
         class="host-led-chip ${extraCls} ${selectedSet.has(it.key) ? 'is-selected' : ''} ${hoveredKey === it.key ? 'is-hovered' : ''}"
@@ -1622,25 +1626,23 @@ function renderHostMemoryOverview(mem, focusKeys, hoveredKey, hlCls) {
       const matchedItems = focusSet ? node.barItems.filter((it) => focusSet.has(it.key)) : [];
       const nodeHasFocus = !focusSet || matchedItems.length > 0;
       const focusedGb = matchedItems.reduce((sum, it) => sum + (it.gb || 0), 0);
-      const headReading = focusSet
-        ? `${focusedGb.toFixed(1)} / ${node.totalGb.toFixed(1)} GB`
-        : `${node.inUseGb.toFixed(1)} / ${node.totalGb.toFixed(1)} GB`;
+      const headReading = formatStoragePairReading(focusSet ? focusedGb : node.inUseGb, node.totalGb);
 
       const poolTipJson = JSON.stringify({
         kind: 'pool',
         title: node.label,
-        sub: `${node.inUseGb.toFixed(1)} / ${node.totalGb.toFixed(1)} GB`,
+        sub: formatStoragePairReading(node.inUseGb, node.totalGb),
         slices: [
           ...node.consumers.map((c) => ({
             key: c.key,
             name: c.name,
-            value: `${c.gb.toFixed(1)} GB`,
+            value: formatStorageSizeGb(c.gb),
             color: c.color
           })),
           {
             key: '__free__',
             name: '空闲',
-            value: `${node.freeGb.toFixed(1)} GB`,
+            value: formatStorageSizeGb(node.freeGb),
             color: 'rgba(128, 136, 148, 0.55)'
           }
         ]
@@ -1698,7 +1700,8 @@ const CPU_PERF_BOLT_PATH = 'M9.5 1.5L3.8 8.8h3.7L6.5 14.5l5.7-7.3H8.5l1-5.7z';
 const CPU_EFF_LEAF_PATH = 'M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z';
 
 function parseHostSysCpuInfo(rawCpu) {
-  const text = String(rawCpu || '').trim() || 'Unknown CPU';
+  const cleaned = String(rawCpu || '').trim();
+  const text = !cleaned || cleaned.toUpperCase() === 'N/A' || cleaned === 'Unknown CPU' ? 'CPU' : cleaned;
   const multiMatch = text.match(/^(.*?)\s*(?:×|x)\s*(\d+)$/i);
   if (multiMatch) {
     return {
@@ -2360,7 +2363,7 @@ function renderHostGpuOverview(gpuData, focusKeys, hoveredKey) {
           slices: card.vramCard.slices.map((s) => ({
             key: s.key,
             name: s.name,
-            value: `${s.vramGb.toFixed(1)} GB`,
+            value: formatStorageSizeGb(s.vramGb),
             color: s.color
           }))
         });
@@ -2489,23 +2492,38 @@ function parseStorageSizeGb(sizeStr) {
 
 function formatStorageSizeGb(gb) {
   const val = Math.max(0, Number(gb) || 0);
+  if (val <= 0) return '0.0 GB';
   if (val >= 1000) return `${(val / 1024).toFixed(2)} TB`;
-  return `${val.toFixed(1)} GB`;
+  if (val >= 1) return `${val.toFixed(1)} GB`;
+  const mb = val * 1024;
+  if (mb >= 1) return `${mb >= 10 ? Math.round(mb) : mb.toFixed(1)} MB`;
+  const kb = mb * 1024;
+  if (kb >= 1) return `${Math.round(kb)} KB`;
+  return `${Math.max(1, Math.round(kb * 1024))} B`;
 }
 
 function formatStorageRateMb(mb) {
   const val = Math.max(0, Number(mb) || 0);
-  if (val <= 0.005) return '0 KB/s';
-  if (val < 1) return `${Math.round(val * 1024)} KB/s`;
-  return `${val.toFixed(1)} MB/s`;
+  if (val <= 0) return '0 KB/s';
+  if (val >= 1024) return `${(val / 1024).toFixed(2)} GB/s`;
+  if (val >= 1) return `${val.toFixed(1)} MB/s`;
+  const kb = val * 1024;
+  if (kb >= 1) return `${kb >= 10 ? Math.round(kb) : kb.toFixed(1)} KB/s`;
+  return `${Math.max(1, Math.round(kb * 1024))} B/s`;
 }
 
 function formatStoragePairReading(usedGb, totalGb) {
-  const usedText = formatStorageSizeGb(usedGb);
   const totalText = formatStorageSizeGb(totalGb);
-  const usedUnit = usedText.slice(-2);
-  const totalUnit = totalText.slice(-2);
-  return usedUnit === totalUnit ? `${usedText.slice(0, -3)} / ${totalText}` : `${usedText} / ${totalText}`;
+  const ti = totalText.lastIndexOf(' ');
+  const totalUnit = ti > 0 ? totalText.slice(ti + 1) : '';
+  const uVal = Math.max(0, Number(usedGb) || 0);
+  if (uVal <= 0 && totalUnit) {
+    return `${totalUnit === 'TB' ? '0.00' : '0.0'} / ${totalText}`;
+  }
+  const usedText = formatStorageSizeGb(uVal);
+  const ui = usedText.lastIndexOf(' ');
+  const usedUnit = ui > 0 ? usedText.slice(ui + 1) : '';
+  return usedUnit && usedUnit === totalUnit ? `${usedText.slice(0, ui)} / ${totalText}` : `${usedText} / ${totalText}`;
 }
 
 const HOST_STORAGE_PRESETS = {
@@ -3893,7 +3911,7 @@ function syncHostMockNetworkStress() {
       linkUp: true,
       speed: tpl.speed,
       ipv4: tpl.ipv4,
-      mac: tpl.media === 'tunnel' || tpl.media === 'cellular' ? '---' : `4C-D5-77-9A-1${i}-E4`,
+      mac: tpl.media === 'tunnel' || tpl.media === 'cellular' ? '--' : `4C-D5-77-9A-1${i}-E4`,
       metric: tpl.metric,
       hasDefaultRoute: Boolean(tpl.hasDefaultRoute),
       boundSwitch: '宿主路由栈直连',
@@ -3987,7 +4005,7 @@ function syncHostMockNetworkStress() {
     const vmIdx = nextVms.indexOf(vm);
     nextPortMeta[`${vm.name}::${sw.id}`] = {
       name: portName,
-      ip: vm.running ? resolveMockVmPortIp(sw, Math.max(0, vmIdx)) : '---',
+      ip: vm.running ? resolveMockVmPortIp(sw, Math.max(0, vmIdx)) : '--',
       tx: vm.running ? tx : '0 Kbps',
       rx: vm.running ? rx : '0 Kbps',
       vlan: sw.mode === 'Isolated' ? 'VLAN 10' : '未标记'
@@ -4054,8 +4072,8 @@ function syncHostMockNetworkStress() {
 }
 
 const VM_NET_PORT_MOCK_META = {
-  'ubuntu-dev::sw-ext': { name: '网络适配器', ip: '---', mac: '00:15:5D:01:2A:01', tx: '0 Kbps', rx: '0 Kbps', vlan: '未标记' },
-  'ubuntu-dev::sw-default': { name: '旧版网口', ip: '---', mac: '00:15:5D:01:2A:02', tx: '0 Kbps', rx: '0 Kbps', isLegacy: true, vlan: '未标记' },
+  'ubuntu-dev::sw-ext': { name: '网络适配器', ip: '--', mac: '00:15:5D:01:2A:01', tx: '0 Kbps', rx: '0 Kbps', vlan: '未标记' },
+  'ubuntu-dev::sw-default': { name: '旧版网口', ip: '--', mac: '00:15:5D:01:2A:02', tx: '0 Kbps', rx: '0 Kbps', isLegacy: true, vlan: '未标记' },
   'win11-arm64::sw-ext': { name: '网络适配器', ip: '192.168.1.115', mac: '00:15:5D:01:2A:11', tx: '1.8 Mbps', rx: '8.0 Mbps', vlan: '未标记' },
   'win11-arm64::sw-ext-vm': { name: '万兆网口', ip: '10.10.2.21', mac: '00:15:5D:01:2A:12', tx: '4.4 Mbps', rx: '17.8 Mbps', vlan: '未标记' },
   'win11-arm64::sw-default': { name: '默认网口', ip: '172.30.240.12', mac: '00:15:5D:01:2A:13', tx: '400 Kbps', rx: '1.6 Mbps', vlan: '未标记' },
@@ -4074,7 +4092,7 @@ function ensureMockVmAdapters() {
     (sw.endpoints || []).forEach((vmName) => {
       const meta = VM_NET_PORT_MOCK_META[`${vmName}::${sw.id}`] || {
         name: '网络适配器',
-        ip: '---',
+        ip: '--',
         mac: `00:15:5D:01:2B:${String(seq).padStart(2, '0')}`,
         tx: '0 Kbps',
         rx: '0 Kbps',
@@ -4087,7 +4105,7 @@ function ensureMockVmAdapters() {
         vmName,
         name: meta.name || '网络适配器',
         switchId: sw.id,
-        ip: meta.ip || '---',
+        ip: meta.ip || '--',
         mac: meta.mac || `00:15:5D:01:2B:${String(seq).padStart(2, '0')}`,
         tx: meta.tx || '0 Kbps',
         rx: meta.rx || '0 Kbps',
@@ -4119,17 +4137,17 @@ function syncSwitchEndpointsFromAdapters() {
       portId: a.portId,
       adapterId: a.id,
       running: vmRunningMap.has(a.vmName) ? vmRunningMap.get(a.vmName) : true,
-      ip: a.ip || '---',
-      mac: a.mac || '---',
+      ip: a.ip || '--',
+      mac: a.mac || '--',
       vlan: a.vlanId ? `VLAN ${a.vlanId}` : ''
     }));
   });
 }
 
 function hostInterfaceAddress(nic) {
-  if (nic.ipv4 && nic.ipv4 !== '---') return nic.ipv4;
+  if (nic.ipv4 && nic.ipv4 !== '--') return nic.ipv4;
   const linkLocal = nic.ipv4Addresses?.find(ip => ip.startsWith('169.254.'));
-  if (!linkLocal) return nic.ipv6 || '---';
+  if (!linkLocal) return nic.ipv6 || '--';
   return nic.media === 'tunnel' ? linkLocal : `${linkLocal} (APIPA)`;
 }
 
@@ -4218,8 +4236,8 @@ export function buildHostNetworkTopology() {
         : isLegacy ? 'Legacy Network Adapter' : 'Hyper-V Network Adapter',
       subRightText: cleanVlan,
       badgeLabel,
-      ipText: active ? ipText : '---',
-      rateText: active ? formatCompactRate(tx, rx, 'arrow-compact') : hostState.isLive ? '---' : '0 Kbps',
+      ipText: active ? ipText : '--',
+      rateText: active ? formatCompactRate(tx, rx, 'arrow-compact') : hostState.isLive ? '--' : '0 Kbps',
       tx,
       rx,
       active
@@ -4244,7 +4262,7 @@ export function buildHostNetworkTopology() {
         vmPortsByName.get(vm.id).push(buildVmPortItem({
           id: `port:${vm.id}:${adapter.deviceId}`, switchId: connectedToLive ? adapter.switchId : null, switchName: sw?.name || (adapter.isConnected ? '' : adapter.switchName),
           mode: sw?.mode, switchObj: sw, name: adapter.title || adapter.name,
-          ipText: [...(adapter.ips || [])].join('，') || '---',
+          ipText: [...(adapter.ips || [])].join('，') || '--',
           tx: adapter.sendRate, rx: adapter.recvRate, active: vm.running && connectedToLive,
           vlan: adapter.vlanText, isLegacy: adapter.isLegacy, isConnected: connectedToLive
         }));
@@ -4269,7 +4287,7 @@ export function buildHostNetworkTopology() {
           mode: sw?.mode || null,
           switchObj: sw,
           name: adapter.name,
-          ipText: isActive && adapter.ip && adapter.ip !== '---' ? adapter.ip : connected ? '未获取 IP' : '未连接',
+          ipText: isActive && adapter.ip && adapter.ip !== '--' ? adapter.ip : connected ? '未获取 IP' : '未连接',
           tx,
           rx,
           active: isActive,
@@ -4286,7 +4304,7 @@ export function buildHostNetworkTopology() {
         if (!vmPortsByName.has(vmName)) vmPortsByName.set(vmName, []);
         const meta = activePortMeta[`${vmName}::${sw.id}`] || {
           name: '虚拟网卡',
-          ip: '---',
+          ip: '--',
           tx: '0 Kbps',
           rx: '0 Kbps',
           vlan: '未标记'
@@ -4302,7 +4320,7 @@ export function buildHostNetworkTopology() {
             mode: sw.mode,
             switchObj: sw,
             name: meta.name,
-            ipText: meta.ip && meta.ip !== '---' ? meta.ip : '—',
+            ipText: meta.ip && meta.ip !== '--' ? meta.ip : '--',
             tx,
             rx,
             active: Boolean(vmInfo.running),
@@ -4416,7 +4434,7 @@ export function buildHostNetworkTopology() {
       const hasDefaultRoute = typeof sw.hostHasDefaultRoute === 'boolean'
         ? sw.hostHasDefaultRoute
         : (sw.mode === 'Bridge' && Boolean(boundNic?.hasDefaultRoute));
-      const hostIpVal = sw.hostIpv4 || (sw.ipv4 && sw.ipv4 !== '---' ? sw.ipv4 : '');
+      const hostIpVal = sw.hostIpv4 || (sw.ipv4 && sw.ipv4 !== '--' ? sw.ipv4 : '');
       return {
         id: `hostport:${sw.id}`,
         switchId: sw.id,
@@ -4428,7 +4446,7 @@ export function buildHostNetworkTopology() {
         badgeLabel: '虚拟网卡',
         name: `vEthernet (${sw.name})`,
         subText: sw.hostAdapterDesc || 'Hyper-V Virtual Ethernet Adapter',
-        ipText: hostIpVal || '---',
+        ipText: hostIpVal || '--',
         rateText: formatCompactRate(sw.hostSendRate ?? sw.sendRate, sw.hostRecvRate ?? sw.recvRate, 'arrow-compact'),
         metric,
         hasDefaultRoute,
@@ -5370,10 +5388,11 @@ function renderHostNetworkLegendSidebar(topo, focusSets) {
   };
   const fmtTotalKbps = (txKbps, rxKbps) => {
     const sum = txKbps + rxKbps;
-    if (sum < 0.5) return '0 Kbps';
+    if (sum <= 0) return '0 Kbps';
     if (sum >= 1_000_000) return `${(sum / 1_000_000).toFixed(1)} Gbps`;
     if (sum >= 1_000) return `${(sum / 1_000).toFixed(1)} Mbps`;
-    return `${Math.round(sum)} Kbps`;
+    if (sum >= 1) return `${sum >= 10 ? Math.round(sum) : sum.toFixed(1)} Kbps`;
+    return `${Math.max(1, Math.round(sum * 1000))} bps`;
   };
   const makeChip = (node, readoutText, extraCls = '') => {
     const isSelected = hostState.selectedTopoNode === node.nodeId;
@@ -5511,7 +5530,7 @@ function connectVmPortToSwitch(portId, nextSwitchId) {
   if ((adapter.switchId || null) === (nextSw?.id || null)) return false;
   adapter.switchId = nextSw ? nextSw.id : null;
   if (!nextSw) {
-    adapter.ip = '---';
+    adapter.ip = '--';
     adapter.tx = '0 Kbps';
     adapter.rx = '0 Kbps';
   } else {
@@ -5538,7 +5557,7 @@ function bindWmiSwitchToNic(switchId, nicId) {
     (other) => other.id !== sw.id && other.mode === 'Bridge' && other.upstream === nic.description
   );
   if (occupiedBy) {
-    return { ok: false, reason: `物理网卡「${nic.name}」已被「${occupiedBy.name}」占用` };
+    return { ok: false, reason: `物理网卡“${nic.name}”已被“${occupiedBy.name}”占用` };
   }
   sw.mode = 'Bridge';
   sw.switchKind = 'External';
@@ -6055,7 +6074,7 @@ function renderHostNetworkOverview() {
                   badge: p.badgeLabel || '',
                   subText: p.subText || p.switchName || '',
                   subRightHtml: metricHtml,
-                  footLeft: p.ipText || '---',
+                  footLeft: p.ipText || '--',
                   footRight: p.rateText || ''
                 })}
               </div>
@@ -6206,7 +6225,7 @@ function renderHostNetworkOverview() {
               <span class="host-topo-field-label">上游物理网卡</span>
               ${
                 readOnly
-                  ? `<span class="host-sw-readonly-val">${esc(sw.upstream || '---')}</span>`
+                  ? `<span class="host-sw-readonly-val">${esc(sw.upstream || '--')}</span>`
                   : renderUpstreamComboHtml({
                       comboKey: editComboKey,
                       selectedDesc: draft.upstream,
@@ -7045,7 +7064,7 @@ function validateSwitchConfig(draft, { isCreate = false, targetId = null, target
         (s) => s.id !== targetId && String(s.name || '').trim().toLowerCase() === trimmed.toLowerCase()
       )
     ) {
-      return { valid: false, error: `已存在同名交换机「${trimmed}」。` };
+      return { valid: false, error: `已存在同名交换机“${trimmed}”。` };
     }
   }
   if (mode === 'NAT' && !keepWinNat) {
@@ -7053,7 +7072,7 @@ function validateSwitchConfig(draft, { isCreate = false, targetId = null, target
       (s) => s.id !== targetId && !isHcnSwitch(s) && s.mode === 'NAT' && s.natEngine !== 'WinNat'
     );
     if (existingIcs) {
-      return { valid: false, error: `同一时间仅允许存在一个自定义 ICS NAT 交换机（当前已被「${existingIcs.name}」占用）。` };
+      return { valid: false, error: `同一时间仅允许存在一个自定义 ICS NAT 交换机（当前已被“${existingIcs.name}”占用）。` };
     }
   }
   if (!keepWinNat && (mode === 'Bridge' || mode === 'NAT')) {
@@ -7250,14 +7269,14 @@ function getSwitchSubtitleLine(sw) {
 
 const MOCK_SWITCH_ENDPOINT_DETAILS = {
   'sw-ext': [
-    { vm: 'ubuntu-dev', nic: '网络适配器', running: false, ip: '---', mac: '00:15:5D:01:2A:01', vlan: '' },
+    { vm: 'ubuntu-dev', nic: '网络适配器', running: false, ip: '--', mac: '00:15:5D:01:2A:01', vlan: '' },
     { vm: 'win11-arm64', nic: '网络适配器', running: true, ip: '192.168.1.115', mac: '00:15:5D:01:2A:11', vlan: '' }
   ],
   'sw-ext-vm': [
     { vm: 'win11-arm64', nic: '万兆网口', running: true, ip: '10.10.2.21', mac: '00:15:5D:01:2A:12', vlan: '' }
   ],
   'sw-default': [
-    { vm: 'ubuntu-dev', nic: '旧版网口', running: false, ip: '---', mac: '00:15:5D:01:2A:02', vlan: '' },
+    { vm: 'ubuntu-dev', nic: '旧版网口', running: false, ip: '--', mac: '00:15:5D:01:2A:02', vlan: '' },
     { vm: 'win11-arm64', nic: '默认网口', running: true, ip: '172.30.240.12', mac: '00:15:5D:01:2A:13', vlan: '' }
   ],
   'sw-winnat': [
@@ -7293,7 +7312,7 @@ function getSwitchEndpointDetails(sw) {
     vm: String(name),
     nic: '网络适配器',
     running: true,
-    ip: sw.subnetPrefix ? sw.subnetPrefix.replace(/0\/\d+$/, String(11 + idx)) : '---',
+    ip: sw.subnetPrefix ? sw.subnetPrefix.replace(/0\/\d+$/, String(11 + idx)) : '--',
     mac: `00:15:5D:01:30:${(0x10 + idx).toString(16).toUpperCase().padStart(2, '0')}`,
     vlan: ''
   }));
@@ -7678,7 +7697,7 @@ function renderPolicyTab() {
     contentHtml = `
       <div class="proc-group-stack">
         ${policySwitchCardHtml('pciePolicyUnlocked', '解锁消费级硬件限制', '关闭 RequireSecureDeviceAssignment 和 RequireSupportedDeviceAssignment 两项检查，使消费级硬件或未认证设备也能显卡分区或设备直通。')}
-        ${policySwitchCardHtml('nativeNvme', '主机原生 NVMe', '绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。仅支持 Build 26100 及以上系统，需重启宿主生效，部分设备可能不兼容。')}
+        ${policySwitchCardHtml('nativeNvme', '主机原生 NVMe', '绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。需重启宿主机生效，部分设备可能不兼容。')}
         ${policySwitchCardHtml('openHclFirmware', '从文件加载 OpenHCL 固件', '允许 Hyper-V 从本地文件加载自定义的 OpenHCL 或 IGVM 固件，用于自定义虚拟机引导环境。')}
         ${policySwitchCardHtml('serverProductTypeSpoof', '切换系统为服务器版本', '将系统内核的产品标识切换为 ServerNT，用于解锁原生 PCIe 直通等服务器专属能力，更改后需重启宿主生效。部分没有为服务器系统设计的驱动，可能会在系统引导时蓝屏无法启动，或无法正常工作，需谨慎开启。')}
       </div>
@@ -9127,7 +9146,7 @@ export function initHostPage(options = {}) {
           if (res.ok) {
             hostState.notice = {
               severity: 'success',
-              text: `已将「${res.sw.name}」接入宿主 OS`
+              text: `已将“${res.sw.name}”接入宿主 OS`
             };
             renderHostAndNetworkPages();
           } else if (res.reason) {
@@ -9142,7 +9161,7 @@ export function initHostPage(options = {}) {
           if (connectVmPortToSwitch(vmSock.portId, swSock.switchId)) {
             hostState.notice = {
               severity: 'success',
-              text: `已将「${vmSock.vmName} / ${vmSock.portName}」接入「${swSock.switchName}」`
+              text: `已将“${vmSock.vmName} / ${vmSock.portName}”接入“${swSock.switchName}”`
             };
             renderHostAndNetworkPages();
           }
@@ -9153,7 +9172,7 @@ export function initHostPage(options = {}) {
           if (res.ok) {
             hostState.notice = {
               severity: 'success',
-              text: `已将「${res.sw.name}」桥接到物理网卡「${res.nic.name}」`
+              text: `已将“${res.sw.name}”桥接到物理网卡“${res.nic.name}”`
             };
             renderHostAndNetworkPages();
           } else if (res.reason) {
@@ -9168,7 +9187,7 @@ export function initHostPage(options = {}) {
         if (connectVmPortToSwitch(src.portId, null)) {
           hostState.notice = {
             severity: 'success',
-            text: `已断开「${src.vmName} / ${src.portName}」的连线`
+            text: `已断开“${src.vmName} / ${src.portName}”的连线`
           };
           renderHostAndNetworkPages();
         }
@@ -9790,7 +9809,7 @@ export function initHostPage(options = {}) {
             hostState.draft.scheduler = next;
             hostState.saved.scheduler = next;
           },
-          { severity: 'warning', text: `调度器已切换为「${getSchedulerLabel(next, true)}」，需重启宿主后生效。` }
+          { severity: 'warning', text: `调度器已切换为“${getSchedulerLabel(next, true)}”，需重启宿主后生效。` }
         );
       } else {
         renderHostPage();
@@ -10084,7 +10103,7 @@ export function initHostPage(options = {}) {
               hostState.topoRightInset = 316;
             }
           },
-          { severity: 'success', text: `已创建虚拟交换机「${swName}」` }
+          { severity: 'success', text: `已创建虚拟交换机“${swName}”` }
         );
         return;
       }
@@ -10222,7 +10241,7 @@ export function initHostPage(options = {}) {
                 hostState.topoRightInset = 0;
               }
             },
-            { severity: 'success', text: `已删除虚拟交换机「${removedName}」` }
+            { severity: 'success', text: `已删除虚拟交换机“${removedName}”` }
           );
         }
         return;

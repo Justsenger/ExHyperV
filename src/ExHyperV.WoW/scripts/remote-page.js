@@ -105,7 +105,7 @@ export function renderRemotePage(root, adapter) {
             ${isLive
               ? `<button type="button" class="winui-btn" id="remoteRefreshBtn">同步</button>
                  <button type="button" class="winui-btn" id="remoteDisconnectBtn">断开</button>`
-              : `<button type="button" class="winui-btn accent" id="remoteConnectBtn" ${isConnecting ? 'disabled' : ''}>${isConnecting ? '连接中...' : '连接'}</button>`}
+              : `<button type="button" class="winui-btn accent" id="remoteConnectBtn" ${isConnecting ? 'disabled' : ''}>${isConnecting ? '连接中…' : '连接'}</button>`}
           </div>
         </div>
 

@@ -101,13 +101,17 @@ export function formatVmSummaryConfigText(vm) {
   if (!vm) return '';
   const cores = Math.max(0, Number(vm.cores) || 0);
   const memNum = Number(vm.memoryGb) || 0;
-  const memText = memNum > 0 ? `${Number.isInteger(memNum) ? memNum : memNum.toFixed(1)} GB` : '0 GB';
+  const memText = memNum >= 1
+    ? `${Number.isInteger(memNum) ? memNum : memNum.toFixed(1)} GB`
+    : memNum > 0
+      ? `${Math.max(1, Math.round(memNum * 1024))} MB`
+      : '0 GB';
   const disks = Array.isArray(vm.disks) ? vm.disks : [];
   const diskSpecs = disks
     .filter((d) => d && d.driveType !== 'DvdDrive')
     .map((d) => {
       const cap = String(d.capacityText || d.fileSizeText || '').trim();
-      return cap && cap !== '---' ? cap : '';
+      return cap && cap !== '--' ? cap : '';
     })
     .filter(Boolean)
     .slice(0, 3);
@@ -159,8 +163,8 @@ export function storageItemsToVmDisks(items = [], prevDisks = []) {
         ? item.physicalInfo || prev.physicalInfo || {
             model: item.displayName || `PhysicalDrive${item.diskNumber ?? idx}`,
             diskNumber: item.diskNumber ?? idx,
-            serialNumber: item.serialNumber || '—',
-            capacityText: item.sizeText || item.capacityText || '---',
+            serialNumber: item.serialNumber || '--',
+            capacityText: item.sizeText || item.capacityText || '--',
             readRate: item.readRate || prev.readRate || '18.4 MB/s',
             writeRate: item.writeRate || prev.writeRate || '6.2 MB/s',
             readIops: item.readIops ?? 320,
@@ -284,7 +288,7 @@ export const VM_ITEMS = [
         title: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
         manu: 'Qualcomm Technologies, Inc.',
         vendor: 'Qualcomm Technologies, Inc.',
-        memoryText: '—',
+        memoryText: '--',
         sharedMemoryText: '7.8 GB',
         memoryUsedText: '128 MB',
         driverVersion: '30.0.225.10000',
@@ -389,7 +393,7 @@ export const VM_ITEMS = [
         title: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
         manu: 'Qualcomm Technologies, Inc.',
         vendor: 'Qualcomm Technologies, Inc.',
-        memoryText: '—',
+        memoryText: '--',
         sharedMemoryText: '7.8 GB',
         memoryUsedText: '128 MB',
         driverVersion: '30.0.225.10000',
@@ -544,7 +548,7 @@ export const PROCESSOR_SECTIONS = [
     titleEnShort: 'Compute',
     kind: 'fields',
     fields: [
-      { id: 'Count', title: '核心数 (vCPU)', kind: 'stepper', value: '12', min: 1, max: 12, desc: '虚拟机的逻辑处理器数量，只能在虚拟机关机后修改。' },
+      { id: 'Count', title: '核心数 (vCPU)', kind: 'stepper', value: '12', min: 1, max: 12, desc: '分给虚拟机的逻辑 CPU 数量' },
       { id: 'Reservation', title: '预留 (%)', kind: 'stepper', value: '0', min: 0, max: 100, desc: '为虚拟机设定的最低处理器资源比例。' },
       { id: 'Limit', title: '限制 (%)', kind: 'stepper', value: '100', min: 0, max: 100, desc: '为虚拟机设定的最高处理器资源比例。' },
       { id: 'RelativeWeight', title: '权重', kind: 'stepper', value: '100', min: 1, max: 10000, desc: '多台虚拟机争抢处理器资源时的分配优先级。' }
@@ -592,8 +596,8 @@ export const PROCESSOR_SECTIONS = [
     titleEnShort: 'Interrupts',
     kind: 'fields',
     fields: [
-      { id: 'ApicMode', title: '中断控制器模式', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Legacy', '传统'], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], desc: '切换虚拟机的 APIC 中断控制器模式（仅 x64 支持）。', disabled: true, disabledTip: '当前宿主架构不支持' },
-      { id: 'LpiMode', title: '局部外设中断', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Disabled', '禁用'], ['Enabled', '启用']], desc: '设置虚拟机接收局部外设中断的方式（仅 ARM64 支持）。' },
+      { id: 'ApicMode', title: '中断控制器模式', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Legacy', '传统'], ['Apic', 'xAPIC'], ['X2Apic', 'x2APIC']], desc: '切换虚拟机的 APIC 中断控制器模式', disabled: true, disabledTip: '当前宿主架构不支持' },
+      { id: 'LpiMode', title: '局部外设中断', kind: 'choice', value: 'Default', options: [['Default', '默认'], ['Disabled', '禁用'], ['Enabled', '启用']], desc: '设置虚拟机接收局部外设中断的方式' },
       { id: 'EnableHostResourceProtection', title: '主机资源保护', kind: 'toggle', value: false, span2: true, desc: '当虚拟机持续占用过多宿主时间时自动节流，保护宿主与其他虚拟机。' }
     ]
   },
@@ -603,11 +607,11 @@ export const PROCESSOR_SECTIONS = [
     titleEnShort: 'PerfMon',
     kind: 'fields',
     fields: [
-      { id: 'AllowAcountMcount', title: '真实频率计数器', kind: 'toggle', value: true, desc: '允许虚拟机读取实际与基准频率比值以正确显示主频（仅 x64 支持）。' },
-      { id: 'EnablePerfmonPmu', title: '硬件性能计数器（PMU）', kind: 'toggle', value: false, desc: '允许虚拟机内的分析工具读取硬件指令数、缓存命中等指标（仅 Intel 支持）。' },
-      { id: 'EnablePerfmonLbr', title: '分支跳转记录（LBR）', kind: 'toggle', value: false, desc: '透传最近分支跳转历史栈，用于低开销采样分析（仅 Intel 支持）。' },
-      { id: 'EnablePerfmonPebs', title: '精确事件采样（PEBS）', kind: 'toggle', value: false, desc: '计数器溢出时记录精确指令地址与寄存器现场（仅 Intel 支持，需先开启 PMU）。' },
-      { id: 'EnablePerfmonIpt', title: '指令流跟踪（IPT）', kind: 'toggle', value: false, desc: '硬件级连续记录指令执行流，用于深度追踪与调试（仅 Intel 支持，需先开启 PMU）。' }
+      { id: 'AllowAcountMcount', title: '真实频率计数器', kind: 'toggle', value: true, desc: '允许虚拟机读取实际与基准频率比值以正确显示主频' },
+      { id: 'EnablePerfmonPmu', title: '硬件性能计数器（PMU）', kind: 'toggle', value: false, desc: '允许虚拟机内的分析工具读取硬件指令数、缓存命中等指标' },
+      { id: 'EnablePerfmonLbr', title: '分支跳转记录（LBR）', kind: 'toggle', value: false, desc: '透传最近分支跳转历史栈，用于低开销采样分析' },
+      { id: 'EnablePerfmonPebs', title: '精确事件采样（PEBS）', kind: 'toggle', value: false, desc: '计数器溢出时记录精确指令地址与寄存器现场' },
+      { id: 'EnablePerfmonIpt', title: '指令流跟踪（IPT）', kind: 'toggle', value: false, desc: '硬件级连续记录指令执行流，用于深度追踪与调试' }
     ]
   },
   {
@@ -641,7 +645,7 @@ export const PROCESSOR_SECTIONS = [
     kind: 'fields',
     fields: [
       { id: 'DisableSpeculationControls', title: '禁用推测执行控制', kind: 'toggle', value: false, desc: '向虚拟机隐藏推测执行侧信道漏洞缓解控制能力。' },
-      { id: 'HardwareIsolationExtensionsEnabled', title: '硬件隔离扩展', kind: 'toggle', value: false, desc: '允许在虚拟机内嵌套运行硬件隔离子虚拟机（如 AMD SEV-SNP，需宿主硬件支持）。' },
+      { id: 'HardwareIsolationExtensionsEnabled', title: '硬件隔离扩展', kind: 'toggle', value: false, desc: '允许在虚拟机内嵌套运行硬件隔离子虚拟机' },
       { id: 'MaxHwIsolatedGuests', title: '硬件隔离来宾上限', kind: 'stepper', value: '0', min: 0, max: 64, desc: '允许创建的硬件隔离来宾最大数量。' }
     ]
   }
@@ -700,7 +704,7 @@ export const MEMORY_SECTIONS = [
     titleEn: 'Confidential Compute',
     titleEnShort: 'Security',
     fields: [
-      { id: 'MemoryEncryptionPolicy', title: '内存加密策略', kind: 'choice', value: '0', options: [['0', '禁用'], ['1', '支持时启用'], ['2', '始终启用']], desc: '控制是否对虚拟机内存启用硬件加密保护（需宿主机 CPU 支持）。' },
+      { id: 'MemoryEncryptionPolicy', title: '内存加密策略', kind: 'choice', value: '0', options: [['0', '禁用'], ['1', '支持时启用'], ['2', '始终启用']], desc: '用硬件加密保护虚拟机内存数据' },
       { id: 'SgxEnabled', title: 'SGX', kind: 'toggle', value: false, span2: true, desc: '为虚拟机启用 Intel SGX 机密计算支持。' },
       { id: 'SgxLaunchControlMode', title: 'SGX 启动控制', kind: 'choice', value: '0', options: [['0', '拒绝访问'], ['1', '只读'], ['2', '读写']], desc: '控制来宾对 SGX 启动控制寄存器的访问权限。' },
       { id: 'SgxSize', title: 'SGX 内存大小', kind: 'text', value: '0', unit: 'MiB', span2: true, min: 2, step: 2, desc: '为 SGX 安全飞地（EPC）单独划拨的专用内存容量（最小 2 MiB，按 2 MiB 对齐）。' },
@@ -927,7 +931,7 @@ export const INITIAL_GPU_ASSIGNMENTS = [
     name: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
     manu: 'Qualcomm Technologies, Inc.',
     vendor: 'Qualcomm Technologies, Inc.',
-    memoryText: '—',
+    memoryText: '--',
     sharedMemoryText: '7.8 GB',
     memoryUsedText: '128 MB',
     driverVersion: '30.0.225.10000',
@@ -984,7 +988,7 @@ export const HOST_GPUS = [
     name: 'Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU',
     manu: 'Qualcomm Technologies, Inc.',
     vendor: 'Qualcomm Technologies, Inc.',
-    memoryText: '—',
+    memoryText: '--',
     sharedMemoryText: '7.8 GB',
     memoryUsedText: '128 MB',
     driverVersion: '30.0.225.10000',

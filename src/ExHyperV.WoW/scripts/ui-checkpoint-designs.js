@@ -267,8 +267,8 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
         <div class="cp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cpConfirmTitle">
           <div class="cp-confirm-title" id="cpConfirmTitle">确认删除快照分支</div>
           <div class="cp-confirm-body">
-            <p>将删除「<strong>${escapeCpHtml(confirmDeleteNode.name)}</strong>」以及它后面的所有子快照，此操作不可撤销。</p>
-            <p class="cp-confirm-sub">若仅需移除当前节点并保留后续节点，请使用「合并」。</p>
+            <p>将删除“<strong>${escapeCpHtml(confirmDeleteNode.name)}</strong>”以及它后面的所有子快照，此操作不可撤销。</p>
+            <p class="cp-confirm-sub">若仅需移除当前节点并保留后续节点，请使用“合并”。</p>
           </div>
           <div class="cp-confirm-actions">
             <button type="button" class="cp-confirm-btn is-danger" id="cpConfirmDeleteOk">删除</button>

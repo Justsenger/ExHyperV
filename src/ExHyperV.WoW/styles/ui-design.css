@@ -891,6 +891,15 @@ astro-dev-toolbar {
   font-size: 14px;
 }
 
+.vm-badge-svg-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
 .vm-badge-text {
   white-space: nowrap;
 }
@@ -13170,8 +13179,17 @@ button.st-mchain-card:hover {
 }
 
 /* Full-UI Checkpoint Canvas Mode (.winui-window.is-cp-fullscreen) */
+.winui-window.is-cp-fullscreen {
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+
+.winui-window.is-cp-fullscreen .winui-titlebar {
+  display: none !important;
+}
+
 .winui-window.is-cp-fullscreen .winui-navview {
   grid-template-columns: 1fr !important;
+  border-radius: inherit !important;
 }
 
 .winui-window.is-cp-fullscreen .winui-navpane,
@@ -15911,8 +15929,17 @@ button.st-mchain-card:hover {
 }
 
 /* Full-UI Host Network Topology Mode (.winui-window.is-host-topo-fullscreen) */
+.winui-window.is-host-topo-fullscreen {
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+
+.winui-window.is-host-topo-fullscreen .winui-titlebar {
+  display: none !important;
+}
+
 .winui-window.is-host-topo-fullscreen .winui-navview {
   grid-template-columns: 1fr !important;
+  border-radius: inherit !important;
 }
 
 .winui-window.is-host-topo-fullscreen .winui-navpane,

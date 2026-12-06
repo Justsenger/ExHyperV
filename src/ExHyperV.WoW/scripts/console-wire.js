@@ -747,6 +747,18 @@ export function createConsoleRenderer(canvas, options = {}) {
       const decoder = ensureH264Decoder();
       const codec = extractH264CodecFromAnnexB(packet.payload) || 'avc1.4D401F';
       try {
+        if (sizeChanged && h264Configured) {
+          if (pendingH264Frame) {
+            try {
+              pendingH264Frame.frame.close();
+            } catch {}
+            pendingH264Frame = null;
+          }
+          if (typeof decoder.reset === 'function') {
+            decoder.reset();
+          }
+          h264OrderQueue.length = 0;
+        }
         decoder.configure({
           codec,
           codedWidth: packet.width,
@@ -937,6 +949,10 @@ export function createConsoleRenderer(canvas, options = {}) {
     if (rafId) {
       cancelFrame(rafId);
       rafId = 0;
+    }
+    if (audioCtx) {
+      void audioCtx.close().catch(() => {});
+      audioCtx = null;
     }
     if (ctx && lastWidth > 0 && lastHeight > 0) {
       ctx.clearRect(0, 0, lastWidth, lastHeight);

@@ -558,7 +558,6 @@ export function createConsoleController({
         if (
           ws.readyState === WebSocket.OPEN &&
           session.connState === 'connected' &&
-          session.inputCaptured &&
           (session.protocol !== 2 || session.control?.hasControl)
         ) {
           ws.send(JSON.stringify({ type: 'releaseAllInputs', generation: session.control?.generation, inputSequence: ++session.inputSequence }));
@@ -974,7 +973,11 @@ export function createConsoleController({
                 render();
               } else if (msg.state === 'Disconnected') {
                 session.liveError = msg.error || (msg.errorCode ? `连接中断（错误码 ${msg.errorCode}）` : '');
+                stopSessionMicrophone(session);
                 closeSessionSocket(session);
+                if (session.id === consoleState.activeVmId) {
+                  renderer?.reset();
+                }
                 session.connState = session.vm.running ? 'disconnected' : 'stopped';
                 session.inputCaptured = false;
                 render();
@@ -1066,6 +1069,9 @@ export function createConsoleController({
               if (session.connState === 'connecting') {
                 session.liveError = errMsg;
                 closeSessionSocket(session);
+                if (session.id === consoleState.activeVmId) {
+                  renderer?.reset();
+                }
                 session.connState = session.vm.running ? 'disconnected' : 'stopped';
                 render();
               }
@@ -1090,8 +1096,15 @@ export function createConsoleController({
         ws.onclose = (ev) => {
           if (token !== session.connectToken || session.ws !== ws) return;
           session.ws = null;
+          stopSessionMicrophone(session);
+          if (pendingPointerMove?.session === session) {
+            clearPendingPointerMove();
+          }
           resetSessionStreamState(session);
           session.inputCaptured = false;
+          if (session.id === consoleState.activeVmId) {
+            renderer?.reset();
+          }
           if (session.connState === 'connecting' || session.connState === 'connected') {
             session.connState = session.vm.running ? 'disconnected' : 'stopped';
             if (!session.liveError && ev?.reason) {
@@ -1123,10 +1136,12 @@ export function createConsoleController({
     const isRunning = Boolean(vm.running);
 
     if (!isRunning && session.connState !== 'connecting') {
+      if (session.ws || session.liveStreamActive) renderer?.reset();
       closeSessionSocket(session);
       session.connState = 'stopped';
       session.inputCaptured = false;
     } else if (consoleOff && session.connState !== 'connecting') {
+      if (session.ws || session.liveStreamActive) renderer?.reset();
       closeSessionSocket(session);
       session.connState = 'disabled';
       session.inputCaptured = false;
@@ -1310,7 +1325,7 @@ export function createConsoleController({
       audioBtn.title = !isEnhanced
         ? '基本会话不提供声音输出'
         : !features.audioOutput
-          ? (external ? '当前会话无法播放虚拟机声音' : '已在「高级 -> 控制台」关闭声音输出')
+          ? (external ? '当前会话无法播放虚拟机声音' : '已在“高级 -> 控制台”关闭声音输出')
           : !connected
             ? '等待连接就绪'
             : isMuted
@@ -1329,7 +1344,7 @@ export function createConsoleController({
       micBtn.title = !isEnhanced
         ? '基本会话不提供麦克风输入'
         : !features.audioInput
-          ? (external ? '当前会话无法使用宿主麦克风' : '已在「高级 -> 控制台」关闭麦克风输入')
+          ? (external ? '当前会话无法使用宿主麦克风' : '已在“高级 -> 控制台”关闭麦克风输入')
           : !micReady
             ? '等待连接或控制权就绪'
             : !micActive
@@ -1348,7 +1363,7 @@ export function createConsoleController({
       clipBtn.title = !isEnhanced
         ? '仅增强会话支持剪贴板同步'
         : !features.clipboard
-          ? '已在「高级 -> 控制台」关闭剪贴板共享'
+          ? '已在“高级 -> 控制台”关闭剪贴板共享'
           : !clipReady
             ? '等待连接或来宾剪贴板通道就绪'
             : '剪贴板文本同步（点击发送或复制）';
@@ -1425,7 +1440,7 @@ export function createConsoleController({
         if (isConnecting) {
           emptySpinner.hidden = false;
           emptyOs.hidden = true;
-          emptyTitle.textContent = waitingFirstFrame ? '正在等待显示画面...' : '正在连接...';
+          emptyTitle.textContent = waitingFirstFrame ? '正在等待显示画面…' : '正在连接…';
           emptyDesc.hidden = true;
           emptyDesc.textContent = '';
           primaryActionBtn.hidden = true;
@@ -1494,9 +1509,22 @@ export function createConsoleController({
     const vmData = vmPayload || getVm?.() || { id: 'vm-1', name: 'Windows 11', running: true, osIcon: 'Windows.svg', generation: 2 };
     const advData = advPayload || getAdvSettings?.() || { consoleSupport: true, shielding: false };
     const id = vmData.id || `vm-${Date.now()}`;
+    const wasDifferentTab = consoleState.activeVmId !== null && consoleState.activeVmId !== id;
     sessions.forEach((s) => {
-      if (s.id !== id) stopSessionMicrophone(s);
+      if (s.id !== id) {
+        stopSessionMicrophone(s);
+        if (s.ws || s.connectTimer || s.liveStreamActive) {
+          closeSessionSocket(s);
+          s.control = null;
+          if (s.connState === 'connecting' || (s.liveMode && s.connState === 'connected')) {
+            s.connState = s.vm.running ? 'disconnected' : 'stopped';
+          }
+        }
+      }
     });
+    if (wasDifferentTab) {
+      renderer?.reset();
+    }
 
     let session = sessions.get(id);
     if (session) {
@@ -1510,11 +1538,15 @@ export function createConsoleController({
       } else if (vmData.serverMode === 'live') {
         session.liveMode = true;
       }
-      const wasDifferentTab = consoleState.activeVmId !== id;
       consoleState.activeVmId = id;
       onActiveVmChanged?.(id);
+      const isGen1Tab = session.vm.generation === 1 || session.vm.gen === 1;
+      const consoleOffTab = !isGen1Tab && (Boolean(session.adv.shielding) || session.adv.consoleSupport === false);
       if (wasDifferentTab && session.id === id) {
-        ensureRenderer()?.reset();
+        if (session.vm.running && !consoleOffTab && !session.ws && (session.liveMode || session.connState !== 'connected')) {
+          startSessionConnecting(session, session.mode);
+          return;
+        }
         if (session.liveStreamActive && session.frameWidth > 0 && session.frameHeight > 0) {
           sendSocketJson(session, { type: 'captureFrame' });
         }

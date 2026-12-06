@@ -57,7 +57,7 @@ import VmConsoleView from './VmConsoleView.astro';
           <div class="vm-list-pane">
             <div class="vm-search-row">
               <div class="vm-search-grid">
-                <input type="text" class="vm-search-input" id="vmSearchBox" placeholder="搜索虚拟机..." />
+                <input type="text" class="vm-search-input" id="vmSearchBox" placeholder="搜索虚拟机…" />
                 <span class="fi vm-search-icon">&#xE721;</span>
               </div>
               <button class="vm-add-btn" id="vmAddBtn" type="button" title="新增虚拟机" aria-label="新增虚拟机">
@@ -111,7 +111,7 @@ import VmConsoleView from './VmConsoleView.astro';
                             <span class="fi fi-fluent">&#xF680;</span><span>保存状态</span>
                           </button>
                           <button class="power-flyout-item danger" data-power-action="turnoff">
-                            <span class="fi fi-fluent">&#xF60F;</span><span>强制关闭</span>
+                            <span class="fi fi-fluent">&#xF60F;</span><span>强制关机</span>
                           </button>
                         </div>
                       </div>
@@ -130,7 +130,7 @@ import VmConsoleView from './VmConsoleView.astro';
                       <span class="vm-badge-text" id="vmUptimeText">00:00:00</span>
                     </div>
                     <button class="vm-badge" id="vmGenSwitchBtn" type="button">
-                      <span class="fi vm-badge-icon" id="vmGenIcon">&#xF54C;</span>
+                      <span class="vm-badge-icon vm-badge-svg-icon" id="vmGenIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="13" rx="2.5"></rect><path d="M8 17.5V20M12 17.5V20M16 17.5V20"></path><rect x="7.5" y="8.5" width="4.5" height="4.5" rx="0.8"></rect><path d="M15 9H17M15 12.5H17"></path></svg></span>
                       <span class="vm-badge-text" id="vmGenText">2代</span>
                     </button>
                     <div class="vm-badge" id="vmStateVersionWrap">
@@ -167,7 +167,7 @@ import VmConsoleView from './VmConsoleView.astro';
                     <div class="os-picker-flyout" id="osPickerFlyout" hidden>
                       <div class="os-picker-search-wrap">
                         <span class="fi os-picker-search-icon">&#xE721;</span>
-                        <input type="text" class="os-picker-search" id="osPickerSearch" placeholder="搜索系统..." autocomplete="off" />
+                        <input type="text" class="os-picker-search" id="osPickerSearch" placeholder="搜索系统…" autocomplete="off" />
                       </div>
                       <div class="os-picker-grid" id="osPickerGrid"></div>
                     </div>
