@@ -8,7 +8,8 @@ internal readonly record struct Elf64BinaryInfo(
     ushort Type,
     ushort Machine,
     string? Soname,
-    IReadOnlyList<string> NeededLibraries);
+    IReadOnlyList<string> NeededLibraries,
+    bool HasProgramInterpreterOrPie = false);
 
 internal readonly record struct Elf64ExportMapping(
     string TargetFileName,
@@ -28,11 +29,14 @@ internal static class Elf64Inspector
 
     private const uint PtLoad = 1;
     private const uint PtDynamic = 2;
+    private const uint PtInterp = 3;
     private const long DtNull = 0;
     private const long DtNeeded = 1;
     private const long DtStrTab = 5;
     private const long DtStrSz = 10;
     private const long DtSoname = 14;
+    private const long DtFlags1 = 0x6FFFFFFBL;
+    private const ulong Df1Pie = 0x08000000UL;
 
     private static readonly Regex SafeElfFileNameRegex = new(@"^[A-Za-z0-9_+.-]+$", RegexOptions.Compiled);
     private static readonly Regex SharedObjectFileNameRegex = new(@"\.so(?:\.[A-Za-z0-9_+.-]+)*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -50,7 +54,9 @@ internal static class Elf64Inspector
         SafeElfFileNameRegex.IsMatch(name);
 
     internal static bool IsCandidateLinuxPayloadFileName(string fileName) =>
-        SharedObjectFileNameRegex.IsMatch(fileName) || KnownExtensionlessTools.Contains(fileName);
+        SharedObjectFileNameRegex.IsMatch(fileName) ||
+        KnownExtensionlessTools.Contains(fileName) ||
+        (!string.IsNullOrWhiteSpace(fileName) && string.IsNullOrEmpty(Path.GetExtension(fileName)) && IsSafeElfFileName(fileName));
 
     internal static bool IsSharedObjectFileName(string fileName) =>
         SharedObjectFileNameRegex.IsMatch(fileName);
@@ -110,6 +116,7 @@ internal static class Elf64Inspector
         var loads = new List<LoadSegment>(8);
         ulong dynOffset = 0;
         ulong dynSize = 0;
+        bool hasInterp = false;
         byte[] phBuf = new byte[ePhentSize];
 
         for (int i = 0; i < ePhNum; i++)
@@ -135,11 +142,15 @@ internal static class Elf64Inspector
                 dynOffset = pOffset;
                 dynSize = pFileSz;
             }
+            else if (pType == PtInterp)
+            {
+                hasInterp = true;
+            }
         }
 
         if (dynSize == 0 || dynSize > 4 * 1024 * 1024)
         {
-            info = new Elf64BinaryInfo(eType, eMachine, null, Array.Empty<string>());
+            info = new Elf64BinaryInfo(eType, eMachine, null, Array.Empty<string>(), hasInterp);
             return true;
         }
 
@@ -151,6 +162,7 @@ internal static class Elf64Inspector
         ulong? sonameStrOffset = null;
         ulong? strTabVaddr = null;
         ulong? strTabSize = null;
+        bool hasPieFlag = false;
         var neededOffsets = new List<ulong>();
 
         for (int pos = 0; pos + 16 <= dynBytes.Length; pos += 16)
@@ -173,6 +185,10 @@ internal static class Elf64Inspector
                     break;
                 case DtStrSz:
                     strTabSize = val;
+                    break;
+                case DtFlags1:
+                    if ((val & Df1Pie) != 0)
+                        hasPieFlag = true;
                     break;
             }
         }
@@ -206,7 +222,7 @@ internal static class Elf64Inspector
             }
         }
 
-        info = new Elf64BinaryInfo(eType, eMachine, soname, needed);
+        info = new Elf64BinaryInfo(eType, eMachine, soname, needed, hasInterp || hasPieFlag);
         return true;
     }
 
@@ -256,8 +272,14 @@ internal static class Elf64Inspector
                 bool isSo = IsSharedObjectFileName(file.Name);
                 if (isSo && info.Type != EtDyn)
                     continue;
-                if (!isSo && info.Type is not (EtExec or EtDyn))
-                    continue;
+                if (!isSo)
+                {
+                    bool validExec = info.Type == EtExec ||
+                        (info.Type == EtDyn && string.IsNullOrEmpty(info.Soname) &&
+                         (info.HasProgramInterpreterOrPie || KnownExtensionlessTools.Contains(file.Name)));
+                    if (!validExec)
+                        continue;
+                }
 
                 candidates.Add((file.FullName, file.Name, info));
             }

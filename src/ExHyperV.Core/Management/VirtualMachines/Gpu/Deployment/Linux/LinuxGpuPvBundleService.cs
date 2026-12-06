@@ -19,7 +19,9 @@ internal static class LinuxGpuPvBundleService
     internal const string IsoVolumeLabel = "GPUPV";
     private const string DefaultLatestReleaseApiUrl = "https://api.github.com/repos/Justsenger/hyperv-linux-gpupv/releases/latest";
     private const string Sha256SumsAssetName = "SHA256SUMS";
-    private static readonly string[] RequiredLibraries = ["libdxcore.so", "libd3d12.so", "libd3d12core.so"];
+    internal const string SolidModulesArchivePath = "prebuilt/modules.tar.xz";
+    internal static readonly string[] RequiredLibraries = ["libdxcore.so", "libd3d12.so", "libd3d12core.so"];
+    private static ReadOnlySpan<byte> XzMagicBytes => [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00];
     private static readonly Regex LowerSha256Regex = new("^[0-9a-f]{64}$", RegexOptions.Compiled);
     private static readonly Regex VersionRegex = new("^[A-Za-z0-9][A-Za-z0-9._-]*$", RegexOptions.Compiled);
     private static readonly Regex ReleaseRegex = new("^[A-Za-z0-9][A-Za-z0-9.+_-]*$", RegexOptions.Compiled);
@@ -305,7 +307,7 @@ internal static class LinuxGpuPvBundleService
                 throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleMissingMember, "manifest.json"));
 
             LinuxBundleManifest manifest = ReadJsonEntry(manifestEntry, CoreJson.Default.LinuxBundleManifest, "manifest.json");
-            if (manifest.SchemaVersion != 1 || string.IsNullOrWhiteSpace(manifest.Version) || !VersionRegex.IsMatch(manifest.Version))
+            if (manifest.SchemaVersion is not (1 or 2) || string.IsNullOrWhiteSpace(manifest.Version) || !VersionRegex.IsMatch(manifest.Version))
                 throw new LinuxBundleException(R.Error_Gpu_LinuxBundleBadManifest);
 
             if (!string.Equals(manifest.Arch, expectedArch, StringComparison.Ordinal))
@@ -331,7 +333,7 @@ internal static class LinuxGpuPvBundleService
             foreach (string libName in RequiredLibraries)
                 verifications.Add(($"lib/{libName}", manifest.Libraries[libName], [3]));
 
-            verifications.Add(("guest/d3d12-compute", manifest.ProbeSha256, [2, 3]));
+            verifications.Add(("guest/d3d12-compute", manifest.ProbeSha256!, [2, 3]));
 
             foreach (var kernel in indexEntries)
             {
@@ -342,9 +344,11 @@ internal static class LinuxGpuPvBundleService
                     || !LowerSha256Regex.IsMatch(kernel.Sha256 ?? string.Empty))
                     throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleBadKernelMeta, kernel.Release));
 
-                verifications.Add(($"prebuilt/{expectedArch}/{kernel.Release}/dxgkrnl.ko", kernel.Sha256, [1]));
+                if (manifest.SchemaVersion == 1)
+                    verifications.Add(($"prebuilt/{expectedArch}/{kernel.Release}/dxgkrnl.ko", kernel.Sha256!, [1]));
             }
 
+            int totalVerifications = verifications.Count + (manifest.SchemaVersion == 2 ? 1 : 0);
             for (int i = 0; i < verifications.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -353,7 +357,20 @@ internal static class LinuxGpuPvBundleService
                     throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleMissingMember, memberName));
 
                 VerifyZipMemberElfAndSha256(memberEntry, memberName, expectedHash, expectedMachine, allowedTypes, cancellationToken);
-                progressPercent?.Invoke((i + 1) * 100 / verifications.Count);
+                progressPercent?.Invoke((i + 1) * 100 / Math.Max(1, totalVerifications));
+            }
+
+            if (manifest.SchemaVersion == 2)
+            {
+                if (!string.Equals(manifest.ModulesArchive, SolidModulesArchivePath, StringComparison.Ordinal))
+                    throw new LinuxBundleException(R.Error_Gpu_LinuxBundleBadManifest);
+                if (!LowerSha256Regex.IsMatch(manifest.ModulesSha256 ?? string.Empty))
+                    throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleBadChecksumSpec, SolidModulesArchivePath));
+                if (!entryMap.TryGetValue(SolidModulesArchivePath, out var modulesEntry))
+                    throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleMissingMember, SolidModulesArchivePath));
+
+                VerifyZipMemberMagicAndSha256(modulesEntry, SolidModulesArchivePath, manifest.ModulesSha256!, XzMagicBytes, cancellationToken);
+                progressPercent?.Invoke(100);
             }
 
             return new LinuxGpuPvBundleInfo(
@@ -403,11 +420,62 @@ internal static class LinuxGpuPvBundleService
             progressPercent?.Invoke(count * 100 / total);
         }
 
-        // 解压后再核对核心文件存在及 ELF 架构。
+        // 解压后再核对核心文件存在及 ELF/XZ 头部完整性。
         ushort expectedMachine = GetExpectedElfMachine(expectedArch);
         foreach (string libName in RequiredLibraries)
             AssertValidElf64File(Path.Combine(destRoot, "lib", libName), expectedMachine, [3], $"lib/{libName}");
         AssertValidElf64File(Path.Combine(destRoot, "guest", "d3d12-compute"), expectedMachine, [2, 3], "guest/d3d12-compute");
+
+        string solidModulesOnDisk = Path.Combine(destRoot, "prebuilt", "modules.tar.xz");
+        if (File.Exists(solidModulesOnDisk))
+        {
+            Span<byte> xzHead = stackalloc byte[6];
+            using var xzStream = File.OpenRead(solidModulesOnDisk);
+            if (xzStream.Read(xzHead) < 6 || !xzHead.SequenceEqual(XzMagicBytes))
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, SolidModulesArchivePath));
+        }
+    }
+
+    private static void VerifyZipMemberMagicAndSha256(
+        ZipArchiveEntry entry,
+        string memberName,
+        string expectedSha256,
+        ReadOnlySpan<byte> expectedMagic,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var stream = entry.Open();
+            using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[81920];
+            byte[] header = new byte[expectedMagic.Length];
+            int headerBytes = 0;
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (headerBytes < header.Length)
+                {
+                    int take = Math.Min(header.Length - headerBytes, read);
+                    Buffer.BlockCopy(buffer, 0, header, headerBytes, take);
+                    headerBytes += take;
+                }
+                hasher.AppendData(buffer, 0, read);
+            }
+
+            if (headerBytes < header.Length || !header.AsSpan().SequenceEqual(expectedMagic))
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, memberName));
+
+            string actualHash = Convert.ToHexStringLower(hasher.GetHashAndReset());
+            if (!string.Equals(actualHash, expectedSha256, StringComparison.Ordinal))
+                throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleChecksumMismatch, memberName));
+        }
+        catch (LinuxBundleException) { throw; }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            throw new LinuxBundleException(string.Format(R.Error_Gpu_LinuxBundleInvalidZip, ex.Message), ex);
+        }
     }
 
     private static void VerifyZipMemberElfAndSha256(
