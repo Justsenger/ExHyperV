@@ -132,8 +132,9 @@ foreach ($item in $Architecture) {
         "/DOutputBaseFilename=$baseName"
     )
     if ($EnableSigning) {
-        $signCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' +
-            $singleFileSigningScript + '" -FilePath $q$f$q'
+        $escapedSigningScript = $singleFileSigningScript.Replace('$', '$$')
+        $signCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File $q' +
+            $escapedSigningScript + '$q -FilePath $f'
         $arguments += "/DEnableSigning=1"
         $arguments += "/SExHyperVSign=$signCommand"
     }
