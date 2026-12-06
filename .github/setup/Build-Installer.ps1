@@ -132,8 +132,27 @@ foreach ($item in $Architecture) {
         "/DOutputBaseFilename=$baseName"
     )
     if ($EnableSigning) {
+        $shellPath = (Get-Process -Id $PID).Path
+        if (-not $shellPath) {
+            $shellPath = 'powershell.exe'
+        }
+        elseif ($shellPath -imatch '\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$' -and [Environment]::Is64BitOperatingSystem) {
+            $stream = [System.IO.File]::OpenRead($iscc)
+            try {
+                $reader = New-Object System.IO.BinaryReader($stream)
+                $stream.Position = 0x3C
+                $stream.Position = $reader.ReadInt32() + 4
+                if ($reader.ReadUInt16() -eq 0x014C) {
+                    $shellPath = $shellPath -ireplace '\\System32\\', '\Sysnative\'
+                }
+            }
+            finally {
+                $stream.Dispose()
+            }
+        }
+        $escapedShell = $shellPath.Replace('$', '$$')
         $escapedSigningScript = $singleFileSigningScript.Replace('$', '$$')
-        $signCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File $q' +
+        $signCommand = '$q' + $escapedShell + '$q -NoProfile -ExecutionPolicy Bypass -File $q' +
             $escapedSigningScript + '$q -FilePath $f'
         $arguments += "/DEnableSigning=1"
         $arguments += "/SExHyperVSign=$signCommand"
