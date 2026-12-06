@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
-using Windows.ApplicationModel.DataTransfer;
 using Windows.UI;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Dashboard;
@@ -23,10 +22,15 @@ public sealed partial class VmDashboardView
         public required string RawSubtitle { get; init; }
         public string? Tooltip { get; init; }
         public bool IsOptical { get; init; }
+        public bool IsPhysical { get; init; }
+        public string FilePath { get; init; } = "";
+        public long? CapacityBytes { get; init; }
+        public long? FileSizeBytes { get; set; }
         public string? Pill { get; init; }
         public string ControllerSummary { get; init; } = "";
         public required StackPanel Details { get; init; }
         public FrameworkElement? HeaderCapacityMeter { get; set; }
+        public EnergyProgressBar? CapacityBar { get; set; }
         public TransferRateView? Rate { get; init; }
         public string HeaderReadingText { get; set; } = "";
         public string RailStatText { get; set; } = "";
@@ -63,7 +67,7 @@ public sealed partial class VmDashboardView
             && !string.IsNullOrWhiteSpace(GuestDriverVersion)
             && !string.Equals(DriverVersion.Trim(), GuestDriverVersion.Trim(), StringComparison.OrdinalIgnoreCase);
         public string InstanceId { get; init; } = MissingText;
-        public string ReadingText { get; set; } = "—";
+        public string ReadingText { get; set; } = "--";
         public bool? EngineBound { get; set; }
         public ulong? DedicatedUsedBytes { get; set; }
         public ulong? SharedUsedBytes { get; set; }
@@ -124,7 +128,8 @@ public sealed partial class VmDashboardView
             foreach (var disk in diskEntries)
             {
                 if (!previousDisks.TryGetValue(disk.Key, out var previous)) continue;
-                if (!string.IsNullOrEmpty(previous.HeaderReadingText)) disk.HeaderReadingText = previous.HeaderReadingText;
+                if (string.IsNullOrEmpty(disk.HeaderReadingText) && !string.IsNullOrEmpty(previous.HeaderReadingText))
+                    disk.HeaderReadingText = previous.HeaderReadingText;
                 if (!string.IsNullOrEmpty(previous.RailStatText)) disk.RailStatText = previous.RailStatText;
             }
         }
@@ -223,26 +228,12 @@ public sealed partial class VmDashboardView
 
         var capacity = row.Get(VmStorageFields.CapacityBytes);
         var size = row.Get(VmStorageFields.FileSizeBytes);
-        string headerReading = (optical || isPhysical)
-            ? (capacity.HasValue ? FormatDiskSize(capacity.Value) : size.HasValue ? FormatDiskSize(size.Value) : "")
-            : (capacity.HasValue && size.HasValue ? $"{FormatDiskSize(size.Value)} / {FormatDiskSize(capacity.Value)}"
-                : capacity.HasValue ? FormatDiskSize(capacity.Value) : "");
+        long? capacityBytes = capacity.HasValue ? capacity.Value : null;
+        long? fileSizeBytes = size.HasValue ? size.Value : null;
+        string headerReading = FormatDiskHeaderReading(optical, isPhysical, capacityBytes, fileSizeBytes);
 
         var details = new StackPanel { Spacing = 10 };
-        var entry = new DiskEntry
-        {
-            Key = row.Key,
-            Title = title,
-            RawSubtitle = title,
-            Tooltip = path,
-            IsOptical = optical,
-            Pill = type,
-            ControllerSummary = slot,
-            Details = details,
-            HeaderReadingText = headerReading,
-            RailStatText = state == VmState.Running ? "—" : ""
-        };
-
+        DiskEntry entry = null!;
         var rate = new TransferRateView(network: false, singleReadOnly: optical, (a, b, combined) =>
         {
             if (a == null || b == null)
@@ -264,11 +255,31 @@ public sealed partial class VmDashboardView
                 }
             }
         });
+        entry = new DiskEntry
+        {
+            Key = row.Key,
+            Title = title,
+            RawSubtitle = title,
+            Tooltip = path,
+            IsOptical = optical,
+            IsPhysical = isPhysical,
+            FilePath = !isPhysical && !IsMissingText(path) ? path : "",
+            CapacityBytes = capacityBytes,
+            FileSizeBytes = fileSizeBytes,
+            Pill = type,
+            ControllerSummary = slot,
+            Details = details,
+            Rate = rate,
+            HeaderReadingText = headerReading,
+            RailStatText = state == VmState.Running ? "--" : ""
+        };
         if (state == VmState.Running) rate.SetUnavailable();
         diskRates[row.Key] = rate;
-        if (!optical && !isPhysical && capacity.HasValue && size.HasValue)
+        if (!optical && !isPhysical && capacityBytes.HasValue && fileSizeBytes.HasValue)
         {
-            entry.HeaderCapacityMeter = CapacityMeter(size.Value, capacity.Value);
+            var meter = CapacityMeter(fileSizeBytes.Value, capacityBytes.Value);
+            entry.CapacityBar = meter;
+            entry.HeaderCapacityMeter = meter;
         }
         details.Children.Add(rate.Charts);
 
@@ -284,7 +295,7 @@ public sealed partial class VmDashboardView
         var kvSpecs = new List<KvTileSpec> { new(L10n.Get("Dev_Source"), sourceText) };
         if (isPhysical)
         {
-            string serialDisplay = string.IsNullOrWhiteSpace(serial) ? "—" : serial;
+            string serialDisplay = string.IsNullOrWhiteSpace(serial) ? "--" : serial;
             kvSpecs.Add(new KvTileSpec(L10n.Get("Dev_Serial"), serialDisplay));
         }
         else if (!optical)
@@ -305,7 +316,6 @@ public sealed partial class VmDashboardView
                     L10n.Get("Dev_ParentPath"),
                     parentPath,
                     Wide: true,
-                    CopyValue: parentPath,
                     RevealValue: parentPath));
         }
         bool hasPath = !IsMissingText(pathDisplay);
@@ -313,7 +323,6 @@ public sealed partial class VmDashboardView
             L10n.Get("Dev_Path"),
             pathDisplay,
             Wide: true,
-            CopyValue: hasPath ? pathDisplay : null,
             RevealValue: !isPhysical && hasPath ? pathDisplay : null));
 
         details.Children.Add(BuildTitleFirstKvGrid(kvSpecs));
@@ -333,19 +342,7 @@ public sealed partial class VmDashboardView
         var details = new StackPanel { Spacing = 10 };
         var kvCard = new Border();
 
-        var entry = new NetworkEntry
-        {
-            Key = row.Key,
-            Title = adapterTitle,
-            RawSubtitle = connection,
-            SwitchDisplay = connection,
-            Connected = isConnected,
-            Details = details,
-            KvCard = kvCard,
-            Mac = mac,
-            RailStatText = state == VmState.Running && isConnected ? "—" : ""
-        };
-
+        NetworkEntry entry = null!;
         var rate = new TransferRateView(network: true, singleReadOnly: false, (a, b, combined) =>
         {
             if (a == null || b == null || !entry.Connected)
@@ -367,6 +364,19 @@ public sealed partial class VmDashboardView
                 }
             }
         });
+        entry = new NetworkEntry
+        {
+            Key = row.Key,
+            Title = adapterTitle,
+            RawSubtitle = connection,
+            SwitchDisplay = connection,
+            Connected = isConnected,
+            Details = details,
+            KvCard = kvCard,
+            Mac = mac,
+            Rate = rate,
+            RailStatText = state == VmState.Running && isConnected ? "--" : ""
+        };
         if (state == VmState.Running && isConnected) rate.SetUnavailable();
         networkRates[row.Key] = rate;
         details.Children.Add(rate.Charts);
@@ -432,7 +442,8 @@ public sealed partial class VmDashboardView
         string memText = bytes switch
         {
             null => MissingText,
-            _ => $"{bytes.Value / (1024d * 1024):0} MB"
+            0UL => "0 MB",
+            _ => ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatBytes(bytes.Value, binary: false, maxDecimals: 1)
         };
         var deviceKind = row.Get(VmGpuFields.DeviceKind) is { HasValue: true } kind ? kind.Value : GpuDeviceKind.Gpu;
         string instanceId = Text(row, VmGpuFields.HostDeviceInstanceId);
@@ -442,10 +453,14 @@ public sealed partial class VmDashboardView
         GpuEntry? prev = previousGpus != null && previousGpus.TryGetValue(row.Key, out var existing) && existing.DeviceKind == deviceKind
             ? existing
             : null;
+        string rawTitle = Text(row, VmGpuFields.Name);
+        string displayTitle = IsMissingText(rawTitle) || string.Equals(rawTitle, "Unknown Device", StringComparison.OrdinalIgnoreCase)
+            ? L10n.Get(deviceKind == GpuDeviceKind.Npu ? "Dash_Sub_Npu" : "Overview_Gpu")
+            : rawTitle;
         var entry = new GpuEntry
         {
             Key = row.Key,
-            Title = Text(row, VmGpuFields.Name),
+            Title = displayTitle,
             DeviceKind = deviceKind,
             Manu = row.Get(VmGpuFields.Manu) is { HasValue: true } manu ? manu.Value ?? "" : "",
             Vendor = row.Get(VmGpuFields.Vendor) is { HasValue: true } vendor ? vendor.Value ?? "" : "",
@@ -455,7 +470,7 @@ public sealed partial class VmDashboardView
             DriverVersion = Text(row, VmGpuFields.DriverVersion),
             GuestDriverVersion = guestVer,
             InstanceId = instanceId,
-            ReadingText = prev?.ReadingText ?? "—",
+            ReadingText = prev?.ReadingText ?? "--",
             EngineBound = prev?.EngineBound,
             DedicatedUsedBytes = prev?.DedicatedUsedBytes,
             SharedUsedBytes = prev?.SharedUsedBytes,
@@ -484,24 +499,103 @@ public sealed partial class VmDashboardView
         return text;
     }
 
-    private static FrameworkElement CapacityMeter(long occupied, long capacity)
+    private static string FormatDiskHeaderReading(bool optical, bool isPhysical, long? capacityBytes, long? fileSizeBytes) =>
+        isPhysical
+            ? (capacityBytes.HasValue ? FormatDiskSize(capacityBytes.Value) : "")
+            : optical
+                ? (fileSizeBytes.HasValue ? FormatDiskSize(fileSizeBytes.Value) : capacityBytes.HasValue ? FormatDiskSize(capacityBytes.Value) : "")
+                : (capacityBytes.HasValue && fileSizeBytes.HasValue ? $"{FormatDiskSize(fileSizeBytes.Value)} / {FormatDiskSize(capacityBytes.Value)}"
+                    : capacityBytes.HasValue ? FormatDiskSize(capacityBytes.Value) : "");
+
+    private static EnergyProgressBar CapacityMeter(long occupied, long capacity)
+    {
+        var meter = new EnergyProgressBar(trackHeight: 16, cornerRadius: 4);
+        UpdateCapacityMeter(meter, occupied, capacity, snap: true);
+        return meter;
+    }
+
+    private static void UpdateCapacityMeter(EnergyProgressBar meter, long occupied, long capacity, bool snap)
     {
         double pct = capacity > 0 ? Math.Clamp((double)occupied * 100.0 / capacity, 0, 100) : 0;
-        var meter = new EnergyProgressBar(trackHeight: 16, cornerRadius: 4);
-        meter.SetState(pct, active: pct > 0, snap: true);
+        meter.SetState(pct, active: pct > 0, snap: snap);
         string label = L10n.Format("Dev_DiskUsageAria", FormatDiskSize(occupied), FormatDiskSize(capacity));
         ToolTipService.SetToolTip(meter, label);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(meter, label);
-        return meter;
+    }
+
+    private (string Key, string Path)[] SnapshotPollableDiskPaths() =>
+        diskEntries
+            .Where(d => !d.IsPhysical && !string.IsNullOrWhiteSpace(d.FilePath))
+            .Select(d => (d.Key, d.FilePath))
+            .ToArray();
+
+    private static List<(string Key, long Length)> ReadDiskFileSizes((string Key, string Path)[] targets)
+    {
+        var results = new List<(string Key, long Length)>(targets.Length);
+        foreach (var (key, path) in targets)
+        {
+            try
+            {
+                var info = new System.IO.FileInfo(path);
+                if (info.Exists) results.Add((key, info.Length));
+            }
+            catch { }
+        }
+        return results;
+    }
+
+    private void ApplyDiskFileSizes(IReadOnlyList<(string Key, long Length)> observed)
+    {
+        bool selectedChanged = false;
+        foreach (var (key, length) in observed)
+        {
+            var entry = diskEntries.FirstOrDefault(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase));
+            if (entry == null || entry.FileSizeBytes == length) continue;
+            entry.FileSizeBytes = length;
+            entry.HeaderReadingText = FormatDiskHeaderReading(entry.IsOptical, entry.IsPhysical, entry.CapacityBytes, length);
+            if (!entry.IsOptical && !entry.IsPhysical && entry.CapacityBytes is long cap)
+            {
+                if (entry.CapacityBar != null)
+                    UpdateCapacityMeter(entry.CapacityBar, length, cap, snap: false);
+                else
+                {
+                    var meter = CapacityMeter(length, cap);
+                    entry.CapacityBar = meter;
+                    entry.HeaderCapacityMeter = meter;
+                }
+            }
+            if (activeTopKey == "overview" && string.Equals(selectedOverviewKey, "disk:" + entry.Key, StringComparison.OrdinalIgnoreCase))
+                selectedChanged = true;
+        }
+        if (selectedChanged)
+        {
+            string diskKey = selectedOverviewKey["disk:".Length..];
+            var selected = diskEntries.FirstOrDefault(d => string.Equals(d.Key, diskKey, StringComparison.OrdinalIgnoreCase));
+            if (selected != null)
+            {
+                OverviewDetailReading.Text = selected.HeaderReadingText;
+                if (selected.HeaderCapacityMeter != null && !ReferenceEquals(OverviewDetailDiskCapHost.Content, selected.HeaderCapacityMeter))
+                {
+                    OverviewDetailHeaderBorder.BorderThickness = new Thickness(0);
+                    OverviewDetailHeaderBorder.Padding = new Thickness(0);
+                    OverviewDetailDiskCapHost.Content = selected.HeaderCapacityMeter;
+                    OverviewDetailDiskCapHost.Visibility = Visibility.Visible;
+                }
+            }
+            telemetryDirty = true;
+        }
     }
 
     private static string FormatDiskSize(long bytes) => FormatRate(bytes, false);
 
     private static string FormatRate(double value, bool rate = true)
     {
+        if (!double.IsFinite(value) || value <= 0) return "0 B" + (rate ? "/s" : "");
         string[] units = ["B", "KB", "MB", "GB", "TB"];
         int unit = 0;
         while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        if (unit == 0 && value < 1d)
+            return $"{Math.Max(0.01d, value):0.##} B" + (rate ? "/s" : "");
         return $"{value:0.##} {units[unit]}" + (rate ? "/s" : "");
     }
 
@@ -555,71 +649,17 @@ public sealed partial class VmDashboardView
         static KvTileSpec BuildIpSpec(string title, string[] list, bool wide) => list.Length switch
         {
             0 => new KvTileSpec(title, MissingText, Wide: wide),
-            1 => new KvTileSpec(title, list[0], Wide: wide, CopyValue: list[0]),
+            1 => new KvTileSpec(title, list[0], Wide: wide),
             _ => new KvTileSpec(title, Wide: wide, MultiValues: list)
         };
 
         string macText = IsMissingText(view.Mac) ? MissingText : view.Mac;
-        string? macCopy = IsMissingText(macText) ? null : macText;
 
         view.KvCard.Child = BuildTitleFirstKvGrid((KvTileSpec[])[
             BuildIpSpec(L10n.Get("Dev_Ipv4"), ipv4, wide: false),
-            new KvTileSpec(L10n.Get("Dev_Mac"), macText, CopyValue: macCopy),
+            new KvTileSpec(L10n.Get("Dev_Mac"), macText),
             BuildIpSpec(L10n.Get("Dev_Ipv6"), ipv6, wide: true)
         ]);
-    }
-
-    private Button CopyAddressButton(string address, string type)
-    {
-        var icon = new FontIcon { Glyph = "\uE8C8", FontSize = 12, Opacity = .5 };
-        var text = new TextBlock
-        {
-            Text = address,
-            FontFamily = AppFonts.Monospace,
-            FontSize = 13,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var grid = new Grid { ColumnSpacing = 6 };
-        grid.ColumnDefinitions.Add(new());
-        grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        grid.Children.Add(text);
-        Grid.SetColumn(icon, 1);
-        grid.Children.Add(icon);
-        var button = new Button
-        {
-            Content = grid,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            MinHeight = 28,
-            Padding = new Thickness(4, 2, 4, 2),
-            Style = (Style)Application.Current.Resources["VmSelectorButtonStyle"]
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, L10n.Format("Dev_CopyTypeAria", type, address));
-        ToolTipService.SetToolTip(button, L10n.Get("Dev_CopyTooltip"));
-        button.Click += async (_, _) =>
-        {
-            try
-            {
-                var data = new DataPackage();
-                data.SetText(address);
-                Clipboard.SetContent(data);
-                icon.Glyph = "\uE73E";
-                icon.Opacity = 1;
-                ToolTipService.SetToolTip(button, L10n.Get("Dev_Copied"));
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, L10n.Get("Dev_Copied"));
-                await Task.Delay(1600);
-                icon.Glyph = "\uE8C8";
-                icon.Opacity = .5;
-                ToolTipService.SetToolTip(button, L10n.Get("Dev_CopyTooltip"));
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, "");
-            }
-            catch (Exception error)
-            {
-                ShowError(L10n.Format("Dev_CopyAddrFailed", error.Message));
-            }
-        };
-        return button;
     }
 
     private void UpdateDeviceRates(VmQueryRow row)
@@ -746,9 +786,8 @@ public sealed partial class VmDashboardView
         }
     }
 
-    private static readonly Regex CheckpointAvhdNameRegex = new(
-        @"^(.+)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(avhdx|avhd)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    [GeneratedRegex(@"^(.+)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(avhdx|avhd)$", RegexOptions.IgnoreCase)]
+    private static partial Regex CheckpointAvhdNameRegex();
 
     private static bool IsCheckpointDiffPath(string path)
     {
@@ -764,7 +803,7 @@ public sealed partial class VmDashboardView
             string baseName = System.IO.Path.GetFileName(basePath);
             if (!string.IsNullOrWhiteSpace(baseName)) return baseName;
         }
-        var match = CheckpointAvhdNameRegex.Match(fileName);
+        var match = CheckpointAvhdNameRegex().Match(fileName);
         if (match.Success)
         {
             string ext = string.Equals(match.Groups[2].Value, "avhd", StringComparison.OrdinalIgnoreCase) ? ".vhd" : ".vhdx";

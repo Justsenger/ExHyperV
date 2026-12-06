@@ -738,16 +738,34 @@ public sealed partial class VirtualMachinesPage : Page
         };
 
         bool previewLoaded = false;
-        deleteDisksCheck.Checked += async (_, _) =>
+        using var dialogCts = new CancellationTokenSource();
+        CancellationTokenSource? checkCts = null;
+        deleteDisksCheck.Checked += async (_, _) => await UiEvent.RunAsync(async () =>
         {
             dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmPurge");
             previewPanel.Visibility = Visibility.Visible;
             if (previewLoaded) return;
-            previewLoaded = true;
+            checkCts?.Cancel();
+            checkCts?.Dispose();
+            checkCts = CancellationTokenSource.CreateLinkedTokenSource(dialogCts.Token);
+            var token = checkCts.Token;
+
             previewList.Children.Clear();
             previewList.Children.Add(new TextBlock { Text = L10n.Get("VmList_InspectingFiles"), FontSize = 12, Opacity = 0.7 });
 
-            var preview = await VmDeleteService.PreviewPurgeAsync(vm.Id);
+            var previewTask = VmDeleteService.PreviewPurgeAsync(vm.Id).WaitAsync(token);
+            try
+            {
+                await previewTask;
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
+            }
+            var preview = await previewTask;
+            if (token.IsCancellationRequested || deleteDisksCheck.IsChecked != true) return;
+
+            previewLoaded = true;
             previewList.Children.Clear();
             if (!preview.HasData)
             {
@@ -776,15 +794,26 @@ public sealed partial class VirtualMachinesPage : Page
                 row.Children.Add(sizeTb);
                 previewList.Children.Add(row);
             }
-        };
+        }, ShowNotice);
 
         deleteDisksCheck.Unchecked += (_, _) =>
         {
+            checkCts?.Cancel();
             dialog.PrimaryButtonText = L10n.Get("VmList_ConfirmDelete");
             previewPanel.Visibility = Visibility.Collapsed;
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        ContentDialogResult dialogResult;
+        try
+        {
+            dialogResult = await dialog.ShowAsync();
+        }
+        finally
+        {
+            dialogCts.Cancel();
+            checkCts?.Dispose();
+        }
+        if (dialogResult != ContentDialogResult.Primary) return;
 
         ListNoticeBanner.Hide();
         bool purge = deleteDisksCheck.IsChecked == true;
@@ -852,17 +881,24 @@ public sealed partial class VirtualMachinesPage : Page
         if (ViewModel.RefreshCommand.CanExecute(null)) await ViewModel.RefreshCommand.ExecuteAsync(null);
     }, ShowNotice);
 
-    internal Task PrepareCloseAsync() => Dashboard.PrepareCloseAsync();
+    internal async Task PrepareCloseAsync()
+    {
+        await AddVmView.PrepareCloseAsync();
+        await Dashboard.PrepareCloseAsync();
+    }
 
     public async Task StopAsync()
     {
-        // 设置页可能因待核实或待清理的操作拒绝离开，此前不能终止仍需使用的查询缓存。
+        // 建机向导或设置页可能因在途建机、待核实或待清理的操作拒绝离开，此前不能终止仍需使用的查询缓存。
+        await AddVmView.StopAsync();
         await Dashboard.StopAsync();
         stopped = true;
         ViewModel.Cancel();
         await (ViewModel.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
         Dashboard.Stop();
     }
+
+    internal void ExitFullscreen() => Dashboard.ExitFullscreen();
 
     internal void SetImmersiveMode(bool immersive)
     {

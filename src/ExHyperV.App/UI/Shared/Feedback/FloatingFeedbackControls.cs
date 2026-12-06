@@ -166,6 +166,7 @@ internal sealed partial class FloatingNoticeBanner : UserControl
     private string fullText = string.Empty;
     private bool explicitOverflow;
     private bool dialogOpen;
+    private ContentDialog? detailsDialog;
 
     public FloatingNoticeBanner()
     {
@@ -242,6 +243,13 @@ internal sealed partial class FloatingNoticeBanner : UserControl
         Visibility = Visibility.Collapsed;
         actionHost.Content = null;
         actionHost.Visibility = Visibility.Collapsed;
+        var openDialog = detailsDialog;
+        detailsDialog = null;
+        if (openDialog != null)
+        {
+            try { openDialog.Hide(); }
+            catch (System.Runtime.InteropServices.COMException) { }
+        }
     }
 
     private void UpdateDetailsButtonVisibility()
@@ -397,13 +405,21 @@ internal sealed partial class FloatingNoticeBanner : UserControl
                 args.Cancel = true;
                 var package = new DataPackage();
                 package.SetText(fullText);
-                Clipboard.SetContent(package);
-                dialog.PrimaryButtonText = L10n.Get("Dev_Copied");
+                try
+                {
+                    Clipboard.SetContent(package);
+                    dialog.PrimaryButtonText = L10n.Get("Dev_Copied");
+                }
+                catch (System.Runtime.InteropServices.COMException)
+                {
+                }
             };
+            detailsDialog = dialog;
             await dialog.ShowAsync();
         }
         finally
         {
+            detailsDialog = null;
             dialogOpen = false;
         }
     }

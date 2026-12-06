@@ -320,27 +320,13 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
 
     private Border AdapterCard(VmNetworkAdapter adapter, bool expanded)
     {
-        var heading = new WrapPanel { Spacing = 8 };
+        var heading = new WrapPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         heading.Children.Add(new TextBlock
         {
             Text = adapter.Name, FontSize = 15, FontWeight = FontWeights.Normal,
             TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
         });
-        var subtitle = new TextBlock
-        {
-            FontSize = 12, Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush"),
-            TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
-        };
-        void UpdateSubtitle()
-        {
-            subtitle.Text = !adapter.IsConnected ? L10n.Get("Overview_Disconnected")
-                : adapter.SwitchId is Guid id && switchModes.TryGetValue(id, out var mode)
-                    ? $"{adapter.SwitchName} ({mode.Label})" : adapter.SwitchName;
-            ToolTipService.SetToolTip(subtitle, subtitle.Text);
-        }
-        UpdateSubtitle();
-        switchModesChanged += UpdateSubtitle;
-        var label = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { heading, subtitle } };
+        var label = heading;
         var configure = IconButton(this, "\uF6AA", L10n.Get("Net_ConfigurePort"), () => OpenPolicy(adapter), useFluentFont: true);
         var remove = IconButton(this, "\uF60A", L10n.Get("Net_RemoveAdapter"), async () => await RunAsync(() => RemoveAsync(adapter)), useFluentFont: true);
         configure.IsEnabled = remove.IsEnabled = CanWrite;
@@ -410,8 +396,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
                     : [];
                 string value = ips.Length == 0 ? (readingIps && adapter.IsConnected ? L10n.Get("Net_Querying") : L10n.Get("Common_NotRetrieved"))
                     : string.Join("，", ips);
-                host.Content = KvTile(this, ipLabel, value, ips.FirstOrDefault(),
-                    family == AddressFamily.InterNetwork && ips.Length > 1 ? L10n.Get("Net_CopyFirstIpv4") : L10n.Format("Common_CopyLabel", ipLabel), ShowError);
+                host.Content = KvTile(this, ipLabel, value);
             }
             updateIpTiles.Add(Update);
             return host;
@@ -420,7 +405,7 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         List<(FrameworkElement Cell, bool Wide)> tiles =
         [
             (KvTile(this, L10n.Get("Net_AdapterType"), adapter.IsLegacy ? L10n.Get("Net_LegacyAdapter") : L10n.Get("Net_StandardAdapter")), false),
-            (KvTile(this, L10n.Get("Dev_Mac"), mac ?? L10n.Get("Net_Unassigned"), mac, L10n.Get("Net_CopyMac"), ShowError), false),
+            (KvTile(this, L10n.Get("Dev_Mac"), mac ?? L10n.Get("Net_Unassigned")), false),
             (IpTile(L10n.Get("Dev_Ipv4"), AddressFamily.InterNetwork), false),
             (IpTile(L10n.Get("Dev_Ipv6"), AddressFamily.InterNetworkV6), false)
         ];
@@ -505,9 +490,9 @@ public sealed partial class VmNetworkSettingsView : VmSettingsView
         if (!header && a.StormLimit > 0) yield return L10n.Format("Net_StormLimitSummary", a.StormLimit);
     }
 
-    private static Button Command(string label, Action click, bool accent = false)
+    private static Button Command(string label, Action click, bool accent = false, bool enabled = true)
     {
-        var button = new Button { Content = label };
+        var button = new Button { Content = label, IsEnabled = enabled };
         if (accent) button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         button.Click += (_, _) => click();
         return button;

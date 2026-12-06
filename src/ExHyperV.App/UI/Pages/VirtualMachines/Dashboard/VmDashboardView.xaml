@@ -99,7 +99,7 @@
        </Border>
        <Border x:Name="GenerationPanel" Style="{StaticResource BadgeStyle}" Visibility="Collapsed">
         <StackPanel Orientation="Horizontal" Spacing="8">
-         <FontIcon Glyph="&#xF54C;" FontSize="14"/>
+         <ContentPresenter x:Name="GenerationIconHost" VerticalAlignment="Center"/>
          <TextBlock x:Name="GenerationText" Style="{StaticResource BadgeText}"/>
         </StackPanel>
        </Border>

@@ -1655,7 +1655,7 @@ internal sealed partial class HostNetworkOverviewView
 
     private void SpawnWirePowderDissolve(Point[] samples, Color baseColor)
     {
-        if (samples.Length < 2) return;
+        if (samples.Length < 2 || !IsLoaded) return;
         bool light = ActualTheme == ElementTheme.Light;
         Color crit = light ? Color.FromArgb(255, 0xC4, 0x2B, 0x1C) : Color.FromArgb(255, 0xF8, 0x71, 0x71);
         Color ember = light ? Color.FromArgb(255, 0xE0, 0x52, 0x52) : Color.FromArgb(255, 0xFC, 0xA5, 0xA5);
@@ -1745,10 +1745,16 @@ internal sealed partial class HostNetworkOverviewView
 
     private void EnsureOverlayAnimationRunning()
     {
-        if (overlayAnimating) return;
+        if (overlayAnimating || !IsLoaded) return;
         overlayAnimating = true;
         lastAnimTick = Stopwatch.GetTimestamp();
         CompositionTarget.Rendering += OnOverlayRendering;
+    }
+
+    private void ResumeOverlayAnimationIfNeeded()
+    {
+        if (pendingWires.Count > 0 || dissolvingStrokes.Count > 0 || activeParticles.Count > 0)
+            EnsureOverlayAnimationRunning();
     }
 
     private void CheckStopOverlayAnimation()
@@ -1931,11 +1937,31 @@ internal sealed partial class HostNetworkOverviewView
     private bool HasDeferredRefreshWork =>
         pendingInventoryRefresh || deferredHiddenWireKeys.Count > 0 || deferredPendingWires.Count > 0;
 
+    private void ScheduleOrSettleDeferredRefresh()
+    {
+        if (queuedWireOps > 0 || !HasDeferredRefreshWork) return;
+        if (feedbackHost is { IsPageActive: true })
+        {
+            StartTrackedHostOperation(FlushDeferredPostMutationRefreshAsync);
+            return;
+        }
+        pendingInventoryRefresh = false;
+        ReleaseDeferredWireOverlays();
+        feedbackHost?.InvalidateNetworkInventory();
+    }
+
     private async Task FlushDeferredPostMutationRefreshAsync()
     {
         if (queuedWireOps > 0 || !HasDeferredRefreshWork) return;
         pendingInventoryRefresh = false;
         int gen = ++refreshFlushGeneration;
+
+        if (feedbackHost is not { IsPageActive: true })
+        {
+            ReleaseDeferredWireOverlays();
+            feedbackHost?.InvalidateNetworkInventory();
+            return;
+        }
 
         if (InventoryRefreshRequested != null)
         {
@@ -1951,6 +1977,8 @@ internal sealed partial class HostNetworkOverviewView
             }
         }
 
+        if (feedbackHost is not { IsPageActive: true })
+            feedbackHost?.InvalidateNetworkInventory();
         if (gen == refreshFlushGeneration && queuedWireOps == 0 && !pendingInventoryRefresh)
             ReleaseDeferredWireOverlays();
     }
@@ -2008,7 +2036,7 @@ internal sealed partial class HostNetworkOverviewView
             queuedWireOps--;
             wireQueue.Release();
             if (queuedWireOps == 0 && HasDeferredRefreshWork)
-                StartTrackedHostOperation(FlushDeferredPostMutationRefreshAsync);
+                ScheduleOrSettleDeferredRefresh();
         }
     }
 
@@ -2061,7 +2089,7 @@ internal sealed partial class HostNetworkOverviewView
                 queuedWireOps--;
                 wireQueue.Release();
                 if (queuedWireOps == 0 && HasDeferredRefreshWork)
-                    StartTrackedHostOperation(FlushDeferredPostMutationRefreshAsync);
+                    ScheduleOrSettleDeferredRefresh();
             }
             return;
         }
@@ -2104,7 +2132,7 @@ internal sealed partial class HostNetworkOverviewView
                 queuedWireOps--;
                 wireQueue.Release();
                 if (queuedWireOps == 0 && HasDeferredRefreshWork)
-                    StartTrackedHostOperation(FlushDeferredPostMutationRefreshAsync);
+                    ScheduleOrSettleDeferredRefresh();
             }
         }
     }
@@ -2147,7 +2175,7 @@ internal sealed partial class HostNetworkOverviewView
             queuedWireOps--;
             wireQueue.Release();
             if (queuedWireOps == 0 && HasDeferredRefreshWork)
-                StartTrackedHostOperation(FlushDeferredPostMutationRefreshAsync);
+                ScheduleOrSettleDeferredRefresh();
         }
     }
 
@@ -2370,7 +2398,7 @@ internal sealed partial class HostNetworkOverviewView
             queuedWireOps--;
             wireQueue.Release();
             if (queuedWireOps == 0 && HasDeferredRefreshWork)
-                StartTrackedHostOperation(FlushDeferredPostMutationRefreshAsync);
+                ScheduleOrSettleDeferredRefresh();
         }
     }
 

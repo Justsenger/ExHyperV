@@ -20,6 +20,8 @@ public abstract partial class VmSettingsView : UserControl
     private CancellationTokenSource cancellation = new();
     private static int activeOperationsCount;
     internal static bool HasActiveSettingsWrite => Volatile.Read(ref activeOperationsCount) > 0;
+    protected static void BeginExternalWrite() => Interlocked.Increment(ref activeOperationsCount);
+    protected static void EndExternalWrite() => Interlocked.Decrement(ref activeOperationsCount);
     private readonly Grid layout = new();
     private readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromMilliseconds(2600) };
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };

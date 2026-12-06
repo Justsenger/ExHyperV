@@ -1,4 +1,5 @@
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Services;
@@ -427,7 +428,7 @@ internal sealed partial class HostMemoryRingView : UserControl
         {
             var it = currentLegend[i];
             var chip = legendChips[i];
-            string tip = $"{it.Name} ({it.Gb:0.0} GB)";
+            string tip = $"{it.Name} ({ByteSizeFormatter.FormatFromGiB(it.Gb)})";
             if (!string.IsNullOrWhiteSpace(it.ExtraTip))
                 tip = $"{tip} / {it.ExtraTip}";
             if (multiNode && !it.IsHost && it.NodeIndices.Count > 0)
@@ -475,7 +476,7 @@ internal sealed partial class HostMemoryRingView : UserControl
             double headGb = hasFocus ? matched.Sum(c => c.Gb) : card.InUseGb;
 
             vis.Card.Opacity = nodeHasFocus ? 1.0 : 0.34;
-            vis.Reading.Text = $"{headGb:0.0} / {card.TotalGb:0.0} GB";
+            vis.Reading.Text = ByteSizeFormatter.FormatPairFromGiB(headGb, card.TotalGb);
 
             var segments = new List<SegmentData>(card.Consumers.Count + 1);
             foreach (var c in card.Consumers)
@@ -505,14 +506,14 @@ internal sealed partial class HostMemoryRingView : UserControl
             var tipRows = new List<TooltipRowData>(card.Consumers.Count + 1);
             foreach (var c in card.Consumers)
             {
-                tipRows.Add(new TooltipRowData(c.Key, c.Name, $"{c.Gb:0.0} GB", c.Color));
+                tipRows.Add(new TooltipRowData(c.Key, c.Name, ByteSizeFormatter.FormatFromGiB(c.Gb), c.Color));
             }
-            tipRows.Add(new TooltipRowData(FreeKey, L10n.Get("Host_Mem_FreeTitle"), $"{card.FreeGb:0.0} GB", Color.FromArgb(140, 0x80, 0x88, 0x94), HasDividerAbove: true));
+            tipRows.Add(new TooltipRowData(FreeKey, L10n.Get("Host_Mem_FreeTitle"), ByteSizeFormatter.FormatFromGiB(card.FreeGb), Color.FromArgb(140, 0x80, 0x88, 0x94), HasDividerAbove: true));
 
             vis.Bar.UpdateToolTip(
                 ActualTheme,
                 card.Title,
-                $"{card.InUseGb:0.0} / {card.TotalGb:0.0} GB",
+                ByteSizeFormatter.FormatPairFromGiB(card.InUseGb, card.TotalGb),
                 tipRows,
                 focus);
         }

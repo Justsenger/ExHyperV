@@ -215,7 +215,12 @@ public sealed partial class VmDashboardView
 
     private async void OnSettingsSelectionChanged(object sender, SelectionChangedEventArgs args) => await UiEvent.RunAsync(async () =>
     {
-        if (selectingSettings || navigatingSettings || SettingsNavigation.SelectedItem is not ListViewItem item) return;
+        if (selectingSettings || SettingsNavigation.SelectedItem is not ListViewItem item) return;
+        if (navigatingSettings)
+        {
+            if (item.Tag is string) RevertActiveSubSelection();
+            return;
+        }
         if (item.Tag is int sectionIndex && sectionedSettings != null)
         {
             if (sectionedSettings is VmProcessorSettingsView) processorSection = sectionIndex;
@@ -227,9 +232,19 @@ public sealed partial class VmDashboardView
             await SwitchSubPageAsync(subKey);
     }, message => ShowError(message));
 
+    private void RevertActiveSubSelection()
+    {
+        if (activeTopKey == "devices") SelectDeviceRow(activeDeviceSubKey);
+        else if (activeTopKey == "advanced") SelectDeviceRow(activeAdvancedSubKey);
+    }
+
     private async Task SwitchSubPageAsync(string subKey)
     {
-        if (navigatingSettings || current == null || !CanOpenDevice(subKey)) return;
+        if (navigatingSettings || current == null || !CanOpenDevice(subKey))
+        {
+            RevertActiveSubSelection();
+            return;
+        }
         if (activeTopKey == "devices" && activeDeviceSubKey == subKey) return;
         if (activeTopKey == "advanced" && activeAdvancedSubKey == subKey) return;
 
@@ -266,8 +281,9 @@ public sealed partial class VmDashboardView
             else
                 OpenViewForKey(vm, subKey);
         }
-            catch (Exception exception)
+        catch (Exception exception)
         {
+            RevertActiveSubSelection();
             ShowError(CoreMessageResolver.ResolveException(exception));
         }
         finally
@@ -416,11 +432,11 @@ public sealed partial class VmDashboardView
             ((IDashboardFeedbackHost)this).ShowSettingsNotice(slot.Feedback.NoticeText, slot.Feedback.NoticeSeverity, slot.Feedback.NoticeAction);
         else
             ClearSettingsNotice();
-        SetPageTabsTrailingAction(slot.Feedback.TrailingAction);
+        slot.View.Preload(revisit: true);
         SetSettingsBusy(slot.Busy);
+        SetPageTabsTrailingAction(slot.Feedback.TrailingAction);
         SettingsHost.Content = slot.Content;
         UpdateSettingsAreaLayout();
-        slot.View.Preload(revisit: true);
     }
 
     private void PreloadHostInventory()
@@ -544,7 +560,11 @@ public sealed partial class VmDashboardView
                 settings.Changed += Changed;
                 stopSettings = settings.StopAsync;
                 settings.BusyChanged += SetSettingsBusy;
-                detachSettingsProgress = () => settings.BusyChanged -= SetSettingsBusy;
+                detachSettingsProgress = () =>
+                {
+                    settings.Changed -= Changed;
+                    settings.BusyChanged -= SetSettingsBusy;
+                };
                 if (settings.HandlesScrolling)
                 {
                     content = view;
@@ -568,6 +588,7 @@ public sealed partial class VmDashboardView
                 checkpoint.FullscreenChanged += SetSettingsImmersive;
                 detachSettingsProgress = () =>
                 {
+                    checkpoint.Changed -= Changed;
                     checkpoint.BusyChanged -= SetSettingsBusy;
                     checkpoint.FullscreenChanged -= SetSettingsImmersive;
                     SetSettingsImmersive(false);
@@ -583,6 +604,14 @@ public sealed partial class VmDashboardView
         bool edgeToEdge = settingsImmersive || string.Equals(activeTopKey, "checkpoints", StringComparison.Ordinal);
         SettingsArea.Margin = edgeToEdge ? new Thickness(0) : new Thickness(16, 0, 0, 16);
         SyncNoticeBannerClearance();
+    }
+
+    internal void ExitFullscreen()
+    {
+        if (SettingsHost.Content is VmCheckpointSettingsView checkpoint)
+            checkpoint.SetFullscreen(false);
+        else
+            SetSettingsImmersive(false);
     }
 
     private void SetSettingsImmersive(bool immersive)
@@ -744,12 +773,38 @@ public sealed partial class VmDashboardView
 
     private Task CloseSettings(bool keepSettingsAreaVisible = false)
     {
-        if (closingSettings is { IsCompleted: false }) return closingSettings;
+        if (closingSettings is { IsCompleted: false } existing)
+            return keepSettingsAreaVisible ? existing : TrackCollapseAfterClose(existing);
         var task = CloseSettingsCoreAsync(keepSettingsAreaVisible);
         closingSettings = task;
         settingsWork.RemoveAll(work => work.IsCompleted);
         settingsWork.Add(task);
         return task;
+    }
+
+    private Task TrackCollapseAfterClose(Task existingClose)
+    {
+        var task = CollapseSettingsAreaAfterCloseAsync(existingClose);
+        settingsWork.RemoveAll(work => work.IsCompleted);
+        settingsWork.Add(task);
+        return task;
+    }
+
+    private async Task CollapseSettingsAreaAfterCloseAsync(Task existingClose)
+    {
+        await existingClose;
+        if (stopSettings == null && activeSubView == null && SettingsHost.Content == null)
+            CollapseSettingsAreaToOverview();
+    }
+
+    private void CollapseSettingsAreaToOverview()
+    {
+        SettingsArea.Visibility = Visibility.Collapsed;
+        OverviewArea.Visibility = Visibility.Visible;
+        StopDeviceAccess();
+        activeTopKey = "overview";
+        MarkOverviewVisible();
+        UpdateSettingsAreaLayout();
     }
 
     private async Task CloseSettingsCoreAsync(bool keepSettingsAreaVisible)
@@ -768,14 +823,7 @@ public sealed partial class VmDashboardView
             sectionedSettings = null;
             SettingsHost.Content = null;
             if (!keepSettingsAreaVisible)
-            {
-                SettingsArea.Visibility = Visibility.Collapsed;
-                OverviewArea.Visibility = Visibility.Visible;
-                StopDeviceAccess();
-                activeTopKey = "overview";
-                MarkOverviewVisible();
-                UpdateSettingsAreaLayout();
-            }
+                CollapseSettingsAreaToOverview();
         }
         finally { SettingsHost.IsEnabled = true; }
     }

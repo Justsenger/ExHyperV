@@ -1,5 +1,6 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Pages.Host;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
@@ -29,7 +30,9 @@ public sealed partial class VmDashboardView
     private readonly List<OverviewRailItem> overviewRailItems = [];
     private readonly Dictionary<string, OverviewRailItem> overviewRailByKey = new(StringComparer.Ordinal);
     private string selectedOverviewKey = "cpu";
-    private string cachedHostCpuTitle = L10n.Get("Overview_VirtualProcessor");
+    private string cachedHostCpuTitle = HostTelemetrySampler.GetInitialProcessorModel() is { Length: > 0 } initialCpu
+        ? initialCpu
+        : L10n.Get("Overview_Cpu");
     private bool appearanceHooked;
 
     // CPU & Memory cached state for right-hand KV & headers
@@ -49,9 +52,9 @@ public sealed partial class VmDashboardView
     private long? memSmartPagingMiB;
 
     // Primary readings formatted for header & rail
-    private string cpuReadingText = "—";
-    private string memReadingText = "—";
-    private string gpuReadingText = "—";
+    private string cpuReadingText = "--";
+    private string memReadingText = "--";
+    private string gpuReadingText = "--";
 
     private static Color CategoryColor(OverviewCategory category) => category switch
     {
@@ -107,31 +110,55 @@ public sealed partial class VmDashboardView
     }
 
     private void OnAppAppearanceChanged(object? sender, EventArgs e)
-        => DispatcherQueue.TryEnqueue(async () =>
+        => DispatcherQueue.TryEnqueue(async () => await UiEvent.RunAsync(async () =>
         {
+            if (stopped) return;
             UpdateOverviewTheme();
             if (activeTopKey != "devices" || current is not { } vm ||
                 (FindDeviceRow("camera") != null) == ShowDevicePage) return;
             if (!ShowDevicePage && IsExtensionDevice(activeDeviceSubKey))
-                await UiEvent.RunAsync(() => SwitchSubPageAsync("pcie"), message => ShowError(message));
-            if (current != vm || activeTopKey != "devices") return;
+                await SwitchSubPageAsync("pcie");
+            if (stopped || current != vm || activeTopKey != "devices") return;
             ConfigureSubNavigation(GetDeviceSubItems(), activeDeviceSubKey);
             BeginDeviceAccess(vm);
-        });
+        }, message => ShowError(message)));
 
     private Task? cpuNameTask;
 
     private async Task LoadHostCpuDisplayNameAsync()
     {
-        string cpu = await HostSystemInfoService.GetProcessorDisplayNameAsync();
-        if (string.IsNullOrWhiteSpace(cpu))
+        if (stopped) return;
+        using var cts = cancellation != null
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token)
+            : new CancellationTokenSource();
+        if (stopped) cts.Cancel();
+        activeSources.Add(cts);
+        var token = cts.Token;
+        try
         {
-            var fallback = await HostSystemInfoService.GetSystemInfoAsync();
-            cpu = fallback.CpuModel;
+            string cpu = await HostSystemInfoService.GetProcessorDisplayNameAsync().WaitAsync(token);
+            if (string.IsNullOrWhiteSpace(cpu))
+            {
+                var fallback = await HostSystemInfoService.GetSystemInfoAsync().WaitAsync(token);
+                cpu = fallback.CpuModel;
+            }
+            if (stopped || token.IsCancellationRequested || string.IsNullOrWhiteSpace(cpu) || cpu == "N/A") return;
+            cachedHostCpuTitle = cpu;
+            if (selectedOverviewKey == "cpu") UpdateOverviewDetailHeader();
         }
-        if (string.IsNullOrWhiteSpace(cpu) || cpu == "N/A") return;
-        cachedHostCpuTitle = cpu;
-        if (IsLoaded && selectedOverviewKey == "cpu") UpdateOverviewDetailHeader();
+        catch (OperationCanceledException) when (token.IsCancellationRequested || stopped)
+        {
+            cpuNameTask = null;
+        }
+        catch (Exception ex)
+        {
+            cpuNameTask = null;
+            Diagnostics.AppDiagnostics.Failure("VmOverview", "LoadHostCpuDisplayNameFailed", ex);
+        }
+        finally
+        {
+            activeSources.Remove(cts);
+        }
     }
 
     private void ResetOverviewTelemetry()
@@ -144,11 +171,11 @@ public sealed partial class VmDashboardView
         memDynamicEnabled = null;
         memUsedPercent = null;
         memPressurePercent = null;
-        cpuReadingText = memReadingText = gpuReadingText = "—";
+        cpuReadingText = memReadingText = gpuReadingText = "--";
         foreach (var item in overviewRailItems)
         {
             item.Sparkline.Clear();
-            item.StatText.Text = "—";
+            item.StatText.Text = "--";
         }
         ClearGpuMemoryMetrics();
         RenderCpuKvCard();
@@ -164,9 +191,9 @@ public sealed partial class VmDashboardView
         memAssignedMiB = memDemandMiB = memSmartPagingMiB = null;
         memUsedPercent = null;
         memPressurePercent = null;
-        cpuReadingText = "—";
+        cpuReadingText = "--";
         memReadingText = FormatMemoryHeaderReading();
-        gpuReadingText = "—";
+        gpuReadingText = "--";
         foreach (var chart in charts.Values) chart.Clear();
         memoryChart.Clear();
         ClearAllGpuCharts();
@@ -181,18 +208,18 @@ public sealed partial class VmDashboardView
             if (networkByKey.TryGetValue(key, out var net) && net.Connected)
                 rate.SetUnavailable();
         }
-        foreach (var disk in diskEntries) disk.RailStatText = "—";
-        foreach (var net in networkEntries) net.RailStatText = net.Connected ? "—" : "";
+        foreach (var disk in diskEntries) disk.RailStatText = "--";
+        foreach (var net in networkEntries) net.RailStatText = net.Connected ? "--" : "";
         foreach (var item in overviewRailItems)
         {
             item.Sparkline.Clear();
             if (item.Key == "cpu") item.StatText.Text = FormatCpuRailStat();
             else if (item.Key == "mem") item.StatText.Text = FormatMemoryRailStat();
-            else if (item.Key.StartsWith("disk:", StringComparison.Ordinal)) item.StatText.Text = "—";
+            else if (item.Key.StartsWith("disk:", StringComparison.Ordinal)) item.StatText.Text = "--";
             else if (item.Key.StartsWith("net:", StringComparison.Ordinal))
             {
                 string netKey = item.Key["net:".Length..];
-                item.StatText.Text = networkByKey.TryGetValue(netKey, out var net) && net.Connected ? "—" : "";
+                item.StatText.Text = networkByKey.TryGetValue(netKey, out var net) && net.Connected ? "--" : "";
             }
         }
         ClearGpuMemoryMetrics();
@@ -267,13 +294,13 @@ public sealed partial class VmDashboardView
         memMaxMiB = row.Get(VmMemoryFields.Maximum) is { HasValue: true } max ? max.Value : null;
 
         bool inactive = state is VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated;
-        if (inactive || cpuReadingText == "—")
+        if (inactive || cpuReadingText == "--")
         {
             cpuReadingText = inactive ? "0%" : cpuReadingText;
             if (overviewRailByKey.TryGetValue("cpu", out var cpuRail))
                 cpuRail.StatText.Text = FormatCpuRailStat();
         }
-        if (inactive || memReadingText == "—")
+        if (inactive || memReadingText == "--")
         {
             memReadingText = FormatMemoryHeaderReading();
             if (overviewRailByKey.TryGetValue("mem", out var memRail))

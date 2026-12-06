@@ -1,5 +1,6 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Appearance;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Controls;
@@ -59,8 +60,8 @@ internal sealed partial class SettingInfoButton : Button
 
     private void ApplyReasonBrushes()
     {
-        if (Application.Current.Resources.TryGetValue("DividerStrokeColorDefaultBrush", out var div) && div is Brush divBrush)
-            reasonDivider.Background = divBrush;
+        detail.Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
+        reasonDivider.Background = ThemeHelper.ThemeBrush(this, "DividerStrokeColorDefaultBrush");
 
         string brushKey = currentTone switch
         {
@@ -68,8 +69,7 @@ internal sealed partial class SettingInfoButton : Button
             SettingDisabledTone.NotApplicable => "TextFillColorSecondaryBrush",
             _ => "AccentTextFillColorPrimaryBrush"
         };
-        if (Application.Current.Resources.TryGetValue(brushKey, out var brushObj) && brushObj is Brush brush)
-            reasonText.Foreground = brush;
+        reasonText.Foreground = ThemeHelper.ThemeBrush(this, brushKey);
     }
 
     public void SetDescription(string? text, string? disabledReason = null, bool isHardUnsupported = false)

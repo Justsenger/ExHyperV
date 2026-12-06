@@ -123,8 +123,7 @@ public sealed partial class VmPcieSettingsView : VmSettingsView
     private Grid Details(string type, string vendor, string id, string path, IReadOnlyList<PcieIncludedDevice>? includedDevices = null)
     {
         (FrameworkElement, bool) Tile(string key, string value, bool wide = false) =>
-            (KvTile(this, T(key), string.IsNullOrWhiteSpace(value) ? "—" : value, wide ? value : null,
-                L10n.Format("Dev_CopyValueTooltip", value), ShowError), wide);
+            (KvTile(this, T(key), string.IsNullOrWhiteSpace(value) ? "--" : value), wide);
 
         var items = new List<(FrameworkElement, bool)>
         {

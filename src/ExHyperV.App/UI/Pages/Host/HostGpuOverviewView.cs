@@ -1,4 +1,5 @@
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
@@ -692,10 +693,10 @@ internal sealed partial class HostGpuOverviewView : UserControl
         {
             var it = currentLegend[i];
             var chip = legendChips[i];
-            string readout = it.PeakPct is { } p ? $"{p:0.0}%" : "—";
+            string readout = it.PeakPct is { } p ? $"{p:0.0}%" : "--";
             var parts = new List<string> { $"{it.Name} ({readout})" };
-            if (it.TotalVramGb > 0.05)
-                parts.Add($"{it.TotalVramGb:0.0} GB");
+            if (it.TotalVramGb > 0.0005)
+                parts.Add(ByteSizeFormatter.FormatFromGiB(it.TotalVramGb));
             if (it.GpuLabels.Count > 0 && currentCards.Count > 1)
                 parts.Add(string.Join(", ", it.GpuLabels));
 
@@ -765,7 +766,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 }
                 vis.VramBlock!.BorderBrush = ThemeHelper.ThemeBrush(ActualTheme, hasFocus && displayVramUsed > 0
                     ? "HostOverviewHoverStrokeBrush" : "HostOverviewStrokeBrush");
-                vis.VramReadingText.Text = $"{displayVramUsed:0.0} / {card.TotalVramGb:0.0} GB";
+                vis.VramReadingText.Text = ByteSizeFormatter.FormatPairFromGiB(displayVramUsed, card.TotalVramGb);
 
                 double freeVram = Math.Max(0, card.TotalVramGb - usedVramTotal);
                 double scale = Math.Max(card.TotalVramGb, usedVramTotal);
@@ -784,19 +785,19 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 vis.VramBar.Update(ActualTheme, vSegments, scale, focus, OnLegendHoverChanged, OnConsumerSelected);
 
                 var vTipRows = new List<TooltipRowData>();
-                if (card.HostVramGb > 0.01)
-                    vTipRows.Add(new TooltipRowData(HostKey, hostLabel, $"{card.HostVramGb:0.0} GB", hostColor));
+                if (card.HostVramGb > 0.001)
+                    vTipRows.Add(new TooltipRowData(HostKey, hostLabel, ByteSizeFormatter.FormatFromGiB(card.HostVramGb), hostColor));
                 foreach (var vm in card.VmLoads)
                 {
-                    if (vm.VramGb is { } vg && vg > 0.01)
-                        vTipRows.Add(new TooltipRowData(vm.Key, vm.Name, $"{vg:0.0} GB", vm.Color));
+                    if (vm.VramGb is { } vg && vg > 0.001)
+                        vTipRows.Add(new TooltipRowData(vm.Key, vm.Name, ByteSizeFormatter.FormatFromGiB(vg), vm.Color));
                 }
-                vTipRows.Add(new TooltipRowData(FreeKey, idleLabel, $"{freeVram:0.0} GB", Color.FromArgb(140, 0x80, 0x88, 0x94), HasDividerAbove: true));
+                vTipRows.Add(new TooltipRowData(FreeKey, idleLabel, ByteSizeFormatter.FormatFromGiB(freeVram), Color.FromArgb(140, 0x80, 0x88, 0x94), HasDividerAbove: true));
 
                 vis.VramBar.UpdateToolTip(
                     ActualTheme,
                     card.VramTitle,
-                    $"{usedVramTotal:0.0} / {card.TotalVramGb:0.0} GB",
+                    ByteSizeFormatter.FormatPairFromGiB(usedVramTotal, card.TotalVramGb),
                     vTipRows,
                     focus);
             }
@@ -841,7 +842,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                     ? "HostOverviewHoverStrokeBrush" : "HostOverviewStrokeBrush");
                 vis.Engines[e].ValueText.Text = (cardVal.HasValue || vmEngineEntries.Count > 0)
                     ? $"{Math.Clamp(displayEngVal, 0, 100):0.0}%"
-                    : "—";
+                    : "--";
 
                 double totalOccupied = hostPct + vmSum;
                 double scale = Math.Max(100.0, totalOccupied);
@@ -867,7 +868,7 @@ internal sealed partial class HostGpuOverviewView : UserControl
                 vis.Engines[e].Bar.UpdateToolTip(
                     ActualTheme,
                     card.IsNpu ? L10n.Get("Overview_GpuCompute") : engineTitles[e],
-                    (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : "—",
+                    (cardVal.HasValue || vmEngineEntries.Count > 0) ? $"{Math.Clamp(totalOccupied, 0, 100):0.0}%" : "--",
                     engTipRows,
                     focus);
             }

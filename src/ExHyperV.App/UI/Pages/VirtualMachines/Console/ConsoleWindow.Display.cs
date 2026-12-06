@@ -172,8 +172,31 @@ public sealed partial class ConsoleWindow
         }
     }
 
-    private ConsoleSwapChainRenderer CreateRenderer() => new(BindSwapChain, ReadCompositionScale,
-        (name, detail) => AppDiagnostics.Write("Console", name, detail));
+    private ConsoleSwapChainRenderer CreateRenderer()
+    {
+        ConsoleSwapChainRenderer? created = null;
+        created = new(
+            BindSwapChain,
+            ReadCompositionScale,
+            (name, detail) => AppDiagnostics.Write("Console", name, detail),
+            onLateReadCompleted: () =>
+            {
+                if (closingToken.IsCancellationRequested) return;
+                renderWorker?.Enqueue(() =>
+                {
+                    if (closingToken.IsCancellationRequested || closing) return;
+                    if (ReferenceEquals(gpuRenderer, created) && created is { IsReadStalled: true })
+                    {
+                        created.Dispose();
+                        gpuRenderer = CreateRenderer();
+                        renderUiSwapChain = false;
+                        sequence = 0;
+                    }
+                    frames?.NotifyStalledReadCompleted();
+                });
+            });
+        return created;
+    }
 
     private (float X, float Y) ReadCompositionScale()
     {
@@ -619,7 +642,9 @@ public sealed partial class ConsoleWindow
         autoResizeTimer.Start();
     }
 
-    private async void OnAutoResizeTick()
+    private void OnAutoResizeTick() => _ = UiEvent.RunAsync(OnAutoResizeTickAsync, Notify);
+
+    private async Task OnAutoResizeTickAsync()
     {
         autoResizeTimer.Stop();
         if (SupportsDynamicExternalDisplay)
@@ -1161,7 +1186,7 @@ public sealed partial class ConsoleWindow
         Notify(L10n.Get("Console_Copied"));
     }, Notify);
 
-    private async void OnSas(object sender, RoutedEventArgs e)
+    private async void OnSas(object sender, RoutedEventArgs e) => await UiEvent.RunAsync(async () =>
     {
         if (Input == null && CanRequestTakeover)
         {
@@ -1175,7 +1200,7 @@ public sealed partial class ConsoleWindow
             new(0x53, true, false), new(0x38, false, false), new(0x1D, false, false)]) != true)
             Notify(L10n.Get("Console_InputRejected"));
         else FocusGuestSurface();
-    }
+    }, Notify);
 
     private void OnSurfaceFocus(object sender, RoutedEventArgs e)
     {

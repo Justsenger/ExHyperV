@@ -12,7 +12,7 @@
                 <Setter Property="CornerRadius" Value="8,0,0,0"/>
             </Style>
         </Grid.Resources>
-        <Grid.RowDefinitions><RowDefinition Height="48" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition x:Name="TitleBarRow" Height="48" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <!-- Windows owns caption buttons and their snap/system-menu behavior. Only the title content is drawn here. -->
         <Grid x:Name="AppTitleBar" Background="Transparent">
             <Grid.ColumnDefinitions><ColumnDefinition x:Name="TitleLeftInset" Width="0" /><ColumnDefinition Width="*" /><ColumnDefinition x:Name="TitleRightInset" Width="138" /></Grid.ColumnDefinitions>

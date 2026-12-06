@@ -322,25 +322,26 @@ public sealed partial class VmDashboardView
 
     private void OpenOsPicker()
     {
-        if (current == null) return;
-        osPickerFlyout ??= new OsPickerFlyout(Brush, () => OsText.Text, name => _ = PersistPickedOperatingSystemAsync(name));
+        if (current == null || stopped) return;
+        osPickerFlyout ??= new OsPickerFlyout(Brush, () => OsText.Text, name => _ = TrackDashboardWork(PersistPickedOperatingSystemAsync(name)));
         osPickerFlyout.ShowAt(OsBadgeButton);
     }
 
     private async Task PersistPickedOperatingSystemAsync(string osName)
     {
-        if (current == null) return;
+        if (current == null || stopped) return;
         try
         {
             ApplyOperatingSystem(osName);
             var vmId = current.Id;
             var result = await VmMetadataService.SetAsync(vmId, VmMetadataService.OsTypeKey, osName);
-            if (!result.Success && current?.Id == vmId)
-                ShowError(result.Success ? L10n.Get("Dash_SaveOsFailed") : CoreMessageResolver.ResolveError(result));
+            if (!stopped && !result.Success && current?.Id == vmId)
+                ShowError(CoreMessageResolver.ResolveError(result));
         }
         catch (Exception ex)
         {
-            ShowError(ex.Message);
+            if (!stopped)
+                ShowError(CoreMessageResolver.ResolveException(ex));
         }
     }
 

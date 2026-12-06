@@ -93,10 +93,11 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private CheckpointNode? selected;
     private Task operation = Task.CompletedTask;
     private Task? stopping;
+    private CancellationTokenSource readCts = new();
     private readonly List<string> stopFailures = [];
     private ContentDialog? dialog;
     private Border? renameEditor;
-    private bool started, stopped, busy, checkpointsEnabled, syncingEnabledToggle, dragging, pinching, suppressCardClick, stateAvailable, isFullscreen, hasUserTransform;
+    private bool started, stopped, busy, mutating, checkpointsEnabled, syncingEnabledToggle, dragging, pinching, suppressCardClick, stateAvailable, isFullscreen, hasUserTransform;
     private double zoom = 1.0;
     private uint? panPointerId;
     private Point? pointerPosition;
@@ -179,6 +180,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     {
         stopFailures.Clear();
         stopped = true;
+        readCts.Cancel();
         ResetPointerState();
         SetFullscreen(false);
         CloseRenameEditor();
@@ -189,6 +191,8 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         string failure = string.Join(Environment.NewLine, stopFailures);
         stopFailures.Clear();
         stopped = false;
+        readCts.Dispose();
+        readCts = new CancellationTokenSource();
         IsEnabled = true;
         if (stateAvailable) { DrawTree(); RefreshOverlays(); }
         ShowError(failure + L10n.Get("SettingsView_PageRetained"));
@@ -204,7 +208,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         }
     }
 
-    private void SetFullscreen(bool value)
+    internal void SetFullscreen(bool value)
     {
         if (isFullscreen == value) return;
         isFullscreen = value;
@@ -230,7 +234,16 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         standaloneNotice?.Hide();
         feedbackHost?.ClearSettingsNotice();
         try { await action(); }
-        catch (Exception ex) { ExHyperV.App.Diagnostics.AppDiagnostics.Failure(nameof(VmCheckpointSettingsView), "OperationFailed", ex); ShowError(CoreMessageResolver.ResolveException(ex)); }
+        catch (OperationCanceledException) when (stopped || readCts.IsCancellationRequested)
+        {
+            // Leaving the page cancels pending reads cleanly without blocking navigation.
+        }
+        catch (Exception ex)
+        {
+            if (stopped && !mutating) return;
+            ExHyperV.App.Diagnostics.AppDiagnostics.Failure(nameof(VmCheckpointSettingsView), "OperationFailed", ex);
+            ShowError(CoreMessageResolver.ResolveException(ex));
+        }
         finally { busy = false; IsEnabled = !stopped; enabledToggle.IsEnabled = stateAvailable && !stopped; interactiveHost.IsEnabled = stateAvailable && checkpointsEnabled && !stopped; BusyChanged?.Invoke(false); }
     }
 
@@ -238,10 +251,19 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     {
         stateAvailable = false;
         interactiveHost.IsEnabled = false;
-        var enabled = await VmCheckpointService.GetCheckpointsEnabledAsync(vmId);
-        if (!enabled.Success || !enabled.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(enabled));
-        var response = await VmCheckpointService.GetCheckpointNodesAsync(vmId);
-        if (!response.Success || !response.HasData) throw new InvalidOperationException(CoreMessageResolver.ResolveError(response));
+        var token = readCts.Token;
+        var enabled = await VmCheckpointService.GetCheckpointsEnabledAsync(vmId).WaitAsync(token);
+        if (!enabled.Success || !enabled.HasData)
+        {
+            if (stopped) return;
+            throw new InvalidOperationException(CoreMessageResolver.ResolveError(enabled));
+        }
+        var response = await VmCheckpointService.GetCheckpointNodesAsync(vmId).WaitAsync(token);
+        if (!response.Success || !response.HasData)
+        {
+            if (stopped) return;
+            throw new InvalidOperationException(CoreMessageResolver.ResolveError(response));
+        }
         if (stopped) return;
 
         checkpointsEnabled = enabled.Data;
@@ -271,24 +293,33 @@ public sealed partial class VmCheckpointSettingsView : UserControl
     private async Task MutateAsync(Func<Task<ApiResponse>> mutation, string? selectedId = null, int settleMilliseconds = 0, CheckpointNode? mount = null)
     {
         if (PendingWrites.ContainsKey(vmId) || stopped) return;
-        var result = await mutation();
-        if (result.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired)
+        ApiResponse result;
+        mutating = true;
+        try
         {
-            var detail = string.Join(Environment.NewLine, new[]
+            result = await mutation();
+            if (result.ErrorKind is ApiErrorKind.OutcomeUnknown or ApiErrorKind.CleanupRequired)
             {
-                L10n.Get("Cp_Unresolved"),
-                result.Error,
-                string.Join(Environment.NewLine, result.Steps.Select(step => $"{step.Name} ({step.State}) {step.ResourceId}"))
-            });
-            PendingWrites[vmId] = new(detail, result.ErrorKind, mount);
-        }
+                var detail = string.Join(Environment.NewLine, new[]
+                {
+                    L10n.Get("Cp_Unresolved"),
+                    result.Error,
+                    string.Join(Environment.NewLine, result.Steps.Select(step => $"{step.Name} ({step.State}) {step.ResourceId}"))
+                });
+                PendingWrites[vmId] = new(detail, result.ErrorKind, mount);
+            }
 
-        Changed?.Invoke(this, EventArgs.Empty);
-        if (!result.Success)
+            Changed?.Invoke(this, EventArgs.Empty);
+            if (!result.Success)
+            {
+                if (!stopped) { DrawTree(); RefreshOverlays(); }
+                ShowError(CoreMessageResolver.ResolveError(result));
+                return;
+            }
+        }
+        finally
         {
-            if (!stopped) { DrawTree(); RefreshOverlays(); }
-            ShowError(CoreMessageResolver.ResolveError(result));
-            return;
+            mutating = false;
         }
         if (settleMilliseconds > 0) await Task.Delay(settleMilliseconds);
         if (!stopped) await LoadAsync(selectedId);
@@ -414,7 +445,7 @@ public sealed partial class VmCheckpointSettingsView : UserControl
         if (action == "Cp_Delete")
         {
             var names = string.Join(L10n.Get("Common_ListSeparator"), affected.Take(4).Select(n => n.Name));
-            if (affected.Count > 4) names += " ...";
+            if (affected.Count > 4) names += "…";
             string body = affected.Count > 0
                 ? L10n.Format("Cp_DeleteBranchBody", node.Name, affected.Count, names)
                 : L10n.Format("Cp_DeleteLeafBody", node.Name);

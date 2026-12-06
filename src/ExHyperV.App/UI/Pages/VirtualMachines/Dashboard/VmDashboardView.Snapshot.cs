@@ -44,7 +44,7 @@ public sealed partial class VmDashboardView
         state ??= VmState.Running;
         stateVerified = true;
         StateText.Text = VirtualMachinesPageViewModel.StateText(state.Value);
-        if (string.IsNullOrWhiteSpace(UptimeText.Text) || UptimeText.Text == "—")
+        if (string.IsNullOrWhiteSpace(UptimeText.Text) || UptimeText.Text == "--")
             UptimeText.Text = "02:18:45";
         if (string.IsNullOrWhiteSpace(OsText.Text))
             ApplyOperatingSystem("Windows");
@@ -77,7 +77,7 @@ public sealed partial class VmDashboardView
         cpuNestedVirt ??= true;
         cpuSmtMode ??= SmtMode.MultiThread;
         cpuUsagePercent ??= 28.4;
-        if (cpuReadingText is "—" or "0%" or "")
+        if (cpuReadingText is "--" or "0%" or "")
             cpuReadingText = $"{cpuUsagePercent.Value:N1}%";
 
         memStartupMiB ??= 8192;
@@ -102,7 +102,7 @@ public sealed partial class VmDashboardView
             diskPanel.Children.Add(BuildTitleFirstKvGrid((KvTileSpec[])[
                 new KvTileSpec(L10n.Get("Dev_Source"), L10n.Get("Dev_VirtualDisk")),
                 new KvTileSpec(L10n.Get("Dev_Type"), L10n.Get("Dev_VhdDynamic")),
-                new KvTileSpec(L10n.Get("Dev_Path"), diskPath, Wide: true, CopyValue: diskPath, RevealValue: diskPath)
+                new KvTileSpec(L10n.Get("Dev_Path"), diskPath, Wide: true, RevealValue: diskPath)
             ]));
             diskEntries.Add(new DiskEntry
             {
@@ -145,7 +145,7 @@ public sealed partial class VmDashboardView
             };
             networkEntries.Add(netEntry);
             networkByKey["0"] = netEntry;
-            networkAddresses["0"] = ["172.24.118.42", "fe80::215:5dff:fe01:2a01"];
+            networkAddresses["0"] = (string[])["172.24.118.42", "fe80::215:5dff:fe01:2a01"];
             RenderAddresses("0", netEntry);
         }
 

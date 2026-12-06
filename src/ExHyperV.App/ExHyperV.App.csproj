@@ -34,6 +34,7 @@
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
     <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
+    <MvvmToolkitEnableINotifyPropertyChangingSupport>false</MvvmToolkitEnableINotifyPropertyChangingSupport>
     <EnableMsixTooling>true</EnableMsixTooling>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <DebugType>none</DebugType>
@@ -67,6 +68,9 @@
   </Target>
   <Target Name="PrepareNativeDesktopInputs" BeforeTargets="_ComputeIlcCompileInputs" Condition="'$(PublishAot)' == 'true'">
     <ItemGroup>
+      <!-- Desktop ships en + zh-CN only; drop Core's zh-TW satellite before feeding ILC. -->
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="'%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'ExHyperV.Core.resources.dll' And ($([System.String]::Copy('%(ResolvedFileToPublish.FullPath)').Contains('\zh-TW\')) Or $([System.String]::Copy('%(ResolvedFileToPublish.FullPath)').Contains('/zh-TW/')) Or $([System.String]::Copy('%(ResolvedFileToPublish.FullPath)').Contains('\zh-Hant\')) Or $([System.String]::Copy('%(ResolvedFileToPublish.FullPath)').Contains('/zh-Hant/')))" />
       <!-- Project-reference satellites do not carry NuGet's resources AssetType. Feed them
            to ILC, so ResourceManager reads their tables directly from the native image. -->
       <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"

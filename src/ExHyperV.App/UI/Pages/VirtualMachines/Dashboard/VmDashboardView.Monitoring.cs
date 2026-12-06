@@ -159,7 +159,7 @@ public sealed partial class VmDashboardView
         hoverRefreshTimer.Tick += (_, _) =>
         {
             if (previewHovered && PreviewHoverCard.Visibility == Visibility.Visible)
-                _ = RequestHdHoverFrameAsync();
+                StartHdHoverFrameRequest();
         };
 
         Body.SizeChanged += (_, _) =>
@@ -188,7 +188,7 @@ public sealed partial class VmDashboardView
         previewHovered = true;
         RefreshMonitorFrameBrush();
         if (lastHoverBitmap == null && hoverPreviewCts == null)
-            _ = RequestHdHoverFrameAsync();
+            StartHdHoverFrameRequest();
         hoverShowTimer.Stop();
         hoverShowTimer.Start();
     }
@@ -209,9 +209,11 @@ public sealed partial class VmDashboardView
             PreviewHoverCard.Visibility = Visibility.Visible;
         }
         if (hoverPreviewCts == null)
-            _ = RequestHdHoverFrameAsync();
+            StartHdHoverFrameRequest();
         if (!hoverRefreshTimer.IsRunning) hoverRefreshTimer.Start();
     }
+
+    private void StartHdHoverFrameRequest() => _ = TrackDashboardWork(RequestHdHoverFrameAsync());
 
     private void HidePreviewHover()
     {
@@ -220,11 +222,7 @@ public sealed partial class VmDashboardView
         hoverRefreshTimer?.Stop();
         var cts = hoverPreviewCts;
         hoverPreviewCts = null;
-        if (cts != null)
-        {
-            cts.Cancel();
-            cts.Dispose();
-        }
+        cts?.Cancel();
         if (PreviewHoverCard != null)
         {
             PreviewHoverCard.Visibility = Visibility.Collapsed;
@@ -262,20 +260,19 @@ public sealed partial class VmDashboardView
         int version = runtimeVersion;
 
         hoverPreviewCts?.Cancel();
-        hoverPreviewCts?.Dispose();
-        var cts = new CancellationTokenSource();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(mainCts.Token);
         hoverPreviewCts = cts;
         var token = cts.Token;
 
         try
         {
-            var image = await VmScreenshotSource.CaptureAsync(vmId, HdHoverMaxWidth, HdHoverMaxHeight);
-            if (token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
+            var image = await VmScreenshotSource.CaptureAsync(vmId, HdHoverMaxWidth, HdHoverMaxHeight).WaitAsync(token);
+            if (stopped || token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
                 return;
             if (image == null) return;
 
             byte[] rawBytes = await Task.Run(image.CopyBytes, token);
-            if (token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
+            if (stopped || token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
                 return;
             if (IsBlankFrame(image, rawBytes))
             {
@@ -284,7 +281,7 @@ public sealed partial class VmDashboardView
             }
 
             byte[] hash = await Task.Run(() => SHA256.HashData(rawBytes), token);
-            if (token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
+            if (stopped || token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
                 return;
 
             if (lastHoverBitmap != null && lastHoverWidth == image.Width && lastHoverHeight == image.Height
@@ -300,7 +297,7 @@ public sealed partial class VmDashboardView
             }
 
             ImageSource? decoded = await DecodeHoverBitmapAsync(image, token);
-            if (decoded == null || token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
+            if (decoded == null || stopped || token.IsCancellationRequested || !previewHovered || !IsCurrentPreview(vmId, mainCts, version))
                 return;
 
             lastHoverBitmap = decoded;
@@ -321,10 +318,8 @@ public sealed partial class VmDashboardView
         finally
         {
             if (ReferenceEquals(hoverPreviewCts, cts))
-            {
                 hoverPreviewCts = null;
-                cts.Dispose();
-            }
+            cts.Dispose();
         }
     }
 
@@ -435,9 +430,8 @@ public sealed partial class VmDashboardView
                 {
                     try
                     {
-                        // Capture has no cancellation parameter. Always await it before releasing
-                        // this selection; a late frame must never appear after switching or pausing.
-                        var image = await VmScreenshotSource.CaptureAsync(id, SmallPreviewWidth, SmallPreviewHeight);
+                        // Bound the wait on token so leaving or switching VMs never blocks on screenshot capture.
+                        var image = await VmScreenshotSource.CaptureAsync(id, SmallPreviewWidth, SmallPreviewHeight).WaitAsync(token);
                         token.ThrowIfCancellationRequested();
                         if (IsCurrentPreview(id, source, version))
                         {

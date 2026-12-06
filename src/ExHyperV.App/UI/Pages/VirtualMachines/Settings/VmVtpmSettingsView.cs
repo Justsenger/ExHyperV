@@ -184,17 +184,11 @@ public sealed partial class VmVtpmSettingsView : VmSettingsView
             (KvTile(
                 this,
                 L10n.Get("Vtpm_BoundHosts"),
-                binding,
-                copyValue: generation == 2 ? bound?.SigningThumbprint : null,
-                copyLabel: bound?.SigningThumbprint != null ? L10n.Format("Vtpm_CopyFingerprint", bound.SigningThumbprint) : null,
-                onError: ShowError), true),
+                binding), true),
             (KvTile(
                 this,
                 L10n.Get("Vtpm_StateFile"),
                 stateFileText,
-                copyValue: file,
-                copyLabel: file != null ? L10n.Format("Dev_CopyValueTooltip", file) : null,
-                onError: ShowError,
                 onReveal: file != null ? () => _ = RunAsync(() => RevealStateFileAsync(file)) : null,
                 revealLabel: L10n.Get("Vtpm_OpenStateFolder")), true));
 

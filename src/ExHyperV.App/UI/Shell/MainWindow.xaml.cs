@@ -4,13 +4,17 @@ using ExHyperV.App.UI.Pages.Host;
 using ExHyperV.App.UI.Pages.Settings;
 using ExHyperV.App.UI.Pages.VirtualMachines;
 using ExHyperV.App.UI.Pages.VirtualMachines.Console;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Feedback;
+using Microsoft.UI.Input;
 using Microsoft.UI.System;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
+using Windows.System;
 
 namespace ExHyperV.App.UI.Shell;
 
@@ -26,9 +30,6 @@ public sealed partial class MainWindow : Window
     private bool initialPaneClosed;
     private bool isImmersive;
     private bool paneOpenBeforeImmersive;
-    private bool updatingNavigationImmersive;
-    private SplitView? rootSplitView;
-    private Grid? paneToggleGrid;
     private XamlRoot? titleBarRoot;
     private readonly ThemeSettings themeSettings;
 #if DEBUG
@@ -45,7 +46,9 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         themeSettings = ThemeSettings.CreateForWindowId(AppWindow.Id);
         themeSettings.Changed += OnSystemThemeChanged;
-        Root.RequestedTheme = ((App)Application.Current).Appearance.Settings.Theme;
+        var initialSettings = ((App)Application.Current).Appearance.Settings;
+        Root.RequestedTheme = initialSettings.Theme;
+        lastAppliedPalette = (initialSettings.Theme, initialSettings.AccentEnabled, initialSettings.AccentColor);
         SyncNativeTheme();
         ((App)Application.Current).Appearance.Changed += OnAppearanceChanged;
         ExtendsContentIntoTitleBar = true;
@@ -54,6 +57,7 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
         AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
         Root.Loaded += OnRootLoaded;
+        Root.KeyDown += OnRootKeyDown;
         Root.ActualThemeChanged += OnThemeChanged;
         AppWindow.Changed += OnAppWindowChanged;
         Activated += OnActivated;
@@ -151,10 +155,15 @@ public sealed partial class MainWindow : Window
         SyncNativeTheme();
         UpdateTitleBar();
     }
+    private (ElementTheme Theme, bool AccentEnabled, string AccentColor)? lastAppliedPalette;
     private void OnAppearanceChanged(object? sender, EventArgs args)
     {
-        Root.RequestedTheme = ((App)Application.Current).Appearance.Settings.Theme;
-        ((App)Application.Current).Appearance.UpdatePalette(Root.ActualTheme, themeSettings.HighContrast);
+        var appearance = ((App)Application.Current).Appearance;
+        var current = (appearance.Settings.Theme, appearance.Settings.AccentEnabled, appearance.Settings.AccentColor);
+        if (lastAppliedPalette == current) return;
+        lastAppliedPalette = current;
+        Root.RequestedTheme = current.Theme;
+        appearance.UpdatePalette(Root.ActualTheme, themeSettings.HighContrast);
         SyncNativeTheme();
     }
     private void OnSystemThemeChanged(ThemeSettings sender, object args) => Root.DispatcherQueue.TryEnqueue(() =>
@@ -192,49 +201,33 @@ public sealed partial class MainWindow : Window
             sender.IsPaneOpen = false;
         }
         if (isImmersive)
-            EnforceImmersiveNavigation();
-        else
-            UpdateNavigationContentInset();
+            EnforceImmersivePaneCollapsed();
+        UpdateNavigationContentInset();
     }
 
-    private void OnNavigationSizeChanged(object sender, SizeChangedEventArgs args) => EnforceImmersiveNavigation();
-
-    private void EnsureNavigationParts()
+    private void OnNavigationSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        if (rootSplitView != null && paneToggleGrid != null) return;
-        Navigation.ApplyTemplate();
-        if (rootSplitView == null)
-        {
-            rootSplitView = FindDescendantByName<SplitView>(Navigation, "RootSplitView");
-            if (rootSplitView != null)
-                rootSplitView.RegisterPropertyChangedCallback(SplitView.DisplayModeProperty, (_, _) => EnforceImmersiveNavigation());
-        }
-        if (paneToggleGrid == null)
-        {
-            paneToggleGrid = FindDescendantByName<Grid>(Navigation, "PaneToggleButtonGrid");
-            if (paneToggleGrid != null)
-                paneToggleGrid.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => EnforceImmersiveNavigation());
-        }
+        if (isImmersive)
+            EnforceImmersivePaneCollapsed();
     }
 
-    private static T? FindDescendantByName<T>(DependencyObject root, string name) where T : FrameworkElement
+    private void EnforceImmersivePaneCollapsed()
     {
-        int count = VisualTreeHelper.GetChildrenCount(root);
-        for (int i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T target && string.Equals(target.Name, name, StringComparison.Ordinal))
-                return target;
-            var nested = FindDescendantByName<T>(child, name);
-            if (nested != null) return nested;
-        }
-        return null;
+        if (Navigation.IsPaneOpen)
+            Navigation.IsPaneOpen = false;
+        if (Navigation.CompactPaneLength != 0)
+            Navigation.CompactPaneLength = 0;
+        VisualStateManager.GoToState(Navigation, "PaneCollapsed", false);
     }
 
-    private void EnforceImmersiveNavigation()
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (!isImmersive || updatingNavigationImmersive) return;
-        ApplyNavigationImmersiveVisuals(immersive: true);
+        if (!isImmersive || args.Handled || args.Key != VirtualKey.Escape) return;
+        if (Root.XamlRoot != null && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count > 0) return;
+        if (PageContent.Content is HostPage host) host.ExitFullscreen();
+        else if (PageContent.Content is VirtualMachinesPage vms) vms.ExitFullscreen();
+        else SetImmersiveMode(false);
+        args.Handled = true;
     }
 
     private void UpdateNavigationContentInset()
@@ -246,66 +239,57 @@ public sealed partial class MainWindow : Window
     internal void SetImmersiveMode(bool immersive)
     {
         if (isImmersive == immersive) return;
-        EnsureNavigationParts();
         if (immersive)
         {
             paneOpenBeforeImmersive = Navigation.IsPaneOpen;
             isImmersive = true;
-            ApplyNavigationImmersiveVisuals(immersive: true);
+            ApplyImmersiveVisuals(immersive: true);
             return;
         }
 
         isImmersive = false;
-        ApplyNavigationImmersiveVisuals(immersive: false);
+        ApplyImmersiveVisuals(immersive: false);
     }
 
-    private void ApplyNavigationImmersiveVisuals(bool immersive)
+    private void ApplyImmersiveVisuals(bool immersive)
     {
-        updatingNavigationImmersive = true;
-        try
+        var nonClient = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+        if (immersive)
         {
-            if (immersive)
-            {
-                Navigation.IsPaneOpen = false;
-                if (paneToggleGrid != null)
-                    paneToggleGrid.Visibility = Visibility.Collapsed;
-                if (rootSplitView != null)
-                {
-                    rootSplitView.IsPaneOpen = false;
-                    rootSplitView.CompactPaneLength = 0;
-                    rootSplitView.DisplayMode = SplitViewDisplayMode.Overlay;
-                }
-                ShellFrame.BorderThickness = new Thickness(0);
-                ShellFrame.CornerRadius = new CornerRadius(0);
-            }
-            else
-            {
-                if (paneToggleGrid != null)
-                    paneToggleGrid.ClearValue(UIElement.VisibilityProperty);
-                if (rootSplitView != null)
-                {
-                    rootSplitView.ClearValue(SplitView.CompactPaneLengthProperty);
-                    rootSplitView.DisplayMode = Navigation.DisplayMode switch
-                    {
-                        NavigationViewDisplayMode.Minimal => SplitViewDisplayMode.Overlay,
-                        NavigationViewDisplayMode.Compact => SplitViewDisplayMode.CompactOverlay,
-                        _ => SplitViewDisplayMode.CompactInline
-                    };
-                }
-                ShellFrame.ClearValue(Border.BorderThicknessProperty);
-                ShellFrame.ClearValue(Border.CornerRadiusProperty);
+            TitleBarRow.Height = new GridLength(0);
+            AppTitleBar.Visibility = Visibility.Collapsed;
+            SetTitleBar(null);
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
+            nonClient.SetRegionRects(NonClientRegionKind.Caption, []);
+            nonClient.SetRegionRects(NonClientRegionKind.Passthrough, []);
+
+            // Avoid toggling Navigation.IsPaneVisible: restoring it in Expanded mode synchronously
+            // sets IsPaneOpen=true in WinUI 3, triggering an unwanted open-then-close slide.
+            EnforceImmersivePaneCollapsed();
+            ShellFrame.BorderThickness = new Thickness(0);
+            ShellFrame.CornerRadius = new CornerRadius(0);
+        }
+        else
+        {
+            TitleBarRow.Height = new GridLength(48);
+            AppTitleBar.Visibility = Visibility.Visible;
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            SetTitleBar(AppTitleBar);
+            UpdateTitleBar();
+
+            Navigation.CompactPaneLength = 48;
+            VisualStateManager.GoToState(Navigation, "PaneVisible", false);
+            if (Navigation.IsPaneOpen != paneOpenBeforeImmersive)
                 Navigation.IsPaneOpen = paneOpenBeforeImmersive;
-            }
-            UpdateNavigationContentInset();
+            ShellFrame.ClearValue(Border.BorderThicknessProperty);
+            ShellFrame.ClearValue(Border.CornerRadiusProperty);
         }
-        finally
-        {
-            updatingNavigationImmersive = false;
-        }
+        UpdateNavigationContentInset();
     }
 
     private void UpdateTitleBar()
     {
+        if (isImmersive) return;
         double scale = Root.XamlRoot?.RasterizationScale ?? 1;
         bool dark = Root.ActualTheme == ElementTheme.Dark;
         double leftInset = AppWindow.TitleBar.LeftInset / scale;
@@ -396,6 +380,7 @@ public sealed partial class MainWindow : Window
 
     private void RestoreWindow()
     {
+        PerfCounterWarmup.Start();
         tray?.Dispose();
         tray = null;
         AppWindow.Show();
@@ -457,12 +442,13 @@ public sealed partial class MainWindow : Window
             themeSettings.Changed -= OnSystemThemeChanged;
             if (titleBarRoot != null) titleBarRoot.Changed -= OnXamlRootChanged;
             Root.Loaded -= OnRootLoaded;
+            Root.KeyDown -= OnRootKeyDown;
             Root.ActualThemeChanged -= OnThemeChanged;
             AppWindow.Changed -= OnAppWindowChanged;
             AppWindow.Closing -= OnClosing;
             Activated -= OnActivated;
             Navigation.DisplayModeChanged -= OnNavigationDisplayModeChanged;
-        Navigation.SizeChanged -= OnNavigationSizeChanged;
+            Navigation.SizeChanged -= OnNavigationSizeChanged;
             foreach (var page in pages.Values.OfType<VirtualMachinesPage>()) page.ViewModel.Cancel();
             PageContent.Content = null;
             pages.Clear();

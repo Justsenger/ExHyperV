@@ -18,13 +18,13 @@ public sealed partial class VmProcessorSettingsView
 
     private void BuildIsaGroup()
     {
-        var nestedRow = Toggle(L10n.Get("Cpu_Nested_Title"), nameof(VmProcessorSettings.ExposeVirtualizationExtensions), VmProcessorCapability.NestedVirtualization,
+        var nestedRow = Toggle(L10n.Get("Cpu_Nested_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.ExposeVirtualizationExtensions))!, VmProcessorCapability.NestedVirtualization,
             L10n.Get("Cpu_Nested_Desc"));
-        var legacyRow = Toggle(L10n.Get("Cpu_LegacyOs_Title"), nameof(VmProcessorSettings.CompatibilityForOlderOperatingSystemsEnabled), VmProcessorCapability.LegacyOperatingSystemCompatibility,
+        var legacyRow = Toggle(L10n.Get("Cpu_LegacyOs_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.CompatibilityForOlderOperatingSystemsEnabled))!, VmProcessorCapability.LegacyOperatingSystemCompatibility,
             L10n.Get("Cpu_LegacyOs_Desc"));
 
-        isaMigEnabledField = CreateHiddenField(nameof(VmProcessorSettings.CompatibilityForMigrationEnabled), VmProcessorCapability.MigrationCompatibility);
-        isaMigModeField = CreateHiddenField(nameof(VmProcessorSettings.CompatibilityForMigrationMode), VmProcessorCapability.MigrationFeatureSet);
+        isaMigEnabledField = CreateHiddenField(typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.CompatibilityForMigrationEnabled))!, VmProcessorCapability.MigrationCompatibility);
+        isaMigModeField = CreateHiddenField(typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.CompatibilityForMigrationMode))!, VmProcessorCapability.MigrationFeatureSet);
 
         isaMigPill = new SettingsSegmentedPill { Width = 310, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         isaMigPill.SetOptions(Options<object>(
@@ -52,7 +52,7 @@ public sealed partial class VmProcessorSettingsView
             L10n.Get("Cpu_Migration_Desc"),
             isaMigPill, span2: true, out isaMigLabel, editor: isaMigEnabledField);
 
-        var brandRow = Text(L10n.Get("Cpu_Brand_Title"), nameof(VmProcessorSettings.CpuBrandString), VmProcessorCapability.ProcessorBrand,
+        var brandRow = Text(L10n.Get("Cpu_Brand_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.CpuBrandString))!, VmProcessorCapability.ProcessorBrand,
             L10n.Get("Cpu_Brand_Desc"));
 
         var grouped = new[]

@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
 using Microsoft.UI;
-using Windows.ApplicationModel.DataTransfer;
 using Windows.UI;
 
 namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
@@ -340,9 +339,6 @@ internal static class DeviceWorkbench
         FrameworkElement scope,
         string title,
         string value,
-        string? copyValue = null,
-        string? copyLabel = null,
-        Action<string>? onError = null,
         Action? onReveal = null,
         string? revealLabel = null,
         bool caution = false)
@@ -513,6 +509,18 @@ internal static class DeviceWorkbench
         UIElement? below = null,
         bool enabled = true,
         string? disabledTooltip = null,
+        bool isHardUnsupported = false) =>
+        SettingCard(scope, title, description, control, out _, below, enabled, disabledTooltip, isHardUnsupported);
+
+    internal static Border SettingCard(
+        FrameworkElement scope,
+        string title,
+        string? description,
+        FrameworkElement control,
+        out SettingInfoButton infoBtn,
+        UIElement? below = null,
+        bool enabled = true,
+        string? disabledTooltip = null,
         bool isHardUnsupported = false)
     {
         var labelGrid = new Grid
@@ -532,7 +540,7 @@ internal static class DeviceWorkbench
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center
         });
-        var infoBtn = new SettingInfoButton(title, description);
+        infoBtn = new SettingInfoButton(title, description);
         if (!enabled && !string.IsNullOrWhiteSpace(disabledTooltip))
             infoBtn.SetDescription(description, disabledTooltip, isHardUnsupported);
         Grid.SetColumn(infoBtn, 1);
@@ -754,21 +762,5 @@ internal static class DeviceWorkbench
         AutomationProperties.SetName(button, label);
         ToolTipService.SetToolTip(button, label);
         return button;
-    }
-
-    internal static bool TryCopyText(string value, Action<string>? onError)
-    {
-        try
-        {
-            var data = new DataPackage();
-            data.SetText(value);
-            Clipboard.SetContent(data);
-            return true;
-        }
-        catch (Exception e)
-        {
-            onError?.Invoke(L10n.Format("Dev_ClipboardFailure", e.Message));
-            return false;
-        }
     }
 }

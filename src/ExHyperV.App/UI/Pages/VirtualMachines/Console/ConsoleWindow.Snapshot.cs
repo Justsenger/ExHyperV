@@ -125,7 +125,7 @@ public sealed partial class ConsoleWindow
         {
             Activate();
             Root.UpdateLayout();
-            var panel = BuildCompactMenuPanel(
+            var panel = BuildCompactMenuPanel((CompactMenuOption[])
             [
                 new(L10n.Get("Settings_Basic"), false, true, static () => { }),
                 new(L10n.Get("Settings_Enhanced"), true, true, static () => { }),

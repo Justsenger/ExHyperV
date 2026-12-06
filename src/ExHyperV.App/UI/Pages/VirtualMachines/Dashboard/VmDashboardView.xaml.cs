@@ -4,6 +4,7 @@ using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Network;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Pcie;
 using ExHyperV.App.UI.Pages.VirtualMachines.Settings.Processor;
 using ExHyperV.App.UI.Shared;
+using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.App.UI.Shared.Feedback;
 using ExHyperV.Models;
@@ -188,6 +189,13 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     private readonly SemaphoreSlim queryGate = new(1, 1);
     private readonly Dictionary<int, VmUsageChart> charts = new();
     private readonly List<Task> work = new();
+
+    private Task TrackDashboardWork(Task task)
+    {
+        work.RemoveAll(t => t.IsCompleted);
+        work.Add(task);
+        return task;
+    }
     private readonly VmUsageChart memoryChart = new(L10n.Get("Overview_MemoryUsageTrend"), VmUsageChartKind.Memory, chartHeight: 148);
     private bool? hasGpu;
     private bool? gpuDriverBound;
@@ -266,6 +274,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
     public VmDashboardView()
     {
         InitializeComponent();
+        GenerationIconHost.Content = AppVectorIcons.CreateGenerationIcon(16);
         OverviewRailScroll.AttachScrollbarClearance(bottomSpacing: 0);
         OverviewDetailScroll.AttachScrollbarClearance(bottomSpacing: 0);
         ApplyLocalization();
@@ -324,7 +333,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
         await CloseSettings();
         stopped = true;
         Stop();
-        await Task.WhenAll(work);
+        await Task.WhenAll(work.Concat(settingsWork).ToArray());
         if (sharedQuery is { } query)
         {
             sharedQuery = null;
@@ -488,6 +497,7 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
             var query = sharedQuery ??= new VmQueryService();
             detailWork = LoadDeviceConfigurationAsync(id, started, token);
             long nextPoll = Stopwatch.GetTimestamp();
+            long lastDiskFileSizePoll = 0;
             int consecutiveServiceMisses = 0;
             int consecutiveEmptyVmList = 0;
             bool firstMetricsLogged = false;
@@ -528,9 +538,24 @@ public sealed partial class VmDashboardView : UserControl, IDashboardFeedbackHos
                         ? (includeIp ? NetworkMetricFields : MetricFields)
                         : (includeIp ? FastNetworkMetricFields : FastMetricFields);
                 }
-                var metrics = await Task.Run(() => query.QueryAsync(new VmQueryRequest(fields, (Guid[])[id]), token), token);
+                (string Key, string Path)[] diskSizeTargets = [];
+                if (pageAttached && activeTopKey == "overview" && !isGpuRetry &&
+                    (lastDiskFileSizePoll == 0 || Stopwatch.GetElapsedTime(lastDiskFileSizePoll).TotalSeconds >= 5))
+                {
+                    diskSizeTargets = SnapshotPollableDiskPaths();
+                    if (diskSizeTargets.Length > 0)
+                        lastDiskFileSizePoll = queryStarted;
+                }
+                var (metrics, diskSizes) = await Task.Run(async () =>
+                {
+                    var sampleResult = await query.QueryAsync(new VmQueryRequest(fields, (Guid[])[id]), token);
+                    var observedSizes = diskSizeTargets.Length > 0 ? ReadDiskFileSizes(diskSizeTargets) : null;
+                    return (sampleResult, observedSizes);
+                }, token);
                 var queryElapsed = Stopwatch.GetElapsedTime(queryStarted);
                 token.ThrowIfCancellationRequested();
+                if (diskSizes is { Count: > 0 } && current?.Id == id)
+                    ApplyDiskFileSizes(diskSizes);
                 if (metrics.HasData && metrics.Data!.VirtualMachines.Count == 0)
                 {
                     if (Settings.VmSettingsView.HasActiveSettingsWrite || ++consecutiveEmptyVmList < 2)

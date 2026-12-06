@@ -116,10 +116,7 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
         var body = KvTile(
             this,
             L10n.Get("Serial_PipePath"),
-            port.IsConnected ? port.PipePath : L10n.Get("Common_Unconfigured"),
-            copyValue: port.IsConnected ? port.PipePath : null,
-            copyLabel: port.IsConnected ? L10n.Format("Dev_CopyValueTooltip", port.PipePath) : null,
-            onError: ShowError);
+            port.IsConnected ? port.PipePath : L10n.Get("Common_Unconfigured"));
 
         return CardShell(this, header, body);
     }
@@ -176,10 +173,29 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             btn.FontSize = 13;
         }
 
-        var apply = new Button { Content = L10n.Get("Common_Apply"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var apply = new Button { Content = L10n.Get("Common_Apply"), IsEnabled = false, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         StyleHeaderButton(apply);
         bool PipeChanged() => !string.Equals(VmSerialPortService.NormalizePipePath(input.Text), port.PipePath, StringComparison.OrdinalIgnoreCase);
         bool DebugChanged() => port.DebuggerModeAvailable && debug.IsOn != port.DebuggerMode;
+
+        panel.Children.Add(SettingCard(
+            this,
+            L10n.Get("Serial_PipePath"),
+            L10n.Get("Serial_PipeHelp"),
+            input,
+            enabled: canModify,
+            disabledTooltip: L10n.Get("Cond_PoweredOff")));
+
+        var debugHelp = L10n.Get("Serial_DebuggerHelp");
+        panel.Children.Add(SettingCard(
+            this,
+            L10n.Get("Serial_DebuggerMode"),
+            debugHelp,
+            debug,
+            out var debugInfo,
+            enabled: canModify && port.DebuggerModeAvailable,
+            disabledTooltip: !port.DebuggerModeAvailable ? L10n.Get("Serial_DebuggerUnavailable") : L10n.Get("Cond_PoweredOff"),
+            isHardUnsupported: !port.DebuggerModeAvailable));
 
         void Sync()
         {
@@ -187,10 +203,16 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             bool canDebug = canModify && port.DebuggerModeAvailable && (hasPipe || debug.IsOn);
             debug.IsEnabled = canDebug;
             apply.IsEnabled = canModify && (PipeChanged() || DebugChanged());
-            ToolTipService.SetToolTip(debug, !canModify
-                ? L10n.Get("Common_ModifyWhenOff")
-                : !port.DebuggerModeAvailable
-                    ? L10n.Get("Serial_NoDebuggerMode")
+            string? debugReason = !port.DebuggerModeAvailable
+                ? L10n.Get("Serial_DebuggerUnavailable")
+                : !canModify
+                    ? L10n.Get("Cond_PoweredOff")
+                    : !canDebug ? L10n.Get("Serial_PipeRequired") : null;
+            debugInfo.SetDescription(debugHelp, debugReason, isHardUnsupported: !port.DebuggerModeAvailable);
+            ToolTipService.SetToolTip(debug, !port.DebuggerModeAvailable
+                ? L10n.Get("Serial_NoDebuggerMode")
+                : !canModify
+                    ? L10n.Get("Common_ModifyWhenOff")
                     : canDebug ? L10n.Get("Serial_ToggleDebugger") : L10n.Get("Serial_PipeRequired"));
         }
 
@@ -206,24 +228,6 @@ public sealed partial class VmSerialPortSettingsView : VmSettingsView
             Sync();
         };
         Sync();
-
-        panel.Children.Add(SettingCard(
-            this,
-            L10n.Get("Serial_PipePath"),
-            L10n.Get("Serial_PipeHelp"),
-            input,
-            enabled: canModify,
-            disabledTooltip: L10n.Get("Cond_PoweredOff")));
-
-        panel.Children.Add(SettingCard(
-            this,
-            L10n.Get("Serial_DebuggerMode"),
-            port.DebuggerModeAvailable
-                ? L10n.Get("Serial_DebuggerHelp")
-                : L10n.Get("Serial_DebuggerUnavailable"),
-            debug,
-            enabled: canModify,
-            disabledTooltip: L10n.Get("Cond_PoweredOff")));
 
         var back = new Button { Content = L10n.Get("Pcie_Back") };
         StyleHeaderButton(back);

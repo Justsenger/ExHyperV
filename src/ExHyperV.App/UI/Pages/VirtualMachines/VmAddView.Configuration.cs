@@ -227,14 +227,15 @@ public sealed partial class VmAddView
         help.SetDescription(description, reason == null ? null : T(reason));
     }
 
-    private async Task LoadOptionsAsync()
+    private async Task LoadOptionsAsync(CancellationToken token)
     {
         int request = opening;
         var optionsTask = VmCreateService.GetCreationOptionsAsync();
         var templateTask = VmSecurityService.GetSecureBootTemplatesAsync();
+        await Task.WhenAll(optionsTask, templateTask).WaitAsync(token);
         var options = await optionsTask;
         var available = await templateTask;
-        if (request != opening || step > 2) return;
+        if (token.IsCancellationRequested || request != opening || step > 2) return;
         if (options.HasData)
         {
             var opts = options.Data;
@@ -253,8 +254,8 @@ public sealed partial class VmAddView
             foreach (var t in available.Data) templates.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
             SyncSecureBootTemplate();
         }
-        var ram = await Task.Run(HostSystemInfoService.TryReadHostMemoryMiB);
-        if (request != opening || step > 2) return;
+        var ram = await Task.Run(HostSystemInfoService.TryReadHostMemoryMiB, token).WaitAsync(token);
+        if (token.IsCancellationRequested || request != opening || step > 2) return;
         if (ram is { TotalMiB: > 0 })
         {
             int maxGb = Math.Max(1, (int)(ram.Value.TotalMiB / 1024));
@@ -308,6 +309,8 @@ public sealed partial class VmAddView
             IsoPath = IsIso ? mediaPath : "", SwitchId = (switches.SelectedItem as ComboBoxItem)?.Tag as Guid?
         };
         if (VmCreateService.GetCreationError(template) is { } invalid) { Warn(invalid); return; }
+        var creationCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        createTask = creationCompletion.Task;
         string name = template.Name;
         creating = true;
         snapProgress = false;
@@ -358,7 +361,12 @@ public sealed partial class VmAddView
             creationMessage = "";
             createError = CoreMessageResolver.ResolveException(ex);
         }
-        finally { creating = false; Render(); }
+        finally
+        {
+            creating = false;
+            creationCompletion.TrySetResult();
+            Render();
+        }
     }
 
     private void SetStep3Progress(int percent, string message)

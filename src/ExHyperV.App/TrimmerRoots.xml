@@ -4,4 +4,9 @@
     <type fullname="ABI.Microsoft.UI.Windowing.OverlappedPresenter" preserve="all" />
     <type fullname="ABI.Microsoft.UI.Windowing.OverlappedPresenterRcwFactoryAttribute" preserve="all" />
   </assembly>
+  <assembly fullname="ExHyperV.Core">
+    <type fullname="ExHyperV.Models.VmMemorySettings" preserve="all" />
+    <type fullname="ExHyperV.Models.VmMmioSettings" preserve="all" />
+    <type fullname="ExHyperV.Models.VmProcessorSettings" preserve="all" />
+  </assembly>
 </linker>

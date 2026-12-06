@@ -200,6 +200,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         stageGrid.PointerWheelChanged += OnStagePointerWheelChanged;
         stageGrid.RightTapped += (_, args) => args.Handled = true;
         PreviewKeyDown += OnPreviewKeyDown;
+        Loaded += (_, _) => ResumeOverlayAnimationIfNeeded();
         Unloaded += (_, _) => StopOverlayAnimations();
         ActualThemeChanged += (_, _) => RefreshTheme();
 
@@ -708,7 +709,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
                     ? port.IsConnected == false && port.SwitchId.HasValue
                         ? L10n.Format("Host_Net_DisconnectedTarget", port.SwitchName ?? port.SwitchId.ToString())
                         : L10n.Get("Host_Net_Disconnected")
-                    : port?.IsLegacy is bool legacy ? L10n.Get(legacy ? "Host_Net_Legacy" : "Host_Net_Synthetic") : "—");
+                    : port?.IsLegacy is bool legacy ? L10n.Get(legacy ? "Host_Net_Legacy" : "Host_Net_Synthetic") : "--");
                 string extra = box.Kind == NetworkBoxKind.HostPort && nic?.InterfaceMetric is { } metric
                     ? L10n.Format(nic.IsPrimaryExit ? "Host_Net_PrimaryMetric" : "Host_Net_Metric", metric) : VlanLabel(port);
                 var meta = Label(extra, 10.5);
@@ -719,7 +720,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
                 var subRow = Row(description, extra.Length > 0 ? meta : null);
                 Grid.SetRow(subRow, 1); body.Children.Add(subRow);
             }
-            var rate = Label("—", 11.5);
+            var rate = Label("--", 11.5);
             Typography.SetNumeralAlignment(rate, FontNumeralAlignment.Tabular);
             rates[box.Id] = rate;
 
@@ -739,8 +740,8 @@ internal sealed partial class HostNetworkOverviewView : UserControl
                     NetworkBoxKind.HostPort => HostUiHelpers.AddressText(nic!),
                     NetworkBoxKind.GuestPort when port!.IsConnected == true && vm!.State == VmState.Running =>
                         port.IpAddresses.FirstOrDefault(ip => System.Net.IPAddress.TryParse(ip, out var addr) &&
-                            addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) ?? "—",
-                    NetworkBoxKind.GuestPort => "—",
+                            addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) ?? "--",
+                    NetworkBoxKind.GuestPort => "--",
                     _ => ""
                 };
                 var footText = Label(foot, 11.5);
@@ -760,7 +761,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         }
         if (port != null)
         {
-            tip += "\n" + (port.SwitchName ?? "—") + "\n" + string.Join(", ", port.IpAddresses);
+            tip += "\n" + (port.SwitchName ?? "--") + "\n" + string.Join(", ", port.IpAddresses);
             if (!string.IsNullOrEmpty(port.IpAddressSource)) tip += "\n" + L10n.Get("Host_Net_IpSource") + " / " + port.IpAddressSource;
         }
         if (box.Kind == NetworkBoxKind.Switch && sw is { SwitchKind: HyperVSwitchKind.External, AllowManagementOS: false } && sw.HostPorts.Count == 0)
@@ -812,7 +813,7 @@ internal sealed partial class HostNetworkOverviewView : UserControl
     {
         VlanOperationMode.Access when port.AccessVlanId > 0 => L10n.Format("Host_Net_Vlan", port.AccessVlanId),
         VlanOperationMode.Trunk => L10n.Get("Host_Net_Trunk"),
-        VlanOperationMode.Private => L10n.Format("Host_Net_Pvlan", port.PvlanPrimaryId?.ToString() ?? "—"), _ => ""
+        VlanOperationMode.Private => L10n.Format("Host_Net_Pvlan", port.PvlanPrimaryId?.ToString() ?? "--"), _ => ""
     };
 
     private void AddWire(NetworkWire wire)
@@ -905,8 +906,8 @@ internal sealed partial class HostNetworkOverviewView : UserControl
         foreach (var box in diagram.Boxes)
         {
             if (!rates.TryGetValue(box.Id, out var label)) continue;
-            string text = "—";
-            if (box.Interface is { } nic) text = !nic.LinkUp ? "—" : HostUiHelpers.DisplayRate(lastSample?.Network?.Adapters.GetValueOrDefault(nic.ConnectionId));
+            string text = "--";
+            if (box.Interface is { } nic) text = !nic.LinkUp ? "--" : HostUiHelpers.DisplayRate(lastSample?.Network?.Adapters.GetValueOrDefault(nic.ConnectionId));
             else if (box.Kind == NetworkBoxKind.Switch && Guid.TryParse(box.Switch?.Id, out var id))
                 text = HostUiHelpers.DisplayRate(lastSample?.Network?.Switches.GetValueOrDefault(id));
             else if (box.Port is { } port && net.Vms.TryGetValue(box.Vm!.VmId, out var vm) && vm.State == VmState.Running &&

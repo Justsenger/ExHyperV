@@ -219,7 +219,7 @@ public sealed partial class HostPage
             return null;
         }
         if (loaded.Network is not { } net || net.Interfaces.Count == 0 && net.Switches.Count == 0)
-            return new(loaded, []);
+            return new(loaded, (HostLiveSample[])[]);
 
         try
         {
@@ -238,7 +238,7 @@ public sealed partial class HostPage
         catch (Exception ex)
         {
             Trace.TraceWarning("Snapshot network samples: {0}", ex.Message);
-            return new(loaded, []);
+            return new(loaded, (HostLiveSample[])[]);
         }
     }
 

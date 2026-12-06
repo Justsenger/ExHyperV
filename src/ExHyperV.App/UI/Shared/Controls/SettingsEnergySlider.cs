@@ -1,5 +1,6 @@
 using System.Globalization;
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Appearance;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -136,8 +137,9 @@ internal sealed partial class SettingsEnergySlider : UserControl
         InitBubbles();
         ApplyThemeBrushes();
         ActualThemeChanged += (_, _) => ApplyThemeBrushes();
+        Loaded += OnSliderLoaded;
         SizeChanged += (_, _) => UpdateVisuals();
-        Unloaded += (_, _) => StopBubblesAndTooltip(forceStopRendering: true);
+        Unloaded += OnSliderUnloaded;
 
         IsTabStop = true;
         UseSystemFocusVisuals = true;
@@ -265,10 +267,28 @@ internal sealed partial class SettingsEnergySlider : UserControl
         }
     }
 
+    private void OnSliderLoaded(object sender, RoutedEventArgs e)
+    {
+        if (Application.Current is App { Appearance: { } appearance })
+        {
+            appearance.Changed -= OnAppearanceChanged;
+            appearance.Changed += OnAppearanceChanged;
+        }
+        ApplyThemeBrushes();
+    }
+
+    private void OnSliderUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (Application.Current is App { Appearance: { } appearance })
+            appearance.Changed -= OnAppearanceChanged;
+        StopBubblesAndTooltip(forceStopRendering: true);
+    }
+
+    private void OnAppearanceChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(ApplyThemeBrushes);
+
     private void ApplyThemeBrushes()
     {
-        var res = Application.Current.Resources;
-        var primaryText = (Brush)res["TextFillColorPrimaryBrush"];
+        var primaryText = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
         var trackColor = primaryText is SolidColorBrush scb
             ? Color.FromArgb(20, scb.Color.R, scb.Color.G, scb.Color.B)
             : Color.FromArgb(20, 128, 128, 128);
@@ -278,11 +298,11 @@ internal sealed partial class SettingsEnergySlider : UserControl
         bool isLight = ActualTheme == ElementTheme.Light;
         track.Background = new SolidColorBrush(trackColor);
         constraintMarker.Background = new SolidColorBrush(markerColor);
-        fill.Background = (Brush)res["VmHeaderCheckedBrush"];
+        fill.Background = ThemeHelper.ThemeBrush(this, "VmHeaderCheckedBrush");
         thumb.Background = new SolidColorBrush(isLight ? Color.FromArgb(255, 245, 245, 245) : Color.FromArgb(255, 44, 44, 44));
-        thumb.BorderBrush = isLight ? new SolidColorBrush(Color.FromArgb(64, 0, 0, 0)) : (Brush)res["ControlStrokeColorDefaultBrush"];
-        tooltipBorder.Background = (Brush)res["SolidBackgroundFillColorQuarternaryBrush"];
-        tooltipBorder.BorderBrush = (Brush)res["ControlStrokeColorDefaultBrush"];
+        thumb.BorderBrush = isLight ? new SolidColorBrush(Color.FromArgb(64, 0, 0, 0)) : ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush");
+        tooltipBorder.Background = ThemeHelper.ThemeBrush(this, "SolidBackgroundFillColorQuarternaryBrush");
+        tooltipBorder.BorderBrush = ThemeHelper.ThemeBrush(this, "ControlStrokeColorDefaultBrush");
         tooltipText.Foreground = primaryText;
     }
 

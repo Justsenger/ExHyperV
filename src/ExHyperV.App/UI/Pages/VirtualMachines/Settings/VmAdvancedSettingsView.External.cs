@@ -15,6 +15,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings;
 public sealed partial class VmAdvancedSettingsView
 {
     private readonly StackPanel displayCards = new() { Spacing = 12, Visibility = Visibility.Collapsed };
+    private bool? lastRenderedShowExternal;
     private static bool ShowExternalTab => (Application.Current as App)?.Appearance.Settings.ShowExtensionEntries == true;
 
     private void RefreshGeneralConsolePreferences()
@@ -42,7 +43,8 @@ public sealed partial class VmAdvancedSettingsView
                 defaultSessionPill.SetOptions(modes);
                 defaultSessionPill.Width = includeExternal ? 288 : 220;
             }
-            autoConsole.IsOn = prefs.GetAutoOpenConsole(VmId);
+            bool nextAuto = prefs.GetAutoOpenConsole(VmId);
+            if (autoConsole.IsOn != nextAuto) autoConsole.IsOn = nextAuto;
             defaultSessionPill.SelectedValue = mode;
         }
         finally
@@ -68,7 +70,8 @@ public sealed partial class VmAdvancedSettingsView
     {
         if (IsStopped || !IsLoaded) return;
         RefreshGeneralConsolePreferences();
-        RenderConsoleTabs();
+        if (lastRenderedShowExternal != ShowExternalTab)
+            RenderConsoleTabs();
     });
 
     private void OnExternalExtensionChanged(Guid changedVmId)
@@ -114,6 +117,7 @@ public sealed partial class VmAdvancedSettingsView
     private void RenderConsoleTabs(bool forceShowExternal = false)
     {
         bool showExternal = forceShowExternal || ShowExternalTab;
+        lastRenderedShowExternal = showExternal;
         var (extEnabled, extDisabledReason, _) = forceShowExternal
             ? (true, (string?)null, ConsoleExtensionCatalog.Local.Inspect(VmId))
             : EvaluateExternalTabAccess();
@@ -163,7 +167,7 @@ public sealed partial class VmAdvancedSettingsView
     private static ComboBox BuildDisabledDisplayCombo() => new()
     {
         MinWidth = 140,
-        PlaceholderText = "—",
+        PlaceholderText = "--",
         IsEnabled = false
     };
 

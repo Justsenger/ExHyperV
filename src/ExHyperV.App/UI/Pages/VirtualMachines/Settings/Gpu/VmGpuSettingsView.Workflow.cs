@@ -81,8 +81,8 @@ public sealed partial class VmGpuSettingsView
         inspectedBundleInfo = null;
         inspectedBundleError = null;
         inspectingBundle = false;
+        bundleInspectVersion++;
         bundleInspectCts?.Cancel();
-        bundleInspectCts?.Dispose();
         bundleInspectCts = null;
         fallbackDecisionPanel.Children.Clear();
         fallbackDecisionHost.Visibility = Visibility.Collapsed;
@@ -547,39 +547,68 @@ public sealed partial class VmGpuSettingsView
     {
         await stopGate.WaitAsync();
         if (IsStopped) { stopGate.Release(); return; }
+        gpuStopFailures.Clear();
         closing = true;
         gpuReads.Cancel();
+        bundleInspectVersion++;
         bundleInspectCts?.Cancel();
-        bundleInspectCts?.Dispose();
         bundleInspectCts = null;
+        if (workflow != null && !CanReleaseWorkflow())
+        {
+            cancellationRequested = true;
+            workflow.RequestCancellation();
+        }
         RefreshActions();
         try
         {
-            if (workflow != null && !CanReleaseWorkflow())
+            try { await operation; }
+            catch (OperationCanceledException) when (closing || cancellationRequested || CancellationToken.IsCancellationRequested)
+            {
+                // In-flight step observed cancellation; inspect final workflow state below.
+            }
+            try { await bundleInspectTask; }
+            catch { }
+
+            if (workflow is { } session && !CanReleaseWorkflow())
             {
                 cancellationRequested = true;
-                workflow.RequestCancellation();
-                var session = workflow;
+                session.RequestCancellation();
                 var final = await Task.Run(session.CancelAsync);
                 InvalidateAssignments();
                 ApplySnapshot(session, final);
-                if (final.State == GpuDeploymentState.CleanupRequired)
-                    throw new InvalidOperationException(L10n.Get("Gpu_CleanupPending"));
+                if (final.State == GpuDeploymentState.CleanupRequired || final.OutcomeUnknown || final.HasPendingCleanup)
+                {
+                    string pendingMsg = L10n.Get("Gpu_CleanupPending");
+                    if (gpuStopFailures.Count == 0 && !gpuStopFailures.Contains(pendingMsg))
+                        gpuStopFailures.Add(pendingMsg);
+                }
             }
-            try { await operation; }
-            catch (OperationCanceledException) when (cancellationRequested || CancellationToken.IsCancellationRequested)
+
+            if (gpuStopFailures.Count > 0)
             {
-                // Shutdown requested cancellation and still needs to dispose the query.
+                string failure = string.Join(Environment.NewLine, gpuStopFailures);
+                gpuStopFailures.Clear();
+                closing = false;
+                gpuReads.Dispose();
+                gpuReads = new CancellationTokenSource();
+                RefreshActions();
+                ShowError(L10n.Format("SettingsView_LeavePending", failure));
+                throw new InvalidOperationException(failure);
             }
+
             await base.StopAsync();
-            await query.DisposeAsync();
+            if (IsStopped)
+                await query.DisposeAsync();
         }
         finally
         {
-            gpuReads.Dispose();
-            if (!IsStopped) gpuReads = new CancellationTokenSource();
-            closing = false;
-            RefreshActions();
+            if (closing)
+            {
+                gpuReads.Dispose();
+                if (!IsStopped) gpuReads = new CancellationTokenSource();
+                closing = false;
+                RefreshActions();
+            }
             stopGate.Release();
         }
     }

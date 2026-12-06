@@ -35,9 +35,36 @@ internal static class AppVectorIcons
         "M 12.33 11.44 L 16.13 13.64 A 0.65 0.65 0 0 1 15.47 14.76 L 11.67 12.56 A 0.65 0.65 0 0 1 12.33 11.44 Z " +
         "M 12.33 12.56 L 8.53 14.76 A 0.65 0.65 0 0 1 7.87 13.64 L 11.67 11.44 A 0.65 0.65 0 0 1 12.33 12.56 Z";
 
+    /// <summary>
+    /// 7 号固件主板代际图标（24x24 纯填充 Nonzero 路径，对齐 Windows 11 Fluent 1.6px 线宽）。
+    /// </summary>
+    public const string GenerationGeometryMarkup =
+        "F1 " +
+        // Outer rounded firmware board (CW)
+        "M 6.00 3.70 H 18.00 A 3.30 3.30 0 0 1 21.30 7.00 V 15.00 A 3.30 3.30 0 0 1 18.00 18.30 H 6.00 A 3.30 3.30 0 0 1 2.70 15.00 V 7.00 A 3.30 3.30 0 0 1 6.00 3.70 Z " +
+        // Outer board inner cutout (CCW)
+        "M 6.00 5.30 A 1.70 1.70 0 0 0 4.30 7.00 V 15.00 A 1.70 1.70 0 0 0 6.00 16.70 H 18.00 A 1.70 1.70 0 0 0 19.70 15.00 V 7.00 A 1.70 1.70 0 0 0 18.00 5.30 Z " +
+        // Bottom gold-finger pins (x = 8, 12, 16)
+        "M 8.80 17.50 V 20.00 A 0.80 0.80 0 0 1 7.20 20.00 V 17.50 Z " +
+        "M 12.80 17.50 V 20.00 A 0.80 0.80 0 0 1 11.20 20.00 V 17.50 Z " +
+        "M 16.80 17.50 V 20.00 A 0.80 0.80 0 0 1 15.20 20.00 V 17.50 Z " +
+        // Inner BIOS / UEFI chip square outer (CW)
+        "M 8.30 7.70 H 11.20 A 1.60 1.60 0 0 1 12.80 9.30 V 12.20 A 1.60 1.60 0 0 1 11.20 13.80 H 8.30 A 1.60 1.60 0 0 1 6.70 12.20 V 9.30 A 1.60 1.60 0 0 1 8.30 7.70 Z " +
+        // Inner chip cutout (CCW)
+        "M 8.55 9.30 A 0.25 0.25 0 0 0 8.30 9.55 V 11.95 A 0.25 0.25 0 0 0 8.55 12.20 H 10.95 A 0.25 0.25 0 0 0 11.20 11.95 V 9.55 A 0.25 0.25 0 0 0 10.95 9.30 Z " +
+        // Right circuit trace bars
+        "M 15.00 8.20 H 17.00 A 0.80 0.80 0 0 1 17.00 9.80 H 15.00 A 0.80 0.80 0 0 1 15.00 8.20 Z " +
+        "M 15.00 11.70 H 17.00 A 0.80 0.80 0 0 1 17.00 13.30 H 15.00 A 0.80 0.80 0 0 1 15.00 11.70 Z";
+
     public static PathIcon CreateNpuIcon(double size = 16, Brush? foreground = null)
+        => CreatePathIcon(NpuGeometryMarkup, size, foreground);
+
+    public static PathIcon CreateGenerationIcon(double size = 16, Brush? foreground = null)
+        => CreatePathIcon(GenerationGeometryMarkup, size, foreground);
+
+    private static PathIcon CreatePathIcon(string markup, double size, Brush? foreground)
     {
-        var geometry = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), NpuGeometryMarkup);
+        var geometry = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), markup);
         double scale = size / 24.0;
         geometry.Transform = new ScaleTransform { ScaleX = scale, ScaleY = scale };
         var icon = new PathIcon

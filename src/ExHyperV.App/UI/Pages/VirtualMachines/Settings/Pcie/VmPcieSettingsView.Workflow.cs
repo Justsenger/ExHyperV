@@ -19,11 +19,16 @@ public sealed partial class VmPcieSettingsView
 
     private async Task<bool> NeedsStaticConfigAsync()
     {
-        var mmio = Data(await Task.Run(() => VmMmioService.CheckMmioSpaceAsync(VmId)));
-        CancellationToken.ThrowIfCancellationRequested();
+        var token = CancellationToken;
+        var mmio = Data(await Task.Run(() => VmMmioService.CheckMmioSpaceAsync(VmId), token).WaitAsync(token));
+        token.ThrowIfCancellationRequested();
         if (mmio == MmioCheckResultType.NeedsExpansion) return true;
-        var ready = Data(await Task.Run(() => new VmGpuService(new VmQueryService()).CheckVmForGpuAsync(VmId)));
-        CancellationToken.ThrowIfCancellationRequested();
+        var ready = Data(await Task.Run(async () =>
+        {
+            await using var query = new VmQueryService();
+            return await new VmGpuService(query).CheckVmForGpuAsync(VmId);
+        }, token).WaitAsync(token));
+        token.ThrowIfCancellationRequested();
         return !ready;
     }
 
@@ -152,7 +157,7 @@ public sealed partial class VmPcieSettingsView
 
     private async Task EnsureOffAsync(Guid id)
     {
-        var state = Data(await VmConfigurationState.ReadAsync(id));
+        var state = Data(await VmConfigurationState.ReadAsync(id).WaitAsync(CancellationToken));
         if (!state.IsPoweredOff)
             throw new InvalidOperationException(id == VmId ? T("AddOff") : T("SourceChanged"));
         CancellationToken.ThrowIfCancellationRequested();

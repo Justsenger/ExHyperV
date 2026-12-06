@@ -80,7 +80,7 @@ public sealed partial class VmStorageSettingsView
             DiskSizeGiB = 5.42
         };
 
-        attachments = [diskSys, diskData, dvdMedia];
+        attachments = (VmStorageAttachment[])[diskSys, diskData, dvdMedia];
         expanded.Clear();
         adding = null;
         editing = null;
@@ -248,7 +248,7 @@ public sealed partial class VmStorageSettingsView
                 {
                     Dvd = false,
                     Source = Source.Physical,
-                    Candidates = [cand1, cand2]
+                    Candidates = (VmPassthroughCandidate[])[cand1, cand2]
                 };
                 adding.Selected.Add(cand1);
                 Render();

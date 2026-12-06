@@ -246,6 +246,9 @@ public sealed partial class ConsoleWindow
 
     private sealed record CompactMenuOption(string Label, bool Selected, bool Enabled, Action OnClick, string? Tooltip = null, bool SeparatorAfter = false);
 
+    private CompactMenuOption AsyncMenuOption(string label, bool selected, bool enabled, Func<Task> onClick, string? tooltip = null, bool separatorAfter = false) =>
+        new(label, selected, enabled, () => _ = UiEvent.RunAsync(onClick, Notify), tooltip, separatorAfter);
+
     private static StackPanel BuildCompactMenuPanel(IEnumerable<CompactMenuOption> options, Action? dismiss = null)
     {
         var panel = new StackPanel { Spacing = 2 };
@@ -322,7 +325,7 @@ public sealed partial class ConsoleWindow
                 ShowExternalResolutionMenu(dynamicSession, choices, anchor);
                 return;
             }
-            ShowCompactFlyout(anchor, choices.DistinctBy(mode => (mode.Width, mode.Height)).Select(mode => new CompactMenuOption(
+            ShowCompactFlyout(anchor, choices.DistinctBy(mode => (mode.Width, mode.Height)).Select(mode => AsyncMenuOption(
                 L10n.Format("Console_SizeChoice", mode.Width, mode.Height),
                 (mode.Width, mode.Height) == current, true, async () =>
                 {
@@ -412,7 +415,7 @@ public sealed partial class ConsoleWindow
     {
         var options = new List<CompactMenuOption>
         {
-            new(L10n.Get("Common_Auto"), fixedSize == null, true, async () =>
+            AsyncMenuOption(L10n.Get("Common_Auto"), fixedSize == null, true, async () =>
             {
                 if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
                 externalResizeGeneration++;
@@ -430,12 +433,12 @@ public sealed partial class ConsoleWindow
                 else ScheduleAutoGuestResize(immediate: true);
                 Render();
                 FocusGuestSurface();
-            }, SeparatorAfter: true)
+            }, separatorAfter: true)
         };
         foreach (var mode in choices.DistinctBy(mode => (mode.Width, mode.Height)))
         {
             var size = (mode.Width, mode.Height);
-            options.Add(new(L10n.Format("Console_SizeChoice", size.Width, size.Height), fixedSize == size, true, async () =>
+            options.Add(AsyncMenuOption(L10n.Format("Console_SizeChoice", size.Width, size.Height), fixedSize == size, true, async () =>
             {
                 if (!await AcquireDisplayControlOnClickAsync(ipc)) return;
                 ResetWindowFit();
@@ -459,7 +462,7 @@ public sealed partial class ConsoleWindow
         if (UsesGuestDesktopScale)
         {
             var source = connection;
-            ShowCompactFlyout(sender as FrameworkElement ?? Zoom, ((int[])[0, 300, 250, 200, 175, 150, 125, 100]).Select(value => new CompactMenuOption(
+            ShowCompactFlyout(sender as FrameworkElement ?? Zoom, ((int[])[0, 300, 250, 200, 175, 150, 125, 100]).Select(value => AsyncMenuOption(
                 ZoomText(value),
                 value == desktopScale,
                 true,
@@ -500,7 +503,7 @@ public sealed partial class ConsoleWindow
                     Render();
                     FocusGuestSurface();
                 },
-                SeparatorAfter: value == 0)));
+                separatorAfter: value == 0)));
             return;
         }
         ShowCompactFlyout(sender as FrameworkElement ?? Zoom, ((int[])[0, 200, 150, 125, 100, 75, 50]).Select(value => new CompactMenuOption(

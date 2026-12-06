@@ -32,13 +32,13 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
     public VmProcessorSettingsView(Guid vmId) : base(vmId)
     {
         AddGroup(L10n.Get("Cpu_Group_Compute"), useRectActions: true,
-            Energy(L10n.Get("Cpu_Count_Title"), nameof(VmProcessorSettings.Count), VmProcessorCapability.ProcessorCount, EnergySliderKind.Count,
+            Energy(L10n.Get("Cpu_Count_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.Count))!, VmProcessorCapability.ProcessorCount, EnergySliderKind.Count,
                 description: L10n.Get("Cpu_Count_Desc")),
-            Energy(L10n.Get("Cpu_Reserve_Title"), nameof(VmProcessorSettings.Reservation), VmProcessorCapability.ResourceReservation, EnergySliderKind.Reservation, scale: 1000,
+            Energy(L10n.Get("Cpu_Reserve_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.Reservation))!, VmProcessorCapability.ResourceReservation, EnergySliderKind.Reservation, scale: 1000,
                 description: L10n.Get("Cpu_Reserve_Desc")),
-            Energy(L10n.Get("Cpu_Limit_Title"), nameof(VmProcessorSettings.Limit), VmProcessorCapability.ResourceLimit, EnergySliderKind.Limit, scale: 1000,
+            Energy(L10n.Get("Cpu_Limit_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.Limit))!, VmProcessorCapability.ResourceLimit, EnergySliderKind.Limit, scale: 1000,
                 description: L10n.Get("Cpu_Limit_Desc")),
-            Energy(L10n.Get("Cpu_Weight_Title"), nameof(VmProcessorSettings.RelativeWeight), VmProcessorCapability.SchedulingWeight, EnergySliderKind.RelativeWeight,
+            Energy(L10n.Get("Cpu_Weight_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.RelativeWeight))!, VmProcessorCapability.SchedulingWeight, EnergySliderKind.RelativeWeight,
                 description: L10n.Get("Cpu_Weight_Desc")));
 
         sections.Add((L10n.Get("Cpu_Group_Affinity"), affinitySection));
@@ -49,34 +49,34 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
         BuildTopologyGroup();
 
         AddGroup(L10n.Get("Cpu_Group_Interrupt"), useRectActions: true,
-            Choice(L10n.Get("Cpu_Apic_Title"), nameof(VmProcessorSettings.ApicMode), VmProcessorCapability.InterruptControllerMode,
+            Choice(L10n.Get("Cpu_Apic_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.ApicMode))!, VmProcessorCapability.InterruptControllerMode,
                 Options((VmApicMode.Default, L10n.Get("Common_Default")), (VmApicMode.Legacy, L10n.Get("Cpu_Apic_Legacy")), (VmApicMode.Apic, "xAPIC"), (VmApicMode.X2Apic, "x2APIC")),
                 description: L10n.Get("Cpu_Apic_Desc")),
-            Choice(L10n.Get("Cpu_Lpi_Title"), nameof(VmProcessorSettings.LpiMode), VmProcessorCapability.LocalPeripheralInterruptMode,
+            Choice(L10n.Get("Cpu_Lpi_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.LpiMode))!, VmProcessorCapability.LocalPeripheralInterruptMode,
                 Options((LpiMode.Default, L10n.Get("Common_Default")), (LpiMode.Disabled, L10n.Get("Common_Disable")), (LpiMode.Enabled, L10n.Get("Common_Enable"))),
                 description: L10n.Get("Cpu_Lpi_Desc")),
-            Toggle(L10n.Get("Cpu_HostProtect_Title"), nameof(VmProcessorSettings.EnableHostResourceProtection), VmProcessorCapability.HostResourceProtection,
+            Toggle(L10n.Get("Cpu_HostProtect_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.EnableHostResourceProtection))!, VmProcessorCapability.HostResourceProtection,
                 L10n.Get("Cpu_HostProtect_Desc"), span2: true));
 
         AddGroup(L10n.Get("Cpu_Group_Perfmon"), useRectActions: true,
-            Toggle(L10n.Get("Cpu_Acount_Title"), nameof(VmProcessorSettings.AllowAcountMcount), VmProcessorCapability.ActivityCounters,
+            Toggle(L10n.Get("Cpu_Acount_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.AllowAcountMcount))!, VmProcessorCapability.ActivityCounters,
                 L10n.Get("Cpu_Acount_Desc")),
-            Toggle(L10n.Get("Cpu_Pmu_Title"), nameof(VmProcessorSettings.EnablePerfmonPmu), VmProcessorCapability.PerformanceMonitoring,
+            Toggle(L10n.Get("Cpu_Pmu_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.EnablePerfmonPmu))!, VmProcessorCapability.PerformanceMonitoring,
                 L10n.Get("Cpu_Pmu_Desc")),
-            Toggle(L10n.Get("Cpu_Lbr_Title"), nameof(VmProcessorSettings.EnablePerfmonLbr), VmProcessorCapability.LastBranchRecording,
+            Toggle(L10n.Get("Cpu_Lbr_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.EnablePerfmonLbr))!, VmProcessorCapability.LastBranchRecording,
                 L10n.Get("Cpu_Lbr_Desc")),
-            Toggle(L10n.Get("Cpu_Pebs_Title"), nameof(VmProcessorSettings.EnablePerfmonPebs), VmProcessorCapability.PreciseEventSampling,
+            Toggle(L10n.Get("Cpu_Pebs_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.EnablePerfmonPebs))!, VmProcessorCapability.PreciseEventSampling,
                 L10n.Get("Cpu_Pebs_Desc")),
-            Toggle(L10n.Get("Cpu_Ipt_Title"), nameof(VmProcessorSettings.EnablePerfmonIpt), VmProcessorCapability.InstructionTracing,
+            Toggle(L10n.Get("Cpu_Ipt_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.EnablePerfmonIpt))!, VmProcessorCapability.InstructionTracing,
                 L10n.Get("Cpu_Ipt_Desc")));
 
         BuildFrequencyGroup();
 
         AddGroup(L10n.Get("Cpu_Group_Addressing"), useRectActions: true,
-            Choice(L10n.Get("Cpu_PageShatter_Title"), nameof(VmProcessorSettings.PageShatterMode), VmProcessorCapability.LargePageMitigation,
+            Choice(L10n.Get("Cpu_PageShatter_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PageShatterMode))!, VmProcessorCapability.LargePageMitigation,
                 Options((PageShatterMode.Default, L10n.Get("Common_Default")), (PageShatterMode.AlwaysEnabled, L10n.Get("Common_Enable")), (PageShatterMode.AlwaysDisabled, L10n.Get("Common_Disable"))),
                 description: L10n.Get("Cpu_PageShatter_Desc")),
-            SingleRowCustomSlider(L10n.Get("Cpu_PaWidth_Title"), nameof(VmProcessorSettings.PhysicalAddressWidth), VmProcessorCapability.PhysicalAddressWidth,
+            SingleRowCustomSlider(L10n.Get("Cpu_PaWidth_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PhysicalAddressWidth))!, VmProcessorCapability.PhysicalAddressWidth,
                 sliderMin: 0, sliderMax: 17,
                 toSliderPos: val => val is uint u && u > 0 ? Math.Clamp((int)u - 35, 1, 17) : 0,
                 fromSliderPos: pos => pos <= 0 ? 0u : (uint)(35 + pos),
@@ -84,11 +84,11 @@ public sealed partial class VmProcessorSettingsView : VmSettingsView
                 description: L10n.Get("Cpu_PaWidth_Desc")));
 
         AddGroup(L10n.Get("Cpu_Group_Security"), useRectActions: true,
-            Toggle(L10n.Get("Cpu_DisableSpec_Title"), nameof(VmProcessorSettings.DisableSpeculationControls), VmProcessorCapability.SpeculationControlPolicy,
+            Toggle(L10n.Get("Cpu_DisableSpec_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.DisableSpeculationControls))!, VmProcessorCapability.SpeculationControlPolicy,
                 L10n.Get("Cpu_DisableSpec_Desc")),
-            Toggle(L10n.Get("Cpu_HwIso_Title"), nameof(VmProcessorSettings.HardwareIsolationExtensionsEnabled), VmProcessorCapability.HardwareIsolation,
+            Toggle(L10n.Get("Cpu_HwIso_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.HardwareIsolationExtensionsEnabled))!, VmProcessorCapability.HardwareIsolation,
                 L10n.Get("Cpu_HwIso_Desc")),
-            Number(L10n.Get("Cpu_HwIsoLimit_Title"), nameof(VmProcessorSettings.MaxHwIsolatedGuests), VmProcessorCapability.HardwareIsolatedGuestLimit,
+            Number(L10n.Get("Cpu_HwIsoLimit_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.MaxHwIsolatedGuests))!, VmProcessorCapability.HardwareIsolatedGuestLimit,
                 description: L10n.Get("Cpu_HwIsoLimit_Desc")));
 
         SetSectionedBody(sections);

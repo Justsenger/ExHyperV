@@ -69,6 +69,8 @@ public sealed partial class VmDashboardView
             || memAssignedMiB.HasValue
             || charts.Values.Any(c => c.CaptureHistory().Samples.Length > 0)
             || memoryChart.CaptureHistory().Samples.Length > 0
+            || diskEntries.Any(d => d.Rate is { } dr && dr.CaptureHistory().FirstSamples.Length > 0)
+            || networkEntries.Any(n => n.Rate is { } nr && nr.CaptureHistory().FirstSamples.Length > 0)
             || gpuEntries.Any(g => g.Charts.Any(c => c.CaptureHistory().Samples.Length > 0));
         if (!hasAnySample) return;
 
@@ -180,7 +182,8 @@ public sealed partial class VmDashboardView
         {
             if (!snap.DiskRates.TryGetValue(disk.Key, out var h)) continue;
             disk.Rate?.RestoreHistory(h.FirstSamples, h.FirstLabel, h.FirstValue, h.SecondSamples, h.SecondLabel, h.SecondValue);
-            disk.HeaderReadingText = h.HeaderReading;
+            if (string.IsNullOrEmpty(disk.HeaderReadingText) && !string.IsNullOrEmpty(h.HeaderReading))
+                disk.HeaderReadingText = h.HeaderReading;
             disk.RailStatText = h.RailStat;
         }
 

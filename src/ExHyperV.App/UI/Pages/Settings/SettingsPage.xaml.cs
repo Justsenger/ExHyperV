@@ -114,12 +114,13 @@ public sealed partial class SettingsPage : Page
         return panel;
     }
 
-    private static Grid Row(string key, string help, FrameworkElement editor)
+    private static Grid Row(string key, string help, FrameworkElement editor, out SettingInfoButton info)
     {
         string title = L10n.Get(key);
         var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         label.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center });
-        label.Children.Add(new SettingInfoButton(title, L10n.Get(help)));
+        info = new SettingInfoButton(title, L10n.Get(help));
+        label.Children.Add(info);
         AutomationProperties.SetName(editor, title);
 
         var grid = new Grid { ColumnSpacing = 12, MinHeight = 32 };
@@ -148,10 +149,16 @@ public sealed partial class SettingsPage : Page
         return grid;
     }
 
-    private static Border Card(string key, string help, FrameworkElement editor) => new()
+    private static Grid Row(string key, string help, FrameworkElement editor) =>
+        Row(key, help, editor, out _);
+
+    private static Border Card(string key, string help, FrameworkElement editor) =>
+        Card(key, help, editor, out _);
+
+    private static Border Card(string key, string help, FrameworkElement editor, out SettingInfoButton info) => new()
     {
         Style = (Style)Application.Current.Resources["SectionBorderStyle"], Padding = new(17, 14, 17, 14),
-        MinHeight = 68, VerticalAlignment = VerticalAlignment.Center, Child = Row(key, help, editor)
+        MinHeight = 68, VerticalAlignment = VerticalAlignment.Center, Child = Row(key, help, editor, out info)
     };
 
     private void Refresh()

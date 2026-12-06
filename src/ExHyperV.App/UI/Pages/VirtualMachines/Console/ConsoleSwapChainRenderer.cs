@@ -146,18 +146,26 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
 
     public void Dispose()
     {
-        using var guard = renderGate.EnterScope();
-        if (disposed) return;
-        disposed = true;
-        if (readStalled)
+        bool releaseStalledNow = false;
+        using (renderGate.EnterScope())
         {
-            ThreadPool.QueueUserWorkItem(_ =>
+            if (disposed) return;
+            disposed = true;
+            if (readStalled)
             {
-                lock (renderGate) StopLateRead();
-                ReleaseStalledResources();
-            });
+                // Do not stop an in-flight GPU copy or release shared-slot leases / D3D11 device before
+                // the read fence (or fallback safety timer / hard timeout) settles, preventing DMA UAF.
+                if (HasPendingLateRead) return;
+                releaseStalledNow = true;
+            }
+            else
+            {
+                TearDownDevice();
+                return;
+            }
         }
-        else TearDownDevice();
+        if (releaseStalledNow)
+            ThreadPool.QueueUserWorkItem(_ => ReleaseStalledResources());
     }
 
     private int TryPresentCore(

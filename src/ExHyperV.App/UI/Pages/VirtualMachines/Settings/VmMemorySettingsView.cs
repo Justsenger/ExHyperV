@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using ExHyperV.App.Diagnostics;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared;
@@ -95,35 +96,35 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     {
         int hostMemMax = GetHostMemorySliderMaxMiB();
 
-        var startup = MemSlider(L10n.Get("Mem_Startup_Title"), nameof(VmMemorySettings.Startup),
+        var startup = MemSlider(L10n.Get("Mem_Startup_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.Startup))!,
             32, hostMemMax, "MiB", maxTyped: 0,
-            v => $"{v} MiB ({FormatGb(v, 1)})",
+            v => FormatMiBWithGb(v, 1),
             v => SnapMemoryValue(v, hostMemMax, 128, 80),
             L10n.Get("Mem_Startup_Desc"));
 
-        var weight = MemSlider(L10n.Get("Mem_Weight_Title"), nameof(VmMemorySettings.Weight),
+        var weight = MemSlider(L10n.Get("Mem_Weight_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.Weight))!,
             0, 10000, "", maxTyped: 10000,
             FormatMemoryWeightTooltip,
             v => (int)Math.Round(v / 100.0) * 100,
             L10n.Get("Mem_Weight_Desc"));
 
-        var dynSwitch = MemToggle(L10n.Get("Mem_Dynamic_Title"), nameof(VmMemorySettings.DynamicMemoryEnabled),
+        var dynSwitch = MemToggle(L10n.Get("Mem_Dynamic_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.DynamicMemoryEnabled))!,
             L10n.Get("Mem_Dynamic_Desc"));
         SettingsFieldPanel.SetSpan2(dynSwitch, true);
 
-        var minimum = MemSlider(L10n.Get("Mem_Min_Title"), nameof(VmMemorySettings.Minimum),
+        var minimum = MemSlider(L10n.Get("Mem_Min_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.Minimum))!,
             32, hostMemMax, "MiB", maxTyped: 0,
-            v => $"{v} MiB ({FormatGb(v, 1)})",
+            v => FormatMiBWithGb(v, 1),
             v => SnapMemoryValue(v, hostMemMax, 128, 80),
             L10n.Get("Mem_Min_Desc"));
 
-        var maximum = MemSlider(L10n.Get("Mem_Max_Title"), nameof(VmMemorySettings.Maximum),
+        var maximum = MemSlider(L10n.Get("Mem_Max_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.Maximum))!,
             32, hostMemMax, "MiB", maxTyped: 0,
-            v => $"{v} MiB ({FormatGb(v, 1)})",
+            v => FormatMiBWithGb(v, 1),
             v => SnapMemoryValue(v, hostMemMax, 256, 144),
             L10n.Get("Mem_Max_Desc"));
 
-        var buffer = MemSlider(L10n.Get("Mem_Buffer_Title"), nameof(VmMemorySettings.Buffer),
+        var buffer = MemSlider(L10n.Get("Mem_Buffer_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.Buffer))!,
             5, 2000, "%", maxTyped: 2000,
             v => $"{v}%",
             v => Math.Clamp((int)Math.Round(v / 5.0) * 5, 5, 2000),
@@ -135,21 +136,21 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private void BuildMmioGroup()
     {
-        var lowSize = MmioSlider(L10n.Get("Mem_LowMmio_Title"), nameof(VmMmioSettings.LowSizeMiB),
+        var lowSize = MmioSlider(L10n.Get("Mem_LowMmio_Title"), typeof(VmMmioSettings).GetProperty(nameof(VmMmioSettings.LowSizeMiB))!,
             128, 3584, "MiB", maxTyped: 3584,
-            v => $"{v} MiB ({FormatGb(v, 2)})",
+            v => FormatMiBWithGb(v, 2),
             v => (int)Math.Round(v / 128.0) * 128,
             L10n.Get("Mem_LowMmio_Desc"));
 
-        var highSize = MmioSlider(L10n.Get("Mem_HighMmio_Title"), nameof(VmMmioSettings.HighSizeMiB),
+        var highSize = MmioSlider(L10n.Get("Mem_HighMmio_Title"), typeof(VmMmioSettings).GetProperty(nameof(VmMmioSettings.HighSizeMiB))!,
             512, 262656, "MiB", maxTyped: 262656,
-            v => $"{v} MiB ({FormatGb(v, 1)})",
+            v => FormatMiBWithGb(v, 1),
             v => (int)Math.Round(v / 512.0) * 512,
             L10n.Get("Mem_HighMmio_Desc"));
 
-        var highBase = MmioSlider(L10n.Get("Mem_HighBase_Title"), nameof(VmMmioSettings.HighBaseMiB),
+        var highBase = MmioSlider(L10n.Get("Mem_HighBase_Title"), typeof(VmMmioSettings).GetProperty(nameof(VmMmioSettings.HighBaseMiB))!,
             4096, 262144, "MiB", maxTyped: 1073741824,
-            v => $"{v} MiB ({FormatGb(v, 1)})",
+            v => FormatMiBWithGb(v, 1),
             v => (int)Math.Round(v / 1024.0) * 1024,
             L10n.Get("Mem_HighBase_Desc"));
 
@@ -158,7 +159,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private void BuildPagesGroup()
     {
-        var dynAlignment = MemChoice(L10n.Get("Mem_DynAlign_Title"), nameof(VmMemorySettings.DynMemOperationAlignment),
+        var dynAlignment = MemChoice(L10n.Get("Mem_DynAlign_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.DynMemOperationAlignment))!,
             [
                 new(0u, L10n.Get("Mem_Align_Disabled")),
                 new(1u, L10n.Get("Mem_Align_Standard")),
@@ -169,9 +170,9 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             description: L10n.Get("Mem_DynAlign_Desc"));
 
         int hostMemMax = GetHostMemorySliderMaxMiB();
-        var maxNumaBlocks = MemSlider(L10n.Get("Mem_NumaBlocks_Title"), nameof(VmMemorySettings.MaxMemoryBlocksPerNumaNode),
+        var maxNumaBlocks = MemSlider(L10n.Get("Mem_NumaBlocks_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.MaxMemoryBlocksPerNumaNode))!,
             32, hostMemMax, "MiB", maxTyped: 0,
-            v => $"{v} MiB ({FormatGb(v, 1)})",
+            v => FormatMiBWithGb(v, 1),
             v => SnapMemoryValue(v, hostMemMax, 1024, 512),
             L10n.Get("Mem_NumaBlocks_Desc"));
         SettingsFieldPanel.SetSpan2(maxNumaBlocks, true);
@@ -181,7 +182,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private void BuildMappingGroup()
     {
-        var backingType = MemChoice(L10n.Get("Mem_BackingType_Title"), nameof(VmMemorySettings.BackingType),
+        var backingType = MemChoice(L10n.Get("Mem_BackingType_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.BackingType))!,
             [
                 new((byte)0, L10n.Get("Mem_Backing_Physical")),
                 new((byte)1, L10n.Get("Mem_Backing_Virtual")),
@@ -190,7 +191,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             width: 430, span2: true,
             description: L10n.Get("Mem_BackingType_Desc"));
 
-        var backingPageSize = MemChoice(L10n.Get("Mem_BackingPageSize_Title"), nameof(VmMemorySettings.BackingPageSize),
+        var backingPageSize = MemChoice(L10n.Get("Mem_BackingPageSize_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.BackingPageSize))!,
             [
                 new((byte)0, L10n.Get("Mem_PageSize_Default")),
                 new((byte)1, L10n.Get("Mem_PageSize_Large")),
@@ -199,16 +200,16 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             width: 390, span2: true,
             description: L10n.Get("Mem_BackingPageSize_Desc"));
 
-        var coldHint = MemToggle(L10n.Get("Mem_ColdHint_Title"), nameof(VmMemorySettings.EnableColdHint),
+        var coldHint = MemToggle(L10n.Get("Mem_ColdHint_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.EnableColdHint))!,
             L10n.Get("Mem_ColdHint_Desc"));
-        var hotHint = MemToggle(L10n.Get("Mem_HotHint_Title"), nameof(VmMemorySettings.EnableHotHint),
+        var hotHint = MemToggle(L10n.Get("Mem_HotHint_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.EnableHotHint))!,
             L10n.Get("Mem_HotHint_Desc"));
 
-        var epf = MemToggle(L10n.Get("Mem_Epf_Title"), nameof(VmMemorySettings.EnableEpf),
+        var epf = MemToggle(L10n.Get("Mem_Epf_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.EnableEpf))!,
             L10n.Get("Mem_Epf_Desc"));
-        var compression = MemToggle(L10n.Get("Mem_Compression_Title"), nameof(VmMemorySettings.EnablePrivateCompressionStore),
+        var compression = MemToggle(L10n.Get("Mem_Compression_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.EnablePrivateCompressionStore))!,
             L10n.Get("Mem_Compression_Desc"));
-        var gpaPinning = MemToggle(L10n.Get("Mem_GpaPinning_Title"), nameof(VmMemorySettings.EnableGpaPinning),
+        var gpaPinning = MemToggle(L10n.Get("Mem_GpaPinning_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.EnableGpaPinning))!,
             L10n.Get("Mem_GpaPinning_Desc"));
         SettingsFieldPanel.SetSpan2(gpaPinning, true);
 
@@ -217,7 +218,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private void BuildSecurityGroup()
     {
-        var encPolicy = MemChoice(L10n.Get("Mem_EncPolicy_Title"), nameof(VmMemorySettings.MemoryEncryptionPolicy),
+        var encPolicy = MemChoice(L10n.Get("Mem_EncPolicy_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.MemoryEncryptionPolicy))!,
             [
                 new((byte)0, L10n.Get("Mem_Enc_Disabled")),
                 new((byte)1, L10n.Get("Mem_Enc_IfSupported")),
@@ -226,11 +227,11 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             width: 400, span2: true,
             description: L10n.Get("Mem_EncPolicy_Desc"));
 
-        var sgxEnabled = MemToggle(L10n.Get("Mem_Sgx_Title"), nameof(VmMemorySettings.SgxEnabled),
+        var sgxEnabled = MemToggle(L10n.Get("Mem_Sgx_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.SgxEnabled))!,
             L10n.Get("Mem_Sgx_Desc"));
         SettingsFieldPanel.SetSpan2(sgxEnabled, true);
 
-        var sgxControlMode = MemChoice(L10n.Get("Mem_SgxMode_Title"), nameof(VmMemorySettings.SgxLaunchControlMode),
+        var sgxControlMode = MemChoice(L10n.Get("Mem_SgxMode_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.SgxLaunchControlMode))!,
             [
                 new(0u, L10n.Get("Mem_SgxMode_Deny")),
                 new(1u, L10n.Get("Mem_SgxMode_ReadOnly")),
@@ -239,14 +240,14 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             width: 360, span2: true,
             description: L10n.Get("Mem_SgxMode_Desc"));
 
-        var sgxSize = MemSlider(L10n.Get("Mem_SgxSize_Title"), nameof(VmMemorySettings.SgxSize),
+        var sgxSize = MemSlider(L10n.Get("Mem_SgxSize_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.SgxSize))!,
             2, 4096, "MiB", maxTyped: 1048576,
             v => v >= 1024 ? $"{v} MiB ({FormatGb(v, 1)})" : $"{v} MiB",
             v => Math.Max(2, (int)Math.Round(v / 2.0) * 2),
             L10n.Get("Mem_SgxSize_Desc"));
         SettingsFieldPanel.SetSpan2(sgxSize, true);
 
-        var sgxDefault = MemString(L10n.Get("Mem_SgxDefault_Title"), nameof(VmMemorySettings.SgxLaunchControlDefault),
+        var sgxDefault = MemString(L10n.Get("Mem_SgxDefault_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.SgxLaunchControlDefault))!,
             width: 310, placeholder: L10n.Get("Mem_SgxDefault_Placeholder"),
             description: L10n.Get("Mem_SgxDefault_Desc"));
         SettingsFieldPanel.SetSpan2(sgxDefault, true);
@@ -256,7 +257,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
 
     private void BuildExtensionsGroup()
     {
-        var trackingState = MemChoice(L10n.Get("Mem_TrackingState_Title"), nameof(VmMemorySettings.MemoryAccessTrackingState),
+        var trackingState = MemChoice(L10n.Get("Mem_TrackingState_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.MemoryAccessTrackingState))!,
             [
                 new((byte)0, L10n.Get("Mem_Tracking_Disabled")),
                 new((byte)1, L10n.Get("Mem_Tracking_Enabled")),
@@ -265,7 +266,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             width: 430, span2: true,
             description: L10n.Get("Mem_TrackingState_Desc"));
 
-        var trackingPolicy = MemChoice(L10n.Get("Mem_TrackingPolicy_Title"), nameof(VmMemorySettings.MemoryAccessTrackingPolicy),
+        var trackingPolicy = MemChoice(L10n.Get("Mem_TrackingPolicy_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.MemoryAccessTrackingPolicy))!,
             [
                 new((byte)0, L10n.Get("Common_Auto")),
                 new((byte)1, L10n.Get("Mem_Align_Standard")),
@@ -275,7 +276,7 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             width: 400, span2: true,
             description: L10n.Get("Mem_TrackingPolicy_Desc"));
 
-        var cxl = MemToggle(L10n.Get("Mem_Cxl_Title"), nameof(VmMemorySettings.CxlEnabled),
+        var cxl = MemToggle(L10n.Get("Mem_Cxl_Title"), typeof(VmMemorySettings).GetProperty(nameof(VmMemorySettings.CxlEnabled))!,
             L10n.Get("Mem_Cxl_Desc"));
         SettingsFieldPanel.SetSpan2(cxl, true);
 
@@ -329,12 +330,12 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     }
 
     private Grid MemSlider(
-        string title, string property,
+        string title, PropertyInfo prop,
         int sliderMin, int sliderMax, string unitText, int maxTyped,
         Func<int, string> formatTooltip, Func<int, int> snapValue,
         string description)
     {
-        var prop = typeof(VmMemorySettings).GetProperty(property)!;
+        string property = prop.Name;
         var adapter = new CustomSliderAdapter(
             sliderMin, sliderMax,
             val => val == null
@@ -361,12 +362,11 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
     }
 
     private Grid MmioSlider(
-        string title, string property,
+        string title, PropertyInfo prop,
         int sliderMin, int sliderMax, string unitText, int maxTyped,
         Func<int, string> formatTooltip, Func<int, int> snapValue,
         string description)
     {
-        var prop = typeof(VmMmioSettings).GetProperty(property)!;
         var adapter = new CustomSliderAdapter(
             sliderMin, sliderMax,
             val => val == null ? sliderMin : Math.Max(sliderMin, Convert.ToInt32(Math.Min(int.MaxValue, Convert.ToUInt64(val, CultureInfo.InvariantCulture)))),
@@ -389,9 +389,9 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         return row;
     }
 
-    private Grid MemToggle(string title, string property, string description)
+    private Grid MemToggle(string title, PropertyInfo prop, string description)
     {
-        var prop = typeof(VmMemorySettings).GetProperty(property)!;
+        string property = prop.Name;
         var field = new SettingFieldEditor(prop, SettingEditorKind.Toggle, deferred: true);
         field.HideApplyButton();
         field.ValueEdited += () => OnFieldEdited(property);
@@ -404,9 +404,9 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         return row;
     }
 
-    private Grid MemChoice(string title, string property, SettingOption[] options, double width, bool span2, string description)
+    private Grid MemChoice(string title, PropertyInfo prop, SettingOption[] options, double width, bool span2, string description)
     {
-        var prop = typeof(VmMemorySettings).GetProperty(property)!;
+        string property = prop.Name;
         var field = new SettingFieldEditor(prop, SettingEditorKind.Choice, options, deferred: true);
         field.HideApplyButton();
         field.ValueEdited += () => OnFieldEdited(property);
@@ -422,9 +422,9 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
         return row;
     }
 
-    private Grid MemString(string title, string property, double width, string placeholder, string description)
+    private Grid MemString(string title, PropertyInfo prop, double width, string placeholder, string description)
     {
-        var prop = typeof(VmMemorySettings).GetProperty(property)!;
+        string property = prop.Name;
         var field = new SettingFieldEditor(prop, SettingEditorKind.Text, deferred: true);
         field.HideApplyButton();
         field.ValueEdited += () => OnFieldEdited(property);
@@ -772,6 +772,13 @@ public sealed partial class VmMemorySettingsView : VmSettingsView
             if (proposed.Startup > proposed.Maximum)
                 throw new InvalidOperationException(L10n.Format("Mem_Val_StartupGtMax", proposed.Startup, proposed.Maximum));
         }
+    }
+
+    private static string FormatMiBWithGb(int mib, int maxDecimals)
+    {
+        double gb = mib / 1024.0;
+        if (Math.Round(gb, maxDecimals) <= 0) return $"{mib} MiB";
+        return $"{mib} MiB ({FormatGb(mib, maxDecimals)})";
     }
 
     private static string FormatGb(int mib, int maxDecimals)

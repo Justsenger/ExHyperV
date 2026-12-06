@@ -414,7 +414,7 @@ public sealed partial class VmStorageSettingsView
     {
         bool available = c.Availability == VmPassthroughAvailability.Available;
         string title = c.Disk is { } disk ? disk.FriendlyName : c.OpticalDrive!.Model;
-        string sizeText = c.Disk is { } d2 ? $"{d2.SizeGiB:N1} GB" : c.OpticalDrive!.Drive;
+        string sizeText = c.Disk is { } d2 ? ByteSizeFormatter.FormatFromGiB(d2.SizeGiB, binary: false, decimals: 1, zeroText: "0 B") : c.OpticalDrive!.Drive;
         string[] subParts = c.Disk is { } d3
             ? [L10n.Format("Overview_DiskIndexed", d3.Number), d3.IsOffline == true ? L10n.Get("Storage_DiskOffline") : d3.IsOffline == false ? L10n.Get("Storage_DiskOnline") : ""]
             : [c.OpticalDrive!.Drive];

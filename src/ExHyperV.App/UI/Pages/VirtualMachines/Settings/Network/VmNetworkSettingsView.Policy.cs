@@ -53,7 +53,7 @@ public sealed partial class VmNetworkSettingsView
         if (policy is not { } draft) return;
         BeginPage(16);
         bypassNotice = null;
-        apply = Command(L10n.Get("Common_Apply"), async () => await RunAsync(() => ApplyPolicyAsync(draft)), accent: true);
+        apply = Command(L10n.Get("Common_Apply"), async () => await RunAsync(() => ApplyPolicyAsync(draft)), accent: true, enabled: false);
         var header = PivotHeader(this, ((string, string, bool, Action)[])[
             ("\uE71B", L10n.Get("Dash_Connect"), tab == PolicyTab.Connection, () => SelectTab(PolicyTab.Connection)),
             ("\uE8EC", "VLAN", tab == PolicyTab.Vlan, () => SelectTab(PolicyTab.Vlan)),
@@ -387,13 +387,20 @@ public sealed partial class VmNetworkSettingsView
     private void BuildSecurity(VmNetworkPolicyDraft draft, StackPanel cards, StackPanel group)
     {
         var a = draft.Values;
-        FrameworkElement ToggleCard(string title, string help, bool value, Action<bool> set, string? lockReason = null)
+        FrameworkElement ToggleCard(
+            string title,
+            string help,
+            bool value,
+            Action<bool> set,
+            string? lockReason = null,
+            string? infoNote = null,
+            SettingDisabledTone infoTone = SettingDisabledTone.ActionRequired)
         {
             var toggle = PortSwitch();
             toggle.IsOn = value;
             toggle.IsEnabled = lockReason == null;
             toggle.Toggled += (_, _) => { set(toggle.IsOn); UpdatePolicy(); };
-            return PortSetting(title, help, toggle, lockReason);
+            return PortSetting(title, help, toggle, lockReason, infoNote, infoTone);
         }
         cards.Children.Add(new SettingsFieldPanel
         {
@@ -413,13 +420,16 @@ public sealed partial class VmNetworkSettingsView
 
         string? reason = IovLock(draft);
         string help = L10n.Get("Net_SriovHelp");
-        if (draft.SwitchId is Guid id && !iovCapacities.ContainsKey(id))
-            help += L10n.Get("Net_UnknownHardwareHelp");
         // A configured synthetic adapter can still turn SR-IOV off after losing a capable switch.
         bool canClear = !a.IsLegacy && a.SriovEnabled && reason != null;
-        if (canClear) help += " " + reason;
+        string? infoNote = canClear
+            ? reason
+            : reason == null && draft.SwitchId is Guid id && !iovCapacities.ContainsKey(id)
+                ? L10n.Get("Net_UnknownHardwareHelp")
+                : null;
+        var infoTone = canClear ? SettingDisabledTone.ActionRequired : SettingDisabledTone.NotApplicable;
         cards.Children.Add(ToggleCard(L10n.Get("Net_Sriov"), help, a.SriovEnabled,
-            value => { a.SriovEnabled = value; if (canClear) RenderPolicy(); }, canClear ? null : reason));
+            value => { a.SriovEnabled = value; if (canClear) RenderPolicy(); }, canClear ? null : reason, infoNote, infoTone));
         bypassNotice = InlineBanner(L10n.Get("Net_SriovWarning"), InfoBarSeverity.Warning);
         group.Children.Add(bypassNotice);
     }

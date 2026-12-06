@@ -1,5 +1,6 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
@@ -11,7 +12,6 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml;
 using Microsoft.UI;
-using Windows.ApplicationModel.DataTransfer;
 using Windows.UI;
 
 namespace ExHyperV.App.UI.Pages.Host;
@@ -67,24 +67,24 @@ internal static class HostUiHelpers
     }
 
     internal static string DisplayRate(NetworkThroughputReading? reading) =>
-        reading is { Sample.IsValid: true, Throughput: { } rate } ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec) : "—";
+        reading is { Sample.IsValid: true, Throughput: { } rate } ? FormatCompactNetRate(rate.BytesSentPerSec, rate.BytesReceivedPerSec) : "--";
 
     internal static string AddressText(SwitchUpstreamAdapter nic, bool all = false)
     {
         var addresses = nic.Ipv4Addresses.OrderBy(ip => ip.StartsWith("169.254.", StringComparison.Ordinal))
             .Select(ip => nic.MediaKind != AdapterMediaKind.Tunnel && ip.StartsWith("169.254.", StringComparison.Ordinal) ? $"{ip} (APIPA)" : ip);
-        return all ? string.Join(", ", addresses.DefaultIfEmpty("—")) : addresses.Concat(nic.Ipv6Addresses).FirstOrDefault() ?? "—";
+        return all ? string.Join(", ", addresses.DefaultIfEmpty("--")) : addresses.Concat(nic.Ipv6Addresses).FirstOrDefault() ?? "--";
     }
 
     internal static string EndpointCount(HostNetworkInventory network, Guid id, int hosts)
     {
         var ports = network.ConnectedPorts(id).ToList();
-        return L10n.Format("Host_Net_EndpointCounts", network.EndpointsKnown ? ports.Select(p => p.Vm.VmId).Distinct().Count().ToString() : "—",
-            network.EndpointsKnown ? ports.Count.ToString() : "—", hosts);
+        return L10n.Format("Host_Net_EndpointCounts", network.EndpointsKnown ? ports.Select(p => p.Vm.VmId).Distinct().Count().ToString() : "--",
+            network.EndpointsKnown ? ports.Count.ToString() : "--", hosts);
     }
 
     internal static string UpstreamText(SwitchInfo sw) => sw.Uplinks.Count > 0
-        ? string.Join(", ", sw.Uplinks.Select(a => a.Name)) : sw.Upstream?.Name ?? "—";
+        ? string.Join(", ", sw.Uplinks.Select(a => a.Name)) : sw.Upstream?.Name ?? "--";
 
     internal static string FormatMediaTitle(AdapterMediaKind kind) => kind switch
     {
@@ -130,7 +130,8 @@ internal static class HostUiHelpers
         double b = Math.Max(0, bytesPerSec);
         if (b >= 1024d * 1024d * 1024d) return $"{b / (1024d * 1024d * 1024d):0.##} GB/s";
         if (b >= 1024d * 1024d) return $"{b / (1024d * 1024d):0.#} MB/s";
-        return $"{Math.Round(b / 1024d):0} KB/s";
+        if (b >= 1024d) return $"{b / 1024d:0.#} KB/s";
+        return b > 0 ? $"{Math.Max(1, Math.Round(b)):0} B/s" : "0 KB/s";
     }
 
     internal static string FormatLinkSpeed(ulong? bitsPerSec)
@@ -139,7 +140,8 @@ internal static class HostUiHelpers
         double bps = bitsPerSec.Value;
         if (bps >= 1_000_000_000) return $"{bps / 1_000_000_000:0.##} Gbps";
         if (bps >= 1_000_000) return $"{bps / 1_000_000:0.##} Mbps";
-        return $"{bps / 1_000:0} Kbps";
+        if (bps >= 1_000) return $"{bps / 1_000:0.#} Kbps";
+        return $"{bps:0} bps";
     }
 
     internal static string FormatMacWithDashes(string? rawMac)
@@ -183,13 +185,11 @@ internal static class HostUiHelpers
         string? Tooltip = null,
         bool Caution = false,
         bool Wide = false,
-        string? CopyValue = null, IReadOnlyList<string>? Badges = null);
+        IReadOnlyList<string>? Badges = null);
 
     internal static Grid BuildTitleFirstKvGrid(
         ElementTheme actualTheme,
-        IReadOnlyList<KvTileSpec> items,
-        Action<string>? onCopied = null,
-        Action<string>? onCopyFailed = null)
+        IReadOnlyList<KvTileSpec> items)
     {
         var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -227,7 +227,7 @@ internal static class HostUiHelpers
 
             cell.Children.Add(headRow);
 
-            string displayVal = string.IsNullOrWhiteSpace(item.StateText) ? "—" : item.StateText;
+            string displayVal = string.IsNullOrWhiteSpace(item.StateText) ? "--" : item.StateText;
             var stateBlock = new TextBlock
             {
                 Text = displayVal,
@@ -276,56 +276,6 @@ internal static class HostUiHelpers
             }
         }
         return grid;
-    }
-
-    internal static Button CreateInlineCopyButton(
-        string copyValue,
-        string label,
-        Brush iconBrush,
-        Action<string>? onCopied = null,
-        Action<string>? onCopyFailed = null)
-    {
-        var icon = new FontIcon
-        {
-            Glyph = "\uE8C8",
-            FontSize = 11.5,
-            Foreground = iconBrush
-        };
-        var button = new Button
-        {
-            Content = icon,
-            Width = 22,
-            Height = 20,
-            MinWidth = 22,
-            MinHeight = 20,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(4),
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        ToolTipService.SetToolTip(button, L10n.Format("Dev_CopyValueTooltip", copyValue));
-        AutomationProperties.SetName(button, L10n.Format("Dev_CopyValueAria", label, copyValue));
-        button.Click += async (_, _) =>
-        {
-            try
-            {
-                var data = new DataPackage();
-                data.SetText(copyValue);
-                Clipboard.SetContent(data);
-                onCopied?.Invoke(copyValue);
-                icon.Glyph = "\uE73E";
-                ToolTipService.SetToolTip(button, L10n.Get("Dev_Copied"));
-                await Task.Delay(1600);
-                icon.Glyph = "\uE8C8";
-                ToolTipService.SetToolTip(button, L10n.Format("Dev_CopyValueTooltip", copyValue));
-            }
-            catch (Exception error)
-            {
-                onCopyFailed?.Invoke(L10n.Format("Dev_CopyFailed", error.Message));
-            }
-        };
-        return button;
     }
 
     internal static readonly Color OtherConsumerColor = Color.FromArgb(255, 0x4B, 0x55, 0x63);
@@ -450,7 +400,8 @@ internal static class HostUiHelpers
 
     internal static string FormatVramSize(ulong? memoryBytes)
     {
-        if (memoryBytes is not { } bytes) return "—";
-        return bytes >= 1024UL * 1024 * 1024 ? $"{bytes / 1073741824.0:0.#} GB" : $"{bytes / 1048576.0:0} MB";
+        if (memoryBytes is not { } bytes) return "--";
+        if (bytes == 0) return "0 MB";
+        return ByteSizeFormatter.FormatBytes(bytes, binary: false, maxDecimals: bytes >= 1024UL * 1024 * 1024 ? 1 : 0);
     }
 }

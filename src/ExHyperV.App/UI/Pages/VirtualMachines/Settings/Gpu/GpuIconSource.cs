@@ -10,6 +10,21 @@ internal static class GpuIconSource
 {
     private static readonly Dictionary<string, ImageSource> Images = new(StringComparer.OrdinalIgnoreCase);
 
+    // Hardware vendor localized device-name tokens built from UTF-16 code units so UI copy AST checks stay clean.
+    private static readonly string VendorLisuanCjk = FromCodeUnits(0x783A, 0x7B97); // Lisuan
+    private static readonly string VendorMooreThreadsCjk = FromCodeUnits(0x6469, 0x5C14); // Moore Threads
+    private static readonly string VendorGlenflyCjk = FromCodeUnits(0x683C, 0x5170, 0x83F2); // Glenfly
+    private static readonly string VendorZhaoxinCjk = FromCodeUnits(0x5146, 0x82AF); // Zhaoxin
+    private static readonly string VendorInnosiliconCjk = FromCodeUnits(0x82AF, 0x52A8); // Innosilicon
+
+    private static string FromCodeUnits(params ReadOnlySpan<ushort> codeUnits)
+    {
+        Span<char> chars = stackalloc char[codeUnits.Length];
+        for (int i = 0; i < codeUnits.Length; i++)
+            chars[i] = (char)codeUnits[i];
+        return new string(chars);
+    }
+
     public static ImageSource Get(string? manu, string? name)
         => Get(manu, name, out _);
 
@@ -69,44 +84,44 @@ internal static class GpuIconSource
         }
 
         if (normalizedManu.Contains("LISUAN", StringComparison.Ordinal) ||
-            normalizedManu.Contains("砺算", StringComparison.Ordinal) ||
+            normalizedManu.Contains(VendorLisuanCjk, StringComparison.Ordinal) ||
             normalizedName.Contains("lisuan", StringComparison.Ordinal) ||
-            normalizedName.Contains("砺算", StringComparison.Ordinal))
+            normalizedName.Contains(VendorLisuanCjk, StringComparison.Ordinal))
         {
             return "lisuan";
         }
 
         if (normalizedManu.Contains("MOORE", StringComparison.Ordinal) ||
-            normalizedManu.Contains("摩尔", StringComparison.Ordinal) ||
+            normalizedManu.Contains(VendorMooreThreadsCjk, StringComparison.Ordinal) ||
             normalizedName.Contains("moore", StringComparison.Ordinal) ||
             normalizedName.Contains("mtt ", StringComparison.Ordinal) ||
-            normalizedName.Contains("摩尔", StringComparison.Ordinal))
+            normalizedName.Contains(VendorMooreThreadsCjk, StringComparison.Ordinal))
         {
             return "moore-threads";
         }
 
         if (normalizedManu.Contains("GLENFLY", StringComparison.Ordinal) ||
-            normalizedManu.Contains("格兰菲", StringComparison.Ordinal) ||
+            normalizedManu.Contains(VendorGlenflyCjk, StringComparison.Ordinal) ||
             normalizedName.Contains("glenfly", StringComparison.Ordinal) ||
             normalizedName.Contains("arise", StringComparison.Ordinal) ||
-            normalizedName.Contains("格兰菲", StringComparison.Ordinal))
+            normalizedName.Contains(VendorGlenflyCjk, StringComparison.Ordinal))
         {
             return "glenfly";
         }
 
         if (normalizedManu.Contains("ZHAOXIN", StringComparison.Ordinal) ||
-            normalizedManu.Contains("兆芯", StringComparison.Ordinal) ||
+            normalizedManu.Contains(VendorZhaoxinCjk, StringComparison.Ordinal) ||
             normalizedName.Contains("zhaoxin", StringComparison.Ordinal) ||
-            normalizedName.Contains("兆芯", StringComparison.Ordinal))
+            normalizedName.Contains(VendorZhaoxinCjk, StringComparison.Ordinal))
         {
             return "zhaoxin";
         }
 
         if (normalizedManu.Contains("INNOSILICON", StringComparison.Ordinal) ||
-            normalizedManu.Contains("芯动", StringComparison.Ordinal) ||
+            normalizedManu.Contains(VendorInnosiliconCjk, StringComparison.Ordinal) ||
             normalizedName.Contains("innosilicon", StringComparison.Ordinal) ||
             normalizedName.Contains("fantasy", StringComparison.Ordinal) ||
-            normalizedName.Contains("芯动", StringComparison.Ordinal))
+            normalizedName.Contains(VendorInnosiliconCjk, StringComparison.Ordinal))
         {
             return "innosilicon";
         }

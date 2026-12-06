@@ -225,8 +225,7 @@ public sealed partial class VmDeviceOperationsView
         string? capacityLabel = null;
         if (info.Capacity > 0)
         {
-            string size = info.Capacity >= (1L << 30)
-                ? $"{info.Capacity / (double)(1L << 30):0.##} GiB" : $"{info.Capacity / (double)(1L << 20):0.##} MiB";
+            string size = ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatBytes(info.Capacity, binary: true, maxDecimals: 2);
             capacityLabel = info.Letters.Length > 0
                 ? $"{size}（{string.Join(" / ", info.Letters.Select(letter => $"{letter}:"))}）"
                 : size;

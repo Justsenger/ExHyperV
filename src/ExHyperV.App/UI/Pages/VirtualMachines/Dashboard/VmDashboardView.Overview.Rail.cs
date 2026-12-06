@@ -249,7 +249,8 @@ public sealed partial class VmDashboardView
             && key.StartsWith("net:", StringComparison.Ordinal);
         selectedOverviewKey = key;
         if (switchedToNetwork) WakeMetricPoll();
-        if (key == "cpu" && current != null && IsLoaded) cpuNameTask ??= LoadHostCpuDisplayNameAsync();
+        if (key == "cpu" && current != null && !stopped)
+            cpuNameTask ??= TrackDashboardWork(LoadHostCpuDisplayNameAsync());
 
         CpuDetailPanel.Visibility = key == "cpu" ? Visibility.Visible : Visibility.Collapsed;
         MemoryDetailPanel.Visibility = key == "mem" ? Visibility.Visible : Visibility.Collapsed;

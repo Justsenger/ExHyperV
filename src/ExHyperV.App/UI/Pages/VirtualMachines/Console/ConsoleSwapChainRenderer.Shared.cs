@@ -13,49 +13,118 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer
     private readonly ExHyperV.ConsoleIpc.ConsoleGpuReadFence readFence = new();
     private readonly Dictionary<int, (nint Texture, nint Mutex)> sharedSlots = [];
 
+    private const int LateReadHardTimeoutMs = 30000;
+    private const int LateReadNoFenceDelayMs = 5000;
     private ConsoleGpuReadFence.PendingReadTracker? pendingFence;
     private IConsoleGpuLeaseToken? pendingLease;
     private RegisteredWaitHandle? pendingWait;
+    private Timer? pendingFallbackTimer;
     private nint pendingTexture, pendingDevice;
     private int stalledResourcesReleased;
+    internal bool HasPendingLateRead => pendingWait != null || pendingFence != null || pendingFallbackTimer != null;
 
     internal int LastSharedPresentHr { get; private set; }
 
     private void WatchLateRead(ConsoleGpuFrame frame)
     {
-        pendingFence = readFence.DetachPendingFence();
+        var fence = readFence.DetachPendingFence();
         pendingLease = frame.DetachLeaseCompletion();
         pendingTexture = sharedSlots[frame.Slot].Texture;
         pendingDevice = device;
         ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(pendingTexture, 1))(pendingTexture);
         ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(pendingDevice, 1))(pendingDevice);
-        if (pendingFence == null) return;
         long start = Environment.TickCount64, sequence = frame.Sequence;
         ulong epoch = frame.Epoch;
-        pendingWait = ThreadPool.RegisterWaitForSingleObject(pendingFence.WaitHandle, (_, _) =>
+        if (fence == null)
         {
-            lock (renderGate)
-            {
-                if (pendingFence?.IsComplete != true) return;
-                pendingLease?.Complete();
-                StopLateRead();
-            }
-            ReleaseStalledResources();
-            log("GpuLateReadCompleted", $"elapsedMs={Environment.TickCount64 - start} epoch={epoch} seq={sequence}");
-            onLateReadCompleted?.Invoke();
-        }, null, 30000, false);
+            log("GpuLateReadNoFenceFallback", $"delayMs={LateReadNoFenceDelayMs} epoch={epoch} seq={sequence}");
+            pendingFallbackTimer = new Timer(_ => OnLateReadFallbackTimer(start, epoch, sequence),
+                null, LateReadNoFenceDelayMs, Timeout.Infinite);
+            return;
+        }
+        pendingFence = fence;
+        long deadline = start + LateReadHardTimeoutMs;
+        ArmLateReadWait(fence, start, deadline, epoch, sequence);
     }
 
-    // After quarantine no caller can submit work. Final driver releases run off the render gate.
+    private void ArmLateReadWait(ConsoleGpuReadFence.PendingReadTracker fence, long start, long deadline, ulong epoch, long sequence)
+    {
+        int timeoutMs = (int)Math.Clamp(deadline - Environment.TickCount64, 1, LateReadHardTimeoutMs);
+        pendingWait = ThreadPool.RegisterWaitForSingleObject(
+            fence.WaitHandle,
+            (_, timedOut) => OnLateReadSignaled(start, deadline, epoch, sequence, timedOut),
+            null,
+            timeoutMs,
+            executeOnlyOnce: true);
+    }
+
+    private void OnLateReadFallbackTimer(long start, ulong epoch, long sequence)
+    {
+        bool wasDisposed;
+        using (renderGate.EnterScope())
+        {
+            if (pendingFallbackTimer == null) return;
+            wasDisposed = disposed;
+            StopLateRead();
+        }
+        ReleaseStalledResources();
+        log("GpuLateReadFallbackReleased", $"elapsedMs={Environment.TickCount64 - start} epoch={epoch} seq={sequence} disposed={wasDisposed}");
+        if (!wasDisposed) onLateReadCompleted?.Invoke();
+    }
+
+    private void OnLateReadSignaled(long start, long deadline, ulong epoch, long sequence, bool timedOut)
+    {
+        bool completed;
+        bool deviceRemoved;
+        bool wasDisposed;
+        using (renderGate.EnterScope())
+        {
+            if (pendingFence == null) return;
+            pendingWait?.Unregister(null);
+            pendingWait = null;
+            completed = pendingFence.IsComplete;
+            deviceRemoved = !completed && pendingDevice != 0 && ConsoleGpuReadFence.GetDeviceRemovedReason(pendingDevice) < 0;
+            if (!completed && !deviceRemoved && !timedOut)
+            {
+                long remaining = deadline - Environment.TickCount64;
+                if (remaining > 0)
+                {
+                    ArmLateReadWait(pendingFence, start, deadline, epoch, sequence);
+                    return;
+                }
+            }
+            if (completed)
+                pendingLease?.Complete();
+            wasDisposed = disposed;
+            StopLateRead();
+        }
+        ReleaseStalledResources();
+        long elapsed = Environment.TickCount64 - start;
+        if (completed || deviceRemoved)
+        {
+            log("GpuLateReadCompleted", $"elapsedMs={elapsed} epoch={epoch} seq={sequence} completed={completed} deviceRemoved={deviceRemoved}");
+            if (!wasDisposed) onLateReadCompleted?.Invoke();
+        }
+        else
+        {
+            log("GpuLateReadHardTimeout", $"elapsedMs={elapsed} epoch={epoch} seq={sequence} disposed={wasDisposed}");
+        }
+    }
+
+    // After quarantine and late-read settlement, tear down D3D11 resources once under renderGate.
     private void ReleaseStalledResources()
     {
-        if (Interlocked.Exchange(ref stalledResourcesReleased, 1) == 0) TearDownDevice();
+        if (Interlocked.Exchange(ref stalledResourcesReleased, 1) != 0) return;
+        using var guard = renderGate.EnterScope();
+        TearDownDevice();
     }
 
     private void StopLateRead()
     {
         pendingWait?.Unregister(null);
         pendingWait = null;
+        pendingFallbackTimer?.Dispose();
+        pendingFallbackTimer = null;
         pendingLease?.Dispose();
         pendingLease = null;
         pendingFence?.Dispose();

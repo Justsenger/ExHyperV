@@ -29,6 +29,7 @@ public sealed partial class VmAddView
     private bool livePreviewEnabled = LoadLivePreviewPreference();
     private bool livePreviewDebugOverride;
     private CancellationTokenSource? livePreviewCts;
+    private Task livePreviewTask = Task.CompletedTask;
     private Guid livePreviewVm;
     private WriteableBitmap? livePreviewBitmap;
     private sealed record EditionChoice(int Index, IReadOnlyList<string> Languages, bool IsLanguageLocked, bool RequiresPassword, bool IsServerCore);
@@ -296,8 +297,9 @@ public sealed partial class VmAddView
         if (livePreviewCts != null && livePreviewVm == InstallationVm.Value) return;
         StopInstallLivePreview(clearFrame: false);
         livePreviewVm = InstallationVm.Value;
-        livePreviewCts = new CancellationTokenSource();
-        _ = RunInstallLivePreviewLoopAsync(livePreviewVm, livePreviewCts.Token);
+        var cts = new CancellationTokenSource();
+        livePreviewCts = cts;
+        livePreviewTask = RunInstallLivePreviewLoopAsync(livePreviewVm, cts);
     }
 
     private void StopInstallLivePreview(bool clearFrame)
@@ -306,7 +308,6 @@ public sealed partial class VmAddView
         if (livePreviewCts != null)
         {
             try { livePreviewCts.Cancel(); } catch { }
-            livePreviewCts.Dispose();
             livePreviewCts = null;
         }
         if (clearFrame)
@@ -317,48 +318,57 @@ public sealed partial class VmAddView
         }
     }
 
-    private async Task RunInstallLivePreviewLoopAsync(Guid vm, CancellationToken token)
+    private async Task RunInstallLivePreviewLoopAsync(Guid vm, CancellationTokenSource cts)
     {
+        var token = cts.Token;
         byte[]? bgra = null;
-        while (!token.IsCancellationRequested)
+        try
         {
-            try
+            while (!token.IsCancellationRequested)
             {
-                var frame = await VmScreenshotSource.CaptureAsync(vm, 640, 480).ConfigureAwait(false);
-                if (token.IsCancellationRequested) return;
-                if (frame != null && !frame.IsEncoded && frame.Width > 0 && frame.Height > 0)
+                try
                 {
-                    int w = frame.Width, h = frame.Height;
-                    bgra = ConvertRgb565ToBgra(frame, bgra);
-                    byte[] pixels = bgra;
-                    var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    if (!DispatcherQueue.TryEnqueue(() =>
+                    var frame = await VmScreenshotSource.CaptureAsync(vm, 640, 480).WaitAsync(token).ConfigureAwait(false);
+                    if (token.IsCancellationRequested) return;
+                    if (frame != null && !frame.IsEncoded && frame.Width > 0 && frame.Height > 0)
                     {
-                        try
+                        int w = frame.Width, h = frame.Height;
+                        bgra = ConvertRgb565ToBgra(frame, bgra);
+                        byte[] pixels = bgra;
+                        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        if (!DispatcherQueue.TryEnqueue(() =>
                         {
-                            if (token.IsCancellationRequested || !livePreviewEnabled || InstallationVm != vm) return;
-                            if (livePreviewBitmap == null || livePreviewBitmap.PixelWidth != w || livePreviewBitmap.PixelHeight != h)
-                                livePreviewBitmap = new WriteableBitmap(w, h);
-                            using var stream = livePreviewBitmap.PixelBuffer.AsStream();
-                            stream.Seek(0, SeekOrigin.Begin);
-                            stream.Write(pixels, 0, w * h * 4);
-                            livePreviewBitmap.Invalidate();
-                            step4Preview.SetLiveFrame(livePreviewBitmap);
-                            step4Preview.SetLivePreview(available: true, enabled: true, hasFrame: true);
+                            try
+                            {
+                                if (token.IsCancellationRequested || !livePreviewEnabled || InstallationVm != vm) return;
+                                if (livePreviewBitmap == null || livePreviewBitmap.PixelWidth != w || livePreviewBitmap.PixelHeight != h)
+                                    livePreviewBitmap = new WriteableBitmap(w, h);
+                                using var stream = livePreviewBitmap.PixelBuffer.AsStream();
+                                stream.Seek(0, SeekOrigin.Begin);
+                                stream.Write(pixels, 0, w * h * 4);
+                                livePreviewBitmap.Invalidate();
+                                step4Preview.SetLiveFrame(livePreviewBitmap);
+                                step4Preview.SetLivePreview(available: true, enabled: true, hasFrame: true);
+                            }
+                            finally { applied.TrySetResult(); }
+                        }))
+                        {
+                            return;
                         }
-                        finally { applied.TrySetResult(); }
-                    }))
-                    {
-                        return;
+                        await applied.Task.ConfigureAwait(false);
                     }
-                    await applied.Task.ConfigureAwait(false);
                 }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-            catch { }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+                catch { }
 
-            try { await Task.Delay(1200, token).ConfigureAwait(false); }
-            catch (OperationCanceledException) { return; }
+                try { await Task.Delay(1200, token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(livePreviewCts, cts)) livePreviewCts = null;
+            cts.Dispose();
         }
     }
 

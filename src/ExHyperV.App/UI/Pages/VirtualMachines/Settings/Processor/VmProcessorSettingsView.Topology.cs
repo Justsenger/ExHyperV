@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
@@ -37,16 +38,16 @@ public sealed partial class VmProcessorSettingsView
 
     private void BuildTopologyGroup()
     {
-        var smtRow = Choice(L10n.Get("Cpu_Smt_Title"), nameof(VmProcessorSettings.SmtMode), VmProcessorCapability.SimultaneousMultithreading,
+        var smtRow = Choice(L10n.Get("Cpu_Smt_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.SmtMode))!, VmProcessorCapability.SimultaneousMultithreading,
             Options((SmtMode.Inherit, L10n.Get("Cpu_Smt_Inherit")), (SmtMode.SingleThread, L10n.Get("Cpu_Smt_Single")), (SmtMode.MultiThread, L10n.Get("Cpu_Smt_Multi"))),
             description: L10n.Get("Cpu_Smt_Desc"));
 
         // 隐藏的真实 WMI 绑定字段，由意图驱动拓扑滑块驱动
-        var numaPerSocketField = CreateHiddenField(nameof(VmProcessorSettings.MaxNumaNodesPerSocket), VmProcessorCapability.NumaNodesPerSocket);
-        var procPerNumaField = CreateHiddenField(nameof(VmProcessorSettings.MaxProcessorsPerNumaNode), VmProcessorCapability.ProcessorsPerNumaNode);
-        var l3Field = CreateHiddenField(nameof(VmProcessorSettings.MaxProcessorCountPerL3), VmProcessorCapability.ProcessorsPerL3Domain);
-        var clusterField = CreateHiddenField(nameof(VmProcessorSettings.MaxClusterCountPerSocket), VmProcessorCapability.ProcessorClustersPerSocket);
-        var l3WaysField = CreateHiddenField(nameof(VmProcessorSettings.L3CacheWays), VmProcessorCapability.L3CacheAssociativity);
+        var numaPerSocketField = CreateHiddenField(typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.MaxNumaNodesPerSocket))!, VmProcessorCapability.NumaNodesPerSocket);
+        var procPerNumaField = CreateHiddenField(typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.MaxProcessorsPerNumaNode))!, VmProcessorCapability.ProcessorsPerNumaNode);
+        var l3Field = CreateHiddenField(typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.MaxProcessorCountPerL3))!, VmProcessorCapability.ProcessorsPerL3Domain);
+        var clusterField = CreateHiddenField(typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.MaxClusterCountPerSocket))!, VmProcessorCapability.ProcessorClustersPerSocket);
+        var l3WaysField = CreateHiddenField(typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.L3CacheWays))!, VmProcessorCapability.L3CacheAssociativity);
 
         var (socketsRow, socketsSlider, socketsTxt, socketsHdr, socketsInfo) = BuildTopologyDiscreteSliderCard(
             L10n.Get("Cpu_Sockets_Title"), L10n.Get("Cpu_Sockets_Desc"),
@@ -146,7 +147,7 @@ public sealed partial class VmProcessorSettingsView
         topoClusterHeader = clusterHdr;
         topoClusterInfo = clusterInfo;
 
-        var l3PolicyRow = Choice(L10n.Get("Cpu_L3Policy_Title"), nameof(VmProcessorSettings.L3DistributionPolicy), VmProcessorCapability.L3ProcessorDistribution,
+        var l3PolicyRow = Choice(L10n.Get("Cpu_L3Policy_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.L3DistributionPolicy))!, VmProcessorCapability.L3ProcessorDistribution,
             Options((L3DistributionPolicy.SmallToLarge, L10n.Get("Cpu_L3Pol_S2L")), (L3DistributionPolicy.LargeToSmall, L10n.Get("Cpu_L3Pol_L2S")),
                 (L3DistributionPolicy.EvenSmallToLarge, L10n.Get("Cpu_L3Pol_EvenS2L")), (L3DistributionPolicy.EvenLargeToSmall, L10n.Get("Cpu_L3Pol_EvenL2S"))),
             description: L10n.Get("Cpu_L3Policy_Desc"));
@@ -259,9 +260,9 @@ public sealed partial class VmProcessorSettingsView
         return (row, slider, valText, header, info);
     }
 
-    private SettingFieldEditor CreateHiddenField(string property, VmProcessorCapability capability)
+    private SettingFieldEditor CreateHiddenField(PropertyInfo prop, VmProcessorCapability capability)
     {
-        var field = new SettingFieldEditor(typeof(VmProcessorSettings).GetProperty(property)!, SettingEditorKind.Text, deferred: true);
+        var field = new SettingFieldEditor(prop, SettingEditorKind.Text, deferred: true);
         field.ValueEdited += () => UpdateGroupActions(includePerfmon: false);
         fields.Add((field, capability));
         return field;
@@ -321,7 +322,7 @@ public sealed partial class VmProcessorSettingsView
         {
             static string? GetDisabledTip(SettingFieldEditor? ed) => ed != null ? ToolTipService.GetToolTip(ed) as string : null;
 
-            const string dynamicMemTopoTip = "开启动态内存时，虚拟 NUMA 与插槽拓扑会被 Hyper-V 自动折叠为单路单节点。";
+            string dynamicMemTopoTip = L10n.Get("Cpu_Cond_DynMemFoldTopology");
             bool baseSocketsOk = !uncertain && !dynamicMemoryEnabled && (procPerNumaEditor?.IsFieldEnabled ?? false) && (numaPerSocketEditor?.IsFieldEnabled ?? false);
             bool socketsEnabled = baseSocketsOk && counts.Length > 1;
             string? socketsReason = uncertain ? null

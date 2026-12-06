@@ -1,3 +1,4 @@
+using ExHyperV.App.UI.Shared;
 using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.App.UI.Shared.Controls;
 using Microsoft.UI;
@@ -675,23 +676,9 @@ internal static class HostTelemetryBarHelpers
         Child = icon
     };
 
-    internal static string FormatStorageSizeGb(double gb)
-    {
-        if (gb >= 1000)
-        {
-            double tb = gb / 1024.0;
-            return $"{tb:0.#} TB";
-        }
-        return $"{Math.Max(0, gb):0.0} GB";
-    }
+    internal static string FormatStorageSizeGb(double gb) =>
+        ByteSizeFormatter.FormatFromGiB(gb, binary: false, decimals: 1, trimTrailingZeros: gb >= 1000, tbThresholdGiB: 1000);
 
-    internal static string FormatStoragePairReading(double leftGb, double rightGb)
-    {
-        bool bothTb = leftGb >= 1000 && rightGb >= 1000;
-        if (bothTb)
-            return $"{leftGb / 1024.0:0.#} / {rightGb / 1024.0:0.#} TB";
-        if (rightGb >= 1000)
-            return $"{leftGb:0.0} GB / {rightGb / 1024.0:0.#} TB";
-        return $"{leftGb:0.0} / {rightGb:0.0} GB";
-    }
+    internal static string FormatStoragePairReading(double leftGb, double rightGb) =>
+        ByteSizeFormatter.FormatPairFromGiB(leftGb, rightGb, binary: false, decimals: 1, trimTbZeros: true, tbThresholdGiB: 1000);
 }

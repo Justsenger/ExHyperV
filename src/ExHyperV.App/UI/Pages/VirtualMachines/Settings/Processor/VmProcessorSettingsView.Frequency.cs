@@ -24,21 +24,21 @@ public sealed partial class VmProcessorSettingsView
         const int FreqStep = 100;
         const int FreqSteps = (FreqMax - FreqMin) / FreqStep; // 96
 
-        var minRow = HeaderValueCustomSlider(L10n.Get("Cpu_FreqMin_Title"), nameof(VmProcessorSettings.PerfCpuFreqMinMhz), VmProcessorCapability.FrequencyMinimum,
+        var minRow = HeaderValueCustomSlider(L10n.Get("Cpu_FreqMin_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PerfCpuFreqMinMhz))!, VmProcessorCapability.FrequencyMinimum,
             sliderMin: 0, sliderMax: FreqSteps + 1, unitText: "MHz", placeholder: L10n.Get("Common_Auto"), maxTypedValue: 20000, allowAutoZero: true,
             toSliderPos: val => val is uint u && u > 0 ? 1 + Math.Clamp((int)Math.Round((double)(Math.Clamp((int)u, FreqMin, FreqMax) - FreqMin) / FreqStep), 0, FreqSteps) : 0,
             fromSliderPos: pos => pos <= 0 ? 0u : (uint)(FreqMin + (pos - 1) * FreqStep),
             formatTooltip: pos => pos <= 0 ? L10n.Get("Cpu_FreqTooltip_Unlimited") : $"{FreqMin + (pos - 1) * FreqStep} MHz",
             description: L10n.Get("Cpu_FreqMin_Desc"));
 
-        var capRow = HeaderValueCustomSlider(L10n.Get("Cpu_FreqMax_Title"), nameof(VmProcessorSettings.PerfCpuFreqCapMhz), VmProcessorCapability.FrequencyMaximum,
+        var capRow = HeaderValueCustomSlider(L10n.Get("Cpu_FreqMax_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PerfCpuFreqCapMhz))!, VmProcessorCapability.FrequencyMaximum,
             sliderMin: 0, sliderMax: FreqSteps + 1, unitText: "MHz", placeholder: L10n.Get("Common_Auto"), maxTypedValue: 20000, allowAutoZero: true,
             toSliderPos: val => val is uint u && u > 0 ? 1 + Math.Clamp((int)Math.Round((double)(Math.Clamp((int)u, FreqMin, FreqMax) - FreqMin) / FreqStep), 0, FreqSteps) : 0,
             fromSliderPos: pos => pos <= 0 ? 0u : (uint)(FreqMin + (pos - 1) * FreqStep),
             formatTooltip: pos => pos <= 0 ? L10n.Get("Cpu_FreqTooltip_Unlimited") : $"{FreqMin + (pos - 1) * FreqStep} MHz",
             description: L10n.Get("Cpu_FreqMax_Desc"));
 
-        freqDesiredRow = HeaderValueCustomSlider(L10n.Get("Cpu_FreqDesired_Title"), nameof(VmProcessorSettings.PerfCpuFreqDesiredMhz), VmProcessorCapability.DesiredFrequency,
+        freqDesiredRow = HeaderValueCustomSlider(L10n.Get("Cpu_FreqDesired_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PerfCpuFreqDesiredMhz))!, VmProcessorCapability.DesiredFrequency,
             sliderMin: 0, sliderMax: FreqSteps, unitText: "MHz", placeholder: "3500", maxTypedValue: 20000, allowAutoZero: false,
             toSliderPos: val => val is uint u && u > 0 ? Math.Clamp((int)Math.Round((double)(Math.Clamp((int)u, FreqMin, FreqMax) - FreqMin) / FreqStep), 0, FreqSteps) : 31,
             fromSliderPos: pos => (uint)(FreqMin + pos * FreqStep),
@@ -53,17 +53,17 @@ public sealed partial class VmProcessorSettingsView
             L10n.Get("Cpu_FreqMode_Desc"),
             freqModePill, span2: true, editor: desiredEditor);
 
-        freqEppRow = SingleRowCustomSlider(L10n.Get("Cpu_Epp_Title"), nameof(VmProcessorSettings.PerfCpuEnergyPerformancePreference), VmProcessorCapability.EnergyPerformancePreference,
+        freqEppRow = SingleRowCustomSlider(L10n.Get("Cpu_Epp_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PerfCpuEnergyPerformancePreference))!, VmProcessorCapability.EnergyPerformancePreference,
             sliderMin: 0, sliderMax: 256,
             toSliderPos: val => val is uint u ? 256 - Math.Clamp((int)u, 0, 255) : 0,
             fromSliderPos: pos => pos <= 0 ? null : (uint)(256 - Math.Clamp(pos, 1, 256)),
             formatTooltip: pos => pos <= 0 ? L10n.Get("Common_Auto") : pos == 1 ? L10n.Get("Cpu_Epp_Power") : pos <= 85 ? L10n.Get("Cpu_Epp_MorePower") : pos <= 171 ? L10n.Get("Cpu_Epp_Balanced") : pos < 256 ? L10n.Get("Cpu_Epp_MorePerf") : L10n.Get("Cpu_Epp_Perf"),
             description: L10n.Get("Cpu_Epp_Desc"));
 
-        freqWindowRow = Number(L10n.Get("Cpu_Window_Title"), nameof(VmProcessorSettings.PerfCpuAutonomousActivityWindow), VmProcessorCapability.AutonomousActivityWindow,
+        freqWindowRow = Number(L10n.Get("Cpu_Window_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PerfCpuAutonomousActivityWindow))!, VmProcessorCapability.AutonomousActivityWindow,
             description: L10n.Get("Cpu_Window_Desc"));
 
-        var ignoreHostRow = Toggle(L10n.Get("Cpu_IgnoreHostMax_Title"), nameof(VmProcessorSettings.PerfCpuIgnoreHostMaxFrequency), VmProcessorCapability.IgnoreHostFrequencyMaximum,
+        var ignoreHostRow = Toggle(L10n.Get("Cpu_IgnoreHostMax_Title"), typeof(VmProcessorSettings).GetProperty(nameof(VmProcessorSettings.PerfCpuIgnoreHostMaxFrequency))!, VmProcessorCapability.IgnoreHostFrequencyMaximum,
             L10n.Get("Cpu_IgnoreHostMax_Desc"));
 
         var minEditor = (SettingFieldEditor)minRow.Tag;

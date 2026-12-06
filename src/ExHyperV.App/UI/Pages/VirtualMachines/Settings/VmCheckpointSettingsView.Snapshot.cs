@@ -113,7 +113,7 @@ public sealed partial class VmSerialPortSettingsView
             DebuggerModeAvailable = true
         };
 
-        ports = [com1, com2];
+        ports = (VmSerialPort[])[com1, com2];
         vmName = "Windows 11 Dev";
         powerState = VmState.PoweredOff;
         lockReason = null;
@@ -143,7 +143,7 @@ public sealed partial class VmVtpmSettingsView
             KeyProtectorConfigured: true,
             LocalGuardianName: "UntrustedGuardian",
             LocalSigningThumbprint: "8F4A2C91E07B3D5612AC9904B7E81203D4C5A6B7",
-            AuthorizedHosts:
+            AuthorizedHosts: (VtpmHost[])
             [
                 new VtpmHost("UntrustedGuardian", "8F4A2C91E07B3D5612AC9904B7E81203D4C5A6B7", "51C9E002A4B87123F09D66E128A7C33490B1D2E3", IsLocal: true, IsOwner: true)
             ],
@@ -233,7 +233,7 @@ public sealed partial class VmDeviceOperationsView
             var mockUsbPicker = new ConsoleDeviceList(
                 CanChange: true,
                 CanSelectFile: false,
-                Items:
+                Items: (ConsoleDeviceItem[])
                 [
                     new ConsoleDeviceItem(
                         "usb-2",
@@ -274,7 +274,7 @@ public sealed partial class VmDeviceOperationsView
             var mockUsb = new ConsoleDeviceList(
                 CanChange: true,
                 CanSelectFile: false,
-                Items:
+                Items: (ConsoleDeviceItem[])
                 [
                     new ConsoleDeviceItem(
                         "usb-1",
@@ -296,7 +296,7 @@ public sealed partial class VmDeviceOperationsView
             var mockCamera = new ConsoleDeviceList(
                 CanChange: true,
                 CanSelectFile: true,
-                Items:
+                Items: (ConsoleDeviceItem[])
                 [
                     new ConsoleDeviceItem("cam-1", "Logitech Brio 4K Stream Edition", false)
                 ]);

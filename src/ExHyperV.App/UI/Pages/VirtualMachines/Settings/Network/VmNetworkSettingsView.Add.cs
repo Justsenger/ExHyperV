@@ -1,6 +1,7 @@
 
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Appearance;
+using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
 using ExHyperV.Services;
 using ExHyperV.Tools;
@@ -91,10 +92,16 @@ public sealed partial class VmNetworkSettingsView
         return toggle;
     }
 
-    private FrameworkElement PortSetting(string title, string help, FrameworkElement control, string? lockReason = null)
+    private FrameworkElement PortSetting(
+        string title,
+        string help,
+        FrameworkElement control,
+        string? lockReason = null,
+        string? infoNote = null,
+        SettingDisabledTone infoTone = SettingDisabledTone.ActionRequired)
     {
         var label = SettingLabel(title, help, out var info);
-        info.SetDescription(help, lockReason);
+        info.SetDescription(help, lockReason ?? infoNote, lockReason != null ? SettingDisabledTone.ActionRequired : infoTone);
         control.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(control, title);
         var row = Split(label, control);

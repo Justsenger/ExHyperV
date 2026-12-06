@@ -49,7 +49,7 @@
     <value>Close</value>
   </data>
   <data name="Common_Unavailable" xml:space="preserve">
-    <value>—</value>
+    <value>--</value>
   </data>
   <data name="Action_RefreshStatus" xml:space="preserve">
     <value>Refresh status</value>
@@ -654,7 +654,7 @@ Reload failed: {1}</value>
     <value>PCIe topology</value>
   </data>
   <data name="Pcie_TopologyHelp" xml:space="preserve">
-    <value>Choose the PCIe topology presented to the guest. Mirroring the host requires PCIe emulation.</value>
+    <value>Choose the PCIe topology presented to the guest.</value>
   </data>
   <data name="Pcie_HostTopology" xml:space="preserve">
     <value>Mirror host</value>
@@ -675,7 +675,16 @@ Reload failed: {1}</value>
     <value>Enable the full SCSI command set</value>
   </data>
   <data name="Pcie_FullScsiHelp" xml:space="preserve">
-    <value>Allow the guest to read SMART data and use storage management tools on physical pass-through disks. This setting has no effect on VHDX disks and should normally remain off.</value>
+    <value>Applies only to physical pass-through disks attached to a virtual SCSI controller, not VHDX virtual disks or PCIe pass-through. Disabling command filtering allows the guest to read SMART data or use storage management tools. Keep this off unless needed.</value>
+  </data>
+  <data name="Pcie_FullScsiShielded" xml:space="preserve">
+    <value>Shielded mode is enabled in Advanced → Security. Turn it off and enable Disable VBS in Devices → vTPM first.</value>
+  </data>
+  <data name="Pcie_FullScsiRequiresVbsOptOut" xml:space="preserve">
+    <value>Enable Disable VBS in Devices → vTPM before turning this on</value>
+  </data>
+  <data name="Pcie_FullScsiRequiresVbsOptOutOff" xml:space="preserve">
+    <value>Turn off the virtual machine and enable Disable VBS in Devices → vTPM first</value>
   </data>
   <data name="Pcie_GuestMode" xml:space="preserve">
     <value>Guest presentation mode</value>
@@ -950,9 +959,6 @@ Reload failed: {1}</value>
   </data>
   <data name="Overview_MemoryUsageTrend" xml:space="preserve">
     <value>Memory usage</value>
-  </data>
-  <data name="Overview_VirtualProcessor" xml:space="preserve">
-    <value>Virtual Processor</value>
   </data>
   <data name="Overview_Cpu" xml:space="preserve">
     <value>CPU</value>
@@ -1387,7 +1393,7 @@ Reload failed: {1}</value>
     <value>Memory encryption</value>
   </data>
   <data name="Mem_EncPolicy_Desc" xml:space="preserve">
-    <value>Protects guest RAM with hardware encryption when supported by the host CPU.</value>
+    <value>Protects guest RAM with hardware encryption.</value>
   </data>
   <data name="Mem_Enc_Disabled" xml:space="preserve">
     <value>Disabled</value>
@@ -1402,7 +1408,7 @@ Reload failed: {1}</value>
     <value>SGX</value>
   </data>
   <data name="Mem_Sgx_Desc" xml:space="preserve">
-    <value>Enables Intel SGX confidential computing enclaves inside the VM (Intel CPUs only).</value>
+    <value>Enables Intel SGX confidential computing enclaves inside the VM.</value>
   </data>
   <data name="Mem_Info_SgxUnsupportedEnabled" xml:space="preserve">
     <value>This host does not support SGX. Turn SGX off in Confidential Computing, and once disabled it cannot be re-enabled.</value>
@@ -1546,7 +1552,7 @@ Reload failed: {1}</value>
     <value>Cores (vCPU)</value>
   </data>
   <data name="Cpu_Count_Desc" xml:space="preserve">
-    <value>Number of virtual CPU cores assigned to this VM (editable when off).</value>
+    <value>Number of virtual CPU cores assigned to this VM.</value>
   </data>
   <data name="Cpu_Reserve_Title" xml:space="preserve">
     <value>Reservation (%)</value>
@@ -1836,13 +1842,13 @@ Even: spread evenly across groups.</value>
     <value>Precise event sampling (PEBS)</value>
   </data>
   <data name="Cpu_Pebs_Desc" xml:space="preserve">
-    <value>Captures exact instruction address and register context during PMU sampling (requires PMU).</value>
+    <value>Captures exact instruction address and register context during PMU sampling.</value>
   </data>
   <data name="Cpu_Ipt_Title" xml:space="preserve">
     <value>Instruction trace (IPT)</value>
   </data>
   <data name="Cpu_Ipt_Desc" xml:space="preserve">
-    <value>Continuously records instruction execution trace in hardware for deep debugging (requires PMU).</value>
+    <value>Continuously records instruction execution trace in hardware for deep debugging.</value>
   </data>
   <data name="Cpu_FreqMin_Title" xml:space="preserve">
     <value>Minimum frequency (MHz)</value>
@@ -1939,7 +1945,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Hardware isolation extensions</value>
   </data>
   <data name="Cpu_HwIso_Desc" xml:space="preserve">
-    <value>Allows running nested hardware-encrypted isolated VMs (requires host support such as SEV-SNP).</value>
+    <value>Allows running nested hardware-encrypted isolated VMs.</value>
   </data>
   <data name="Cpu_HwIsoLimit_Title" xml:space="preserve">
     <value>Max hardware-isolated guests</value>
@@ -2560,7 +2566,7 @@ Fixed tries to hold the target MHz.</value>
     <value>Host Native NVMe</value>
   </data>
   <data name="Host_Set_NativeNvme_Desc" xml:space="preserve">
-    <value>Bypasses the legacy SCSI layer to access NVMe SSDs directly for higher random I/O throughput. Requires Windows Build 26100+ and a host restart.</value>
+    <value>Bypasses the legacy SCSI layer to access NVMe SSDs directly for higher random I/O throughput. Requires a host restart and some devices may be incompatible.</value>
   </data>
   <data name="Host_Set_NativeNvme_Restart" xml:space="preserve">
     <value>Host Native NVMe setting updated. Restart the host to apply changes.</value>
@@ -2836,7 +2842,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_DefaultResolutionHelp" xml:space="preserve">
-    <value>控制台使用基本会话时的默认窗口分辨率，需在关机状态下修改</value>
+    <value>控制台使用基本会话时的默认窗口分辨率</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_AllowHibernation" xml:space="preserve">
@@ -2868,7 +2874,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ConsoleHelp" xml:space="preserve">
-    <value>仅第 2 代虚拟机有效。关闭后会移除虚拟显示与键鼠，无法点击“连接”打开画面，适合纯 RDP、SSH 或 GPU 直通串流场景。</value>
+    <value>关闭后会移除虚拟显示与键鼠，基本会话与增强会话将不可用，适合改用 RDP、SSH 或 GPU 直通串流</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_LockOnDisconnect" xml:space="preserve">
@@ -2884,7 +2890,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_NumLockHelp" xml:space="preserve">
-    <value>开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘。第 1 代与第 2 代均支持（关机状态可修改）</value>
+    <value>开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Advanced_ConsoleShielded" xml:space="preserve">
@@ -3085,7 +3091,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_DebuggerHelp" xml:space="preserve">
-    <value>为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启，需配置命名管道后启用</value>
+    <value>为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Serial_DebuggerUnavailable" xml:space="preserve">
@@ -3713,7 +3719,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_LegacyAdapterHelp" xml:space="preserve">
-    <value>默认关闭，绝大多数系统请使用标准高速网卡。仅在第 1 代虚机安装 XP 等老旧系统，或需要传统 BIOS PXE 引导时开启。只能在关机状态添加，且不支持硬件加速。</value>
+    <value>默认关闭，绝大多数系统请使用标准高速网卡。适合安装 XP 等老旧系统，或需要传统 BIOS PXE 引导的场景，不支持硬件加速。</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_AddedConnected" xml:space="preserve">
@@ -3789,11 +3795,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_AddStaticMacHelp" xml:space="preserve">
-    <value>关闭时由地址池动态分配，开启后可手动指定 12 位十六进制静态 MAC 地址，仅关机状态下可设置</value>
+    <value>关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_ChangeStaticMacHelp" xml:space="preserve">
-    <value>关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址，仅关机状态下可修改</value>
+    <value>关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_StaticMacRequiresShutdown" xml:space="preserve">
@@ -3861,10 +3867,10 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_Querying" xml:space="preserve">
-    <value>—</value>
+    <value>--</value>
   </data>
   <data name="Common_NotRetrieved" xml:space="preserve">
-    <value>—</value>
+    <value>--</value>
   </data>
   <data name="Net_CopyFirstIpv4" xml:space="preserve">
     <value>复制首个 IPv4 地址</value>
@@ -4133,11 +4139,11 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
     <comment>TODO: en</comment>
   </data>
   <data name="Net_SriovHelp" xml:space="preserve">
-    <value>为虚拟机直通物理网卡硬件通道，需物理网卡与虚拟交换机同时支持，启用后将绕过软交换机策略、镜像与限速</value>
+    <value>为虚拟机直通物理网卡硬件通道，启用后将绕过软交换机策略、镜像与限速</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_UnknownHardwareHelp" xml:space="preserve">
-    <value>。无法读取所选交换机的硬件能力，实际支持情况由 Hyper-V 确认。</value>
+    <value>无法读取所选交换机的硬件能力，实际支持情况由 Hyper-V 确认</value>
     <comment>TODO: en</comment>
   </data>
   <data name="Net_Sriov" xml:space="preserve">
@@ -5090,6 +5096,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Settings_Enhanced" xml:space="preserve"><value>Enhanced session</value></data>
   <data name="Settings_LoggingHelp" xml:space="preserve"><value>Keep a local record of operations and errors. Rolling log files use up to 12 MiB.</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>Include routine monitoring samples to help investigate performance and sampling problems.</value></data>
+  <data name="Settings_VerboseRequiresLogging" xml:space="preserve"><value>Enable Runtime logging first.</value></data>
   <data name="Settings_LogManagement" xml:space="preserve"><value>Log management</value></data>
   <data name="Settings_LogHelp" xml:space="preserve"><value>Open the log folder, export a diagnostic ZIP with sensitive data excluded, or clear the retained logs.</value></data>
   <data name="Settings_DataFolder" xml:space="preserve"><value>Configuration and data folder</value></data>
@@ -5334,7 +5341,7 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="VmAdd_AdvDynMemTitle" xml:space="preserve"><value>Dynamic memory</value></data>
   <data name="VmAdd_AdvDynMemDesc" xml:space="preserve"><value>Allows Hyper-V to allocate memory dynamically based on guest workload (2 GB floor for Windows, 512 MB for other systems, up to 1 TB)</value></data>
   <data name="VmAdd_AdvIsolationTitle" xml:space="preserve"><value>Hardware isolation mode</value></data>
-  <data name="VmAdd_AdvIsolationDesc" xml:space="preserve"><value>Confidential computing or VBS isolation requires host hardware support</value></data>
+  <data name="VmAdd_AdvIsolationDesc" xml:space="preserve"><value>Enable Trusted Launch, VBS, or confidential computing hardware isolation for this VM.</value></data>
   <data name="VmAdd_AdvIgvmTitle" xml:space="preserve"><value>OpenHCL IGVM image</value></data>
   <data name="VmAdd_AdvancedHeader" xml:space="preserve"><value>Advanced options (generation, config version, isolation, and separate disk path)</value></data>
   <data name="VmAdd_Arm64NoGen1Hint" xml:space="preserve"><value>The current ARM64 host does not support Generation 1 VMs (no IDE controller)</value></data>
@@ -5690,4 +5697,6 @@ Replacing the key may require the BitLocker recovery key on the next boot. The p
   <data name="Net_SettingsAppliedItems" xml:space="preserve">
     <value>Applied {1} for “{0}”</value>
   </data>
+  <data name="Wizard_CreateInProgressCloseBlocked" xml:space="preserve"><value>Virtual machine creation is in progress. Please wait for it to finish before closing or switching views.</value></data>
+  <data name="Cpu_Cond_DynMemFoldTopology" xml:space="preserve"><value>When dynamic memory is enabled, Hyper-V folds virtual NUMA and socket topology into a single socket and single node.</value></data>
 </root>

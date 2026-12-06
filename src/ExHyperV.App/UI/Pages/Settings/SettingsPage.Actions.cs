@@ -26,8 +26,14 @@ public sealed partial class SettingsPage
     private void BuildLogs()
     {
         LogsSection.Children.Add(Card("Settings_EnableLogging", "Settings_LoggingHelp", logging));
-        var verboseRow = Card("Settings_VerboseDiagnostics", "Settings_VerboseHelp", verbose);
-        verbose.IsEnabledChanged += (_, _) => verboseRow.Opacity = verbose.IsEnabled ? 1 : .55;
+        var verboseRow = Card("Settings_VerboseDiagnostics", "Settings_VerboseHelp", verbose, out var verboseInfo);
+        void SyncVerboseState()
+        {
+            verboseRow.Opacity = verbose.IsEnabled ? 1 : .55;
+            verboseInfo.SetDescription(L10n.Get("Settings_VerboseHelp"), verbose.IsEnabled ? null : L10n.Get("Settings_VerboseRequiresLogging"));
+        }
+        verbose.IsEnabledChanged += (_, _) => SyncVerboseState();
+        SyncVerboseState();
         LogsSection.Children.Add(verboseRow);
         var actions = new WrapPanel { Spacing = 8 };
         actions.Children.Add(LogActionButton("Settings_ExportLogs", ExportLogsAsync));
@@ -170,8 +176,14 @@ public sealed partial class SettingsPage
     {
         var package = new DataPackage();
         package.SetText($"ExHyperV {AppUpdates.CurrentVersion}");
-        Clipboard.SetContent(package);
-        ShowSuccess(L10n.Get("Settings_VersionCopied"));
+        try
+        {
+            Clipboard.SetContent(package);
+            ShowSuccess(L10n.Get("Settings_VersionCopied"));
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+        }
     }
 
     private async Task CheckUpdateAsync()

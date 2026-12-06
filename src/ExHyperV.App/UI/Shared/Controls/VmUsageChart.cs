@@ -129,7 +129,7 @@ public sealed partial class VmUsageChart : Grid
         ToolTipService.SetToolTip(this, string.IsNullOrEmpty(captionText) ? label : $"{captionText}: {label}");
         Draw();
     }
-    public void SetUnavailable(string placeholder = "—")
+    public void SetUnavailable(string placeholder = "--")
     {
         if (samples.Count > 0) return;
         value.Text = placeholder;

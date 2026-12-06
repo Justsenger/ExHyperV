@@ -52,6 +52,10 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
     private bool isImmersive;
 
     internal event Action<bool>? ImmersiveRequested;
+    internal bool IsPageActive => pageActive && !stopping;
+
+    internal void InvalidateNetworkInventory() =>
+        inventory = inventory with { LoadedSlices = inventory.LoadedSlices & ~HostInventorySlices.Network };
 
     internal void SetWindowVisible(bool visible)
     {
@@ -186,6 +190,8 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         await EnsureRequiredSlicesAsync();
     }, message => ShowSettingsNotice(message));
 
+    internal void ExitFullscreen() => overviewView.ExitFullscreen();
+
     private void SetImmersive(bool immersive)
     {
         if (isImmersive == immersive) return;
@@ -239,6 +245,12 @@ public sealed partial class HostPage : Page, IDashboardFeedbackHost
         var activeSlices = RequiredSlicesForActiveView();
         if (activeSlices == HostInventorySlices.None)
             activeSlices = HostInventorySlices.Environment | HostInventorySlices.Compute;
+
+        if (!pageActive || stopping)
+        {
+            inventory = inventory with { LoadedSlices = inventory.LoadedSlices & ~activeSlices };
+            return Task.CompletedTask;
+        }
 
         return EnsureRequiredSlicesAsync(activeSlices, forceRestart: true);
     }

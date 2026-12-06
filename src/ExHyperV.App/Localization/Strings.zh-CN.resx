@@ -49,7 +49,7 @@
     <value>关闭</value>
   </data>
   <data name="Common_Unavailable" xml:space="preserve">
-    <value>—</value>
+    <value>--</value>
   </data>
   <data name="Action_RefreshStatus" xml:space="preserve">
     <value>刷新状态</value>
@@ -654,7 +654,7 @@
     <value>PCIe 拓扑</value>
   </data>
   <data name="Pcie_TopologyHelp" xml:space="preserve">
-    <value>选择虚拟机系统看到的 PCIe 拓扑结构。仿照宿主机需要启用 PCIe 仿真。</value>
+    <value>选择虚拟机系统看到的 PCIe 拓扑结构</value>
   </data>
   <data name="Pcie_HostTopology" xml:space="preserve">
     <value>仿照主机</value>
@@ -675,7 +675,16 @@
     <value>启用完整 SCSI 命令集</value>
   </data>
   <data name="Pcie_FullScsiHelp" xml:space="preserve">
-    <value>仅对物理直通硬盘生效。关闭命令过滤后可供虚拟机读取硬盘 SMART 信息或使用专业存储管理工具。使用普通 VHDX 虚拟磁盘时无效，平时建议关闭。</value>
+    <value>仅对挂载到虚拟 SCSI 控制器的物理直通磁盘生效，对普通 VHDX 虚拟磁盘和 PCIe 设备直通无效。关闭命令过滤后，可供虚拟机读取 SMART 信息或使用阵列等存储管理工具，平时建议保持关闭。</value>
+  </data>
+  <data name="Pcie_FullScsiShielded" xml:space="preserve">
+    <value>已在“高级 → 安全”开启受防护模式，需先关闭受防护模式并前往“设备 → vTPM”开启“禁用 VBS”</value>
+  </data>
+  <data name="Pcie_FullScsiRequiresVbsOptOut" xml:space="preserve">
+    <value>需先前往“设备 → vTPM”开启“禁用 VBS”后才能启用</value>
+  </data>
+  <data name="Pcie_FullScsiRequiresVbsOptOutOff" xml:space="preserve">
+    <value>需先关闭虚拟机，再前往“设备 → vTPM”开启“禁用 VBS”后才能启用</value>
   </data>
   <data name="Pcie_GuestMode" xml:space="preserve">
     <value>虚拟机呈现模式</value>
@@ -950,9 +959,6 @@
   </data>
   <data name="Overview_MemoryUsageTrend" xml:space="preserve">
     <value>内存使用趋势</value>
-  </data>
-  <data name="Overview_VirtualProcessor" xml:space="preserve">
-    <value>虚拟 CPU</value>
   </data>
   <data name="Overview_Cpu" xml:space="preserve">
     <value>CPU</value>
@@ -1387,7 +1393,7 @@
     <value>内存加密策略</value>
   </data>
   <data name="Mem_EncPolicy_Desc" xml:space="preserve">
-    <value>用硬件加密保护虚拟机内存数据（需宿主机 CPU 与系统支持）</value>
+    <value>用硬件加密保护虚拟机内存数据</value>
   </data>
   <data name="Mem_Enc_Disabled" xml:space="preserve">
     <value>禁用</value>
@@ -1402,7 +1408,7 @@
     <value>SGX</value>
   </data>
   <data name="Mem_Sgx_Desc" xml:space="preserve">
-    <value>为虚拟机启用 Intel SGX 安全飞地（仅 Intel CPU 支持）</value>
+    <value>为虚拟机启用 Intel SGX 安全飞地</value>
   </data>
   <data name="Mem_Info_SgxUnsupportedEnabled" xml:space="preserve">
     <value>当前宿主机不支持 SGX，建议在“机密计算”中将其关闭，关闭后将禁止再次开启</value>
@@ -1546,7 +1552,7 @@
     <value>核心数 (vCPU)</value>
   </data>
   <data name="Cpu_Count_Desc" xml:space="preserve">
-    <value>分给虚拟机的逻辑 CPU 数量，关机后可修改</value>
+    <value>分给虚拟机的逻辑 CPU 数量</value>
   </data>
   <data name="Cpu_Reserve_Title" xml:space="preserve">
     <value>预留 (%)</value>
@@ -1837,13 +1843,13 @@
     <value>精确事件采样（PEBS）</value>
   </data>
   <data name="Cpu_Pebs_Desc" xml:space="preserve">
-    <value>PMU 采样时记录精确指令与寄存器现场，需先开启 PMU</value>
+    <value>PMU 采样时记录精确指令与寄存器现场</value>
   </data>
   <data name="Cpu_Ipt_Title" xml:space="preserve">
     <value>指令流跟踪（IPT）</value>
   </data>
   <data name="Cpu_Ipt_Desc" xml:space="preserve">
-    <value>硬件级连续记录指令执行轨迹以进行深度排查，需先开启 PMU</value>
+    <value>硬件级连续记录指令执行轨迹以进行深度排查</value>
   </data>
   <data name="Cpu_FreqMin_Title" xml:space="preserve">
     <value>最低频率（MHz）</value>
@@ -1940,7 +1946,7 @@
     <value>硬件隔离扩展</value>
   </data>
   <data name="Cpu_HwIso_Desc" xml:space="preserve">
-    <value>允许在虚拟机内继续创建受硬件加密保护的隔离子虚拟机（需宿主机硬件支持）</value>
+    <value>允许在虚拟机内继续创建受硬件加密保护的隔离子虚拟机</value>
   </data>
   <data name="Cpu_HwIsoLimit_Title" xml:space="preserve">
     <value>硬件隔离虚拟机上限</value>
@@ -2561,7 +2567,7 @@
     <value>主机原生 NVMe</value>
   </data>
   <data name="Host_Set_NativeNvme_Desc" xml:space="preserve">
-    <value>绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。仅支持 Build 26100 及以上系统，需重启宿主机生效，部分设备可能不兼容。</value>
+    <value>绕过传统的 SCSI 转换层，用原生 NVMe 驱动访问固态硬盘以提升随机读写性能。需重启宿主机生效，部分设备可能不兼容。</value>
   </data>
   <data name="Host_Set_NativeNvme_Restart" xml:space="preserve">
     <value>宿主机原生 NVMe 已更新，需重启宿主机后生效</value>
@@ -2830,7 +2836,7 @@
     <value>默认分辨率</value>
   </data>
   <data name="Advanced_DefaultResolutionHelp" xml:space="preserve">
-    <value>控制台使用基本会话时的默认窗口分辨率，需在关机状态下修改</value>
+    <value>控制台使用基本会话时的默认窗口分辨率</value>
   </data>
   <data name="Advanced_AllowHibernation" xml:space="preserve">
     <value>允许休眠</value>
@@ -2854,7 +2860,7 @@
     <value>启用控制台</value>
   </data>
   <data name="Advanced_ConsoleHelp" xml:space="preserve">
-    <value>仅第 2 代虚拟机有效。关闭后会移除虚拟显示与键鼠，无法点击“连接”打开画面，适合纯 RDP、SSH 或 GPU 直通串流场景。</value>
+    <value>关闭后会移除虚拟显示与键鼠，基本会话与增强会话将不可用，适合改用 RDP、SSH 或 GPU 直通串流</value>
   </data>
   <data name="Advanced_LockOnDisconnect" xml:space="preserve">
     <value>断开时锁屏</value>
@@ -2866,7 +2872,7 @@
     <value>开机数字小键盘</value>
   </data>
   <data name="Advanced_NumLockHelp" xml:space="preserve">
-    <value>开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘。第 1 代与第 2 代均支持（关机状态可修改）</value>
+    <value>开机时默认开启 NumLock，避免连接控制台时同步关闭宿主机小键盘</value>
   </data>
   <data name="Advanced_ConsoleShielded" xml:space="preserve">
     <value>已在“安全”中开启受防护模式并锁定关闭，需先关闭受防护模式才能启用</value>
@@ -3017,7 +3023,7 @@
     <value>内核调试模式</value>
   </data>
   <data name="Serial_DebuggerHelp" xml:space="preserve">
-    <value>为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启，需配置命名管道后启用</value>
+    <value>为 Windows 内核调试器（WinDbg）优化传输，普通串口控制台无需开启</value>
   </data>
   <data name="Serial_DebuggerUnavailable" xml:space="preserve">
     <value>当前宿主机未提供 DebuggerMode 属性</value>
@@ -3498,7 +3504,7 @@
     <value>旧版网卡</value>
   </data>
   <data name="Net_LegacyAdapterHelp" xml:space="preserve">
-    <value>默认关闭，绝大多数系统请使用标准高速网卡。仅在第 1 代虚机安装 XP 等老旧系统，或需要传统 BIOS PXE 引导时开启。只能在关机状态添加，且不支持硬件加速。</value>
+    <value>默认关闭，绝大多数系统请使用标准高速网卡。适合安装 XP 等老旧系统，或需要传统 BIOS PXE 引导的场景，不支持硬件加速。</value>
   </data>
   <data name="Net_AddedConnected" xml:space="preserve">
     <value>已添加网卡并连接到 {0}</value>
@@ -3555,10 +3561,10 @@
     <value>已复制 MAC 地址</value>
   </data>
   <data name="Net_AddStaticMacHelp" xml:space="preserve">
-    <value>关闭时由地址池动态分配，开启后可手动指定 12 位十六进制静态 MAC 地址，仅关机状态下可设置</value>
+    <value>关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址</value>
   </data>
   <data name="Net_ChangeStaticMacHelp" xml:space="preserve">
-    <value>关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址，仅关机状态下可修改</value>
+    <value>关闭时由地址池自动分配，开启后可手动指定 12 位十六进制静态 MAC 地址</value>
   </data>
   <data name="Net_StaticMacRequiresShutdown" xml:space="preserve">
     <value>关闭虚拟机后可设置静态 MAC 地址</value>
@@ -3609,10 +3615,10 @@
     <value>展开网卡详情</value>
   </data>
   <data name="Net_Querying" xml:space="preserve">
-    <value>—</value>
+    <value>--</value>
   </data>
   <data name="Common_NotRetrieved" xml:space="preserve">
-    <value>—</value>
+    <value>--</value>
   </data>
   <data name="Net_CopyFirstIpv4" xml:space="preserve">
     <value>复制首个 IPv4 地址</value>
@@ -3815,10 +3821,10 @@
     <value>目标端口</value>
   </data>
   <data name="Net_SriovHelp" xml:space="preserve">
-    <value>为虚拟机直通物理网卡硬件通道，需物理网卡与虚拟交换机同时支持，启用后将绕过软交换机策略、镜像与限速</value>
+    <value>为虚拟机直通物理网卡硬件通道，启用后将绕过软交换机策略、镜像与限速</value>
   </data>
   <data name="Net_UnknownHardwareHelp" xml:space="preserve">
-    <value>。无法读取所选交换机的硬件能力，实际支持情况由 Hyper-V 确认。</value>
+    <value>无法读取所选交换机的硬件能力，实际支持情况由 Hyper-V 确认</value>
   </data>
   <data name="Net_Sriov" xml:space="preserve">
     <value>SR-IOV 硬件直通</value>
@@ -4548,6 +4554,7 @@
   <data name="Settings_Enhanced" xml:space="preserve"><value>增强会话</value></data>
   <data name="Settings_LoggingHelp" xml:space="preserve"><value>在本地记录操作日志与异常信息，滚动日志最多占用 12 MiB</value></data>
   <data name="Settings_VerboseHelp" xml:space="preserve"><value>额外记录常规监控采样，用于排查性能或采样异常</value></data>
+  <data name="Settings_VerboseRequiresLogging" xml:space="preserve"><value>需要先开启“运行日志”</value></data>
   <data name="Settings_LogManagement" xml:space="preserve"><value>日志管理</value></data>
   <data name="Settings_LogHelp" xml:space="preserve"><value>可以打开日志目录、导出脱敏的 ZIP 诊断包，或清空已保留的运行日志</value></data>
   <data name="Settings_DataFolder" xml:space="preserve"><value>配置与数据目录</value></data>
@@ -4792,7 +4799,7 @@
   <data name="VmAdd_AdvDynMemTitle" xml:space="preserve"><value>动态内存</value></data>
   <data name="VmAdd_AdvDynMemDesc" xml:space="preserve"><value>允许 Hyper-V 按虚拟机实际负载动态分配内存（Windows 保底 2 GB，其他系统保底 512 MB，上限 1 TB）</value></data>
   <data name="VmAdd_AdvIsolationTitle" xml:space="preserve"><value>硬件隔离模式</value></data>
-  <data name="VmAdd_AdvIsolationDesc" xml:space="preserve"><value>机密计算或 VBS 隔离要求宿主机硬件支持</value></data>
+  <data name="VmAdd_AdvIsolationDesc" xml:space="preserve"><value>为虚拟机启用受信任启动、VBS 或机密计算硬件隔离保护</value></data>
   <data name="VmAdd_AdvIgvmTitle" xml:space="preserve"><value>OpenHCL IGVM 固件</value></data>
   <data name="VmAdd_AdvancedHeader" xml:space="preserve"><value>高级选项（代数、配置版本、安全隔离与独立磁盘路径）</value></data>
   <data name="VmAdd_Arm64NoGen1Hint" xml:space="preserve"><value>当前 ARM64 宿主机不支持第 1 代虚拟机（无 IDE 控制器）</value></data>
@@ -5148,4 +5155,6 @@
   <data name="Net_SettingsAppliedItems" xml:space="preserve">
     <value>已应用“{0}”的{1}</value>
   </data>
+  <data name="Wizard_CreateInProgressCloseBlocked" xml:space="preserve"><value>正在创建虚拟机，请等待创建完成后再关闭或切换界面</value></data>
+  <data name="Cpu_Cond_DynMemFoldTopology" xml:space="preserve"><value>开启动态内存时，虚拟 NUMA 与插槽拓扑会被 Hyper-V 自动折叠为单路单节点</value></data>
 </root>

@@ -38,6 +38,9 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
     private readonly DispatcherTimer passthroughPollTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private EventHandler<object>? passthroughPollHandler;
     private bool passthroughPollBusy;
+    private readonly DispatcherTimer fileSizePollTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly List<Action> updateSizeLabels = [];
+    private bool fileSizePollBusy;
 
     private void StopPassthroughPoll()
     {
@@ -64,6 +67,78 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         {
             if (!IsStopped && (snapshotKnown || taskView != null || adding != null || editing != null)) Render();
         };
+        fileSizePollTimer.Tick += async (_, _) => await RefreshFileSizesAsync();
+        Loaded += (_, _) =>
+        {
+            UpdateFileSizePolling();
+            if (fileSizePollTimer.IsEnabled) _ = RefreshFileSizesAsync();
+        };
+        Unloaded += (_, _) => fileSizePollTimer.Stop();
+    }
+
+    private static bool IsLocalVirtualFile(VmStorageAttachment d) =>
+        !Physical(d) && d.DiskType != "Empty" && !string.IsNullOrWhiteSpace(d.PathOrDiskNumber);
+
+    private void UpdateFileSizePolling()
+    {
+        bool active = !IsStopped && IsLoaded && snapshotKnown
+            && adding == null && editing == null && taskView == null
+            && attachments.Any(IsLocalVirtualFile);
+        if (active)
+        {
+            if (!fileSizePollTimer.IsEnabled) fileSizePollTimer.Start();
+        }
+        else if (fileSizePollTimer.IsEnabled)
+        {
+            fileSizePollTimer.Stop();
+        }
+    }
+
+    private async Task RefreshFileSizesAsync()
+    {
+        if (fileSizePollBusy || IsStopped || adding != null || editing != null || taskView != null) return;
+        var snapshot = attachments;
+        var targets = snapshot
+            .Where(IsLocalVirtualFile)
+            .Select(item => (Item: item, Path: item.PathOrDiskNumber!))
+            .ToArray();
+        if (targets.Length == 0) return;
+
+        fileSizePollBusy = true;
+        try
+        {
+            var observed = await Task.Run(() =>
+            {
+                var updates = new List<(VmStorageAttachment Item, long Length)>(targets.Length);
+                foreach (var (item, path) in targets)
+                {
+                    try
+                    {
+                        var info = new FileInfo(path);
+                        if (info.Exists) updates.Add((item, info.Length));
+                    }
+                    catch { }
+                }
+                return updates;
+            });
+            if (IsStopped || !ReferenceEquals(snapshot, attachments)) return;
+            bool changed = false;
+            foreach (var (item, length) in observed)
+            {
+                if (item.FileSizeBytes == length) continue;
+                item.FileSizeBytes = length;
+                item.DiskSizeGiB = length / 1073741824d;
+                changed = true;
+            }
+            if (changed)
+            {
+                foreach (var update in updateSizeLabels) update();
+            }
+        }
+        finally
+        {
+            fileSizePollBusy = false;
+        }
     }
 
     private bool CanWrite => snapshotKnown && !IsStopped && !unresolvedChanges.ContainsKey(VmId);
@@ -124,6 +199,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
     public override async Task StopAsync()
     {
         StopPassthroughPoll();
+        fileSizePollTimer.Stop();
         activeDialog?.Hide();
         try { await base.StopAsync(); }
         finally
@@ -185,6 +261,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
     {
         if (IsStopped) return;
         if (adding == null) StopPassthroughPoll();
+        updateSizeLabels.Clear();
         SetHeaderTrailingAction(null);
         pivot.Content = null;
         page.Children.Clear();
@@ -195,6 +272,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         else if (editing != null) RenderDetails(editing);
         else RenderList();
         pivot.Visibility = pivot.Content != null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateFileSizePolling();
     }
 
     private void RenderList()
@@ -283,18 +361,19 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
                 VerticalAlignment = VerticalAlignment.Center
             };
             ToolTipService.SetToolTip(title, DisplayName(item));
-            string sizes = item.VirtualCapacityGiB is double cap ? $"{Size(item.DiskSizeGiB)} / {Size(cap)}"
-                : item.DiskType == "Empty" ? L10n.Get("Storage_Unmounted") : Size(item.DiskSizeGiB);
             string status = item.IsPassthroughStale ? L10n.Get("Storage_StalePassthrough") : item.MetadataState switch
             {
                 VmDiskMetadataState.Missing => L10n.Get("Storage_FileMissing"), VmDiskMetadataState.Locked => L10n.Get("Storage_MediaBusy"), _ => ""
             };
-            var subtitle = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            subtitle.Children.Add(new TextBlock
+            var sizeBlock = new TextBlock
             {
-                Text = sizes, FontSize = 12,
+                Text = FormatHeaderSizes(item), FontSize = 12,
                 Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush")
-            });
+            };
+            if (IsLocalVirtualFile(item))
+                updateSizeLabels.Add(() => sizeBlock.Text = FormatHeaderSizes(item));
+            var subtitle = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            subtitle.Children.Add(sizeBlock);
             if (status.Length > 0)
             {
                 subtitle.Children.Add(new TextBlock
@@ -305,7 +384,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
             }
             var identity = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { title, subtitle } };
 
-            var gear = IconButton(this, "\uF6AA", L10n.Get("Storage_DeviceSettingsTools"), () => _ = UiEvent.RunAsync(() => OpenDetailsAsync(item), message => ShowError(message)), useFluentFont: true);
+            var gear = IconButton(this, "\uF6AA", L10n.Get("Storage_DeviceSettingsTools"), () => _ = RunAsync(() => OpenDetailsAsync(item)), useFluentFont: true);
             var media = item.HasIsoMedia
                 ? IconButton(this, "\uE0BE", L10n.Get("Storage_EjectIso"), () => _ = RunAsync(() => RunSingleAsync(L10n.Get("Storage_EjectIso"),
                     () => VmStorageService.ModifyDvdDrivePathAsync(VmId, item, ""), openList: true)), useFluentFont: true)
@@ -369,7 +448,7 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         void Add(string title, string? value, bool wide = false, bool reveal = false)
         {
             cells.Add((KvTile(this, title, string.IsNullOrEmpty(value) ? L10n.Get("Common_Unavailable") : value,
-                wide ? value : null, onError: ShowError, onReveal: reveal && !string.IsNullOrEmpty(value)
+                onReveal: reveal && !string.IsNullOrEmpty(value)
                     ? () => _ = RunAsync(() => RevealAsync(value)) : null), wide));
         }
         Add(L10n.Get("Storage_Source"), Physical(d) ? L10n.Get("Storage_HostPhysicalDevice") : d.DiskType == "Empty" ? L10n.Get("Storage_EmptyDvd") : L10n.Get("Storage_VirtualMediaFile"));
@@ -379,7 +458,12 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         else if (d.DiskType != "Empty")
         {
             Add(L10n.Get("Storage_Format"), IsDvd(d) ? "ISO" : d.VhdFormat?.TrimStart('.').ToUpperInvariant());
-            Add(L10n.Get("Storage_FileSize"), d.FileSizeBytes is long bytes ? $"{bytes / 1073741824d:N2} GiB" : Size(d.DiskSizeGiB));
+            string fileSizeTitle = L10n.Get("Storage_FileSize");
+            var fileSizeHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            void UpdateFileSizeTile() => fileSizeHost.Content = KvTile(this, fileSizeTitle, FormatFileSizeDetail(d));
+            UpdateFileSizeTile();
+            if (IsLocalVirtualFile(d)) updateSizeLabels.Add(UpdateFileSizeTile);
+            cells.Add((fileSizeHost, false));
             if (!IsDvd(d)) Add(L10n.Get("Storage_VirtualCapacity"), Size(d.VirtualCapacityGiB));
         }
         if (d.VhdType == "Differencing") Add(L10n.Get("Storage_ParentPath"), d.ParentPath, true, true);
@@ -398,7 +482,23 @@ public sealed partial class VmStorageSettingsView : VmSettingsView
         : string.IsNullOrWhiteSpace(d.PathOrDiskNumber) ? L10n.Get("Storage_EmptyDvd") : Path.GetFileName(d.PathOrDiskNumber);
     private static string TypeLabel(VmStorageAttachment d) => IsDvd(d) ? Physical(d) ? L10n.Get("Dev_PhysicalOpticalDrive") : L10n.Get("Dev_VirtualOpticalDrive")
         : Physical(d) ? L10n.Get("Storage_Passthrough") : d.VhdType switch { "Dynamic" => L10n.Get("Dev_VhdDynamic"), "Fixed" => L10n.Get("Dev_VhdFixed"), "Differencing" => L10n.Get("Storage_Differencing"), _ => L10n.Get("Dev_VirtualHardDisk") };
-    private static string Size(double? gib) => gib is > 0 ? gib < 1 ? $"{gib * 1024:N1} MiB" : $"{gib:N1} GiB" : L10n.Get("Storage_UnknownCapacity");
+    private static string FormatHeaderSizes(VmStorageAttachment item)
+    {
+        if (item.DiskType == "Empty") return L10n.Get("Storage_Unmounted");
+        string current = item.FileSizeBytes is long bytes
+            ? ByteSizeFormatter.FormatBytes(bytes, binary: true, maxDecimals: 1)
+            : Size(item.DiskSizeGiB);
+        return item.VirtualCapacityGiB is double cap ? $"{current} / {Size(cap)}" : current;
+    }
+
+    private static string FormatFileSizeDetail(VmStorageAttachment d) =>
+        d.FileSizeBytes is long bytes
+            ? ByteSizeFormatter.FormatBytes(bytes, binary: true, maxDecimals: 2)
+            : Size(d.DiskSizeGiB);
+
+    private static string Size(double? gib) => gib is > 0
+        ? ByteSizeFormatter.FormatFromGiB(gib.Value, binary: true, decimals: 1, trimTrailingZeros: false, tbThresholdGiB: 1024d)
+        : L10n.Get("Storage_UnknownCapacity");
 
     private static Task RevealAsync(string path)
         => FileShell.RevealInExplorerAsync(path, L10n.Get("Storage_OpenFolderFailed"));

@@ -153,13 +153,13 @@ public sealed partial class VmDashboardView
 
     private void RenderCpuKvCard()
     {
-        string nestedText = cpuNestedVirt switch { true => L10n.Get("Common_On"), false => L10n.Get("Common_Off"), _ => "—" };
+        string nestedText = cpuNestedVirt switch { true => L10n.Get("Common_On"), false => L10n.Get("Common_Off"), _ => "--" };
         string htText = cpuSmtMode switch
         {
             SmtMode.MultiThread => L10n.Get("Common_On"),
             SmtMode.SingleThread => L10n.Get("Common_Off"),
             SmtMode.Inherit => L10n.Get("Common_Auto"),
-            _ => "—"
+            _ => "--"
         };
         string? htTip = cpuSmtMode switch
         {
@@ -194,7 +194,7 @@ public sealed partial class VmDashboardView
         if (lastMemoryKvState == nextState && MemoryKvCard.Child != null) return;
         lastMemoryKvState = nextState;
 
-        string dynText = memDynamicEnabled switch { true => L10n.Get("Common_On"), false => L10n.Get("Common_Off"), _ => "—" };
+        string dynText = memDynamicEnabled switch { true => L10n.Get("Common_On"), false => L10n.Get("Common_Off"), _ => "--" };
 
         var items = new List<KvTileSpec>
         {
@@ -205,13 +205,13 @@ public sealed partial class VmDashboardView
         {
             string rangeText = memMinMiB.HasValue && memMaxMiB.HasValue
                 ? $"{FormatMemoryCapacity(memMinMiB.Value)} ~ {FormatMemoryCapacity(memMaxMiB.Value)}"
-                : "—";
+                : "--";
             items.Add(new(L10n.Get("Overview_MemoryRange"), rangeText, L10n.Get("Overview_MemoryRangeTip")));
         }
 
         bool pressureHigh = running && memPressurePercent is > 100;
-        items.Add(new(L10n.Get("Overview_MemoryPressure"), running && memPressurePercent.HasValue ? $"{memPressurePercent.Value}%" : "—", L10n.Get("Overview_MemoryPressureTip"), Caution: pressureHigh));
-        items.Add(new(L10n.Get("Overview_MemoryDemand"), running && memDemandMiB.HasValue ? FormatMemoryCapacity(memDemandMiB.Value) : "—", L10n.Get("Overview_MemoryDemandTip")));
+        items.Add(new(L10n.Get("Overview_MemoryPressure"), running && memPressurePercent.HasValue ? $"{memPressurePercent.Value}%" : "--", L10n.Get("Overview_MemoryPressureTip"), Caution: pressureHigh));
+        items.Add(new(L10n.Get("Overview_MemoryDemand"), running && memDemandMiB.HasValue ? FormatMemoryCapacity(memDemandMiB.Value) : "--", L10n.Get("Overview_MemoryDemandTip")));
 
         if (running && memSmartPagingMiB is > 0)
         {
@@ -227,7 +227,6 @@ public sealed partial class VmDashboardView
         string? Tooltip = null,
         bool Caution = false,
         bool Wide = false,
-        string? CopyValue = null,
         IReadOnlyList<string>? MultiValues = null,
         string? RevealValue = null);
 
@@ -309,7 +308,7 @@ public sealed partial class VmDashboardView
             }
             else
             {
-                string displayVal = string.IsNullOrWhiteSpace(item.StateText) ? "—" : item.StateText;
+                string displayVal = string.IsNullOrWhiteSpace(item.StateText) ? "--" : item.StateText;
                 var stateBlock = new TextBlock
                 {
                     Text = displayVal,
@@ -387,34 +386,6 @@ public sealed partial class VmDashboardView
         return (button, icon);
     }
 
-    private Button CreateInlineCopyButton(string copyValue, string label, Brush iconBrush)
-    {
-        var (button, icon) = CreateInlineActionButton(
-            "\uE8C8",
-            iconBrush,
-            L10n.Format("Dev_CopyValueTooltip", copyValue),
-            L10n.Format("Dev_CopyValueAria", label, copyValue));
-        button.Click += async (_, _) =>
-        {
-            try
-            {
-                var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                data.SetText(copyValue);
-                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
-                icon.Glyph = "\uE73E";
-                ToolTipService.SetToolTip(button, L10n.Get("Dev_Copied"));
-                await Task.Delay(1600);
-                icon.Glyph = "\uE8C8";
-                ToolTipService.SetToolTip(button, L10n.Format("Dev_CopyValueTooltip", copyValue));
-            }
-            catch (Exception error)
-            {
-                ShowError(L10n.Format("Dev_CopyFailed", error.Message));
-            }
-        };
-        return button;
-    }
-
     private Button CreateInlineRevealButton(string revealPath, string label, Brush iconBrush)
     {
         var (button, _) = CreateInlineActionButton(
@@ -442,7 +413,7 @@ public sealed partial class VmDashboardView
         {
             VmState.Running when cpuUsagePercent.HasValue => $"{cpuUsagePercent.Value:N1}%",
             VmState.PoweredOff or VmState.Saved or VmState.Suspended or VmState.FastSaved or VmState.Hibernated => "0%",
-            _ => "—"
+            _ => "--"
         };
         return cpuCoreCount.HasValue ? L10n.Format("Overview_CpuUsageWithCores", usage, cpuCoreCount.Value) : usage;
     }
@@ -450,7 +421,7 @@ public sealed partial class VmDashboardView
     private string FormatMemoryHeaderReading()
     {
         long? capacityMiB = memAssignedMiB ?? memStartupMiB;
-        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "—";
+        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "--";
         bool running = (state ?? current?.PowerState) == VmState.Running;
         if (running && !memUsedPercent.HasValue) return FormatMemoryCapacity(capacityMiB.Value);
         double usedMiB = running && memUsedPercent.HasValue
@@ -462,7 +433,7 @@ public sealed partial class VmDashboardView
     private string FormatMemoryRailStat()
     {
         long? capacityMiB = memAssignedMiB ?? memStartupMiB;
-        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "—";
+        if (!capacityMiB.HasValue || capacityMiB.Value <= 0) return "--";
         bool running = (state ?? current?.PowerState) == VmState.Running;
         if (running && !memUsedPercent.HasValue) return FormatMemoryCapacity(capacityMiB.Value);
         double usedPct = running && memUsedPercent.HasValue ? memUsedPercent.Value : 0;
@@ -476,7 +447,13 @@ public sealed partial class VmDashboardView
     {
         string sep = slashSpaced ? " / " : "/";
         if (capacityMiB >= 1024)
+        {
+            if (usedMiB > 0 && Math.Round(usedMiB / 1024d, 1) <= 0)
+                return $"{ByteSizeFormatter.FormatFromMiB(usedMiB)}{sep}{capacityMiB / 1024d:0.0} GB";
             return $"{usedMiB / 1024d:0.0}{sep}{capacityMiB / 1024d:0.0} GB";
+        }
+        if (usedMiB > 0 && usedMiB < 1d)
+            return $"{ByteSizeFormatter.FormatFromMiB(usedMiB)}{sep}{capacityMiB} MB";
         return $"{Math.Round(usedMiB):0}{sep}{capacityMiB} MB";
     }
 
@@ -522,10 +499,17 @@ public sealed partial class VmDashboardView
             return;
         }
 
-        string manu = string.IsNullOrWhiteSpace(gpu.Manu) ? "—" : gpu.Manu;
-        string vendor = string.IsNullOrWhiteSpace(gpu.Vendor) ? "—" : gpu.Vendor;
-        string driver = IsMissingText(gpu.DriverVersion) ? "—" : gpu.DriverVersion;
-        string inst = IsMissingText(gpu.InstanceId) ? "—" : gpu.InstanceId;
+        static string NormalizeVendor(string? value) =>
+            string.IsNullOrWhiteSpace(value)
+            || string.Equals(value, "Default", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "Unknown", StringComparison.OrdinalIgnoreCase)
+                ? "--"
+                : value;
+
+        string manu = NormalizeVendor(gpu.Manu);
+        string vendor = NormalizeVendor(gpu.Vendor);
+        string driver = IsMissingText(gpu.DriverVersion) ? "--" : gpu.DriverVersion;
+        string inst = IsMissingText(gpu.InstanceId) ? "--" : gpu.InstanceId;
 
         string memoryLabel;
         string memoryDisplay;
@@ -539,7 +523,7 @@ public sealed partial class VmDashboardView
                 ({ } u, { } t) when t > 0 => $"{FormatRate(u, false)} / {FormatRate(t, false)}",
                 (_, { } t) when t > 0 => FormatRate(t, false),
                 ({ } u, _) => FormatRate(u, false),
-                _ => "—"
+                _ => "--"
             };
         }
         else
@@ -557,7 +541,7 @@ public sealed partial class VmDashboardView
                 ({ } u, { } t) when t > 0 => $"{FormatRate(u, false)} / {FormatRate(t, false)}",
                 (_, { } t) when t > 0 => FormatRate(t, false),
                 ({ } u, _) => FormatRate(u, false),
-                _ => IsMissingText(gpu.MemoryText) ? "—" : gpu.MemoryText
+                _ => IsMissingText(gpu.MemoryText) ? "--" : gpu.MemoryText
             };
         }
 
@@ -626,7 +610,7 @@ public sealed partial class VmDashboardView
     {
         var tb = new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(text) ? "—" : text,
+            Text = string.IsNullOrWhiteSpace(text) ? "--" : text,
             FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true
@@ -636,11 +620,8 @@ public sealed partial class VmDashboardView
         return tb;
     }
 
-    private static string FormatMiB(double mib)
-    {
-        if (mib <= 0) return "0.0 GB";
-        return mib >= 1024 ? $"{mib / 1024d:0.##} GB" : $"{mib:0} MB";
-    }
+    private static string FormatMiB(double mib) =>
+        ByteSizeFormatter.FormatFromMiB(mib, binary: false, zeroText: "0.0 GB");
 
     private static string MiddleTrim(string text, int maxLength = 22)
     {

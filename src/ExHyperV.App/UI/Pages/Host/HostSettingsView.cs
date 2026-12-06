@@ -126,6 +126,11 @@ internal sealed partial class HostSettingsView : UserControl
         rootGrid.Children.Add(rightPane);
 
         Content = rootGrid;
+        Loaded += (_, _) =>
+        {
+            if (!busy && currentInventory != null)
+                RenderSection();
+        };
         ActualThemeChanged += (_, _) =>
         {
             ApplyThemeBrushes();
@@ -226,7 +231,7 @@ internal sealed partial class HostSettingsView : UserControl
                 var res = await HyperVSchedulerService.SetSchedulerTypeAsync(next);
                 if (!res.Success)
                 {
-                    feedbackHost?.ShowSettingsNotice(res.Error, InfoBarSeverity.Error);
+                    feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(res), InfoBarSeverity.Error);
                 }
                 else
                 {
@@ -603,7 +608,7 @@ internal sealed partial class HostSettingsView : UserControl
             {
                 var (ok, err) = await Task.Run(() => HostOpenHclService.SetFirmwareLoadFromFileEnabled(next));
                 if (ok) feedbackHost?.ShowSuccessToast();
-                else feedbackHost?.ShowSettingsNotice(err, InfoBarSeverity.Error);
+                else feedbackHost?.ShowSettingsNotice(CoreMessageResolver.ResolveError(ApiResponse.Fail(err)), InfoBarSeverity.Error);
                 await RefreshInventoryAsync();
             });
         };

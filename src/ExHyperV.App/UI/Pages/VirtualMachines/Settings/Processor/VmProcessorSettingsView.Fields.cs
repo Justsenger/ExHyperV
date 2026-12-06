@@ -1,4 +1,5 @@
 
+using System.Reflection;
 using ExHyperV.App.Localization;
 using ExHyperV.App.UI.Shared.Controls;
 using ExHyperV.Models;
@@ -45,23 +46,23 @@ public sealed partial class VmProcessorSettingsView
 
     private static SettingOption[] Options<T>(params (T Value, string Label)[] options) => options.Select(o => new SettingOption(o.Value!, o.Label)).ToArray();
 
-    private Grid Toggle(string title, string property, VmProcessorCapability capability, string? description = null, bool span2 = false)
-        => Add(title, property, capability, SettingEditorKind.Toggle, description: description, span2: span2);
+    private Grid Toggle(string title, PropertyInfo prop, VmProcessorCapability capability, string? description = null, bool span2 = false)
+        => Add(title, prop, capability, SettingEditorKind.Toggle, description: description, span2: span2);
 
-    private Grid Text(string title, string property, VmProcessorCapability capability, string? description = null)
-        => Add(title, property, capability, SettingEditorKind.Text, description: description);
+    private Grid Text(string title, PropertyInfo prop, VmProcessorCapability capability, string? description = null)
+        => Add(title, prop, capability, SettingEditorKind.Text, description: description);
 
-    private Grid Number(string title, string property, VmProcessorCapability capability, decimal scale = 1, string? description = null)
-        => Add(title, property, capability, SettingEditorKind.Text, scale: scale, description: description);
+    private Grid Number(string title, PropertyInfo prop, VmProcessorCapability capability, decimal scale = 1, string? description = null)
+        => Add(title, prop, capability, SettingEditorKind.Text, scale: scale, description: description);
 
-    private Grid Energy(string title, string property, VmProcessorCapability capability, EnergySliderKind energyKind, decimal scale = 1, string? description = null)
-        => Add(title, property, capability, SettingEditorKind.Energy, scale: scale, description: description, energyKind: energyKind);
+    private Grid Energy(string title, PropertyInfo prop, VmProcessorCapability capability, EnergySliderKind energyKind, decimal scale = 1, string? description = null)
+        => Add(title, prop, capability, SettingEditorKind.Energy, scale: scale, description: description, energyKind: energyKind);
 
-    private Grid Choice(string title, string property, VmProcessorCapability capability, SettingOption[] options, string? description = null)
-        => Add(title, property, capability, SettingEditorKind.Choice, options, description: description);
+    private Grid Choice(string title, PropertyInfo prop, VmProcessorCapability capability, SettingOption[] options, string? description = null)
+        => Add(title, prop, capability, SettingEditorKind.Choice, options, description: description);
 
     private Grid SingleRowCustomSlider(
-        string title, string property, VmProcessorCapability capability,
+        string title, PropertyInfo prop, VmProcessorCapability capability,
         int sliderMin, int sliderMax,
         Func<object?, int> toSliderPos,
         Func<int, object?> fromSliderPos,
@@ -69,7 +70,7 @@ public sealed partial class VmProcessorSettingsView
         string? description = null)
     {
         var adapter = new CustomSliderAdapter(sliderMin, sliderMax, toSliderPos, fromSliderPos, formatTooltip);
-        var field = new SettingFieldEditor(typeof(VmProcessorSettings).GetProperty(property)!, SettingEditorKind.SingleRowSlider, deferred: true, customSlider: adapter);
+        var field = new SettingFieldEditor(prop, SettingEditorKind.SingleRowSlider, deferred: true, customSlider: adapter);
         field.HideApplyButton();
         field.ValueEdited += () => UpdateGroupActions(IsDependencyTrigger(capability));
         fields.Add((field, capability));
@@ -85,7 +86,7 @@ public sealed partial class VmProcessorSettingsView
     }
 
     private Grid HeaderValueCustomSlider(
-        string title, string property, VmProcessorCapability capability,
+        string title, PropertyInfo prop, VmProcessorCapability capability,
         int sliderMin, int sliderMax, string unitText, string placeholder, int maxTypedValue, bool allowAutoZero,
         Func<object?, int> toSliderPos,
         Func<int, object?> fromSliderPos,
@@ -93,7 +94,7 @@ public sealed partial class VmProcessorSettingsView
         string? description = null)
     {
         var adapter = new CustomSliderAdapter(sliderMin, sliderMax, toSliderPos, fromSliderPos, formatTooltip, unitText, placeholder, maxTypedValue, allowAutoZero);
-        var field = new SettingFieldEditor(typeof(VmProcessorSettings).GetProperty(property)!, SettingEditorKind.HeaderSlider, deferred: true, customSlider: adapter);
+        var field = new SettingFieldEditor(prop, SettingEditorKind.HeaderSlider, deferred: true, customSlider: adapter);
         field.HideApplyButton();
         field.ValueEdited += () => UpdateGroupActions(IsDependencyTrigger(capability));
         fields.Add((field, capability));
@@ -122,9 +123,9 @@ public sealed partial class VmProcessorSettingsView
         return row;
     }
 
-    private Grid Add(string title, string property, VmProcessorCapability capability, SettingEditorKind kind, SettingOption[]? options = null, decimal scale = 1, string? description = null, EnergySliderKind? energyKind = null, bool span2 = false)
+    private Grid Add(string title, PropertyInfo prop, VmProcessorCapability capability, SettingEditorKind kind, SettingOption[]? options = null, decimal scale = 1, string? description = null, EnergySliderKind? energyKind = null, bool span2 = false)
     {
-        var field = new SettingFieldEditor(typeof(VmProcessorSettings).GetProperty(property)!, kind, options, scale, deferred: true, energyKind: energyKind);
+        var field = new SettingFieldEditor(prop, kind, options, scale, deferred: true, energyKind: energyKind);
         field.HideApplyButton();
         if (kind == SettingEditorKind.Text && field.Property.PropertyType != typeof(string)) field.UseNumericStepper(title);
         field.ValueEdited += () => UpdateGroupActions(IsDependencyTrigger(capability));

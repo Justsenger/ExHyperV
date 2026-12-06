@@ -101,7 +101,7 @@ public sealed partial class VmPcieSettingsView
         string key = stage.ToLowerInvariant();
         if (key == "vm-pcie-picker")
         {
-            pool =
+            pool = (Candidate[])
             [
                 new Candidate(candSelectable, T("Available"), true),
                 new Candidate(candComposite, T("Available"), true),
@@ -116,7 +116,7 @@ public sealed partial class VmPcieSettingsView
         else if (key == "vm-pcie-poweroff")
         {
             targetName = "Windows 11 Dev";
-            pool = [new Candidate(candSelectable, T("Available"), true)];
+            pool = (Candidate[])[new Candidate(candSelectable, T("Available"), true)];
             queue.Clear();
             queue.Enqueue(candSelectable);
             failures.Clear();
@@ -132,7 +132,7 @@ public sealed partial class VmPcieSettingsView
         else if (key == "vm-pcie-workflow")
         {
             targetName = "Windows 11 Dev";
-            pool =
+            pool = (Candidate[])
             [
                 new Candidate(candSelectable, T("Available"), true),
                 new Candidate(candAudio, T("Available"), true)
@@ -144,7 +144,7 @@ public sealed partial class VmPcieSettingsView
             skipped = 0;
             activeStep = 2;
             powerStepSkipped = true;
-            var (decisionCard, decisionActions) = RelatedDecision([(candAudio, candSelectable)]);
+            var (decisionCard, decisionActions) = RelatedDecision(((PcieDeviceInfo, PcieDeviceInfo)[])[(candAudio, candSelectable)]);
             RenderSteps(below: decisionCard, hasHeaderAction: true);
             SetHeaderTrailingAction(decisionActions);
         }

@@ -22,7 +22,9 @@ public sealed partial class VmGpuSettingsView
     private LinuxGpuPvBundleInfo? inspectedBundleInfo;
     private string? inspectedBundleError;
     private bool inspectingBundle;
+    private int bundleInspectVersion;
     private CancellationTokenSource? bundleInspectCts;
+    private Task bundleInspectTask = Task.CompletedTask;
 
     private FrameworkElement? BuildInlineStepActions(GpuDeploymentStep step, GpuDecisionRequest request)
     {
@@ -179,7 +181,7 @@ public sealed partial class VmGpuSettingsView
 
             string diskLabel = !string.IsNullOrWhiteSpace(partition.DiskDisplayName)
                 ? partition.DiskDisplayName
-                : (!string.IsNullOrWhiteSpace(partition.DiskPath) ? System.IO.Path.GetFileName(partition.DiskPath) : "—");
+                : (!string.IsNullOrWhiteSpace(partition.DiskPath) ? System.IO.Path.GetFileName(partition.DiskPath) : "--");
             string subDesc = L10n.Format("Gpu_PartitionSubtitleFormat", diskLabel, partition.PartitionNumber);
             var subText = new TextBlock
             {
@@ -251,7 +253,7 @@ public sealed partial class VmGpuSettingsView
             }
             rightMeta.Children.Add(new TextBlock
             {
-                Text = $"{partition.SizeGiB:F1} GB",
+                Text = ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatFromGiB(partition.SizeGiB, binary: false, decimals: 1, zeroText: "0 B"),
                 FontSize = 12.5,
                 Foreground = Brush("TextFillColorSecondaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center
@@ -471,11 +473,19 @@ public sealed partial class VmGpuSettingsView
 
         async Task InspectSelectedLocalBundleAsync(string path)
         {
-            bundleInspectCts?.Cancel();
-            bundleInspectCts?.Dispose();
-            bundleInspectCts = null;
-
+            int version = ++bundleInspectVersion;
             selectedLocalBundlePath = path;
+            var previousCts = bundleInspectCts;
+            bundleInspectCts = null;
+            if (previousCts != null)
+            {
+                try { previousCts.Cancel(); } catch { }
+            }
+            var previousTask = bundleInspectTask;
+            try { await previousTask; }
+            catch { }
+            if (version != bundleInspectVersion || closing || IsStopped) return;
+
             inspectedBundleInfo = null;
             inspectedBundleError = null;
             inspectingBundle = false;
@@ -492,37 +502,49 @@ public sealed partial class VmGpuSettingsView
             inspectingBundle = true;
             SyncBundleStateUi();
 
-            try
+            async Task RunInspectionCoreAsync()
             {
-                var result = await Task.Run(() => VmGpuService.InspectLinuxGpuPvBundleAsync(trimmed, cts.Token), cts.Token);
-                if (cts.IsCancellationRequested || closing || IsStopped) return;
-                if (!string.Equals(selectedLocalBundlePath.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)) return;
+                try
+                {
+                    var result = await Task.Run(() => VmGpuService.InspectLinuxGpuPvBundleAsync(trimmed, cts.Token), cts.Token).WaitAsync(cts.Token);
+                    if (cts.IsCancellationRequested || version != bundleInspectVersion || closing || IsStopped) return;
+                    if (!string.Equals(selectedLocalBundlePath.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)) return;
 
-                inspectingBundle = false;
-                if (result.HasData)
-                {
-                    inspectedBundleInfo = result.Data;
-                    inspectedBundleError = null;
+                    inspectingBundle = false;
+                    if (result.HasData)
+                    {
+                        inspectedBundleInfo = result.Data;
+                        inspectedBundleError = null;
+                    }
+                    else
+                    {
+                        inspectedBundleInfo = null;
+                        inspectedBundleError = CoreMessageResolver.ResolveError(result);
+                    }
+                    SyncBundleStateUi();
                 }
-                else
+                catch (OperationCanceledException) when (cts.IsCancellationRequested)
                 {
+                    // Ignored when replaced by a newer path selection or page close.
+                }
+                catch (Exception ex)
+                {
+                    if (cts.IsCancellationRequested || version != bundleInspectVersion || closing || IsStopped) return;
+                    inspectingBundle = false;
                     inspectedBundleInfo = null;
-                    inspectedBundleError = CoreMessageResolver.ResolveError(result);
+                    inspectedBundleError = CoreMessageResolver.ResolveException(ex);
+                    SyncBundleStateUi();
                 }
-                SyncBundleStateUi();
+                finally
+                {
+                    if (ReferenceEquals(bundleInspectCts, cts)) bundleInspectCts = null;
+                    cts.Dispose();
+                }
             }
-            catch (OperationCanceledException) when (cts.IsCancellationRequested)
-            {
-                // Ignored when replaced by a newer path selection.
-            }
-            catch (Exception ex)
-            {
-                if (cts.IsCancellationRequested || closing || IsStopped) return;
-                inspectingBundle = false;
-                inspectedBundleInfo = null;
-                inspectedBundleError = CoreMessageResolver.ResolveException(ex);
-                SyncBundleStateUi();
-            }
+
+            var currentTask = RunInspectionCoreAsync();
+            bundleInspectTask = currentTask;
+            await currentTask;
         }
 
         pathBox.TextChanged += async (_, _) =>

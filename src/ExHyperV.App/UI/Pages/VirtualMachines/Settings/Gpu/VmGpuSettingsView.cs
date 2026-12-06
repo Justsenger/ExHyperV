@@ -45,6 +45,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private bool closing;
     private bool working;
     private Task operation = Task.CompletedTask;
+    private readonly List<string> gpuStopFailures = [];
     private IReadOnlyList<VmGpuAssignment> currentAssignments = [];
     private IReadOnlyList<HostGpuInfo> hostGpuCatalog = [];
     private readonly HashSet<string> selectedHostGpuIds = new(StringComparer.OrdinalIgnoreCase);
@@ -171,7 +172,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
         var title = new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(gpu.Name) ? "Unknown Device" : gpu.Name,
+            Text = NormalizeDeviceTitle(gpu.Name, gpu.DeviceKind == GpuDeviceKind.Npu),
             FontSize = 15,
             FontWeight = FontWeights.Normal,
             Foreground = Brush("TextFillColorPrimaryBrush"),
@@ -240,8 +241,8 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         detailsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         detailsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        string manu = string.IsNullOrWhiteSpace(gpu.Manu) ? "Default" : gpu.Manu;
-        string vendor = string.IsNullOrWhiteSpace(gpu.Vendor) ? "Default" : gpu.Vendor;
+        string manu = NormalizeVendorText(gpu.Manu);
+        string vendor = NormalizeVendorText(gpu.Vendor);
         string memoryLabel = gpu.DeviceKind == GpuDeviceKind.Npu
             ? L10n.Get("Overview_NpuSharedMemory")
             : L10n.Get("Overview_GpuMemory");
@@ -251,36 +252,35 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             : (gpu.MemoryBytes is > 0 ? gpu.MemoryBytes : gpu.SharedSystemMemoryBytes);
         string memoryText = displayMemoryBytes is > 0
             ? FormatMemoryCapacityBytes(displayMemoryBytes.Value)
-            : "—";
+            : "--";
         string? guestDriver = string.IsNullOrWhiteSpace(gpu.GuestDriverVersion) ? null : gpu.GuestDriverVersion;
-        string hostDriver = string.IsNullOrWhiteSpace(gpu.DriverVersion) ? "—" : gpu.DriverVersion;
+        string hostDriver = string.IsNullOrWhiteSpace(gpu.DriverVersion) ? "--" : gpu.DriverVersion;
         string driverText = guestDriver != null
             ? (gpu.HasDriverUpdate ? L10n.Format("Gpu_HostVersion", guestDriver, hostDriver) : guestDriver)
-            : (hostDriver != "—" ? L10n.Format("Gpu_NotDeployed", hostDriver) : "—");
-        string driverCopy = guestDriver ?? (hostDriver != "—" ? hostDriver : string.Empty);
+            : (hostDriver != "--" ? L10n.Format("Gpu_NotDeployed", hostDriver) : "--");
 
-        var c0 = BuildKvCell(L10n.Get("Overview_GpuChipVendor"), manu, manu);
+        var c0 = BuildKvCell(L10n.Get("Overview_GpuChipVendor"), manu);
         Grid.SetColumn(c0, 0);
         Grid.SetRow(c0, 0);
         detailsGrid.Children.Add(c0);
 
-        var c1 = BuildKvCell(L10n.Get("Overview_GpuBoardVendor"), vendor, vendor);
+        var c1 = BuildKvCell(L10n.Get("Overview_GpuBoardVendor"), vendor);
         Grid.SetColumn(c1, 1);
         Grid.SetRow(c1, 0);
         detailsGrid.Children.Add(c1);
 
-        var c2 = BuildKvCell(L10n.Get("Overview_GpuDriverVersion"), driverText, driverCopy);
+        var c2 = BuildKvCell(L10n.Get("Overview_GpuDriverVersion"), driverText);
         Grid.SetColumn(c2, 0);
         Grid.SetRow(c2, 1);
         detailsGrid.Children.Add(c2);
 
-        var c3 = BuildKvCell(memoryLabel, memoryText, displayMemoryBytes is > 0 ? memoryText : string.Empty);
+        var c3 = BuildKvCell(memoryLabel, memoryText);
         Grid.SetColumn(c3, 1);
         Grid.SetRow(c3, 1);
         detailsGrid.Children.Add(c3);
 
-        string instanceText = string.IsNullOrWhiteSpace(gpu.HostDeviceInstanceId) ? "—" : gpu.HostDeviceInstanceId;
-        var c4 = BuildKvCell(L10n.Get("Overview_GpuDevicePath"), instanceText, gpu.HostDeviceInstanceId);
+        string instanceText = string.IsNullOrWhiteSpace(gpu.HostDeviceInstanceId) ? "--" : gpu.HostDeviceInstanceId;
+        var c4 = BuildKvCell(L10n.Get("Overview_GpuDevicePath"), instanceText);
         Grid.SetColumn(c4, 0);
         Grid.SetRow(c4, 2);
         Grid.SetColumnSpan(c4, 2);
@@ -392,7 +392,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         return host;
     }
 
-    private Border BuildKvCell(string title, string value, string? copyValue)
+    private Border BuildKvCell(string title, string value)
     {
         var headRow = new StackPanel
         {
@@ -419,7 +419,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             MaxLines = 1,
             IsTextSelectionEnabled = true
         };
-        if (!string.IsNullOrWhiteSpace(value) && value != "—")
+        if (!string.IsNullOrWhiteSpace(value) && value != "--")
             ToolTipService.SetToolTip(valueText, value);
 
         var stack = new StackPanel { Spacing = 2 };
@@ -575,9 +575,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         Grid.SetColumn(icon, 1);
         rowGrid.Children.Add(icon);
 
-        string boardVendor = string.IsNullOrWhiteSpace(gpu.Vendor)
-            ? (string.IsNullOrWhiteSpace(gpu.Manu) ? "—" : gpu.Manu)
-            : gpu.Vendor;
+        string boardVendor = NormalizeVendorText(gpu.Vendor) is not "--" and var v
+            ? v
+            : NormalizeVendorText(gpu.Manu);
 
         var infoStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         infoStack.Children.Add(new TextBlock
@@ -747,10 +747,22 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Notice(string.Join(Environment.NewLine, new[] { detail, refreshError }.Where(text => !string.IsNullOrWhiteSpace(text))), InfoBarSeverity.Error);
             return;
         }
-        string gpuName = string.IsNullOrWhiteSpace(assignment.Name) ? "Unknown Device" : assignment.Name;
+        string gpuName = NormalizeDeviceTitle(assignment.Name, IsNpu);
         Notice(L10n.Format(IsNpu ? "Npu_AssignmentRemoved" : "Gpu_AssignmentRemoved", gpuName) + (refreshError == null ? string.Empty : "\n" + refreshError),
             refreshError == null ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
     }
+
+    private static string NormalizeDeviceTitle(string? name, bool isNpu) =>
+        string.IsNullOrWhiteSpace(name) || string.Equals(name, "Unknown Device", StringComparison.OrdinalIgnoreCase)
+            ? L10n.Get(isNpu ? "Dash_Sub_Npu" : "Overview_Gpu")
+            : name;
+
+    private static string NormalizeVendorText(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+        || string.Equals(value, "Default", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(value, "Unknown", StringComparison.OrdinalIgnoreCase)
+            ? "--"
+            : value;
 
     private void ShowOverview()
     {
@@ -772,6 +784,7 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private async Task RunOperationCoreAsync(Func<Task> action)
     {
+        BeginExternalWrite();
         try { await action(); }
         catch (OperationCanceledException) when (closing || IsStopped || CancellationToken.IsCancellationRequested)
         {
@@ -782,12 +795,26 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             Notice(CoreMessageResolver.ResolveException(ex), InfoBarSeverity.Error);
             if (workflow != null) ApplySnapshot(workflow, workflow.GetStatus());
         }
-        finally { working = false; RefreshActions(); }
+        finally
+        {
+            EndExternalWrite();
+            working = false;
+            RefreshActions();
+        }
     }
 
     private void Notice(string text, InfoBarSeverity severity)
     {
-        if (severity == InfoBarSeverity.Error) ShowError(text);
+        if (severity == InfoBarSeverity.Error)
+        {
+            if (closing && !IsStopped)
+            {
+                string detail = string.IsNullOrWhiteSpace(text) ? L10n.Get("Err_NoValidData") : text;
+                if (!gpuStopFailures.Contains(detail)) gpuStopFailures.Add(detail);
+                return;
+            }
+            ShowError(text);
+        }
         else if (!closing && !IsStopped)
         {
             if (severity == InfoBarSeverity.Success) ShowAppliedToast(text);
@@ -906,12 +933,13 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
 
     private static string FormatMemoryCapacityBytes(ulong bytes)
     {
+        if (bytes == 0) return "0 MB";
         if (bytes >= 1024UL * 1024 * 1024)
         {
             double gb = bytes / (1024d * 1024 * 1024);
             return gb >= 10 || Math.Abs(gb - Math.Round(gb)) < 0.05 ? $"{gb:0} GB" : $"{gb:0.0} GB";
         }
-        return $"{bytes / (1024d * 1024):0} MB";
+        return ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatBytes(bytes, binary: false, maxDecimals: 0);
     }
 
     private static TextBlock Label(string text, double size = 14, bool secondary = false) => new()

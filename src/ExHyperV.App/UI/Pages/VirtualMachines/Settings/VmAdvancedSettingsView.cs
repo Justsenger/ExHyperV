@@ -43,8 +43,8 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
     private readonly ToggleSwitch numLock = Switch();
     private readonly ToggleSwitch lockOnDisconnect = Switch();
     private readonly ToggleSwitch enhancedClipboard = Switch();
-    private readonly ToggleSwitch enhancedAudioOutput = Switch();
-    private readonly ToggleSwitch enhancedAudioInput = Switch();
+    private bool savedEnhancedAudioOutput = true;
+    private bool savedEnhancedAudioInput = true;
     private readonly ToggleSwitch hibernation = Switch();
     private readonly ToggleSwitch turnOffOnRestart = Switch();
     private readonly ToggleSwitch bootVpci = Switch();
@@ -144,16 +144,6 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                 L10n.Get("Advanced_EnhancedClipboardHelp"),
                 enhancedClipboard,
                 span2: true));
-            target.Children.Add(MakeToggleCard(
-                L10n.Get("Advanced_EnhancedAudioOutput"),
-                L10n.Get("Advanced_EnhancedAudioOutputHelp"),
-                enhancedAudioOutput,
-                span2: true));
-            target.Children.Add(MakeToggleCard(
-                L10n.Get("Advanced_EnhancedAudioInput"),
-                L10n.Get("Advanced_EnhancedAudioInputHelp"),
-                enhancedAudioInput,
-                span2: true));
         }
 
         UIElement bodyRoot = panel;
@@ -179,16 +169,16 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
 
             case Section.Console:
                 generalConsolePanel.Children.Add(UniformCard(
-                    L10n.Get("Settings_AutoConsole"),
-                    L10n.Get("Host_Set_AutoConsole_Desc"),
-                    autoConsole,
+                    L10n.Get("Settings_ConsoleSession"),
+                    L10n.Get("Settings_ConsoleHelp"),
+                    defaultSessionPill,
                     out _,
                     out _,
                     span2: true));
                 generalConsolePanel.Children.Add(UniformCard(
-                    L10n.Get("Settings_ConsoleSession"),
-                    L10n.Get("Settings_ConsoleHelp"),
-                    defaultSessionPill,
+                    L10n.Get("Settings_AutoConsole"),
+                    null,
+                    autoConsole,
                     out _,
                     out _,
                     span2: true));
@@ -270,9 +260,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         console.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetConsoleSupportAsync(VmId, console.IsOn));
         numLock.Toggled += async (_, _) => await ApplyAsync(() => VmBootService.SetBootNumLockAsync(VmId, numLock.IsOn));
         lockOnDisconnect.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetLockOnDisconnectAsync(VmId, lockOnDisconnect.IsOn));
-        enhancedClipboard.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetEnhancedFeaturesAsync(VmId, enhancedClipboard.IsOn, enhancedAudioOutput.IsOn, enhancedAudioInput.IsOn));
-        enhancedAudioOutput.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetEnhancedFeaturesAsync(VmId, enhancedClipboard.IsOn, enhancedAudioOutput.IsOn, enhancedAudioInput.IsOn));
-        enhancedAudioInput.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetEnhancedFeaturesAsync(VmId, enhancedClipboard.IsOn, enhancedAudioOutput.IsOn, enhancedAudioInput.IsOn));
+        enhancedClipboard.Toggled += async (_, _) => await ApplyAsync(() => VmConsoleSupportService.SetEnhancedFeaturesAsync(VmId, enhancedClipboard.IsOn, savedEnhancedAudioOutput, savedEnhancedAudioInput));
         hibernation.Toggled += async (_, _) => await ApplyAsync(() => VmPowerService.SetHibernationEnabledAsync(VmId, hibernation.IsOn));
         turnOffOnRestart.Toggled += async (_, _) => await ApplyAsync(() => VmPowerService.SetTurnOffOnGuestRestartAsync(VmId, turnOffOnRestart.IsOn));
         bootVpci.Toggled += async (_, _) => await ApplyAsync(() => VmPcieService.SetBootPciExpressAsync(VmId, bootVpci.IsOn));
@@ -331,6 +319,8 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         ],
         Section.Other =>
         [
+            VmSecurityFields.Shielded,
+            VmSecurityFields.VirtualizationBasedSecurityOptOut,
             VmPcieFields.BootPciExpress,
             VmStorageGlobalFields.AllowFullScsiCommandSet,
             VmBootGlobalFields.NumLock
@@ -338,6 +328,7 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
         _ =>
         [
             VmSecurityFields.Shielded,
+            VmSecurityFields.VirtualizationBasedSecurityOptOut,
             VmConsoleFields.BasicEnabled,
             VmBootGlobalFields.NumLock,
             VmConsoleFields.LockOnDisconnect,
@@ -458,8 +449,8 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                     ? Visibility.Collapsed
                     : Visibility.Visible;
                 SetSwitch(enhancedClipboard, row.Get(VmConsoleFields.EnhancedClipboard), enhancedLockedReason == null, errors, enhancedLockedReason);
-                SetSwitch(enhancedAudioOutput, row.Get(VmConsoleFields.EnhancedAudioOutput), enhancedLockedReason == null, errors, enhancedLockedReason);
-                SetSwitch(enhancedAudioInput, row.Get(VmConsoleFields.EnhancedAudioInput), enhancedLockedReason == null, errors, enhancedLockedReason);
+                savedEnhancedAudioOutput = row.Get(VmConsoleFields.EnhancedAudioOutput) is not { HasValue: true, Value: false };
+                savedEnhancedAudioInput = row.Get(VmConsoleFields.EnhancedAudioInput) is not { HasValue: true, Value: false };
                 RenderConsoleTabs();
             }
 
@@ -483,7 +474,14 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
                             context.State),
                         errors);
                 }
-                SetSwitch(fullScsi, row.Get(VmStorageGlobalFields.AllowFullScsiCommandSet), true, errors);
+                var fullScsiValue = row.Get(VmStorageGlobalFields.AllowFullScsiCommandSet);
+                string? fullScsiLockedReason = ResolveFullScsiLockedReason(
+                    context.Generation,
+                    context.State,
+                    fullScsiValue.HasValue && fullScsiValue.Value,
+                    row.Get(VmSecurityFields.Shielded),
+                    row.Get(VmSecurityFields.VirtualizationBasedSecurityOptOut));
+                SetSwitch(fullScsi, fullScsiValue, fullScsiLockedReason == null, errors, fullScsiLockedReason);
                 SetSwitch(numLock, row.Get(VmBootGlobalFields.NumLock),
                     VmBootService.GetNumLockModificationCondition(context.State), errors);
             }
@@ -491,6 +489,23 @@ public sealed partial class VmAdvancedSettingsView : VmSettingsView
             if (errors.Count > 0) ShowError(string.Join(Environment.NewLine, errors));
         }
         finally { Updating = false; }
+    }
+
+    private static string? ResolveFullScsiLockedReason(
+        int generation,
+        VmState state,
+        bool currentlyEnabled,
+        VmQueryValue<bool> shielded,
+        VmQueryValue<bool> vbsOptOut)
+    {
+        if (generation != 2 || currentlyEnabled) return null;
+        if (shielded.HasValue && shielded.Value)
+            return L10n.Get("Pcie_FullScsiShielded");
+        if (vbsOptOut.HasValue && !vbsOptOut.Value)
+            return state == VmState.PoweredOff
+                ? L10n.Get("Pcie_FullScsiRequiresVbsOptOut")
+                : L10n.Get("Pcie_FullScsiRequiresVbsOptOutOff");
+        return null;
     }
 
     private void SetSwitch(ToggleSwitch target, VmQueryValue<bool> value, VmModificationCondition condition, List<string> errors)

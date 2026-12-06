@@ -66,6 +66,8 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
         if (muted) Reset();
     }
 
+    private const uint WaverrStillPlaying = 33;
+
     private void Play(ConsoleAudioPacket packet)
     {
         if (format != packet.Format)
@@ -92,18 +94,26 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
         packet.Samples.CopyTo(new Span<byte>(header + 1, length));
         uint result = waveOutPrepareHeader(device, header, (uint)sizeof(WaveHeader));
         if (result != 0) { NativeMemory.Free(header); Check(result); }
+        uint writeResult = waveOutWrite(device, header, (uint)sizeof(WaveHeader));
+        if (writeResult != 0)
+        {
+            _ = waveOutUnprepareHeader(device, header, (uint)sizeof(WaveHeader));
+            NativeMemory.Free(header);
+            Check(writeResult);
+        }
         playing.Enqueue((nint)header);
         playingBytes += length;
-        Check(waveOutWrite(device, header, (uint)sizeof(WaveHeader)));
     }
 
-    private void Reclaim()
+    private void Reclaim(bool force = false)
     {
         while (playing.TryPeek(out var address))
         {
             var header = (WaveHeader*)address;
-            // WAVERR_STILLPLAYING means the device still owns this header.
-            if (waveOutUnprepareHeader(device, header, (uint)sizeof(WaveHeader)) != 0) break;
+            uint result = waveOutUnprepareHeader(device, header, (uint)sizeof(WaveHeader));
+            // WAVERR_STILLPLAYING means the active device still owns this header.
+            // Any other error (such as unplugged device / invalid handle) or forced Reset() must free native memory.
+            if (!force && result == WaverrStillPlaying) break;
             playing.Dequeue();
             playingBytes -= (int)header->Length;
             NativeMemory.Free(header);
@@ -113,9 +123,13 @@ internal sealed unsafe partial class ConsolePlayback : IDisposable
     private void Reset()
     {
         if (device == 0) return;
-        waveOutReset(device);
-        Reclaim();
-        if (waveOutClose(device) == 0) { device = 0; format = null; }
+        nint currentDevice = device;
+        _ = waveOutReset(currentDevice);
+        Reclaim(force: true);
+        _ = waveOutClose(currentDevice);
+        device = 0;
+        format = null;
+        playingBytes = 0;
     }
 
     private static void Check(uint result)

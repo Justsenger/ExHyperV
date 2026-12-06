@@ -7,6 +7,22 @@ namespace ExHyperV.App.UI.Pages.Host;
 
 internal sealed class HostTelemetrySampler
 {
+    private static readonly Lazy<string> InitialProcessorModel = new(() =>
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"HARDWARE\Description\System\CentralProcessor\0");
+            return key?.GetValue("ProcessorNameString")?.ToString()?.Trim() ?? string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    });
+
+    internal static string GetInitialProcessorModel() => InitialProcessorModel.Value;
+
     internal static TimeSpan Uptime => TimeSpan.FromMilliseconds(Environment.TickCount64);
 
     public static HostInventorySnapshot CreateInitialSnapshot()
@@ -15,6 +31,7 @@ internal sealed class HostTelemetrySampler
         return new HostInventorySnapshot
         {
             HostName = Environment.MachineName,
+            CpuModel = GetInitialProcessorModel(),
             Arch = HostProcessorPlatformService.GetArchitecture(),
             LogicalProcessorCount = Math.Max(1, Environment.ProcessorCount),
             TotalMemoryGiB = memory is { TotalMiB: > 0 } ? memory.Value.TotalMiB / 1024d : null

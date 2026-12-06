@@ -1,5 +1,6 @@
 
 using ExHyperV.App.Localization;
+using ExHyperV.App.UI.Shared.Appearance;
 using ExHyperV.Models;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
@@ -55,11 +56,10 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
 
     private void ApplyThemeBrushes()
     {
-        var res = Application.Current.Resources;
-        card.Background = (Brush)res["CardBackgroundFillColorDefaultBrush"];
-        card.BorderBrush = (Brush)res["CardStrokeColorDefaultBrush"];
-        titleText.Foreground = (Brush)res["TextFillColorPrimaryBrush"];
-        summaryText.Foreground = (Brush)res["TextFillColorSecondaryBrush"];
+        card.Background = ThemeHelper.ThemeBrush(this, "CardBackgroundFillColorDefaultBrush");
+        card.BorderBrush = ThemeHelper.ThemeBrush(this, "CardStrokeColorDefaultBrush");
+        titleText.Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
+        summaryText.Foreground = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
     }
 
     public static int[] GetAchievableCounts(int total)
@@ -97,11 +97,10 @@ internal sealed partial class VmProcessorTopologyPreview : UserControl
             socketCount = Math.Min(socketCount, Math.Max(1, (totalVp + 1) / 2));
         int l3Cap = maxPerL3 is > 0 ? maxPerL3.Value : 0;
 
-        var res = Application.Current.Resources;
         bool isLight = ActualTheme == ElementTheme.Light;
-        var primaryBrush = (Brush)res["TextFillColorPrimaryBrush"];
-        var secondaryBrush = (Brush)res["TextFillColorSecondaryBrush"];
-        var accentBrush = (Brush)res["VmHeaderCheckedBrush"];
+        var primaryBrush = ThemeHelper.ThemeBrush(this, "TextFillColorPrimaryBrush");
+        var secondaryBrush = ThemeHelper.ThemeBrush(this, "TextFillColorSecondaryBrush");
+        var accentBrush = ThemeHelper.ThemeBrush(this, "VmHeaderCheckedBrush");
 
         var socketBg = new SolidColorBrush(isLight ? Color.FromArgb(10, 0, 0, 0) : Color.FromArgb(56, 0, 0, 0));
         var socketBorder = new SolidColorBrush(isLight ? Color.FromArgb(20, 0, 0, 0) : Color.FromArgb(23, 255, 255, 255));

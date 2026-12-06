@@ -65,7 +65,7 @@ public sealed partial class VmNetworkSettingsView
         var swProp = typeof(VmNetworkAdapter).GetProperty("SwitchId");
         swProp?.SetValue(nic1, (Guid?)swDefault);
 
-        adapters = [nic1, nic2];
+        adapters = (VmNetworkAdapter[])[nic1, nic2];
         generation = 2;
         power = VmState.PoweredOff;
         running = false;

@@ -42,7 +42,10 @@ public sealed partial class VmAddView : UserControl
     private VmCreationResult? receipt;
     private WindowsInstallMediaProbe? probe;
     private CancellationTokenSource? probeCancel;
+    private CancellationTokenSource? loadCts;
     private Task probeTask = Task.CompletedTask;
+    private Task loadTask = Task.CompletedTask;
+    private Task createTask = Task.CompletedTask;
 
     public event Action? Closed;
     public event Func<Guid?, Task>? Created;
@@ -144,6 +147,7 @@ public sealed partial class VmAddView : UserControl
     internal async Task ActivateAsync()
     {
         if (creating) return;
+        CancelLoadOptions();
         CancelProbe();
         StopInstallLivePreview(clearFrame: true);
         receipt = null;
@@ -160,16 +164,55 @@ public sealed partial class VmAddView : UserControl
         scroll.ChangeView(null, 0, null, true);
         Render();
         int current = opening;
-        try { await LoadOptionsAsync(); }
-        finally { if (opening == current) { loadingOptions = false; Render(); } }
+        var cts = new CancellationTokenSource();
+        loadCts = cts;
+        var task = LoadOptionsAsync(cts.Token);
+        loadTask = task;
+        try { await task; }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(loadCts, cts)) loadCts = null;
+            cts.Dispose();
+            if (opening == current) { loadingOptions = false; Render(); }
+        }
     }
 
     internal void Deactivate()
     {
+        CancelLoadOptions();
         CancelProbe();
         StopInstallLivePreview(clearFrame: true);
         password.Password = "";
         InstallationVm = null;
+    }
+
+    internal async Task PrepareCloseAsync()
+    {
+        if (!creating) return;
+        await Task.WhenAny(createTask, Task.Delay(150));
+        if (creating)
+            throw new InvalidOperationException(T("Wizard_CreateInProgressCloseBlocked"));
+    }
+
+    internal async Task StopAsync()
+    {
+        if (creating)
+        {
+            await Task.WhenAny(createTask, Task.Delay(150));
+            if (creating)
+                throw new InvalidOperationException(T("Wizard_CreateInProgressCloseBlocked"));
+        }
+        Deactivate();
+        try { await Task.WhenAll(probeTask, loadTask, livePreviewTask); }
+        catch { }
+    }
+
+    private void CancelLoadOptions()
+    {
+        if (loadCts == null) return;
+        try { loadCts.Cancel(); } catch { }
+        loadCts = null;
     }
 
     private UIElement MediaPicker()
@@ -220,7 +263,7 @@ public sealed partial class VmAddView : UserControl
             button.BorderBrush = BrushFor(files ? "VmAccentBrush" : "VmStrokeBrush");
         };
         button.DragLeave += (_, _) => button.BorderBrush = BrushFor("VmStrokeBrush");
-        button.Drop += async (_, e) =>
+        button.Drop += async (_, e) => await UiEvent.RunAsync(async () =>
         {
             button.BorderBrush = BrushFor("VmStrokeBrush");
             try
@@ -230,7 +273,7 @@ public sealed partial class VmAddView : UserControl
                 else Warn(T("Wizard_InvalidMedia"));
             }
             catch { Warn(T("Wizard_InvalidMedia")); }
-        };
+        }, Warn);
         return button;
     }
 
@@ -381,11 +424,7 @@ public sealed partial class VmAddView : UserControl
         return button;
     }
 
-    private async void Run(Func<Task> work)
-    {
-        try { await work(); }
-        catch (Exception ex) { Warn(CoreMessageResolver.ResolveException(ex)); }
-    }
+    private void Run(Func<Task> work) => _ = UiEvent.RunAsync(work, Warn);
 
     private void Warn(string message) => notice.Show(message, InfoBarSeverity.Warning);
     private static string T(string key) => L10n.Get(key);
