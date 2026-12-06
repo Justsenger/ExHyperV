@@ -1,24 +1,52 @@
+using System.Text.Json;
 using ExHyperV.ConsoleIpc;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ExHyperV.Server.Hosting;
 
 internal static class ConsoleDeviceEndpoints
 {
+    private const long MaxCameraFileBytes = 512L * 1024 * 1024;
+    private static readonly HashSet<string> AllowedCameraExtensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v" };
+
     internal sealed record Selection(string Id);
+    internal sealed record CameraFilePathRequest(string? Path);
+
     internal static ConsoleRights ChangeRight(IpcMessage operation) =>
-        operation is IpcMessage.DisplayApply or IpcMessage.DisplayModes ? ConsoleRights.DisplayMode : ConsoleRights.Control;
+        operation is IpcMessage.DisplayApply or IpcMessage.DisplayModes or IpcMessage.TransportApply or IpcMessage.TransportModes or IpcMessage.DisplayRefresh
+            ? ConsoleRights.DisplayMode
+            : ConsoleRights.Control;
+
+    private static string CameraTempDir(LaunchOptions options) => Path.Combine(options.StateDirectory, "tmp-camera");
+
+    private static void TryPruneCameraTempDir(LaunchOptions options, string? keepPath = null)
+    {
+        try
+        {
+            string dir = CameraTempDir(options);
+            if (!Directory.Exists(dir)) return;
+            foreach (string file in Directory.EnumerateFiles(dir))
+            {
+                if (keepPath != null && string.Equals(file, keepPath, StringComparison.OrdinalIgnoreCase)) continue;
+                try { File.Delete(file); } catch { }
+            }
+        }
+        catch { }
+    }
 
     internal static void Map(RouteGroupBuilder api, LaunchOptions options)
     {
         const string path = "/vms/{vmId:guid}/console/devices/";
-        async Task<ConsoleDeviceList> Device(Guid vmId, HttpContext context, ConsoleDirectory directory,
-            IpcMessage operation, string? id)
+
+        async Task<(SocketAuthorization Grant, bool CanChange)> AuthorizeAsync(Guid vmId, HttpContext context, ConsoleDirectory directory, IpcMessage operation)
         {
             var grant = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
-            bool query = operation is IpcMessage.CameraSources or IpcMessage.UsbDevices or IpcMessage.DisplayModes;
+            bool query = operation is IpcMessage.CameraSources or IpcMessage.UsbDevices or IpcMessage.DisplayModes or IpcMessage.TransportModes;
             if (grant.Subject == "loopback" || grant.Scoped || !options.Toolsets.Contains("console") ||
                 !HttpAccess.SecureConsole(context) || !query && options.ReadOnly)
                 throw new UnauthorizedAccessException("当前连接无权操作虚拟机设备。");
@@ -30,15 +58,97 @@ internal static class ConsoleDeviceEndpoints
             var required = ChangeRight(operation);
             bool canChange = !options.ReadOnly && rights.HasFlag(required);
             if (!query && !canChange) throw new UnauthorizedAccessException();
-            var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, operation, id, context.RequestAborted);
+            return (grant, canChange);
+        }
+
+        async Task<ConsoleDeviceList> Device(Guid vmId, HttpContext context, ConsoleDirectory directory,
+            IpcMessage operation, string? id)
+        {
+            var (grant, canChange) = await AuthorizeAsync(vmId, context, directory, operation);
+            var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
+            var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, operation, id, context.RequestAborted, discovery: discovery);
+            if (operation == IpcMessage.CameraStop) TryPruneCameraTempDir(options);
             return result with { CanChange = result.CanChange && canChange };
         }
-        foreach (var (route, op) in new[] { ("camera", IpcMessage.CameraSources), ("usb", IpcMessage.UsbDevices), ("display", IpcMessage.DisplayModes) })
+
+        async Task<ConsoleDeviceList> StartCameraFile(Guid vmId, HttpContext context, ConsoleDirectory directory)
+        {
+            var (grant, canChange) = await AuthorizeAsync(vmId, context, directory, IpcMessage.CameraStartFile);
+            string mediaPath;
+            bool uploadedTemp = false;
+            if (context.Request.HasFormContentType)
+            {
+                // Reserve small envelope headroom for multipart boundaries while file.Length enforces the exact 512 MiB cap.
+                const long maxMultipartBodyBytes = MaxCameraFileBytes + (1024L * 1024);
+                if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
+                    bodyLimit.MaxRequestBodySize = maxMultipartBodyBytes;
+                context.Features.Set<IFormFeature>(new FormFeature(context.Request, new FormOptions
+                {
+                    MultipartBodyLengthLimit = maxMultipartBodyBytes
+                }));
+                var form = await context.Request.ReadFormAsync(context.RequestAborted);
+                var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+                if (file == null || file.Length <= 0 || file.Length > MaxCameraFileBytes)
+                    throw new ArgumentException("请上传 512 MiB 以内的有效视频文件。");
+                string ext = Path.GetExtension(file.FileName ?? string.Empty);
+                if (!AllowedCameraExtensions.Contains(ext))
+                    throw new ArgumentException("仅支持 mp4、mkv、mov、avi、webm 或 m4v 视频文件。");
+                string tempDir = CameraTempDir(options);
+                Directory.CreateDirectory(tempDir);
+                mediaPath = Path.Combine(tempDir, $"{vmId:N}_{Guid.NewGuid():N}{ext}");
+                uploadedTemp = true;
+                try
+                {
+                    await using (var target = new FileStream(mediaPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        await file.CopyToAsync(target, context.RequestAborted);
+                }
+                catch
+                {
+                    try { File.Delete(mediaPath); } catch { }
+                    throw;
+                }
+            }
+            else
+            {
+                CameraFilePathRequest? body = null;
+                try { body = await JsonSerializer.DeserializeAsync<CameraFilePathRequest>(context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), context.RequestAborted); }
+                catch (JsonException) { throw new ArgumentException("请提供有效的视频文件或宿主机本地视频路径。"); }
+                string rawPath = (body?.Path ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(rawPath))
+                    throw new ArgumentException("请提供有效的视频文件或宿主机本地视频路径。");
+                mediaPath = LocalFilePaths.Normalize(rawPath);
+                string ext = Path.GetExtension(mediaPath);
+                if (!AllowedCameraExtensions.Contains(ext))
+                    throw new ArgumentException("仅支持 mp4、mkv、mov、avi、webm 或 m4v 视频文件。");
+                if (!File.Exists(mediaPath))
+                    throw new KeyNotFoundException("指定的宿主机视频文件不存在。");
+            }
+
+            try
+            {
+                using var stream = new FileStream(mediaPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                var discovery = context.RequestServices.GetService<ConsoleIpcDiscovery>();
+                var result = await ConsoleDeviceClient.Call(vmId, grant.Subject, 2, IpcMessage.CameraStartFile, null, context.RequestAborted, stream, discovery);
+                if (uploadedTemp) TryPruneCameraTempDir(options, mediaPath);
+                return result with { CanChange = result.CanChange && canChange };
+            }
+            catch
+            {
+                if (uploadedTemp) { try { File.Delete(mediaPath); } catch { } }
+                throw;
+            }
+        }
+
+        foreach (var (route, op) in new[] { ("camera", IpcMessage.CameraSources), ("usb", IpcMessage.UsbDevices),
+                ("display", IpcMessage.DisplayModes), ("transport", IpcMessage.TransportModes) })
             api.MapGet(path + route, (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>
                 Device(vmId, ctx, directory, op, null));
         foreach (var (route, op) in new[] { ("camera/start", IpcMessage.CameraStart), ("camera/stop", IpcMessage.CameraStop),
-                ("display/apply", IpcMessage.DisplayApply), ("usb/assign", IpcMessage.UsbAssign), ("usb/return", IpcMessage.UsbReturn) })
+                ("display/apply", IpcMessage.DisplayApply), ("transport/apply", IpcMessage.TransportApply),
+                ("usb/assign", IpcMessage.UsbAssign), ("usb/return", IpcMessage.UsbReturn), ("usb/recover", IpcMessage.UsbRecover) })
             api.MapPost(path + route, (Guid vmId, Selection selection, HttpContext ctx, ConsoleDirectory directory) =>
                 Device(vmId, ctx, directory, op, selection.Id));
+        api.MapPost(path + "camera/startFile", (Guid vmId, HttpContext ctx, ConsoleDirectory directory) =>
+            StartCameraFile(vmId, ctx, directory));
     }
 }

@@ -24,24 +24,25 @@ internal static class ConsoleDeviceClient
     private const uint GenericRead = 0x80000000u;
 
     internal static async Task<ConsoleDeviceList> Call(Guid vm, string subject, int role,
-        IpcMessage operation, string? selection, CancellationToken token, FileStream? media = null)
+        IpcMessage operation, string? selection, CancellationToken token, FileStream? media = null,
+        ConsoleIpcDiscovery? discovery = null)
     {
         bool query = operation is IpcMessage.CameraSources or IpcMessage.UsbDevices or IpcMessage.DisplayModes or IpcMessage.TransportModes;
         bool fromFile = operation == IpcMessage.CameraStartFile;
-        if (fromFile && (role != 1 || media == null || !media.CanRead || !media.CanSeek) ||
+        if (fromFile && (media == null || !media.CanRead || !media.CanSeek) ||
             !fromFile && media != null) throw new ArgumentException("Invalid camera file");
         bool recover = operation == IpcMessage.UsbRecover;
-        if (vm == Guid.Empty || recover && role != 1 || !recover && !fromFile && operation is (< IpcMessage.CameraSources or > IpcMessage.DisplayRefresh) ||
+        if (vm == Guid.Empty || !recover && !fromFile && operation is (< IpcMessage.CameraSources or > IpcMessage.DisplayRefresh) ||
             (!query && !fromFile && !ValidId(selection)) || (query && selection != null)) throw new ArgumentException("设备请求无效。");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(3));
         try
         {
-            using var pipe = await ConsoleIpcChannel.Open(new ConsoleIpcDiscovery(), role, false,
-                _ => { }, deadline.Token, role == 1 ? operation switch {
+            using var pipe = await ConsoleIpcChannel.Open(discovery ?? new ConsoleIpcDiscovery(), role, false,
+                _ => { }, deadline.Token, operation switch {
                     IpcMessage.UsbDevices => 253UL, IpcMessage.UsbRecover => 197UL,
                     IpcMessage.UsbAssign or IpcMessage.UsbReturn => 93UL, _ => 29UL
-                } : 13UL).ConfigureAwait(false);
+                }).ConfigureAwait(false);
             if ((pipe.Features & 4) == 0 || recover && (pipe.Features & 192) != 192 ||
                 fromFile && (pipe.Features & 16) == 0 || operation is >= IpcMessage.TransportModes and <= IpcMessage.DisplayRefresh && (pipe.Features & 8) == 0)
                 throw new InvalidOperationException("宿主组件尚未支持设备操作。");

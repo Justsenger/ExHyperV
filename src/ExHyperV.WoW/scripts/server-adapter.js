@@ -125,6 +125,7 @@ export function mapHostInterface(raw, previous) {
     ipv4: ipv4Addresses.find(ip => !ip.startsWith('169.254.')) || '', ipv6: ipv6Addresses[0] || '',
     mac: field('MacAddress') || '--', connectionProfileName: field('ConnectionProfileName'),
     hasInternetAccess: field('InternetAccessKnown') ? field('HasInternetAccess') : null,
+    _raw: raw,
     ...previousNetworkSample(previous?.linkUp === (field('LinkUp') === true) ? previous : null)
   };
 }
@@ -225,8 +226,104 @@ export function createServerAdapter(hooks = {}) {
     secureBootTemplates: null
   };
   const inflightVmDetails = new Map();
+  const scopeHandles = new Map();
+  const activeHandlePins = new Map();
+  const deferredReleaseHandles = new Set();
+  let vmQueryFieldHandlesPromise = null;
   let livePollTimer = null;
   let inflightVmPoll = null;
+
+  function collectTreeHandles(node, out = new Set()) {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) {
+      for (const item of node) collectTreeHandles(item, out);
+      return out;
+    }
+    const h = pickField(node, '$handle');
+    if (typeof h === 'string' && h) out.add(h);
+    for (const [k, v] of Object.entries(node)) {
+      if (k !== '$handle' && v && typeof v === 'object') collectTreeHandles(v, out);
+    }
+    return out;
+  }
+
+  function pinHandlesFrom(value) {
+    const handles = Array.from(collectTreeHandles(value));
+    for (const h of handles) {
+      activeHandlePins.set(h, (activeHandlePins.get(h) || 0) + 1);
+      deferredReleaseHandles.delete(h);
+    }
+    return () => {
+      for (const h of handles) {
+        const nextCount = (activeHandlePins.get(h) || 0) - 1;
+        if (nextCount > 0) {
+          activeHandlePins.set(h, nextCount);
+        } else {
+          activeHandlePins.delete(h);
+          if (deferredReleaseHandles.delete(h) && client.isConnected) {
+            void client.releaseObject(h);
+          }
+        }
+      }
+    };
+  }
+
+  async function withPinnedHandles(values, fn) {
+    const unpin = pinHandlesFrom(values);
+    try {
+      return await fn();
+    } finally {
+      unpin?.();
+    }
+  }
+
+  function releaseUnusedHandles(candidates) {
+    if (!candidates || candidates.size === 0 || !client.isConnected) return;
+    const pinned = new Set();
+    if (adapterState.vmQueryHandle) pinned.add(adapterState.vmQueryHandle);
+    if (adapterState.vmGpuHandle) pinned.add(adapterState.vmGpuHandle);
+    for (const set of scopeHandles.values()) {
+      for (const h of set) pinned.add(h);
+    }
+    for (const h of candidates) {
+      if (!pinned.has(h)) {
+        if ((activeHandlePins.get(h) || 0) > 0) {
+          deferredReleaseHandles.add(h);
+        } else {
+          void client.releaseObject(h);
+        }
+      }
+    }
+  }
+
+  function replaceScopeHandles(scopeKey, payload) {
+    const prev = scopeHandles.get(scopeKey);
+    const next = collectTreeHandles(payload);
+    if (next.size > 0) scopeHandles.set(scopeKey, next);
+    else scopeHandles.delete(scopeKey);
+    if (prev && prev.size > 0) {
+      const obsolete = new Set();
+      for (const h of prev) {
+        if (!next.has(h)) obsolete.add(h);
+      }
+      releaseUnusedHandles(obsolete);
+    }
+  }
+
+  function clearAllScopeHandles() {
+    scopeHandles.clear();
+    deferredReleaseHandles.clear();
+    activeHandlePins.clear();
+    vmQueryFieldHandlesPromise = null;
+  }
+
+  function rawArg(item) {
+    if (!item || typeof item !== 'object') return item;
+    const raw = item._raw || item;
+    const h = pickField(raw, '$handle');
+    if (typeof h === 'string' && h) return { $handle: h };
+    return raw;
+  }
 
   function formatDashedMac(raw = '') {
     const clean = String(raw || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
@@ -296,6 +393,78 @@ export function createServerAdapter(hooks = {}) {
     if (adapterState.vmGpuHandle) {
       client.forgetHandle?.(adapterState.vmGpuHandle);
       adapterState.vmGpuHandle = null;
+    }
+    clearAllScopeHandles();
+  }
+
+  const VM_DETAIL_QUERY_KEYS = [
+    'StorageGlobal.AllowFullScsiCommandSet',
+    'PowerBattery.EnableHibernation',
+    'PowerBattery.TurnOffOnGuestRestart',
+    'Console.LockOnDisconnect',
+    'Identity.ConfigurationFilePath',
+    'Identity.GuestStateFilePath',
+    'Identity.RuntimeStateFilePath'
+  ];
+
+  async function ensureVmQueryFields() {
+    if (vmQueryFieldHandlesPromise) return vmQueryFieldHandlesPromise;
+    vmQueryFieldHandlesPromise = (async () => {
+      const entries = await Promise.all(
+        VM_DETAIL_QUERY_KEYS.map(async (key) => {
+          try {
+            const raw = await client.call('M:ExHyperV.Services.VmQueryFields.Find(System.String)', { id: key }, { retainResult: true, raw: true });
+            const h = pickField(raw, '$handle');
+            return h ? [key, h] : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      const map = {};
+      for (const item of entries) {
+        if (item) map[item[0]] = item[1];
+      }
+      return map;
+    })().catch(() => ({}));
+    return vmQueryFieldHandlesPromise;
+  }
+
+  async function readVmQueryFieldValues(vmId) {
+    const fieldMap = await ensureVmQueryFields();
+    const fieldHandles = Object.values(fieldMap).map((h) => ({ $handle: h }));
+    if (fieldHandles.length === 0) return {};
+    let reqHandle = null;
+    try {
+      const reqRaw = await client.call(
+        'M:ExHyperV.Services.VmQueryRequest.#ctor(System.Collections.Generic.IEnumerable{ExHyperV.Services.VmQueryField},System.Collections.Generic.IEnumerable{System.Guid})',
+        { fields: fieldHandles, vmIds: [vmId] },
+        { retainResult: true, raw: true }
+      );
+      reqHandle = pickField(reqRaw, '$handle');
+      if (!reqHandle) return {};
+      const res = await callWithVmQueryHandle(
+        'M:ExHyperV.Services.VmQueryService.QueryAsync(ExHyperV.Services.VmQueryRequest,System.Threading.CancellationToken)',
+        { request: { $handle: reqHandle } }
+      );
+      const rows = Array.isArray(pickField(res, 'VirtualMachines', 'virtualMachines'))
+        ? pickField(res, 'VirtualMachines', 'virtualMachines')
+        : [];
+      const row = rows[0];
+      const vals = pickField(row, 'Values', 'values') || {};
+      const out = {};
+      for (const [k, entry] of Object.entries(vals)) {
+        const hasVal = pickField(entry, 'HasValue', 'hasValue');
+        const state = pickField(entry, 'State', 'state');
+        if (hasVal === true || state === 'Available' || state === 0) {
+          out[k] = pickField(entry, 'UntypedValue', 'untypedValue', 'Value', 'value');
+        }
+      }
+      return out;
+    } catch {
+      return {};
+    } finally {
+      if (reqHandle) void client.releaseObject(reqHandle);
     }
   }
 
@@ -619,22 +788,36 @@ export function createServerAdapter(hooks = {}) {
     if (!Array.isArray(raw)) return prevAdapters;
     return raw.map(n => {
       const key = networkId(pickField(n, 'DeviceId'));
-      const prevNet = prevAdapters.find((a) => a.key === key);
-      const isConn = Boolean(pickField(n, 'IsConnected', 'isConnected'));
-      const switchNameRaw = String(pickField(n, 'SwitchName', 'switchName') || '');
-      const switchId = networkId(pickField(n, 'SwitchId'));
+      const prevNet = prevAdapters.find((a) => (a.deviceId || a.key || a.id) === key);
+      const hasFullPolicy = pickField(n, 'VlanMode', 'vlanMode') !== undefined;
+      const isConnRaw = pickField(n, 'IsConnected', 'isConnected');
+      const isConn = isConnRaw !== undefined ? Boolean(isConnRaw) : Boolean(prevNet?.isConnected);
+      const switchNameRaw = String(pickField(n, 'SwitchName', 'switchName') || prevNet?.switchName || '');
+      const rawSwitchId = pickField(n, 'SwitchId');
+      const switchId = rawSwitchId !== undefined ? networkId(rawSwitchId) : (prevNet?.switchId || '');
       const connectedReal = isConn && Boolean(switchId);
       const swObj = connectedReal ? hostSwitches.find((s) => s.id === switchId) : null;
-      const rawMac = String(pickField(n, 'MacAddress', 'macAddress') || '');
-      const nicName = String(pickField(n, 'Name', 'name') || '网络适配器');
-      const vlanRaw = String(pickField(n, 'VlanMode', 'vlanMode') || 'Unknown');
-      const vlanMode = vlanRaw === 'Untagged' ? 'Off' : vlanRaw;
-      const accessVlanId = Number(pickField(n, 'AccessVlanId', 'accessVlanId') || 0);
-      const trunkArr = pickField(n, 'TrunkAllowedVlanIds', 'trunkAllowedVlanIds');
-      const limitBps = Number(pickField(n, 'BandwidthLimitBitsPerSecond', 'bandwidthLimitBitsPerSecond') || 0);
+      const rawMac = String(pickField(n, 'MacAddress', 'macAddress') || prevNet?.macAddress || '');
+      const nicName = String(pickField(n, 'Name', 'name') || prevNet?.name || '网络适配器');
       const ips = Array.isArray(pickField(n, 'IpAddresses', 'ipAddresses'))
         ? pickField(n, 'IpAddresses', 'ipAddresses')
         : prevNet?.ips || [];
+
+      const vlanRaw = hasFullPolicy ? String(pickField(n, 'VlanMode', 'vlanMode') || 'Unknown') : null;
+      const vlanMode = hasFullPolicy
+        ? (vlanRaw === 'Untagged' ? 'Off' : vlanRaw)
+        : (prevNet?.vlanMode || 'Off');
+      const accessVlanId = hasFullPolicy
+        ? Number(pickField(n, 'AccessVlanId', 'accessVlanId') || 0)
+        : Number(prevNet?.accessVlanId || 0);
+      const trunkArr = hasFullPolicy ? pickField(n, 'TrunkAllowedVlanIds', 'trunkAllowedVlanIds') : null;
+      const limitBps = hasFullPolicy
+        ? Number(pickField(n, 'BandwidthLimitBitsPerSecond', 'bandwidthLimitBitsPerSecond') || 0)
+        : Number(prevNet?.bandwidthLimitMbps || 0) * 1_000_000;
+      const bandwidthLimitMbps = hasFullPolicy
+        ? (limitBps > 0 ? Math.round(limitBps / 1_000_000) : 0)
+        : Number(prevNet?.bandwidthLimitMbps || 0);
+
       return {
         key,
         id: key, deviceId: key, switchId,
@@ -646,26 +829,26 @@ export function createServerAdapter(hooks = {}) {
         subtitle: connectedReal ? switchNameRaw : '未连接',
         mac: rawMac,
         macAddress: rawMac,
-        isStaticMac: Boolean(pickField(n, 'IsStaticMac', 'isStaticMac')),
-        isLegacy: Boolean(pickField(n, 'IsLegacy', 'isLegacy')),
+        isStaticMac: hasFullPolicy ? Boolean(pickField(n, 'IsStaticMac', 'isStaticMac')) : Boolean(prevNet?.isStaticMac),
+        isLegacy: hasFullPolicy ? Boolean(pickField(n, 'IsLegacy', 'isLegacy')) : Boolean(prevNet?.isLegacy),
         vlanMode,
         accessVlanId,
-        nativeVlanId: Number(pickField(n, 'NativeVlanId', 'nativeVlanId') ?? 0),
-        trunkAllowedVlans: Array.isArray(trunkArr) ? trunkArr.join(',') : '',
-        pvlanMode: String(pickField(n, 'PvlanMode', 'pvlanMode') || 'Isolated'),
-        pvlanPrimaryId: Number(pickField(n, 'PvlanPrimaryId', 'pvlanPrimaryId') ?? 0),
-        pvlanSecondaryId: Number(pickField(n, 'PvlanSecondaryId', 'pvlanSecondaryId') ?? 0),
+        nativeVlanId: hasFullPolicy ? Number(pickField(n, 'NativeVlanId', 'nativeVlanId') ?? 0) : Number(prevNet?.nativeVlanId ?? 0),
+        trunkAllowedVlans: hasFullPolicy ? (Array.isArray(trunkArr) ? trunkArr.join(',') : '') : (prevNet?.trunkAllowedVlans || ''),
+        pvlanMode: hasFullPolicy ? String(pickField(n, 'PvlanMode', 'pvlanMode') || 'Isolated') : (prevNet?.pvlanMode || 'Isolated'),
+        pvlanPrimaryId: hasFullPolicy ? Number(pickField(n, 'PvlanPrimaryId', 'pvlanPrimaryId') ?? 0) : Number(prevNet?.pvlanPrimaryId ?? 0),
+        pvlanSecondaryId: hasFullPolicy ? Number(pickField(n, 'PvlanSecondaryId', 'pvlanSecondaryId') ?? 0) : Number(prevNet?.pvlanSecondaryId ?? 0),
         vlanText: vlanMode === 'Access' && accessVlanId > 0 ? `VLAN ${accessVlanId}` : vlanMode === 'Trunk' ? 'VLAN Trunk' : vlanMode === 'Private' ? 'PVLAN' : '未启用',
-        bandwidthLimitMbps: limitBps > 0 ? Math.round(limitBps / 1_000_000) : 0,
-        macSpoofing: Boolean(pickField(n, 'MacSpoofingAllowed', 'macSpoofingAllowed')),
-        teamingAllowed: Boolean(pickField(n, 'TeamingAllowed', 'teamingAllowed')),
-        dhcpGuard: Boolean(pickField(n, 'DhcpGuardEnabled', 'dhcpGuardEnabled')),
-        routerGuard: Boolean(pickField(n, 'RouterGuardEnabled', 'routerGuardEnabled')),
-        monitorMode: String(pickField(n, 'MonitorMode', 'monitorMode') || 'None'),
-        stormLimit: Number(pickField(n, 'StormLimit', 'stormLimit') || 0),
-        sriovEnabled: Boolean(pickField(n, 'SriovEnabled', 'sriovEnabled')),
-        vmqEnabled: Boolean(pickField(n, 'VmqEnabled', 'vmqEnabled')),
-        ipsecOffloadEnabled: Boolean(pickField(n, 'IpsecOffloadEnabled', 'ipsecOffloadEnabled')),
+        bandwidthLimitMbps,
+        macSpoofing: hasFullPolicy ? Boolean(pickField(n, 'MacSpoofingAllowed', 'macSpoofingAllowed')) : Boolean(prevNet?.macSpoofing),
+        teamingAllowed: hasFullPolicy ? Boolean(pickField(n, 'TeamingAllowed', 'teamingAllowed')) : Boolean(prevNet?.teamingAllowed),
+        dhcpGuard: hasFullPolicy ? Boolean(pickField(n, 'DhcpGuardEnabled', 'dhcpGuardEnabled')) : Boolean(prevNet?.dhcpGuard),
+        routerGuard: hasFullPolicy ? Boolean(pickField(n, 'RouterGuardEnabled', 'routerGuardEnabled')) : Boolean(prevNet?.routerGuard),
+        monitorMode: hasFullPolicy ? String(pickField(n, 'MonitorMode', 'monitorMode') || 'None') : (prevNet?.monitorMode || 'None'),
+        stormLimit: hasFullPolicy ? Number(pickField(n, 'StormLimit', 'stormLimit') || 0) : Number(prevNet?.stormLimit || 0),
+        sriovEnabled: hasFullPolicy ? Boolean(pickField(n, 'SriovEnabled', 'sriovEnabled')) : Boolean(prevNet?.sriovEnabled),
+        vmqEnabled: hasFullPolicy ? Boolean(pickField(n, 'VmqEnabled', 'vmqEnabled')) : Boolean(prevNet?.vmqEnabled),
+        ipsecOffloadEnabled: hasFullPolicy ? Boolean(pickField(n, 'IpsecOffloadEnabled', 'ipsecOffloadEnabled')) : Boolean(prevNet?.ipsecOffloadEnabled),
         ips,
         ipv4: ips.filter((x) => x && !x.includes(':')),
         ipv6: ips.filter((x) => x && x.includes(':')),
@@ -675,8 +858,8 @@ export function createServerAdapter(hooks = {}) {
         rxRate: prevNet?.rxRate || '--',
         sendPts: prevNet?.sendPts || [],
         recvPts: prevNet?.recvPts || [],
-        expanded: false,
-        _raw: n
+        expanded: Boolean(prevNet?.expanded),
+        _raw: hasFullPolicy ? n : (prevNet?._raw || n)
       };
     });
   }
@@ -723,44 +906,16 @@ export function createServerAdapter(hooks = {}) {
     const rawNets = pickField(rawVm, 'NetworkAdapters');
     const adapters = mapVmAdapters(rawNets, existingVm?.adapters || cachedDetail?.networkAdapters || []);
 
-    const normalizeDeviceKind = (rawKind) => {
-      if (rawKind === 1 || String(rawKind || '').toLowerCase() === 'npu') return 'npu';
-      return 'gpu';
-    };
     const rawGpus = Array.isArray(pickField(rawVm, 'AssignedGpus', 'assignedGpus'))
       ? pickField(rawVm, 'AssignedGpus', 'assignedGpus')
       : [];
-    const cleanVendor = (raw) => {
-      const s = String(raw ?? '').trim();
-      return !s || s.toLowerCase() === 'default' || s.toLowerCase() === 'unknown' ? '' : s;
-    };
-    const gpus = rawGpus.map((gpu, idx) => {
-      const memBytes = pickField(gpu, 'MemoryBytes', 'memoryBytes');
-      const sharedBytes = pickField(gpu, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes');
-      const kind = normalizeDeviceKind(pickField(gpu, 'DeviceKind', 'deviceKind'));
-      const rawName = String(pickField(gpu, 'Name', 'name') || '').trim();
-      const name = rawName && rawName.toLowerCase() !== 'unknown device'
-        ? rawName
-        : kind === 'npu' ? 'NPU' : 'GPU';
-      const manu = cleanVendor(pickField(gpu, 'Manu', 'manu')) || cleanVendor(pickField(gpu, 'Vendor', 'vendor'));
-      const vendor = cleanVendor(pickField(gpu, 'Vendor', 'vendor'));
-      return {
-        id: String(pickField(gpu, 'AdapterId', 'adapterId') || `${kind}-${idx}`),
-        key: String(pickField(gpu, 'AdapterId', 'adapterId') || `${kind}-${idx}`),
-        deviceKind: kind,
-        name,
-        title: name,
-        manu,
-        vendor,
-        memoryText: memBytes != null ? formatBytesCompact(memBytes) : '--',
-        sharedMemoryText: sharedBytes != null ? formatBytesCompact(sharedBytes) : '',
-        driverVersion: String(pickField(gpu, 'GuestDriverVersion', 'guestDriverVersion', 'DriverVersion', 'driverVersion') || '--'),
-        hostDriverVersion: String(pickField(gpu, 'DriverVersion', 'driverVersion') || ''),
-        instanceId: String(pickField(gpu, 'HostDeviceInstanceId', 'hostDeviceInstanceId') || ''),
-        partitionPath: String(pickField(gpu, 'PartitionableGpuPath', 'partitionableGpuPath') || ''),
-        _raw: gpu
-      };
-    });
+    const gpus = rawGpus.length > 0
+      ? mapVmGpuAssignments(rawGpus)
+      : Array.isArray(cachedDetail?.gpus)
+        ? cachedDetail.gpus
+        : Array.isArray(existingVm?.gpus)
+          ? existingVm.gpus
+          : [];
 
     const diskSpecs = disks.slice(0, 3).map((d) => d.capacityText).filter((t) => t && t !== '--');
     const memLabel = memGb > 0 && memGb < 1 ? formatBytesCompact(memGb * 1024 ** 3) : `${memGb.toFixed(memGb % 1 === 0 ? 0 : 1)} GB`;
@@ -824,6 +979,62 @@ export function createServerAdapter(hooks = {}) {
     };
   }
 
+  function mapVmGpuAssignments(rawList) {
+    const arr = Array.isArray(rawList) ? rawList : [];
+    const normalizeDeviceKind = (rawKind) => {
+      if (rawKind === 1 || String(rawKind || '').toLowerCase() === 'npu') return 'npu';
+      return 'gpu';
+    };
+    const cleanVendor = (raw) => {
+      const s = String(raw ?? '').trim();
+      return !s || s.toLowerCase() === 'default' || s.toLowerCase() === 'unknown' ? '' : s;
+    };
+    return arr.map((gpu, idx) => {
+      const memBytes = pickField(gpu, 'MemoryBytes', 'memoryBytes');
+      const sharedBytes = pickField(gpu, 'SharedSystemMemoryBytes', 'sharedSystemMemoryBytes');
+      const kind = normalizeDeviceKind(pickField(gpu, 'DeviceKind', 'deviceKind'));
+      const rawName = String(pickField(gpu, 'Name', 'name') || '').trim();
+      const name = rawName && rawName.toLowerCase() !== 'unknown device'
+        ? rawName
+        : kind === 'npu' ? 'NPU' : 'GPU';
+      const manu = cleanVendor(pickField(gpu, 'Manu', 'manu')) || cleanVendor(pickField(gpu, 'Vendor', 'vendor'));
+      const vendor = cleanVendor(pickField(gpu, 'Vendor', 'vendor'));
+      const guestDriver = String(pickField(gpu, 'GuestDriverVersion', 'guestDriverVersion') || '').trim();
+      const hostDriver = String(pickField(gpu, 'DriverVersion', 'driverVersion') || '').trim();
+      const adapterId = String(pickField(gpu, 'AdapterId', 'adapterId') || `${kind}-${idx}`);
+      return {
+        id: adapterId,
+        key: adapterId,
+        deviceKind: kind,
+        name,
+        title: name,
+        manu,
+        vendor,
+        memoryBytes: memBytes != null ? Number(memBytes) : null,
+        sharedSystemMemoryBytes: sharedBytes != null ? Number(sharedBytes) : null,
+        memoryText: memBytes != null ? formatBytesCompact(memBytes) : '--',
+        sharedMemoryText: sharedBytes != null ? formatBytesCompact(sharedBytes) : '',
+        guestDriverVersion: guestDriver,
+        hostDriverVersion: hostDriver,
+        driverVersion: guestDriver || hostDriver || '--',
+        hasDriverUpdate: Boolean(pickField(gpu, 'HasDriverUpdate', 'hasDriverUpdate')),
+        instanceId: String(pickField(gpu, 'HostDeviceInstanceId', 'hostDeviceInstanceId') || ''),
+        partitionPath: String(pickField(gpu, 'PartitionableGpuPath', 'partitionableGpuPath') || ''),
+        _raw: gpu
+      };
+    });
+  }
+
+  function updateHostGpuAssignments(hostGpus, vms) {
+    for (const hg of hostGpus || []) {
+      const inst = String(hg.instanceId || '').toLowerCase();
+      if (!inst) continue;
+      hg.assignedVms = (vms || [])
+        .filter((vm) => (vm.gpus || []).some((vg) => String(vg.instanceId || '').toLowerCase() === inst))
+        .map((vm) => vm.name);
+    }
+  }
+
   function updateSwitchEndpoints(switches, vms) {
     for (const sw of switches || []) {
       sw.endpoints = vms.filter(vm => vm.adapters.some(a => a.isConnected && a.switchId === sw.id)).map(vm => vm.name);
@@ -837,9 +1048,11 @@ export function createServerAdapter(hooks = {}) {
     inflightVmPoll = (async () => {
       try {
         const rawResult = await callWithVmQueryHandle('M:ExHyperV.Services.VmQueryService.GetVmListAsync', {});
+        if (adapterState.mode !== 'live' || !client.isConnected) return [];
         const list = Array.isArray(rawResult)
           ? rawResult
           : pickField(rawResult, 'VirtualMachines', 'virtualMachines');
+        replaceScopeHandles('vmList', list);
         const prevById = new Map(adapterState.liveVms.map((v) => [v.id, v]));
         const next = Array.isArray(list) ? list.map((raw) => mapVmInstance(raw, prevById.get(String(pickField(raw, 'Id', 'id') || '')))) : [];
         adapterState.liveVms = next;
@@ -938,6 +1151,7 @@ export function createServerAdapter(hooks = {}) {
     const gen = networkPollGeneration;
     networkPoll = readNetworkInventory().then(raw => {
       if (gen !== networkPollGeneration || adapterState.mode !== 'live' || snapshot !== adapterState.liveHostSnapshot) return;
+      replaceScopeHandles('hostNetwork', raw?.value);
       Object.assign(snapshot, mapNetworkInventory(raw));
       hooks.onHostTelemetryTick?.(snapshot);
     }).catch(() => {}).finally(() => { networkPoll = null; });
@@ -1050,7 +1264,8 @@ export function createServerAdapter(hooks = {}) {
         pts3d: [0, 0, 0, 0, 0, 0, 0],
         ptsCopy: [0, 0, 0, 0, 0, 0, 0],
         ptsEnc: [0, 0, 0, 0, 0, 0, 0],
-        ptsDec: [0, 0, 0, 0, 0, 0, 0]
+        ptsDec: [0, 0, 0, 0, 0, 0, 0],
+        _raw: g
       };
     });
 
@@ -1084,7 +1299,8 @@ export function createServerAdapter(hooks = {}) {
         readRate: '0 B/s',
         writeRate: '0 B/s',
         readPts: [0, 0, 0, 0, 0, 0, 0],
-        writePts: [0, 0, 0, 0, 0, 0, 0]
+        writePts: [0, 0, 0, 0, 0, 0, 0],
+        _raw: d
       };
     });
 
@@ -1267,6 +1483,9 @@ export function createServerAdapter(hooks = {}) {
       });
     });
 
+    networkPollGeneration++;
+    replaceScopeHandles('hostSnapshot', { gpusRaw, disksRaw, netValue: netInfoTuple?.value, pcieInfoRes });
+    replaceScopeHandles('hostNetwork', null);
     adapterState.liveHostSnapshot = snapshot;
     hooks.onHostUpdated?.(snapshot);
     return snapshot;
@@ -1678,6 +1897,7 @@ export function createServerAdapter(hooks = {}) {
     closeTelemetrySocket();
     adapterState.vmQueryHandle = null;
     adapterState.vmGpuHandle = null;
+    clearAllScopeHandles();
     if (adapterState.serverUrl) {
       client.clearStoredSession(adapterState.serverUrl);
     }
@@ -1695,16 +1915,25 @@ export function createServerAdapter(hooks = {}) {
   }
 
   async function switchToDemoMode() {
+    adapterState.mode = 'demo';
+    adapterState.status = 'demo';
+    networkPollGeneration++;
     if (livePollTimer) {
       clearInterval(livePollTimer);
       livePollTimer = null;
     }
     closeTelemetrySocket();
+    const pendingInflight = [inflightVmPoll, networkPoll, ...inflightVmDetails.values()].filter(Boolean);
+    if (pendingInflight.length > 0) {
+      await Promise.race([
+        Promise.allSettled(pendingInflight),
+        new Promise((resolve) => setTimeout(resolve, 1500))
+      ]);
+    }
     adapterState.vmQueryHandle = null;
     adapterState.vmGpuHandle = null;
+    clearAllScopeHandles();
     await client.disconnect();
-    adapterState.mode = 'demo';
-    adapterState.status = 'demo';
     adapterState.serverInfo = null;
     adapterState.lastError = '';
     adapterState.liveHostSnapshot = null;
@@ -1816,13 +2045,19 @@ export function createServerAdapter(hooks = {}) {
           maximum: payload.maxMac
         });
         break;
-      case 'createSwitch':
-        await client.call(
-          'M:ExHyperV.Services.HyperVSwitchService.CreateSwitchAsync(System.String,ExHyperV.Models.SwitchMode,ExHyperV.Models.SwitchUpstreamAdapter)',
-          { name: payload.name, mode: payload.mode || 'Isolated', upstream: payload.upstream || null }
+      case 'createSwitch': {
+        const modeMap = { Bridge: 'Bridge', External: 'Bridge', NAT: 'NAT', Internal: 'NAT', Isolated: 'Isolated', Private: 'Isolated' };
+        const nicObj = payload.upstream || adapterState.liveHostSnapshot?.nics?.find((n) => n.id === payload.upstreamId);
+        const upstreamArg = rawArg(nicObj) || null;
+        await withPinnedHandles(upstreamArg, () =>
+          client.call(
+            'M:ExHyperV.Services.HyperVSwitchService.CreateSwitchAsync(System.String,ExHyperV.Models.SwitchMode,ExHyperV.Models.SwitchUpstreamAdapter)',
+            { name: payload.name, mode: modeMap[payload.mode] || payload.mode || 'Isolated', upstream: upstreamArg }
+          )
         );
         break;
-      case 'updateSwitch':
+      }
+      case 'updateSwitch': {
         if (payload.nameChanged && payload.name) {
           await client.call(
             'M:ExHyperV.Services.HyperVSwitchService.RenameSwitchAsync(System.Guid,System.String)',
@@ -1830,21 +2065,51 @@ export function createServerAdapter(hooks = {}) {
           );
         }
         if (payload.configChanged) {
-          await client.call(
-            'M:ExHyperV.Services.HyperVSwitchService.UpdateSwitchConfigurationAsync(System.Guid,ExHyperV.Models.SwitchMode,ExHyperV.Models.SwitchUpstreamAdapter,System.Boolean)',
-            {
-              switchId: payload.id,
-              mode: payload.mode || 'Isolated',
-              upstream: payload.upstream || null,
-              allowManagementOS: Boolean(payload.allowManagementOs)
-            }
+          const modeMap = { Bridge: 'Bridge', External: 'Bridge', NAT: 'NAT', Internal: 'NAT', Isolated: 'Isolated', Private: 'Isolated' };
+          const nicObj = payload.upstream || adapterState.liveHostSnapshot?.nics?.find((n) => n.id === payload.upstreamId);
+          const upstreamArg = rawArg(nicObj) || null;
+          await withPinnedHandles(upstreamArg, () =>
+            client.call(
+              'M:ExHyperV.Services.HyperVSwitchService.UpdateSwitchConfigurationAsync(System.Guid,ExHyperV.Models.SwitchMode,ExHyperV.Models.SwitchUpstreamAdapter,System.Boolean)',
+              {
+                switchId: payload.id,
+                mode: modeMap[payload.mode] || payload.mode || 'Isolated',
+                upstream: upstreamArg,
+                allowManagementOS: Boolean(payload.allowManagementOs)
+              }
+            )
           );
         }
         break;
+      }
       case 'deleteSwitch':
         await client.call(
           'M:ExHyperV.Services.HyperVSwitchService.DeleteSwitchAsync(System.Guid)',
           { switchId: payload.id }
+        );
+        break;
+      case 'cpuGroupCap':
+        await client.call(
+          'M:ExHyperV.Services.HostCpuGroupService.SetCpuCapAsync(System.Guid,System.UInt32,System.String,System.Threading.CancellationToken)',
+          { groupId: payload.groupId, cpuCap: Number(payload.value || 0), expectedRevision: String(payload.revision || '') }
+        );
+        break;
+      case 'cpuGroupWeight':
+        await client.call(
+          'M:ExHyperV.Services.HostCpuGroupService.SetRelativeWeightAsync(System.Guid,System.UInt32,System.String,System.Threading.CancellationToken)',
+          { groupId: payload.groupId, weight: Number(payload.value || 100), expectedRevision: String(payload.revision || '') }
+        );
+        break;
+      case 'cpuGroupPriority':
+        await client.call(
+          'M:ExHyperV.Services.HostCpuGroupService.SetPriorityAsync(System.Guid,System.UInt32,System.String,System.Threading.CancellationToken)',
+          { groupId: payload.groupId, priority: Number(payload.value || 0), expectedRevision: String(payload.revision || '') }
+        );
+        break;
+      case 'cpuGroupIdleReserve':
+        await client.call(
+          'M:ExHyperV.Services.HostCpuGroupService.SetIdleProcessorReserveAsync(System.Guid,System.UInt32,System.String,System.Threading.CancellationToken)',
+          { groupId: payload.groupId, count: Number(payload.value || 0), expectedRevision: String(payload.revision || '') }
         );
         break;
       case 'toggleHyperV':
@@ -1860,17 +2125,42 @@ export function createServerAdapter(hooks = {}) {
     return true;
   }
 
+  const READONLY_SETTINGS_META_KEYS = new Set([
+    '$type',
+    '$handle',
+    'SupportedCapabilities',
+    'supportedCapabilities',
+    'SupportsBackingPageSize',
+    'supportsBackingPageSize'
+  ]);
+
+  function sanitizeSettingsPayload(base, overrides = {}) {
+    const out = {};
+    for (const [k, v] of Object.entries(base || {})) {
+      if (!READONLY_SETTINGS_META_KEYS.has(k) && v !== undefined) {
+        out[k] = v;
+      }
+    }
+    for (const [k, v] of Object.entries(overrides || {})) {
+      if (!READONLY_SETTINGS_META_KEYS.has(k) && v !== undefined) {
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+
   async function saveProcessorSettings(vmId, values = {}, changedProperties = []) {
     if (!changedProperties || changedProperties.length === 0) return;
     const base = adapterState.vmDetailsByVm[vmId]?.procRaw || {};
-    const payload = { ...base };
+    const overrides = {};
     for (const k of changedProperties) {
       if (k === 'Reservation' || k === 'Limit') {
-        payload[k] = Math.round(Number(values[k] ?? 0) * 1000);
+        overrides[k] = Math.round(Number(values[k] ?? 0) * 1000);
       } else {
-        payload[k] = values[k];
+        overrides[k] = values[k];
       }
     }
+    const payload = sanitizeSettingsPayload(base, overrides);
     await client.call(
       'M:ExHyperV.Services.VmProcessorService.SetVmProcessorAsync(System.Guid,ExHyperV.Models.VmProcessorSettings,System.Collections.Generic.IReadOnlyCollection{System.String})',
       { vmId, newSettings: payload, changedProperties }
@@ -1898,7 +2188,7 @@ export function createServerAdapter(hooks = {}) {
   async function saveMemorySettings(vmId, values = {}, changedProperties = []) {
     if (!changedProperties || changedProperties.length === 0) return;
     const base = adapterState.vmDetailsByVm[vmId]?.memRaw || {};
-    const payload = { ...base, ...values };
+    const payload = sanitizeSettingsPayload(base, values);
     await client.call(
       'M:ExHyperV.Services.VmMemoryService.SetVmMemorySettingsAsync(System.Guid,ExHyperV.Models.VmMemorySettings,System.Collections.Generic.IReadOnlyCollection{System.String})',
       { vmId, newSettings: payload, changedProperties }
@@ -2042,37 +2332,76 @@ export function createServerAdapter(hooks = {}) {
   async function executeCheckpointAction(vmId, action, payload = {}) {
     if (action === 'create') {
       await client.call('M:ExHyperV.Services.VmCheckpointService.CreateSnapshotAsync(System.Guid)', { vmId });
-    } else if (action === 'restore' && payload.node?._raw) {
-      const nodes = (adapterState.vmDetailsByVm[vmId]?.checkpointNodes || []).map((n) => n._raw).filter(Boolean);
-      await client.call(
-        'M:ExHyperV.Services.VmCheckpointService.ApplySnapshotAsync(ExHyperV.Models.CheckpointNode,System.Guid,System.Collections.Generic.IEnumerable{ExHyperV.Models.CheckpointNode})',
-        { node: payload.node._raw, vmId, nodes }
+    } else if (action === 'setEnabled') {
+      await client.call('M:ExHyperV.Services.VmCheckpointService.SetCheckpointsEnabledAsync(System.Guid,System.Boolean)', {
+        vmId,
+        enabled: Boolean(payload.enabled)
+      });
+    } else if (action === 'restore' && (payload.node?._raw || payload.node?.$handle)) {
+      const nodeArg = rawArg(payload.node);
+      const nodes = (adapterState.vmDetailsByVm[vmId]?.checkpointNodes || [])
+        .filter((n) => n && n.id !== 'CURRENT_STATE')
+        .map((n) => rawArg(n))
+        .filter(Boolean);
+      await withPinnedHandles({ node: nodeArg, nodes }, () =>
+        client.call(
+          'M:ExHyperV.Services.VmCheckpointService.ApplySnapshotAsync(ExHyperV.Models.CheckpointNode,System.Guid,System.Collections.Generic.IEnumerable{ExHyperV.Models.CheckpointNode})',
+          { node: nodeArg, vmId, nodes }
+        )
       );
-    } else if (action === 'rename' && payload.node?._raw) {
-      await client.call(
-        'M:ExHyperV.Services.VmCheckpointService.RenameSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode,System.String)',
-        { vmId, node: payload.node._raw, newName: payload.newName || '' }
+    } else if (action === 'rename' && (payload.node?._raw || payload.node?.$handle)) {
+      const nodeArg = rawArg(payload.node);
+      await withPinnedHandles(nodeArg, () =>
+        client.call(
+          'M:ExHyperV.Services.VmCheckpointService.RenameSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode,System.String)',
+          { vmId, node: nodeArg, newName: payload.newName || '' }
+        )
       );
-    } else if (action === 'delete' && payload.node?._raw) {
-      await client.call(
-        'M:ExHyperV.Services.VmCheckpointService.DeleteSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
-        { vmId, node: payload.node._raw }
+    } else if (action === 'delete' && (payload.node?._raw || payload.node?.$handle)) {
+      const nodeArg = rawArg(payload.node);
+      await withPinnedHandles(nodeArg, () =>
+        client.call(
+          'M:ExHyperV.Services.VmCheckpointService.DeleteSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
+          { vmId, node: nodeArg }
+        )
       );
-    } else if (action === 'merge' && payload.node?._raw) {
-      await client.call(
-        'M:ExHyperV.Services.VmCheckpointService.MergeSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
-        { vmId, node: payload.node._raw }
+    } else if (action === 'merge' && (payload.node?._raw || payload.node?.$handle)) {
+      const nodeArg = rawArg(payload.node);
+      await withPinnedHandles(nodeArg, () =>
+        client.call(
+          'M:ExHyperV.Services.VmCheckpointService.MergeSnapshotAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
+          { vmId, node: nodeArg }
+        )
+      );
+    } else if (action === 'mountDisk' && (payload.node?._raw || payload.node?.$handle)) {
+      const nodeArg = rawArg(payload.node);
+      await withPinnedHandles(nodeArg, () =>
+        client.call(
+          'M:ExHyperV.Services.VmCheckpointService.MountHistoricalDiskAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
+          { vmId, targetNode: nodeArg }
+        )
+      );
+    } else if (action === 'dismountDisk' && (payload.node?._raw || payload.node?.$handle)) {
+      const nodeArg = rawArg(payload.node);
+      await withPinnedHandles(nodeArg, () =>
+        client.call(
+          'M:ExHyperV.Services.VmCheckpointService.DismountHistoricalDiskAsync(System.Guid,ExHyperV.Models.CheckpointNode)',
+          { vmId, node: nodeArg }
+        )
       );
     }
     await Promise.all([refreshVmList(), loadVmDetails(vmId, true)]);
   }
 
   async function removeVmGpu(vmId, gpuAssignmentRaw) {
-    await callWithVmGpuHandle(
-      'M:ExHyperV.Services.VmGpuService.RemoveGpuPartitionAsync(System.Guid,ExHyperV.Models.VmGpuAssignment)',
-      { vmId, assignment: gpuAssignmentRaw }
+    const assignmentArg = rawArg(gpuAssignmentRaw);
+    await withPinnedHandles(assignmentArg, () =>
+      callWithVmGpuHandle(
+        'M:ExHyperV.Services.VmGpuService.RemoveGpuPartitionAsync(System.Guid,ExHyperV.Models.VmGpuAssignment)',
+        { vmId, assignment: assignmentArg }
+      )
     );
-    await refreshVmList();
+    await Promise.all([refreshVmList(), loadVmDetails(vmId, true), refreshHostSnapshot()]);
   }
 
   function mapBootKindGlyph(kind) {
@@ -2130,6 +2459,9 @@ export function createServerAdapter(hooks = {}) {
     if (!force && inflightVmDetails.has(vmId)) {
       return inflightVmDetails.get(vmId);
     }
+    while (inflightVmDetails.has(vmId)) {
+      await inflightVmDetails.get(vmId).catch(() => {});
+    }
 
     const reqPromise = (async () => {
       const args = { vmId };
@@ -2152,7 +2484,9 @@ export function createServerAdapter(hooks = {}) {
         displayRes,
         batteryRes,
         pcieRes,
-        sbTemplates
+        gpuAssignsRes,
+        sbTemplates,
+        queryFieldVals
       ] = await Promise.all([
         safeCall('M:ExHyperV.Services.VmStorageService.GetVmStorageItemsAsync(System.Guid)', args, []),
         safeCall('M:ExHyperV.Services.VmBootService.GetBootOrderAsync(System.Guid)', args, []),
@@ -2172,10 +2506,19 @@ export function createServerAdapter(hooks = {}) {
         safeCall('M:ExHyperV.Services.VmDisplaySettingsService.GetResolutionAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmPowerService.GetBatteryStateAsync(System.Guid)', args, null),
         safeCall('M:ExHyperV.Services.VmPcieService.GetSettingsAsync(System.Guid)', args, null),
+        hasToolset('devices')
+          ? callWithVmGpuHandle(
+              'M:ExHyperV.Services.VmGpuService.GetVmGpuAssignmentsAsync(System.Guid)',
+              args
+            ).catch(() => null)
+          : Promise.resolve(null),
         adapterState.secureBootTemplates
           ? Promise.resolve(adapterState.secureBootTemplates)
-          : safeCall('M:ExHyperV.Services.VmSecurityService.GetSecureBootTemplatesAsync', {}, [])
+          : safeCall('M:ExHyperV.Services.VmSecurityService.GetSecureBootTemplatesAsync', {}, []),
+        readVmQueryFieldValues(vmId)
       ]);
+      if (adapterState.mode !== 'live' || !client.isConnected) return null;
+      replaceScopeHandles(`vmDetail:${vmId}`, { storageRes, bootRes, cpRes, netAdaptersRes, pcieRes, gpuAssignsRes });
       if (!adapterState.secureBootTemplates && Array.isArray(sbTemplates) && sbTemplates.length > 0) {
         adapterState.secureBootTemplates = sbTemplates;
       }
@@ -2193,14 +2536,23 @@ export function createServerAdapter(hooks = {}) {
       const storageItems = pairs.map((p) => p.storageItem);
 
       const bootRaw = Array.isArray(bootRes) ? bootRes : [];
-      const bootEntries = bootRaw.map((b, idx) => ({
-        id: `boot-${vmId}-${idx}`,
-        name: String(pickField(b, 'Name', 'name') || `引导项 ${idx + 1}`),
-        description: String(pickField(b, 'Description', 'description') || ''),
-        kind: String(pickField(b, 'Kind', 'kind') || 'FirmwareFile'),
-        glyph: mapBootKindGlyph(pickField(b, 'Kind', 'kind')),
-        _raw: b
-      }));
+      const seenBootKeys = new Map();
+      const bootEntries = bootRaw.map((b, idx) => {
+        const kind = String(pickField(b, 'Kind', 'kind') || 'FirmwareFile');
+        const name = String(pickField(b, 'Name', 'name') || `引导项 ${idx + 1}`);
+        const description = String(pickField(b, 'Description', 'description') || '');
+        const key = `${kind}|${name}|${description}`;
+        const occ = seenBootKeys.get(key) || 0;
+        seenBootKeys.set(key, occ + 1);
+        return {
+          id: `boot-${vmId}-${encodeURIComponent(key)}-${occ}`,
+          name,
+          description,
+          kind,
+          glyph: mapBootKindGlyph(kind),
+          _raw: b
+        };
+      });
 
       const checkpointNodes = mapCheckpointNodes(cpRes);
       const procValues = pickField(procRes, 'Values', 'values') || procRes || null;
@@ -2237,8 +2589,18 @@ export function createServerAdapter(hooks = {}) {
         _raw: d
       }));
 
+      const prevDetailGpus = adapterState.vmDetailsByVm[vmId]?.gpus;
+      const gpus = Array.isArray(gpuAssignsRes)
+        ? mapVmGpuAssignments(gpuAssignsRes)
+        : Array.isArray(prevDetailGpus)
+          ? prevDetailGpus
+          : Array.isArray(vm?.gpus)
+            ? vm.gpus
+            : [];
+
       const detail = {
         vmId,
+        gpus,
         storageRaw,
         disks,
         storageItems,
@@ -2262,13 +2624,28 @@ export function createServerAdapter(hooks = {}) {
         battery: batteryRes || null,
         pcie: pcieRes || null,
         pcieDevices: pcieDevs,
-        secureBootTemplates: adapterState.secureBootTemplates || sbTemplates || []
+        secureBootTemplates: adapterState.secureBootTemplates || sbTemplates || [],
+        allowFullScsiCommandSet: queryFieldVals['StorageGlobal.AllowFullScsiCommandSet'],
+        enableHibernation: queryFieldVals['PowerBattery.EnableHibernation'],
+        turnOffOnGuestRestart: queryFieldVals['PowerBattery.TurnOffOnGuestRestart'],
+        lockOnDisconnect: queryFieldVals['Console.LockOnDisconnect'],
+        configurationFilePath: String(queryFieldVals['Identity.ConfigurationFilePath'] || ''),
+        guestStateFilePath: String(queryFieldVals['Identity.GuestStateFilePath'] || ''),
+        runtimeStateFilePath: String(queryFieldVals['Identity.RuntimeStateFilePath'] || '')
       };
 
       adapterState.vmDetailsByVm[vmId] = detail;
       if (vm) {
+        if (detail.configurationFilePath) vm.configPath = detail.configurationFilePath;
+        if (detail.guestStateFilePath) vm.guestStatePath = detail.guestStateFilePath;
+        if (detail.runtimeStateFilePath) vm.runtimeStatePath = detail.runtimeStateFilePath;
         vm.disks = disks;
         vm.storageItems = storageItems;
+        if (Array.isArray(gpuAssignsRes)) {
+          vm.gpus = gpus;
+          vm.gpuText = gpus[0]?.title || '';
+          updateHostGpuAssignments(adapterState.liveHostSnapshot?.gpus, adapterState.liveVms);
+        }
         if (Array.isArray(netAdaptersRes)) {
           vm.adapters = networkAdapters;
           updateSwitchEndpoints(adapterState.liveHostSnapshot?.switches, adapterState.liveVms);
@@ -2296,7 +2673,9 @@ export function createServerAdapter(hooks = {}) {
         return adapterState.vmDetailsByVm[vmId] || null;
       })
       .finally(() => {
-        inflightVmDetails.delete(vmId);
+        if (inflightVmDetails.get(vmId) === reqPromise) {
+          inflightVmDetails.delete(vmId);
+        }
       });
 
     inflightVmDetails.set(vmId, reqPromise);
@@ -2304,10 +2683,12 @@ export function createServerAdapter(hooks = {}) {
   }
 
   async function saveVmBootOrder(vmId, bootEntries) {
-    const rawItems = (bootEntries || []).map((b) => b._raw).filter(Boolean);
-    await client.call(
-      'M:ExHyperV.Services.VmBootService.SetBootOrderAsync(System.Guid,System.Collections.Generic.List{ExHyperV.Models.BootOrderItem})',
-      { vmId, items: rawItems }
+    const rawItems = (bootEntries || []).map((b) => rawArg(b)).filter(Boolean);
+    await withPinnedHandles(rawItems, () =>
+      client.call(
+        'M:ExHyperV.Services.VmBootService.SetBootOrderAsync(System.Guid,System.Collections.Generic.List{ExHyperV.Models.BootOrderItem})',
+        { vmId, items: rawItems }
+      )
     );
     await loadVmDetails(vmId, true);
   }
@@ -2323,6 +2704,806 @@ export function createServerAdapter(hooks = {}) {
   async function issueConsoleTicket(vmId, mode, watchOnly = false, ceiling = null) {
     if (adapterState.mode !== 'live' || !client.isConnected) return null;
     return requestConsoleConnection(client, vmId, mode, watchOnly, ceiling);
+  }
+
+  // ── Screenshot ──────────────────────────────────────────────────────────
+  async function captureVmScreenshot(vmId, desiredWidth = 960, desiredHeight = 540) {
+    if (!vmId || adapterState.mode !== 'live' || !client.isConnected) return null;
+    const imgRaw = await client.call(
+      'M:ExHyperV.Services.VmScreenshotSource.CaptureAsync(System.Guid,System.Int32,System.Int32)',
+      { vmId, desiredWidth: Number(desiredWidth || 960), desiredHeight: Number(desiredHeight || 540) },
+      { retainResult: true, raw: true }
+    );
+    const handle = pickField(imgRaw, '$handle');
+    if (!handle) return null;
+    try {
+      const blob = await client.getBinaryBlob(handle);
+      return {
+        blob,
+        width: Number(pickField(imgRaw, 'Width', 'width') || desiredWidth),
+        height: Number(pickField(imgRaw, 'Height', 'height') || desiredHeight)
+      };
+    } finally {
+      await client.releaseObject(handle);
+    }
+  }
+
+  // ── VM Lifecycle, Wizard, Unattended & Groups ───────────────────────────
+  async function renameVm(vmId, newName) {
+    await client.call('M:ExHyperV.Services.VmEditService.RenameVmAsync(System.Guid,System.String)', {
+      vmId,
+      newName: String(newName || '').trim()
+    });
+    await Promise.all([refreshVmList(), loadVmDetails(vmId, true)]);
+  }
+
+  async function previewVmPurge(vmId) {
+    return client.call('M:ExHyperV.Services.VmDeleteService.PreviewPurgeAsync(System.Guid)', { vmId });
+  }
+
+  async function deleteVm(vmId, vmName, purge = false) {
+    const res = await client.call(
+      purge
+        ? 'M:ExHyperV.Services.VmDeleteService.PurgeVmAsync(System.String,System.Guid)'
+        : 'M:ExHyperV.Services.VmDeleteService.DeleteVmAsync(System.String,System.Guid)',
+      { vmName, vmId }
+    );
+    if (pickField(res, 'Success', 'success') === false) {
+      throw new Error(pickField(res, 'Error', 'error') || pickField(res, 'CleanupError', 'cleanupError') || '删除虚拟机失败');
+    }
+    delete adapterState.vmDetailsByVm[vmId];
+    replaceScopeHandles(`vmDetail:${vmId}`, null);
+    await Promise.all([refreshVmList(), refreshHostSnapshot()]);
+    return res;
+  }
+
+  async function getVmCreationOptions() {
+    const opts = await safeCall('M:ExHyperV.Services.VmCreateService.GetCreationOptionsAsync', {}, null);
+    if (opts) return opts;
+    const [paths, versions, iso] = await Promise.all([
+      safeCall('M:ExHyperV.Services.VmCreateService.GetHostDefaultPathsAsync', {}, null),
+      safeCall('M:ExHyperV.Services.VmCreateService.GetSupportedVersionsAsync', {}, []),
+      safeCall('M:ExHyperV.Services.VmCreateService.GetIsolationSupportAsync', {}, null)
+    ]);
+    return {
+      defaultVmPath: pickField(paths, 'DefaultVmPath', 'defaultVmPath') || adapterState.liveHostSnapshot?.saved?.defaultVmPath || '',
+      defaultVhdPath: pickField(paths, 'DefaultVhdPath', 'defaultVhdPath') || adapterState.liveHostSnapshot?.saved?.defaultVhdPath || '',
+      versions: Array.isArray(versions) ? versions : [],
+      isolationSupported: Boolean(pickField(iso, 'Supported', 'supported')),
+      isolationTypes: pickField(iso, 'Types', 'types') || ['Disabled'],
+      switches: {}
+    };
+  }
+
+  async function validateVmCreation(parameters) {
+    return client.call('M:ExHyperV.Services.VmCreateService.GetCreationError(ExHyperV.Models.VmCreationParameters)', {
+      p: parameters
+    });
+  }
+
+  async function createVm(parameters, onProgress) {
+    const res = await client.call(
+      'M:ExHyperV.Services.VmCreateService.CreateVirtualMachineAsync(ExHyperV.Models.VmCreationParameters,System.IProgress{ExHyperV.Models.VmCreationProgress})',
+      { p: parameters, progress: { $callback: true } },
+      { background: true, retainResult: true, raw: true, onProgress, timeoutMs: 300000 }
+    );
+    if (pickField(res, 'Success', 'success') === false) {
+      throw new Error(pickField(res, 'Error', 'error') || '创建虚拟机失败');
+    }
+    await Promise.all([refreshVmList(), refreshHostSnapshot()]);
+    return res;
+  }
+
+  async function probeInstallMedia(isoPath, generation = 2) {
+    return client.call(
+      'M:ExHyperV.Services.WindowsInstallationMedia.ProbeAsync(System.String,System.Int32,System.Threading.CancellationToken)',
+      { isoPath, generation: Number(generation || 2) }
+    );
+  }
+
+  async function startUnattendedInstall(args) {
+    const res = await client.call(
+      'M:ExHyperV.Services.WindowsUnattendedInstallService.StartInstallAsync(ExHyperV.Services.VmCreationResult,System.String,System.Int32,System.Int32,System.String,System.String,System.String,System.String,System.Boolean,System.Boolean,System.Boolean,System.Threading.CancellationToken)',
+      {
+        creation: rawArg(args.creation),
+        isoPath: args.isoPath,
+        generation: Number(args.generation || 2),
+        imageIndex: Number(args.imageIndex || 1),
+        language: args.language || 'zh-CN',
+        computerName: args.computerName || 'WIN-VM',
+        administrator: args.administrator || 'Administrator',
+        password: args.password || null,
+        autoLogon: Boolean(args.autoLogon),
+        labConfig: Boolean(args.labConfig),
+        bypassNro: Boolean(args.bypassNro)
+      }
+    );
+    await refreshVmList();
+    return res;
+  }
+
+  async function getUnattendedInstallStatus(vmId) {
+    return client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.GetStatus(System.Guid)', { vmId });
+  }
+
+  async function attachUnattendedInstall(vmId) {
+    return client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.AttachOrRecoverAsync(System.Guid)', { vmId });
+  }
+
+  async function exitUnattendedInstall(vmId) {
+    const res = await client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.ExitInstallAsync(System.Guid)', { vmId });
+    await refreshVmList();
+    return res;
+  }
+
+  async function retryUnattendedCleanup(vmId) {
+    return client.call('M:ExHyperV.Services.WindowsUnattendedInstallService.RetryCleanupAsync(System.Guid)', { vmId });
+  }
+
+  async function createVmGroup(name, kind = 'VirtualMachines', parentId = null) {
+    const id = await client.call(
+      'M:ExHyperV.Services.VmGroupService.CreateAsync(System.String,ExHyperV.Models.VmGroupKind,System.Nullable{System.Guid})',
+      { name, kind, parentId }
+    );
+    await refreshHostSnapshot();
+    return id;
+  }
+
+  async function renameVmGroup(id, name) {
+    await client.call('M:ExHyperV.Services.VmGroupService.RenameAsync(System.Guid,System.String)', { id, name });
+    await refreshHostSnapshot();
+  }
+
+  async function deleteVmGroup(id) {
+    await client.call('M:ExHyperV.Services.VmGroupService.DeleteAsync(System.Guid)', { id });
+    await refreshHostSnapshot();
+  }
+
+  async function moveVmGroup(moves, targetId = null) {
+    const res = await client.call(
+      'M:ExHyperV.Services.VmGroupService.MoveAsync(System.Collections.Generic.IReadOnlyList{ExHyperV.Models.VmGroupMove},System.Nullable{System.Guid})',
+      { moves, targetId }
+    );
+    await refreshHostSnapshot();
+    return res;
+  }
+
+  // ── Storage Operations ──────────────────────────────────────────────────
+  async function reloadVmStorage(vmId) {
+    await refreshVmList();
+    await loadVmDetails(vmId, true);
+  }
+
+  function findLatestStorageAttachment(vmId, storageItem) {
+    const list =
+      adapterState.vmDetailsByVm[vmId]?.storageItems ||
+      adapterState.liveVms.find((v) => v.id === vmId)?.storageItems ||
+      [];
+    if (!storageItem) return storageItem;
+    const oldHandle = pickField(storageItem?._raw || storageItem, '$handle');
+    if (oldHandle) {
+      const byHandle = list.find((x) => pickField(x?._raw || x, '$handle') === oldHandle);
+      if (byHandle) return byHandle;
+    }
+    const matched = list.find((x) =>
+      (storageItem.id && x.id === storageItem.id) ||
+      (storageItem.controllerType &&
+        x.controllerType === storageItem.controllerType &&
+        Number(x.controllerNumber) === Number(storageItem.controllerNumber) &&
+        Number(x.controllerLocation) === Number(storageItem.controllerLocation))
+    );
+    return matched || storageItem;
+  }
+
+  async function callWithStorageAttachment(vmId, storageItem, invokeFn) {
+    let current = findLatestStorageAttachment(vmId, storageItem);
+    let driveArg = rawArg(current);
+    let unpin = pinHandlesFrom(driveArg);
+    try {
+      return await invokeFn(driveArg);
+    } catch (err) {
+      if (!isStaleHandleError(err)) throw err;
+      unpin();
+      unpin = null;
+      await loadVmDetails(vmId, true);
+      current = findLatestStorageAttachment(vmId, storageItem);
+      driveArg = rawArg(current);
+      unpin = pinHandlesFrom(driveArg);
+      return await invokeFn(driveArg);
+    } finally {
+      unpin?.();
+    }
+  }
+
+  async function addStorageDrive(vmId, request) {
+    const payloadReq = { ...request };
+    if (payloadReq.physicalDisk) payloadReq.physicalDisk = rawArg(payloadReq.physicalDisk);
+    const unpin = pinHandlesFrom(payloadReq);
+    let slot;
+    try {
+      slot = await client.call(
+        'M:ExHyperV.Services.VmStorageService.AddDriveAsync(System.Guid,ExHyperV.Services.VmStorageAddRequest)',
+        { vmId, request: payloadReq }
+      );
+    } finally {
+      unpin();
+    }
+    await refreshHostSnapshot();
+    await reloadVmStorage(vmId);
+    return slot;
+  }
+
+  async function removeStorageDrive(vmId, storageItem) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.RemoveDriveAsync(System.Guid,ExHyperV.Models.VmStorageAttachment)',
+        { vmId, drive }
+      )
+    );
+    await refreshHostSnapshot();
+    await reloadVmStorage(vmId);
+  }
+
+  async function modifyDvdMedia(vmId, storageItem, newIsoPath) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.ModifyDvdDrivePathAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String)',
+        { vmId, drive, newIsoPath: newIsoPath ?? '' }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function modifyHardDrivePath(vmId, storageItem, newPath) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.ModifyHardDrivePathAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String)',
+        { vmId, drive, newPath }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function modifyDriveSlot(vmId, storageItem, targetControllerType, targetControllerNumber, targetControllerLocation) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.ModifyDriveSlotAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String,System.Int32,System.Int32)',
+        {
+          vmId,
+          drive,
+          targetControllerType,
+          targetControllerNumber: Number(targetControllerNumber),
+          targetControllerLocation: Number(targetControllerLocation)
+        }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function inspectResizeSafety(vmId, storageItem) {
+    return callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.InspectResizeSafetyAsync(System.Guid,ExHyperV.Models.VmStorageAttachment)',
+        { vmId, drive }
+      )
+    );
+  }
+
+  async function resizeVirtualDisk(vmId, storageItem, newSizeGiB) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.ResizeVirtualDiskAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.Int64)',
+        { vmId, drive, newSizeGiB: Number(newSizeGiB) }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function convertVirtualDiskType(vmId, storageItem, targetVhdType) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.ConvertVirtualDiskTypeAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String)',
+        { vmId, drive, targetVhdType }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function compactDisk(vmId, storageItem) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.CompactDiskAsync(System.Guid,ExHyperV.Models.VmStorageAttachment)',
+        { vmId, drive },
+        { background: true, timeoutMs: 300000 }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function upgradeVhdToVhdx(vmId, storageItem, onProgress) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.UpgradeVhdToVhdxAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.IProgress{System.Int32})',
+        { vmId, drive, progress: { $callback: true } },
+        { background: true, onProgress, timeoutMs: 300000 }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function inspectDifferencingChain(diskPath, overrideParentPath = null, ignoreParentIdMismatch = false) {
+    return client.call(
+      'M:ExHyperV.Services.VmStorageService.InspectDifferencingChainAsync(System.String,System.String,System.Boolean)',
+      { diskPath, overrideParentPath, ignoreParentIdMismatch: Boolean(ignoreParentIdMismatch) }
+    );
+  }
+
+  async function reconnectParentDisk(vmId, storageItem, newParentPath, ignoreIdMismatch = false) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.ReconnectParentDiskAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String,System.Boolean)',
+        { vmId, drive, newParentPath, ignoreIdMismatch: Boolean(ignoreIdMismatch) }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function exportDifferencingDisk(vmId, storageItem, destinationPath, onProgress) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.ExportDifferencingDiskAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String,System.IProgress{System.ValueTuple{System.Int32,System.Int32,System.String}})',
+        { vmId, drive, destinationPath, progress: { $callback: true } },
+        { background: true, onProgress, timeoutMs: 300000 }
+      )
+    );
+  }
+
+  async function mergeDifferencingDisk(vmId, storageItem, targetAncestorPath, onProgress) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.MergeDifferencingDiskAsync(System.Guid,ExHyperV.Models.VmStorageAttachment,System.String,System.IProgress{System.ValueTuple{System.Int32,System.Int32,System.String}})',
+        { vmId, drive, targetAncestorPath, progress: { $callback: true } },
+        { background: true, onProgress, timeoutMs: 300000 }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function deleteAttachedMediaFile(vmId, storageItem) {
+    await callWithStorageAttachment(vmId, storageItem, (drive) =>
+      client.call(
+        'M:ExHyperV.Services.VmStorageService.DeleteAttachedMediaFileAsync(System.Guid,ExHyperV.Models.VmStorageAttachment)',
+        { vmId, drive }
+      )
+    );
+    await reloadVmStorage(vmId);
+  }
+
+  async function findStalePassthroughDisks(vmId) {
+    return client.call('M:ExHyperV.Services.VmStorageService.FindStalePassthroughDisksAsync(System.Guid)', { vmId });
+  }
+
+  async function buildUdfIso(sourceDirectory, targetIsoPath, volumeLabel) {
+    await client.call(
+      'M:ExHyperV.Services.IsoBuilderService.BuildUdfIso(System.String,System.String,System.String)',
+      { sourceDirectory, targetIsoPath, volumeLabel: volumeLabel || 'CDROM' }
+    );
+  }
+
+  async function dismountVhdx(imagePath) {
+    await client.call('M:ExHyperV.Services.HostDiskService.DismountVhdxAsync(System.String)', { imagePath });
+    await refreshHostSnapshot();
+  }
+
+  async function setHostDiskOffline(diskNumberOrDisk, isOffline) {
+    const diskNum = typeof diskNumberOrDisk === 'number' ? diskNumberOrDisk : Number(diskNumberOrDisk?.number ?? 0);
+    const ref = await client.call('M:ExHyperV.Services.HostDiskService.GetDiskReferenceAsync(System.Int32)', { diskNumber: diskNum });
+    await client.call(
+      'M:ExHyperV.Services.HostDiskService.SetDiskOfflineStatusAsync(ExHyperV.Services.HostDiskReference,System.Boolean)',
+      { disk: ref, isOffline: Boolean(isOffline) }
+    );
+    await refreshHostSnapshot();
+  }
+
+  // ── Network Adapter Operations ──────────────────────────────────────────
+  async function reloadVmNetwork(vmId) {
+    await refreshVmList();
+    await loadVmDetails(vmId, true);
+  }
+
+  function findLatestNetworkAdapter(vmId, adapter) {
+    const list =
+      adapterState.vmDetailsByVm[vmId]?.networkAdapters ||
+      adapterState.liveVms.find((v) => v.id === vmId)?.adapters ||
+      [];
+    if (!adapter) return adapter;
+    const oldHandle = pickField(adapter?._raw || adapter, '$handle');
+    if (oldHandle) {
+      const byHandle = list.find((a) => pickField(a?._raw || a, '$handle') === oldHandle);
+      if (byHandle) return byHandle;
+    }
+    const matched = list.find((a) =>
+      (adapter.id && a.id === adapter.id) ||
+      (adapter.macAddress && a.macAddress === adapter.macAddress && a.name === adapter.name)
+    );
+    return matched || adapter;
+  }
+
+  async function callWithNetworkAdapter(vmId, adapter, invokeFn) {
+    let current = findLatestNetworkAdapter(vmId, adapter);
+    let adapterArg = rawArg(current);
+    let unpin = pinHandlesFrom(adapterArg);
+    try {
+      return await invokeFn(adapterArg, current);
+    } catch (err) {
+      if (!isStaleHandleError(err)) throw err;
+      unpin();
+      unpin = null;
+      await loadVmDetails(vmId, true);
+      current = findLatestNetworkAdapter(vmId, adapter);
+      adapterArg = rawArg(current);
+      unpin = pinHandlesFrom(adapterArg);
+      return await invokeFn(adapterArg, current);
+    } finally {
+      unpin?.();
+    }
+  }
+
+  async function addNetworkAdapter(vmId, { switchId = null, isConnected = true, staticMacAddress = null, isLegacy = false } = {}) {
+    const res = await client.call(
+      'M:ExHyperV.Services.VmNetworkService.AddNetworkAdapterAsync(System.Guid,System.Nullable{System.Guid},System.Boolean,System.String,System.Boolean)',
+      {
+        vmId,
+        switchId: isConnected && switchId ? switchId : null,
+        isConnected: Boolean(isConnected),
+        staticMacAddress: staticMacAddress || null,
+        isLegacy: Boolean(isLegacy)
+      }
+    );
+    if (pickField(res, 'Success', 'success') === false) {
+      throw new Error(pickField(res, 'Error', 'error') || '添加虚拟网卡失败');
+    }
+    await reloadVmNetwork(vmId);
+    return res;
+  }
+
+  async function removeNetworkAdapter(vmId, adapter) {
+    await callWithNetworkAdapter(vmId, adapter, (adapterArg) =>
+      client.call(
+        'M:ExHyperV.Services.VmNetworkService.RemoveNetworkAdapterAsync(System.Guid,ExHyperV.Models.VmNetworkAdapter)',
+        { vmId, adapter: adapterArg }
+      )
+    );
+    await reloadVmNetwork(vmId);
+  }
+
+  async function updateNetworkConnection(vmId, adapter, switchId) {
+    const nextConnected = Boolean(switchId);
+    await callWithNetworkAdapter(vmId, adapter, async (adapterArg) => {
+      const targetHandle = pickField(adapterArg, '$handle');
+      if (targetHandle) {
+        await client.setProp('P:ExHyperV.Models.VmNetworkAdapter.IsConnected', nextConnected, targetHandle);
+      } else if (adapterArg && typeof adapterArg === 'object') {
+        adapterArg.IsConnected = nextConnected;
+      }
+      const res = await client.call(
+        'M:ExHyperV.Services.VmNetworkService.UpdateConnectionAsync(System.Guid,ExHyperV.Models.VmNetworkAdapter,System.Nullable{System.Guid})',
+        { vmId, adapter: adapterArg, switchId: switchId || null }
+      );
+      if (pickField(res, 'Success', 'success') === false) {
+        throw new Error(pickField(res, 'Error', 'error') || '修改虚拟交换机连接失败');
+      }
+      return res;
+    });
+    await reloadVmNetwork(vmId);
+  }
+
+  async function setAdapterMacAddress(vmId, adapter, newMac) {
+    await callWithNetworkAdapter(vmId, adapter, (adapterArg) =>
+      client.call(
+        'M:ExHyperV.Services.VmNetworkService.SetMacAddressAsync(System.Guid,ExHyperV.Models.VmNetworkAdapter,System.String)',
+        { vmId, adapter: adapterArg, newMac: newMac || '' }
+      )
+    );
+    await reloadVmNetwork(vmId);
+  }
+
+  const ADAPTER_PROP_API = {
+    BandwidthLimitBitsPerSecond: 'P:ExHyperV.Models.VmNetworkAdapter.BandwidthLimitBitsPerSecond',
+    VlanMode: 'P:ExHyperV.Models.VmNetworkAdapter.VlanMode',
+    AccessVlanId: 'P:ExHyperV.Models.VmNetworkAdapter.AccessVlanId',
+    NativeVlanId: 'P:ExHyperV.Models.VmNetworkAdapter.NativeVlanId',
+    TrunkAllowedVlanIds: 'P:ExHyperV.Models.VmNetworkAdapter.TrunkAllowedVlanIds',
+    PvlanMode: 'P:ExHyperV.Models.VmNetworkAdapter.PvlanMode',
+    PvlanPrimaryId: 'P:ExHyperV.Models.VmNetworkAdapter.PvlanPrimaryId',
+    PvlanSecondaryId: 'P:ExHyperV.Models.VmNetworkAdapter.PvlanSecondaryId',
+    MacSpoofingAllowed: 'P:ExHyperV.Models.VmNetworkAdapter.MacSpoofingAllowed',
+    TeamingAllowed: 'P:ExHyperV.Models.VmNetworkAdapter.TeamingAllowed',
+    DhcpGuardEnabled: 'P:ExHyperV.Models.VmNetworkAdapter.DhcpGuardEnabled',
+    RouterGuardEnabled: 'P:ExHyperV.Models.VmNetworkAdapter.RouterGuardEnabled',
+    MonitorMode: 'P:ExHyperV.Models.VmNetworkAdapter.MonitorMode',
+    StormLimit: 'P:ExHyperV.Models.VmNetworkAdapter.StormLimit',
+    SriovEnabled: 'P:ExHyperV.Models.VmNetworkAdapter.SriovEnabled'
+  };
+
+  async function applyAdapterPolicy(vmId, adapter, propertyValues = {}, { vlanProps = [], bandwidthProps = [], securityProps = [] } = {}) {
+    await callWithNetworkAdapter(vmId, adapter, async (argAdapter) => {
+      const targetHandle = pickField(argAdapter, '$handle');
+      if (!targetHandle) throw new Error('虚拟网卡对象句柄无效，请刷新后重试');
+      for (const [propName, val] of Object.entries(propertyValues)) {
+        const apiId = ADAPTER_PROP_API[propName];
+        if (apiId) await client.setProp(apiId, val, targetHandle);
+      }
+      if (vlanProps.length > 0) {
+        await client.call(
+          'M:ExHyperV.Services.VmNetworkService.ApplyVlanSettingsAsync(System.Guid,ExHyperV.Models.VmNetworkAdapter,System.Collections.Generic.IReadOnlyCollection{System.String})',
+          { vmId, adapter: argAdapter, changedProperties: vlanProps }
+        );
+      }
+      if (bandwidthProps.length > 0) {
+        await client.call(
+          'M:ExHyperV.Services.VmNetworkService.ApplyBandwidthSettingsAsync(System.Guid,ExHyperV.Models.VmNetworkAdapter,System.Collections.Generic.IReadOnlyCollection{System.String})',
+          { vmId, adapter: argAdapter, changedProperties: bandwidthProps }
+        );
+      }
+      if (securityProps.length > 0) {
+        const res = await client.call(
+          'M:ExHyperV.Services.VmNetworkService.ApplySecurityAndOffloadSettingsWithResultAsync(System.Guid,ExHyperV.Models.VmNetworkAdapter,System.Collections.Generic.IReadOnlyCollection{System.String})',
+          { vmId, adapter: argAdapter, changedProperties: securityProps }
+        );
+        if (pickField(res, 'Success', 'success') === false) {
+          throw new Error(pickField(res, 'Message', 'message') || '安全策略应用失败');
+        }
+      }
+    });
+    await reloadVmNetwork(vmId);
+  }
+
+  async function refreshAdapterIps(vmId) {
+    const adapters = adapterState.vmDetailsByVm[vmId]?.networkAdapters || [];
+    if (adapters.length === 0) return;
+    const rawAdapters = adapters.map((a) => rawArg(a));
+    await withPinnedHandles(rawAdapters, () =>
+      client.call(
+        'M:ExHyperV.Services.VmNetworkService.FillDynamicIpsAsync(System.Guid,System.Collections.Generic.IEnumerable{ExHyperV.Models.VmNetworkAdapter})',
+        { vmId, adapters: rawAdapters }
+      )
+    );
+    await reloadVmNetwork(vmId);
+  }
+
+  async function getSwitchIovCapacities() {
+    return safeCall('M:ExHyperV.Services.VmNetworkService.GetSwitchIovCapacitiesAsync', {}, {});
+  }
+
+  // ── GPU / NPU Deployment & Repair ───────────────────────────────────────
+  async function startGpuDeploymentSession({ vmId, vmName, gpus = [], mode = 'AddWithDrivers', onSnapshot } = {}) {
+    const qHandle = await ensureVmQueryHandle();
+    const gHandle = await ensureVmGpuHandle();
+    const rawGpus = (Array.isArray(gpus) ? gpus : [gpus]).filter(Boolean).map((g) => rawArg(g));
+    if (rawGpus.length === 0) throw new Error('请选择需要部署的显卡或加速器设备');
+    const sessionRaw = await withPinnedHandles(rawGpus, () =>
+      rawGpus.length === 1
+        ? client.call(
+            'M:ExHyperV.Services.GpuDeploymentSession.#ctor(System.Guid,System.String,ExHyperV.Models.HostGpuInfo,ExHyperV.Services.VmGpuService,ExHyperV.Services.VmQueryService,ExHyperV.Models.GpuDeploymentMode)',
+            { vmId, vmName, gpu: rawGpus[0], gpuService: { $handle: gHandle }, queryService: { $handle: qHandle }, mode },
+            { retainResult: true, raw: true }
+          )
+        : client.call(
+            'M:ExHyperV.Services.GpuDeploymentSession.#ctor(System.Guid,System.String,System.Collections.Generic.IReadOnlyList{ExHyperV.Models.HostGpuInfo},ExHyperV.Services.VmGpuService,ExHyperV.Services.VmQueryService,ExHyperV.Models.GpuDeploymentMode)',
+            { vmId, vmName, gpus: rawGpus, gpuService: { $handle: gHandle }, queryService: { $handle: qHandle }, mode },
+            { retainResult: true, raw: true }
+          )
+    );
+    const sessionHandle = pickField(sessionRaw, '$handle');
+    if (!sessionHandle) throw new Error('未能创建 GPU 部署会话');
+    const notifySnap = (snap) => {
+      if (snap && typeof snap === 'object' && onSnapshot) onSnapshot(snap);
+    };
+    const buildDecisionModel = (requestId, kind, payload = {}) => {
+      if (kind === 'confirmation') return { $type: 'ExHyperV.Models.GpuConfirmation', requestId, accepted: Boolean(payload.accepted) };
+      if (kind === 'partition') return { $type: 'ExHyperV.Models.GpuPartitionSelection', requestId, partitionId: String(payload.partitionId || '') };
+      if (kind === 'fallback') return { $type: 'ExHyperV.Models.GpuDriverFallbackSelection', requestId, action: payload.action };
+      if (kind === 'linuxBundle') {
+        return {
+          $type: 'ExHyperV.Models.GpuLinuxBundleSelection',
+          requestId,
+          source: payload.source || 'LocalFile',
+          localBundlePath: payload.localBundlePath || null
+        };
+      }
+      if (kind === 'backToPartitions') return { $type: 'ExHyperV.Models.GpuBackToPartitions', requestId };
+      throw new Error('未知的 GPU 部署决策类型');
+    };
+    const refreshAfter = async () => {
+      await Promise.all([refreshVmList(), vmId ? loadVmDetails(vmId, true) : Promise.resolve(), refreshHostSnapshot()]);
+    };
+    return {
+      sessionHandle,
+      start: async () => {
+        const snap = await client.call(
+          'M:ExHyperV.Services.GpuDeploymentSession.StartAsync(System.Action{ExHyperV.Models.GpuDeploymentSnapshot})',
+          { progress: { $callback: true } },
+          {
+            targetObjectId: sessionHandle,
+            background: true,
+            timeoutMs: 600000,
+            onProgress: (events) => {
+              for (const ev of events || []) {
+                const arg = ev?.arguments?.[0];
+                if (arg && typeof arg === 'object') notifySnap(arg);
+              }
+            }
+          }
+        );
+        notifySnap(snap);
+        await refreshAfter();
+        return snap;
+      },
+      submitDecision: async (requestId, kind, payload) => {
+        const snap = await client.call(
+          'M:ExHyperV.Services.GpuDeploymentSession.SubmitDecisionAsync(ExHyperV.Models.GpuDeploymentDecision)',
+          { decision: buildDecisionModel(requestId, kind, payload) },
+          { targetObjectId: sessionHandle, background: true, timeoutMs: 600000 }
+        );
+        notifySnap(snap);
+        await refreshAfter();
+        return snap;
+      },
+      cancel: async () => {
+        await client.call('M:ExHyperV.Services.GpuDeploymentSession.RequestCancellation', {}, { targetObjectId: sessionHandle }).catch(() => {});
+        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.CancelAsync', {}, { targetObjectId: sessionHandle });
+        notifySnap(snap);
+        await refreshAfter();
+        return snap;
+      },
+      retryCleanup: async () => {
+        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.RetryCleanupAsync', {}, { targetObjectId: sessionHandle });
+        notifySnap(snap);
+        await refreshAfter();
+        return snap;
+      },
+      reconcile: async () => {
+        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.ReconcileAsync', {}, { targetObjectId: sessionHandle });
+        notifySnap(snap);
+        await refreshAfter();
+        return snap;
+      },
+      getStatus: async () => client.call('M:ExHyperV.Services.GpuDeploymentSession.GetStatus', {}, { targetObjectId: sessionHandle }),
+      release: async () => client.releaseObject(sessionHandle)
+    };
+  }
+
+  async function inspectLinuxGpuPvBundle(bundlePath) {
+    return client.call(
+      'M:ExHyperV.Services.VmGpuService.InspectLinuxGpuPvBundleAsync(System.String,System.Threading.CancellationToken)',
+      { bundlePath }
+    );
+  }
+
+  async function findStaleGpuPartitions(vmId) {
+    return client.call('M:ExHyperV.Services.VmGpuRepairService.FindStaleGpuPartitionsAsync(System.Guid)', { vmId });
+  }
+
+  async function repairStaleGpuPartitions(vmId, targets) {
+    const rawTargets = (targets || []).map((t) => rawArg(t));
+    const res = await withPinnedHandles(rawTargets, () =>
+      client.call(
+        'M:ExHyperV.Services.VmGpuRepairService.RepairAsync(System.Guid,System.Collections.Generic.IEnumerable{ExHyperV.Services.VmGpuRepairService.StaleGpuPartition})',
+        { vmId, targets: rawTargets }
+      )
+    );
+    await Promise.all([refreshVmList(), loadVmDetails(vmId, true), refreshHostSnapshot()]);
+    return res;
+  }
+
+  // ── PCIe Passthrough Session & VM PCIe Settings ─────────────────────────
+  async function createPcieAssignmentSession({ device, allDevices = [], targetKind = 'vm', targetVmId = null, targetVmName = null } = {}) {
+    let targetObj = null;
+    if (targetKind === 'host') {
+      targetObj = await client.getProp('P:ExHyperV.Services.PcieAssignmentTarget.Host');
+    } else if (targetKind === 'vm' && targetVmId) {
+      targetObj = await client.call(
+        'M:ExHyperV.Services.PcieAssignmentTarget.ForVirtualMachine(System.Guid,System.String)',
+        { virtualMachineId: targetVmId, displayName: targetVmName || targetVmId },
+        { raw: true }
+      );
+    }
+    if (!targetObj) throw new Error('无效的 PCIe 分配目标');
+    const targetHandle = pickField(targetObj, '$handle');
+    const rawDevice = rawArg(device);
+    const rawDevices = (allDevices || []).map((d) => rawArg(d));
+    const sessionRaw = await withPinnedHandles({ device: rawDevice, devices: rawDevices }, () =>
+      client.call(
+        'M:ExHyperV.Services.PcieAssignmentSession.#ctor(ExHyperV.Models.PcieDeviceInfo,System.Collections.Generic.IEnumerable{ExHyperV.Models.PcieDeviceInfo},ExHyperV.Services.PcieAssignmentTarget)',
+        {
+          device: rawDevice,
+          devices: rawDevices,
+          target: targetHandle ? { $handle: targetHandle } : targetObj
+        },
+        { retainResult: true, raw: true }
+      )
+    );
+    const sessionHandle = pickField(sessionRaw, '$handle');
+    if (!sessionHandle) throw new Error('未能创建 PCIe 直通调度会话');
+    return {
+      sessionHandle,
+      advance: async (decision = null) => {
+        const res = await client.call(
+          'M:ExHyperV.Services.PcieAssignmentSession.AdvanceAsync(ExHyperV.Services.PcieAssignmentDecision)',
+          { decision },
+          { targetObjectId: sessionHandle, background: true, timeoutMs: 300000 }
+        );
+        const step = pickField(res, 'Step', 'step');
+        if (step === 'Completed' || step === 4 || step === 'Failed' || step === 6 || step === 'Cancelled' || step === 5 || pickField(res, 'RefreshRequired', 'refreshRequired')) {
+          await Promise.all([refreshHostSnapshot(), refreshVmList(), targetVmId ? loadVmDetails(targetVmId, true) : Promise.resolve()]);
+        }
+        return res;
+      },
+      release: async () => {
+        await client.releaseObject(sessionHandle);
+        if (targetHandle) await client.releaseObject(targetHandle);
+      }
+    };
+  }
+
+  async function setVmPcieDeviceMode(vmId, deviceSetting, mode) {
+    const rawDevice = rawArg(deviceSetting);
+    await withPinnedHandles(rawDevice, () =>
+      client.call(
+        'M:ExHyperV.Services.VmPcieService.SetDeviceModeAsync(System.Guid,ExHyperV.Models.VmPcieDeviceSetting,ExHyperV.Models.VmPcieGuestMode)',
+        { vmId, device: rawDevice, mode }
+      )
+    );
+    await loadVmDetails(vmId, true);
+  }
+
+  async function setVmPcieSystemSettings(vmId, enableEmulation, topology) {
+    await client.call(
+      'M:ExHyperV.Services.VmPcieService.SetSystemSettingsAsync(System.Guid,System.Boolean,System.UInt16)',
+      { vmId, enableEmulation: Boolean(enableEmulation), topology: Number(topology || 0) }
+    );
+    await loadVmDetails(vmId, true);
+  }
+
+  async function getHostPcieControllerDisks(controllerInstanceId) {
+    return client.call('M:ExHyperV.Services.HostPcieService.GetControllerDisksAsync(System.String)', { controllerInstanceId });
+  }
+
+  // ── vTPM Key Protector & Guardian Operations ────────────────────────────
+  async function reissueVtpmKey(vmId) {
+    await client.call('M:ExHyperV.Services.VmSecurityService.ReissueLocalKeyProtectorAsync(System.Guid)', { vmId });
+    await loadVmDetails(vmId, true);
+  }
+
+  async function restoreVtpmKey(vmId) {
+    await client.call('M:ExHyperV.Services.VmSecurityService.RestorePreviousKeyProtectorAsync(System.Guid)', { vmId });
+    await loadVmDetails(vmId, true);
+  }
+
+  async function setVtpmPolicy(vmId, policy, enabled) {
+    await client.call(
+      'M:ExHyperV.Services.VmSecurityService.SetVtpmPolicyAsync(System.Guid,ExHyperV.Services.VtpmPolicy,System.Boolean)',
+      { vmId, policy, enabled: Boolean(enabled) }
+    );
+    await loadVmDetails(vmId, true);
+  }
+
+  async function exportVtpmGuardianCert(vmId) {
+    return client.exportVtpmGuardianCert(vmId);
+  }
+
+  async function grantVtpmHost(vmId, payload) {
+    await client.grantVtpmHost(vmId, payload);
+    await loadVmDetails(vmId, true);
+  }
+
+  async function revokeVtpmHost(vmId, signingThumbprint, encryptionThumbprint) {
+    await client.call(
+      'M:ExHyperV.Services.VmSecurityService.RevokeHostAccessAsync(System.Guid,System.String,System.String)',
+      { vmId, signingThumbprint, encryptionThumbprint }
+    );
+    await loadVmDetails(vmId, true);
   }
 
   return {
@@ -2357,6 +3538,66 @@ export function createServerAdapter(hooks = {}) {
     saveVmBootOrder,
     setVmBootNumLock,
     issueConsoleTicket,
+    captureVmScreenshot,
+    renameVm,
+    previewVmPurge,
+    deleteVm,
+    getVmCreationOptions,
+    validateVmCreation,
+    createVm,
+    probeInstallMedia,
+    startUnattendedInstall,
+    getUnattendedInstallStatus,
+    attachUnattendedInstall,
+    exitUnattendedInstall,
+    retryUnattendedCleanup,
+    createVmGroup,
+    renameVmGroup,
+    deleteVmGroup,
+    moveVmGroup,
+    addStorageDrive,
+    removeStorageDrive,
+    modifyDvdMedia,
+    modifyHardDrivePath,
+    modifyDriveSlot,
+    inspectResizeSafety,
+    resizeVirtualDisk,
+    convertVirtualDiskType,
+    compactDisk,
+    upgradeVhdToVhdx,
+    inspectDifferencingChain,
+    reconnectParentDisk,
+    exportDifferencingDisk,
+    mergeDifferencingDisk,
+    deleteAttachedMediaFile,
+    findStalePassthroughDisks,
+    buildUdfIso,
+    dismountVhdx,
+    setHostDiskOffline,
+    addNetworkAdapter,
+    removeNetworkAdapter,
+    updateNetworkConnection,
+    setAdapterMacAddress,
+    applyAdapterPolicy,
+    refreshAdapterIps,
+    getSwitchIovCapacities,
+    startGpuDeploymentSession,
+    inspectLinuxGpuPvBundle,
+    findStaleGpuPartitions,
+    repairStaleGpuPartitions,
+    createPcieAssignmentSession,
+    setVmPcieDeviceMode,
+    setVmPcieSystemSettings,
+    getHostPcieControllerDisks,
+    reissueVtpmKey,
+    restoreVtpmKey,
+    setVtpmPolicy,
+    exportVtpmGuardianCert,
+    grantVtpmHost,
+    revokeVtpmHost,
+    uploadCameraFile: (vmId, file) => client.uploadCameraFile(vmId, file),
+    startCameraHostPath: (vmId, path) => client.changeConsoleDevice(vmId, 'camera', 'startFile', { path }),
+    recoverUsbDevice: (vmId, id) => client.changeConsoleDevice(vmId, 'usb', 'recover', id),
     setRememberSession: (val) => {
       adapterState.rememberSession = Boolean(val);
       writeLocalJson(STORAGE_PREFS_KEY, {
@@ -2364,6 +3605,7 @@ export function createServerAdapter(hooks = {}) {
         rememberSession: adapterState.rememberSession
       });
     },
-    hasToolset
+    hasToolset,
+    releaseHandle: (handle) => client.releaseObject(handle)
   };
 }

@@ -1,0 +1,281 @@
+using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
+using ExHyperV.Server.Api;
+using ExHyperV.Services;
+using ExHyperV.Tools;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Routing;
+
+namespace ExHyperV.Server.Hosting;
+
+internal static class HostBrowseEndpoints
+{
+    private const int MaxDirectoryEntries = 500;
+    private const int MaxGuardianXmlBytes = 512 * 1024;
+    private static readonly HashSet<string> HiddenSystemFolders = new(StringComparer.OrdinalIgnoreCase)
+        { "$RECYCLE.BIN", "System Volume Information" };
+
+    internal sealed record GrantHostRequest(string? XmlContent = null, string? HostPath = null, string? Password = null, string? MetadataPath = null);
+
+    internal static void Map(RouteGroupBuilder api, LaunchOptions options)
+    {
+        api.MapGet("/host/fs", (string? path, string? kind, string? ext, HttpContext context) =>
+            ListHostFileSystem(options, context, path, kind, ext));
+
+        api.MapPost("/vms/{vmId:guid}/vtpm/guardian-cert/export", (Guid vmId, HttpContext context) =>
+            ExportGuardianCertificateAsync(options, vmId, context));
+
+        api.MapPost("/vms/{vmId:guid}/vtpm/grant-host", (Guid vmId, HttpContext context) =>
+            GrantHostAccessAsync(options, vmId, context));
+    }
+
+    private static SocketAuthorization RequireSession(HttpContext context, LaunchOptions options, string toolset, bool write)
+    {
+        var grant = (SocketAuthorization)context.Items[HttpAccess.SessionKey]!;
+        if (grant.Scoped || !options.Toolsets.Contains(toolset))
+            throw new UnauthorizedAccessException($"启动配置未启用 {toolset} 工具组或当前连接无权限。");
+        if (write && options.ReadOnly)
+            throw new UnauthorizedAccessException("当前服务器为只读模式，禁止执行此修改操作。");
+        return grant;
+    }
+
+    private static object ListHostFileSystem(LaunchOptions options, HttpContext context, string? path, string? kind, string? ext)
+    {
+        RequireSession(context, options, "host", write: false);
+        string mode = string.IsNullOrWhiteSpace(kind) ? "any" : kind.Trim().ToLowerInvariant();
+        if (mode is not ("any" or "dir" or "file"))
+            throw new ArgumentException("kind 仅支持 any、dir 或 file。");
+
+        HashSet<string>? allowedExts = null;
+        if (!string.IsNullOrWhiteSpace(ext))
+        {
+            allowedExts = ext.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(e => e.StartsWith('.') ? e : "." + e)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            var drives = DriveInfo.GetDrives()
+                .Where(d => d.IsReady)
+                .Select(d => new
+                {
+                    name = string.IsNullOrWhiteSpace(d.VolumeLabel) ? d.Name.TrimEnd('\\') : $"{d.VolumeLabel} ({d.Name.TrimEnd('\\')})",
+                    fullPath = d.RootDirectory.FullName,
+                    isDirectory = true,
+                    kind = "drive",
+                    driveType = d.DriveType.ToString(),
+                    sizeBytes = SafeDriveMetric(() => d.TotalSize),
+                    freeBytes = SafeDriveMetric(() => d.AvailableFreeSpace),
+                    lastWriteTimeUtc = (DateTimeOffset?)null
+                })
+                .OrderBy(d => d.fullPath, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            return new
+            {
+                currentPath = string.Empty,
+                parentPath = string.Empty,
+                truncated = false,
+                entries = drives
+            };
+        }
+
+        string normalized = LocalFilePaths.Normalize(path.Trim());
+        var info = new DirectoryInfo(normalized);
+        if (!info.Exists)
+            throw new KeyNotFoundException($"目录不存在：{normalized}");
+
+        string parentPath = info.Parent?.FullName ?? string.Empty;
+        var entries = new List<object>();
+        bool truncated = false;
+        var enumOpts = new EnumerationOptions { IgnoreInaccessible = true, ReturnSpecialDirectories = false };
+
+        try
+        {
+            foreach (var dir in info.EnumerateDirectories("*", enumOpts).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                if (HiddenSystemFolders.Contains(dir.Name)) continue;
+                if (entries.Count >= MaxDirectoryEntries) { truncated = true; break; }
+                entries.Add(new
+                {
+                    name = dir.Name,
+                    fullPath = dir.FullName,
+                    isDirectory = true,
+                    kind = "directory",
+                    driveType = (string?)null,
+                    sizeBytes = (long?)null,
+                    freeBytes = (long?)null,
+                    lastWriteTimeUtc = new DateTimeOffset(dir.LastWriteTimeUtc, TimeSpan.Zero)
+                });
+            }
+
+            if (!truncated && mode != "dir")
+            {
+                foreach (var file in info.EnumerateFiles("*", enumOpts).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (allowedExts is { Count: > 0 } && !allowedExts.Contains(file.Extension)) continue;
+                    if (entries.Count >= MaxDirectoryEntries) { truncated = true; break; }
+                    entries.Add(new
+                    {
+                        name = file.Name,
+                        fullPath = file.FullName,
+                        isDirectory = false,
+                        kind = "file",
+                        driveType = (string?)null,
+                        sizeBytes = (long?)SafeDriveMetric(() => file.Length),
+                        freeBytes = (long?)null,
+                        lastWriteTimeUtc = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero)
+                    });
+                }
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new UnauthorizedAccessException($"无权读取目录：{normalized}");
+        }
+        catch (DirectoryNotFoundException)
+        {
+            throw new KeyNotFoundException($"目录不存在：{normalized}");
+        }
+        catch (IOException error)
+        {
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error.Message) ? "读取宿主机目录失败。" : error.Message);
+        }
+
+        return new
+        {
+            currentPath = info.FullName,
+            parentPath,
+            truncated,
+            entries
+        };
+    }
+
+    private static long? SafeDriveMetric(Func<long> reader)
+    {
+        try { return reader(); } catch { return null; }
+    }
+
+    private static async Task<IResult> ExportGuardianCertificateAsync(LaunchOptions options, Guid vmId, HttpContext context)
+    {
+        RequireSession(context, options, "vm", write: true);
+        if (vmId == Guid.Empty) throw new ArgumentException("虚拟机标识无效。");
+
+        string tempDir = Path.Combine(options.StateDirectory, "tmp-vtpm");
+        Directory.CreateDirectory(tempDir);
+        string tempPath = Path.Combine(tempDir, $"guardian-{vmId:N}-{Guid.NewGuid():N}.xml");
+        try
+        {
+            var result = await VmSecurityService.ExportLocalGuardianAsync(vmId, tempPath);
+            if (!result.Success) return MapCoreFailure(result);
+            string xmlContent = await File.ReadAllTextAsync(tempPath, context.RequestAborted);
+            return Results.Ok(new
+            {
+                fileName = $"{Environment.MachineName}-Guardian.xml",
+                xmlContent
+            });
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+        }
+    }
+
+    private static async Task<IResult> GrantHostAccessAsync(LaunchOptions options, Guid vmId, HttpContext context)
+    {
+        RequireSession(context, options, "vm", write: true);
+        if (vmId == Guid.Empty) throw new ArgumentException("虚拟机标识无效。");
+
+        if (context.Request.ContentLength > MaxGuardianXmlBytes)
+            throw new BadHttpRequestException("证书数据超过大小限制。", 413);
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
+            bodyLimit.MaxRequestBodySize = Math.Min(bodyLimit.MaxRequestBodySize ?? MaxGuardianXmlBytes, MaxGuardianXmlBytes);
+
+        GrantHostRequest? body;
+        try
+        {
+            body = await JsonSerializer.DeserializeAsync<GrantHostRequest>(
+                context.Request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), context.RequestAborted);
+        }
+        catch (JsonException)
+        {
+            throw new ArgumentException("请求正文格式无效。");
+        }
+
+        if (body == null) throw new ArgumentException("请提供宿主机证书文件或路径。");
+
+        string? normalizedMetadataPath = !string.IsNullOrWhiteSpace(body.MetadataPath)
+            ? LocalFilePaths.Normalize(body.MetadataPath.Trim())
+            : null;
+
+        string? tempPath = null;
+        string effectivePath;
+        if (!string.IsNullOrWhiteSpace(body.XmlContent))
+        {
+            if (body.XmlContent.Length > MaxGuardianXmlBytes)
+                throw new ArgumentException("证书文件内容过大。");
+            try
+            {
+                using var stringReader = new StringReader(body.XmlContent);
+                using var xmlReader = XmlReader.Create(stringReader, new XmlReaderSettings
+                {
+                    DtdProcessing = DtdProcessing.Prohibit,
+                    XmlResolver = null
+                });
+                _ = XDocument.Load(xmlReader, LoadOptions.None);
+            }
+            catch (XmlException)
+            {
+                throw new ArgumentException("宿主机保护者证书不是有效的 XML 文件。");
+            }
+
+            string tempDir = Path.Combine(options.StateDirectory, "tmp-vtpm");
+            Directory.CreateDirectory(tempDir);
+            tempPath = Path.Combine(tempDir, $"grant-{vmId:N}-{Guid.NewGuid():N}.xml");
+            await File.WriteAllTextAsync(tempPath, body.XmlContent, context.RequestAborted);
+            effectivePath = tempPath;
+        }
+        else if (!string.IsNullOrWhiteSpace(body.HostPath))
+        {
+            effectivePath = LocalFilePaths.Normalize(body.HostPath.Trim());
+        }
+        else
+        {
+            throw new ArgumentException("请提供宿主机证书文件或本地文件路径。");
+        }
+
+        try
+        {
+            var result = await VmSecurityService.GrantHostAccessAsync(vmId, effectivePath, body.Password, normalizedMetadataPath);
+            if (!result.Success) return MapCoreFailure(result);
+            return Results.Ok(new { success = true });
+        }
+        finally
+        {
+            if (tempPath != null)
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            }
+        }
+    }
+
+    private static IResult MapCoreFailure(ApiResponse result)
+    {
+        int status = result.ErrorKind switch
+        {
+            ApiErrorKind.InvalidArgument => 400,
+            ApiErrorKind.AccessDenied => 403,
+            ApiErrorKind.NotFound => 404,
+            ApiErrorKind.InvalidState or ApiErrorKind.Conflict => 409,
+            _ => 200
+        };
+        string? cleanError = result.Error == null ? null : Api.DisplayText.Clean(result.Error);
+        if (status == 200)
+            return Results.Json(new { success = false, errorKind = result.ErrorKind.ToString(), error = cleanError });
+        return Results.Json(new { error = cleanError ?? "操作失败。", errorKind = result.ErrorKind.ToString() }, statusCode: status);
+    }
+}

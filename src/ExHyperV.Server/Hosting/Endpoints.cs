@@ -15,6 +15,7 @@ internal static class Endpoints
     {
         var api = app.MapGroup("/api/v1");
         ConsoleDeviceEndpoints.Map(api, options);
+        HostBrowseEndpoints.Map(api, options);
         api.MapGet("/health", () => new { status = "ok", version = Program.Version, authRequired = auth.Required }).AllowAnonymous();
         api.MapPost("/auth/login", (LoginRequest body, HttpContext context) =>
             auth.Login(body, context.Connection.RemoteIpAddress!.ToString())).WithMetadata(new LoginEndpoint()).AllowAnonymous();

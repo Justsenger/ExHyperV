@@ -177,25 +177,24 @@ export function createServerClient(hooks = {}) {
     } catch {}
   }
 
-  async function requestJson(url, method = 'GET', body = undefined, extraHeaders = {}, overrideBaseUrl = null, signal) {
+  function prepareRequest(url, extraHeaders = {}, overrideBaseUrl = null, overrideToken = null) {
     const root = overrideBaseUrl || baseUrl;
     if (!root) throw new Error('尚未连接到 ExHyperV.Server');
     const hint = getBrowserConnectionHint(root);
     if (hint) throw new Error(hint);
-
     const headers = { ...extraHeaders };
-    if (token && !overrideBaseUrl) {
-      headers.Authorization = `Bearer ${token}`;
+    const activeToken = overrideToken ?? (!overrideBaseUrl ? token : '');
+    if (activeToken) {
+      headers.Authorization = `Bearer ${activeToken}`;
     }
-    const init = { method, headers, signal };
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      init.body = JSON.stringify(body);
-    }
+    return { root, headers };
+  }
 
+  async function executeFetch(url, method = 'GET', init = {}, overrideBaseUrl = null, overrideToken = null) {
+    const { root, headers } = prepareRequest(url, init.headers, overrideBaseUrl, overrideToken);
     let response;
     try {
-      response = await fetch(`${root}${url}`, init);
+      response = await fetch(`${root}${url}`, { ...init, method, headers });
     } catch (err) {
       const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
       const rawMsg = err && err.message ? String(err.message) : '网络不可达';
@@ -204,17 +203,16 @@ export function createServerClient(hooks = {}) {
       );
     }
 
-    if (response.status === 204) return null;
-    let payload = null;
-    const text = await response.text();
-    if (text) {
-      try {
-        payload = JSON.parse(text);
-      } catch {
-        payload = { error: text };
-      }
-    }
     if (!response.ok) {
+      let payload = null;
+      const text = await response.text().catch(() => '');
+      if (text) {
+        try {
+          payload = JSON.parse(text);
+        } catch {
+          payload = { error: text };
+        }
+      }
       const formatted = formatHttpFailure(response.status, payload, root, `${method} ${url}`);
       const error = new Error(formatted);
       error.status = response.status;
@@ -229,7 +227,42 @@ export function createServerClient(hooks = {}) {
       }
       throw error;
     }
-    return payload;
+    return response;
+  }
+
+  async function requestJson(url, method = 'GET', body = undefined, extraHeaders = {}, overrideBaseUrl = null, signal, overrideToken = null) {
+    const headers = { ...extraHeaders };
+    const init = { headers, signal };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    const response = await executeFetch(url, method, init, overrideBaseUrl, overrideToken);
+    if (response.status === 204) return null;
+    const text = await response.text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { error: text };
+    }
+  }
+
+  async function requestFormData(url, formData, signal) {
+    const response = await executeFetch(url, 'POST', { body: formData, signal });
+    if (response.status === 204) return null;
+    const text = await response.text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { error: text };
+    }
+  }
+
+  async function getBinaryBlob(objectId, signal) {
+    const response = await executeFetch(`/api/v1/binaries/${encodeURIComponent(objectId)}`, 'GET', { signal });
+    return response.blob();
   }
 
   async function probeHealth(rawUrl) {
@@ -308,36 +341,75 @@ export function createServerClient(hooks = {}) {
   async function disconnect() {
     const oldUrl = baseUrl;
     const oldToken = token;
+    const oldSessionId = sessionId;
     const handles = Array.from(retainedHandles);
-    retainedHandles.clear();
+    if (oldUrl) clearStoredSession(oldUrl);
+    clearSessionState();
     if (oldUrl) {
       for (const id of handles) {
         try {
-          await requestJson(`/api/v1/objects/${encodeURIComponent(id)}`, 'DELETE');
+          await requestJson(`/api/v1/objects/${encodeURIComponent(id)}`, 'DELETE', undefined, {}, oldUrl, undefined, oldToken);
         } catch {}
       }
-      if (oldToken && sessionId) {
+      if (oldToken && oldSessionId) {
         try {
-          await requestJson('/api/v1/auth/logout', 'POST', {});
+          await requestJson('/api/v1/auth/logout', 'POST', {}, {}, oldUrl, undefined, oldToken);
         } catch {}
       }
-      clearStoredSession(oldUrl);
     }
-    clearSessionState();
   }
 
-  async function waitOperation(operationId, onProgress) {
+  async function replyOperation(operationId, requestId, value) {
+    return requestJson(
+      `/api/v1/operations/${encodeURIComponent(operationId)}/reply`,
+      'POST',
+      { requestId, value }
+    );
+  }
+
+  async function cancelOperation(operationId) {
+    return requestJson(`/api/v1/operations/${encodeURIComponent(operationId)}/cancel`, 'POST', {});
+  }
+
+  async function waitOperation(operationId, onProgress, opts = {}) {
     const safeOpId = encodeURIComponent(operationId);
-    const deadline = Date.now() + 180000;
+    const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 180000;
+    const deadline = Date.now() + timeoutMs;
+    const handledCallbacks = new Set();
     while (Date.now() < deadline) {
-      const status = await requestJson(`/api/v1/operations/${safeOpId}?eventLimit=50`, 'GET');
+      if (opts.signal?.aborted) {
+        await cancelOperation(operationId).catch(() => {});
+        throw new Error('操作已取消');
+      }
+      const status = await requestJson(`/api/v1/operations/${safeOpId}?eventLimit=50`, 'GET', undefined, {}, null, opts.signal);
       const eventItems = Array.isArray(status?.events)
         ? status.events
         : Array.isArray(status?.events?.events)
           ? status.events.events
           : [];
       if (onProgress && eventItems.length > 0) {
-        onProgress(eventItems, status);
+        await onProgress(eventItems, status, {
+          operationId,
+          reply: (requestId, value) => replyOperation(operationId, requestId, value),
+          cancel: () => cancelOperation(operationId)
+        });
+      }
+      const pending = Array.isArray(status?.pendingCallbacks) ? status.pendingCallbacks : [];
+      if (pending.length > 0 && typeof opts.onCallback === 'function') {
+        for (const cb of pending) {
+          const reqId = pickField(cb, 'requestId', 'RequestId');
+          if (!reqId || handledCallbacks.has(reqId)) continue;
+          handledCallbacks.add(reqId);
+          try {
+            const answer = await opts.onCallback(cb, status, operationId);
+            if (answer !== undefined) {
+              await replyOperation(operationId, reqId, answer);
+            }
+          } catch (err) {
+            await cancelOperation(operationId).catch(() => {});
+            throw err;
+          }
+        }
       }
       if (
         status?.state === 'Completed' ||
@@ -360,8 +432,9 @@ export function createServerClient(hooks = {}) {
         }
         return { success: true, result: opResult ?? null, errorKind: null, error: null };
       }
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await new Promise((resolve) => setTimeout(resolve, 300));
     }
+    await cancelOperation(operationId).catch(() => {});
     throw new Error('宿主机后台操作等待超时');
   }
 
@@ -376,10 +449,10 @@ export function createServerClient(hooks = {}) {
     if (opts.typeArguments) body.typeArguments = opts.typeArguments;
     if (opts.methodArguments) body.methodArguments = opts.methodArguments;
 
-    let reply = await requestJson('/api/v1/core/call', 'POST', body);
+    let reply = await requestJson('/api/v1/core/call', 'POST', body, {}, null, opts.signal);
     const replySuccess = pickField(reply, 'success', 'Success');
     if (reply && reply.operationId && replySuccess === undefined && opts.waitBackground !== false) {
-      reply = await waitOperation(reply.operationId, opts.onProgress);
+      reply = await waitOperation(reply.operationId, opts.onProgress, opts);
     } else if (reply?.operationId && replySuccess !== undefined && !opts.retainResult) {
       // Clean up completed synchronous operation entries asynchronously when possible
       requestJson(`/api/v1/operations/${encodeURIComponent(reply.operationId)}`, 'DELETE').catch(() => {});
@@ -479,6 +552,25 @@ export function createServerClient(hooks = {}) {
       return serverInfo;
     },
     call,
+    replyOperation,
+    cancelOperation,
+    waitOperation,
+    getBinaryBlob,
+    hostFs: ({ path = '', kind = 'any', ext = '' } = {}, signal) => {
+      const qs = new URLSearchParams();
+      if (path) qs.set('path', path);
+      if (kind && kind !== 'any') qs.set('kind', kind);
+      if (ext) qs.set('ext', ext);
+      const query = qs.toString();
+      return requestJson(`/api/v1/host/fs${query ? `?${query}` : ''}`, 'GET', undefined, {}, null, signal);
+    },
+    exportVtpmGuardianCert: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/vtpm/guardian-cert/export`, 'POST', {}),
+    grantVtpmHost: (vmId, body) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/vtpm/grant-host`, 'POST', body),
+    uploadCameraFile: (vmId, file) => {
+      const form = new FormData();
+      form.append('file', file);
+      return requestFormData(`/api/v1/vms/${encodeURIComponent(vmId)}/console/devices/camera/startFile`, form);
+    },
     retainService,
     releaseObject,
     forgetHandle: (objectId) => {
@@ -488,8 +580,10 @@ export function createServerClient(hooks = {}) {
     setProp,
     consoleBackends: (vmId) => requestJson(`/api/v1/vms/${encodeURIComponent(vmId)}/console/backends`, 'GET'),
     consoleDevices: (vm, kind, signal) => requestJson(`/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}`, 'GET', undefined, {}, null, signal),
-    changeConsoleDevice: (vm, kind, action, id) => requestJson(
-      `/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}/${action}`, 'POST', { id }),
+    changeConsoleDevice: (vm, kind, action, payloadOrId) => {
+      const body = payloadOrId && typeof payloadOrId === 'object' ? payloadOrId : { id: payloadOrId };
+      return requestJson(`/api/v1/vms/${encodeURIComponent(vm)}/console/devices/${kind}/${action}`, 'POST', body);
+    },
     issueWsTicket,
     openWebSocket,
     clearStoredSession

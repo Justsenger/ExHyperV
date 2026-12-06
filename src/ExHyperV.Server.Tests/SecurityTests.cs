@@ -421,7 +421,9 @@ public sealed class SecurityTests
     public void DeviceChangesRequireTheirSpecificRight()
     {
         Assert.AreEqual(ConsoleRights.DisplayMode, ConsoleDeviceEndpoints.ChangeRight(IpcMessage.DisplayApply));
-        foreach (var operation in new[] { IpcMessage.CameraStart, IpcMessage.CameraStop, IpcMessage.UsbAssign, IpcMessage.UsbReturn })
+        Assert.AreEqual(ConsoleRights.DisplayMode, ConsoleDeviceEndpoints.ChangeRight(IpcMessage.TransportModes));
+        Assert.AreEqual(ConsoleRights.DisplayMode, ConsoleDeviceEndpoints.ChangeRight(IpcMessage.TransportApply));
+        foreach (var operation in new[] { IpcMessage.CameraStart, IpcMessage.CameraStop, IpcMessage.CameraStartFile, IpcMessage.UsbAssign, IpcMessage.UsbReturn, IpcMessage.UsbRecover })
             Assert.AreEqual(ConsoleRights.Control, ConsoleDeviceEndpoints.ChangeRight(operation));
     }
 
@@ -450,7 +452,7 @@ public sealed class SecurityTests
         }, root: Root);
         host.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
         var vm = Guid.NewGuid();
-        foreach (string route in new[] { "display/apply", "camera/start", "camera/stop", "usb/assign", "usb/return" })
+        foreach (string route in new[] { "display/apply", "transport/apply", "camera/start", "camera/stop", "camera/startFile", "usb/assign", "usb/return", "usb/recover" })
         {
             using var response = await host.Http.PostAsJsonAsync($"vms/{vm}/console/devices/{route}", new { id = "device" });
             Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, route);
@@ -550,6 +552,44 @@ public sealed class SecurityTests
 
         unblockDrain.TrySetResult();
         await changeTask.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [TestMethod]
+    public async Task HostBrowseAndVtpmGuardianEndpointsEnforceToolsetsPathsAndReadOnlyPolicy()
+    {
+        Directory.CreateDirectory(directory);
+        var tempFile = Path.Combine(directory, "sample.vhdx");
+        await File.WriteAllTextAsync(tempFile, "dummy");
+
+        await using (var roHost = await SocketHost.Start(args: ["--read-only", "--toolsets", "host,vm"], root: Root))
+        {
+            roHost.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+
+            var rootList = await roHost.Http.GetFromJsonAsync<JsonElement>("host/fs");
+            Assert.IsGreaterThan(0, rootList.GetProperty("entries").GetArrayLength());
+
+            var dirList = await roHost.Http.GetFromJsonAsync<JsonElement>($"host/fs?path={Uri.EscapeDataString(directory)}&kind=file&ext=.vhdx");
+            Assert.AreEqual(directory, dirList.GetProperty("currentPath").GetString());
+            Assert.AreEqual(1, dirList.GetProperty("entries").GetArrayLength());
+            Assert.AreEqual("sample.vhdx", dirList.GetProperty("entries")[0].GetProperty("name").GetString());
+
+            using var unc = await roHost.Http.GetAsync($"host/fs?path={Uri.EscapeDataString(@"\\10.0.0.1\share")}");
+            Assert.AreEqual(HttpStatusCode.Forbidden, unc.StatusCode);
+
+            var vmId = Guid.NewGuid();
+            using var roExport = await roHost.Http.PostAsync($"vms/{vmId}/vtpm/guardian-cert/export", null);
+            Assert.AreEqual(HttpStatusCode.Forbidden, roExport.StatusCode);
+
+            using var roGrant = await roHost.Http.PostAsJsonAsync($"vms/{vmId}/vtpm/grant-host", new { xmlContent = "<Guardian />" });
+            Assert.AreEqual(HttpStatusCode.Forbidden, roGrant.StatusCode);
+        }
+
+        await using (var vmOnlyHost = await SocketHost.Start(args: ["--toolsets", "vm"], root: Root))
+        {
+            vmOnlyHost.Http.DefaultRequestHeaders.Authorization = new("Bearer", Root);
+            using var forbiddenFs = await vmOnlyHost.Http.GetAsync("host/fs");
+            Assert.AreEqual(HttpStatusCode.Forbidden, forbiddenFs.StatusCode);
+        }
     }
 
     private sealed class Clock : TimeProvider

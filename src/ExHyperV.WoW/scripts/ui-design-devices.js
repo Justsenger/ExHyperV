@@ -21,6 +21,12 @@ export function escapeDeviceHtml(text = '') {
     .replace(/'/g, '&#39;');
 }
 
+function withFreshVmContext(ctx, fallbackVm) {
+  const liveVm = typeof ctx?.getVm === 'function' ? ctx.getVm() : null;
+  if (!liveVm || liveVm === ctx?.vm) return ctx;
+  return { ...ctx, vm: liveVm || fallbackVm };
+}
+
 function renderPivotTrackHtml(tabsInnerHtml, trailingActionsHtml = '', opts = {}) {
   opts.setPageTabsTrailingAction?.('', null);
   const actions = String(trailingActionsHtml || '').trim();
@@ -144,11 +150,15 @@ function resolveGpuDriverDisplay(g, hostGpus, gpuDriverMismatch) {
   const matchedHost = hostGpus.find(
     (h) => h.instanceId && g.instanceId && h.instanceId.toLowerCase() === g.instanceId.toLowerCase()
   );
-  const rawGuest = typeof g.driverVersion === 'string' ? g.driverVersion.trim() : '';
+  const rawGuest = typeof g.guestDriverVersion === 'string'
+    ? g.guestDriverVersion.trim()
+    : (typeof g.driverVersion === 'string' ? g.driverVersion.trim() : '');
   const hasRecordedGuest = Boolean(rawGuest && rawGuest !== '--' && rawGuest !== '未部署');
   const guestDriver = hasRecordedGuest ? rawGuest : '未部署';
-  const effectiveMismatch = Boolean(gpuDriverMismatch);
-  const matchedHostVer = typeof matchedHost?.driverVersion === 'string' ? matchedHost.driverVersion.trim() : '';
+  const effectiveMismatch = Boolean(gpuDriverMismatch || g.hasDriverUpdate);
+  const matchedHostVer = typeof matchedHost?.driverVersion === 'string' && matchedHost.driverVersion.trim()
+    ? matchedHost.driverVersion.trim()
+    : (typeof g.hostDriverVersion === 'string' ? g.hostDriverVersion.trim() : '');
   const hostDriver = !hasRecordedGuest
     ? matchedHostVer || (effectiveMismatch ? '31.0.180.0' : '')
     : effectiveMismatch && (!matchedHostVer || matchedHostVer === rawGuest)
@@ -493,13 +503,19 @@ export function renderGpuWorkbench(host, ctx) {
   } = ctx;
 
   const rerender = () => {
-    renderGpuWorkbench(host, ctx);
+    renderGpuWorkbench(host, withFreshVmContext(ctx, vm));
     ctx.bindHostControls?.(host);
     notifyParentGpuState?.();
     requestAnimationFrame(() => onLayoutNeeded?.());
   };
 
-  if (!state.gpuAssignmentsByVm[vm.id]) {
+  if (ctx.isLive) {
+    const prevExp = new Map((state.gpuAssignmentsByVm[vm.id] || []).map((x) => [String(x.id || x.instanceId || ''), Boolean(x.expanded)]));
+    state.gpuAssignmentsByVm[vm.id] = (Array.isArray(vm.gpus) ? vm.gpus : []).map((g) => ({
+      ...g,
+      expanded: prevExp.get(String(g.id || g.instanceId || '')) || false
+    }));
+  } else if (!state.gpuAssignmentsByVm[vm.id]) {
     state.gpuAssignmentsByVm[vm.id] = [];
   }
   const isNpuTab = ctx.deviceKind === 'npu';
@@ -507,7 +523,9 @@ export function renderGpuWorkbench(host, ctx) {
   const allAssigns = state.gpuAssignmentsByVm[vm.id];
   const assigns = allAssigns.filter(matchesKind);
   const kindHostGpus = HOST_GPUS.filter(matchesKind);
-  const effectiveDriverMismatch = ctx.isLive ? false : state.gpuDriverMismatch;
+  const effectiveDriverMismatch = ctx.isLive
+    ? assigns.some((g) => Boolean(g.hasDriverUpdate || (g.hostDriverVersion && g.guestDriverVersion && g.hostDriverVersion !== g.guestDriverVersion)))
+    : state.gpuDriverMismatch;
   const variant = state.gpuVariant || 'tiles'; // 'expander' | 'tiles' | 'compact' | 'layered'
   const addBtnStyle = state.gpuAddBtnStyle || 'secondary-icon-text';
   const addPlacement = state.gpuAddPlacement || 'list-bottom-row'; // 'list-bottom-row' | 'below-right' | 'floating-fab' | 'tabs-right'
@@ -538,7 +556,110 @@ export function renderGpuWorkbench(host, ctx) {
     return 'SelectPartition';
   };
 
+  const isLiveMode = Boolean(ctx.isLive && ctx.serverAdapter);
+
+  const mapLiveGpuSnapshot = (snap) => {
+    if (!snap || typeof snap !== 'object') return;
+    state.gpuDeployLiveSnap = snap;
+    const rawState = String(snap.state ?? snap.State ?? '');
+    const pending = snap.pendingDecision ?? snap.PendingDecision ?? null;
+    const rawKind = String(pending?.kind ?? pending?.Kind ?? '');
+    if (Array.isArray(snap.steps ?? snap.Steps)) {
+      state.gpuDeployLiveSteps = (snap.steps ?? snap.Steps).map((s) => ({
+        name: String(s.name ?? s.Name ?? '处理中'),
+        description: String(s.description ?? s.Description ?? ''),
+        status: String(s.status ?? s.Status ?? 'Pending')
+      }));
+    }
+    const pct = snap.stepProgressPercent ?? snap.StepProgressPercent;
+    state.gpuDeployProgressPct = Number.isFinite(Number(pct)) ? Number(pct) : null;
+    state.gpuDeployBundleError = String(snap.bundleError ?? snap.BundleError ?? snap.error ?? snap.Error ?? '');
+    if (rawKind === 'PowerOff' || rawKind === '0') state.gpuDeployDecision = 'PowerOff';
+    else if (rawKind === 'SelectPartition' || rawKind === '1') {
+      state.gpuDeployDecision = 'SelectPartition';
+      const parts = Array.isArray(pending?.partitions ?? pending?.Partitions) ? (pending.partitions ?? pending.Partitions) : [];
+      state.gpuDeployLivePartitions = parts.map((p, idx) => ({
+        id: String(p.id ?? p.Id ?? `part-${idx}`),
+        title: `${String(p.osType ?? p.OsType ?? '未知')} 分区 ${p.partitionNumber ?? p.PartitionNumber ?? idx + 1}`,
+        diskLabel: String(p.diskDisplayName ?? p.DiskDisplayName ?? ''),
+        diskPath: String(p.diskPath ?? p.DiskPath ?? ''),
+        partitionNumber: Number(p.partitionNumber ?? p.PartitionNumber ?? idx + 1),
+        osType: String(p.osType ?? p.OsType ?? 'Other'),
+        locked: Boolean(p.isBitLocker ?? p.IsBitLocker),
+        sizeText: p.sizeInBytes ? `${(Number(p.sizeInBytes) / 1024 ** 3).toFixed(1)} GB` : '--'
+      }));
+      if (state.gpuDeployLivePartitions.length > 0 && !state.gpuDeployLivePartitions.some((p) => p.id === state.gpuSelectedPartitionId)) {
+        state.gpuSelectedPartitionId = state.gpuDeployLivePartitions[0].id;
+      }
+    } else if (rawKind === 'DriverFallback' || rawKind === '2') state.gpuDeployDecision = 'FallbackOptions';
+    else if (rawKind === 'SelectLinuxBundle' || rawKind === '3') {
+      state.gpuDeployTargetOs = 'linux';
+      state.gpuDeployDecision = 'SelectBundle';
+    } else if (rawState === 'Completed' || rawState === '3') {
+      if (snap.linuxIsoPath ?? snap.LinuxIsoPath) {
+        state.gpuDeployTargetOs = 'linux';
+        state.gpuDeployDecision = 'CompletedLinuxMount';
+      } else {
+        state.gpuDeployDecision = snap.isDriverSkipped || snap.IsDriverSkipped ? 'CompletedSkipped' : 'Completed';
+      }
+    } else if (rawState === 'Failed' || rawState === '4' || rawState === 'CleanupRequired' || rawState === '6') {
+      state.gpuDeployDecision = 'Failed';
+    } else if (rawState === 'Cancelled' || rawState === '5') {
+      state.gpuDeployDecision = 'Cancelled';
+    } else {
+      state.gpuDeployDecision = 'Running';
+    }
+    rerender();
+  };
+
+  const startLiveGpuSession = async (pickedHostGpus, deployMode) => {
+    const coreModeMap = { 'add-with-drivers': 'AddWithDrivers', 'assign-only': 'AddWithoutDrivers', 'update-drivers': 'UpdateDrivers' };
+    if (state.gpuLiveSession?.release) {
+      await state.gpuLiveSession.release().catch(() => {});
+      state.gpuLiveSession = null;
+    }
+    state.gpuDeployMode = deployMode;
+    state.gpuDeployTargetOs = null;
+    state.gpuDeployProgressPct = null;
+    state.gpuDeployProgressPhase = null;
+    state.gpuDeployBundleError = '';
+    state.gpuDeployLiveSnap = null;
+    state.gpuDeployLiveSteps = null;
+    state.gpuDeployLivePartitions = null;
+    state.gpuDeployDecision = 'Running';
+    state.gpuMode = 'deploy';
+    rerender();
+    try {
+      const session = await ctx.serverAdapter.startGpuDeploymentSession({
+        vmId: vm.id,
+        vmName: vm.name,
+        gpus: pickedHostGpus,
+        mode: coreModeMap[deployMode] || 'AddWithDrivers',
+        onSnapshot: mapLiveGpuSnapshot
+      });
+      state.gpuLiveSession = session;
+      const finalSnap = await session.start();
+      mapLiveGpuSnapshot(finalSnap);
+      await ctx.refreshVm?.(vm.id);
+      if (String(finalSnap?.state ?? finalSnap?.State ?? '') === 'Completed' && !(finalSnap?.linuxIsoPath ?? finalSnap?.LinuxIsoPath)) {
+        await session.release().catch(() => {});
+        state.gpuLiveSession = null;
+        state.gpuMode = 'list';
+        rerender();
+        showNotice?.(
+          deployMode === 'update-drivers' ? '已更新 GPU 驱动' : deployMode === 'assign-only' ? '已完成 GPU 分配' : '已完成 GPU 配置与驱动安装'
+        );
+      }
+    } catch (err) {
+      state.gpuDeployDecision = 'Failed';
+      state.gpuDeployBundleError = err?.message || 'GPU 配置会话执行失败';
+      rerender();
+      showNotice?.(state.gpuDeployBundleError, 'error');
+    }
+  };
+
   const advanceDeploySimulation = () => {
+    if (isLiveMode) return;
     clearDeployTimer();
     const mode = state.gpuDeployMode || 'add-with-drivers';
     const driverStepLabel = getDriverStepLabel(mode);
@@ -766,6 +887,10 @@ export function renderGpuWorkbench(host, ctx) {
       closeGpuSplitMenu();
       const pickedList = kindHostGpus.filter((g) => g.partitionable && selectedSet.has(g.id));
       if (!pickedList.length) return;
+      if (isLiveMode) {
+        void startLiveGpuSession(pickedList, deployMode);
+        return;
+      }
       const existing = [...(state.gpuAssignmentsByVm[vm.id] || [])];
       pickedList.forEach((picked, offset) => {
         const newAssign = {
@@ -893,8 +1018,15 @@ export function renderGpuWorkbench(host, ctx) {
     const driverStepLabel = getDriverStepLabel(deployMode);
     const decision = state.gpuDeployDecision || 'Running';
     const activeBundleSource = state.gpuLinuxBundleSource || 'online';
-    const steps = getDeployStepsForMode(deployMode, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
-    const activeIdx = getDeployActiveStepIdx(deployMode, decision, state.gpuDeploySimIdx, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
+    const steps = isLiveMode && Array.isArray(state.gpuDeployLiveSteps) && state.gpuDeployLiveSteps.length > 0
+      ? state.gpuDeployLiveSteps.map((s) => s.name)
+      : getDeployStepsForMode(deployMode, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
+    const activeIdx = isLiveMode && Array.isArray(state.gpuDeployLiveSteps)
+      ? Math.max(0, state.gpuDeployLiveSteps.findIndex((s) => s.status === 'Running' || s.status === '1'))
+      : getDeployActiveStepIdx(deployMode, decision, state.gpuDeploySimIdx, state.gpuDeployTargetOs, activeBundleSource, isNpuTab);
+    const activePartitions = isLiveMode && Array.isArray(state.gpuDeployLivePartitions)
+      ? state.gpuDeployLivePartitions
+      : INITIAL_GPU_PARTITIONS;
     const isDone = decision === 'Completed' || decision === 'CompletedSkipped' || decision === 'CompletedLinuxMount';
 
     let inlineActionsStep = '';
@@ -918,8 +1050,8 @@ export function renderGpuWorkbench(host, ctx) {
     }
     if (decision === 'SelectPartition') {
       inlineDecisionTargetStep = '选择分区';
-      const selectedPart = INITIAL_GPU_PARTITIONS.find((p) => p.id === state.gpuSelectedPartitionId) || INITIAL_GPU_PARTITIONS[0];
-      const partRows = INITIAL_GPU_PARTITIONS.map((p, partIdx) => {
+      const selectedPart = activePartitions.find((p) => p.id === state.gpuSelectedPartitionId) || activePartitions[0];
+      const partRows = activePartitions.map((p, partIdx) => {
         const sel = (selectedPart?.id || '') === p.id;
         const isUnsupportedRow = !p.locked && p.osType !== 'Windows' && p.osType !== 'Linux';
         const badgeText = p.locked ? '需先解除 BitLocker' : isUnsupportedRow ? '不支持' : '';
@@ -1060,13 +1192,22 @@ export function renderGpuWorkbench(host, ctx) {
       );
     }
 
-    const taskListHtml = steps
+    const taskListHtml = (isLiveMode && Array.isArray(state.gpuDeployLiveSteps) && state.gpuDeployLiveSteps.length > 0
+      ? state.gpuDeployLiveSteps.map((s) => s.name)
+      : steps)
       .map((label, idx) => {
+        const liveStep = isLiveMode && Array.isArray(state.gpuDeployLiveSteps) ? state.gpuDeployLiveSteps[idx] : null;
         const isSkipped = label === driverStepLabel && decision === 'CompletedSkipped';
-        const isRowError = label === '合成驱动' && decision === 'BundleVerifyFailed';
+        const isRowError = liveStep
+          ? liveStep.status === 'Failed' || liveStep.status === '3'
+          : label === '合成驱动' && decision === 'BundleVerifyFailed';
         const displayLabel = label;
-        const done = !isSkipped && !isRowError && (isDone || idx < activeIdx);
-        const active = !isDone && !isRowError && idx === activeIdx;
+        const done = liveStep
+          ? liveStep.status === 'Success' || liveStep.status === '2'
+          : !isSkipped && !isRowError && (isDone || idx < activeIdx);
+        const active = liveStep
+          ? liveStep.status === 'Running' || liveStep.status === '1'
+          : !isDone && !isRowError && idx === activeIdx;
         const showStepProgress =
           active && (label === '下载驱动' || label === '合成驱动') && Number.isFinite(state.gpuDeployProgressPct);
         const stepPct = showStepProgress ? Math.max(0, Math.min(100, Math.round(state.gpuDeployProgressPct))) : 0;
@@ -1139,25 +1280,56 @@ export function renderGpuWorkbench(host, ctx) {
       </div>
     `;
 
-    const backToList = () => {
+    const backToList = async () => {
       clearDeployTimer();
+      if (isLiveMode && state.gpuLiveSession) {
+        const s = state.gpuLiveSession;
+        state.gpuLiveSession = null;
+        if (!isDone && decision !== 'Failed' && decision !== 'Cancelled') {
+          await s.cancel().catch(() => {});
+        }
+        await s.release().catch(() => {});
+      }
       state.gpuDeployTargetOs = null;
       state.gpuDeployPendingFinish = null;
       state.gpuDeployProgressPct = null;
       state.gpuDeployProgressPhase = null;
       state.gpuDeployBundleError = '';
+      state.gpuDeployLiveSnap = null;
+      state.gpuDeployLiveSteps = null;
+      state.gpuDeployLivePartitions = null;
       state.gpuMode = 'list';
       renderDashboardSummary();
       rerender();
     };
-    (document.getElementById('gpuBackListFromDeployBtn') || host.querySelector('#gpuBackListFromDeployBtn'))?.addEventListener('click', backToList);
-    (document.getElementById('gpuDecisionCancelBtn') || host.querySelector('#gpuDecisionCancelBtn'))?.addEventListener('click', backToList);
-    (document.getElementById('gpuDecisionDoneBtn') || host.querySelector('#gpuDecisionDoneBtn'))?.addEventListener('click', backToList);
+    const submitLiveDecision = async (kind, payload) => {
+      const pending = state.gpuDeployLiveSnap?.pendingDecision ?? state.gpuDeployLiveSnap?.PendingDecision;
+      const reqId = pending?.id ?? pending?.Id;
+      if (!state.gpuLiveSession || !reqId) return;
+      state.gpuDeployDecision = 'Running';
+      rerender();
+      try {
+        const nextSnap = await state.gpuLiveSession.submitDecision(reqId, kind, payload);
+        mapLiveGpuSnapshot(nextSnap);
+        await ctx.refreshVm?.(vm.id);
+      } catch (err) {
+        state.gpuDeployDecision = 'Failed';
+        state.gpuDeployBundleError = err?.message || '提交 GPU 部署确认失败';
+        rerender();
+      }
+    };
+    (document.getElementById('gpuBackListFromDeployBtn') || host.querySelector('#gpuBackListFromDeployBtn'))?.addEventListener('click', () => void backToList());
+    (document.getElementById('gpuDecisionCancelBtn') || host.querySelector('#gpuDecisionCancelBtn'))?.addEventListener('click', () => void backToList());
+    (document.getElementById('gpuDecisionDoneBtn') || host.querySelector('#gpuDecisionDoneBtn'))?.addEventListener('click', () => void backToList());
     (document.getElementById('gpuLinuxFinishBtn') || host.querySelector('#gpuLinuxFinishBtn'))?.addEventListener('click', () => {
-      backToList();
+      void backToList();
       showNotice?.('已为 Linux 虚拟机挂载 GPUPV 光盘');
     });
     (document.getElementById('gpuDecisionPowerOffBtn') || host.querySelector('#gpuDecisionPowerOffBtn'))?.addEventListener('click', () => {
+      if (isLiveMode && state.gpuLiveSession) {
+        void submitLiveDecision('confirmation', { accepted: true });
+        return;
+      }
       vm.running = false;
       ctx.renderVmList?.();
       renderDashboardSummary();
@@ -1165,6 +1337,18 @@ export function renderGpuWorkbench(host, ctx) {
       state.gpuDeploySimIdx = (state.gpuDeploySimIdx ?? 1) + 1;
       rerender();
       advanceDeploySimulation();
+    });
+    (document.getElementById('gpuDecisionReselectPartBtn') || host.querySelector('#gpuDecisionReselectPartBtn'))?.addEventListener('click', () => {
+      if (isLiveMode && state.gpuLiveSession) {
+        void submitLiveDecision('backToPartitions', {});
+        return;
+      }
+    });
+    (document.getElementById('gpuDecisionSkipDriversBtn') || host.querySelector('#gpuDecisionSkipDriversBtn'))?.addEventListener('click', () => {
+      if (isLiveMode && state.gpuLiveSession) {
+        void submitLiveDecision('fallback', { action: 'SkipDrivers' });
+        return;
+      }
     });
     host.querySelectorAll('[data-gpu-part]').forEach((row) => {
       row.addEventListener('click', (e) => {
@@ -1174,7 +1358,12 @@ export function renderGpuWorkbench(host, ctx) {
       });
     });
     (document.getElementById('gpuDecisionPartNextBtn') || host.querySelector('#gpuDecisionPartNextBtn'))?.addEventListener('click', () => {
-      const selectedPart = INITIAL_GPU_PARTITIONS.find((p) => p.id === state.gpuSelectedPartitionId) || INITIAL_GPU_PARTITIONS[0];
+      const selectedPart = activePartitions.find((p) => p.id === state.gpuSelectedPartitionId) || activePartitions[0];
+      if (isLiveMode && state.gpuLiveSession) {
+        if (!selectedPart) return;
+        void submitLiveDecision('partition', { partitionId: selectedPart.id });
+        return;
+      }
       state.gpuDeployPartitionResolved = true;
       if (selectedPart?.osType === 'Linux') {
         state.gpuDeployTargetOs = 'linux';
@@ -1219,6 +1408,24 @@ export function renderGpuWorkbench(host, ctx) {
       }
     });
     host.querySelector('#gpuBundleBrowseBtn')?.addEventListener('click', () => {
+      if (isLiveMode && typeof ctx.openHostFsPicker === 'function') {
+        void ctx.openHostFsPicker({
+          title: '选择宿主机上的 Linux GPUPV 部署包 (.zip)',
+          mode: 'file',
+          ext: '.zip',
+          initialPath: state.gpuLinuxLocalBundlePath || ''
+        }).then(async (picked) => {
+          if (!picked) return;
+          state.gpuLinuxLocalBundlePath = picked;
+          state.gpuDeployBundleError = '';
+          const insp = await ctx.serverAdapter.inspectLinuxGpuPvBundle(picked).catch((err) => ({ isValid: false, error: err?.message }));
+          state.gpuLinuxBundleInspect = insp && (insp.isValid || insp.IsValid || insp.version || insp.Version)
+            ? { status: 'valid', token: picked, arch: insp.architecture || insp.Architecture || 'x86_64', version: insp.version || insp.Version || '' }
+            : { status: 'error', token: picked, error: insp?.error || '宿主机部署包校验失败' };
+          rerender();
+        });
+        return;
+      }
       host.querySelector('#gpuBundleFileInput')?.click();
     });
     host.querySelector('#gpuBundleFileInput')?.addEventListener('change', (e) => {
@@ -1268,6 +1475,13 @@ export function renderGpuWorkbench(host, ctx) {
     });
     (document.getElementById('gpuBundleNextBtn') || host.querySelector('#gpuBundleNextBtn'))?.addEventListener('click', () => {
       const source = state.gpuLinuxBundleSource || 'online';
+      if (isLiveMode && state.gpuLiveSession) {
+        void submitLiveDecision('linuxBundle', {
+          source: source === 'local' ? 'LocalFile' : 'Online',
+          localBundlePath: source === 'local' ? (state.gpuLinuxLocalBundlePath || '').trim() : null
+        });
+        return;
+      }
       const linuxSteps = getDeployStepsForMode(deployMode, 'linux', source, isNpuTab);
       const nextStep = source === 'online' ? '下载驱动' : '合成驱动';
       state.gpuDeployBundleError = '';
@@ -1568,6 +1782,17 @@ export function renderGpuWorkbench(host, ctx) {
 
   host.querySelectorAll('[data-gpu-update]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (isLiveMode) {
+        const idx = Number(btn.getAttribute('data-gpu-update'));
+        const item = assigns[idx];
+        const hostGpu = HOST_GPUS.find((hg) => hg.instanceId && item?.instanceId && hg.instanceId.toLowerCase() === item.instanceId.toLowerCase()) || HOST_GPUS[0];
+        if (!hostGpu) {
+          showNotice?.('未找到对应的宿主机设备信息', 'error');
+          return;
+        }
+        void startLiveGpuSession([hostGpu], 'update-drivers');
+        return;
+      }
       state.gpuDeployMode = 'update-drivers';
       state.gpuDeployTargetOs = null;
       state.gpuDeployPartitionResolved = false;
@@ -1584,10 +1809,24 @@ export function renderGpuWorkbench(host, ctx) {
   });
 
   host.querySelectorAll('[data-gpu-remove]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const idx = Number(btn.getAttribute('data-gpu-remove'));
       const removed = assigns[idx];
       const removedName = removed?.name || removed?.title || (isNpuTab ? 'NPU' : 'GPU');
+      if (isLiveMode && removed) {
+        try {
+          btn.disabled = true;
+          await ctx.serverAdapter.removeVmGpu(vm.id, removed);
+          await ctx.refreshVm?.(vm.id);
+          renderDashboardSummary();
+          rerender();
+          showNotice(`${isNpuTab ? '已移除 NPU' : '已移除 GPU'}：${removedName}`);
+        } catch (err) {
+          btn.disabled = false;
+          showNotice(err?.message || `移除${isNpuTab ? ' NPU' : ' GPU'} 失败`, 'error');
+        }
+        return;
+      }
       const fullIdx = allAssigns.indexOf(removed);
       if (fullIdx >= 0) allAssigns.splice(fullIdx, 1);
       renderDashboardSummary();
@@ -2396,14 +2635,16 @@ function getStorageAddExistingDiskPath(f) {
 }
 
 function getStorageAddNewDiskPath(f) {
-  return String(f.newDiskPath ?? 'D:\\Hyper-V\\Virtual Hard Disks\\new_disk.vhdx');
+  const fallbackDir = String(f?.defaultVhdDir || 'D:\\Hyper-V\\Virtual Hard Disks').replace(/[\\/]+$/, '');
+  return String(f.newDiskPath ?? `${fallbackDir}\\new_disk.vhdx`);
 }
 
 function syncIsoOutputFromVolume(f) {
   if (f.isoOutputCustom) return false;
   const vol = String(f.isoVolumeLabel || 'NewISO').trim() || 'NewISO';
   const safeVol = vol.replace(/[\\/:*?"<>|]/g, '_');
-  f.isoOutputPath = `D:\\Hyper-V\\ISO\\${safeVol}.iso`;
+  const fallbackDir = String(f?.defaultVhdDir || 'D:\\Hyper-V\\ISO').replace(/[\\/]+$/, '');
+  f.isoOutputPath = `${fallbackDir}\\${safeVol}.iso`;
   return true;
 }
 
@@ -3937,7 +4178,8 @@ function bindStorageSettingsEvents({
   rerender,
   renderDashboardSummary,
   showNotice,
-  runProgressFlow
+  runProgressFlow,
+  ctx
 }) {
   const draft = ensureStorageSettingsDraft(state, vm, item);
   const initSt = computeStorageSettingsApplyState({ item, draft, items, vm, generation, running });
@@ -3998,7 +4240,7 @@ function bindStorageSettingsEvents({
 
   (document.getElementById('stSettingsBackBtn') || host.querySelector('#stSettingsBackBtn'))?.addEventListener('click', goBackToList);
 
-  (document.getElementById('stSettingsApplyBtn') || host.querySelector('#stSettingsApplyBtn'))?.addEventListener('click', () => {
+  (document.getElementById('stSettingsApplyBtn') || host.querySelector('#stSettingsApplyBtn'))?.addEventListener('click', async () => {
     const st = computeStorageSettingsApplyState({ item, draft, items, vm, generation, running });
     if (!st.canApply) return;
 
@@ -4012,6 +4254,65 @@ function bindStorageSettingsEvents({
     const doMedia = Boolean(st.mediaDirty);
     const nextMedia = String(draft.mediaPath || '').trim();
     const doSlot = Boolean(st.slotDirty);
+
+    if (ctx.isLive && ctx.serverAdapter) {
+      const btn = document.getElementById('stSettingsApplyBtn') || host.querySelector('#stSettingsApplyBtn');
+      if (btn) btn.disabled = true;
+      try {
+        let currentItem = item;
+        const resolveLatestItem = () => {
+          const refreshed = ensureStorageState(state, vm, []);
+          const found = refreshed.find((x) =>
+            (currentItem.id && x.id === currentItem.id) ||
+            (currentItem.controllerType === x.controllerType &&
+              Number(currentItem.controllerNumber) === Number(x.controllerNumber) &&
+              Number(currentItem.controllerLocation) === Number(x.controllerLocation))
+          );
+          if (found) currentItem = found;
+        };
+        resolveLatestItem();
+        const runWithStorageSync = async (fn) => {
+          const prevRef = vm.storageItems;
+          await fn();
+          if (vm.storageItems === prevRef) {
+            await ctx.refreshVm?.(vm.id);
+          }
+          resolveLatestItem();
+        };
+        if (doResize) {
+          await runWithStorageSync(() => ctx.serverAdapter.resizeVirtualDisk(vm.id, currentItem, nextGb));
+        }
+        if (doConvert) {
+          await runWithStorageSync(() => ctx.serverAdapter.convertVirtualDiskType(vm.id, currentItem, draft.targetVhdType));
+        }
+        if (doParent) {
+          await runWithStorageSync(() => ctx.serverAdapter.reconnectParentDisk(vm.id, currentItem, nextParent, Boolean(draft.ignoreParentId)));
+        }
+        if (doMedia) {
+          await runWithStorageSync(() => (
+            currentItem.driveType === 'DvdDrive'
+              ? ctx.serverAdapter.modifyDvdMedia(vm.id, currentItem, nextMedia)
+              : ctx.serverAdapter.modifyHardDrivePath(vm.id, currentItem, nextMedia)
+          ));
+        }
+        if (doSlot) {
+          await runWithStorageSync(() => ctx.serverAdapter.modifyDriveSlot(
+            vm.id,
+            currentItem,
+            draft.controllerType,
+            draft.controllerNumber,
+            draft.controllerLocation
+          ));
+        }
+        state.storageSettingsDraft = null;
+        rerender();
+        showNotice?.(`已应用“${currentItem.displayName}”设置`);
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        showNotice?.(err?.message || `应用“${item.displayName}”设置失败`, 'error');
+      }
+      return;
+    }
 
     const commitLightweight = () => {
       if (doMedia) {
@@ -4107,7 +4408,18 @@ function bindStorageSettingsEvents({
     showNotice?.(usedForceParent ? `已忽略父盘 ID 并连接到“${formatStorageFileName(nextParent)}”` : `已应用“${item.displayName}”设置`);
   });
 
-  host.querySelector('#stSetRecheckPhysBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetRecheckPhysBtn')?.addEventListener('click', async () => {
+    if (ctx.isLive && ctx.serverAdapter) {
+      try {
+        await ctx.serverAdapter.findStalePassthroughDisks(vm.id);
+        await ctx.refreshVm?.(vm.id);
+        rerender();
+        showNotice?.('已重新校验物理直通状态');
+      } catch (err) {
+        showNotice?.(err?.message || '校验物理直通状态失败', 'error');
+      }
+      return;
+    }
     const diskNum = Number(item.diskNumber);
     const matched = HOST_PHYSICAL_DISKS.find((d) => Number(d.number) === diskNum);
     if (matched && String(matched.status || '').toLowerCase() === 'online') {
@@ -4126,7 +4438,18 @@ function bindStorageSettingsEvents({
     requestAnimationFrame(() => host.querySelector('#stSetMediaInput')?.focus?.());
   });
 
-  host.querySelector('#stSetDismountHostBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetDismountHostBtn')?.addEventListener('click', async () => {
+    if (ctx.isLive && ctx.serverAdapter && item.path) {
+      try {
+        await ctx.serverAdapter.dismountVhdx(item.path);
+        await ctx.refreshVm?.(vm.id);
+        rerender();
+        showNotice?.('已卸载宿主机挂载');
+      } catch (err) {
+        showNotice?.(err?.message || '卸载宿主机挂载失败', 'error');
+      }
+      return;
+    }
     item.lockState = 'none';
     item.lockDetail = '';
     syncVmDisksFromStorageState(state, vm);
@@ -4174,8 +4497,22 @@ function bindStorageSettingsEvents({
     syncParentSection();
   });
 
-  host.querySelector('#stSetParentBrowseBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetParentBrowseBtn')?.addEventListener('click', async () => {
     if (!initAccess.canEditParentPath) return;
+    if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+      const picked = await ctx.openHostFsPicker({
+        title: '选择父级虚拟磁盘文件',
+        mode: 'file',
+        ext: '.vhdx,.vhd',
+        initialPath: draft.parentPath || item.path || ''
+      });
+      if (picked) {
+        draft.parentPath = picked;
+        draft.ignoreParentId = false;
+        rerender();
+      }
+      return;
+    }
     const candidates = [
       'D:\\Hyper-V\\Base\\Win11_24H2_Base.vhdx',
       ...ST_PARENT_DISK_SCENARIOS.map((s) => s.path)
@@ -4203,7 +4540,21 @@ function bindStorageSettingsEvents({
     }
   });
 
-  host.querySelector('#stSetExportBrowseBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetExportBrowseBtn')?.addEventListener('click', async () => {
+    if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+      const picked = await ctx.openHostFsPicker({
+        title: '选择导出目标虚拟磁盘路径',
+        mode: 'saveFile',
+        ext: '.vhdx,.vhd',
+        initialPath: draft.exportPath || item.path || '',
+        defaultFileName: formatStorageFileName(item.path, 'exported_full.vhdx')
+      });
+      if (picked) {
+        draft.exportPath = picked;
+        rerender();
+      }
+      return;
+    }
     const candidates = [
       'D:\\Hyper-V\\Virtual Hard Disks\\win11_dev_full.vhdx',
       'D:\\Hyper-V\\Exports\\Win11_24H2_Standalone.vhdx',
@@ -4219,10 +4570,34 @@ function bindStorageSettingsEvents({
     rerender();
   });
 
-  host.querySelector('#stSetExportConfirmBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetExportConfirmBtn')?.addEventListener('click', async () => {
     if (exportDisabled) return;
     const outPath = String(draft.exportPath || '').trim();
     if (!/\.(vhdx?|vhd)$/i.test(outPath)) return;
+    if (ctx.isLive && ctx.serverAdapter) {
+      state.storageMode = 'progress';
+      state.storageProgress = { steps: ['导出差异磁盘为独立虚拟磁盘'], activeIdx: 0, pct: 0, progressStepIndex: 0, returnMode: 'settings', done: false };
+      rerender();
+      try {
+        await ctx.serverAdapter.exportDifferencingDisk(vm.id, item, outPath, (evs) => {
+          const last = evs?.[evs.length - 1]?.arguments?.[0];
+          const pctVal = Number(last?.Item2 ?? last?.item2 ?? last?.Percent);
+          if (Number.isFinite(pctVal)) {
+            state.storageProgress.pct = pctVal;
+            rerender();
+          }
+        });
+        draft.exportOpen = false;
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.(`已导出虚拟磁盘：${outPath}`);
+      } catch (err) {
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.(err?.message || '导出差异磁盘失败', 'error');
+      }
+      return;
+    }
     const outName = formatStorageFileName(outPath, 'exported_full.vhdx');
     runProgressFlow({
       steps: [
@@ -4261,11 +4636,36 @@ function bindStorageSettingsEvents({
     rerender();
   });
 
-  host.querySelector('#stSetMergeConfirmBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetMergeConfirmBtn')?.addEventListener('click', async () => {
     if (mergeDisabled) return;
     const targetAnc = selectedMergeAncestor;
     const targetName = targetAnc?.name || 'parent.vhdx';
     const targetPath = targetAnc?.path || item.parentPath || '';
+    if (ctx.isLive && ctx.serverAdapter) {
+      state.storageMode = 'progress';
+      state.storageProgress = { steps: ['合并差异磁盘并更新挂载'], activeIdx: 0, pct: 0, progressStepIndex: 0, returnMode: 'settings', done: false };
+      rerender();
+      try {
+        await ctx.serverAdapter.mergeDifferencingDisk(vm.id, item, targetPath, (evs) => {
+          const last = evs?.[evs.length - 1]?.arguments?.[0];
+          const pctVal = Number(last?.Item2 ?? last?.item2 ?? last?.Percent);
+          if (Number.isFinite(pctVal)) {
+            state.storageProgress.pct = pctVal;
+            rerender();
+          }
+        });
+        await ctx.refreshVm?.(vm.id);
+        state.storageSettingsDraft = null;
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.(`已合并至“${targetName}”`);
+      } catch (err) {
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.(err?.message || '合并差异磁盘失败', 'error');
+      }
+      return;
+    }
     const mergedToRoot = selectedMergeDepth >= mergeAncestors.length;
     const nextParentAnc = !mergedToRoot ? mergeAncestors[selectedMergeDepth] : null;
     runProgressFlow({
@@ -4354,8 +4754,26 @@ function bindStorageSettingsEvents({
     syncResizeReadout(parsed, false);
   });
 
-  host.querySelector('#stSetCompactBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetCompactBtn')?.addEventListener('click', async () => {
     if (!initAccess.canCompact || normalizeVirtualDiskType(item).vhdType === 'Fixed') return;
+    if (ctx.isLive && ctx.serverAdapter) {
+      state.storageMode = 'progress';
+      state.storageProgress = { steps: ['压缩虚拟磁盘以回收空间'], activeIdx: 0, pct: null, progressStepIndex: 0, returnMode: 'settings', done: false };
+      rerender();
+      try {
+        await ctx.serverAdapter.compactDisk(vm.id, item);
+        await ctx.refreshVm?.(vm.id);
+        state.storageSettingsDraft = null;
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.(`“${item.displayName}”压缩完成`);
+      } catch (err) {
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.(err?.message || '压缩虚拟磁盘失败', 'error');
+      }
+      return;
+    }
     const isAlreadyAttached = initAccess.kind === 'host-mounted';
     runProgressFlow({
       steps: isAlreadyAttached
@@ -4384,8 +4802,32 @@ function bindStorageSettingsEvents({
     });
   });
 
-  host.querySelector('#stSetUpgradeVhdxBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetUpgradeVhdxBtn')?.addEventListener('click', async () => {
     if (!initAccess.canUpgradeVhdx || !/\.vhd$/i.test(item.path || '') || normalizeVirtualDiskType(item).vhdType === 'Differencing') return;
+    if (ctx.isLive && ctx.serverAdapter) {
+      state.storageMode = 'progress';
+      state.storageProgress = { steps: ['升级 VHD 容器至 VHDX'], activeIdx: 0, pct: 0, progressStepIndex: 0, returnMode: 'settings', done: false };
+      rerender();
+      try {
+        await ctx.serverAdapter.upgradeVhdToVhdx(vm.id, item, (evs) => {
+          const last = evs?.[evs.length - 1]?.arguments?.[0];
+          if (Number.isFinite(Number(last))) {
+            state.storageProgress.pct = Number(last);
+            rerender();
+          }
+        });
+        await ctx.refreshVm?.(vm.id);
+        state.storageSettingsDraft = null;
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.('已升级为 VHDX 格式');
+      } catch (err) {
+        state.storageMode = 'settings';
+        rerender();
+        showNotice?.(err?.message || '升级 VHDX 失败', 'error');
+      }
+      return;
+    }
     runProgressFlow({
       steps: ['创建目标 VHDX 容器', '复制扇区并切换到新容器'],
       progressStepIndex: 1,
@@ -4416,9 +4858,22 @@ function bindStorageSettingsEvents({
     syncMediaSection();
   });
 
-  host.querySelector('#stSetMediaBrowseBtn')?.addEventListener('click', () => {
+  host.querySelector('#stSetMediaBrowseBtn')?.addEventListener('click', async () => {
     if (!initAccess.canEditMedia) return;
     const isDvd = item.driveType === 'DvdDrive';
+    if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+      const picked = await ctx.openHostFsPicker({
+        title: isDvd ? '选择宿主机 ISO 光盘映像' : '选择宿主机虚拟硬盘文件',
+        mode: 'file',
+        ext: isDvd ? '.iso' : '.vhdx,.vhd',
+        initialPath: draft.mediaPath || item.path || ''
+      });
+      if (picked) {
+        draft.mediaPath = picked;
+        rerender();
+      }
+      return;
+    }
     const candidates = isDvd
       ? ['D:\\ISO\\Win11_24H2_ARM64.iso', 'D:\\Hyper-V\\ISO\\Qualcomm_GPU.iso', '']
       : [
@@ -4470,7 +4925,18 @@ function bindStorageSettingsEvents({
     const okBtn = document.getElementById('stDeleteConfirmOkBtn');
     const isDvdItem = item.driveType === 'DvdDrive';
     const pathText = initSt.meta?.pathText || item.path || '';
-    const executeDelete = () => {
+    const executeDelete = async () => {
+      if (ctx.isLive && ctx.serverAdapter) {
+        try {
+          await ctx.serverAdapter.deleteAttachedMediaFile(vm.id, item);
+          await ctx.refreshVm?.(vm.id);
+          goBackToList();
+          showNotice?.(isDvdItem ? '已彻底删除 ISO 文件' : '已彻底删除磁盘文件');
+        } catch (err) {
+          showNotice?.(err?.message || '删除磁盘文件失败', 'error');
+        }
+        return;
+      }
       const removed = items.splice(targetIdx, 1)[0];
       syncVmDisksFromStorageState(state, vm);
       renderDashboardSummary?.();
@@ -4543,15 +5009,44 @@ export function renderStorageWorkbench(host, ctx) {
   } = ctx;
 
   const rerender = () => {
-    syncVmDisksFromStorageState(state, vm);
-    renderStorageWorkbench(host, ctx);
+    if (!ctx.isLive) syncVmDisksFromStorageState(state, vm);
+    renderStorageWorkbench(host, withFreshVmContext(ctx, vm));
     bindHostControls?.(host);
     requestAnimationFrame(() => onLayoutNeeded?.());
   };
 
   const items = ensureStorageState(state, vm, INITIAL_STORAGE_ITEMS);
+  if (ctx.isLive && state.storageForm) {
+    const f = state.storageForm;
+    const liveDir = String(ctx.defaultVhdPath || '').replace(/[\\/]+$/, '');
+    if (f.isoSourceDir === 'C:\\Drivers\\Qualcomm_GPU') {
+      f.isoSourceDir = '';
+      if (!f.isoOutputCustom) {
+        f.isoVolumeLabel = 'NewISO';
+        f.isoOutputPath = liveDir ? `${liveDir}\\NewISO.iso` : '';
+      }
+    }
+    if (String(f.filePath || '').startsWith('D:\\Hyper-V\\')) f.filePath = '';
+    if (String(f.existingFilePath || '').startsWith('D:\\Hyper-V\\')) f.existingFilePath = '';
+    if (liveDir && f.defaultVhdDir !== liveDir) {
+      f.defaultVhdDir = liveDir;
+      if (!f.newDiskPath || String(f.newDiskPath).startsWith('D:\\Hyper-V\\')) {
+        f.newDiskPath = `${liveDir}\\new_disk.vhdx`;
+      }
+      if (!f.isoOutputCustom && (!f.isoOutputPath || String(f.isoOutputPath).startsWith('D:\\Hyper-V\\'))) {
+        syncIsoOutputFromVolume(f);
+      }
+    }
+  }
+  if (ctx.isLive) {
+    const prevExpanded = new Map(((state.storageItemsByVm || {})[vm.id] || []).map((x) => [x.id, Boolean(x.expanded)]));
+    (state.storageItemsByVm ||= {})[vm.id] = (Array.isArray(vm.storageItems) ? vm.storageItems : []).map((st) => ({
+      ...st,
+      expanded: prevExpanded.get(st.id) || false
+    }));
+  }
   if (vm.id === 'vm-test') state.storageItems = items;
-  syncVmDisksFromStorageState(state, vm);
+  if (!ctx.isLive) syncVmDisksFromStorageState(state, vm);
   ctx.setPageTabsTrailingAction?.('', null);
   const generation = Number(vm.generation) === 1 ? 1 : 2;
   const running = Boolean(vm.running);
@@ -4723,7 +5218,8 @@ export function renderStorageWorkbench(host, ctx) {
       rerender,
       renderDashboardSummary,
       showNotice,
-      runProgressFlow
+      runProgressFlow,
+      ctx
     });
 
     bindHostControls?.(host);
@@ -4860,8 +5356,21 @@ export function renderStorageWorkbench(host, ctx) {
       syncExistingInspectHost();
       syncConfirmButtonState();
     });
-    host.querySelector('#stExistingBrowseBtn')?.addEventListener('click', () => {
+    host.querySelector('#stExistingBrowseBtn')?.addEventListener('click', async () => {
       if (effectiveDriveType === 'HardDisk') {
+        if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+          const picked = await ctx.openHostFsPicker({
+            title: '选择宿主机现有虚拟硬盘 (.vhdx / .vhd)',
+            mode: 'file',
+            ext: '.vhdx,.vhd',
+            initialPath: getStorageAddExistingDiskPath(f) || ctx.defaultVhdPath || ''
+          });
+          if (picked) {
+            f.existingFilePath = picked;
+            rerender();
+          }
+          return;
+        }
         const candidates = [
           'D:\\Hyper-V\\Virtual Hard Disks\\extra_disk.vhdx',
           'D:\\Hyper-V\\Virtual Hard Disks\\ubuntu_data.vhdx'
@@ -4869,6 +5378,19 @@ export function renderStorageWorkbench(host, ctx) {
         const cur = getStorageAddExistingDiskPath(f);
         f.existingFilePath = candidates.find((c) => c !== cur) || candidates[0];
       } else {
+        if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+          const picked = await ctx.openHostFsPicker({
+            title: '选择宿主机 ISO 光盘映像 (.iso)',
+            mode: 'file',
+            ext: '.iso',
+            initialPath: f.isoPath || ctx.defaultVhdPath || ''
+          });
+          if (picked) {
+            f.isoPath = picked;
+            rerender();
+          }
+          return;
+        }
         const isoCandidates = [
           'D:\\ISO\\Win11_24H2_ARM64.iso',
           'D:\\ISO\\ubuntu-24.04.1-live-server-arm64.iso'
@@ -4908,7 +5430,21 @@ export function renderStorageWorkbench(host, ctx) {
       syncParentInspectHost();
       syncConfirmButtonState();
     });
-    host.querySelector('#stNewDiskBrowseBtn')?.addEventListener('click', () => {
+    host.querySelector('#stNewDiskBrowseBtn')?.addEventListener('click', async () => {
+      if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+        const picked = await ctx.openHostFsPicker({
+          title: '选择新建虚拟硬盘保存路径',
+          mode: 'saveFile',
+          ext: '.vhdx,.vhd',
+          initialPath: getStorageAddNewDiskPath(f) || ctx.defaultVhdPath || '',
+          defaultFileName: `${vm.name || 'vm'}_disk_${items.length + 1}.vhdx`
+        });
+        if (picked) {
+          f.newDiskPath = picked;
+          rerender();
+        }
+        return;
+      }
       f.newDiskPath = `D:\\Hyper-V\\Virtual Hard Disks\\disk_${items.length + 1}.vhdx`;
       rerender();
     });
@@ -4923,7 +5459,20 @@ export function renderStorageWorkbench(host, ctx) {
       syncParentInspectHost();
       syncConfirmButtonState();
     });
-    host.querySelector('#stParentBrowseBtn')?.addEventListener('click', () => {
+    host.querySelector('#stParentBrowseBtn')?.addEventListener('click', async () => {
+      if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+        const picked = await ctx.openHostFsPicker({
+          title: '选择父级虚拟磁盘文件',
+          mode: 'file',
+          ext: '.vhdx,.vhd',
+          initialPath: f.parentPath || ctx.defaultVhdPath || ''
+        });
+        if (picked) {
+          f.parentPath = picked;
+          rerender();
+        }
+        return;
+      }
       const paths = ST_PARENT_DISK_SCENARIOS.map((s) => s.path);
       const curIdx = paths.findIndex((p) => p.toLowerCase() === String(f.parentPath || '').trim().toLowerCase());
       f.parentPath = paths[(curIdx + 1) % paths.length];
@@ -5036,7 +5585,22 @@ export function renderStorageWorkbench(host, ctx) {
       syncNewIsoInspectHost();
       syncConfirmButtonState();
     });
-    host.querySelector('#stIsoFolderBrowseBtn')?.addEventListener('click', () => {
+    host.querySelector('#stIsoFolderBrowseBtn')?.addEventListener('click', async () => {
+      if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+        const picked = await ctx.openHostFsPicker({
+          title: '选择用于打包 ISO 的宿主机目录',
+          mode: 'dir',
+          initialPath: f.isoSourceDir || ''
+        });
+        if (picked) {
+          f.isoSourceDir = picked;
+          f.isoVolumeLabel = formatStorageFileName(picked, 'NewISO');
+          f.isoOutputCustom = false;
+          syncIsoOutputFromVolume(f);
+          rerender();
+        }
+        return;
+      }
       const folderCandidates = ['C:\\Drivers\\Qualcomm_GPU', 'C:\\Tools\\VirtIO_Drivers'];
       f.isoSourceDir = folderCandidates.find((c) => c !== f.isoSourceDir) || folderCandidates[0];
       f.isoVolumeLabel = formatStorageFileName(f.isoSourceDir, 'NewISO');
@@ -5044,7 +5608,22 @@ export function renderStorageWorkbench(host, ctx) {
       syncIsoOutputFromVolume(f);
       rerender();
     });
-    host.querySelector('#stIsoOutputBrowseBtn')?.addEventListener('click', () => {
+    host.querySelector('#stIsoOutputBrowseBtn')?.addEventListener('click', async () => {
+      if (ctx.isLive && typeof ctx.openHostFsPicker === 'function') {
+        const picked = await ctx.openHostFsPicker({
+          title: '选择 ISO 输出文件路径',
+          mode: 'saveFile',
+          ext: '.iso',
+          initialPath: f.isoOutputPath || ctx.defaultVhdPath || '',
+          defaultFileName: `${f.isoVolumeLabel || 'NewISO'}.iso`
+        });
+        if (picked) {
+          f.isoOutputCustom = true;
+          f.isoOutputPath = picked;
+          rerender();
+        }
+        return;
+      }
       f.isoOutputCustom = false;
       syncIsoOutputFromVolume(f);
       rerender();
@@ -5101,8 +5680,113 @@ export function renderStorageWorkbench(host, ctx) {
     host.querySelector('#stAddBackBtn')?.addEventListener('click', goBackToList);
     document.getElementById('stAddCancelBtn')?.addEventListener('click', goBackToList);
 
-    document.getElementById('stAddConfirmBtn')?.addEventListener('click', () => {
+    document.getElementById('stAddConfirmBtn')?.addEventListener('click', async () => {
       if (!activeSlot || isAddStorageConfirmDisabled({ intent, effectiveDriveType, generation, running, f, activeSlot })) return;
+      if (ctx.isLive && ctx.serverAdapter) {
+        const addBtn = document.getElementById('stAddConfirmBtn');
+        if (addBtn) addBtn.disabled = true;
+        try {
+          if (intent === 'existing') {
+            const isDisk = effectiveDriveType === 'HardDisk';
+            const chosenPath = String((isDisk ? getStorageAddExistingDiskPath(f) : f.isoPath) || '').trim();
+            await ctx.serverAdapter.addStorageDrive(vm.id, {
+              isNew: false,
+              isPhysical: false,
+              driveType: effectiveDriveType,
+              pathOrNumber: chosenPath,
+              controllerType: activeSlot.controllerType,
+              controllerNumber: activeSlot.controllerNumber,
+              location: activeSlot.location
+            });
+            await ctx.refreshVm?.(vm.id);
+            state.storageMode = 'list';
+            rerender();
+            showNotice?.(isDisk ? '已挂载虚拟硬盘' : chosenPath ? '已挂载 ISO 光盘映像' : '已添加空光驱');
+          } else if (intent === 'new-disk') {
+            const savePath = getStorageAddNewDiskPath(f).trim();
+            const vhdType = f.vhdType || 'Dynamic';
+            const sizeNum = Math.max(1, parseInt(String(f.sizeGb || '128'), 10) || 128);
+            await ctx.serverAdapter.addStorageDrive(vm.id, {
+              isNew: true,
+              isPhysical: false,
+              driveType: 'HardDisk',
+              pathOrNumber: savePath,
+              vhdType,
+              sizeGiB: vhdType === 'Differencing' ? null : sizeNum,
+              parentPath: vhdType === 'Differencing' ? String(f.parentPath || '').trim() : null,
+              sectorFormat: f.sectorFormat || 'Default',
+              blockSizeBytes: f.blockSize && Number(f.blockSize) > 0 ? Number(f.blockSize) : null,
+              controllerType: activeSlot.controllerType,
+              controllerNumber: activeSlot.controllerNumber,
+              location: activeSlot.location
+            });
+            await ctx.refreshVm?.(vm.id);
+            state.storageMode = 'list';
+            rerender();
+            showNotice?.('已创建并挂载虚拟硬盘');
+          } else if (intent === 'new-iso') {
+            const outPath = String(f.isoOutputPath || '').trim();
+            await ctx.serverAdapter.addStorageDrive(vm.id, {
+              isNew: true,
+              isPhysical: false,
+              driveType: 'DvdDrive',
+              isoSourcePath: String(f.isoSourceDir || '').trim(),
+              isoOutputPath: outPath,
+              isoVolumeLabel: String(f.isoVolumeLabel || 'CDROM').trim() || 'CDROM',
+              controllerType: activeSlot.controllerType,
+              controllerNumber: activeSlot.controllerNumber,
+              location: activeSlot.location
+            });
+            await ctx.refreshVm?.(vm.id);
+            state.storageMode = 'list';
+            rerender();
+            showNotice?.('ISO 打包完成并已挂载');
+          } else if (intent === 'physical') {
+            if (f.physicalKind === 'optical') {
+              const { isOpticalAttached, selectedSet } = resolvePhysicalOpticalSelection(HOST_OPTICAL_DRIVES, items, f);
+              const pickedOpticals = HOST_OPTICAL_DRIVES.filter((o) => selectedSet.has(o.id) && o.canPassthrough !== false && !isOpticalAttached(o));
+              for (let idx = 0; idx < pickedOpticals.length; idx++) {
+                const pickedOpt = pickedOpticals[idx];
+                const slot = idx === 0 ? activeSlot : planBestStorageSlot(generation, running, 'DvdDrive', ensureStorageState(state, vm, []));
+                await ctx.serverAdapter.addStorageDrive(vm.id, {
+                  isNew: false,
+                  isPhysical: true,
+                  driveType: 'DvdDrive',
+                  pathOrNumber: pickedOpt.drive || pickedOpt.pnpDeviceId || String(pickedOpt.number),
+                  controllerType: slot.controllerType,
+                  controllerNumber: slot.controllerNumber,
+                  location: slot.location
+                });
+              }
+            } else {
+              const { attachedDiskNums, selectedSet } = resolvePhysicalSelection(HOST_PHYSICAL_DISKS, items, f);
+              const pickedDisks = HOST_PHYSICAL_DISKS.filter((d) => selectedSet.has(d.number) && d.canPassthrough && !attachedDiskNums.has(d.number));
+              for (let idx = 0; idx < pickedDisks.length; idx++) {
+                const pickedDisk = pickedDisks[idx];
+                const slot = idx === 0 ? activeSlot : planBestStorageSlot(generation, running, 'HardDisk', ensureStorageState(state, vm, []));
+                await ctx.serverAdapter.addStorageDrive(vm.id, {
+                  isNew: false,
+                  isPhysical: true,
+                  driveType: 'HardDisk',
+                  pathOrNumber: String(pickedDisk.number),
+                  physicalDisk: pickedDisk,
+                  controllerType: slot.controllerType,
+                  controllerNumber: slot.controllerNumber,
+                  location: slot.location
+                });
+              }
+            }
+            await ctx.refreshVm?.(vm.id);
+            state.storageMode = 'list';
+            rerender();
+            showNotice?.('已添加宿主机物理设备直通');
+          }
+        } catch (err) {
+          if (addBtn) addBtn.disabled = false;
+          showNotice?.(err?.message || '添加存储设备失败', 'error');
+        }
+        return;
+      }
       const appendAttachment = (attachment) => {
         items.push({
           ...attachment,
@@ -5386,10 +6070,24 @@ export function renderStorageWorkbench(host, ctx) {
     });
   });
   host.querySelectorAll('[data-st-eject]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const idx = Number(btn.getAttribute('data-st-eject'));
       const target = items[idx];
       if (!target) return;
+      if (ctx.isLive && ctx.serverAdapter) {
+        try {
+          btn.disabled = true;
+          const prevRef = vm.storageItems;
+          await ctx.serverAdapter.modifyDvdMedia(vm.id, target, '');
+          if (vm.storageItems === prevRef) await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice('已弹出介质，光驱保留');
+        } catch (err) {
+          btn.disabled = false;
+          showNotice(err?.message || '弹出介质失败', 'error');
+        }
+        return;
+      }
       target.path = '';
       target.diskType = 'Empty';
       target.hasIsoMedia = false;
@@ -5401,9 +6099,24 @@ export function renderStorageWorkbench(host, ctx) {
     });
   });
   host.querySelectorAll('[data-st-remove]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       if (btn.disabled) return;
       const idx = Number(btn.getAttribute('data-st-remove'));
+      const target = items[idx];
+      if (ctx.isLive && ctx.serverAdapter && target) {
+        try {
+          btn.disabled = true;
+          const prevRef = vm.storageItems;
+          await ctx.serverAdapter.removeStorageDrive(vm.id, target);
+          if (vm.storageItems === prevRef) await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice('已移除磁盘（文件已保留）');
+        } catch (err) {
+          btn.disabled = false;
+          showNotice(err?.message || '移除存储设备失败', 'error');
+        }
+        return;
+      }
       items.splice(idx, 1);
       renderDashboardSummary?.();
       rerender();
@@ -6533,40 +7246,160 @@ export function renderNetworkWorkbench(host, ctx) {
   } = ctx;
 
   activeSwitchesCatalog = ctx.isLive ? (ctx.AVAILABLE_VSWITCHES || []) : AVAILABLE_VSWITCHES;
-  if (ctx.isLive) {
-    ctx.setPageTabsTrailingAction?.('', null);
-    const adapters = vm.adapters || [];
-    const expanded = state.liveExpandedNic || (state.liveExpandedNic = {});
-    host.innerHTML = adapters.length ? adapters.map((nic, idx) => {
-      const key = vm.id + '/' + nic.deviceId;
-      const open = expanded[key] === true;
-      return `<div class="dev-b-card ${open ? 'is-expanded' : ''}">
-        ${renderNicCardHeaderHtml({ ...nic, expanded: open }, idx, { readOnly: true })}
-        ${open ? `<div class="dev-b-body">${renderNicReadOnlyKvBodyHtml(nic, vm.running, renderTitleFirstKvItemHtml)}</div>` : ''}</div>`;
-    }).join('') : '<div class="host-exp-muted">未添加网络适配器</div>';
-    host.querySelectorAll('[data-nic-head-click]').forEach(header => header.addEventListener('click', () => {
-      const nic = adapters[Number(header.dataset.nicHeadClick)];
-      const key = vm.id + '/' + nic.deviceId;
-      expanded[key] = !expanded[key];
-      renderNetworkWorkbench(host, ctx);
-      bindHostControls?.(host);
-    }));
-    return;
-  }
 
   const rerender = () => {
-    syncVmAdaptersFromNetworkState(state, vm);
-    renderNetworkWorkbench(host, ctx);
+    if (!ctx.isLive) syncVmAdaptersFromNetworkState(state, vm);
+    renderNetworkWorkbench(host, withFreshVmContext(ctx, vm));
     bindHostControls?.(host);
     notifyParentNicState?.();
     requestAnimationFrame(() => onLayoutNeeded?.());
   };
 
+  const isLiveReadOnly = Boolean(ctx.isLive && !ctx.serverAdapter);
+
+  if (ctx.isLive) {
+    const prevList = (state.networkAdaptersByVm || {})[vm.id] || [];
+    const prevState = new Map(prevList.map((a) => [String(a.deviceId || a.id || ''), { expanded: a.expanded, activeSubTab: a.activeSubTab }]));
+    (state.networkAdaptersByVm ||= {})[vm.id] = (Array.isArray(vm.adapters) ? vm.adapters : []).map((a, idx) => {
+      const ui = createNicAdapterState(a, idx);
+      const key = String(a.deviceId || a.id || ui.id || '');
+      const keep = prevState.get(key);
+      const extExpanded = isLiveReadOnly ? Boolean(state?.liveExpandedNic?.[`${vm.id}/${key}`]) : false;
+      return {
+        ...ui,
+        id: key || ui.id,
+        deviceId: a.deviceId || key || '',
+        switchId: a.switchId || '',
+        expanded: extExpanded || keep?.expanded || false,
+        activeSubTab: keep?.activeSubTab || ui.activeSubTab || 'connection',
+        _raw: a._raw
+      };
+    });
+  }
   const adapters = ensureNetworkState(state, vm);
-  syncVmAdaptersFromNetworkState(state, vm);
+  if (!ctx.isLive) syncVmAdaptersFromNetworkState(state, vm);
   ctx.setPageTabsTrailingAction?.('', null);
   const running = Boolean(vm.running);
-  const variant = state.nicVariant || 'unified'; // 'unified' | 'inline-converged' | 'pill-tabs' | 'legacy'
+  const variant = isLiveReadOnly ? 'unified' : (state.nicVariant || 'unified'); // 'unified' | 'inline-converged' | 'pill-tabs' | 'legacy'
+
+  const parseTrunkVlanList = (raw) => {
+    const ids = new Set();
+    String(raw || '').split(/[,，\s]+/).forEach((tok) => {
+      const t = tok.trim();
+      if (!t) return;
+      const range = t.match(/^(\d+)-(\d+)$/);
+      if (range) {
+        const a = Number(range[1]);
+        const b = Number(range[2]);
+        for (let i = Math.min(a, b); i <= Math.min(4094, Math.max(a, b)); i++) {
+          if (i >= 1 && i <= 4094) ids.add(i);
+        }
+      } else if (/^\d+$/.test(t)) {
+        const n = Number(t);
+        if (n >= 1 && n <= 4094) ids.add(n);
+      }
+    });
+    return Array.from(ids).sort((a, b) => a - b);
+  };
+
+  const applyLiveNicPolicy = async (savedNic, draftNic) => {
+    const activeSwitches = getActiveHostSwitches(state);
+    let workingNic = savedNic;
+    const findSwitchIdByName = (name) => {
+      const sw = activeSwitches.find((s) => s.name === name);
+      return sw?.id || null;
+    };
+    const nextConnId = draftNic.isConnected
+      ? (findSwitchIdByName(draftNic.switchName) || (draftNic.switchName === savedNic.switchName ? savedNic.switchId : null) || null)
+      : null;
+    const connChanged = Boolean(savedNic.isConnected) !== Boolean(draftNic.isConnected) || (draftNic.isConnected && savedNic.switchName !== draftNic.switchName);
+    const macChanged = Boolean(savedNic.isStaticMac) !== Boolean(draftNic.isStaticMac) ||
+      (draftNic.isStaticMac && formatNicMac(savedNic.macAddress) !== formatNicMac(draftNic.macAddress));
+
+    const refreshCurrentHandle = async () => {
+      await ctx.refreshVm?.(vm.id);
+      const updated = (vm.adapters || []).find((a) => (a.deviceId || a.id) === (savedNic.deviceId || savedNic.id));
+      if (updated) workingNic = updated;
+    };
+
+    if (connChanged) {
+      if (draftNic.isConnected && !nextConnId) {
+        throw new Error('未找到目标虚拟交换机，请刷新后重试');
+      }
+      await ctx.serverAdapter.updateNetworkConnection(vm.id, workingNic, nextConnId);
+      await refreshCurrentHandle();
+    }
+    if (macChanged && !vm.running) {
+      const nextMac = draftNic.isStaticMac ? formatNicMac(draftNic.macAddress) : '';
+      await ctx.serverAdapter.setAdapterMacAddress(vm.id, workingNic, nextMac);
+      await refreshCurrentHandle();
+    }
+
+    const propVals = {};
+    const vlanProps = [];
+    const bandwidthProps = [];
+    const securityProps = [];
+
+    if ((savedNic.vlanMode || 'Off') !== (draftNic.vlanMode || 'Off')) {
+      propVals.VlanMode = draftNic.vlanMode || 'Off';
+      vlanProps.push('VlanMode');
+    }
+    if (Number(savedNic.accessVlanId || 0) !== Number(draftNic.accessVlanId || 0) || (draftNic.vlanMode === 'Access' && vlanProps.includes('VlanMode'))) {
+      propVals.AccessVlanId = Number(draftNic.accessVlanId || 0);
+      if (!vlanProps.includes('AccessVlanId')) vlanProps.push('AccessVlanId');
+    }
+    if (Number(savedNic.nativeVlanId || 0) !== Number(draftNic.nativeVlanId || 0) || (draftNic.vlanMode === 'Trunk' && vlanProps.includes('VlanMode'))) {
+      propVals.NativeVlanId = Number(draftNic.nativeVlanId || 1);
+      if (!vlanProps.includes('NativeVlanId')) vlanProps.push('NativeVlanId');
+    }
+    if (String(savedNic.trunkAllowedVlans || '') !== String(draftNic.trunkAllowedVlans || '') || (draftNic.vlanMode === 'Trunk' && vlanProps.includes('VlanMode'))) {
+      propVals.TrunkAllowedVlanIds = parseTrunkVlanList(draftNic.trunkAllowedVlans);
+      if (!vlanProps.includes('TrunkAllowedVlanIds')) vlanProps.push('TrunkAllowedVlanIds');
+    }
+    if ((savedNic.pvlanMode || 'Isolated') !== (draftNic.pvlanMode || 'Isolated') || (draftNic.vlanMode === 'Private' && vlanProps.includes('VlanMode'))) {
+      propVals.PvlanMode = draftNic.pvlanMode || 'Isolated';
+      if (!vlanProps.includes('PvlanMode')) vlanProps.push('PvlanMode');
+    }
+    if (Number(savedNic.pvlanPrimaryId || 0) !== Number(draftNic.pvlanPrimaryId || 0)) {
+      propVals.PvlanPrimaryId = Number(draftNic.pvlanPrimaryId || 0);
+      if (!vlanProps.includes('PvlanPrimaryId')) vlanProps.push('PvlanPrimaryId');
+    }
+    if (Number(savedNic.pvlanSecondaryId || 0) !== Number(draftNic.pvlanSecondaryId || 0)) {
+      propVals.PvlanSecondaryId = Number(draftNic.pvlanSecondaryId || 0);
+      if (!vlanProps.includes('PvlanSecondaryId')) vlanProps.push('PvlanSecondaryId');
+    }
+
+    const prevBps = Math.round(Number(savedNic.bandwidthLimitMbps || 0) * 1_000_000);
+    const nextBps = Math.round(Number(draftNic.bandwidthLimitMbps || 0) * 1_000_000);
+    if (prevBps !== nextBps) {
+      propVals.BandwidthLimitBitsPerSecond = nextBps;
+      bandwidthProps.push('BandwidthLimitBitsPerSecond');
+    }
+
+    const secChecks = [
+      ['macSpoofing', 'MacSpoofingAllowed', Boolean(draftNic.macSpoofing)],
+      ['teamingAllowed', 'TeamingAllowed', Boolean(draftNic.teamingAllowed)],
+      ['dhcpGuard', 'DhcpGuardEnabled', Boolean(draftNic.dhcpGuard)],
+      ['routerGuard', 'RouterGuardEnabled', Boolean(draftNic.routerGuard)],
+      ['monitorMode', 'MonitorMode', draftNic.monitorMode || 'None'],
+      ['stormLimit', 'StormLimit', Number(draftNic.stormLimit || 0)],
+      ['sriovEnabled', 'SriovEnabled', Boolean(draftNic.sriovEnabled)]
+    ];
+    for (const [uiKey, coreProp, nextVal] of secChecks) {
+      if (savedNic[uiKey] !== draftNic[uiKey]) {
+        propVals[coreProp] = nextVal;
+        securityProps.push(coreProp);
+      }
+    }
+
+    const prevAdaptersRef = vm.adapters;
+    if (vlanProps.length > 0 || bandwidthProps.length > 0 || securityProps.length > 0) {
+      await ctx.serverAdapter.applyAdapterPolicy(vm.id, workingNic, propVals, { vlanProps, bandwidthProps, securityProps });
+    }
+    if (vm.adapters === prevAdaptersRef) {
+      await ctx.refreshVm?.(vm.id);
+    }
+  };
 
   // =========================================================================
   // Old Legacy View Reference (5 Vertical Cards + 6 Apply Buttons)
@@ -6764,7 +7597,7 @@ export function renderNetworkWorkbench(host, ctx) {
       null
     );
     host.innerHTML = renderNicGuidedAddViewHtml(state, vm, running, renderSettingLabelHtml);
-    bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSummary, showNotice);
+    bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSummary, showNotice, null, ctx);
     return;
   }
 
@@ -6819,10 +7652,25 @@ export function renderNetworkWorkbench(host, ctx) {
     };
 
     const workingAdapters = adapters.map((a, i) => (i === targetIdx ? draftNic : a));
-    bindNicEvents(host, workingAdapters, state, vm, rerender, renderDashboardSummary, showNotice, syncPolicyApplyBtn);
+    bindNicEvents(host, workingAdapters, state, vm, rerender, renderDashboardSummary, showNotice, syncPolicyApplyBtn, ctx);
 
-    (document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn'))?.addEventListener('click', () => {
+    (document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn'))?.addEventListener('click', async () => {
       if (!validateNicPolicyConfig(draftNic, state, vm, showNotice, rerender)) return;
+      if (ctx.isLive && ctx.serverAdapter) {
+        const applyBtn = document.getElementById('nicSubviewApplyBtn') || host.querySelector('#nicSubviewApplyBtn');
+        if (applyBtn) applyBtn.disabled = true;
+        try {
+          await applyLiveNicPolicy(savedNic, draftNic);
+          state.nicPolicyDraft = null;
+          state.nicPolicyDraftVmId = null;
+          rerender();
+          showNotice(`已应用“${savedNic.name || '网络适配器'}”端口策略`);
+        } catch (err) {
+          if (applyBtn) applyBtn.disabled = false;
+          showNotice(err?.message || '应用网卡策略失败', 'error');
+        }
+        return;
+      }
       Object.assign(savedNic, structuredClone(draftNic));
       state.nicPolicyDraft = structuredClone(savedNic);
       state.nicPolicyDraftVmId = vm.id;
@@ -6849,7 +7697,9 @@ export function renderNetworkWorkbench(host, ctx) {
   // =========================================================================
   let cardsHtml = '';
   if (adapters.length === 0) {
-    cardsHtml = renderNicAddRowCardHtml(true);
+    cardsHtml = isLiveReadOnly
+      ? `<div class="dev-b-card"><div class="dev-b-body"><span class="host-exp-muted">此虚拟机暂未配置网络适配器</span></div></div>`
+      : renderNicAddRowCardHtml(true);
   } else {
     cardsHtml = adapters
       .map((nic, idx) => {
@@ -6867,7 +7717,7 @@ export function renderNetworkWorkbench(host, ctx) {
 
           return `
             <div class="dev-b-card ${expanded ? 'is-expanded' : ''}">
-              ${renderNicCardHeaderHtml(nic, idx, { showPolicyBtn: true })}
+              ${renderNicCardHeaderHtml(nic, idx, { showPolicyBtn: !isLiveReadOnly, readOnly: isLiveReadOnly })}
               ${bodyHtml}
             </div>
           `;
@@ -6948,22 +7798,24 @@ export function renderNetworkWorkbench(host, ctx) {
   host.innerHTML = `
     <div class="dev-stack">
       <div style="display:flex;flex-direction:column;gap:10px;">
-        ${adapters.length > 0 ? renderNicAddRowCardHtml(false) : ''}
+        ${!isLiveReadOnly && adapters.length > 0 ? renderNicAddRowCardHtml(false) : ''}
         ${cardsHtml}
       </div>
     </div>
   `;
 
-  bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSummary, showNotice);
-  requestAnimationFrame(() => onLayoutNeeded?.());
+  bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSummary, showNotice, null, ctx);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => onLayoutNeeded?.());
+  }
 }
 
-function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSummary, showNotice, onDraftMutate = null) {
-  host.querySelectorAll('[data-stop-prop]').forEach((el) => {
+function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSummary, showNotice, onDraftMutate = null, ctx = {}) {
+  host.querySelectorAll?.('[data-stop-prop]').forEach((el) => {
     el.addEventListener('click', (e) => e.stopPropagation());
   });
 
-  host.querySelectorAll('[data-nic-head-click]').forEach((hdr) => {
+  host.querySelectorAll?.('[data-nic-head-click]').forEach((hdr) => {
     hdr.addEventListener('click', () => {
       const idx = Number(hdr.getAttribute('data-nic-head-click'));
       const target = adapters[idx];
@@ -7008,11 +7860,31 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
   });
 
   host.querySelectorAll('[data-nic-switch-select]').forEach((sel) => {
-    sel.addEventListener('change', (e) => {
+    sel.addEventListener('change', async (e) => {
       const idx = Number(sel.getAttribute('data-nic-switch-select'));
       const target = adapters[idx];
       if (!target) return;
       const val = e.target.value;
+      if (ctx.isLive && ctx.serverAdapter && state.nicMode !== 'policy') {
+        try {
+          const activeSwitches = getActiveHostSwitches(state);
+          const nextSw = val === '__disconnected__' ? null : activeSwitches.find((s) => s.name === val);
+          const nextSwitchId = val === '__disconnected__' ? null : (nextSw?.id || (target.switchName === val ? target.switchId : null) || null);
+          if (val !== '__disconnected__' && !nextSwitchId) {
+            showNotice('未找到目标虚拟交换机，请刷新后重试', 'error');
+            rerender();
+            return;
+          }
+          await ctx.serverAdapter.updateNetworkConnection(vm.id, target, nextSwitchId);
+          await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice(val === '__disconnected__' ? `已断开“${target.name}”的虚拟网线连接` : `“${target.name}”已连接到 ${val}`);
+        } catch (err) {
+          showNotice(err?.message || '修改虚拟交换机连接失败', 'error');
+          rerender();
+        }
+        return;
+      }
       if (val === '__disconnected__') {
         target.isConnected = false;
         if (state.nicMode !== 'policy') {
@@ -7021,7 +7893,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
       } else {
         target.isConnected = true;
         target.switchName = val;
-        if (!target.ipv4 || target.ipv4.length === 0) {
+        if (!ctx.isLive && (!target.ipv4 || target.ipv4.length === 0)) {
           target.ipv4 = val.includes('External') ? ['192.168.1.128'] : ['172.24.118.94'];
           target.ipv6 = ['fe80::215:5dff:fe01:2a0b'];
         }
@@ -7029,7 +7901,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
           showNotice(`“${target.name}”已连接到 ${val}`);
         }
       }
-      renderDashboardSummary?.();
+      if (!ctx.isLive) renderDashboardSummary?.();
       rerender();
     });
   });
@@ -7345,8 +8217,24 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
   });
 
   host.querySelectorAll('[data-nic-remove]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const idx = Number(btn.getAttribute('data-nic-remove'));
+      const target = adapters[idx];
+      if (!target) return;
+      if (ctx.isLive && ctx.serverAdapter) {
+        try {
+          btn.disabled = true;
+          const prevAdaptersRef = vm.adapters;
+          await ctx.serverAdapter.removeNetworkAdapter(vm.id, target);
+          if (vm.adapters === prevAdaptersRef) await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice(`已移除“${target.name || '网络适配器'}”`);
+        } catch (err) {
+          btn.disabled = false;
+          showNotice(err?.message || '移除网络适配器失败', 'error');
+        }
+        return;
+      }
       const removed = adapters.splice(idx, 1)[0];
       if (adapters.length === 0) state.nicScenario = 'empty';
       else if (adapters.length === 1) state.nicScenario = 'single';
@@ -7357,7 +8245,7 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
   });
 
   // Open Guided Add Sub-view when clicking [+ 添加网卡]
-  host.querySelector('#nicAddAdapterBtn')?.addEventListener('click', () => {
+  host.querySelector?.('#nicAddAdapterBtn')?.addEventListener('click', () => {
     const nextNum = adapters.length + 1;
     const hexTail = (10 + nextNum).toString(16).toUpperCase().padStart(2, '0');
     const activeSwitches = getActiveHostSwitches(state);
@@ -7372,34 +8260,35 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
   });
 
   // Guided Add Sub-view Controls
-  host.querySelector('#nicAddLegacySwitch')?.addEventListener('click', () => {
+  host.querySelector?.('#nicAddLegacySwitch')?.addEventListener('click', () => {
     const vmGen = getVmGeneration(state, vm);
     if (vmGen === 2 || vm?.running) return;
     state.nicAddForm.isLegacy = !state.nicAddForm.isLegacy;
     rerender();
   });
 
-  host.querySelector('#nicAddSwitchSelect')?.addEventListener('change', (e) => {
+  host.querySelector?.('#nicAddSwitchSelect')?.addEventListener('change', (e) => {
     state.nicAddForm.targetSwitch = e.target.value || '__disconnected__';
     rerender();
   });
 
-  host.querySelector('#nicAddStaticMacSwitch')?.addEventListener('click', () => {
+  host.querySelector?.('#nicAddStaticMacSwitch')?.addEventListener('click', () => {
     if (vm?.running) return;
     state.nicAddForm.isStaticMac = !state.nicAddForm.isStaticMac;
     rerender();
   });
 
-  host.querySelector('#nicAddMacInput')?.addEventListener('input', (e) => {
+  host.querySelector?.('#nicAddMacInput')?.addEventListener('input', (e) => {
     state.nicAddForm.staticMac = e.target.value;
   });
 
-  document.getElementById('nicAddCancelBtn')?.addEventListener('click', () => {
-    state.nicMode = 'list';
-    rerender();
-  });
+  if (typeof document !== 'undefined') {
+    document.getElementById('nicAddCancelBtn')?.addEventListener('click', () => {
+      state.nicMode = 'list';
+      rerender();
+    });
 
-  document.getElementById('nicAddConfirmBtn')?.addEventListener('click', () => {
+    document.getElementById('nicAddConfirmBtn')?.addEventListener('click', async () => {
     const form = state.nicAddForm || {};
     const nextNum = adapters.length + 1;
     const hexTail = (10 + nextNum).toString(16).toUpperCase().padStart(2, '0');
@@ -7409,6 +8298,28 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     const useStaticMac = !vm.running && Boolean(form.isStaticMac);
     const macAddr = useStaticMac ? formatNicMac(form.staticMac) : `00:15:5D:01:2A:${hexTail}`;
     const isLegacy = getVmGeneration(state, vm) === 1 && !vm.running && Boolean(form.isLegacy);
+    if (ctx.isLive && ctx.serverAdapter) {
+      const addBtn = document.getElementById('nicAddConfirmBtn');
+      if (addBtn) addBtn.disabled = true;
+      try {
+        const targetSw = isConnected ? activeSwitches.find((s) => s.name === switchName) : null;
+        const prevAdaptersRef = vm.adapters;
+        await ctx.serverAdapter.addNetworkAdapter(vm.id, {
+          switchId: targetSw?.id || null,
+          isConnected: Boolean(isConnected && targetSw?.id),
+          staticMacAddress: useStaticMac ? macAddr : null,
+          isLegacy
+        });
+        state.nicMode = 'list';
+        if (vm.adapters === prevAdaptersRef) await ctx.refreshVm?.(vm.id);
+        rerender();
+        showNotice('已添加网络适配器');
+      } catch (err) {
+        if (addBtn) addBtn.disabled = false;
+        showNotice(err?.message || '添加网络适配器失败', 'error');
+      }
+      return;
+    }
     const baseName = '网络适配器';
 
     adapters.forEach((a) => {
@@ -7453,12 +8364,13 @@ function bindNicEvents(host, adapters, state, vm, rerender, renderDashboardSumma
     state.nicMode = 'list';
     renderDashboardSummary?.();
     rerender();
-    showNotice(
-      isConnected
-        ? `已添加“${created.name}”并连接到 ${created.switchName}`
-        : `已添加“${created.name}”（未连接虚拟网线）`
-    );
-  });
+      showNotice(
+        isConnected
+          ? `已添加“${created.name}”并连接到 ${created.switchName}`
+          : `已添加“${created.name}”（未连接虚拟网线）`
+      );
+    });
+  }
 }
 
 /* ============================================================================
@@ -7534,13 +8446,15 @@ export function renderSerialWorkbench(host, ctx) {
   setPageTabsTrailingAction?.('', null);
 
   const rerender = () => {
-    renderSerialWorkbench(host, ctx);
+    renderSerialWorkbench(host, withFreshVmContext(ctx, vm));
     bindHostControls?.(host);
     requestAnimationFrame(() => onLayoutNeeded?.());
   };
 
   const canModify = !vm?.running;
-  const ports = ensureSerialPortsForVm(state, vm, INITIAL_SERIAL_PORTS);
+  const ports = ctx.isLive
+    ? (state.serialPortsByVm[vm.id] = (INITIAL_SERIAL_PORTS || []).map((p) => structuredClone(p)))
+    : ensureSerialPortsForVm(state, vm, INITIAL_SERIAL_PORTS);
   if (state.serialEditVmId !== vm.id) {
     state.serialMode = 'list';
     state.serialDraft = null;
@@ -7692,7 +8606,7 @@ export function renderSerialWorkbench(host, ctx) {
       rerender();
     });
 
-    const applyAndClose = () => {
+    const applyAndClose = async () => {
       if (!canModify || !isSerialDirty()) return;
       const raw = String(draft.pipePath || '').trim();
       if (raw) {
@@ -7702,8 +8616,28 @@ export function renderSerialWorkbench(host, ctx) {
           return;
         }
       }
-      port.pipePath = raw ? normalizeSerialPipePath(raw) : '';
-      port.debuggerMode = Boolean(draft.debuggerMode);
+      const normalizedPipe = raw ? normalizeSerialPipePath(raw) : '';
+      const nextDbg = Boolean(draft.debuggerMode);
+      if (ctx.isLive && ctx.serverAdapter) {
+        const applyBtn = document.getElementById('serialSubApplyBtn') || host.querySelector('#serialSubApplyBtn');
+        if (applyBtn) applyBtn.disabled = true;
+        try {
+          await ctx.serverAdapter.saveSerialPort(vm.id, port.portNumber, normalizedPipe, nextDbg);
+          port.pipePath = normalizedPipe;
+          port.debuggerMode = nextDbg;
+          state.serialMode = 'list';
+          state.serialDraft = null;
+          await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice?.(`已应用 ${port.name} 串口设置`);
+        } catch (err) {
+          if (applyBtn) applyBtn.disabled = false;
+          showNotice?.(err?.message || `保存 ${port.name} 串口设置失败`, 'error');
+        }
+        return;
+      }
+      port.pipePath = normalizedPipe;
+      port.debuggerMode = nextDbg;
       state.serialMode = 'list';
       state.serialDraft = null;
       rerender();
@@ -7810,21 +8744,30 @@ export function renderSerialWorkbench(host, ctx) {
   });
 
   host.querySelectorAll('[data-serial-enable]').forEach((sw) => {
-    sw.addEventListener('click', () => {
+    sw.addEventListener('click', async () => {
       if (!canModify) return;
       const idx = Number(sw.getAttribute('data-serial-enable'));
       const port = ports[idx];
       if (!port) return;
       const wasEnabled = Boolean(port.pipePath && port.pipePath.trim());
-      if (wasEnabled) {
-        port.pipePath = '';
-        rerender();
-        showNotice?.(`已关闭 ${port.name} 命名管道连接`);
-      } else {
-        port.pipePath = buildDefaultSerialPipePath(vm, port);
-        rerender();
-        showNotice?.(`已开启 ${port.name} 命名管道连接`);
+      const nextPipe = wasEnabled ? '' : buildDefaultSerialPipePath(vm, port);
+      const nextDbg = wasEnabled ? false : Boolean(port.debuggerMode);
+      if (ctx.isLive && ctx.serverAdapter) {
+        try {
+          await ctx.serverAdapter.saveSerialPort(vm.id, port.portNumber, nextPipe, nextDbg);
+          port.pipePath = nextPipe;
+          port.debuggerMode = nextDbg;
+          await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice?.(wasEnabled ? `已关闭 ${port.name} 命名管道连接` : `已开启 ${port.name} 命名管道连接`);
+        } catch (err) {
+          showNotice?.(err?.message || `修改 ${port.name} 串口开关失败`, 'error');
+        }
+        return;
       }
+      port.pipePath = nextPipe;
+      rerender();
+      showNotice?.(wasEnabled ? `已关闭 ${port.name} 命名管道连接` : `已开启 ${port.name} 命名管道连接`);
     });
   });
 
@@ -8169,7 +9112,10 @@ export function renderVtpmWorkbench(host, ctx) {
   if (state.vtpmMode !== 'settings') state.vtpmMode = 'main';
   if (state.vtpmSettingsTab !== 'policy') state.vtpmSettingsTab = 'keys';
 
-  const vtpm = ensureVtpmForVm(state, vm, INITIAL_VTPM_BY_VM);
+  const vtpm = ctx.isLive && INITIAL_VTPM_BY_VM?.[vm.id]
+    ? ((state.vtpmByVm ||= {})[vm.id] = structuredClone(INITIAL_VTPM_BY_VM[vm.id]))
+    : ensureVtpmForVm(state, vm, INITIAL_VTPM_BY_VM);
+  const isLiveVtpm = Boolean(ctx.isLive && ctx.serverAdapter);
   const adv = state.advSettings;
   const isGen1 = vm?.generation === 1 || vm?.gen === 1;
   const isRunning = Boolean(vm?.running);
@@ -8181,7 +9127,7 @@ export function renderVtpmWorkbench(host, ctx) {
   const authorizedHosts = isGen1 ? [] : vtpm.authorizedHosts || [];
 
   const rerender = () => {
-    renderVtpmWorkbench(host, ctx);
+    renderVtpmWorkbench(host, withFreshVmContext(ctx, vm));
     bindHostControls?.(host);
     requestAnimationFrame(() => onLayoutNeeded?.());
   };
@@ -8397,15 +9343,37 @@ export function renderVtpmWorkbench(host, ctx) {
       });
     });
 
-    host.querySelector('#vtpmResetLocalKeyBtn')?.addEventListener('click', () => {
+    host.querySelector('#vtpmResetLocalKeyBtn')?.addEventListener('click', async () => {
       if (!canResetKey) return;
+      if (isLiveVtpm) {
+        try {
+          await ctx.serverAdapter.reissueVtpmKey(vm.id);
+          await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice?.('已用当前宿主机重新签发解锁密钥');
+        } catch (err) {
+          showNotice?.(err?.message || '重新签发 vTPM 密钥失败', 'error');
+        }
+        return;
+      }
       bindVtpmToCurrentHost(vtpm, vm);
       rerender();
       showNotice?.('已用当前宿主机重新签发解锁密钥');
     });
 
-    host.querySelector('#vtpmRestoreKeyBtn')?.addEventListener('click', () => {
+    host.querySelector('#vtpmRestoreKeyBtn')?.addEventListener('click', async () => {
       if (!canRestoreKey) return;
+      if (isLiveVtpm) {
+        try {
+          await ctx.serverAdapter.restoreVtpmKey(vm.id);
+          await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice?.('已恢复到上一次可用的解锁密钥');
+        } catch (err) {
+          showNotice?.(err?.message || '恢复先前密钥失败', 'error');
+        }
+        return;
+      }
       if (restoreVtpmPreviousKey(vtpm)) {
         rerender();
         showNotice?.('已恢复到上一次可用的解锁密钥');
@@ -8414,6 +9382,20 @@ export function renderVtpmWorkbench(host, ctx) {
 
     host.querySelector('#vtpmExportCertBtn')?.addEventListener('click', async () => {
       if (!canExportCert) return;
+      if (isLiveVtpm) {
+        try {
+          const exported = await ctx.serverAdapter.exportVtpmGuardianCert(vm.id);
+          const suggestedName = exported?.fileName || 'Guardian.xml';
+          const saver = typeof ctx.saveVtpmCertFile === 'function' ? ctx.saveVtpmCertFile : saveVtpmGuardianCertFile;
+          const result = await saver(suggestedName, exported?.xmlContent || '');
+          if (result && !result.cancelled && result.ok) {
+            showNotice?.(`已导出当前宿主机证书：${result.fileName || suggestedName}`);
+          }
+        } catch (err) {
+          showNotice?.(err?.message || '导出宿主机证书失败', 'error');
+        }
+        return;
+      }
       const suggestedName = 'Saniye-Guardian.xml';
       const xmlText = buildVtpmGuardianCertXml(vtpm);
       const saver = typeof ctx.saveVtpmCertFile === 'function' ? ctx.saveVtpmCertFile : saveVtpmGuardianCertFile;
@@ -8427,6 +9409,20 @@ export function renderVtpmWorkbench(host, ctx) {
       const picker = typeof ctx.pickVtpmCertFile === 'function' ? ctx.pickVtpmCertFile : openVtpmGuardianCertFile;
       const picked = await picker();
       if (!picked) return;
+      if (isLiveVtpm) {
+        try {
+          const payload = picked.hostPath
+            ? { hostPath: picked.hostPath }
+            : { xmlContent: String(picked.xmlContent ?? picked.content ?? '') };
+          await ctx.serverAdapter.grantVtpmHost(vm.id, payload);
+          await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice?.('已授权该宿主机证书启动此虚拟机');
+        } catch (err) {
+          showNotice?.(err?.message || '授权宿主机证书失败', 'error');
+        }
+        return;
+      }
       const res = grantHostCertificateToVtpm(vtpm, picked);
       if (!res.ok) {
         showNotice?.(res.reason, 'warning');
@@ -8437,9 +9433,26 @@ export function renderVtpmWorkbench(host, ctx) {
     });
 
     host.querySelectorAll('[data-vtpm-revoke-host]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         if (!canImportCert) return;
         const targetId = btn.getAttribute('data-vtpm-revoke-host');
+        if (isLiveVtpm) {
+          const entry = (vtpm.authorizedHosts || []).find((item) => item.id === targetId && !item.isLocal);
+          if (!entry) return;
+          try {
+            await ctx.serverAdapter.revokeVtpmHost(
+              vm.id,
+              entry.signingThumbprint || entry.thumbprint || '',
+              entry.encryptionThumbprint || entry.thumbprint || ''
+            );
+            await ctx.refreshVm?.(vm.id);
+            rerender();
+            showNotice?.(`已移除“${entry.name}”的启动授权`);
+          } catch (err) {
+            showNotice?.(err?.message || '撤销宿主机授权失败', 'error');
+          }
+          return;
+        }
         const removed = revokeHostFromVtpm(vtpm, targetId);
         if (removed) {
           rerender();
@@ -8449,11 +9462,31 @@ export function renderVtpmWorkbench(host, ctx) {
     });
 
     host.querySelectorAll('[data-vtpm-policy-key]').forEach((sw) => {
-      sw.addEventListener('click', () => {
+      sw.addEventListener('click', async () => {
         const key = sw.getAttribute('data-vtpm-policy-key');
         const spec = policySpecs.find((p) => p.key === key);
         if (!spec || !spec.enabled) return;
-        adv[key] = !adv[key];
+        const nextVal = !adv[key];
+        if (isLiveVtpm) {
+          const policyMap = {
+            bindHostTpm: 'BindToHostTpm',
+            vbsOptOut: 'VirtualizationBasedSecurityOptOut',
+            migratableDisabled: 'DisableMigration'
+          };
+          const policyEnum = policyMap[key];
+          if (!policyEnum) return;
+          try {
+            await ctx.serverAdapter.setVtpmPolicy(vm.id, policyEnum, nextVal);
+            adv[key] = nextVal;
+            await ctx.refreshVm?.(vm.id);
+            rerender();
+            showNotice?.('已应用');
+          } catch (err) {
+            showNotice?.(err?.message || '应用 vTPM 策略失败', 'error');
+          }
+          return;
+        }
+        adv[key] = nextVal;
         rerender();
         showNotice?.('已应用');
       });
@@ -8598,11 +9631,24 @@ export function renderVtpmWorkbench(host, ctx) {
     rerender();
   });
 
-  host.querySelector('#vtpmEnableSwitch')?.addEventListener('click', () => {
+  host.querySelector('#vtpmEnableSwitch')?.addEventListener('click', async () => {
     if (!canToggleTpm) return;
     if (isTpmEnabled) {
       state.vtpmConfirmDisable = !state.vtpmConfirmDisable;
       rerender();
+      return;
+    }
+    if (isLiveVtpm) {
+      try {
+        await ctx.serverAdapter.saveSecuritySetting(vm.id, 'tpmEnabled', true);
+        adv.tpmEnabled = true;
+        state.vtpmConfirmDisable = false;
+        await ctx.refreshVm?.(vm.id);
+        rerender();
+        showNotice?.('已启用 vTPM');
+      } catch (err) {
+        showNotice?.(err?.message || '启用 vTPM 失败', 'error');
+      }
       return;
     }
     adv.tpmEnabled = true;
@@ -8617,8 +9663,23 @@ export function renderVtpmWorkbench(host, ctx) {
     rerender();
   });
 
-  host.querySelector('#vtpmDisableConfirmBtn')?.addEventListener('click', () => {
+  host.querySelector('#vtpmDisableConfirmBtn')?.addEventListener('click', async () => {
     if (!canToggleTpm) return;
+    if (isLiveVtpm) {
+      try {
+        await ctx.serverAdapter.saveSecuritySetting(vm.id, 'tpmEnabled', false);
+        adv.tpmEnabled = false;
+        adv.encryptState = false;
+        adv.bindHostTpm = false;
+        state.vtpmConfirmDisable = false;
+        await ctx.refreshVm?.(vm.id);
+        rerender();
+        showNotice?.('已关闭 vTPM');
+      } catch (err) {
+        showNotice?.(err?.message || '关闭 vTPM 失败', 'error');
+      }
+      return;
+    }
     adv.tpmEnabled = false;
     adv.encryptState = false;
     adv.bindHostTpm = false;
@@ -8627,8 +9688,19 @@ export function renderVtpmWorkbench(host, ctx) {
     showNotice?.('已关闭 vTPM');
   });
 
-  host.querySelector('#vtpmRebindHostBtn')?.addEventListener('click', () => {
+  host.querySelector('#vtpmRebindHostBtn')?.addEventListener('click', async () => {
     if (isGen1 || isRunning) return;
+    if (isLiveVtpm) {
+      try {
+        await ctx.serverAdapter.reissueVtpmKey(vm.id);
+        await ctx.refreshVm?.(vm.id);
+        rerender();
+        showNotice?.('已重新绑定到当前宿主机');
+      } catch (err) {
+        showNotice?.(err?.message || '重新绑定宿主机失败', 'error');
+      }
+      return;
+    }
     bindVtpmToCurrentHost(vtpm, vm);
     rerender();
     showNotice?.('已重新绑定到当前宿主机');
@@ -8780,7 +9852,13 @@ export function renderPcieWorkbench(host, ctx) {
   } = ctx;
 
   if (ctx.isLive) {
-    state.hostPcieDevices = JSON.parse(JSON.stringify(HOST_PCIE_DEVICES));
+    state.hostPcieDevices = Array.isArray(HOST_PCIE_DEVICES) ? HOST_PCIE_DEVICES.map((d) => ({ ...d })) : [];
+    const prevExp = new Map(((state.pcieDevicesByVm || {})[vm.id] || []).map((x) => [x.id, Boolean(x.expanded)]));
+    state.pcieDevicesByVm ||= {};
+    state.pcieDevicesByVm[vm.id] = (Array.isArray(ctx.livePcieDevices) ? ctx.livePcieDevices : []).map((d) => ({
+      ...d,
+      expanded: prevExp.get(d.id) || false
+    }));
   } else if (!Array.isArray(state.hostPcieDevices)) {
     state.hostPcieDevices = JSON.parse(JSON.stringify(HOST_PCIE_DEVICES));
   }
@@ -8802,7 +9880,7 @@ export function renderPcieWorkbench(host, ctx) {
   setPageTabsTrailingAction?.('', null);
 
   const rerender = () => {
-    renderPcieWorkbench(host, ctx);
+    renderPcieWorkbench(host, withFreshVmContext(ctx, vm));
     bindHostControls?.(host);
     requestAnimationFrame(() => onLayoutNeeded?.());
   };
@@ -8935,7 +10013,96 @@ export function renderPcieWorkbench(host, ctx) {
     }, 600);
   };
 
+  const runLivePcieSessionQueue = async (selectedHostObjs) => {
+    clearPcieTimer();
+    const isLivePcie = Boolean(ctx.isLive && ctx.serverAdapter);
+    if (!isLivePcie) return false;
+    state.pcieMode = 'progress';
+    state.pcieProgress = {
+      steps: ['关闭虚拟机', '参数调整', '添加设备'],
+      activeIdx: 0,
+      done: false,
+      failed: false,
+      partialFailed: false,
+      succeededNames: [],
+      failures: [],
+      decision: null,
+      liveQueue: [...selectedHostObjs],
+      liveSession: null,
+      liveState: null
+    };
+    rerender();
+
+    const advanceLoop = async () => {
+      const p = state.pcieProgress;
+      if (!p || state.pcieMode !== 'progress') return;
+      while (p.liveQueue.length > 0 && state.pcieMode === 'progress') {
+        const hd = p.liveQueue[0];
+        try {
+          if (!p.liveSession) {
+            p.liveSession = await ctx.serverAdapter.createPcieAssignmentSession({
+              device: hd,
+              allDevices: hostPool,
+              targetKind: 'vm',
+              targetVmId: vm.id,
+              targetVmName: vm.name
+            });
+          }
+          const st = await p.liveSession.advance(p.nextDecision || null);
+          p.nextDecision = null;
+          p.liveState = st;
+          const stepName = String(st?.step ?? st?.Step ?? 'Completed');
+          if (st?.requiresDecision || st?.RequiresDecision || stepName.startsWith('Confirm')) {
+            if (stepName === 'ConfirmCompanions' || stepName === '3') p.decision = 'ConfirmCompanions';
+            else p.decision = 'PowerOff';
+            p.decisionMessage = String(st?.message ?? st?.Message ?? '需要确认后继续');
+            p.decisionRequestId = st?.requestId ?? st?.RequestId ?? null;
+            rerender();
+            return;
+          }
+          await p.liveSession.release().catch(() => {});
+          p.liveSession = null;
+          p.liveQueue.shift();
+          if (stepName === 'Failed' || stepName === '6' || stepName === 'Cancelled' || stepName === '5') {
+            p.failures.push({ name: hd.name, reason: String(st?.message ?? st?.Message ?? '分配失败') });
+          } else {
+            p.succeededNames.push(hd.name);
+          }
+        } catch (err) {
+          if (p.liveSession) {
+            await p.liveSession.release().catch(() => {});
+            p.liveSession = null;
+          }
+          p.liveQueue.shift();
+          p.failures.push({ name: hd.name, reason: err?.message || '分配失败' });
+        }
+      }
+      p.activeIdx = p.failures.length > 0 && p.succeededNames.length === 0 ? 2 : p.steps.length;
+      p.failed = p.failures.length > 0 && p.succeededNames.length === 0;
+      p.partialFailed = p.failures.length > 0 && p.succeededNames.length > 0;
+      p.done = true;
+      await ctx.refreshVm?.(vm.id);
+      if (p.failures.length === 0) {
+        state.pcieProgress = null;
+        state.pcieSelectedHostIds = [];
+        state.pcieMode = 'list';
+        rerender();
+        showNotice?.(`已为 ${vm.name} 添加 ${p.succeededNames.length} 个 PCIe 设备`);
+      } else {
+        rerender();
+        showNotice?.(p.failures.map((f) => `${f.name}：${f.reason}`).join('\n'), 'error');
+      }
+    };
+    state.pcieProgress.resumeLive = advanceLoop;
+    void advanceLoop();
+    return true;
+  };
+
   const startPcieAssignFlow = (selectedHostObjs) => {
+    if (ctx.isLive && ctx.serverAdapter) {
+      void runLivePcieSessionQueue(selectedHostObjs);
+      return;
+    }
     clearPcieTimer();
     const queueIds = selectedHostObjs.map((x) => x.id);
     const companionItems = [];
@@ -9122,6 +10289,15 @@ export function renderPcieWorkbench(host, ctx) {
     `;
 
     const advanceAfterDecision = () => {
+      if (ctx.isLive && p.resumeLive && p.decisionRequestId) {
+        const approve = p.decision === 'ConfirmCompanions' ? Boolean(p.approveCompanions) : true;
+        p.decision = null;
+        p.nextDecision = { requestId: p.decisionRequestId, approve };
+        p.decisionRequestId = null;
+        rerender();
+        void p.resumeLive();
+        return;
+      }
       p.decision = null;
       if (p.activeIdx === 0) {
         vm.running = false;
@@ -9165,8 +10341,11 @@ export function renderPcieWorkbench(host, ctx) {
       advanceAfterDecision();
     });
 
-    const exitProgress = (toMode = 'list') => {
+    const exitProgress = async (toMode = 'list') => {
       clearPcieTimer();
+      if (p.liveSession) {
+        await p.liveSession.release().catch(() => {});
+      }
       state.pcieProgress = null;
       state.pcieSelectedHostIds = [];
       state.pcieMode = toMode;
@@ -9336,11 +10515,33 @@ export function renderPcieWorkbench(host, ctx) {
     });
 
     host.querySelectorAll('[data-pcie-pool-return]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const id = btn.getAttribute('data-pcie-pool-return');
         const hd = hostPool.find((x) => x.id === id);
         if (!hd) return;
+        if (ctx.isLive && ctx.serverAdapter) {
+          let s = null;
+          try {
+            btn.disabled = true;
+            s = await ctx.serverAdapter.createPcieAssignmentSession({
+              device: hd,
+              allDevices: hostPool,
+              targetKind: 'host'
+            });
+            await s.advance(null);
+            await ctx.refreshVm?.(vm.id);
+            state.pcieSelectedHostIds = state.pcieSelectedHostIds.filter((x) => x !== id);
+            rerender();
+            showNotice?.(`已将 ${hd.name} 归还给宿主机`);
+          } catch (err) {
+            btn.disabled = false;
+            showNotice?.(err?.message || `归还 ${hd.name} 失败`, 'error');
+          } finally {
+            if (s) await s.release().catch(() => {});
+          }
+          return;
+        }
         assignDeviceToTarget(hd, 'host');
         state.pcieSelectedHostIds = state.pcieSelectedHostIds.filter((x) => x !== id);
         rerender();
@@ -9439,9 +10640,41 @@ export function renderPcieWorkbench(host, ctx) {
   });
 
   host.querySelectorAll('[data-pcie-remove]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const idx = Number(btn.getAttribute('data-pcie-remove'));
+      if (ctx.isLive && ctx.serverAdapter) {
+        const removed = devices[idx];
+        if (!removed) return;
+        const matchedHost = hostPool.find(
+          (hd) =>
+            (removed.instanceId && hd.instanceId && hd.instanceId.toLowerCase() === removed.instanceId.toLowerCase()) ||
+            (removed.path && hd.path && removed.path.toLowerCase() === hd.path.toLowerCase())
+        );
+        if (!matchedHost) {
+          showNotice?.('未找到宿主机侧 PCIe 设备信息', 'error');
+          return;
+        }
+        let s = null;
+        try {
+          btn.disabled = true;
+          s = await ctx.serverAdapter.createPcieAssignmentSession({
+            device: matchedHost,
+            allDevices: hostPool,
+            targetKind: 'host'
+          });
+          await s.advance(null);
+          await ctx.refreshVm?.(vm.id);
+          rerender();
+          showNotice?.(`已断开 ${removed.name} 并归还给宿主机`);
+        } catch (err) {
+          btn.disabled = false;
+          showNotice?.(err?.message || `归还 ${removed.name} 失败`, 'error');
+        } finally {
+          if (s) await s.release().catch(() => {});
+        }
+        return;
+      }
       const removed = devices.splice(idx, 1)[0];
       if (!removed) return;
       const matchedHost = hostPool.find(

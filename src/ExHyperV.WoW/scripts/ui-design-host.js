@@ -987,16 +987,18 @@ const DEMO_HOST_SNAPSHOT = {
 };
 
 let hostActionHandler = null;
+let hostFsPickerHandler = null;
 
-function dispatchHostMutation(action, payload, applyDemoFallback, successNotice) {
+function dispatchHostMutation(action, payload, applyDemoFallback, successNotice, onLiveSuccess = null) {
   if (typeof hostActionHandler === 'function') {
     Promise.resolve(hostActionHandler(action, payload))
       .then((handled) => {
         if (handled === false) {
           if (hostState.isLive) hostState.notice = { severity: 'info', text: '此设置仅供查看' };
           else applyDemoFallback?.();
-        } else if (successNotice) {
-          hostState.notice = successNotice;
+        } else {
+          onLiveSuccess?.();
+          if (successNotice) hostState.notice = successNotice;
         }
         renderHostAndNetworkPages();
       })
@@ -6201,7 +6203,7 @@ function renderHostNetworkOverview() {
       const sw = (hostState.switches || []).find((x) => x.id === insp.switchId);
       if (!sw || isHcnSwitch(sw)) return '';
 
-      const readOnly = Boolean(hostState.isLive);
+      const readOnly = false;
       const draft = getSwitchDraftFor(sw);
       const activeMode = readOnly ? sw.mode : draft.mode;
       const keepWinNat = sw.natEngine === 'WinNat' && activeMode === 'NAT';
@@ -6388,9 +6390,7 @@ function renderHostNetworkOverview() {
 
   const topoInspectorHtml = renderHostTopoInspectorHtml();
   const isCreateDrawerOpen = hostState.topoInspector?.kind === 'create-switch';
-  const topoAddBtnHtml = !hostState.isLive
-    ? `<button type="button" class="host-topo-add-btn ${isCreateDrawerOpen ? 'is-active' : ''}" id="hostTopoCreateSwitchBtn" data-topo-keep-open="1" title="新建交换机" aria-label="新建交换机"><span class="fi">&#xE710;</span></button>`
-    : '';
+  const topoAddBtnHtml = `<button type="button" class="host-topo-add-btn ${isCreateDrawerOpen ? 'is-active' : ''}" id="hostTopoCreateSwitchBtn" data-topo-keep-open="1" title="新建交换机" aria-label="新建交换机"><span class="fi">&#xE710;</span></button>`;
 
   const stageHtml = `
     <div class="host-topo-stage ${styleCls} ${chromeCls}" id="hostTopoStage">
@@ -7010,7 +7010,6 @@ function getSwitchEngineBadge(sw) {
 
 function getSwitchReadOnlyReason(sw) {
   if (!sw) return '';
-  if (hostState.isLive) return '当前处于远程只读连接模式，无法在此修改宿主机虚拟交换机配置。';
   if (isHcnSwitch(sw)) return '该交换机由 Windows HCN 网络服务管理，仅支持查看配置与已接入虚拟机，不支持在此编辑或删除。';
   return '';
 }
@@ -7622,8 +7621,9 @@ function renderPolicyTab() {
         <div class="isa-card uniform-1row">
           <div class="isa-card-row">
             ${labelHtml('虚拟机默认位置', '新建虚拟机配置文件 (.vmcx) 的默认存放目录')}
-            <div class="host-path-row" style="width:360px;flex-shrink:0;">
-              <input type="text" class="winui-textbox" style="height:36px;" value="${esc(hostState.draft.defaultVmPath)}" readonly />
+            <div class="host-path-row" style="width:390px;flex-shrink:0;">
+              <input type="text" class="winui-textbox" id="hostDefaultVmPathInput" style="height:36px;" value="${esc(hostState.draft.defaultVmPath)}" ${hostState.isLive ? '' : 'readonly'} />
+              ${hostState.isLive ? `<button type="button" class="winui-btn primary" id="hostSaveVmPathBtn" ${String(hostState.draft.defaultVmPath || '').trim() === String(hostState.saved.defaultVmPath || '').trim() || !String(hostState.draft.defaultVmPath || '').trim() ? 'disabled' : ''}>保存</button>` : ''}
               <button type="button" class="winui-btn" data-host-pick="vm">选择</button>
             </div>
           </div>
@@ -9491,7 +9491,6 @@ export function initHostPage(options = {}) {
 
     if (e.target.closest('#hostTopoCreateSwitchBtn')) {
       e.stopPropagation();
-      if (hostState.isLive) return;
       discardTopoSwitchDraft();
       if (hostState.topoInspector?.kind === 'create-switch') {
         hostState.topoInspector = null;
@@ -9851,35 +9850,59 @@ export function initHostPage(options = {}) {
       return;
     }
 
+    if (e.target.closest('#hostSaveVmPathBtn')) {
+      const next = String(hostState.draft.defaultVmPath || '').trim();
+      if (!next) return;
+      dispatchHostMutation(
+        'defaultUnifiedVmPath',
+        { path: next },
+        () => {
+          hostState.saved.defaultVmPath = next;
+          hostState.saved.defaultVhdPath = next;
+        },
+        { severity: 'success', text: '已同时更新配置与虚拟硬盘默认路径。' }
+      );
+      return;
+    }
+
     const pickBtn = e.target.closest('[data-host-pick]');
     if (pickBtn) {
+      const applyUnified = (nextPath) => {
+        if (!nextPath) return;
+        dispatchHostMutation(
+          'defaultUnifiedVmPath',
+          { path: nextPath },
+          () => {
+            writePersistedUnifiedVmPath(nextPath);
+            hostState.draft.defaultVmPath = nextPath;
+            hostState.saved.defaultVmPath = nextPath;
+            hostState.draft.defaultVhdPath = nextPath;
+            hostState.saved.defaultVhdPath = nextPath;
+          },
+          { severity: 'success', text: '已同时更新配置与虚拟硬盘默认路径。' },
+          () => {
+            hostState.draft.defaultVmPath = nextPath;
+            hostState.saved.defaultVmPath = nextPath;
+            hostState.draft.defaultVhdPath = nextPath;
+            hostState.saved.defaultVhdPath = nextPath;
+          }
+        );
+      };
+      if (hostState.isLive && typeof hostFsPickerHandler === 'function') {
+        Promise.resolve(
+          hostFsPickerHandler({
+            title: '选择宿主机默认虚拟机存储目录',
+            mode: 'dir',
+            initialPath: hostState.draft.defaultVmPath || hostState.saved.defaultVmPath || ''
+          })
+        ).then((picked) => {
+          if (picked) applyUnified(picked);
+        });
+        return;
+      }
       const current = hostState.draft.defaultVmPath;
       const next = UNIFIED_VM_PATH_PRESETS[(UNIFIED_VM_PATH_PRESETS.indexOf(current) + 1) % UNIFIED_VM_PATH_PRESETS.length];
-      const applyUnified = () => {
-        writePersistedUnifiedVmPath(next);
-        hostState.draft.defaultVmPath = next;
-        hostState.saved.defaultVmPath = next;
-        hostState.draft.defaultVhdPath = next;
-        hostState.saved.defaultVhdPath = next;
-      };
-      if (typeof hostActionHandler === 'function') {
-        Promise.resolve(hostActionHandler('defaultUnifiedVmPath', { path: next }))
-          .then((handled) => {
-            applyUnified();
-            if (handled !== false) {
-              hostState.notice = { severity: 'success', text: '已同时更新配置与虚拟硬盘默认路径。' };
-            }
-            renderHostPage();
-          })
-          .catch((err) => {
-            hostState.notice = { severity: 'error', text: err?.message || '宿主机操作失败' };
-            renderHostPage();
-          });
-      } else {
-        applyUnified();
-        hostState.notice = { severity: 'success', text: '已同时更新配置与虚拟硬盘默认路径。' };
-        renderHostPage();
-      }
+      applyUnified(next);
       return;
     }
 
@@ -10078,7 +10101,6 @@ export function initHostPage(options = {}) {
       }
 
       if (e.target.closest('[data-sw-open-create]')) {
-        if (hostState.isLive) return;
         hostState.switchViewMode = 'create';
         hostState.switchDeleteConfirmId = null;
         hostState.switchComboOpen = null;
@@ -10129,9 +10151,12 @@ export function initHostPage(options = {}) {
         const mode = draft.mode;
         const newId = `sw-custom-${Date.now()}`;
         const allowMgmt = mode === 'Bridge' || mode === 'NAT';
+        const upstreamNic = (hostState.nics || []).find(
+          (n) => n && (n.description === draft.upstream || n.name === draft.upstream)
+        ) || null;
         dispatchHostMutation(
           'createSwitch',
-          { name: swName, mode, upstream: draft.upstream, allowManagementOs: allowMgmt },
+          { name: swName, mode, upstream: upstreamNic, upstreamId: upstreamNic?.id || null, allowManagementOs: allowMgmt },
           () => {
             const newSw = {
               id: newId,
@@ -10168,7 +10193,22 @@ export function initHostPage(options = {}) {
               hostState.topoRightInset = 316;
             }
           },
-          { severity: 'success', text: `已创建虚拟交换机“${swName}”` }
+          { severity: 'success', text: `已创建虚拟交换机“${swName}”` },
+          () => {
+            hostState.switchViewMode = 'detail';
+            const created = (hostState.switches || []).find((s) => s.name === swName);
+            if (created) {
+              hostState.selectedSwitchId = created.id;
+              if (hostState.topoInspector?.kind === 'create-switch') {
+                hostState.topoInspector = { kind: 'switch', switchId: created.id };
+                hostState.selectedTopoNode = `sw:${created.id}`;
+                hostState.topoRightInset = 316;
+              }
+            } else if (hostState.topoInspector?.kind === 'create-switch') {
+              hostState.topoInspector = null;
+              hostState.topoRightInset = 0;
+            }
+          }
         );
         return;
       }
@@ -10235,21 +10275,25 @@ export function initHostPage(options = {}) {
             ? true
             : draft.mode === 'Bridge' && sw.mode !== 'Bridge'
               ? true
-              : Boolean(sw.allowManagementOs);
+              : Boolean(draft.allowManagementOs ?? sw.allowManagementOs);
+        const upstreamNic = (hostState.nics || []).find(
+          (n) => n && (n.description === draft.upstream || n.name === draft.upstream)
+        ) || null;
         dispatchHostMutation(
           'updateSwitch',
           {
             id: sw.id,
             name: trimmedName,
             nameChanged,
-            configChanged,
+            configChanged: configChanged || targetMgmt !== Boolean(sw.allowManagementOs),
             mode: draft.mode,
-            upstream: draft.upstream,
+            upstream: upstreamNic,
+            upstreamId: upstreamNic?.id || null,
             allowManagementOs: targetMgmt
           },
           () => {
             sw.name = trimmedName;
-            if (configChanged) {
+            if (configChanged || targetMgmt !== Boolean(sw.allowManagementOs)) {
               sw.mode = draft.mode;
               sw.allowManagementOs = targetMgmt;
               sw.switchKind = sw.mode === 'Bridge' ? 'External' : sw.allowManagementOs ? 'Internal' : 'Private';
@@ -10267,7 +10311,10 @@ export function initHostPage(options = {}) {
             delete hostState.switchEditDrafts[sw.id];
             syncSwitchEndpointsFromAdapters();
           },
-          { severity: 'success', text: '已保存' }
+          { severity: 'success', text: '已保存' },
+          () => {
+            delete hostState.switchEditDrafts[sw.id];
+          }
         );
         return;
       }
@@ -10306,7 +10353,19 @@ export function initHostPage(options = {}) {
                 hostState.topoRightInset = 0;
               }
             },
-            { severity: 'success', text: `已删除虚拟交换机“${removedName}”` }
+            { severity: 'success', text: `已删除虚拟交换机“${removedName}”` },
+            () => {
+              delete hostState.switchEditDrafts[id];
+              hostState.switchDeleteConfirmId = null;
+              if (hostState.selectedSwitchId === id) {
+                hostState.selectedSwitchId = hostState.switches[0]?.id || null;
+              }
+              if (hostState.topoInspector?.switchId === id) {
+                hostState.topoInspector = null;
+                hostState.selectedTopoNode = null;
+                hostState.topoRightInset = 0;
+              }
+            }
           );
         }
         return;
@@ -10470,6 +10529,15 @@ export function initHostPage(options = {}) {
   bindSwitchWorkspaceEvents(page);
 
   page.addEventListener('input', (e) => {
+    if (e.target.id === 'hostDefaultVmPathInput') {
+      hostState.draft.defaultVmPath = e.target.value;
+      const savePathBtn = page.querySelector('#hostSaveVmPathBtn');
+      if (savePathBtn) {
+        const trimmed = String(e.target.value || '').trim();
+        savePathBtn.disabled = !trimmed || trimmed === String(hostState.saved.defaultVmPath || '').trim();
+      }
+      return;
+    }
     if (e.target.id === 'hostMacMinInput' || e.target.id === 'hostMacMaxInput') {
       if (e.target.id === 'hostMacMinInput') hostState.draft.macMin = e.target.value;
       else hostState.draft.macMax = e.target.value;
@@ -10497,6 +10565,10 @@ export function setHostActionHandler(fn) {
   hostActionHandler = typeof fn === 'function' ? fn : null;
 }
 
+export function setHostFsPicker(fn) {
+  hostFsPickerHandler = typeof fn === 'function' ? fn : null;
+}
+
 export function applyLiveHostSnapshot(snapshot) {
   if (!snapshot) return;
   hostState.isLive = true;
@@ -10504,9 +10576,10 @@ export function applyLiveHostSnapshot(snapshot) {
   if (snapshot.sys) Object.assign(HOST_SYS, snapshot.sys);
   if (snapshot.saved) {
     Object.assign(hostState.saved, snapshot.saved);
-    const unifiedDefault = resolveInitialUnifiedVmPath();
-    hostState.saved.defaultVmPath = unifiedDefault;
-    hostState.saved.defaultVhdPath = unifiedDefault;
+    const vmPath = String(snapshot.saved.defaultVmPath || '').trim() || resolveInitialUnifiedVmPath();
+    const vhdPath = String(snapshot.saved.defaultVhdPath || '').trim() || vmPath;
+    hostState.saved.defaultVmPath = vmPath;
+    hostState.saved.defaultVhdPath = vhdPath;
     hostState.draft = structuredClone(hostState.saved);
   }
   if (typeof snapshot.hyperVServiceState === 'string') hostState.hyperVServiceState = snapshot.hyperVServiceState;

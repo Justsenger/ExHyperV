@@ -175,4 +175,30 @@ public sealed class ContractTests
         var packet = (ConsoleAudioPacket)codec.Decode(argument, typeof(ConsoleAudioPacket))!;
         CollectionAssert.AreEqual(samples, packet.CopySamples());
     }
+
+    [TestMethod]
+    public async Task IdentityBearingCoreModelsRetainHandlesForRoundTripOperations()
+    {
+        var objects = new ApiObjects();
+        var codec = new ApiCodec(new ApiCatalog(), objects);
+        var queryField = ExHyperV.Services.VmQueryFields.Find("StorageGlobal.AllowFullScsiCommandSet")!;
+        var models = new object[]
+        {
+            queryField,
+            new ExHyperV.Models.VmNetworkAdapter { Name = "nic" },
+            new ExHyperV.Models.VmStorageAttachment(),
+            new ExHyperV.Models.VmGpuAssignment { Name = "gpu" },
+            new ExHyperV.Models.BootOrderItem { Name = "boot" },
+            ExHyperV.Services.PcieAssignmentTarget.Host
+        };
+        foreach (var item in models)
+        {
+            var packed = JsonSerializer.SerializeToElement(codec.Pack(item));
+            Assert.IsTrue(packed.TryGetProperty("$handle", out var handleProp), item.GetType().FullName);
+            var handle = handleProp.GetGuid();
+            Assert.AreSame(item, objects.Get(handle));
+            await objects.ReleaseAsync(handle);
+        }
+        Assert.AreEqual(0, objects.Count);
+    }
 }

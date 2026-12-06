@@ -121,12 +121,23 @@ internal static class OpenApiDocument
         var selection = Shape(("id", deviceId));
         Route("get", devicePath + "display", "读取虚拟机支持的显示模式和当前模式。", devices);
         Route("post", devicePath + "display/apply", "切换显示模式并返回虚拟机实际生效的值。", devices, selection);
+        Route("get", devicePath + "transport", "读取虚拟机控制台支持的传输模式与当前设置。", devices);
+        Route("post", devicePath + "transport/apply", "切换虚拟机控制台传输模式并返回生效值。", devices, selection);
         Route("get", devicePath + "camera", "列出可用视频源或当前播放项。", devices);
         Route("post", devicePath + "camera/start", "开始播放所选视频源。", devices, selection);
+        Route("post", devicePath + "camera/startFile", "从上传视频文件或宿主机本地视频路径开始循环播放。", devices, Shape(("path?", Text)));
         Route("post", devicePath + "camera/stop", "停止当前视频源。", devices, selection);
         Route("get", devicePath + "usb", "列出已发布给此虚拟机的 USB 设备。", devices);
         Route("post", devicePath + "usb/assign", "将所选 USB 设备分配给此虚拟机。", devices, selection);
         Route("post", devicePath + "usb/return", "将所选 USB 设备归还宿主。", devices, selection);
+        Route("post", devicePath + "usb/recover", "强制收回曾分配给此虚拟机但异常滞留的 USB 设备。", devices, selection);
+        Route("get", "/host/fs", "受控只读浏览宿主机本地盘符、目录和文件列表。",
+            Shape(("currentPath", Text), ("parentPath", Text), ("truncated", Flag), ("entries", ArrayOf(Shape(("name", Text), ("fullPath", Text), ("isDirectory", Flag), ("kind", Text))))),
+            queries: [Query("path", Text), Query("kind", Text), Query("ext", Text)]);
+        Route("post", "/vms/{vmId}/vtpm/guardian-cert/export", "导出当前宿主机保护者证书 XML（供浏览器下载）。",
+            Shape(("fileName", Text), ("xmlContent", Text)));
+        Route("post", "/vms/{vmId}/vtpm/grant-host", "从上传的 XML 证书或宿主机路径为虚拟机授权其他宿主机。",
+            Shape(("success", Flag)), Shape(("xmlContent?", Text), ("hostPath?", Text), ("password?", Text), ("metadataPath?", Text)));
         Route("get", "/core/catalog", "按文本、工具组、种类和只读标记检索 Core 成员。", Shape(("total", Number), ("offset", Number), ("limit", Number), ("entries", ArrayOf(Ref("Summary")))),
             queries: [Query("search", Text), Query("group", Text), Query("kind", Text), Query("includeAuxiliary", Flag), Query("readOnlyOnly", Flag),
                 Query("limit", new { type = "integer", minimum = 1, maximum = 100, @default = 30 }), Query("offset", new { type = "integer", minimum = 0, @default = 0 })]);

@@ -27,7 +27,8 @@ function renderNodeThumbContent(homeMode) {
   `;
 }
 
-export function renderCheckpointWorkbench(host, { state, initialNodes }) {
+export function renderCheckpointWorkbench(host, opts) {
+  const { state, initialNodes, isLive = false, onCheckpointAction = null, onCheckpointError = null } = opts || {};
   const homeMode = state.checkpointCandidate || DEFAULT_CHECKPOINT_ART_MODE;
   const rawNodes = Array.isArray(state.checkpointNodes) ? state.checkpointNodes : [];
   if (rawNodes.length === 0) {
@@ -73,9 +74,32 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
 
   const shortTime = (d) => (d ? d.slice(5, 16) : '');
 
-  const createCheckpoint = () => {
+  const runLiveOp = async (act, payload) => {
+    if (!isLive || typeof onCheckpointAction !== 'function') return false;
+    if (state.checkpointBusy) return true;
+    state.checkpointBusy = true;
+    renderCheckpointWorkbench(host, opts);
+    try {
+      await onCheckpointAction(act, payload);
+    } catch (err) {
+      onCheckpointError?.(err?.message || '快照操作失败');
+    } finally {
+      state.checkpointBusy = false;
+      renderCheckpointWorkbench(host, opts);
+    }
+    return true;
+  };
+
+  const createCheckpoint = async () => {
+    const customName = (state.checkpointNewName || '').trim();
+    if (isLive && typeof onCheckpointAction === 'function') {
+      state.checkpointNewName = '';
+      state.checkpointMenuOpenId = null;
+      await runLiveOp('create', { name: customName });
+      return;
+    }
     const newId = `node-${Date.now()}`;
-    const newName = (state.checkpointNewName || '').trim() || `快照 (${nodes.length})`;
+    const newName = customName || `快照 (${nodes.length})`;
     const newSnap = {
       id: newId,
       parentId: currentNode.parentId,
@@ -88,7 +112,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     state.checkpointNewName = '';
     state.checkpointMenuOpenId = null;
     state.checkpointSelectedId = newId;
-    renderCheckpointWorkbench(host, { state, initialNodes });
+    renderCheckpointWorkbench(host, opts);
   };
 
   const canMergeNode = (node) => {
@@ -99,12 +123,27 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     return parentKids.length === 1 && parentKids[0]?.id === node.id;
   };
 
-  const performAction = (act, targetId) => {
+  const performAction = async (act, targetId) => {
     const target = byId.get(targetId);
     if (!target) return;
+    if (isLive && typeof onCheckpointAction === 'function') {
+      state.checkpointMenuOpenId = null;
+      state.checkpointConfirmDeleteId = null;
+      await runLiveOp(act, { node: target });
+      return;
+    }
     if (act === 'restore') {
       currentNode.parentId = target.id;
       state.checkpointSelectedId = currentNode.id;
+      state.checkpointMenuOpenId = null;
+    } else if (act === 'mountDisk') {
+      nodes.forEach((n) => {
+        n.historicalDisk = false;
+      });
+      target.historicalDisk = true;
+      state.checkpointMenuOpenId = null;
+    } else if (act === 'dismountDisk') {
+      target.historicalDisk = false;
       state.checkpointMenuOpenId = null;
     } else if (act === 'delete') {
       const removeIds = new Set();
@@ -134,7 +173,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       state.checkpointSelectedId = parent.id;
       state.checkpointMenuOpenId = null;
     }
-    renderCheckpointWorkbench(host, { state, initialNodes });
+    renderCheckpointWorkbench(host, opts);
   };
 
   const layoutTopo = () => {
@@ -187,6 +226,8 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     }
     const mergeAllowed = canMergeNode(node);
     const mergeTip = mergeAllowed ? '' : '父节点为初始起点或存在其他分支，不可向父节点合并';
+    const diskAct = node.historicalDisk ? 'dismountDisk' : 'mountDisk';
+    const diskLabel = node.historicalDisk ? '卸载历史磁盘' : '挂载历史磁盘';
     const mergeLeftPath =
       'M 15.5 2 Q 15.7 2 15.85 2.15 Q 16 2.3 16 2.5 Q 16 3.38 15.74 4.22 Q 15.48 5.06 15.01 5.79 Q 14.54 6.51 13.88 7.08 Q 13.21 7.65 12.4 8 Q 13.21 8.35 13.88 8.92 Q 14.54 9.49 15.01 10.21 Q 15.48 10.94 15.74 11.78 Q 16 12.62 16 13.5 Q 16 13.7 15.85 13.85 Q 15.7 14 15.5 14 Q 15.3 14 15.15 13.85 Q 15 13.7 15 13.5 Q 15 12.15 14.33 10.99 Q 13.99 10.41 13.52 9.95 Q 13.05 9.48 12.5 9.16 Q 11.94 8.84 11.3 8.67 Q 10.67 8.5 10 8.5 H 1.7 L 4.85 11.65 Q 5 11.8 5 12 Q 5 12.2 4.85 12.35 Q 4.7 12.5 4.5 12.5 Q 4.3 12.5 4.15 12.35 L 0.15 8.35 Q 0 8.2 0 8 Q 0 7.8 0.15 7.65 L 4.15 3.65 Q 4.3 3.5 4.5 3.5 Q 4.7 3.5 4.85 3.65 Q 5 3.8 5 4 Q 5 4.2 4.85 4.35 L 1.7 7.5 H 10 Q 10.67 7.5 11.3 7.33 Q 11.94 7.16 12.5 6.84 Q 13.05 6.52 13.52 6.05 Q 13.99 5.59 14.33 5.01 Q 15 3.85 15 2.5 Q 15 2.3 15.15 2.15 Q 15.3 2 15.5 2 Z';
     return `
@@ -196,6 +237,11 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       <button type="button" class="cp-ctx-item" data-cp2-rename="${safeNodeId}">
         <span class="fi">&#xE70F;</span><span>重命名</span>
       </button>
+      ${(!isLive || node.vhdPath || node.historicalDisk) ? `
+        <button type="button" class="cp-ctx-item" data-cp2-act="${diskAct}" data-cp2-id="${safeNodeId}">
+          <span class="fi">${node.historicalDisk ? '&#xE74E;' : '&#xEDA2;'}</span><span>${diskLabel}</span>
+        </button>
+      ` : ''}
       <div class="cp-ctx-sep"></div>
       <button type="button" class="cp-ctx-item" data-cp2-act="merge" data-cp2-id="${safeNodeId}" ${mergeAllowed ? '' : 'disabled'} title="${mergeTip}">
         <span class="fi"><svg class="fi-svg" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${mergeLeftPath}"/></svg></span><span>合并</span>
@@ -352,7 +398,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   }
 
   host.innerHTML = `
-    <div class="cp2-root">
+    <div class="cp2-root${state.checkpointBusy ? ' is-busy' : ''}"${state.checkpointBusy ? ' data-cp-busy="1"' : ''}>
       <div class="cp6-stage" id="cpCanvasBg">
         <div class="cp6-pan-layer${isCheckpointsEnabled ? '' : ' is-cp-disabled'}" id="cpPanLayer" style="width:${width}px;height:${height}px;transform:translate3d(${panX}px, ${panY}px, 0) scale(${zoom});">
           <svg class="cp-topo-svg" width="${width}" height="${height}">${pathsSvg}</svg>
@@ -551,7 +597,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       if (state.checkpointMenuOpenId) {
         state.checkpointMenuOpenId = null;
         state.checkpointRenaming = false;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        renderCheckpointWorkbench(host, opts);
       }
     });
   }
@@ -560,11 +606,16 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   if (enabledToggleBtn) {
     enabledToggleBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      state.checkpointEnabled = state.checkpointEnabled === false;
+      const nextEnabled = state.checkpointEnabled === false;
+      if (isLive && typeof onCheckpointAction === 'function') {
+        void runLiveOp('setEnabled', { enabled: nextEnabled });
+        return;
+      }
+      state.checkpointEnabled = nextEnabled;
       if (state.selectedVmId && state.checkpointEnabledByVm) {
         state.checkpointEnabledByVm[state.selectedVmId] = state.checkpointEnabled;
       }
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
   }
 
@@ -573,7 +624,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     fullscreenBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       state.checkpointFullscreen = !state.checkpointFullscreen;
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
   }
 
@@ -590,11 +641,11 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       state.checkpointSelectedId = clickedId;
       state.checkpointMenuOpenId = null;
       state.checkpointRenaming = false;
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
 
     el.addEventListener('contextmenu', (e) => {
-      if (!isCheckpointsEnabled) return;
+      if (!isCheckpointsEnabled || state.checkpointBusy) return;
       const clickedId = el.getAttribute('data-st-node');
       const clickedNode = byId.get(clickedId);
       if (!clickedNode || clickedNode.type === 'Origin') return;
@@ -614,7 +665,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       state.checkpointSelectedId = clickedId;
       state.checkpointMenuOpenId = clickedId;
       state.checkpointRenaming = false;
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
   });
 
@@ -626,11 +677,11 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     nameInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        createCheckpoint();
+        void createCheckpoint();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         state.checkpointMenuOpenId = null;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        renderCheckpointWorkbench(host, opts);
       }
     });
   }
@@ -639,14 +690,14 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   if (createBtn) {
     createBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      createCheckpoint();
+      void createCheckpoint();
     });
   }
 
   host.querySelectorAll('[data-cp2-act]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      performAction(btn.getAttribute('data-cp2-act'), btn.getAttribute('data-cp2-id'));
+      void performAction(btn.getAttribute('data-cp2-act'), btn.getAttribute('data-cp2-id'));
     });
   });
 
@@ -655,7 +706,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       e.stopPropagation();
       state.checkpointConfirmDeleteId = btn.getAttribute('data-cp2-delete-prompt');
       state.checkpointMenuOpenId = null;
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
   });
 
@@ -664,7 +715,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     confirmDeleteOk.addEventListener('click', (e) => {
       e.stopPropagation();
       if (state.checkpointConfirmDeleteId) {
-        performAction('delete', state.checkpointConfirmDeleteId);
+        void performAction('delete', state.checkpointConfirmDeleteId);
       }
     });
   }
@@ -675,7 +726,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     confirmDeleteCancel.addEventListener('click', (e) => {
       e.stopPropagation();
       state.checkpointConfirmDeleteId = null;
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
   }
 
@@ -684,7 +735,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     confirmBackdrop.addEventListener('click', (e) => {
       if (e.target === confirmBackdrop) {
         state.checkpointConfirmDeleteId = null;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        renderCheckpointWorkbench(host, opts);
       }
     });
   }
@@ -694,17 +745,25 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       e.stopPropagation();
       state.checkpointSelectedId = btn.getAttribute('data-cp2-rename');
       state.checkpointRenaming = true;
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
   });
 
-  const commitRename = () => {
+  const commitRename = async () => {
     const target = openNode || sel;
     const val = (document.getElementById('cp2RenameInput')?.value || '').trim();
-    if (val && target) target.name = val;
     state.checkpointRenaming = false;
     state.checkpointMenuOpenId = null;
-    renderCheckpointWorkbench(host, { state, initialNodes });
+    if (isLive && typeof onCheckpointAction === 'function') {
+      if (val && target) {
+        await runLiveOp('rename', { node: target, newName: val });
+        return;
+      }
+      renderCheckpointWorkbench(host, opts);
+      return;
+    }
+    if (val && target) target.name = val;
+    renderCheckpointWorkbench(host, opts);
   };
 
   const renameInput = document.getElementById('cp2RenameInput');
@@ -714,11 +773,11 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     renameInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        commitRename();
+        void commitRename();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         state.checkpointRenaming = false;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        renderCheckpointWorkbench(host, opts);
       }
     });
   }
@@ -727,7 +786,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
   if (renameSave) {
     renameSave.addEventListener('click', (e) => {
       e.stopPropagation();
-      commitRename();
+      void commitRename();
     });
   }
 
@@ -736,7 +795,7 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
     cancelRename.addEventListener('click', (e) => {
       e.stopPropagation();
       state.checkpointRenaming = false;
-      renderCheckpointWorkbench(host, { state, initialNodes });
+      renderCheckpointWorkbench(host, opts);
     });
   }
 
@@ -747,14 +806,14 @@ export function renderCheckpointWorkbench(host, { state, initialNodes }) {
       if (state.activeTabKey !== 'checkpoints' || state.navTarget !== 'vm') return;
       if (state.checkpointConfirmDeleteId) {
         state.checkpointConfirmDeleteId = null;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        renderCheckpointWorkbench(host, opts);
       } else if (state.checkpointMenuOpenId) {
         state.checkpointRenaming = false;
         state.checkpointMenuOpenId = null;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        renderCheckpointWorkbench(host, opts);
       } else if (state.checkpointFullscreen) {
         state.checkpointFullscreen = false;
-        renderCheckpointWorkbench(host, { state, initialNodes });
+        renderCheckpointWorkbench(host, opts);
       }
     });
   }

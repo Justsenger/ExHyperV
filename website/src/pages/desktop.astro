@@ -136,20 +136,33 @@ const showCandidatePanel =
         };
 
         const updateConsoleSpacerDrag = (cid: string, rectData: Record<string, unknown>) => {
-          const left = typeof rectData.left === 'number' ? rectData.left : 0;
-          const width = typeof rectData.width === 'number' ? rectData.width : 0;
+          const left = typeof rectData.left === 'number' ? Math.max(0, rectData.left) : 0;
+          const rawWidth = typeof rectData.width === 'number' ? Math.max(0, rectData.width) : 0;
           const winEl = document.querySelector<HTMLElement>(`.w11-window[data-instance-id="${CSS.escape(cid)}"]`);
           const titlebar = winEl?.querySelector<HTMLElement>('.w11-win-titlebar');
           if (!winEl || !titlebar) return;
+          const controls = titlebar.querySelector<HTMLElement>('.w11-win-controls');
           let spacer = titlebar.querySelector<HTMLElement>('.w11-console-spacer-drag');
           if (!spacer) {
             spacer = document.createElement('div');
             spacer.className = 'w11-console-spacer-drag';
             spacer.dataset.winDrag = winEl.dataset.wid || '';
-            titlebar.appendChild(spacer);
+            if (controls) titlebar.insertBefore(spacer, controls);
+            else titlebar.appendChild(spacer);
+          } else if (controls && spacer.nextElementSibling !== controls) {
+            titlebar.insertBefore(spacer, controls);
+          }
+          let clampedWidth = rawWidth;
+          if (controls) {
+            const tbRect = titlebar.getBoundingClientRect();
+            const ctrlRect = controls.getBoundingClientRect();
+            const controlsLeft = ctrlRect.width > 0 ? ctrlRect.left - tbRect.left : controls.offsetLeft;
+            if (Number.isFinite(controlsLeft) && controlsLeft > 0) {
+              clampedWidth = Math.max(0, Math.min(rawWidth, Math.floor(controlsLeft - left)));
+            }
           }
           spacer.style.left = `${left}px`;
-          spacer.style.width = `${width}px`;
+          spacer.style.width = `${clampedWidth}px`;
         };
 
         const handleExhypervEvent = (channel: string, payload: unknown) => {
@@ -479,6 +492,10 @@ const showCandidatePanel =
     opacity: 0;
     pointer-events: none;
   }
+  .w11-window[data-app="exhyperv-console"] .w11-win-controls {
+    position: relative;
+    z-index: 2;
+  }
   .w11-window[data-app="exhyperv-console"] .w11-win-controls,
   .w11-window[data-app="exhyperv-console"] .w11-win-ctrl {
     height: 40px;
@@ -487,6 +504,7 @@ const showCandidatePanel =
   .w11-window[data-app="exhyperv-console"] .w11-console-spacer-drag {
     position: absolute;
     top: 0;
+    z-index: 1;
     height: 40px;
     pointer-events: auto;
     cursor: move;

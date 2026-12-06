@@ -28,7 +28,8 @@ astro-dev-toolbar {
    1:1 ExHyperV.App Window & Theme Tokens
    Exact match to Assets/Styles.xaml + UI/Shared/AppAppearance.cs + Real Screenshots
    ============================================================================ */
-.winui-window {
+.winui-window,
+.vm-delete-backdrop {
   --VmAccentColor: #4CC2FF;
   --VmAccentRgb: 76, 194, 255;
   --VmAccentBrush: #4CC2FF;
@@ -81,7 +82,9 @@ astro-dev-toolbar {
   --ChartCardBg: rgba(255, 255, 255, 0.031);     /* Color.FromArgb(8, 255, 255, 255) */
   --ChartGridStroke: rgba(255, 255, 255, 0.082); /* Color.FromArgb(21, 255, 255, 255) */
   --ChartBorderBrush: rgba(136, 136, 136, 0.102);/* Color.FromArgb(26, 136, 136, 136) */
+}
 
+.winui-window {
   width: 1140px;
   max-width: none;
   min-width: 520px;
@@ -108,7 +111,8 @@ astro-dev-toolbar {
   max-width: 1280px;
 }
 
-.winui-window[data-theme="light"] {
+.winui-window[data-theme="light"],
+.vm-delete-backdrop[data-theme="light"] {
   --WindowMicaBg: #F3F3F3;
   --NavContentBg: #F9F9F9;
   --VmSurfaceBrush: rgba(255, 255, 255, 0.50);   /* #80FFFFFF */
@@ -150,6 +154,9 @@ astro-dev-toolbar {
   --ChartCardBg: rgba(0, 0, 0, 0.020);
   --ChartGridStroke: rgba(0, 0, 0, 0.078);
   --ChartBorderBrush: rgba(136, 136, 136, 0.102);
+}
+
+.winui-window[data-theme="light"] {
   border-color: rgba(0, 0, 0, 0.16);
 }
 
@@ -18681,12 +18688,6 @@ button.st-mchain-card:hover {
   gap: 10px;
 }
 
-.vm-add-mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .vm-add-os-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -21011,31 +21012,6 @@ button.st-mchain-card:hover {
   filter: brightness(1.06);
 }
 
-.vm-add-import-box {
-  max-width: 540px;
-  margin: 24px auto;
-  background: var(--VmCardBrush);
-  border: 1px solid var(--VmStrokeBrush);
-  border-radius: 8px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  text-align: center;
-}
-
-.vm-add-import-preview {
-  width: 100%;
-  text-align: left;
-  border-top: 1px solid var(--DividerStrokeColorDefaultBrush);
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 12.5px;
-}
-
 .vm-icon-picker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
@@ -21930,4 +21906,92 @@ button.st-mchain-card:hover {
 }
 .setting-info-flyout-disabled.is-hard-unsupported {
   color: var(--SystemFillColorCriticalBrush);
+}
+
+/* Host filesystem picker dialog */
+.host-fs-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.host-fs-path-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+.host-fs-list {
+  height: 290px;
+  overflow-y: auto;
+  border: 1px solid var(--DividerStrokeColorDefaultBrush);
+  border-radius: 6px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--SubtleFillColorTertiaryBrush);
+}
+.host-fs-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--TextFillColorPrimaryBrush);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
+}
+.host-fs-row:hover {
+  background: var(--SubtleFillColorSecondaryBrush);
+}
+.host-fs-row.is-selected {
+  border-color: var(--VmAccentBrush);
+  background: rgba(var(--VmAccentRgb, 76, 194, 255), 0.14);
+}
+.host-fs-row-ico {
+  font-size: 14px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.host-fs-row.is-selected .host-fs-row-ico {
+  color: var(--VmAccentBrush);
+}
+.host-fs-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.host-fs-row-meta {
+  font-size: 11px;
+  color: var(--TextFillColorSecondaryBrush);
+  flex-shrink: 0;
+}
+.host-fs-empty,
+.host-fs-error {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.host-fs-error {
+  color: var(--SystemFillColorCriticalBrush);
+}
+.host-fs-caption {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--TextFillColorSecondaryBrush);
+}
+.host-fs-caption.is-muted {
+  color: var(--TextFillColorTertiaryBrush);
+}
+.host-fs-caption.is-ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

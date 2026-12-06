@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
@@ -8,6 +9,11 @@ import { loadCoreApiDocs } from './src/data/core-api-docs.mjs';
 
 const websiteRoot = path.dirname(fileURLToPath(import.meta.url));
 const exhypervWowRoot = path.resolve(websiteRoot, '../src/ExHyperV.WoW');
+const winOnWebRoot = path.resolve(websiteRoot, '../../WinOnWeb');
+const fsAllow = [websiteRoot, exhypervWowRoot];
+if (fs.existsSync(winOnWebRoot)) {
+  fsAllow.push(winOnWebRoot);
+}
 const httpsOptions = loadDevHttpsOptions();
 const coreApiDocs = loadCoreApiDocs();
 
@@ -64,7 +70,7 @@ export default defineConfig({
     build: { assetsInlineLimit: 0 },
     server: {
       strictPort: true,
-      fs: { allow: [websiteRoot, exhypervWowRoot] },
+      fs: { allow: fsAllow },
       ...(httpsOptions ? { https: httpsOptions } : {}),
       watch: { ignored: ['**/.cache/**'] },
     },

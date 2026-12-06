@@ -25,6 +25,7 @@ import {
 } from './ui-design-data.js';
 import { networkScale, networkTraceSvg } from './network-chart.js';
 import { createServerAdapter } from './server-adapter.js';
+import { openHostFsPicker } from './host-fs-picker.js';
 import { renderRemotePage } from './remote-page.js';
 
 export function initUiDesignWorkbench() {
@@ -239,10 +240,18 @@ export function initUiDesignWorkbench() {
     return checkpointModPromise;
   }
 
+  let serverAdapter = null;
+
   const UNIFIED_VM_PATH_KEY = 'exhyperv.unifiedVmPath';
   const UNIFIED_VM_PATH_FALLBACKS = ['C:\\Hyper-V', 'D:\\Hyper-V', 'E:\\Hyper-V'];
 
   function resolveAppDefaultVmPath() {
+    if (serverAdapter?.isLive) {
+      const snapPath = serverAdapter.state?.liveHostSnapshot?.saved?.defaultVmPath;
+      if (snapPath) return snapPath;
+      const optPath = state?.vmAddLiveOptions?.defaultVmPath;
+      if (optPath) return optPath;
+    }
     const fromHost = hostMod?.getHostDefaultVmPath?.();
     if (fromHost) return fromHost;
     try {
@@ -267,6 +276,10 @@ export function initUiDesignWorkbench() {
     vmAddError: '',
     vmAddConfigExpanded: false,
     vmAddHostArch: 'arm64', // 'arm64' | 'x64'
+    vmAddLiveOptions: null,
+    vmAddLiveOptionsUrl: '',
+    vmAddLiveOptionsPending: false,
+    vmAddLiveProbe: null, // { isoPath, generation, probe }
     vmAddDropVariant: 'pair', // 'pair' | 'stack' | 'frameless'
     vmAddProgressVariant: 'flow-energy', // 'flow-energy' | 'ring-focus' | 'win11-line' | 'horizontal-stepper' | 'split-card' | 'bento-summary' | 'stage-console'
     vmAddFlowIconMode: 'screen-inside', // 'media-to-os' | 'merge-to-os' | 'stack-fusion' | 'screen-inside'
@@ -291,7 +304,8 @@ export function initUiDesignWorkbench() {
       errorMessage: '',
       errorHint: '',
       rollbackSummary: '',
-      retainedPaths: []
+      retainedPaths: [],
+      liveCreationReceipt: null
     },
     vmAddInstall: {
       runToken: 0,
@@ -331,6 +345,8 @@ export function initUiDesignWorkbench() {
       cpuCount: 4,
       memoryGb: 4,
       switchName: 'Default Switch',
+      switchId: '',
+      _switchInitUrl: '',
       startAfterCreate: true,
       quantity: 1,
       generation: 2,
@@ -343,8 +359,7 @@ export function initUiDesignWorkbench() {
       snapshotsEnabled: true,
       isolation: 'Disabled',
       igvmPath: '',
-      storeDisksWithVm: true,
-      importSource: ''
+      storeDisksWithVm: true
     },
     searchQuery: '',
     activeTabKey: 'overview',
@@ -907,15 +922,24 @@ export function initUiDesignWorkbench() {
     }
 
     state.storageItemsByVm[vmId] = structuredClone(detail.storageItems || []);
+    if (Array.isArray(detail.gpus)) {
+      if (vm) {
+        vm.gpus = detail.gpus;
+        vm.gpuText = detail.gpus[0]?.title || '';
+      }
+      state.gpuAssignmentsByVm[vmId] = detail.gpus;
+    }
     if (vm) {
+      if (detail.configurationFilePath) vm.configPath = detail.configurationFilePath;
       vm.disks = detail.disks || vm.disks;
       vm.storageItems = detail.storageItems || vm.storageItems;
+      if (Array.isArray(detail.networkAdapters)) vm.adapters = detail.networkAdapters;
     }
     state.bootEntriesByVm[vmId] = structuredClone(detail.bootEntries || []);
     state.checkpointNodesByVm[vmId] = structuredClone(detail.checkpointNodes || []);
     state.checkpointEnabledByVm[vmId] = detail.checkpointsEnabled !== false;
     state.serialPortsByVm[vmId] = structuredClone(detail.serialPorts || []);
-    if (vm) state.networkAdaptersByVm[vmId] = vm.adapters;
+    if (vm) syncVmNetworkAdaptersState(vmId, vm.adapters);
 
     if (detail.vtpm) {
       const rawHosts = detail.vtpm.AuthorizedHosts ?? detail.vtpm.authorizedHosts;
@@ -975,7 +999,7 @@ export function initUiDesignWorkbench() {
       migratableDisabled: Boolean(
         vtpm.MigrationDisabled ?? vtpm.migrationDisabled ?? (vtpm.MigratablePolicy === 1)
       ),
-      fullScsi: false,
+      fullScsi: detail.allowFullScsiCommandSet != null ? Boolean(detail.allowFullScsiCommandSet) : false,
       numLock: Boolean(detail.numLock),
       consoleSupport:
         detail.consoleSupportEnabled != null ? Boolean(detail.consoleSupportEnabled) : true,
@@ -983,9 +1007,9 @@ export function initUiDesignWorkbench() {
       consoleAudioOutput: (consoleFeatures.AudioOutput ?? consoleFeatures.audioOutput) !== false,
       consoleAudioInput: (consoleFeatures.AudioInput ?? consoleFeatures.audioInput) !== false,
       resolution: resolutionText,
-      lockOnDisconnect: false,
-      hibernation: false,
-      turnOffOnRestart: false,
+      lockOnDisconnect: detail.lockOnDisconnect != null ? Boolean(detail.lockOnDisconnect) : false,
+      hibernation: detail.enableHibernation != null ? Boolean(detail.enableHibernation) : false,
+      turnOffOnRestart: detail.turnOffOnGuestRestart != null ? Boolean(detail.turnOffOnGuestRestart) : false,
       batteryPassthrough: Boolean(detail.battery?.Enabled ?? detail.battery?.enabled)
     };
     state.advSettingsByVm[vmId] = vmAdv;
@@ -1155,14 +1179,28 @@ export function initUiDesignWorkbench() {
     }
   }
 
+  function syncVmNetworkAdaptersState(vmId, nextAdapters) {
+    const prevList = Array.isArray(state.networkAdaptersByVm[vmId]) ? state.networkAdaptersByVm[vmId] : [];
+    const prevUiByKey = new Map(prevList.map((a) => [String(a.deviceId || a.id || a.key || ''), { expanded: Boolean(a.expanded), activeSubTab: a.activeSubTab }]));
+    state.networkAdaptersByVm[vmId] = (Array.isArray(nextAdapters) ? nextAdapters : []).map((a) => {
+      const k = String(a.deviceId || a.id || a.key || '');
+      const keep = prevUiByKey.get(k);
+      return keep ? { ...a, expanded: keep.expanded, activeSubTab: keep.activeSubTab || a.activeSubTab } : a;
+    });
+  }
+
   function applyLiveVmListToUi(vms) {
     activeVms = Array.isArray(vms) ? vms : [];
     if (!activeVms.some((v) => v.id === state.selectedVmId)) {
       state.selectedVmId = activeVms[0]?.id || '';
     }
     activeVms.forEach((vm) => {
-      state.gpuAssignmentsByVm[vm.id] = vm.gpus || [];
       const cachedDetail = serverAdapter.state.vmDetailsByVm?.[vm.id];
+      if (Array.isArray(cachedDetail?.gpus)) {
+        vm.gpus = cachedDetail.gpus;
+        vm.gpuText = cachedDetail.gpus[0]?.title || '';
+      }
+      state.gpuAssignmentsByVm[vm.id] = vm.gpus || [];
       if (cachedDetail?.storageItems?.length) {
         vm.disks = cachedDetail.disks || vm.disks;
         vm.storageItems = cachedDetail.storageItems;
@@ -1170,7 +1208,14 @@ export function initUiDesignWorkbench() {
       } else {
         state.storageItemsByVm[vm.id] = vm.storageItems?.length ? vm.storageItems : vm.disks || [];
       }
-      state.networkAdaptersByVm[vm.id] = vm.adapters;
+      if (Array.isArray(cachedDetail?.networkAdapters) && cachedDetail.networkAdapters.length > 0) {
+        const merged = cachedDetail.networkAdapters.map((det) => {
+          const live = (vm.adapters || []).find((a) => (a.deviceId || a.id) === (det.deviceId || det.id));
+          return live ? { ...det, ips: live.ips, ipv4: live.ipv4, ipv6: live.ipv6, sendRate: live.sendRate, recvRate: live.recvRate, txRate: live.txRate, rxRate: live.rxRate, sendPts: live.sendPts, recvPts: live.recvPts } : det;
+        });
+        vm.adapters = merged;
+      }
+      syncVmNetworkAdaptersState(vm.id, vm.adapters);
     });
     if (serverAdapter.isLive) {
       hostMod?.applyLiveHostTelemetry?.({
@@ -1190,15 +1235,18 @@ export function initUiDesignWorkbench() {
         void safeLoadVmDetails(curVm.id);
       }
     }
-    renderVmList();
+    if (!renamingVmId && !renamingGroupId) renderVmList();
     renderDashboardSummary();
-    if (state.navTarget === 'vm') {
+    const editingCheckpointUi =
+      state.activeTabKey === 'checkpoints' &&
+      Boolean(state.checkpointMenuOpenId || state.checkpointRenaming || state.checkpointConfirmDeleteId);
+    if (state.navTarget === 'vm' && !editingCheckpointUi) {
       renderActiveWorkspace();
     }
     syncTelemetryTarget();
   }
 
-  const serverAdapter = createServerAdapter({
+  serverAdapter = createServerAdapter({
     onStatusChange: (st) => {
       updateRemoteNavIndicator(st);
       if (state.navTarget === 'remote') {
@@ -1212,9 +1260,12 @@ export function initUiDesignWorkbench() {
     onVmDetailsUpdated: (vmId, detail) => {
       applyVmDetailToState(vmId, detail);
       if (vmId === state.selectedVmId) {
-        renderVmList();
+        if (!renamingVmId && !renamingGroupId) renderVmList();
         renderDashboardSummary();
-        if (state.navTarget === 'vm') {
+        const editingCheckpointUi =
+          state.activeTabKey === 'checkpoints' &&
+          Boolean(state.checkpointMenuOpenId || state.checkpointRenaming || state.checkpointConfirmDeleteId);
+        if (state.navTarget === 'vm' && !editingCheckpointUi) {
           renderActiveWorkspace();
         }
       }
@@ -1224,9 +1275,13 @@ export function initUiDesignWorkbench() {
         if (snapshot.sys.threads) state.hostLogicalCores = snapshot.sys.threads;
         if (snapshot.sys.cpu) state.hostCpuModel = snapshot.sys.cpu;
       }
+      if (typeof syncLiveVmGroups === 'function' && snapshot?.vmGroups) {
+        syncLiveVmGroups(snapshot.vmGroups);
+      }
       loadHostMod().then((mod) => {
         mod.applyLiveHostSnapshot(snapshot);
         mod.setHostActionHandler((action, payload) => serverAdapter.executeHostAction(action, payload));
+        mod.setHostFsPicker((pickerOpts) => openHostFsPicker({ client: serverAdapter.client, ...pickerOpts }));
       });
     },
     onHostTelemetryTick: (snapshot) => {
@@ -1239,8 +1294,12 @@ export function initUiDesignWorkbench() {
       }
     },
     onModeSwitched: (nextMode, meta) => {
+      if (typeof clearLiveVmScreenshotCache === 'function') {
+        clearLiveVmScreenshotCache();
+      }
       renderPageTabs();
       if (nextMode === 'demo') {
+        if (typeof resetDemoVmGroups === 'function') resetDemoVmGroups();
         activeVms = structuredClone(VM_ITEMS);
         state.selectedVmId = activeVms[0]?.id || 'vm-test';
         state.hostLogicalCores = 12;
@@ -1656,11 +1715,49 @@ export function initUiDesignWorkbench() {
     }
   ];
 
+  function resetDemoVmGroups() {
+    vmGroupsState.splice(0, vmGroupsState.length, {
+      id: 'grp-dev',
+      name: '开发环境',
+      collapsed: false,
+      vmIds: VM_ITEMS[1] ? [VM_ITEMS[1].id] : []
+    });
+  }
+
+  function syncLiveVmGroups(rawGroups) {
+    if (!serverAdapter.isLive || !Array.isArray(rawGroups)) return;
+    const collapsedMap = new Map(vmGroupsState.map((g) => [g.id, Boolean(g.collapsed)]));
+    const nextGroups = rawGroups
+      .filter((g) => String(g.kind || 'VirtualMachines').toLowerCase() !== 'managementcollection')
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        collapsed: collapsedMap.get(g.id) || false,
+        vmIds: Array.isArray(g.vms) ? [...g.vms] : []
+      }));
+    vmGroupsState.splice(0, vmGroupsState.length, ...nextGroups);
+    if (!renamingVmId && !renamingGroupId) renderVmList();
+  }
+
   function findGroupForVm(vmId) {
     return vmGroupsState.find((g) => g.vmIds.includes(vmId)) || null;
   }
 
   function moveVmToGroup(vmId, targetGroupId) {
+    if (serverAdapter.isLive) {
+      const curGrp = findGroupForVm(vmId);
+      const nextTarget = targetGroupId || null;
+      if ((curGrp?.id || null) === nextTarget) return;
+      void serverAdapter
+        .moveVmGroup(
+          [{ id: vmId, isGroup: false, sourceParentId: curGrp?.id || null }],
+          nextTarget
+        )
+        .catch((err) => {
+          showNotice(err?.message || '移动虚拟机分组失败', 'error');
+        });
+      return;
+    }
     vmGroupsState.forEach((g) => {
       g.vmIds = g.vmIds.filter((id) => id !== vmId);
     });
@@ -1672,6 +1769,28 @@ export function initUiDesignWorkbench() {
       }
     }
     renderVmList();
+  }
+
+  async function createLiveGroupAndStartRename(vmId = null) {
+    try {
+      const defaultName = `新建分组 ${vmGroupsState.length + 1}`;
+      const createdId = await serverAdapter.createVmGroup(defaultName, 'VirtualMachines', null);
+      if (vmId && createdId) {
+        const curGrp = findGroupForVm(vmId);
+        await serverAdapter.moveVmGroup(
+          [{ id: vmId, isGroup: false, sourceParentId: curGrp?.id || null }],
+          createdId
+        );
+      }
+      if (createdId) {
+        renamingGroupId = createdId;
+        renderVmList();
+        const input = document.getElementById('vmGroupInlineRenameInput');
+        if (input) { input.focus(); input.select(); }
+      }
+    } catch (err) {
+      showNotice(err?.message || '新建分组失败', 'error');
+    }
   }
 
   function createGroupWithOptionalVm(name, vmId = null) {
@@ -1697,41 +1816,100 @@ export function initUiDesignWorkbench() {
     document.getElementById('vmDeleteDialogBackdrop')?.remove();
     if (!vm) return;
 
+    const isLive = serverAdapter.isLive;
     let deleteDisks = false;
+    let deleting = false;
+    let previewLoading = false;
+    let previewLoaded = false;
+    let previewError = '';
+    let previewData = null;
+
     const backdrop = document.createElement('div');
     backdrop.id = 'vmDeleteDialogBackdrop';
     backdrop.className = 'vm-delete-backdrop';
 
     const mockFiles = [
-      { path: `D:\\Hyper-V\\VMs\\${vm.name}\\Virtual Hard Disks\\${vm.name}.vhdx`, size: '27.4 GB' },
-      { path: `D:\\Hyper-V\\VMs\\${vm.name}\\Virtual Machines\\${vm.id}.vmcx`, size: '64 KB' }
+      { path: `D:\\Hyper-V\\VMs\\${vm.name}\\Virtual Hard Disks\\${vm.name}.vhdx`, tag: '虚拟磁盘' },
+      { path: `D:\\Hyper-V\\VMs\\${vm.name}\\Virtual Machines\\${vm.id}.vmcx`, tag: '配置' }
     ];
 
+    const ensureLivePurgePreview = async () => {
+      if (!isLive || previewLoading || previewLoaded) return;
+      previewLoading = true;
+      previewError = '';
+      renderDialog();
+      try {
+        previewData = await serverAdapter.previewVmPurge(vm.id);
+        previewLoaded = true;
+      } catch (err) {
+        previewError = err?.message || '无法预览待删除文件清单';
+      } finally {
+        previewLoading = false;
+        if (backdrop.isConnected) renderDialog();
+      }
+    };
+
+    const buildLiveFilesHtml = () => {
+      if (previewLoading) {
+        return '<div class="vm-delete-files"><div class="vm-delete-file-row"><span class="vm-delete-file-path">正在核对宿主机关联配置文件与虚拟磁盘…</span></div></div>';
+      }
+      if (previewError) {
+        return `<div class="vm-delete-files"><div class="vm-delete-file-row"><span class="vm-delete-file-path" style="color:#f87171;">${escapeHtmlText(previewError)}</span></div></div>`;
+      }
+      const cfgFiles = previewData?.ConfigFiles ?? previewData?.configFiles ?? [];
+      const diskFiles = previewData?.DiskFiles ?? previewData?.diskFiles ?? [];
+      const retainedDisks = previewData?.RetainedDiskFiles ?? previewData?.retainedDiskFiles ?? [];
+      const issues = previewData?.DiskDependencyIssues ?? previewData?.diskDependencyIssues ?? [];
+      const rows = [
+        ...diskFiles.map((p) => ({ path: p, tag: '计划删除磁盘' })),
+        ...cfgFiles.map((p) => ({ path: p, tag: '计划删除配置' })),
+        ...retainedDisks.map((p) => ({ path: p, tag: '受保护保留' }))
+      ];
+      const rowsHtml = rows.length > 0
+        ? rows.map((f) => `
+            <div class="vm-delete-file-row">
+              <span class="vm-delete-file-path" title="${escapeHtmlText(f.path)}">${escapeHtmlText(f.path)}</span>
+              <span class="vm-delete-file-size">${escapeHtmlText(f.tag)}</span>
+            </div>
+          `).join('')
+        : '<div class="vm-delete-file-row"><span class="vm-delete-file-path">未发现专属配置文件或可安全删除的独占磁盘</span></div>';
+      const issueHtml = issues.length > 0
+        ? `<div class="vm-delete-file-row" style="color:#fbbf24;"><span class="vm-delete-file-path">${escapeHtmlText(issues.join('，'))}</span></div>`
+        : '';
+      return `<div class="vm-delete-files">${rowsHtml}${issueHtml}</div>`;
+    };
+
     const renderDialog = () => {
+      const filesSectionHtml = !deleteDisks
+        ? ''
+        : isLive
+          ? buildLiveFilesHtml()
+          : `
+            <div class="vm-delete-files">
+              ${mockFiles.map((f) => `
+                <div class="vm-delete-file-row">
+                  <span class="vm-delete-file-path" title="${escapeHtmlText(f.path)}">${escapeHtmlText(f.path)}</span>
+                  <span class="vm-delete-file-size">${f.tag}</span>
+                </div>
+              `).join('')}
+            </div>
+          `;
+
       backdrop.innerHTML = `
         <div class="vm-delete-dialog" role="dialog" aria-modal="true">
           <div class="vm-delete-body">
             <div class="vm-delete-title">删除虚拟机“${escapeHtmlText(vm.name)}”？</div>
             <label class="vm-add-radio">
-              <input type="checkbox" id="vmDeleteDiskCheck" ${deleteDisks ? 'checked' : ''} />
+              <input type="checkbox" id="vmDeleteDiskCheck" ${deleteDisks ? 'checked' : ''} ${deleting ? 'disabled' : ''} />
               同时删除关联的虚拟磁盘与配置文件（不可恢复）
             </label>
-            ${deleteDisks ? `
-              <div class="vm-delete-files">
-                ${mockFiles.map((f) => `
-                  <div class="vm-delete-file-row">
-                    <span class="vm-delete-file-path" title="${escapeHtmlText(f.path)}">${escapeHtmlText(f.path)}</span>
-                    <span class="vm-delete-file-size">${f.size}</span>
-                  </div>
-                `).join('')}
-              </div>
-            ` : ''}
+            ${filesSectionHtml}
           </div>
           <div class="vm-delete-footer">
-            <button type="button" class="vm-delete-danger-btn" id="vmDeleteConfirmBtn">
-              ${deleteDisks ? '确认彻底删除' : '确认删除'}
+            <button type="button" class="vm-delete-danger-btn" id="vmDeleteConfirmBtn" ${deleting ? 'disabled' : ''}>
+              ${deleting ? '正在删除…' : (deleteDisks ? '确认彻底删除' : '确认删除')}
             </button>
-            <button type="button" class="vm-add-btn-sm" id="vmDeleteCancelBtn">取消</button>
+            <button type="button" class="vm-add-btn-sm" id="vmDeleteCancelBtn" ${deleting ? 'disabled' : ''}>取消</button>
           </div>
         </div>
       `;
@@ -1739,9 +1917,39 @@ export function initUiDesignWorkbench() {
       document.getElementById('vmDeleteDiskCheck')?.addEventListener('change', (e) => {
         deleteDisks = Boolean(e.target.checked);
         renderDialog();
+        if (deleteDisks && isLive) {
+          void ensureLivePurgePreview();
+        }
       });
-      document.getElementById('vmDeleteCancelBtn')?.addEventListener('click', () => backdrop.remove());
-      document.getElementById('vmDeleteConfirmBtn')?.addEventListener('click', () => {
+      document.getElementById('vmDeleteCancelBtn')?.addEventListener('click', () => {
+        if (!deleting) backdrop.remove();
+      });
+      document.getElementById('vmDeleteConfirmBtn')?.addEventListener('click', async () => {
+        if (deleting) return;
+        if (isLive) {
+          deleting = true;
+          renderDialog();
+          try {
+            const res = await serverAdapter.deleteVm(vm.id, vm.name, deleteDisks);
+            clearLiveVmScreenshotCache(vm.id);
+            backdrop.remove();
+            const retained = res?.RetainedPaths ?? res?.retainedPaths ?? [];
+            const retainedHint = Array.isArray(retained) && retained.length > 0
+              ? `（已保留 ${retained.length} 项共享或受保护路径）`
+              : '';
+            showNotice(
+              deleteDisks
+                ? `已彻底删除 ${vm.name}${retainedHint}`
+                : `已移除 ${vm.name}（保留磁盘文件）`,
+              'info'
+            );
+          } catch (err) {
+            deleting = false;
+            if (backdrop.isConnected) renderDialog();
+            showNotice(err?.message || '删除虚拟机失败', 'error');
+          }
+          return;
+        }
         const idx = activeVms.findIndex((item) => item.id === vm.id);
         if (idx >= 0) activeVms.splice(idx, 1);
         if (state.selectedVmId === vm.id) {
@@ -1762,7 +1970,7 @@ export function initUiDesignWorkbench() {
     };
 
     backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) backdrop.remove();
+      if (e.target === backdrop && !deleting) backdrop.remove();
     });
     document.body.appendChild(backdrop);
     renderDialog();
@@ -1799,6 +2007,13 @@ export function initUiDesignWorkbench() {
           const input = document.getElementById('vmGroupInlineRenameInput');
           if (input) { input.focus(); input.select(); }
         } else if (act === 'dissolve') {
+          if (serverAdapter.isLive) {
+            void serverAdapter
+              .deleteVmGroup(grp.id)
+              .then(() => showNotice(`已解散分组“${grp.name}”，组内虚拟机保留在列表中`, 'info'))
+              .catch((err) => showNotice(err?.message || '解散分组失败', 'error'));
+            return;
+          }
           const idx = vmGroupsState.findIndex((g) => g.id === grp.id);
           if (idx >= 0) vmGroupsState.splice(idx, 1);
           renderVmList();
@@ -1838,6 +2053,10 @@ export function initUiDesignWorkbench() {
         const act = btn.getAttribute('data-blank-ctx');
         closeVmListContextMenu();
         if (act === 'new-group') {
+          if (serverAdapter.isLive) {
+            void createLiveGroupAndStartRename(null);
+            return;
+          }
           const grp = createGroupWithOptionalVm('');
           renamingGroupId = grp.id;
           renderVmList();
@@ -1923,6 +2142,10 @@ export function initUiDesignWorkbench() {
     menu.querySelector('[data-vm-new-grp]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       closeVmListContextMenu();
+      if (serverAdapter.isLive) {
+        void createLiveGroupAndStartRename(vm.id);
+        return;
+      }
       const grp = createGroupWithOptionalVm('', vm.id);
       renamingGroupId = grp.id;
       renderVmList();
@@ -1940,6 +2163,28 @@ export function initUiDesignWorkbench() {
           state.selectedVmId = vm.id;
           toggleVmPower();
         } else if (action === 'open-folder') {
+          if (serverAdapter.isLive) {
+            void (async () => {
+              let pathVal = vm.configPath || '';
+              if (!pathVal) {
+                const detail = await safeLoadVmDetails(vm.id);
+                pathVal = detail?.configurationFilePath || vm.configPath || '';
+              }
+              if (!pathVal) {
+                showNotice(`暂未获取到 ${vm.name} 的配置文件路径`, 'info');
+                return;
+              }
+              navigator.clipboard?.writeText(pathVal).catch(() => {});
+              const sepIdx = Math.max(pathVal.lastIndexOf('\\'), pathVal.lastIndexOf('/'));
+              await openHostFsPicker({
+                client: serverAdapter.client,
+                title: `配置文件目录（${vm.name}）`,
+                mode: 'file',
+                initialPath: sepIdx > 0 ? pathVal.slice(0, sepIdx) : pathVal
+              });
+            })();
+            return;
+          }
           showNotice(`将打开 ${vm.name} 的配置所在目录`, 'info');
         } else if (action === 'rename') {
           renamingVmId = vm.id;
@@ -2065,16 +2310,31 @@ export function initUiDesignWorkbench() {
     const grpRenameInput = document.getElementById('vmGroupInlineRenameInput');
     if (grpRenameInput) {
       const targetGrp = vmGroupsState.find((g) => g.id === renamingGroupId);
+      let grpCommitted = false;
       const commitGrpRename = () => {
+        if (grpCommitted) return;
+        grpCommitted = true;
         const nextName = grpRenameInput.value.trim();
         renamingGroupId = null;
-        if (targetGrp && nextName) targetGrp.name = nextName;
+        if (targetGrp && nextName && nextName !== targetGrp.name) {
+          const prevName = targetGrp.name;
+          targetGrp.name = nextName;
+          if (serverAdapter.isLive) {
+            void serverAdapter
+              .renameVmGroup(targetGrp.id, nextName)
+              .catch((err) => {
+                targetGrp.name = prevName;
+                renderVmList();
+                showNotice(err?.message || '重命名分组失败', 'error');
+              });
+          }
+        }
         renderVmList();
       };
       grpRenameInput.addEventListener('click', (e) => e.stopPropagation());
       grpRenameInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); commitGrpRename(); }
-        else if (e.key === 'Escape') { e.preventDefault(); renamingGroupId = null; renderVmList(); }
+        else if (e.key === 'Escape') { e.preventDefault(); grpCommitted = true; renamingGroupId = null; renderVmList(); }
       });
       grpRenameInput.addEventListener('blur', commitGrpRename);
     }
@@ -2145,19 +2405,34 @@ export function initUiDesignWorkbench() {
     const renameInput = document.getElementById('vmInlineRenameInput');
     if (renameInput) {
       const targetVm = filtered.find((v) => v.id === renamingVmId);
+      let vmCommitted = false;
       const commitRename = () => {
+        if (vmCommitted) return;
+        vmCommitted = true;
         const nextName = renameInput.value.trim();
         renamingVmId = null;
         if (targetVm && nextName && nextName !== targetVm.name) {
+          const prevName = targetVm.name;
           targetVm.name = nextName;
           renderDashboardSummary();
+          if (serverAdapter.isLive) {
+            void serverAdapter
+              .renameVm(targetVm.id, nextName)
+              .then(() => showNotice(`已重命名为 ${nextName}`))
+              .catch((err) => {
+                targetVm.name = prevName;
+                renderDashboardSummary();
+                renderVmList();
+                showNotice(err?.message || '重命名虚拟机失败', 'error');
+              });
+          }
         }
         renderVmList();
       };
       renameInput.addEventListener('click', (e) => e.stopPropagation());
       renameInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
-        else if (e.key === 'Escape') { e.preventDefault(); renamingVmId = null; renderVmList(); }
+        else if (e.key === 'Escape') { e.preventDefault(); vmCommitted = true; renamingVmId = null; renderVmList(); }
       });
       renameInput.addEventListener('blur', commitRename);
     }
@@ -2422,6 +2697,110 @@ export function initUiDesignWorkbench() {
     `;
   }
 
+  const vmLiveScreenshotCache = new Map();
+
+  function clearLiveVmScreenshotCache(targetVmId = null) {
+    if (targetVmId) {
+      const prev = vmLiveScreenshotCache.get(targetVmId);
+      if (prev?.url) {
+        try { URL.revokeObjectURL(prev.url); } catch {}
+      }
+      vmLiveScreenshotCache.delete(targetVmId);
+      return;
+    }
+    vmLiveScreenshotCache.forEach((entry) => {
+      if (entry?.url) {
+        try { URL.revokeObjectURL(entry.url); } catch {}
+      }
+    });
+    vmLiveScreenshotCache.clear();
+  }
+
+  function renderVmScreenStageContent(vm, variant = 'hd') {
+    if (!serverAdapter.isLive) {
+      return buildVmScreenSvg(vm, variant);
+    }
+    const entry = vm?.id ? vmLiveScreenshotCache.get(vm.id) : null;
+    if (entry?.url) {
+      return `<img class="vm-screen-live-img" src="${entry.url}" alt="${escapeHtmlText(vm?.name || 'VM 画面')}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;" />`;
+    }
+    const label = entry?.failed
+      ? '暂未获取到虚拟机显存画面'
+      : '正在获取实时屏幕画面…';
+    return `<div style="width:100%;height:100%;min-height:${variant === 'thumb' ? '64px' : '200px'};display:flex;align-items:center;justify-content:center;background:#10141c;color:var(--TextFillColorSecondaryBrush);font-size:${variant === 'thumb' ? '11px' : '13px'};text-align:center;padding:8px;">${label}</div>`;
+  }
+
+  async function requestLiveVmScreenshot(vm, force = false) {
+    if (!serverAdapter.isLive || !vm?.id || !vm.running) return;
+    const seq = Math.max(1, Number(state.vmScreenRefreshSeq) || 1);
+    const existing = vmLiveScreenshotCache.get(vm.id);
+    if (!force && existing?.pending) return;
+    const failedCoolingDown = Boolean(existing?.failed && existing.failedAt && Date.now() - existing.failedAt < 2500);
+    if (!force && existing?.seq === seq && (existing.url || failedCoolingDown)) return;
+    const prevUrl = existing?.url || '';
+    vmLiveScreenshotCache.set(vm.id, {
+      url: prevUrl,
+      seq,
+      width: existing?.width || 960,
+      height: existing?.height || 540,
+      pending: true,
+      failed: false,
+      failedAt: 0
+    });
+    try {
+      const shot = await serverAdapter.captureVmScreenshot(vm.id, 960, 540);
+      if (!serverAdapter.isLive) return;
+      if (shot?.blob) {
+        const nextUrl = URL.createObjectURL(shot.blob);
+        if (prevUrl) {
+          try { URL.revokeObjectURL(prevUrl); } catch {}
+        }
+        vmLiveScreenshotCache.set(vm.id, {
+          url: nextUrl,
+          seq,
+          width: shot.width || 960,
+          height: shot.height || 540,
+          pending: false,
+          failed: false,
+          failedAt: 0
+        });
+      } else {
+        vmLiveScreenshotCache.set(vm.id, {
+          url: prevUrl,
+          seq,
+          width: 960,
+          height: 540,
+          pending: false,
+          failed: true,
+          failedAt: Date.now()
+        });
+      }
+    } catch {
+      vmLiveScreenshotCache.set(vm.id, {
+        url: prevUrl,
+        seq,
+        width: 960,
+        height: 540,
+        pending: false,
+        failed: true,
+        failedAt: Date.now()
+      });
+    }
+    if (getVm()?.id === vm.id) {
+      syncVmScreenPreviewSurfaces();
+      const overviewCard = document.getElementById('vmOverviewScreenCard');
+      if (overviewCard && state.navTarget === 'vm' && state.activeTabKey === 'overview') {
+        const inlineStage = overviewCard.querySelector('.vm-screen-stage.is-overview-inline');
+        if (inlineStage) inlineStage.innerHTML = renderVmScreenStageContent(vm, 'hd');
+        const shot = vmLiveScreenshotCache.get(vm.id);
+        const kvVal = overviewCard.querySelector('.vm-overview-screen-kv-val');
+        if (kvVal && vm.running) {
+          kvVal.textContent = `运行中 (${shot?.width || 960} × ${shot?.height || 540}，帧 #${seq})`;
+        }
+      }
+    }
+  }
+
   function setVmScreenHoverOpen(open) {
     const popover = document.getElementById('vmScreenHoverPopover');
     if (!popover) return;
@@ -2436,8 +2815,9 @@ export function initUiDesignWorkbench() {
       !vm?._empty;
     popover.hidden = !canShow;
     if (canShow) {
+      if (serverAdapter.isLive) void requestLiveVmScreenshot(vm);
       const stageEl = document.getElementById('vmScreenHoverStage');
-      if (stageEl) stageEl.innerHTML = buildVmScreenSvg(vm, 'hd');
+      if (stageEl) stageEl.innerHTML = renderVmScreenStageContent(vm, 'hd');
     }
   }
 
@@ -2450,13 +2830,16 @@ export function initUiDesignWorkbench() {
     if (!modal) return;
     modal.hidden = !canShow;
     if (canShow) {
+      if (serverAdapter.isLive) void requestLiveVmScreenshot(vm);
+      const shot = serverAdapter.isLive ? vmLiveScreenshotCache.get(vm.id) : null;
+      const dims = serverAdapter.isLive ? `${shot?.width || 960} × ${shot?.height || 540}` : '1280 × 720';
       const titleEl = document.getElementById('vmScreenLightboxTitle');
       const metaEl = document.getElementById('vmScreenLightboxMeta');
       const stageEl = document.getElementById('vmScreenLightboxStage');
       const noteEl = document.getElementById('vmScreenLightboxNote');
       if (titleEl) titleEl.textContent = `${vm.name || 'NewVM'} 屏幕预览`;
-      if (metaEl) metaEl.textContent = `1280 × 720 (帧 #${state.vmScreenRefreshSeq})`;
-      if (stageEl) stageEl.innerHTML = buildVmScreenSvg(vm, 'hd');
+      if (metaEl) metaEl.textContent = `${dims} (帧 #${state.vmScreenRefreshSeq})`;
+      if (stageEl) stageEl.innerHTML = renderVmScreenStageContent(vm, 'hd');
       if (noteEl) noteEl.textContent = '通过 WMI 基本会话显存抓取，无需开启控制台连接即可清晰查看桌面状态';
     }
   }
@@ -2469,9 +2852,13 @@ export function initUiDesignWorkbench() {
     const mode = state.vmScreenPreviewMode || 'hover';
     const hasSignal = Boolean(vm?.running) && vm?.screenSignal !== false;
 
+    if (serverAdapter.isLive && hasSignal && !vm?._empty) {
+      void requestLiveVmScreenshot(vm);
+    }
+
     if (monitorInner) {
       monitorInner.hidden = !hasSignal;
-      monitorInner.innerHTML = hasSignal ? buildVmScreenSvg(vm, 'thumb') : '';
+      monitorInner.innerHTML = hasSignal ? renderVmScreenStageContent(vm, 'thumb') : '';
     }
     if (previewBorder) {
       const interactive = hasSignal && !vm?._empty && (mode === 'hover' || mode === 'click');
@@ -2548,6 +2935,10 @@ export function initUiDesignWorkbench() {
       });
       document.getElementById('vmScreenLightboxRefreshBtn')?.addEventListener('click', () => {
         state.vmScreenRefreshSeq += 1;
+        const curVm = getVm();
+        if (serverAdapter.isLive && curVm?.running) {
+          void requestLiveVmScreenshot(curVm, true);
+        }
         syncVmScreenPreviewSurfaces();
       });
       document.getElementById('vmScreenLightboxConnectBtn')?.addEventListener('click', () => {
@@ -2566,12 +2957,17 @@ export function initUiDesignWorkbench() {
     const running = Boolean(vm?.running);
     const osName = vm?.osText || 'Windows';
     const seq = state.vmScreenRefreshSeq || 1;
-    const statusText = running ? `运行中 (1280 × 720，帧 #${seq})` : '已关机';
+    if (serverAdapter.isLive && running && vm?.id) {
+      void requestLiveVmScreenshot(vm);
+    }
+    const liveShot = serverAdapter.isLive && vm?.id ? vmLiveScreenshotCache.get(vm.id) : null;
+    const dims = serverAdapter.isLive ? `${liveShot?.width || 960} × ${liveShot?.height || 540}` : '1280 × 720';
+    const statusText = running ? `运行中 (${dims}，帧 #${seq})` : '已关机';
     const descText = running
       ? '通过基本会话显存定时抓取来宾屏幕，无需连接即可清晰查看桌面与引导界面'
       : '虚拟机当前未开机，启动后将在此卡片持续显示清晰屏幕缩略图';
     const stageHtml = running
-      ? `<div class="vm-screen-stage is-overview-inline">${buildVmScreenSvg(vm, 'hd')}</div>`
+      ? `<div class="vm-screen-stage is-overview-inline">${renderVmScreenStageContent(vm, 'hd')}</div>`
       : `
         <div class="vm-overview-screen-standby">
           <img class="vm-overview-standby-os" src="${escapeHtmlText(vm?.osImage || '/ui-design/os/Windows.svg')}" alt="${escapeHtmlText(osName)}" />
@@ -2765,11 +3161,15 @@ export function initUiDesignWorkbench() {
         );
       }
       if (t.folder) {
-        const cfgPath = `D:\\Hyper-V\\Virtual Machines\\${vm.name}.vmcx`;
-        const cfgTip = escapeTipAttr(`在资源管理器中定位配置文件（${cfgPath}）。`);
-        chips.push(
-          `<button class="vm-badge" data-open-cfg="true" data-vm-tip-id="folder" data-vm-tip="${cfgTip}"><span class="fi fi-fluent vm-badge-icon">&#xF6B0;</span><span class="vm-badge-text">配置目录</span></button>`
-        );
+        const cfgPath = vm.configPath || (serverAdapter.isLive ? '' : `D:\\Hyper-V\\Virtual Machines\\${vm.name}.vmcx`);
+        if (cfgPath) {
+          const cfgTip = escapeTipAttr(serverAdapter.isLive
+            ? `浏览配置所在目录或复制路径（${cfgPath}）`
+            : `在资源管理器中定位配置文件（${cfgPath}）`);
+          chips.push(
+            `<button class="vm-badge" data-open-cfg="true" data-cfg-path="${escapeHtmlText(cfgPath)}" data-vm-tip-id="folder" data-vm-tip="${cfgTip}"><span class="fi fi-fluent vm-badge-icon">&#xF6B0;</span><span class="vm-badge-text">配置目录</span></button>`
+          );
+        }
       }
       badgeRow2.innerHTML = chips.join('');
 
@@ -2791,6 +3191,10 @@ export function initUiDesignWorkbench() {
       });
       badgeRow2.querySelectorAll('[data-toggle-fw]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (serverAdapter.isLive) {
+            showNotice('虚拟机创建后不支持直接切换 BIOS / UEFI 世代', 'info');
+            return;
+          }
           vm.firmware = (vm.firmware || 'UEFI') === 'UEFI' ? 'MBR' : 'UEFI';
           renderDashboardSummary();
         });
@@ -2805,8 +3209,22 @@ export function initUiDesignWorkbench() {
         });
       });
       badgeRow2.querySelectorAll('[data-open-cfg]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          showNotice(`已在资源管理器定位：D:\\Hyper-V\\Virtual Machines\\${vm.name}.vmcx`);
+        btn.addEventListener('click', async () => {
+          const pathVal = btn.getAttribute('data-cfg-path') || vm.configPath || '';
+          if (!pathVal) return;
+          navigator.clipboard?.writeText(pathVal).catch(() => {});
+          if (serverAdapter.isLive) {
+            const sepIdx = Math.max(pathVal.lastIndexOf('\\'), pathVal.lastIndexOf('/'));
+            const dirPath = sepIdx > 0 ? pathVal.slice(0, sepIdx) : pathVal;
+            await openHostFsPicker({
+              client: serverAdapter.client,
+              title: `配置文件目录（${vm.name}）`,
+              mode: 'file',
+              initialPath: dirPath
+            });
+            return;
+          }
+          showNotice(`已在资源管理器定位：${pathVal}`);
         });
       });
     }
@@ -4611,6 +5029,16 @@ export function initUiDesignWorkbench() {
         e.stopPropagation();
         const val = btn.getAttribute('data-reveal') || '';
         if (!val) return;
+        navigator.clipboard?.writeText(val).catch(() => {});
+        if (serverAdapter.isLive) {
+          void openHostFsPicker({
+            client: serverAdapter.client,
+            title: '宿主机文件位置',
+            mode: 'file',
+            initialPath: val
+          });
+          return;
+        }
         showNotice(`已在资源管理器定位：${val}`);
       });
     });
@@ -4625,6 +5053,10 @@ export function initUiDesignWorkbench() {
         const action = btn.getAttribute('data-vm-screen-action');
         if (action === 'refresh') {
           state.vmScreenRefreshSeq += 1;
+          const curVm = getVm();
+          if (serverAdapter.isLive && curVm?.running) {
+            void requestLiveVmScreenshot(curVm, true);
+          }
           renderDashboardSummary();
           renderOverview();
         } else if (action === 'connect') {
@@ -5820,13 +6252,49 @@ export function initUiDesignWorkbench() {
     function renderDevices(list) {
       if (!camera) { renderUsb(list); return; }
       if (list.canSelectFile && !list.items.some(item => item.active)) {
-        const choose = document.createElement('button');
-        choose.type = 'button';
-        choose.className = 'winui-btn';
-        choose.textContent = tr('选择文件并播放…', 'Choose file and play...');
-        choose.disabled = !list.canChange;
-        choose.onclick = () => load('startFile', { id: 'file' });
-        addRow(tr('视频文件', 'Video file'), choose);
+        const controls = document.createElement('div');
+        controls.style.cssText = 'display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;';
+        if (demo) {
+          const choose = document.createElement('button');
+          choose.type = 'button';
+          choose.className = 'winui-btn';
+          choose.textContent = tr('选择文件并播放…', 'Choose file and play...');
+          choose.disabled = !list.canChange;
+          choose.onclick = () => load('startFile', { id: 'file' });
+          controls.append(choose);
+        } else {
+          const fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.accept = '.mp4,.mkv,.mov,.avi,.webm,.m4v';
+          fileInput.hidden = true;
+          fileInput.onchange = () => {
+            const file = fileInput.files?.[0];
+            fileInput.value = '';
+            if (file) void load('startFile', { file });
+          };
+          const uploadBtn = document.createElement('button');
+          uploadBtn.type = 'button';
+          uploadBtn.className = 'winui-btn';
+          uploadBtn.textContent = tr('上传本地视频…', 'Upload video...');
+          uploadBtn.disabled = !list.canChange;
+          uploadBtn.onclick = () => fileInput.click();
+          const hostBtn = document.createElement('button');
+          hostBtn.type = 'button';
+          hostBtn.className = 'winui-btn';
+          hostBtn.textContent = tr('宿主机文件…', 'Host file...');
+          hostBtn.disabled = !list.canChange;
+          hostBtn.onclick = async () => {
+            const picked = await openHostFsPicker({
+              client: serverAdapter.client,
+              title: tr('选择宿主机视频文件', 'Select host video file'),
+              mode: 'file',
+              ext: '.mp4,.mkv,.mov,.avi,.webm,.m4v'
+            });
+            if (picked) void load('startFile', { hostPath: picked });
+          };
+          controls.append(fileInput, uploadBtn, hostBtn);
+        }
+        addRow(tr('视频文件', 'Video file'), controls);
       }
       if (!list.items.length && !list.canSelectFile) status(tr('此虚拟机没有可用视频源', 'No video sources available'));
       for (const item of list.items) {
@@ -5921,6 +6389,10 @@ export function initUiDesignWorkbench() {
               else if (action === 'stop') state.demoCameraActiveByVm.set(vmId, null);
             }
             list = demoList();
+          } else if (camera && action === 'startFile') {
+            list = item?.file
+              ? await serverAdapter.uploadCameraFile(vmId, item.file)
+              : await serverAdapter.startCameraHostPath(vmId, item?.hostPath || item?.id || '');
           } else {
             list = action ? await serverAdapter.client.changeConsoleDevice(vmId, tool, action, item.id)
               : await serverAdapter.client.consoleDevices(vmId, tool);
@@ -5958,11 +6430,13 @@ export function initUiDesignWorkbench() {
     async function check() {
       if (!current()) return;
       let list;
-      try {
-        list = demo ? { canChange: vm.deviceGrants?.includes(item.key) === true } : await serverAdapter.client.consoleDevices(vm.id, item.key, AbortSignal.timeout(5000));
-      } catch { /* An unconfirmed grant leaves the entry disabled. */ }
+      if (demo || vm?.running) {
+        try {
+          list = demo ? { canChange: vm.deviceGrants?.includes(item.key) === true } : await serverAdapter.client.consoleDevices(vm.id, item.key, AbortSignal.timeout(5000));
+        } catch { /* An unconfirmed grant leaves the entry disabled. */ }
+      }
       if (!current()) return;
-      button.disabled = list?.canChange !== true;
+      button.disabled = demo ? list?.canChange !== true : !list;
       if (state.deviceSubKey === item.key) {
         if (button.disabled) {
           state.deviceSubKey = 'pcie';
@@ -5974,7 +6448,7 @@ export function initUiDesignWorkbench() {
           renderExtensionDevice(host, item.key, renderToken, demo ? null : list);
         }
       }
-      if (!demo) window.setTimeout(check, 10000);
+      if (!demo && vm?.running) window.setTimeout(check, 10000);
     }
     check();
   }
@@ -8699,7 +9173,12 @@ export function initUiDesignWorkbench() {
       mod.renderStorageWorkbench(host, {
         state,
         vm: getVm(),
+        getVm,
         isLive,
+        serverAdapter: isLive ? serverAdapter : null,
+        openHostFsPicker: isLive ? (opts) => openHostFsPicker({ client: serverAdapter.client, ...opts }) : null,
+        refreshVm: isLive ? (id) => serverAdapter.loadVmDetails(id, true) : null,
+        defaultVhdPath: isLive ? liveHost?.saved?.defaultVhdPath || liveHost?.saved?.defaultVmPath || '' : '',
         HOST_PHYSICAL_DISKS: isLive ? liveHost?.disks || [] : HOST_PHYSICAL_DISKS,
         HOST_OPTICAL_DRIVES: isLive ? liveHost?.opticalDrives || [] : HOST_OPTICAL_DRIVES,
         INITIAL_STORAGE_ITEMS: isLive ? [] : INITIAL_STORAGE_ITEMS,
@@ -8756,7 +9235,11 @@ export function initUiDesignWorkbench() {
       mod.renderGpuWorkbench(host, {
         state,
         vm: getVm(),
+        getVm,
         isLive,
+        serverAdapter: isLive ? serverAdapter : null,
+        openHostFsPicker: isLive ? (opts) => openHostFsPicker({ client: serverAdapter.client, ...opts }) : null,
+        refreshVm: isLive ? (id) => serverAdapter.loadVmDetails(id, true) : null,
         deviceKind,
         HOST_GPUS: isLive ? liveHost?.gpus || [] : HOST_GPUS,
         INITIAL_GPU_PARTITIONS: isLive ? [] : INITIAL_GPU_PARTITIONS,
@@ -8782,7 +9265,10 @@ export function initUiDesignWorkbench() {
       mod.renderNetworkWorkbench(host, {
         state,
         vm: getVm(),
+        getVm,
         isLive,
+        serverAdapter: isLive ? serverAdapter : null,
+        refreshVm: isLive ? (id) => serverAdapter.loadVmDetails(id, true) : null,
         AVAILABLE_VSWITCHES: isLive ? liveHost?.switches || [] : undefined,
         renderTitleFirstKvItemHtml,
         renderSettingLabelHtml,
@@ -8970,11 +9456,16 @@ export function initUiDesignWorkbench() {
 
   // 设备 -> vTPM (虚拟可信平台模块 + 密钥保护器)
   function renderVtpmTab(host, renderToken = settingsRenderToken) {
+    const isLive = serverAdapter.isLive;
     runLazyHostRender(host, renderToken, devicesMod, loadDevicesMod, (mod) => {
       mod.renderVtpmWorkbench(host, {
         state,
         vm: getVm(),
-        INITIAL_VTPM_BY_VM,
+        getVm,
+        isLive,
+        serverAdapter: isLive ? serverAdapter : null,
+        refreshVm: isLive ? (id) => serverAdapter.loadVmDetails(id, true) : null,
+        INITIAL_VTPM_BY_VM: isLive ? (state.vtpmByVm || {}) : INITIAL_VTPM_BY_VM,
         renderTitleFirstKvItemHtml,
         renderSettingLabelHtml,
         showNotice,
@@ -9474,11 +9965,17 @@ export function initUiDesignWorkbench() {
 
   // 串口 (VmSerialPortSettingsView.cs — 对齐设备工作台风格)
   function renderSerialTab(host, renderToken = settingsRenderToken) {
+    const isLive = serverAdapter.isLive;
+    const curVm = getVm();
     runLazyHostRender(host, renderToken, devicesMod, loadDevicesMod, (mod) => {
       mod.renderSerialWorkbench(host, {
         state,
-        vm: getVm(),
-        INITIAL_SERIAL_PORTS,
+        vm: curVm,
+        getVm,
+        isLive,
+        serverAdapter: isLive ? serverAdapter : null,
+        refreshVm: isLive ? (id) => serverAdapter.loadVmDetails(id, true) : null,
+        INITIAL_SERIAL_PORTS: isLive ? (state.serialPortsByVm?.[curVm?.id] || []) : INITIAL_SERIAL_PORTS,
         renderTitleFirstKvItemHtml,
         renderSettingLabelHtml,
         showNotice,
@@ -9752,13 +10249,18 @@ export function initUiDesignWorkbench() {
   function renderPcieTab(host, renderToken = settingsRenderToken) {
     const isLive = serverAdapter.isLive;
     const liveHost = isLive ? serverAdapter.state.liveHostSnapshot : null;
+    const curVm = getVm();
     runLazyHostRender(host, renderToken, devicesMod, loadDevicesMod, (mod) => {
       mod.renderPcieWorkbench(host, {
         state,
-        vm: getVm(),
+        vm: curVm,
+        getVm,
         vmItems: activeVms,
         isLive,
+        serverAdapter: isLive ? serverAdapter : null,
+        refreshVm: isLive ? (id) => serverAdapter.loadVmDetails(id, true) : null,
         HOST_PCIE_DEVICES: isLive ? liveHost?.pcieDevices || [] : HOST_PCIE_DEVICES,
+        livePcieDevices: isLive ? (state.pcieDevicesByVm?.[curVm?.id] || []) : undefined,
         renderTitleFirstKvItemHtml,
         renderSettingLabelHtml,
         showNotice,
@@ -9770,12 +10272,19 @@ export function initUiDesignWorkbench() {
   }
 
   function renderCheckpointsTab(host, renderToken = settingsRenderToken) {
+    const isLive = serverAdapter.isLive;
     runLazyHostRender(
       host,
       renderToken,
       checkpointMod,
       loadCheckpointMod,
-      (mod) => mod.renderCheckpointWorkbench(host, { state, initialNodes: CHECKPOINT_NODES }),
+      (mod) => mod.renderCheckpointWorkbench(host, {
+        state,
+        isLive,
+        initialNodes: isLive ? state.checkpointNodes : CHECKPOINT_NODES,
+        onCheckpointAction: isLive ? (action, payload) => serverAdapter.executeCheckpointAction(getVm()?.id, action, payload) : null,
+        onCheckpointError: (msg) => showNotice(msg, 'error')
+      }),
       true
     );
   }
@@ -9969,15 +10478,175 @@ export function initUiDesignWorkbench() {
   let vmAddInstallTimers = [];
   let vmAddInstallTick = null;
 
+  function releaseLiveCreationReceipt() {
+    const handle = state.vmAddCreate?.liveCreationReceipt?.$handle;
+    if (handle && serverAdapter?.releaseHandle) {
+      void serverAdapter.releaseHandle(handle);
+    }
+    if (state.vmAddCreate) state.vmAddCreate.liveCreationReceipt = null;
+  }
+
+  function resolveSecureBootTemplateGuid(templateVal, templates = []) {
+    const clean = String(templateVal || '').trim();
+    if (!clean) return null;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean)) {
+      return clean;
+    }
+    const presetMap = {
+      MicrosoftWindows: '1734c6e8-3154-4dda-ba5f-a874cc483422',
+      MicrosoftUEFICertificateAuthority: '272e7447-90a4-4563-a4b9-8e4ab00526ce',
+      OpenSourceShieldedVM: '4292ae2b-ee2c-42b5-a969-dd8f8689f6f3'
+    };
+    const hit = (Array.isArray(templates) ? templates : []).find((t) => {
+      const name = String(t?.Name ?? t?.name ?? '').toLowerCase();
+      if (clean === 'MicrosoftWindows') return name.includes('microsoft windows');
+      if (clean === 'MicrosoftUEFICertificateAuthority') return name.includes('uefi');
+      if (clean === 'OpenSourceShieldedVM') return name.includes('shielded') || name.includes('open source') || name.includes('开源');
+      return false;
+    });
+    const resolvedId = hit?.Id ?? hit?.id;
+    return resolvedId ? String(resolvedId) : (presetMap[clean] || null);
+  }
+
+  function getLiveSwitchList() {
+    const mapSwitches = state.vmAddLiveOptions?.switches;
+    if (mapSwitches && typeof mapSwitches === 'object' && !Array.isArray(mapSwitches)) {
+      const list = Object.entries(mapSwitches)
+        .filter(([id]) => Boolean(id))
+        .map(([id, name]) => ({ id: String(id), name: String(name || id) }));
+      if (list.length > 0) return list;
+    }
+    const snapSwitches = serverAdapter.state?.liveHostSnapshot?.switches;
+    if (Array.isArray(snapSwitches)) {
+      return snapSwitches
+        .filter((s) => Boolean(s?.id))
+        .map((s) => ({ id: String(s.id), name: String(s.name || s.id) }));
+    }
+    return [];
+  }
+
+  function ensureLiveVmCreationOptions() {
+    if (!serverAdapter.isLive) return;
+    const archText = String(
+      serverAdapter.state?.liveHostSnapshot?.sys?.arch ||
+      serverAdapter.client?.serverInfo?.osArchitecture ||
+      ''
+    );
+    state.vmAddHostArch = /arm64|aarch64/i.test(archText) ? 'arm64' : 'x64';
+
+    const curUrl = serverAdapter.client?.baseUrl || '';
+    if (
+      state.vmAddLiveOptionsPending ||
+      (state.vmAddLiveOptions && state.vmAddLiveOptionsUrl === curUrl)
+    ) {
+      return;
+    }
+    state.vmAddLiveOptionsPending = true;
+    void (async () => {
+      try {
+        const raw = await serverAdapter.getVmCreationOptions();
+        if (!serverAdapter.isLive || serverAdapter.client?.baseUrl !== curUrl) return;
+        const versionsRaw = raw?.Versions ?? raw?.versions ?? [];
+        const isoTypesRaw = raw?.IsolationTypes ?? raw?.isolationTypes ?? ['Disabled'];
+        const switchesRaw = raw?.Switches ?? raw?.switches ?? {};
+        state.vmAddLiveOptions = {
+          defaultVmPath: String(raw?.DefaultVmPath ?? raw?.defaultVmPath ?? ''),
+          defaultVhdPath: String(raw?.DefaultVhdPath ?? raw?.defaultVhdPath ?? ''),
+          versions: Array.isArray(versionsRaw) ? versionsRaw.map(String) : [],
+          isolationSupported: Boolean(raw?.IsolationSupported ?? raw?.isolationSupported),
+          isolationTypes: Array.isArray(isoTypesRaw) && isoTypesRaw.length > 0 ? isoTypesRaw.map(String) : ['Disabled'],
+          switches: switchesRaw
+        };
+        state.vmAddLiveOptionsUrl = curUrl;
+        if (!serverAdapter.state.secureBootTemplates) {
+          serverAdapter.client
+            .call('M:ExHyperV.Services.VmSecurityService.GetSecureBootTemplatesAsync', {}, {})
+            .then((tpls) => {
+              if (Array.isArray(tpls) && tpls.length > 0) serverAdapter.state.secureBootTemplates = tpls;
+            })
+            .catch(() => {});
+        }
+        if (state.vmAddOpen) renderVmAddView();
+      } catch {
+        // Fallback smoothly to snapshot defaults.
+      } finally {
+        state.vmAddLiveOptionsPending = false;
+      }
+    })();
+  }
+
+  function triggerLiveInstallMediaProbe(isoPath, generation = 2) {
+    if (!serverAdapter.isLive || !isoPath || !String(isoPath).toLowerCase().endsWith('.iso')) return;
+    const targetGen = Number(generation) === 1 ? 1 : 2;
+    const prev = state.vmAddLiveProbe;
+    if (prev && prev.isoPath === isoPath && prev.generation === targetGen && (prev.probe || prev.pending)) return;
+    state.vmAddLiveProbe = { isoPath, generation: targetGen, pending: true, probe: null, error: '' };
+    void serverAdapter
+      .probeInstallMedia(isoPath, targetGen)
+      .then((probe) => {
+        if (state.vmAddLiveProbe?.isoPath === isoPath && state.vmAddLiveProbe?.generation === targetGen) {
+          state.vmAddLiveProbe = { isoPath, generation: targetGen, pending: false, probe, error: '' };
+          if (state.vmAddOpen && (state.vmAddStep === 2 || state.vmAddStep === 4)) {
+            renderVmAddView();
+          }
+        }
+      })
+      .catch((err) => {
+        if (state.vmAddLiveProbe?.isoPath === isoPath && state.vmAddLiveProbe?.generation === targetGen) {
+          state.vmAddLiveProbe = { isoPath, generation: targetGen, pending: false, probe: null, error: err?.message || '无法解析 ISO 安装介质' };
+        }
+      });
+  }
+
   function canUnattendInstall(d) {
     if (!d || d.sourceKind !== 'iso') return false;
     if ((d.osType || '') !== 'Windows') return false;
     const hint = `${d.sourceFile || ''} ${d.name || ''}`;
     if (/winpe|\bxp\b|2003|2000|\b98\b/i.test(hint)) return false;
+    if (serverAdapter?.isLive) {
+      const p = state.vmAddLiveProbe;
+      if (p && p.isoPath === d.isoPath && p.probe) {
+        const isSupported = p.probe.IsSupported ?? p.probe.isSupported;
+        if (isSupported === false) return false;
+        const eds = p.probe.Editions ?? p.probe.editions ?? [];
+        if (Array.isArray(eds) && !eds.some((e) => (e.IsCompatible ?? e.isCompatible) && !(e.RequiresKeyWarning ?? e.requiresKeyWarning))) {
+          return false;
+        }
+      }
+    }
     return true;
   }
 
   function getIsoUnattendOptions(d, multiLangDemo = false) {
+    if (serverAdapter?.isLive && state.vmAddLiveProbe?.isoPath === d?.isoPath && state.vmAddLiveProbe?.probe) {
+      const rawEds = state.vmAddLiveProbe.probe.Editions ?? state.vmAddLiveProbe.probe.editions ?? [];
+      const usable = (Array.isArray(rawEds) ? rawEds : [])
+        .filter((e) => (e.IsCompatible ?? e.isCompatible) && !(e.RequiresKeyWarning ?? e.requiresKeyWarning))
+        .map((e) => {
+          const langsRaw = e.Languages ?? e.languages ?? ['zh-CN'];
+          const langs = (Array.isArray(langsRaw) && langsRaw.length > 0 ? langsRaw : ['zh-CN']).map((l) => ({
+            value: String(l),
+            label: String(l)
+          }));
+          return {
+            value: String(e.Index ?? e.index ?? 1),
+            label: String(e.DisplayName ?? e.displayName ?? `映像 ${e.Index ?? 1}`),
+            languages: langs,
+            isSingleLanguage: Boolean(e.IsLanguageLocked ?? e.isLanguageLocked ?? (langs.length <= 1)),
+            requiresPassword: Boolean(e.RequiresPassword ?? e.requiresPassword),
+            isServerCore: Boolean(e.IsServerCore ?? e.isServerCore)
+          };
+        });
+      if (usable.length > 0) {
+        const selectedEd = usable.find((e) => e.value === String(state.vmAddInstall?.edition || '')) || usable[0];
+        return {
+          editions: usable,
+          languages: selectedEd.languages,
+          isSingleLanguage: selectedEd.isSingleLanguage,
+          selectedMeta: selectedEd
+        };
+      }
+    }
     const hint = `${d?.sourceFile || ''} ${d?.name || ''}`.toLowerCase();
     const isServer = d?.osKey === 'ws' || /server|\bws20\d\d\b/i.test(hint);
     const isWin10 = !isServer && (d?.osKey === 'win10' || /win(dows)?[\s._-]*10|\b(10586|14\d\d\d|16299|17134|17763|18362|18363|1904\d)\b/i.test(hint));
@@ -10015,7 +10684,7 @@ export function initUiDesignWorkbench() {
     };
   }
 
-  function validateVmAddUnattend(ins, computerName) {
+  function validateVmAddUnattend(ins, computerName, selectedMeta = null) {
     const user = String(ins?.username || '').trim();
     if (!user) return '请输入本地管理员用户名';
     if (/[\\/"[\]:|<>+=;,?*]/.test(user) || /\.$/.test(user)) {
@@ -10026,7 +10695,9 @@ export function initUiDesignWorkbench() {
       return '用户名不能与虚拟机名称相同，请更换用户名以免首次引导失败';
     }
     if (user.length > 20) return 'Windows 本地用户名最多支持 20 个字符';
-    const isServerEdition = /server/i.test(String(ins?.edition || ''));
+    const isServerEdition = selectedMeta
+      ? Boolean(selectedMeta.requiresPassword)
+      : /server/i.test(String(ins?.edition || ''));
     if (isServerEdition && !String(ins?.password || '').trim()) {
       return 'Windows Server 无人值守安装必须设置管理员密码';
     }
@@ -10036,23 +10707,25 @@ export function initUiDesignWorkbench() {
   function ensureVmAddInstallDefaults() {
     const d = state.vmAddDraft;
     const ins = state.vmAddInstall;
-    const srcKey = `${d.sourceKind || ''}|${d.sourceFile || ''}|${d.osKey || ''}|${ins.multiLangDemo ? 'multi' : 'single'}`;
+    const probeKey = state.vmAddLiveProbe?.isoPath === d?.isoPath && state.vmAddLiveProbe?.probe ? 'live' : 'demo';
+    const srcKey = `${d.sourceKind || ''}|${d.sourceFile || ''}|${d.osKey || ''}|${ins.multiLangDemo ? 'multi' : 'single'}|${probeKey}`;
     const opts = getIsoUnattendOptions(d, ins.multiLangDemo);
     const sourceChanged = ins.sourceKey !== srcKey;
     if (sourceChanged) {
       ins.sourceKey = srcKey;
     }
-    if (!opts.editions.some((e) => e.value === ins.edition)) {
+    if (!opts.editions.some((e) => e.value === String(ins.edition || ''))) {
       ins.edition = opts.editions[0].value;
     }
-    if (opts.isSingleLanguage || !opts.languages.some((l) => l.value === ins.language)) {
-      ins.language = opts.languages[0].value;
+    const refreshed = getIsoUnattendOptions(d, ins.multiLangDemo);
+    if (refreshed.isSingleLanguage || !refreshed.languages.some((l) => l.value === ins.language)) {
+      ins.language = refreshed.languages[0].value;
     }
     const targetName = String(state.vmAddCreate.actualName || d.name || 'NewVM').trim();
     if (!String(ins.username || '').trim() || (sourceChanged && ins.username === 'Admin' && targetName.toLowerCase() === 'admin')) {
       ins.username = targetName.toLowerCase() === 'admin' ? 'LocalUser' : 'Admin';
     }
-    return opts;
+    return refreshed;
   }
 
   function clearVmAddInstallTimers() {
@@ -10160,7 +10833,101 @@ export function initUiDesignWorkbench() {
     const runToken = ++state.vmAddInstall.runToken;
     const ins = state.vmAddInstall;
     const optsData = ensureVmAddInstallDefaults();
-    const editionLabel = ins.edition || optsData.editions[0].value;
+    const editionLabel = optsData.editions.find((e) => e.value === ins.edition)?.label || optsData.editions[0].label;
+
+    if (serverAdapter.isLive) {
+      const targetId = state.vmAddCreate.createdVmId || state.selectedVmId;
+      const targetName = state.vmAddCreate.actualName || state.vmAddDraft.name || 'NewVM';
+      const receipt = state.vmAddCreate.liveCreationReceipt;
+      ins.errorMessage = '';
+      ins.phase = 'installing';
+      ins.progress = 8;
+      ins.stageText = '正在生成无人值守应答映像并冷启动虚拟机…';
+      state.vmAddStep = 4;
+      renderVmAddView();
+
+      void (async () => {
+        try {
+          if (!receipt?.$handle) {
+            throw new Error('缺少本次新建虚拟机的原始回执句柄，请直接开启控制台手动安装系统');
+          }
+          await serverAdapter.startUnattendedInstall({
+            creation: receipt,
+            isoPath: state.vmAddDraft.isoPath,
+            generation: Number(state.vmAddDraft.generation) === 1 ? 1 : 2,
+            imageIndex: Math.max(1, Number(ins.edition) || 1),
+            language: ins.language || 'zh-CN',
+            computerName: targetName,
+            administrator: ins.username || 'Admin',
+            password: ins.password || null,
+            autoLogon: Boolean(ins.autoLogon),
+            labConfig: Boolean(ins.bypassChecks),
+            bypassNro: Boolean(ins.bypassChecks)
+          });
+          releaseLiveCreationReceipt();
+          if (state.vmAddInstall.runToken !== runToken) return;
+          ins.progress = 28;
+          ins.stageText = `已启动虚拟机并进入 ${editionLabel} 安装流程…`;
+          syncVmAddStep4LiveDom();
+
+          const poll = async () => {
+            if (state.vmAddInstall.runToken !== runToken || !serverAdapter.isLive || !targetId) return;
+            try {
+              const st = await serverAdapter.getUnattendedInstallStatus(targetId);
+              if (state.vmAddInstall.runToken !== runToken) return;
+              const phase = String(st?.Phase ?? st?.phase ?? 'WaitingForGuest');
+              const errMsg = String(st?.Error ?? st?.error ?? '');
+              if (phase === 'Completed' || phase === 'Exited') {
+                clearVmAddInstallTimers();
+                ins.phase = 'done';
+                ins.progress = 100;
+                ins.stageText = phase === 'Exited' ? '已退出自动安装并清理辅助介质' : '系统已准备就绪';
+                if (state.vmAddOpen && state.vmAddStep === 4) renderVmAddView();
+                return;
+              }
+              if (phase === 'OutcomeUnknown' || (errMsg && phase === 'CleanupPending')) {
+                clearVmAddInstallTimers();
+                ins.phase = 'error';
+                ins.errorMessage = errMsg || '自动安装状态确认超时，可打开控制台继续查看';
+                if (state.vmAddOpen && state.vmAddStep === 4) renderVmAddView();
+                return;
+              }
+              if (phase === 'Preparing') {
+                ins.progress = Math.max(ins.progress, 22);
+                ins.stageText = '正在挂载无人值守应答介质并启动…';
+              } else if (phase === 'WaitingForFirstManualLogon') {
+                ins.progress = Math.max(ins.progress, 88);
+                ins.stageText = '系统安装已接近完成，请打开控制台使用设置的账户首次登录';
+              } else if (phase === 'CleanupPending') {
+                ins.progress = Math.max(ins.progress, 94);
+                ins.stageText = '正在弹出安装介质并清理临时应答文件…';
+              } else {
+                ins.progress = Math.min(82, Math.max(ins.progress + 2, 34));
+                ins.stageText = `正在安装 ${editionLabel}，等待来宾系统首次完成配置…`;
+              }
+              syncVmAddStep4LiveDom();
+              const nextT = setTimeout(() => void poll(), 2000);
+              vmAddInstallTimers.push(nextT);
+            } catch {
+              const nextT = setTimeout(() => void poll(), 3000);
+              vmAddInstallTimers.push(nextT);
+            }
+          };
+          const firstT = setTimeout(() => void poll(), 1500);
+          vmAddInstallTimers.push(firstT);
+        } catch (err) {
+          if (state.vmAddInstall.runToken !== runToken) return;
+          clearVmAddInstallTimers();
+          ins.phase = 'error';
+          ins.progress = 35;
+          ins.stageText = '自动安装未能启动';
+          ins.errorMessage = err?.message || '启动无人值守安装失败，请打开控制台手动安装';
+          renderVmAddView();
+        }
+      })();
+      return;
+    }
+
     if (state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
       const committedId = commitCreatedDemoVm(state.vmAddCreate.pendingSnap);
       state.vmAddCreate.createdVmId = committedId;
@@ -10606,6 +11373,7 @@ export function initUiDesignWorkbench() {
 
   function startVmAddCreationRun(requestedOutcome, opts = {}) {
     clearVmAddCreationTimers();
+    releaseLiveCreationReceipt();
     const runToken = ++state.vmAddCreate.runToken;
     const d = structuredClone(state.vmAddDraft);
     const requestedName = (d.name || '').trim() || 'NewVM';
@@ -10615,6 +11383,169 @@ export function initUiDesignWorkbench() {
     const memoryGb = Math.max(0.5, Number(d.memoryGb) || 8);
     const osType = d.osType || (d.osKey === 'linux' ? 'Linux' : d.osKey === 'other' ? 'Other' : 'Windows');
     const switchLabel = d.switchName || '未连接网络适配器';
+
+    if (serverAdapter.isLive) {
+      const cleanRoot = baseRoot.replace(/[\\/]+$/, '');
+      const homeDir = `${cleanRoot}\\${requestedName}`;
+      const diskModeInt = d.diskMode === 'existing' ? 1 : d.diskMode === 'empty' ? 2 : 0;
+      const diskPath = diskModeInt === 1
+        ? (d.createDiffDisk ? `${homeDir}\\Virtual Hard Disks\\${requestedName}.vhdx` : (d.existingDiskPath || ''))
+        : diskModeInt === 0
+          ? `${homeDir}\\Virtual Hard Disks\\${requestedName}.vhdx`
+          : '';
+      const stages = buildVmAddCreationStages(d, requestedName, homeDir, diskPath, switchLabel);
+      if (stages[0]) stages[0].state = 'running';
+
+      const c = state.vmAddCreate;
+      c.status = 'creating';
+      c.startedAt = performance.now();
+      c.elapsedMs = 0;
+      c.progress = 4;
+      c.createdVmId = '';
+      c.actualName = requestedName;
+      c.nameAdjusted = false;
+      c.homeDir = homeDir;
+      c.diskPath = diskPath;
+      c.switchLabel = switchLabel;
+      c.stages = stages;
+      c.failedStageTitle = '';
+      c.errorMessage = '';
+      c.errorHint = '';
+      c.rollbackSummary = '';
+      c.retainedPaths = [];
+      c.pendingSnap = null;
+      state.vmAddStep = 3;
+      renderVmAddView();
+
+      const stageOrderMap = {
+        ReservingDirectory: 'reserve',
+        WritingConfiguration: 'define',
+        ApplyingHardware: 'compute',
+        CreatingDisk: 'storage',
+        AttachingMedia: 'media',
+        ConfiguringSecurity: 'security'
+      };
+      const applyLiveCreationProgress = (evs) => {
+        if (state.vmAddCreate.runToken !== runToken || c.status !== 'creating') return;
+        const lastEv = evs?.[evs.length - 1];
+        const arg = lastEv?.arguments?.[0];
+        if (!arg) return;
+        const rawStage = String(arg.Stage ?? arg.stage ?? '');
+        const pctVal = Number(arg.Percentage ?? arg.percentage);
+        const mappedKey = stageOrderMap[rawStage];
+        if (mappedKey) {
+          const targetIdx = stages.findIndex((s) => s.key === mappedKey);
+          if (targetIdx >= 0) {
+            stages.forEach((s, idx) => {
+              if (idx < targetIdx) s.state = 'done';
+              else if (idx === targetIdx) s.state = 'running';
+              else s.state = 'pending';
+            });
+            patchVmAddStageRowsDom();
+          }
+        }
+        if (Number.isFinite(pctVal)) {
+          c.progress = Math.max(c.progress, Math.min(98, pctVal));
+        }
+        c.elapsedMs = performance.now() - c.startedAt;
+        syncVmAddStep3LiveDom();
+      };
+
+      void (async () => {
+        try {
+          const memoryMiB = Math.max(32, Math.round(memoryGb * 1024));
+          const sbGuid = d.secureBoot && vmGen === 2 && d.secureBootTemplate
+            ? resolveSecureBootTemplateGuid(d.secureBootTemplate, serverAdapter.state.secureBootTemplates)
+            : null;
+          const params = {
+            Name: requestedName,
+            Path: baseRoot,
+            StoreNewDisksWithVm: true,
+            Version: String(d.version || '12.3'),
+            Generation: vmGen,
+            ProcessorCount: cores,
+            MemoryMiB: memoryMiB,
+            MinimumMemoryMiB: d.dynamicMemory ? Math.min(memoryMiB, osType === 'Windows' ? 2048 : 512) : null,
+            EnableDynamicMemory: Boolean(d.dynamicMemory),
+            EnableSecureBoot: vmGen === 2 && Boolean(d.secureBoot),
+            SecureBootTemplateId: sbGuid,
+            EnableTpm: vmGen === 2 && Boolean(d.tpm),
+            IsolationType: vmGen === 2 ? String(d.isolation || 'Disabled') : 'Disabled',
+            OpenHclIgvmPath: vmGen === 2 && d.isolation === 'OpenHCL' ? String(d.igvmPath || '').trim() : '',
+            DiskMode: diskModeInt,
+            DiskSizeGiB: Math.max(1, Math.round(Number(d.diskSizeGb) || 64)),
+            UseFixedDisk: d.diskType === 'Fixed',
+            VhdPath: diskModeInt === 1 ? String(d.existingDiskPath || '').trim() : '',
+            CreateDifferencingDisk: diskModeInt === 1 && Boolean(d.createDiffDisk),
+            DifferencingDiskRoot: '',
+            IsoPath: String(d.isoPath || '').trim(),
+            SwitchId: d.switchId || null
+          };
+
+          const preErr = await serverAdapter.validateVmCreation(params).catch(() => null);
+          if (state.vmAddCreate.runToken !== runToken) return;
+          if (typeof preErr === 'string' && preErr.trim()) {
+            throw new Error(preErr.trim());
+          }
+
+          const res = await serverAdapter.createVm(params, applyLiveCreationProgress);
+          if (state.vmAddCreate.runToken !== runToken) {
+            if (res?.$handle) void serverAdapter.releaseHandle(res.$handle);
+            return;
+          }
+
+          const createdId = String(res?.VmId ?? res?.vmId ?? '');
+          const actualName = String(res?.ActualName ?? res?.actualName ?? requestedName);
+          const actualDir = String(res?.ConfigurationDirectory ?? res?.configurationDirectory ?? homeDir);
+          const actualDisk = String(res?.DiskPath ?? res?.diskPath ?? diskPath);
+
+          if (createdId) {
+            if (osType) {
+              await serverAdapter.setVmOsType(createdId, osType).catch(() => {});
+            }
+            if (d.nestedVirtualization) {
+              await serverAdapter.saveProcessorSettings(createdId, { ExposeVirtualizationExtensions: true }).catch(() => {});
+            }
+            if (d.snapshotsEnabled === false) {
+              await serverAdapter.executeCheckpointAction(createdId, 'setEnabled', { enabled: false }).catch(() => {});
+            }
+            await serverAdapter.loadVmDetails(createdId, true).catch(() => {});
+            state.selectedVmId = createdId;
+          }
+
+          stages.forEach((s) => {
+            s.state = 'done';
+          });
+          c.status = 'success';
+          c.progress = 100;
+          c.elapsedMs = performance.now() - c.startedAt;
+          c.createdVmId = createdId;
+          c.actualName = actualName;
+          c.nameAdjusted = Boolean(res?.NameAdjusted ?? res?.nameAdjusted);
+          c.homeDir = actualDir;
+          c.diskPath = actualDisk;
+          c.liveCreationReceipt = res;
+          if (res?.Notice ?? res?.notice) {
+            showNotice(res.Notice ?? res.notice, 'info');
+          }
+          renderVmList();
+          renderDashboardSummary();
+          renderVmAddView();
+        } catch (err) {
+          if (state.vmAddCreate.runToken !== runToken) return;
+          const failStage = stages.find((s) => s.state === 'running') || stages[0];
+          if (failStage) failStage.state = 'error';
+          c.status = 'error';
+          c.elapsedMs = performance.now() - c.startedAt;
+          c.failedStageTitle = failStage?.title || '创建虚拟机';
+          c.errorMessage = err?.message || '创建虚拟机失败';
+          c.errorHint = '已按宿主机规则中止或回滚，请调整配置后重试';
+          renderVmAddView();
+        }
+      })();
+      return;
+    }
+
     const outcome = requestedOutcome || state.vmAddCreate.simOutcome || 'success';
     const loopMode = typeof opts.loop === 'boolean' ? opts.loop : Boolean(state.vmAddCreate.loopPreview);
     const instantMode = Boolean(opts.instant);
@@ -10847,6 +11778,37 @@ export function initUiDesignWorkbench() {
     if (!root) return;
     const isBasic = state.vmAddLevel === 'basic';
     const d = state.vmAddDraft;
+    if (serverAdapter.isLive) {
+      ensureLiveVmCreationOptions();
+    }
+    const liveSwitchList = serverAdapter.isLive ? getLiveSwitchList() : [
+      { id: 'Default Switch', name: 'Default Switch' },
+      { id: 'External Switch', name: 'External Switch' }
+    ];
+    if (serverAdapter.isLive && d._switchInitUrl !== (serverAdapter.client?.baseUrl || '')) {
+      d._switchInitUrl = serverAdapter.client?.baseUrl || '';
+      const defSw = liveSwitchList.find((s) => s.name === 'Default Switch') || liveSwitchList[0] || null;
+      d.switchId = defSw ? defSw.id : '';
+      d.switchName = defSw ? defSw.name : '';
+    }
+    const hostCpuMax = serverAdapter.isLive ? Math.max(1, state.hostLogicalCores || serverAdapter.state?.liveHostSnapshot?.sys?.threads || 12) : 12;
+    const hostMemMaxGb = serverAdapter.isLive && serverAdapter.state?.liveHostSnapshot?.sys?.memoryGb
+      ? Math.max(4, Math.floor(serverAdapter.state.liveHostSnapshot.sys.memoryGb))
+      : 32;
+    d.cpuCount = Math.max(1, Math.min(hostCpuMax, Number(d.cpuCount) || 4));
+    d.memoryGb = Math.max(1, Math.min(hostMemMaxGb, Number(d.memoryGb) || 4));
+    const versionOptions = serverAdapter.isLive && state.vmAddLiveOptions?.versions?.length
+      ? [...state.vmAddLiveOptions.versions].sort((a, b) => parseFloat(b) - parseFloat(a))
+      : ['12.3', '12.0', '11.0', '10.0'];
+    if (versionOptions.length > 0 && !versionOptions.includes(String(d.version || ''))) {
+      d.version = versionOptions[0];
+    }
+    const isolationOptions = serverAdapter.isLive && state.vmAddLiveOptions?.isolationTypes?.length
+      ? Array.from(new Set(['Disabled', ...state.vmAddLiveOptions.isolationTypes]))
+      : ['Disabled', 'TrustedLaunch', 'VBS', 'SNP', 'TDX', 'RME', 'OpenHCL'];
+    if (!isolationOptions.includes(d.isolation)) {
+      d.isolation = 'Disabled';
+    }
 
     const osIconMap = {
       win11: '/ui-design/os/Windows.svg',
@@ -10881,10 +11843,14 @@ export function initUiDesignWorkbench() {
 
     const parseSourceFile = async (fileOrName) => {
       const isFileObj = fileOrName && typeof fileOrName === 'object' && 'name' in fileOrName;
-      const clean = String(isFileObj ? fileOrName.name : fileOrName || '').trim();
+      const clean = String(isFileObj ? (fileOrName.path || fileOrName.name || '') : fileOrName || '').trim();
       const base = clean.split(/[\\/]/).filter(Boolean).pop() || clean;
       const lower = base.toLowerCase();
       if (!clean) return false;
+      if (serverAdapter.isLive && isFileObj && !fileOrName.path) {
+        state.vmAddError = '网页端连接模式无法直接读取本地拖入文件的宿主机路径，请点击虚线框通过宿主机文件浏览器选择';
+        return false;
+      }
       state.vmAddError = '';
 
       const applyMediaOsPreset = (lowerText, fallbackName) => {
@@ -10980,7 +11946,12 @@ export function initUiDesignWorkbench() {
         d.sourceFile = clean;
         d.diskMode = 'iso';
         d.isoPath = clean;
+        d.existingDiskPath = '';
+        d.createDiffDisk = false;
         applyMediaOsPreset(lower, base.replace(/\.iso$/i, '') || 'NewVM');
+        if (serverAdapter.isLive) {
+          triggerLiveInstallMediaProbe(clean, d.generation);
+        }
         state.vmAddStep = 2;
         state.vmAddConfigExpanded = false;
         return true;
@@ -10991,6 +11962,8 @@ export function initUiDesignWorkbench() {
         d.sourceFile = clean;
         d.diskMode = 'existing';
         d.existingDiskPath = clean;
+        d.isoPath = '';
+        state.vmAddLiveProbe = null;
         d.createDiffDisk = false;
         applyMediaOsPreset(lower, base.replace(/\.(vhdx|vhd)$/i, '') || 'DiskVM');
         if (lower.endsWith('.vhd') && state.vmAddHostArch !== 'arm64' && /win(dows)?[\s._-]*7|vista|xp|2008|legacy/i.test(lower)) {
@@ -11010,9 +11983,6 @@ export function initUiDesignWorkbench() {
     };
 
     const sourcePlanText = () => {
-      if (d.sourceKind === 'import') {
-        return '已识别为虚拟机导出包 / 配置目录，将自动还原原有配置、快照与磁盘位置（4 核 / 4 GB / 2 代）';
-      }
       if (d.sourceKind === 'disk') {
         return d.createDiffDisk
           ? '已识别为虚拟硬盘，将以差异磁盘方式挂载（保留原盘不变）'
@@ -11054,10 +12024,10 @@ export function initUiDesignWorkbench() {
 
     const step1BodyHtml = step === 1 ? `
       <div class="vm-add-step-body is-fill">
-        <div class="vm-add-dropzone ${dropVariant === 'frameless' ? 'is-frameless' : ''}" data-vm-dropzone title="点击选择或将安装媒介拖到这里">
+        <div class="vm-add-dropzone ${dropVariant === 'frameless' ? 'is-frameless' : ''}" data-vm-dropzone title="${serverAdapter.isLive ? '点击浏览宿主机上的 .iso / .vhd / .vhdx 文件' : '点击选择或将安装媒介拖到这里'}">
           <input type="file" id="vmAddFileInput" accept=".iso,.vhdx,.vhd" hidden />
           ${dropVisualHtml}
-          <div class="vm-add-dropzone-title">支持 .iso、.vhd、.vhdx</div>
+          <div class="vm-add-dropzone-title">${serverAdapter.isLive ? '浏览宿主机 .iso、.vhd、.vhdx 文件' : '支持 .iso、.vhd、.vhdx'}</div>
         </div>
       </div>
     ` : '';
@@ -11244,9 +12214,9 @@ export function initUiDesignWorkbench() {
             <div class="isa-card-row">
               ${renderSettingLabelHtml('Hyper-V 配置版本', verInfoDesc, verInfoReason)}
               <select class="winui-select" id="vmAddVersionSelect">
-                ${['12.3', '12.0', '11.0', '10.0'].map((v) => {
+                ${versionOptions.map((v) => {
                   const verBlocked = isGen2 && d.isolation === 'OpenHCL' && parseFloat(v) < 12.0;
-                  return `<option value="${v}" ${d.version === v ? 'selected' : ''} ${verBlocked ? 'disabled' : ''}>${v}</option>`;
+                  return `<option value="${escapeHtmlText(v)}" ${d.version === v ? 'selected' : ''} ${verBlocked ? 'disabled' : ''}>${escapeHtmlText(v)}</option>`;
                 }).join('')}
               </select>
             </div>
@@ -11306,9 +12276,11 @@ export function initUiDesignWorkbench() {
             <div class="isa-card-row">
               ${renderSettingLabelHtml('虚拟交换机', '选择新虚拟机网络适配器连接的虚拟交换机，选择未连接时仍会创建未插线网卡')}
               <select class="winui-select" id="vmAddSwitchSelect">
-                <option value="Default Switch" ${d.switchName === 'Default Switch' ? 'selected' : ''}>Default Switch</option>
-                <option value="External Switch" ${d.switchName === 'External Switch' ? 'selected' : ''}>External Switch</option>
-                <option value="" ${!d.switchName ? 'selected' : ''}>未连接</option>
+                ${liveSwitchList.map((sw) => {
+                  const sel = serverAdapter.isLive ? d.switchId === sw.id : d.switchName === sw.name;
+                  return `<option value="${escapeHtmlText(sw.id)}" ${sel ? 'selected' : ''}>${escapeHtmlText(sw.name)}</option>`;
+                }).join('')}
+                <option value="" ${(serverAdapter.isLive ? !d.switchId : !d.switchName) ? 'selected' : ''}>未连接</option>
               </select>
             </div>
           </div>
@@ -11345,9 +12317,9 @@ export function initUiDesignWorkbench() {
             <div class="isa-card-row">
               ${renderSettingLabelHtml('硬件隔离模式', isolationDesc, isolationReason, 'hard')}
               <select class="winui-select" id="vmAddIsolationSelect" ${!isGen2 ? 'disabled' : ''}>
-                ${['Disabled', 'TrustedLaunch', 'VBS', 'SNP', 'TDX', 'RME', 'OpenHCL'].map((mode) => {
+                ${isolationOptions.map((mode) => {
                   const label = mode === 'Disabled' ? '关闭' : mode;
-                  return `<option value="${mode}" ${d.isolation === mode ? 'selected' : ''}>${label}</option>`;
+                  return `<option value="${escapeHtmlText(mode)}" ${d.isolation === mode ? 'selected' : ''}>${escapeHtmlText(label)}</option>`;
                 }).join('')}
               </select>
             </div>
@@ -11398,8 +12370,8 @@ export function initUiDesignWorkbench() {
                 <div class="os-picker-grid" id="vmAddOsGrid"></div>
               </div>
             </div>
-            ${renderEnergyCard('cpu', 'CPU 数量', '', 1, 12, d.cpuCount, '核')}
-            ${renderEnergyCard('mem', '内存容量', '', 1, 32, d.memoryGb, 'GB')}
+            ${renderEnergyCard('cpu', 'CPU 数量', '', 1, hostCpuMax, d.cpuCount, '核')}
+            ${renderEnergyCard('mem', '内存容量', '', 1, hostMemMaxGb, d.memoryGb, 'GB')}
             ${renderEnergyCard('disk', '磁盘容量', '', 20, 512, d.diskSizeGb, 'GB', isDiskDisabled, diskReadonlyHtml)}
           </div>
           <button type="button" class="vm-add-adv-expander ${state.vmAddConfigExpanded ? 'is-open' : ''}" id="vmAddToggleAdv">
@@ -12182,11 +13154,20 @@ export function initUiDesignWorkbench() {
     document.getElementById('vmAddCancel')?.addEventListener('click', closeAdd);
 
     document.getElementById('vmBasicBrowseBtn')?.addEventListener('click', async () => {
+      if (serverAdapter.isLive) {
+        const picked = await openHostFsPicker({
+          client: serverAdapter.client,
+          title: '选择安装媒介（.iso / .vhd / .vhdx）',
+          mode: 'file',
+          ext: '.iso,.vhd,.vhdx',
+          initialPath: d.path || resolveAppDefaultVmPath()
+        });
+        if (!picked) return;
+        await parseSourceFile(picked);
+        renderVmAddView();
+        return;
+      }
       await parseSourceFile('D:\\ISOs\\Win11_24H2_ARM64.iso');
-      renderVmAddView();
-    });
-    document.getElementById('vmBasicBrowseFolderBtn')?.addEventListener('click', async () => {
-      await parseSourceFile('D:\\Exports\\Ubuntu-Backup');
       renderVmAddView();
     });
     root.querySelectorAll('[data-vm-skip]').forEach((btn) => {
@@ -12195,6 +13176,9 @@ export function initUiDesignWorkbench() {
         d.sourceKind = 'empty';
         d.sourceFile = '';
         d.diskMode = 'new';
+        d.isoPath = '';
+        d.existingDiskPath = '';
+        state.vmAddLiveProbe = null;
         d.osKey = 'win11';
         d.osType = 'Windows';
         d.name = 'NewVM';
@@ -12284,8 +13268,8 @@ export function initUiDesignWorkbench() {
         if (!Number.isNaN(parsed)) syncUi(parsed);
       });
     };
-    bindBarSlider('cpu', 1, 12, 1, (v) => { d.cpuCount = v; });
-    bindBarSlider('mem', 1, 32, 1, (v) => { d.memoryGb = v; });
+    bindBarSlider('cpu', 1, hostCpuMax, 1, (v) => { d.cpuCount = v; });
+    bindBarSlider('mem', 1, hostMemMaxGb, 1, (v) => { d.memoryGb = v; });
     bindBarSlider('disk', 20, 512, 4, (v) => { d.diskSizeGb = v; });
     document.getElementById('vmAddDynMemSwitch')?.addEventListener('click', () => {
       d.dynamicMemory = !d.dynamicMemory;
@@ -12318,12 +13302,19 @@ export function initUiDesignWorkbench() {
       });
     });
     document.getElementById('vmAddSwitchSelect')?.addEventListener('change', (e) => {
-      d.switchName = e.target.value;
+      const val = e.target.value;
+      if (serverAdapter.isLive) {
+        d.switchId = val;
+        const matched = liveSwitchList.find((s) => s.id === val);
+        d.switchName = matched ? matched.name : '';
+      } else {
+        d.switchName = val;
+      }
     });
     document.getElementById('vmAddVersionSelect')?.addEventListener('change', (e) => {
       d.version = e.target.value;
       if (isGen2 && d.isolation === 'OpenHCL' && parseFloat(d.version || '0') < 12.0) {
-        d.version = '12.3';
+        d.version = versionOptions[0] || '12.3';
         e.target.value = d.version;
       }
     });
@@ -12338,7 +13329,20 @@ export function initUiDesignWorkbench() {
     document.getElementById('vmAddIgvmPath')?.addEventListener('input', (e) => {
       d.igvmPath = e.target.value;
     });
-    document.getElementById('vmAddPickIgvm')?.addEventListener('click', () => {
+    document.getElementById('vmAddPickIgvm')?.addEventListener('click', async () => {
+      if (serverAdapter.isLive) {
+        const picked = await openHostFsPicker({
+          client: serverAdapter.client,
+          title: '选择 OpenHCL IGVM 固件文件',
+          mode: 'file',
+          ext: '.bin,.igvm',
+          initialPath: d.igvmPath || 'C:\\Windows\\System32'
+        });
+        if (!picked) return;
+        d.igvmPath = picked;
+        renderVmAddView();
+        return;
+      }
       d.igvmPath = 'C:\\Windows\\System32\\openhcl.igvm';
       renderVmAddView();
     });
@@ -12348,6 +13352,9 @@ export function initUiDesignWorkbench() {
         if (state.vmAddHostArch === 'arm64' && nextGen === 1) return;
         d.generation = nextGen;
         normalizeVmAddConstraints();
+        if (serverAdapter.isLive && d.sourceKind === 'iso' && d.isoPath) {
+          triggerLiveInstallMediaProbe(d.isoPath, d.generation);
+        }
         renderVmAddView();
       });
     });
@@ -12369,8 +13376,21 @@ export function initUiDesignWorkbench() {
       renderVmAddView();
     });
     root.querySelectorAll('[data-vm-dropzone]').forEach((dropzone) => {
-      dropzone.addEventListener('click', (e) => {
+      dropzone.addEventListener('click', async (e) => {
         if (e.target === fileInput) return;
+        if (serverAdapter.isLive) {
+          const picked = await openHostFsPicker({
+            client: serverAdapter.client,
+            title: '选择安装媒介（.iso / .vhd / .vhdx）',
+            mode: 'file',
+            ext: '.iso,.vhd,.vhdx',
+            initialPath: d.path || resolveAppDefaultVmPath()
+          });
+          if (!picked) return;
+          await parseSourceFile(picked);
+          renderVmAddView();
+          return;
+        }
         fileInput?.click();
       });
       dropzone.addEventListener('dragover', (e) => {
@@ -12491,7 +13511,20 @@ export function initUiDesignWorkbench() {
       d.path = e.target.value;
       d.manualPathEdited = true;
     });
-    document.getElementById('vmAddPickPath')?.addEventListener('click', () => {
+    document.getElementById('vmAddPickPath')?.addEventListener('click', async () => {
+      if (serverAdapter.isLive) {
+        const picked = await openHostFsPicker({
+          client: serverAdapter.client,
+          title: '选择虚拟机存放位置',
+          mode: 'dir',
+          initialPath: d.path || resolveAppDefaultVmPath()
+        });
+        if (!picked) return;
+        d.path = picked;
+        d.manualPathEdited = true;
+        renderVmAddView();
+        return;
+      }
       const idx = UNIFIED_VM_PATH_FALLBACKS.indexOf(d.path);
       d.path = UNIFIED_VM_PATH_FALLBACKS[(idx + 1) % UNIFIED_VM_PATH_FALLBACKS.length];
       d.manualPathEdited = true;
@@ -12565,7 +13598,7 @@ export function initUiDesignWorkbench() {
       startVmAddCreationRun(state.vmAddCreate.simOutcome || 'success', { loop: false });
     });
     const closeWizardToVm = ({ keepInstalling = false } = {}) => {
-      if (state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
+      if (!serverAdapter.isLive && state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
         const committedId = commitCreatedDemoVm(state.vmAddCreate.pendingSnap);
         state.vmAddCreate.createdVmId = committedId;
         state.vmAddCreate.pendingSnap = null;
@@ -12576,6 +13609,10 @@ export function initUiDesignWorkbench() {
       clearVmAddCreationTimers();
       if (!keepInstalling) {
         clearVmAddInstallTimers();
+        if (serverAdapter.isLive && targetId && state.vmAddStep === 4 && state.vmAddInstall.phase === 'installing') {
+          void serverAdapter.exitUnattendedInstall(targetId).catch(() => {});
+        }
+        releaseLiveCreationReceipt();
         state.vmAddInstall.phase = 'config';
         state.vmAddInstall.loopPreview = false;
         state.vmAddInstall.progress = 0;
@@ -12584,7 +13621,8 @@ export function initUiDesignWorkbench() {
       }
       if (vm) {
         state.selectedVmId = vm.id;
-        activateDemoVm(vm.id);
+        if (serverAdapter.isLive) void safeLoadVmDetails(vm.id);
+        else activateDemoVm(vm.id);
       }
       state.activeTabKey = 'overview';
       state.vmAddOpen = false;
@@ -12605,13 +13643,16 @@ export function initUiDesignWorkbench() {
     });
     document.getElementById('vmAddCreateNextStep4Btn')?.addEventListener('click', () => {
       clearVmAddCreationTimers();
-      if (state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
+      if (!serverAdapter.isLive && state.vmAddCreate.status === 'success' && !state.vmAddCreate.createdVmId && state.vmAddCreate.pendingSnap) {
         const committedId = commitCreatedDemoVm(state.vmAddCreate.pendingSnap);
         state.vmAddCreate.createdVmId = committedId;
         state.vmAddCreate.pendingSnap = null;
         state.selectedVmId = committedId;
         renderVmList();
         renderDashboardSummary();
+      }
+      if (serverAdapter.isLive && d.isoPath) {
+        triggerLiveInstallMediaProbe(d.isoPath, d.generation);
       }
       ensureVmAddInstallDefaults();
       state.vmAddInstall.phase = 'config';
@@ -12624,7 +13665,7 @@ export function initUiDesignWorkbench() {
     });
 
     const syncVmAddUnattendValidationUi = () => {
-      const msg = validateVmAddUnattend(state.vmAddInstall, state.vmAddCreate.actualName || d.name || 'NewVM');
+      const msg = validateVmAddUnattend(state.vmAddInstall, state.vmAddCreate.actualName || d.name || 'NewVM', unattendOpts?.selectedMeta || null);
       const banner = document.getElementById('vmAddUnattendErrorBanner');
       const errText = document.getElementById('vmAddUnattendErrorText');
       const startBtn = document.getElementById('vmAddUnattendStartBtn');
@@ -12636,6 +13677,8 @@ export function initUiDesignWorkbench() {
 
     document.getElementById('vmAddUnattendEdition')?.addEventListener('change', (e) => {
       state.vmAddInstall.edition = e.target.value;
+      if (serverAdapter.isLive) renderVmAddView();
+      else syncVmAddUnattendValidationUi();
     });
     document.getElementById('vmAddUnattendLang')?.addEventListener('change', (e) => {
       state.vmAddInstall.language = e.target.value;
@@ -12723,6 +13766,15 @@ export function initUiDesignWorkbench() {
     document.getElementById('vmAddInstallConsoleBtn')?.addEventListener('click', () => {
       const targetId = state.vmAddCreate.createdVmId || state.selectedVmId;
       const vm = activeVms.find((item) => item.id === targetId) || activeVms[0];
+      if (serverAdapter.isLive) {
+        if (vm) {
+          state.selectedVmId = vm.id;
+          renderVmList();
+          renderDashboardSummary();
+        }
+        void openVmConsole(preferredConsoleMode());
+        return;
+      }
       if (vm) {
         vm.running = true;
         state.selectedVmId = vm.id;
@@ -12807,70 +13859,6 @@ export function initUiDesignWorkbench() {
         startVmAddCreationRun(mode, { loop: false });
       });
     });
-
-    document.getElementById('vmImportPickFolder')?.addEventListener('click', () => {
-      d.importSource = 'D:\\Hyper-V\\Exports\\Ubuntu-Backup';
-      renderVmAddView();
-    });
-    document.getElementById('vmImportPickZip')?.addEventListener('click', () => {
-      d.importSource = 'D:\\Hyper-V\\Exports\\Ubuntu-Backup.zip';
-      renderVmAddView();
-    });
-    document.getElementById('vmImportConfirmBtn')?.addEventListener('click', () => {
-      const vmId = `import-${Date.now().toString(16)}`;
-      const base = {
-        id: vmId,
-        name: 'Ubuntu-Backup',
-        osImage: '/ui-design/os/Ubuntu.svg',
-        running: false,
-        stateText: '已关机',
-        uptime: '00:00:00',
-        liveUptime: '00:12:00',
-        cores: 4,
-        memoryGb: 4,
-        usedMemoryGb: 0,
-        generation: 2,
-        gen: 2,
-        versionText: '版本 12.3',
-        generationText: '',
-        osText: 'Ubuntu',
-        gpuText: '',
-        ipWhenRunning: '172.24.118.152',
-        ipv6WhenRunning: 'fe80::215:5dff:fe01:9002',
-        gpus: [],
-        storageItems: [
-          {
-            id: `st-${vmId}-0`,
-            driveType: 'HardDisk',
-            diskType: 'Virtual',
-            vhdType: 'Dynamic',
-            vhdFormat: '动态扩展',
-            displayName: 'Ubuntu-Backup.vhdx',
-            sizeText: '18.2 GB',
-            capacityText: '64 GB',
-            controllerType: 'SCSI',
-            controllerNumber: 0,
-            controllerLocation: 0,
-            path: 'D:\\Hyper-V\\Exports\\Ubuntu-Backup\\Ubuntu-Backup.vhdx',
-            hasIsoMedia: false,
-            isPassthroughStale: false,
-            expanded: false
-          }
-        ],
-        disks: [],
-        adapters: [{ key: `net-${vmId}-0`, title: '网络适配器', subtitle: 'Default Switch', mac: '00155D019002' }]
-      };
-      state.gpuAssignmentsByVm[vmId] = [];
-      state.pcieDevicesByVm[vmId] = [];
-      activeVms.unshift(base);
-      state.selectedVmId = vmId;
-      state.vmAddOpen = false;
-      activateDemoVm(vmId);
-      syncVmAddVisibility();
-      renderVmList();
-      renderDashboardSummary();
-      renderActiveWorkspace();
-    });
   }
 
   document.getElementById('vmAddBtn')?.addEventListener('click', () => {
@@ -12882,7 +13870,11 @@ export function initUiDesignWorkbench() {
         clearVmAddCreationTimers();
         clearVmAddInstallTimers();
       }
+      releaseLiveCreationReceipt();
     } else {
+      if (serverAdapter.isLive) {
+        ensureLiveVmCreationOptions();
+      }
       if (state.vmAddStep >= 3 && state.vmAddCreate.status !== 'creating' && state.vmAddInstall.phase !== 'installing') {
         cancelVmAddCreation(1);
       }
@@ -14068,6 +15060,9 @@ export function initUiDesignWorkbench() {
     }
     if (vmScreenTrigger === 'refresh') {
       state.vmScreenRefreshSeq += 1;
+      if (serverAdapter.isLive && vm?.running) {
+        void requestLiveVmScreenshot(vm, true);
+      }
       handledVmScreen = true;
     } else if (vmScreenTrigger === 'open') {
       if (ensureDemoVmRunning()) {
