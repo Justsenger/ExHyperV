@@ -54,10 +54,10 @@ public sealed class PowerAndDisplayChecks
         try
         {
             string arch = LinuxGpuPvBundleService.GetTargetArchitecture();
-            var valid = LinuxGpuPvTests.BuildBundleZip(Path.Combine(directory.FullName, "valid.zip"), arch);
+            var valid = LinuxGpuPvTests.BuildBundleZip(Path.Combine(directory.FullName, "valid.zip"), arch, version: "v0.3.0");
             var result = await c.CallAsync(() => VmGpuService.InspectLinuxGpuPvBundleAsync(valid, c.Token));
             c.Require(result.HasData, "有效包：" + result.Error);
-            c.Equal((arch, "v0.1.1", 1), (result.Data!.Architecture, result.Data.Version, result.Data.KernelCount), "清单元数据");
+            c.Equal((arch, "v0.3.0", 1), (result.Data!.Architecture, result.Data.Version, result.Data.KernelCount), "清单元数据");
             var corrupt = LinuxGpuPvTests.BuildBundleZip(Path.Combine(directory.FullName, "corrupt.zip"), arch, corruptProbeChecksum: true);
             var rejected = await c.CallAsync(() => VmGpuService.InspectLinuxGpuPvBundleAsync(corrupt, c.Token));
             c.Require(!rejected.HasData && rejected.ErrorKind == ApiErrorKind.InvalidArgument, "拒绝校验和错误的包");

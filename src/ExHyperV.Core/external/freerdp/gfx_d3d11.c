@@ -2262,8 +2262,8 @@ int console_gfx_selftest(void) {
     if (!c2 || !exhv_is_gfx_d3d11(c2)) { if (c2) exhv_destroy(c2); return 930; }
     RdpgfxClientContext r2; memset(&r2, 0, sizeof(r2));
     if (!console_gfx_connect(c2, &r2) || !exhv_gpu_open(c2, NULL, NULL)) { console_gfx_disconnect(c2, &r2); exhv_destroy(c2); return 931; }
-    RDPGFX_RESET_GRAPHICS_PDU rg2 = { .width = 256, .height = 256 };
-    RDPGFX_CREATE_SURFACE_PDU cs2 = { .surfaceId = 0, .width = 256, .height = 256, .pixelFormat = GFX_PIXEL_FORMAT_XRGB_8888 };
+    RDPGFX_RESET_GRAPHICS_PDU rg2 = { .width = 64, .height = 64 };
+    RDPGFX_CREATE_SURFACE_PDU cs2 = { .surfaceId = 0, .width = 64, .height = 64, .pixelFormat = GFX_PIXEL_FORMAT_XRGB_8888 };
     RDPGFX_MAP_SURFACE_TO_OUTPUT_PDU mo2 = { .surfaceId = 0, .outputOriginX = 0, .outputOriginY = 0 };
     r2.ResetGraphics(&r2, &rg2); r2.CreateSurface(&r2, &cs2); r2.MapSurfaceToOutput(&r2, &mo2);
 
@@ -2284,7 +2284,7 @@ int console_gfx_selftest(void) {
     InterlockedExchange(&c2->connectedNotified, 1);
     exhv_frame* cap420 = exhv_capture_frame(c2);
     InterlockedExchange(&c2->connectedNotified, 0);
-    if (!cap420 || cap420->width != 256 || cap420->height != 256) {
+    if (!cap420 || cap420->width != 64 || cap420->height != 64) {
         if (cap420) exhv_frame_release(cap420);
         exhv_gpu_close(c2); console_gfx_disconnect(c2, &r2); exhv_destroy(c2);
         return 932;

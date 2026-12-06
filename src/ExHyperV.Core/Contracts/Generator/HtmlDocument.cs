@@ -311,7 +311,7 @@ internal static partial class ApiDocument
             if (line.StartsWith("```", StringComparison.Ordinal))
             {
                 Flush(); EndList(); var code = new StringBuilder();
-                while (++i < lines.Length && !lines[i].StartsWith("```", StringComparison.Ordinal)) code.AppendLine(lines[i]);
+                while (++i < lines.Length && !lines[i].StartsWith("```", StringComparison.Ordinal)) code.Append(lines[i]).Append('\n');
                 result.Append("<pre><code>").Append(H(code.ToString().TrimEnd())).Append("</code></pre>");
             }
             else if (Regex.Match(line, @"^(#{3,6}) (.+)$") is { Success: true } heading)
