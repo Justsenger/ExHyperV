@@ -505,7 +505,7 @@
                                         "name":  "for You",
                                         "devices":  [
                                                         {
-                                                            "name":  "FydeOS Fydetab Duo (23.1)",
+                                                            "name":  "FydeOS Fydetab Duo",
                                                             "codename":  "fydeos-you-fydetab-duo",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-28",
@@ -522,7 +522,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Go 4 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Go 4",
                                                             "codename":  "fydeos-you-surface-go-4",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-30",
@@ -539,7 +539,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Go 3 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Go 3",
                                                             "codename":  "fydeos-you-surface-go-3",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-30",
@@ -556,7 +556,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Go 2 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Go 2",
                                                             "codename":  "fydeos-you-surface-go-2",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-30",
@@ -573,7 +573,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Go (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Go",
                                                             "codename":  "fydeos-you-surface-go",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-30",
@@ -590,7 +590,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Pro 8 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Pro 8",
                                                             "codename":  "fydeos-you-surface-pro-8",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-29",
@@ -607,7 +607,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Pro 7+ (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Pro 7+",
                                                             "codename":  "fydeos-you-surface-pro-7-plus",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-29",
@@ -624,7 +624,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Pro 7 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Pro 7",
                                                             "codename":  "fydeos-you-surface-pro-7",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-29",
@@ -641,7 +641,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Pro 6 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Pro 6",
                                                             "codename":  "fydeos-you-surface-pro-6",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-29",
@@ -658,7 +658,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Pro 5 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Pro 5",
                                                             "codename":  "fydeos-you-surface-pro-5",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-29",
@@ -675,7 +675,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Pro 4 (23.1)",
+                                                            "name":  "FydeOS Microsoft Surface Pro 4",
                                                             "codename":  "fydeos-you-surface-pro-4",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-29",
@@ -692,7 +692,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Microsoft Surface Pro 3 (19.0-SP1)",
+                                                            "name":  "FydeOS Microsoft Surface Pro 3",
                                                             "codename":  "fydeos-you-surface-pro-3",
                                                             "release_version":  "19.0-SP1",
                                                             "release_date":  "2024-12-31",
@@ -709,7 +709,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Chromebook Pixel 2013 (14.0)",
+                                                            "name":  "FydeOS Chromebook Pixel 2013",
                                                             "codename":  "fydeos-you-chromebook-pixel-2013",
                                                             "release_version":  "14.0",
                                                             "release_date":  "2022-02-09",
@@ -726,7 +726,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Chromebook Pixel 2015 (18.1)",
+                                                            "name":  "FydeOS Chromebook Pixel 2015",
                                                             "codename":  "fydeos-you-chromebook-pixel-2015",
                                                             "release_version":  "18.1",
                                                             "release_date":  "2024-07-09",
@@ -743,7 +743,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS itNT 72 Go / Jumper EZPad Go (15.1)",
+                                                            "name":  "FydeOS itNT 72 Go / Jumper EZPad Go",
                                                             "codename":  "fydeos-you-itnt-72-go",
                                                             "release_version":  "15.1",
                                                             "release_date":  "2022-10-26",
@@ -760,7 +760,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS itNT X / KNote X (15.1)",
+                                                            "name":  "FydeOS itNT X / KNote X",
                                                             "codename":  "fydeos-you-itnt-x",
                                                             "release_version":  "15.1",
                                                             "release_date":  "2022-10-26",
@@ -777,7 +777,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS itNT 80 Go / Chuwi UBook 11.6 (15.1)",
+                                                            "name":  "FydeOS itNT 80 Go / Chuwi UBook 11.6",
                                                             "codename":  "fydeos-you-itnt-80-go",
                                                             "release_version":  "15.1",
                                                             "release_date":  "2022-10-26",
@@ -794,7 +794,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS GPD Pocket 2 (15.1)",
+                                                            "name":  "FydeOS GPD Pocket 2",
                                                             "codename":  "fydeos-you-gpd-pocket-2",
                                                             "release_version":  "15.1",
                                                             "release_date":  "2022-10-26",
@@ -811,7 +811,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Pinebook Pro (14.2)",
+                                                            "name":  "FydeOS Pinebook Pro",
                                                             "codename":  "fydeos-you-pinebook-pro",
                                                             "release_version":  "14.2",
                                                             "release_date":  "2022-05-23",
@@ -828,7 +828,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS HONOR MagicBook 2019 (15.1)",
+                                                            "name":  "FydeOS HONOR MagicBook 2019",
                                                             "codename":  "fydeos-you-honor-magicbook-2019",
                                                             "release_version":  "15.1",
                                                             "release_date":  "2022-10-26",
@@ -851,7 +851,7 @@
                                         "name":  "for SBC",
                                         "devices":  [
                                                         {
-                                                            "name":  "FydeOS Raspberry Pi 5 / 500 / 500+ (23.1)",
+                                                            "name":  "FydeOS Raspberry Pi 5 / 500 / 500+",
                                                             "codename":  "fydeos-sbc-raspberry-pi-5",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-10-30",
@@ -868,7 +868,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Raspberry Pi 400 / Pi 4 (23.1)",
+                                                            "name":  "FydeOS Raspberry Pi 400 / Pi 4",
                                                             "codename":  "fydeos-sbc-raspberry-pi-4",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-11-21",
@@ -885,7 +885,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Orange Pi 5 Family (23.1)",
+                                                            "name":  "FydeOS Orange Pi 5 Family",
                                                             "codename":  "fydeos-sbc-orange-pi-5",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-11-16",
@@ -902,7 +902,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Radxa Rock 5 Family (23.1)",
+                                                            "name":  "FydeOS Radxa Rock 5 Family",
                                                             "codename":  "fydeos-sbc-radxa-rock-5",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-11-16",
@@ -919,7 +919,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS Khadas Edge2 (23.1)",
+                                                            "name":  "FydeOS Khadas Edge2",
                                                             "codename":  "fydeos-sbc-khadas-edge2",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-11-21",
@@ -936,7 +936,7 @@
                                                             "build_number":  null
                                                         },
                                                         {
-                                                            "name":  "FydeOS XpressReal T3 (23.1)",
+                                                            "name":  "FydeOS XpressReal T3",
                                                             "codename":  "fydeos-sbc-xpressreal-t3",
                                                             "release_version":  "23.1",
                                                             "release_date":  "2026-11-16",
