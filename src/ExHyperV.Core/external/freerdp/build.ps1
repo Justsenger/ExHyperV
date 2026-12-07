@@ -13,6 +13,13 @@ if($work.StartsWith($dep,[StringComparison]::OrdinalIgnoreCase)){throw 'Use a de
 $source="$dep/upstream"
 $revision=(& git -C $source rev-parse HEAD).Trim()
 if($revision -ne '97eff6ddfbbfaa8e42a126d362686bd001ff8bdc'){throw 'Expected the pinned FreeRDP 3.32.2 source.'}
+# Apply `freerdp-vmconnect-accept-rdp.patch` for Hyper-V/xrdp enhanced-session RDP protocol fallback.
+$vmConnectPatch=Join-Path $PSScriptRoot 'patches/freerdp-vmconnect-accept-rdp.patch'
+& git -C $source apply --reverse --check $vmConnectPatch 2>$null
+if($LASTEXITCODE -ne 0){
+    & git -C $source apply $vmConnectPatch
+    if($LASTEXITCODE -ne 0){throw 'The FreeRDP VmConnect patch does not apply to the pinned source.'}
+}
 $llvm="$dep/tools/llvm-mingw-20261020-ucrt-aarch64/bin"
 $cmake="$dep/tools/cmake-4.4.4-windows-arm64/bin/cmake.exe"
 $prefix="$work/prefix"
