@@ -2,8 +2,8 @@
   "schema_version": 1,
   "os_id": "unraid",
   "os_type": "Unraid",
-  "checked_on": "2026-12-06",
-  "scope_note": "当前维护与安全更新系列各取最新稳定 ZIP，另收录 6.12 系列归档末版。",
+  "checked_on": "2026-12-07",
+  "scope_note": "收录官方公开列表全部分支末版（7.4.1、7.3.6、7.2.9、7.1.4、7.0.1、6.12.15、6.11.5）的 USB ZIP 直链与 SHA-256。",
   "category": {
     "name": "Unraid",
     "icon": "Unraid",
@@ -45,10 +45,74 @@
             }
           },
           {
+            "name": "Unraid 7.2.9",
+            "codename": "unraid-7-2-9",
+            "release_version": "7.2.9",
+            "release_date": "2026-10-23",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.unraid.net/json?includePublic=1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://docs.unraid.net/unraid-os/download_list/"
+            }
+          },
+          {
+            "name": "Unraid 7.1.4",
+            "codename": "unraid-7-1-4",
+            "release_version": "7.1.4",
+            "release_date": "2025-06-18",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.unraid.net/json?includePublic=1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://docs.unraid.net/unraid-os/download_list/"
+            }
+          },
+          {
+            "name": "Unraid 7.0.1",
+            "codename": "unraid-7-0-1",
+            "release_version": "7.0.1",
+            "release_date": "2025-02-25",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.unraid.net/json?includePublic=1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://docs.unraid.net/unraid-os/download_list/"
+            }
+          },
+          {
             "name": "Unraid 6.12.15",
             "codename": "unraid-6-12-15",
             "release_version": "6.12.15",
             "release_date": "2025-01-21",
+            "lifecycle": "eol_classic",
+            "source": "https://releases.unraid.net/json?includePublic=1",
+            "evidence": "official-release-index",
+            "architectures": [
+              "x64"
+            ],
+            "default_architecture": "x64",
+            "architecture_sources": {
+              "x64": "https://docs.unraid.net/unraid-os/download_list/"
+            }
+          },
+          {
+            "name": "Unraid 6.11.5",
+            "codename": "unraid-6-11-5",
+            "release_version": "6.11.5",
+            "release_date": "2022-11-20",
             "lifecycle": "eol_classic",
             "source": "https://releases.unraid.net/json?includePublic=1",
             "evidence": "official-release-index",

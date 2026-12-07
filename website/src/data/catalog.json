@@ -91,7 +91,7 @@
       "CORE": 2
     },
     "Unraid": {
-      "Stable": 3
+      "Stable": 7
     },
     "Android": {
       "Bliss OS": 3,
@@ -113,7 +113,7 @@
       "openFyde": 8
     }
   },
-  "total": 647,
+  "total": 651,
   "scope": "Released PC Windows product lines, official feature/LTSC/LTSB releases and documented service packs and Windows 8.1 Update; Ubuntu Desktop/Server releases and archived image revisions. No monthly KB updates, preview-only product versions, mobile/CE platforms or package revisions. Architecture options can include documented Insider builds of a released version; architecture_channels distinguishes the channel. Navigation groups Windows by Desktop, Server, PE and IoT; the Embedded category and its nineteen records and routes are deleted. Other legacy routes are retained. PE entries include the documented legacy selection and fifteen separately identified Windows 10/11 ADK base builds; this is not an exhaustive development-build inventory. Architecture choices belong to each canonical version; old architecture-qualified URLs are compatibility aliases and not separate version-directory entries. Product editions are not selectable or independently listed; former edition URLs resolve to the matching build. ARM32 architecture options and routes are excluded.",
   "ubuntu_expected_base_releases": 45,
   "ubuntu_missing_bases": {
@@ -11233,10 +11233,74 @@
               }
             },
             {
+              "name": "Unraid 7.2.9",
+              "codename": "unraid-7-2-9",
+              "release_version": "7.2.9",
+              "release_date": "2026-10-23",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.unraid.net/json?includePublic=1",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://docs.unraid.net/unraid-os/download_list/"
+              }
+            },
+            {
+              "name": "Unraid 7.1.4",
+              "codename": "unraid-7-1-4",
+              "release_version": "7.1.4",
+              "release_date": "2025-06-18",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.unraid.net/json?includePublic=1",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://docs.unraid.net/unraid-os/download_list/"
+              }
+            },
+            {
+              "name": "Unraid 7.0.1",
+              "codename": "unraid-7-0-1",
+              "release_version": "7.0.1",
+              "release_date": "2025-02-25",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.unraid.net/json?includePublic=1",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://docs.unraid.net/unraid-os/download_list/"
+              }
+            },
+            {
               "name": "Unraid 6.12.15",
               "codename": "unraid-6-12-15",
               "release_version": "6.12.15",
               "release_date": "2025-01-21",
+              "lifecycle": "eol_classic",
+              "source": "https://releases.unraid.net/json?includePublic=1",
+              "evidence": "official-release-index",
+              "architectures": [
+                "x64"
+              ],
+              "default_architecture": "x64",
+              "architecture_sources": {
+                "x64": "https://docs.unraid.net/unraid-os/download_list/"
+              }
+            },
+            {
+              "name": "Unraid 6.11.5",
+              "codename": "unraid-6-11-5",
+              "release_version": "6.11.5",
+              "release_date": "2022-11-20",
               "lifecycle": "eol_classic",
               "source": "https://releases.unraid.net/json?includePublic=1",
               "evidence": "official-release-index",
@@ -13043,7 +13107,7 @@
       "architecture": "arm64"
     }
   ],
-  "route_total": 703,
+  "route_total": 707,
   "version_aliases": [
     {
       "codename": "windows-xp-tablet-pc-edition",

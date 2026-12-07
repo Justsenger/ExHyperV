@@ -2,14 +2,14 @@
   "schema_version": 1,
   "os_id": "unraid",
   "os_type": "Unraid",
-  "checked_on": "2026-12-06",
+  "checked_on": "2026-12-07",
   "upstream_indexes": [
     "https://unraid.net/download",
     "https://releases.unraid.net/json?includePublic=1",
     "https://releases.unraid.net/usb-creator",
     "https://docs.unraid.net/unraid-os/download_list/"
   ],
-  "scope_summary": "当前维护与安全更新系列各取最新稳定 ZIP，另收录 6.12 系列归档末版。",
+  "scope_summary": "收录官方公开列表全部分支末版（7.4.1、7.3.6、7.2.9、7.1.4、7.0.1、6.12.15、6.11.5）的 USB ZIP 直链与 SHA-256。",
   "records": {
     "unraid-7-4-1": {
       "version_source": "https://releases.unraid.net/json?includePublic=1",
@@ -18,7 +18,7 @@
       ],
       "media": {
         "x64": [
-          "https://releases.unraid.net/dl/stable/7.4.1/1ea5240824ead1fd477d2e8bc120fea74d26e1153baad64f7479610701d9ed7b/unRAIDServer-7.4.1-x86_64.zip?utm_source=docs",
+          "https://releases.unraid.net/dl/stable/7.4.1/1ea5240824ead1fd477d2e8bc120fea74d26e1153baad64f7479610701d9ed7b/unRAIDServer-7.4.1-x86_64.zip?utm_source=docs?utm_source=docs",
           "https://unraid.net/download"
         ]
       }
@@ -30,7 +30,43 @@
       ],
       "media": {
         "x64": [
-          "https://releases.unraid.net/dl/stable/7.3.6/e5a7428cb4ee917dbef1cde23ceaf5b58a1ae3a236ede1f2b8299ca3597e9789/unRAIDServer-7.3.6-x86_64.zip?utm_source=docs",
+          "https://releases.unraid.net/dl/stable/7.3.6/e5a7428cb4ee917dbef1cde23ceaf5b58a1ae3a236ede1f2b8299ca3597e9789/unRAIDServer-7.3.6-x86_64.zip?utm_source=docs?utm_source=docs",
+          "https://unraid.net/download"
+        ]
+      }
+    },
+    "unraid-7-2-9": {
+      "version_source": "https://releases.unraid.net/json?includePublic=1",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.unraid.net/dl/stable/7.2.9/9676c06ee1b5ffb594e645012ac9daf52cda4cc86a24eccb54dd59a41793a94a/unRAIDServer-7.2.9-x86_64.zip?utm_source=docs?utm_source=docs",
+          "https://unraid.net/download"
+        ]
+      }
+    },
+    "unraid-7-1-4": {
+      "version_source": "https://releases.unraid.net/json?includePublic=1",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.unraid.net/dl/stable/7.1.4/6f58aa0715f257c13b343c2884bd0d33e403921223c1b7d2f3d5bf1482025693/unRAIDServer-7.1.4-x86_64.zip?utm_source=docs?utm_source=docs",
+          "https://unraid.net/download"
+        ]
+      }
+    },
+    "unraid-7-0-1": {
+      "version_source": "https://releases.unraid.net/json?includePublic=1",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.unraid.net/dl/stable/7.0.1/8cabb99e043157899ea2f3ab993f7b3fa2106988bd4701bf8969c63f267dd959/unRAIDServer-7.0.1-x86_64.zip?utm_source=docs?utm_source=docs",
           "https://unraid.net/download"
         ]
       }
@@ -42,7 +78,19 @@
       ],
       "media": {
         "x64": [
-          "https://releases.unraid.net/dl/stable/6.12.15/a6dd5d39a05f6f773098b474bb11f43eed9f671fa63c4bad94f96aebd8acec9f/unRAIDServer-6.12.15-x86_64.zip?utm_source=docs",
+          "https://releases.unraid.net/dl/stable/6.12.15/a6dd5d39a05f6f773098b474bb11f43eed9f671fa63c4bad94f96aebd8acec9f/unRAIDServer-6.12.15-x86_64.zip?utm_source=docs?utm_source=docs",
+          "https://unraid.net/download"
+        ]
+      }
+    },
+    "unraid-6-11-5": {
+      "version_source": "https://releases.unraid.net/json?includePublic=1",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://releases.unraid.net/dl/stable/6.11.5/0dcbad6ce567f05d4aec277d72a6ef2f0c193f47b0850c98e788d1ce97b06857/unRAIDServer-6.11.5-x86_64.zip?utm_source=docs?utm_source=docs",
           "https://unraid.net/download"
         ]
       }
@@ -50,8 +98,8 @@
   },
   "excluded_items": [
     {
-      "name": "7.0 至 7.2",
-      "reason": "官方版本目录已标为结束支持。"
+      "name": "同系列早期补丁版",
+      "reason": "各次版本线仅保留最新末版（如 7.2.9、7.1.4、7.0.1），避免重复铺开 31 个小补丁。"
     },
     {
       "name": "第三方改版",

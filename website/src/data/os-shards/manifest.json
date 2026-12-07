@@ -443,7 +443,7 @@
         }
       ],
       "min_versions": 2,
-      "max_recommended_versions": 6,
+      "max_recommended_versions": 10,
       "policy_notes": "无原生传统 ISO，仅收官网 6.12 LTS 与 7.x 稳定主线的 USB Creator / 官方 ZIP 归档页，明确标注 media_format 与 U 盘授权限制，严禁破解版。"
     },
     {
