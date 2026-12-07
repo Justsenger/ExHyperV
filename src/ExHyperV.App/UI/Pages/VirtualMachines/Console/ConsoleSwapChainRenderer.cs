@@ -61,11 +61,12 @@ internal sealed unsafe partial class ConsoleSwapChainRenderer(Func<nint, int> bi
     private bool lastPresentOccluded;
     private bool disabled;
     private volatile bool readStalled;
-    private bool presentPending;
+    private volatile bool presentPending;
     private long? latencyTimeoutStarted;
     private long nextLatencyLog;
     private string lastLatencyWait = "None";
     internal bool IsReadStalled => readStalled;
+    internal bool IsPresentPending => presentPending;
     private bool disposed;
 
     internal void Prewarm(long adapterLuid)

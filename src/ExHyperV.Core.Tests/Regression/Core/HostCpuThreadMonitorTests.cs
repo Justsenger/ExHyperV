@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using ExHyperV.Models;
+using ExHyperV.Properties;
 using ExHyperV.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -312,7 +313,8 @@ public sealed class HostCpuThreadMonitorTests
 
         var warming = monitor.GetThreadUsage();
         Assert.AreEqual(HostCpuAttributionSource.PerformanceCounter, warming.AttributionSource);
-        StringAssert.Contains(warming.AttributionNote, "错误码 5");
+        Assert.AreEqual(SR.HostCpu_KernelEtwPermissionDeniedFallback, warming.AttributionNote);
+        StringAssert.Contains(warming.AttributionNote, "5");
         Assert.AreEqual(PerformanceSampleState.WarmingUp, warming.Threads[0].Sample.State);
 
         var valid = monitor.GetThreadUsage();

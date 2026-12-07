@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Xml.Linq;
 using ExHyperV.Models;
+using ExHyperV.Properties;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -274,7 +275,7 @@ public sealed class UnattendedInstallTests
         Assert.IsTrue(HyperVBootEventProbe.TryParseBootFailureEventXml(secureBootXml, vmId, 0, out var sbEvt, out _));
         Assert.IsNotNull(sbEvt);
         Assert.IsTrue(sbEvt!.IsSecureBootViolation);
-        StringAssert.Contains(HyperVBootEventProbe.FormatFailureReason(sbEvt, false), "安全启动");
+        StringAssert.Contains(HyperVBootEventProbe.FormatFailureReason(sbEvt, false), SR.Install_SecureBootBlockedMedia);
     }
 
     [TestMethod]
@@ -446,7 +447,7 @@ public sealed class UnattendedInstallTests
         Assert.IsFalse(resSb.BootConfirmed);
         Assert.AreEqual(0, sbResets);
         Assert.IsNotNull(resSb.FailureReason);
-        StringAssert.Contains(resSb.FailureReason, "安全启动");
+        StringAssert.Contains(resSb.FailureReason, SR.Install_SecureBootBlockedMedia);
 
         // 5. Persistent Event 18603 after 1 reset -> Fail-fast with Event 18603 diagnostic!
         ulong nextEvtId = 300;
@@ -508,6 +509,6 @@ public sealed class UnattendedInstallTests
             default);
         Assert.IsFalse(resStopped.BootConfirmed);
         Assert.IsNotNull(resStopped.FailureReason);
-        StringAssert.Contains(resStopped.FailureReason, "停止运行");
+        StringAssert.Contains(resStopped.FailureReason, SR.Install_VmStoppedFirstBoot);
     }
 }

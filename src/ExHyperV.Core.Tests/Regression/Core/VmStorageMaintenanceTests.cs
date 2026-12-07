@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using ExHyperV.Models;
+using ExHyperV.Properties;
 using ExHyperV.Services;
 using ExHyperV.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -556,24 +558,44 @@ public sealed class VmStorageMaintenanceTests
         var rawFullScsi = ApiResponse.Fail(
             "“test”无法修改设置。在未启用 VirtualizationBasedSecurityOptOut 的情况下，无法修改属性。",
             32773, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed);
-        var mappedFullScsi = MapFullScsiFailure(rawFullScsi);
-        Assert.IsFalse(mappedFullScsi.Success);
-        Assert.AreEqual(ApiErrorKind.InvalidState, mappedFullScsi.ErrorKind);
-        Assert.Contains("禁用 VBS", mappedFullScsi.Error!);
-        Assert.DoesNotContain("VirtualizationBasedSecurityOptOut", mappedFullScsi.Error!);
-
         var unrelated = ApiResponse.Fail("其他错误", 32768, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed);
-        Assert.AreSame(unrelated, MapFullScsiFailure(unrelated));
-        Assert.IsTrue(MapFullScsiFailure(ApiResponse.Ok()).Success);
-
         var rawVbsOff = ApiResponse.Fail(
             "由于功能不兼容，无法修改 VirtualizationBasedSecurityOptOut。请禁用 AllowFullSCSICommandSet，删除虚拟光纤通道适配器，并禁止公开虚拟化扩展。",
             32773, ApiErrorSource.Wmi, kind: ApiErrorKind.OperationFailed);
-        var mappedVbsOff = VmSecurityService.MapVtpmPolicyFailure(VtpmPolicy.VirtualizationBasedSecurityOptOut, false, rawVbsOff);
-        Assert.IsFalse(mappedVbsOff.Success);
-        Assert.AreEqual(ApiErrorKind.InvalidState, mappedVbsOff.ErrorKind);
-        Assert.Contains("启用完整 SCSI 命令集", mappedVbsOff.Error!);
-        Assert.DoesNotContain("AllowFullSCSICommandSet", mappedVbsOff.Error!);
+
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach ((string cultureName, string expectedDisableVbs, string expectedFullScsi) in new[]
+            {
+                ("zh-CN", "禁用 VBS", "启用完整 SCSI 命令集"),
+                ("en-US", "Disable VBS", "Enable full SCSI command set")
+            })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
+
+                var mappedFullScsi = MapFullScsiFailure(rawFullScsi);
+                Assert.IsFalse(mappedFullScsi.Success);
+                Assert.AreEqual(ApiErrorKind.InvalidState, mappedFullScsi.ErrorKind);
+                Assert.AreEqual(SR.Storage_FullScsiRequiresDisableVbs, mappedFullScsi.Error);
+                Assert.Contains(expectedDisableVbs, mappedFullScsi.Error!);
+                Assert.DoesNotContain("VirtualizationBasedSecurityOptOut", mappedFullScsi.Error!);
+
+                var mappedVbsOff = VmSecurityService.MapVtpmPolicyFailure(VtpmPolicy.VirtualizationBasedSecurityOptOut, false, rawVbsOff);
+                Assert.IsFalse(mappedVbsOff.Success);
+                Assert.AreEqual(ApiErrorKind.InvalidState, mappedVbsOff.ErrorKind);
+                Assert.AreEqual(SR.Security_ClearDisableVbsPrerequisites, mappedVbsOff.Error);
+                Assert.Contains(expectedFullScsi, mappedVbsOff.Error!);
+                Assert.DoesNotContain("AllowFullSCSICommandSet", mappedVbsOff.Error!);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
+
+        Assert.AreSame(unrelated, MapFullScsiFailure(unrelated));
+        Assert.IsTrue(MapFullScsiFailure(ApiResponse.Ok()).Success);
         Assert.AreSame(rawVbsOff, VmSecurityService.MapVtpmPolicyFailure(VtpmPolicy.VirtualizationBasedSecurityOptOut, true, rawVbsOff));
         Assert.AreSame(rawVbsOff, VmSecurityService.MapVtpmPolicyFailure(VtpmPolicy.BindToHostTpm, false, rawVbsOff));
     }

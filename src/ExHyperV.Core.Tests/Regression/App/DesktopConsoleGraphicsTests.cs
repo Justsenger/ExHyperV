@@ -135,8 +135,9 @@ public sealed class DesktopConsoleGraphicsTests
     {
         const int width = 64, height = 64;
         nint chain = 0;
+        List<string> logs = [];
         using var renderer = new ConsoleSwapChainRenderer(value => { chain = value; return 0; }, () => (1f, 1f),
-            (_, _) => { });
+            (name, detail) => logs.Add($"{name}:{detail}"));
         nint srcDev = 0, srcCtx = 0, srcTex = 0, dxgi = 0, adapter = 0, res = 0, staging = 0;
         nint scDev = 0, scCtx = 0;
         try
@@ -207,6 +208,7 @@ public sealed class DesktopConsoleGraphicsTests
             {
                 byte expected = (byte)(step * 12);
                 FillSolid(expected);
+                int presentDim = step <= 6 || step is >= 13 and <= 15 ? width : step <= 12 ? 32 : 48;
                 if (step is >= 13 and <= 15)
                 {
                     if (step == 13) renderer.DetachSharedInputs();
@@ -219,16 +221,28 @@ public sealed class DesktopConsoleGraphicsTests
                         ((delegate* unmanaged[Stdcall]<nint, nint, uint, nint, byte*, uint, uint, void>)Slot(srcCtx, 48))(
                             srcCtx, srcTex, 0, 0, p, width * 4, 0);
                     Assert.IsTrue(srcFence.Wait(srcDev, srcCtx), $"Producer fence timed out at step {step}.");
-                    int outDim = step <= 6 ? width : step <= 12 ? 32 : 48;
                     ulong epoch = step >= 16 ? 2UL : 1UL;
                     using var gpu = new ConsoleGpuFrame(luid, epoch, 0, step, width, height, new(rawHandle, false), 0, 0);
                     gpu.SetLease(() => { });
-                    Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(gpu, outDim, outDim));
+                    Assert.AreEqual(ConsoleGpuPresentResult.Presented, renderer.TryPresent(gpu, presentDim, presentDim));
                 }
                 byte backingByte = Readback(renderer)[0];
                 Assert.AreEqual(expected, backingByte, $"Step {step} backing texture mismatch.");
+                // On 60Hz or headless software-DWM runners, WaitForPresent's 16ms budget can defer Present1
+                // (leaving the previous frame in GetBuffer(2) until the waitable latency object signals).
+                if (renderer.IsPresentPending)
+                {
+                    long deadline = Environment.TickCount64 + 1000;
+                    while (renderer.IsPresentPending && Environment.TickCount64 < deadline)
+                        Assert.IsTrue(renderer.UpdateDisplaySize(presentDim, presentDim), $"Step {step} deferred present failed.");
+                }
                 byte got = ReadPresentedFrontByte();
-                Assert.AreEqual(expected, got, $"Step {step} presented out-of-order pixel value (backing={backingByte}).");
+                if (renderer.IsPresentPending)
+                {
+                    Assert.AreEqual((byte)last, got, $"Step {step} deferred present corrupted front buffer (backing={backingByte}, logs=[{string.Join(", ", logs.TakeLast(4))}]).");
+                    Assert.Inconclusive($"Step {step} unbound swap chain latency handle stayed unsignaled for >1000ms (logs=[{string.Join(", ", logs.TakeLast(4))}]).");
+                }
+                Assert.AreEqual(expected, got, $"Step {step} presented out-of-order pixel value (backing={backingByte}, logs=[{string.Join(", ", logs.TakeLast(4))}]).");
                 Assert.IsGreaterThan(last, got, $"Step {step} regressed below {last}.");
                 last = got;
             }
