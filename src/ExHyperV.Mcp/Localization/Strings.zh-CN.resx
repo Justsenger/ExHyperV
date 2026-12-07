@@ -423,6 +423,9 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Gpu_SelectFromHostGpus" xml:space="preserve">
     <value>请从 host_gpus 返回的清单中选择显卡身份。</value>
   </data>
+  <data name="Gpu_AdapterNotFound" xml:space="preserve">
+    <value>请从 vm_gpu_assignments 返回的清单中选择待移除的 adapterId。</value>
+  </data>
   <data name="Gpu_VmNameReadFailed" xml:space="preserve">
     <value>目标虚拟机名称读取失败，请重新查询。</value>
   </data>
@@ -1596,6 +1599,15 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   <data name="Tool_vm_gpu_assignments_Desc" xml:space="preserve">
     <value>读取目标虚拟机当前的 GPU 分区分配。性能指标可通过 vm_query 中的 GPU 字段读取。</value>
   </data>
+  <data name="Tool_vm_gpu_remove_Title" xml:space="preserve">
+    <value>移除虚拟机 GPU 分区</value>
+  </data>
+  <data name="Tool_vm_gpu_remove_Desc" xml:space="preserve">
+    <value>按 adapterId 移除目标虚拟机上已分配的 GPU 分区。</value>
+  </data>
+  <data name="Tool_vm_gpu_remove_Param_adapterId" xml:space="preserve">
+    <value>由 vm_gpu_assignments 返回的待移除适配器 adapterId。</value>
+  </data>
   <data name="Tool_gpu_deployment_create_Title" xml:space="preserve">
     <value>建立 GPU 部署流程</value>
   </data>
@@ -1688,6 +1700,12 @@ MCP 地址：监听地址 + /mcp。内网监听先设置环境变量 EXHYPERV_MC
   </data>
   <data name="Tool_gpu_deployment_retry_cleanup_Desc" xml:space="preserve">
     <value>仅在 AllowedActions 包含 RetryCleanup 时，由 Core 重试清理。OutcomeUnknown 的处理遵循 Core 限制。</value>
+  </data>
+  <data name="Tool_gpu_deployment_reconcile_Title" xml:space="preserve">
+    <value>核实 GPU 部署状态</value>
+  </data>
+  <data name="Tool_gpu_deployment_reconcile_Desc" xml:space="preserve">
+    <value>在 AllowedActions 包含 Reconcile 时，比对虚拟机实际 GPU 状态与部署日志以解除状态不确定。</value>
   </data>
   <data name="Tool_gpu_deployment_release_Title" xml:space="preserve">
     <value>释放已结束的 GPU 流程编号</value>

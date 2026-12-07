@@ -1361,7 +1361,7 @@ namespace ExHyperV.Services
             foreach (var rasd in rasdResp.Data.Where(r => r.ResourceType == 17))
             {
                 var slotResp = await WmiApi.QueryFirstAsync(
-                    $"SELECT * FROM Msvm_ResourceAllocationSettingData WHERE InstanceID = '{rasd.InstanceID.Replace(@"\", @"\\")}'",
+                    $"SELECT * FROM Msvm_ResourceAllocationSettingData WHERE InstanceID = '{WmiApi.Escape(rasd.InstanceID)}'",
                     obj => (obj["HostResource"] as string[])?.FirstOrDefault() ?? "",
                     WmiScope.HyperV);
 
@@ -1378,11 +1378,12 @@ namespace ExHyperV.Services
             var segs = slotRasd.InstanceID.Split('\\');
             if (segs.Length < 5) return Missing();
 
-            int ctrlLoc = int.TryParse(segs[^2], out int l) ? l : 0;
+            if (!int.TryParse(segs[^2], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int ctrlLoc) || ctrlLoc < 0)
+                return Missing();
 
             string ctrlGuid = segs[^4];
             var ctrlList = rasdResp.Data.Where(r => r.ResourceType == 5 || r.ResourceType == 6).ToList();
-            var ctrl = ctrlList.FirstOrDefault(c => c.InstanceID.Contains(ctrlGuid));
+            var ctrl = ctrlList.FirstOrDefault(c => c.InstanceID.Contains(ctrlGuid, StringComparison.OrdinalIgnoreCase));
             if (ctrl == null) return Missing();
 
             string ctrlType = ctrl.ResourceType == 6 ? "SCSI" : "IDE";

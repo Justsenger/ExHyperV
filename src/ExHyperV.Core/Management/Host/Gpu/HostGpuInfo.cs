@@ -66,24 +66,5 @@ namespace ExHyperV.Models
         /// <values kind="format">单位为字节；null 表示未取得。UMA 核显通常以此反映可用于图形工作的共享显存容量，不与专用显存相加。</values>
         /// </fielddoc>
         public ulong? SharedSystemMemoryBytes { get; set; }
-
-        /// <summary>清洗后的设备路径（优先 PartitionableGpuPath，回退 InstanceId）：去 \\?\ 前缀、截断 #{guid}、# 还原为 \。</summary>
-        internal string PathDisplay
-        {
-            get
-            {
-                string rawPath = !string.IsNullOrEmpty(PartitionableGpuPath) ? PartitionableGpuPath : InstanceId;
-                if (string.IsNullOrWhiteSpace(rawPath)) return Properties.Resources.Common_UnknownPath;
-                try
-                {
-                    string cleanId = rawPath;
-                    if (cleanId.StartsWith(@"\\?\")) cleanId = cleanId.Substring(4);
-                    int guidIndex = cleanId.IndexOf("#{");
-                    if (guidIndex != -1) cleanId = cleanId.Substring(0, guidIndex);
-                    return cleanId.Replace('#', '\\');
-                }
-                catch { return rawPath; }
-            }
-        }
     }
 }

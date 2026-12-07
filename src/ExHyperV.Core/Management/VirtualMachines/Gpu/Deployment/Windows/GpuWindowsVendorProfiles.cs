@@ -354,7 +354,7 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
         }
 
         string pkgDir = Path.Combine(packagePlan.HostFileRepository, packagePlan.PrimaryPackageName);
-        if (!Directory.Exists(pkgDir))
+        if (!Directory.Exists(pkgDir) || (File.GetAttributes(pkgDir) & FileAttributes.ReparsePoint) != 0)
             return false;
 
         try
@@ -370,13 +370,12 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
                 return false;
 
             bool referencesDll = false;
-            foreach (string inf in infFiles)
+            foreach (string infPath in infFiles)
             {
-                string content = File.ReadAllText(inf);
-                if (content.Contains("nvoptix.bin", StringComparison.OrdinalIgnoreCase))
+                if ((File.GetAttributes(infPath) & FileAttributes.ReparsePoint) != 0)
+                    continue;
+                if (!TryScanInfForOptixTokens(infPath, ref referencesDll))
                     return false;
-                if (content.Contains("nvoptix.dll", StringComparison.OrdinalIgnoreCase))
-                    referencesDll = true;
             }
             return referencesDll;
         }
@@ -385,6 +384,52 @@ internal sealed class NvidiaWindowsGpuProfile : IGpuWindowsVendorProfile
             return false;
         }
     }
+
+    private static bool TryScanInfForOptixTokens(string infPath, ref bool referencesDll)
+    {
+        try
+        {
+            using var doc = new Tools.DriverInfFile(new FileInfo(infPath));
+            foreach (string section in doc.ReadSectionNames())
+            {
+                foreach (var (key, fields) in doc.ReadKeyValueSection(section))
+                {
+                    if (ContainsInfFileToken(key, "nvoptix.bin") || fields.Any(f => ContainsInfFileToken(f, "nvoptix.bin")))
+                        return false;
+                    if (ContainsInfFileToken(key, "nvoptix.dll") || fields.Any(f => ContainsInfFileToken(f, "nvoptix.dll")))
+                        referencesDll = true;
+                }
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException { InnerException: System.ComponentModel.Win32Exception } or System.ComponentModel.Win32Exception or IOException)
+        {
+            // 兼容无 [Version] 头的精简/遗留 INF 片段：按行剥离引号外 ';' 注释后再做词元匹配。
+            foreach (string rawLine in File.ReadLines(infPath))
+            {
+                string line = StripInfComment(rawLine);
+                if (line.Length == 0 || line[0] == '[') continue;
+                if (ContainsInfFileToken(line, "nvoptix.bin")) return false;
+                if (ContainsInfFileToken(line, "nvoptix.dll")) referencesDll = true;
+            }
+            return true;
+        }
+    }
+
+    private static string StripInfComment(string line)
+    {
+        bool inQuotes = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            char c = line[i];
+            if (c == '"') inQuotes = !inQuotes;
+            else if (c == ';' && !inQuotes) return line[..i].Trim();
+        }
+        return line.Trim();
+    }
+
+    private static bool ContainsInfFileToken(string value, string fileName) =>
+        !string.IsNullOrWhiteSpace(value) && value.Contains(fileName, StringComparison.OrdinalIgnoreCase);
 }
 
 internal sealed class IntelWindowsGpuProfile : IGpuWindowsVendorProfile

@@ -425,8 +425,7 @@ public sealed partial class VmGpuSettingsView
             string trimmed = selectedLocalBundlePath.Trim();
             bool hasPath = trimmed.Length > 0;
             bool isZip = trimmed.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
-            bool hasMatchedValid = inspectedBundleInfo != null
-                && string.Equals(inspectedBundleInfo.FilePath, trimmed, StringComparison.OrdinalIgnoreCase);
+            bool hasMatchedValid = inspectedBundleInfo != null && PathsEqualNormalized(inspectedBundleInfo.FilePath, trimmed);
 
             if (!isLocal || !hasPath)
             {
@@ -558,8 +557,15 @@ public sealed partial class VmGpuSettingsView
         {
             string? picked = await StoragePickers.OpenAsync(".zip");
             if (string.IsNullOrWhiteSpace(picked) || closing || IsStopped) return;
-            pathBox.Text = picked;
-            await InspectSelectedLocalBundleAsync(picked);
+            if (string.Equals(pathBox.Text, picked, StringComparison.Ordinal))
+            {
+                await InspectSelectedLocalBundleAsync(picked);
+            }
+            else
+            {
+                // 设置 pathBox.Text 会触发 TextChanged 校验，避免重复并发执行两次 SHA-256 校验。
+                pathBox.Text = picked;
+            }
         });
 
         backBtn.Click += async (_, _) =>
@@ -733,6 +739,22 @@ public sealed partial class VmGpuSettingsView
         return (body, actionRow);
     }
 
+
+    private static bool PathsEqualNormalized(string? left, string? right)
+    {
+        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right)) return false;
+        string a = left.Trim();
+        string b = right.Trim();
+        if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return true;
+        try
+        {
+            return string.Equals(System.IO.Path.GetFullPath(a), System.IO.Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return string.Equals(a.Replace('/', '\\'), b.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase);
+        }
+    }
 
     private Task SubmitDecisionAsync(GpuDeploymentDecision decision)
     {

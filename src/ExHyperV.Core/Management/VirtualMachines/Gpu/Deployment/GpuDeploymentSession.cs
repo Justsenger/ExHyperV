@@ -18,6 +18,7 @@ public sealed partial class GpuDeploymentSession
     private readonly List<string> addedAdapterIds = new();
     private readonly List<string> cleanupAdapterIds = new();
     private Action<GpuDeploymentSnapshot>? report;
+    private Action<GpuDeploymentSnapshot>? transientObserver;
     private GpuDeploymentSnapshot snapshot = null!;
     private GpuDeploymentState state = GpuDeploymentState.Created;
     private GpuDeploymentState cleanupDestination;
@@ -96,37 +97,31 @@ public sealed partial class GpuDeploymentSession
 
     internal static bool IsNvidiaHostGpu(HostGpuInfo gpu)
     {
-        if (TryExtractPciVendorId(gpu.PartitionableGpuPath, out string partPciVen))
-            return partPciVen.Equals("10DE", StringComparison.OrdinalIgnoreCase);
-
-        if (TryExtractPciVendorId(gpu.InstanceId, out string instPciVen))
-            return instPciVen.Equals("10DE", StringComparison.OrdinalIgnoreCase);
-
-        return (gpu.Manu?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ?? false) ||
-               (gpu.Name?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ?? false);
+        if (GpuDriverPackageResolver.ResolveVendor(gpu.PartitionableGpuPath, string.Empty, null, null) == GpuDriverVendor.Nvidia)
+            return true;
+        if (GpuDriverPackageResolver.ResolveVendor(gpu.InstanceId, gpu.Manu, null, null) == GpuDriverVendor.Nvidia)
+            return true;
+        return gpu.Name?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ?? false;
     }
 
-    private static bool TryExtractPciVendorId(string? devicePath, out string vendorId)
+    internal IDisposable AttachTransientObserver(Action<GpuDeploymentSnapshot> observer)
     {
-        vendorId = string.Empty;
-        if (string.IsNullOrWhiteSpace(devicePath))
-            return false;
+        ArgumentNullException.ThrowIfNull(observer);
+        var previous = Interlocked.Exchange(ref transientObserver, observer);
+        return new TransientObserverScope(this, observer, previous);
+    }
 
-        foreach (string prefix in new[] { @"PCI\VEN_", "PCI#VEN_" })
+    private sealed class TransientObserverScope(
+        GpuDeploymentSession owner,
+        Action<GpuDeploymentSnapshot> current,
+        Action<GpuDeploymentSnapshot>? previous) : IDisposable
+    {
+        private int disposed;
+        public void Dispose()
         {
-            int idx = devicePath.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
-            if (idx >= 0 && idx + prefix.Length + 4 <= devicePath.Length)
-            {
-                string candidate = devicePath.Substring(idx + prefix.Length, 4);
-                if (candidate.All(Uri.IsHexDigit))
-                {
-                    vendorId = candidate;
-                    return true;
-                }
-            }
+            if (Interlocked.Exchange(ref disposed, 1) == 0)
+                Interlocked.CompareExchange(ref owner.transientObserver, previous, current);
         }
-
-        return false;
     }
 
     // Polling never waits for a native operation. Returned values cannot mutate this session.
@@ -156,10 +151,10 @@ public sealed partial class GpuDeploymentSession
     /// <summary>校验当前请求 ID 及输入类型，然后推进部署。</summary>
     /// <param name="decision">与 PendingDecision 对应的确认、分区、回退动作或返回决定；不能为空。</param>
     /// <returns>执行至下一次等待或结束后的状态。</returns>
-    /// <remarks>选择非加密 Windows 分区后会直接执行离线驱动写入，确认 PowerOff 会直接 TurnOff，提交 SkipDriver 会跳过驱动安装。</remarks>
+    /// <remarks>选择非加密 Windows 分区后会直接执行离线驱动写入，选择 Linux 分区后会进入运行库包选择并合成挂载 UDF ISO，确认 PowerOff 会直接 TurnOff，提交 SkipDriver 会跳过驱动安装。</remarks>
     /// <exception cref="ArgumentNullException">decision 为 null。</exception>
     /// <exception cref="InvalidOperationException">没有待确认事项，或请求 ID、输入种类与当前事项不匹配。</exception>
-    /// <exception cref="ArgumentException">分区不在当前列表、分区不受支持（如 Linux）或已开启 BitLocker。</exception>
+    /// <exception cref="ArgumentException">分区不在当前列表、分区不受支持（非 Windows/Linux 系统分区）或已开启 BitLocker，或 Linux 本地包路径无效。</exception>
     public async Task<GpuDeploymentSnapshot> SubmitDecisionAsync(GpuDeploymentDecision decision)
     {
         ArgumentNullException.ThrowIfNull(decision);
@@ -279,14 +274,25 @@ public sealed partial class GpuDeploymentSession
                 if (assignmentNeedsReconciliation)
                 {
                     var result = await backend.ReconcileAssignmentAsync();
-                    if (result.OwnershipUncertain || result.Response.ErrorKind == ApiErrorKind.OutcomeUnknown
-                        || string.IsNullOrWhiteSpace(result.CreatedAdapterId))
+                    if (result.OwnershipUncertain || result.Response.ErrorKind == ApiErrorKind.OutcomeUnknown)
                     {
                         cleanupError = result.Response.Error;
                         Publish();
                         return GetStatus();
                     }
-                    TrackAddedAdapter(result.CreatedAdapterId);
+                    if (!string.IsNullOrWhiteSpace(result.CreatedAdapterId))
+                    {
+                        TrackAddedAdapter(result.CreatedAdapterId);
+                    }
+                    else if (result.Response.Success)
+                    {
+                        cleanupError = string.IsNullOrWhiteSpace(result.Response.Error)
+                            ? R.Warn_Gpu_RollbackAdapterNotIdentified
+                            : result.Response.Error;
+                        Publish();
+                        return GetStatus();
+                    }
+                    // 明确失败且 OwnershipUncertain == false 且未创建适配器时，允许解除未识别锁并继续核实/清理先前已建适配器。
                     unidentifiedAssignment = assignmentNeedsReconciliation = false;
                 }
                 var observed = await backend.ReconcileRecoveryAsync();
@@ -357,12 +363,12 @@ public sealed partial class GpuDeploymentSession
             switch (steps[index].Type)
             {
                 case GpuDeploymentStepKind.PowerCheck:
-                    if (mode != GpuDeploymentMode.AddWithoutDrivers && !(await ReadPowerAsync()).IsOff)
+                    if (!(await ReadPowerAsync()).IsOff)
                     {
                         AskPowerOff(AfterPowerOff.Advance);
                         return;
                     }
-                    description = mode == GpuDeploymentMode.AddWithoutDrivers ? R.Msg_Skip : R.Msg_Gpu_Off;
+                    description = R.Msg_Gpu_Off;
                     break;
                 case GpuDeploymentStepKind.Optimization:
                     await backend.PrepareHostAsync();
@@ -406,6 +412,7 @@ public sealed partial class GpuDeploymentSession
             if (createdId == null)
             {
                 unidentifiedAssignment = true;
+                assignmentNeedsReconciliation = true;
                 throw new InvalidOperationException(R.Warn_Gpu_RollbackAdapterNotIdentified);
             }
         }
@@ -476,7 +483,6 @@ public sealed partial class GpuDeploymentSession
     private static string BuildPartitionSelectMessage(int usableCount, bool hasLinux, bool hasBitLocker) => (usableCount, hasLinux, hasBitLocker) switch
     {
         (0, true, true) => R.Msg_Gpu_LinuxAndBitLockerUnsupported,
-        (0, true, false) => R.Msg_Gpu_LinuxUnsupported,
         (0, false, true) => R.Msg_Gpu_BitLockerRequired,
         (> 0, true, true) => R.Msg_Gpu_SelectPartWithLinuxAndBitLocker,
         (> 0, true, false) => R.Msg_Gpu_SelectPartWithLinux,
@@ -667,7 +673,10 @@ public sealed partial class GpuDeploymentSession
             GpuDeploymentState.WaitingForDecision when pending!.CanGoBack =>
                 new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.BackToPartitions, GpuDeploymentAction.Cancel },
             GpuDeploymentState.WaitingForDecision => new[] { GpuDeploymentAction.SubmitDecision, GpuDeploymentAction.Cancel },
-            GpuDeploymentState.CleanupRequired when !outcomeUnknown && backend.HasRecovery => new[] { GpuDeploymentAction.Reconcile, GpuDeploymentAction.RetryCleanup },
+            GpuDeploymentState.CleanupRequired when !outcomeUnknown && (assignmentNeedsReconciliation || backend.HasRecovery) =>
+                unidentifiedAssignment
+                    ? new[] { GpuDeploymentAction.Reconcile }
+                    : new[] { GpuDeploymentAction.Reconcile, GpuDeploymentAction.RetryCleanup },
             GpuDeploymentState.CleanupRequired when !outcomeUnknown => new[] { GpuDeploymentAction.RetryCleanup },
             GpuDeploymentState.CleanupRequired when assignmentNeedsReconciliation || backend.HasRecovery => new[] { GpuDeploymentAction.Reconcile },
             _ => Array.Empty<GpuDeploymentAction>()
@@ -691,6 +700,12 @@ public sealed partial class GpuDeploymentSession
         Volatile.Write(ref snapshot, next);
         try { report?.Invoke(next); }
         catch (Exception exception) { CoreDiagnostics.Report("DeploymentObserverFailed", error: exception); }
+        var extraObserver = Volatile.Read(ref transientObserver);
+        if (extraObserver != null)
+        {
+            try { extraObserver.Invoke(next); }
+            catch (Exception exception) { CoreDiagnostics.Report("DeploymentObserverFailed", error: exception); }
+        }
     }
 
     private static DiskPartitionInfo ClonePartition(DiskPartitionInfo p) => new(p.PartitionNumber, p.SizeInBytes, p.OsType, p.TypeDescription)
@@ -775,7 +790,7 @@ internal sealed class NativeGpuDeploymentBackend(
         {
             Operations = recovery.Operations,
             Resources = recovery.Resources,
-            ObservedValues = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>(recovery.ObservedValues))
+            ObservedValues = recovery.SnapshotObservedValues()
         };
     }
 
@@ -833,7 +848,7 @@ internal sealed class NativeGpuDeploymentBackend(
     {
         var result = await VmConfigurationState.ReadAsync(vmId);
         if (!result.HasData) return ApiResponse.Fail(result.Error, result.Code, result.ErrorSource, result.Exception, result.ErrorKind);
-        recovery.ObservedValues["Power.State"] = result.Data.State.ToString();
+        recovery.SetObservedValue("Power.State", result.Data.State.ToString());
         return ApiResponse.Ok();
     }
 
@@ -843,9 +858,9 @@ internal sealed class NativeGpuDeploymentBackend(
         if (!power.Success) return power;
         var settings = await VmMmioService.GetSettingsAsync(vmId);
         if (!settings.HasData) return ApiResponse.Fail(settings.Error, settings.Code, settings.ErrorSource, settings.Exception, settings.ErrorKind);
-        recovery.ObservedValues["Mmio.LowSizeMiB"] = settings.Data.LowSizeMiB?.ToString() ?? "Unavailable";
-        recovery.ObservedValues["Mmio.HighSizeMiB"] = settings.Data.HighSizeMiB?.ToString() ?? "Unavailable";
-        recovery.ObservedValues["Mmio.HighBaseMiB"] = settings.Data.HighBaseMiB?.ToString() ?? "Unavailable";
+        recovery.SetObservedValue("Mmio.LowSizeMiB", settings.Data.LowSizeMiB?.ToString() ?? "Unavailable");
+        recovery.SetObservedValue("Mmio.HighSizeMiB", settings.Data.HighSizeMiB?.ToString() ?? "Unavailable");
+        recovery.SetObservedValue("Mmio.HighBaseMiB", settings.Data.HighBaseMiB?.ToString() ?? "Unavailable");
         return ApiResponse.Ok();
     }
 
@@ -874,7 +889,7 @@ internal sealed class NativeGpuDeploymentBackend(
         var result = await gpu.ScanVmPartitionsAsync(vmId);
         if (result.OutcomeUnknown) throw new OperationOutcomeUnknownException(ApiResponse.Fail(
             string.Join(Environment.NewLine, result.Errors.Concat(result.CleanupErrors)), kind: ApiErrorKind.OutcomeUnknown));
-        if (result.CleanupRequired || result.OutcomeUnknown) throw new GpuDeploymentCleanupException(string.Join(Environment.NewLine, result.Errors.Concat(result.CleanupErrors)));
+        if (result.CleanupRequired) throw new GpuDeploymentCleanupException(string.Join(Environment.NewLine, result.Errors.Concat(result.CleanupErrors)));
         if (!result.Success) throw new InvalidOperationException(string.Join(Environment.NewLine, result.Errors.Concat(result.CleanupErrors)));
         return result.Partitions.ToList();
     });
@@ -883,7 +898,7 @@ internal sealed class NativeGpuDeploymentBackend(
     {
         var result = await gpu.SyncWindowsDriversCoreAsync(vmId, selectedGpus, partition, log);
         OperationOutcomeUnknownException.ThrowIfUnknown(result);
-        if (result.ErrorKind is ApiErrorKind.CleanupRequired or ApiErrorKind.OutcomeUnknown) throw new GpuDeploymentCleanupException(result.Error);
+        if (result.ErrorKind == ApiErrorKind.CleanupRequired) throw new GpuDeploymentCleanupException(result.Error);
         return (result.Success, result.Error);
     });
 

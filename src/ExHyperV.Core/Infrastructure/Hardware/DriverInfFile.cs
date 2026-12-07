@@ -47,35 +47,18 @@ internal sealed class DriverInfFile : IDisposable
 
     /// <summary>按键和值字段读取指定节中的全部行；缺少该节时返回空列表。</summary>
     internal IReadOnlyList<(string Key, string[] Fields)> ReadKeyValueSection(string section)
-    {
-        ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
-        var rows = new List<(string Key, string[] Fields)>();
-        if (!Native.SetupFindFirstLineW(_handle, section, null, out InfContext context))
-        {
-            int error = Marshal.GetLastPInvokeError();
-            if (error is ErrorSectionNotFound or ErrorLineNotFound) return rows;
-            throw ReadError("SetupFindFirstLineW", error);
-        }
-
-        while (true)
-        {
-            rows.Add((ReadField(ref context, 0), ReadFields(ref context)));
-            if (!Native.SetupFindNextLine(ref context, out InfContext next))
-            {
-                int error = Marshal.GetLastPInvokeError();
-                if (error is ErrorLineNotFound or ErrorNoMoreItems) break;
-                throw ReadError("SetupFindNextLine", error);
-            }
-            context = next;
-        }
-        return rows;
-    }
+        => ReadSectionRows(section, (ref InfContext ctx) => (ReadField(ref ctx, 0), ReadFields(ref ctx)));
 
     /// <summary>按顺序读取指定节中每行的所有字段；缺少该节时返回空列表。</summary>
     internal IReadOnlyList<string[]> ReadListSection(string section)
+        => ReadSectionRows(section, (ref InfContext ctx) => ReadFields(ref ctx));
+
+    private delegate T InfRowSelector<out T>(ref InfContext context);
+
+    private IReadOnlyList<T> ReadSectionRows<T>(string section, InfRowSelector<T> selector)
     {
         ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
-        var rows = new List<string[]>();
+        var rows = new List<T>();
         if (!Native.SetupFindFirstLineW(_handle, section, null, out InfContext context))
         {
             int error = Marshal.GetLastPInvokeError();
@@ -83,18 +66,22 @@ internal sealed class DriverInfFile : IDisposable
             throw ReadError("SetupFindFirstLineW", error);
         }
 
-        while (true)
+        try
         {
-            rows.Add(ReadFields(ref context));
-            if (!Native.SetupFindNextLine(ref context, out InfContext next))
+            while (true)
             {
-                int error = Marshal.GetLastPInvokeError();
-                if (error is ErrorLineNotFound or ErrorNoMoreItems) break;
-                throw ReadError("SetupFindNextLine", error);
+                rows.Add(selector(ref context));
+                if (!Native.SetupFindNextLine(ref context, out InfContext next))
+                {
+                    int error = Marshal.GetLastPInvokeError();
+                    if (error is ErrorLineNotFound or ErrorNoMoreItems) break;
+                    throw ReadError("SetupFindNextLine", error);
+                }
+                context = next;
             }
-            context = next;
+            return rows;
         }
-        return rows;
+        finally { GC.KeepAlive(_handle); }
     }
 
     /// <summary>读取指定节的第一条指令；缺少节或键返回 null，解析错误保留原生诊断。</summary>
@@ -171,17 +158,21 @@ internal sealed class DriverInfFile : IDisposable
 
     private string ReadField(ref InfContext context, uint index)
     {
-        if (!Native.SetupGetStringFieldW(ref context, index, null, 0, out uint needed))
+        try
         {
-            int error = Marshal.GetLastPInvokeError();
-            if (index == 0 && (error == ErrorLineNotFound || error == ErrorInvalidParameter)) return string.Empty;
-            throw ReadError("SetupGetStringFieldW", error);
-        }
+            if (!Native.SetupGetStringFieldW(ref context, index, null, 0, out uint needed))
+            {
+                int error = Marshal.GetLastPInvokeError();
+                if (index == 0 && (error == ErrorLineNotFound || error == ErrorInvalidParameter)) return string.Empty;
+                throw ReadError("SetupGetStringFieldW", error);
+            }
 
-        var buffer = new StringBuilder(checked((int)needed));
-        if (!Native.SetupGetStringFieldW(ref context, index, buffer, needed, out _))
-            throw ReadError("SetupGetStringFieldW", Marshal.GetLastPInvokeError());
-        return buffer.ToString();
+            var buffer = new StringBuilder(checked((int)needed));
+            if (!Native.SetupGetStringFieldW(ref context, index, buffer, needed, out _))
+                throw ReadError("SetupGetStringFieldW", Marshal.GetLastPInvokeError());
+            return buffer.ToString();
+        }
+        finally { GC.KeepAlive(_handle); }
     }
 
     private InvalidOperationException ReadError(string operation, int error, uint line = 0) =>
@@ -210,31 +201,39 @@ internal sealed class DriverInfFile : IDisposable
     private static class Native
     {
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern SafeInfHandle SetupOpenInfFileW(string path, string? infClass, uint style, out uint errorLine);
 
         [DllImport("setupapi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern void SetupCloseInfFile(nint inf);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetupEnumInfSectionsW(SafeInfHandle inf, uint index, StringBuilder? buffer, uint size, out uint needed);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetupFindFirstLineW(SafeInfHandle inf, string section, string? key, out InfContext context);
 
         [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetupFindNextLine(ref InfContext contextIn, out InfContext contextOut);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetupFindNextMatchLineW(ref InfContext context, string key, out InfContext next);
 
         [DllImport("setupapi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static extern uint SetupGetFieldCount(ref InfContext context);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetupGetStringFieldW(ref InfContext context, uint index, StringBuilder? buffer, uint size, out uint needed);
     }

@@ -14,13 +14,22 @@ public static partial class VmMmioService
         {
             if (vmId == Guid.Empty) return ApiResponse<MmioCheckResultType>.Fail("虚拟机 GUID 不能为空。", kind: ApiErrorKind.InvalidArgument);
             var response = await WmiApi.QueryFirstAsync(
-                $"SELECT HighMmioGapSize FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
-                obj => Convert.ToUInt64(obj["HighMmioGapSize"]));
+                $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE {VmIdentity.SettingsPredicate(vmId)}",
+                obj => new
+                {
+                    HighSizeMiB = Convert.ToUInt64(obj["HighMmioGapSize"] ?? 0UL),
+                    Generation = (obj["VirtualSystemSubType"]?.ToString() ?? string.Empty) == "Microsoft:Hyper-V:SubType:1" ? 1 : 2,
+                    ConfigVersion = Version.TryParse(obj["Version"]?.ToString(), out var parsed) ? parsed : null,
+                    IsIsolated = (obj.TryGet<bool>("GuestStateIsolationEnabled") ?? false)
+                        || (obj.TryGet<ushort>("GuestStateIsolationType") is > 0)
+                });
             if (!response.Success) return ApiResponse<MmioCheckResultType>.Fail(response.Error, response.Code,
                 response.ErrorSource, response.Exception, response.ErrorKind);
             if (!response.HasData) return ApiResponse<MmioCheckResultType>.Fail("找不到指定虚拟机的 MMIO 配置。", kind: ApiErrorKind.NotFound);
-            ulong requiredMiB = VmMmioService.ComputeMmioPlan()?.HighSizeMiB ?? VmMmioService.DefaultHighSizeMiB;
-            return ApiResponse<MmioCheckResultType>.Ok(response.Data < requiredMiB
+            var settings = response.Data!;
+            var plan = await ResolveEffectiveMmioPlanAsync(vmId, settings.Generation, settings.ConfigVersion, settings.IsIsolated);
+            ulong requiredMiB = plan?.HighSizeMiB ?? DefaultHighSizeMiB;
+            return ApiResponse<MmioCheckResultType>.Ok(settings.HighSizeMiB < requiredMiB
                 ? MmioCheckResultType.NeedsExpansion : MmioCheckResultType.Ok);
         }
 

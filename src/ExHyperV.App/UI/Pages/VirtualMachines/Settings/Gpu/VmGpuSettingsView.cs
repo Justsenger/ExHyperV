@@ -21,7 +21,7 @@ namespace ExHyperV.App.UI.Pages.VirtualMachines.Settings.Gpu;
 public sealed partial class VmGpuSettingsView : VmSettingsView
 {
 
-    private static readonly ConcurrentDictionary<Guid, string> unconfirmedRemovals = new();
+    private static readonly ConcurrentDictionary<Guid, (string AdapterId, string Detail)> unconfirmedRemovals = new();
 
     private readonly VmQueryService query = new();
     private readonly VmGpuService service;
@@ -147,6 +147,11 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
     private void ApplyAssignments(IReadOnlyList<VmGpuAssignment> assignments)
     {
         if (closing || IsStopped) return;
+        if (unconfirmedRemovals.TryGetValue(VmId, out var pendingRemoval) &&
+            !assignments.Any(a => string.Equals(a.AdapterId, pendingRemoval.AdapterId, StringComparison.OrdinalIgnoreCase)))
+        {
+            unconfirmedRemovals.TryRemove(VmId, out _);
+        }
         currentAssignments = assignments.Where(a => a.DeviceKind == deviceKind).ToList();
         assignedList.Children.Clear();
         assignedList.Children.Add(BuildAddGpuRowCard(isEmpty: currentAssignments.Count == 0));
@@ -735,7 +740,9 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
             ? L10n.Get("Gpu_RemovalUnknown") + resolvedError
             : resolvedError;
         if (removalOutcomeUnknown)
-            unconfirmedRemovals[VmId] = detail;
+            unconfirmedRemovals[VmId] = (assignment.AdapterId, detail);
+        else
+            unconfirmedRemovals.TryRemove(VmId, out _);
         InvalidateAssignments();
         NotifyChanged();
 
@@ -941,14 +948,6 @@ public sealed partial class VmGpuSettingsView : VmSettingsView
         }
         return ExHyperV.App.UI.Shared.ByteSizeFormatter.FormatBytes(bytes, binary: false, maxDecimals: 0);
     }
-
-    private static TextBlock Label(string text, double size = 14, bool secondary = false) => new()
-    {
-        Text = text,
-        FontSize = size,
-        TextWrapping = TextWrapping.Wrap,
-        Foreground = Brush(secondary ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush")
-    };
 
 #if DEBUG
     internal void ShowDebugOverviewSnapshot() => ShowOverview();

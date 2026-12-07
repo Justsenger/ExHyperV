@@ -7,9 +7,15 @@ public static partial class VmGpuRepairService
     internal static IReadOnlyList<RebindCandidate> FindRebindCandidates(string source, IReadOnlyList<string> pool)
     {
         string identity = GpuIdentity(source);
-        return Array.AsReadOnly(pool.Where(path => !string.IsNullOrWhiteSpace(path) && GpuIdentity(path) == identity)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)
-            .Select(path => new RebindCandidate(path)).ToArray());
+        if (string.IsNullOrEmpty(identity))
+            return Array.Empty<RebindCandidate>();
+        // 同一物理卡同时暴露裸 SR-IOV 与 \GPUPARAV 接口时，按物理卡去重并优先保留 \GPUPARAV，避免制造假多候选冲突。
+        var preferredPool = GpuDeviceId.IndexPartitionablePool(pool).Values;
+        return Array.AsReadOnly(preferredPool
+            .Where(path => GpuIdentity(path) == identity)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Select(path => new RebindCandidate(path))
+            .ToArray());
     }
 
     internal static ApiResponse ValidateRepairSnapshot(IReadOnlyList<StaleGpuPartition> targets,

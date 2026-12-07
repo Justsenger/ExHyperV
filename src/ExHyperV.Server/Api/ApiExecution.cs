@@ -170,6 +170,13 @@ internal sealed class ApiExecution(ApiCatalog catalog, ApiObjects objects, ApiCo
         if (callable is MethodInfo { IsStatic: false } && target == null) throw new ArgumentException("实例方法需要 target 对象编号。");
         var callGate = targetId.HasValue ? objects.Calls(targetId.Value) : null;
         if (callGate != null) await callGate.WaitAsync(operation.Cancellation.Token);
+        using var gpuProgress = target is GpuDeploymentSession gpuSession &&
+            callable.Name is nameof(GpuDeploymentSession.SubmitDecisionAsync)
+                or nameof(GpuDeploymentSession.CancelAsync)
+                or nameof(GpuDeploymentSession.RetryCleanupAsync)
+                or nameof(GpuDeploymentSession.ReconcileAsync)
+            ? gpuSession.AttachTransientObserver(snap => operation.Feed.Publish("progress", [snap]))
+            : null;
         try
         {
             var inputs = arguments.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase)

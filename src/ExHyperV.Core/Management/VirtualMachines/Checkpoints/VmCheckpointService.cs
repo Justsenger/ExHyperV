@@ -184,7 +184,10 @@ public static class VmCheckpointService
     /// <remarks>初始为运行或暂停的虚拟机，在应用后启动。</remarks>
     /// <editentry label="应用快照" category="快照"/>
     public static Task<ApiResponse> ApplySnapshotAsync(CheckpointNode node, Guid vmId, IEnumerable<CheckpointNode>? nodes = null) =>
-        RunCheckpointResponseAsync(vmId, () => ApplySnapshotOperationAsync(node, vmId, nodes ?? []));
+        vmId == Guid.Empty
+            ? RunCheckpointResponseAsync(vmId, () => ApplySnapshotOperationAsync(node, vmId, nodes ?? []))
+            : VmSettingsWriteLock.RunAsync(vmId, () =>
+                RunCheckpointResponseAsync(vmId, () => ApplySnapshotOperationAsync(node, vmId, nodes ?? [])));
 
     private static async Task<ApiResponse> RunCheckpointResponseAsync(Guid vmId, Func<Task<ApiResponse>> operation)
     {
@@ -751,7 +754,11 @@ public static class VmCheckpointService
                 {
                     await backend.Delay(300);
                     var current = await backend.ReadState();
-                    if (!current.HasData) return Finish(SnapshotStateFailure(current), stage);
+                    if (!current.HasData)
+                    {
+                        await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: false, resumeIfSaved: false);
+                        return Finish(SnapshotStateFailure(current), stage);
+                    }
                     if (current.Data is 3 or 6) { ready = true; break; }
                 }
                 if (!ready)
@@ -775,6 +782,12 @@ public static class VmCheckpointService
                     stage = "ReattachGpuPartitions";
                     var reattached = await backend.ReattachGpuPartitions(true);
                     steps.Add(OperationStepResult.From(stage, reattached));
+                    if (!reattached.Success)
+                    {
+                        return ApiResponse.Fail("快照已应用，但重新挂载 GPU 分区失败：" + reattached.Error,
+                            reattached.Code, reattached.ErrorSource, reattached.Exception,
+                            reattached.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired).WithSteps(steps);
+                    }
                 }
                 return applied.WithSteps(steps);
             }
@@ -786,6 +799,7 @@ public static class VmCheckpointService
                 if (!current.HasData)
                 {
                     var failure = SnapshotStateFailure(current);
+                    await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: true, resumeIfSaved: false);
                     return Finish(ApiResponse.Fail("快照已应用，但无法读取重新启动所需的状态：" + failure.Error,
                         failure.Code, failure.ErrorSource, failure.Exception, failure.ErrorKind), stage);
                 }
@@ -796,6 +810,7 @@ public static class VmCheckpointService
                     steps.Add(OperationStepResult.From(stage, started));
                     if (!started.Success)
                     {
+                        await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: true, resumeIfSaved: false);
                         return ApiResponse.Fail("快照已应用，但重新启动失败：" + started.Error,
                             started.Code, started.ErrorSource, started.Exception, started.ErrorKind).WithSteps(steps);
                     }
@@ -807,13 +822,15 @@ public static class VmCheckpointService
                         if (!reattached.Success)
                         {
                             return ApiResponse.Fail("快照已应用并重新启动，但重新挂载 GPU 分区失败：" + reattached.Error,
-                                reattached.Code, reattached.ErrorSource, reattached.Exception, reattached.ErrorKind).WithSteps(steps);
+                                reattached.Code, reattached.ErrorSource, reattached.Exception,
+                                reattached.ErrorKind == ApiErrorKind.OutcomeUnknown ? ApiErrorKind.OutcomeUnknown : ApiErrorKind.CleanupRequired).WithSteps(steps);
                         }
                     }
                     return started.WithSteps(steps);
                 }
                 await backend.Delay(1000);
             }
+            await TryRestoreDetachedGpusAsync(skipIfAlreadyAttached: true, resumeIfSaved: false);
             return Finish(ApiResponse.Fail("快照已应用，但虚拟机未进入可重新启动的状态。", kind: ApiErrorKind.InvalidState), stage);
         }
         catch (Exception ex)
@@ -875,14 +892,16 @@ public static class VmCheckpointService
                 var (detachResult, detachedGpus) = await VmGpuPartitionHotSwap.DetachAllAsync(vmId).ConfigureAwait(false);
                 if (detachResult.Success && detachedGpus.Count > 0)
                 {
+                    ApiResponse? reattachResult = null;
                     try
                     {
                         createResult = await CreateWithPolicyAsync(policy, InvokeCreateAsync);
                     }
                     finally
                     {
-                        await VmGpuPartitionHotSwap.ReattachAllAsync(vmId, detachedGpus, skipIfAlreadyAttached: false).ConfigureAwait(false);
+                        reattachResult = await VmGpuPartitionHotSwap.ReattachAllAsync(vmId, detachedGpus, skipIfAlreadyAttached: false).ConfigureAwait(false);
                     }
+                    createResult = CombineCreateAndReattachResult(createResult, reattachResult);
                 }
             }
 
@@ -895,6 +914,25 @@ public static class VmCheckpointService
         }
 
         return (true, Properties.Resources.VmCheckpointService_MsgCreated);
+    }
+
+    internal static ApiResponse CombineCreateAndReattachResult(ApiResponse createResult, ApiResponse reattachResult)
+    {
+        if (reattachResult.Success)
+            return createResult;
+        var steps = new[]
+        {
+            OperationStepResult.From("DetachGpuPartitions", ApiResponse.Ok()),
+            OperationStepResult.From("CreateSnapshot", createResult),
+            OperationStepResult.From("ReattachGpuPartitions", reattachResult)
+        };
+        var kind = createResult.ErrorKind == ApiErrorKind.OutcomeUnknown || reattachResult.ErrorKind == ApiErrorKind.OutcomeUnknown
+            ? ApiErrorKind.OutcomeUnknown
+            : ApiErrorKind.CleanupRequired;
+        string message = createResult.Success
+            ? "快照已创建，但重新挂载 GPU 分区失败：" + reattachResult.Error
+            : $"创建快照失败（{createResult.Error}），且重新挂载 GPU 分区失败：{reattachResult.Error}";
+        return ApiResponse.Fail(message, reattachResult.Code, reattachResult.ErrorSource, reattachResult.Exception, kind).WithSteps(steps);
     }
 
     internal static ApiResponse ConfirmSnapshotReceipt(WmiCreationResult receipt)

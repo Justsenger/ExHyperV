@@ -1531,21 +1531,41 @@ export function createServerAdapter(hooks = {}) {
         sys.memHistory = pushSeries(sys.memHistory, pct);
       }
 
+      const normalizeGpuKey = (raw) => {
+        let s = String(raw || '').trim().toUpperCase();
+        if (s.startsWith('\\\\?\\')) s = s.slice(4);
+        const brace = s.indexOf('#{') >= 0 ? s.indexOf('#{') : s.indexOf('{');
+        if (brace >= 0) s = s.slice(0, brace);
+        return s.replace(/#/g, '\\').replace(/^\\+|\\+$/g, '');
+      };
+
       if (h.gpu && typeof h.gpu === 'object' && !h.gpu.issue) {
+        const hostGpuEntries = Object.entries(h.gpu).map(([k, v]) => [normalizeGpuKey(k), v]);
         snap.gpus.forEach((gpu) => {
-          const reading = h.gpu[gpu.id] || Object.entries(h.gpu).find(([k]) => k.toLowerCase() === gpu.id.toLowerCase())?.[1];
+          const targetKey = normalizeGpuKey(gpu.instanceId || gpu.id);
+          const reading =
+            h.gpu[gpu.id] ||
+            hostGpuEntries.find(([k]) => k && k === targetKey)?.[1];
           if (reading && !reading.issue) {
-            const pCompute = Math.round(Number(reading.pctCompute ?? 0));
-            const p3d = gpu.deviceKind === 'npu' ? pCompute : Math.round(Number(reading.pct3D ?? 0));
-            const pCopy = Math.round(Number(reading.pctCopy ?? 0));
-            const pEnc = Math.round(Number(reading.pctEnc ?? 0));
-            const pDec = Math.round(Number(reading.pctDec ?? 0));
+            const pCompute = Math.round(Number(reading.pctCompute ?? reading.PctCompute ?? 0));
+            const p3d = gpu.deviceKind === 'npu' ? pCompute : Math.round(Number(reading.pct3D ?? reading.Pct3D ?? 0));
+            const pCopy = Math.round(Number(reading.pctCopy ?? reading.PctCopy ?? 0));
+            const pEnc = Math.round(Number(reading.pctEnc ?? reading.PctEnc ?? 0));
+            const pDec = Math.round(Number(reading.pctDec ?? reading.PctDec ?? 0));
             const peak = gpu.deviceKind === 'npu' ? pCompute : Math.max(p3d, pCopy, pEnc, pDec);
             gpu.pct = peak;
             gpu.pts3d = pushSeries(gpu.pts3d, p3d);
             gpu.ptsCopy = pushSeries(gpu.ptsCopy, pCopy);
             gpu.ptsEnc = pushSeries(gpu.ptsEnc, pEnc);
             gpu.ptsDec = pushSeries(gpu.ptsDec, pDec);
+            const dedBytes = reading.dedicatedMemoryUsedBytes ?? reading.DedicatedMemoryUsedBytes;
+            const sharedBytes = reading.sharedMemoryUsedBytes ?? reading.SharedMemoryUsedBytes;
+            if (dedBytes != null && Number.isFinite(Number(dedBytes))) {
+              gpu.vramUsedGb = Number((Math.max(0, Number(dedBytes)) / 1073741824).toFixed(2));
+            }
+            if (sharedBytes != null && Number.isFinite(Number(sharedBytes))) {
+              gpu.sharedVramUsedGb = Number((Math.max(0, Number(sharedBytes)) / 1073741824).toFixed(2));
+            }
           }
         });
       }
@@ -1719,11 +1739,16 @@ export function createServerAdapter(hooks = {}) {
           vm.ipWhenRunning = netIp;
         }
         const gpuVals = vmMetrics.gpu?.values || {};
-        const g3dEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('3d'))?.[1];
-        const gCopyEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('copy'))?.[1];
-        const gEncEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('encode'))?.[1];
-        const gDecEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('decode'))?.[1];
-        const gCompEntry = Object.entries(gpuVals).find(([k]) => k.toLowerCase().includes('compute'))?.[1];
+        const pickGpuVal = (keySuffix) =>
+          Object.entries(gpuVals).find(([k]) => k.toLowerCase() === `gpuperformance.${keySuffix}`)?.[1] ||
+          Object.entries(gpuVals).find(([k]) => k.toLowerCase().endsWith(keySuffix))?.[1];
+        const g3dEntry = pickGpuVal('gpu3d');
+        const gCopyEntry = pickGpuVal('gpucopy');
+        const gEncEntry = pickGpuVal('gpuencode');
+        const gDecEntry = pickGpuVal('gpudecode');
+        const gCompEntry = pickGpuVal('gpucompute');
+        const gDedMemEntry = pickGpuVal('dedicatedmemoryusedbytes');
+        const gSharedMemEntry = pickGpuVal('sharedmemoryusedbytes');
         if (isValidSample(g3dEntry) || isValidSample(gCopyEntry) || isValidSample(gEncEntry) || isValidSample(gDecEntry) || isValidSample(gCompEntry)) {
           const g3d = isValidSample(g3dEntry) ? Math.round(Math.max(0, Math.min(100, g3dEntry.value))) : vm.telemetry.gpu3dPct;
           const gCopy = isValidSample(gCopyEntry) ? Math.round(Math.max(0, Math.min(100, gCopyEntry.value))) : vm.telemetry.gpuCopyPct;
@@ -1741,6 +1766,49 @@ export function createServerAdapter(hooks = {}) {
           vm.telemetry.gpuDecHistory = pushSeries(vm.telemetry.gpuDecHistory, gDec);
           vm.telemetry.gpuComputeHistory = pushSeries(vm.telemetry.gpuComputeHistory || [0, 0, 0, 0, 0, 0, 0], gComp);
           vm.telemetry.gpuHistory = vm.telemetry.gpu3dHistory;
+        }
+        if (isValidSample(gDedMemEntry)) {
+          vm.telemetry.gpuDedicatedUsedGb = Number((Math.max(0, Number(gDedMemEntry.value)) / 1073741824).toFixed(2));
+        }
+        if (isValidSample(gSharedMemEntry)) {
+          vm.telemetry.gpuSharedUsedGb = Number((Math.max(0, Number(gSharedMemEntry.value)) / 1073741824).toFixed(2));
+        }
+        const gpuAdapterRows =
+          vmMetrics.gpu?.collections?.GpuAssignments?.rows ||
+          vmMetrics.gpu?.collections?.gpuAssignments?.rows ||
+          null;
+        if (Array.isArray(gpuAdapterRows)) {
+          const byDevice = {};
+          const normKey = (raw) => {
+            let s = String(raw || '').trim().toUpperCase();
+            if (s.startsWith('\\\\?\\')) s = s.slice(4);
+            const brace = s.indexOf('#{') >= 0 ? s.indexOf('#{') : s.indexOf('{');
+            if (brace >= 0) s = s.slice(0, brace);
+            return s.replace(/#/g, '\\').replace(/^\\+|\\+$/g, '');
+          };
+          for (const row of gpuAdapterRows) {
+            const rv = row?.values || {};
+            const hostDevEntry = rv['Gpu.HostDeviceInstanceId'] || Object.entries(rv).find(([k]) => k.toLowerCase().endsWith('hostdeviceinstanceid'))?.[1];
+            const devKey = normKey(hostDevEntry?.value);
+            if (!devKey) continue;
+            const r3d = rv['GpuPerformance.AdapterGpu3d'];
+            const rCopy = rv['GpuPerformance.AdapterGpuCopy'];
+            const rEnc = rv['GpuPerformance.AdapterGpuEncode'];
+            const rDec = rv['GpuPerformance.AdapterGpuDecode'];
+            const rComp = rv['GpuPerformance.AdapterGpuCompute'];
+            const rDed = rv['GpuPerformance.AdapterDedicatedMemoryUsedBytes'];
+            const rShared = rv['GpuPerformance.AdapterSharedMemoryUsedBytes'];
+            const prev = byDevice[devKey] || { d3: 0, copy: 0, enc: 0, dec: 0, compute: 0, dedicatedGb: null, sharedGb: null };
+            if (isValidSample(r3d)) prev.d3 = Math.min(100, prev.d3 + Math.round(Math.max(0, Number(r3d.value))));
+            if (isValidSample(rCopy)) prev.copy = Math.min(100, prev.copy + Math.round(Math.max(0, Number(rCopy.value))));
+            if (isValidSample(rEnc)) prev.enc = Math.min(100, prev.enc + Math.round(Math.max(0, Number(rEnc.value))));
+            if (isValidSample(rDec)) prev.dec = Math.min(100, prev.dec + Math.round(Math.max(0, Number(rDec.value))));
+            if (isValidSample(rComp)) prev.compute = Math.min(100, prev.compute + Math.round(Math.max(0, Number(rComp.value))));
+            if (isValidSample(rDed)) prev.dedicatedGb = Number(((prev.dedicatedGb || 0) + Math.max(0, Number(rDed.value)) / 1073741824).toFixed(2));
+            if (isValidSample(rShared)) prev.sharedGb = Number(((prev.sharedGb || 0) + Math.max(0, Number(rShared.value)) / 1073741824).toFixed(2));
+            byDevice[devKey] = prev;
+          }
+          vm.telemetry.gpuByDevice = byDevice;
         }
       }
       if (changed) hooks.onVmTelemetryTick?.(adapterState.liveVms);
@@ -3318,59 +3386,73 @@ export function createServerAdapter(hooks = {}) {
     const refreshAfter = async () => {
       await Promise.all([refreshVmList(), vmId ? loadVmDetails(vmId, true) : Promise.resolve(), refreshHostSnapshot()]);
     };
+    const handleProgressEvents = (events) => {
+      for (const ev of events || []) {
+        const arg = ev?.arguments?.[0];
+        if (arg && typeof arg === 'object') notifySnap(arg);
+      }
+    };
+    let activeOperationId = null;
+    const runTrackedSessionCall = async (apiId, args) => {
+      try {
+        return await client.call(apiId, args, {
+          targetObjectId: sessionHandle,
+          background: true,
+          timeoutMs: 600000,
+          onOperationStart: (opId) => { activeOperationId = opId; },
+          onProgress: handleProgressEvents
+        });
+      } finally {
+        activeOperationId = null;
+      }
+    };
     return {
       sessionHandle,
       start: async () => {
-        const snap = await client.call(
+        const snap = await runTrackedSessionCall(
           'M:ExHyperV.Services.GpuDeploymentSession.StartAsync(System.Action{ExHyperV.Models.GpuDeploymentSnapshot})',
-          { progress: { $callback: true } },
-          {
-            targetObjectId: sessionHandle,
-            background: true,
-            timeoutMs: 600000,
-            onProgress: (events) => {
-              for (const ev of events || []) {
-                const arg = ev?.arguments?.[0];
-                if (arg && typeof arg === 'object') notifySnap(arg);
-              }
-            }
-          }
+          { progress: { $callback: true } }
         );
         notifySnap(snap);
         await refreshAfter();
         return snap;
       },
       submitDecision: async (requestId, kind, payload) => {
-        const snap = await client.call(
+        const snap = await runTrackedSessionCall(
           'M:ExHyperV.Services.GpuDeploymentSession.SubmitDecisionAsync(ExHyperV.Models.GpuDeploymentDecision)',
-          { decision: buildDecisionModel(requestId, kind, payload) },
-          { targetObjectId: sessionHandle, background: true, timeoutMs: 600000 }
+          { decision: buildDecisionModel(requestId, kind, payload) }
         );
         notifySnap(snap);
         await refreshAfter();
         return snap;
       },
       cancel: async () => {
-        await client.call('M:ExHyperV.Services.GpuDeploymentSession.RequestCancellation', {}, { targetObjectId: sessionHandle }).catch(() => {});
-        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.CancelAsync', {}, { targetObjectId: sessionHandle });
+        const runningOp = activeOperationId;
+        if (runningOp && typeof client.cancelOperation === 'function') {
+          // 通过操作取消端点直接触发 CancellationToken -> RequestCancellation，绕开实例 callGate 串行锁阻塞。
+          await client.cancelOperation(runningOp).catch(() => {});
+        } else {
+          await client.call('M:ExHyperV.Services.GpuDeploymentSession.RequestCancellation', {}, { targetObjectId: sessionHandle }).catch(() => {});
+        }
+        const snap = await runTrackedSessionCall('M:ExHyperV.Services.GpuDeploymentSession.CancelAsync', {});
         notifySnap(snap);
         await refreshAfter();
         return snap;
       },
       retryCleanup: async () => {
-        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.RetryCleanupAsync', {}, { targetObjectId: sessionHandle });
+        const snap = await runTrackedSessionCall('M:ExHyperV.Services.GpuDeploymentSession.RetryCleanupAsync', {});
         notifySnap(snap);
         await refreshAfter();
         return snap;
       },
       reconcile: async () => {
-        const snap = await client.call('M:ExHyperV.Services.GpuDeploymentSession.ReconcileAsync', {}, { targetObjectId: sessionHandle });
+        const snap = await runTrackedSessionCall('M:ExHyperV.Services.GpuDeploymentSession.ReconcileAsync', {});
         notifySnap(snap);
         await refreshAfter();
         return snap;
       },
       getStatus: async () => client.call('M:ExHyperV.Services.GpuDeploymentSession.GetStatus', {}, { targetObjectId: sessionHandle }),
-      release: async () => client.releaseObject(sessionHandle)
+      release: async (opts) => client.releaseObject(sessionHandle, opts)
     };
   }
 

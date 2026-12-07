@@ -1884,19 +1884,40 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
       let vmEncSum = 0;
       let vmDecSum = 0;
 
+      const normHostGpuKey = (raw) => {
+        let s = String(raw || '').trim().toUpperCase();
+        if (s.startsWith('\\\\?\\')) s = s.slice(4);
+        const brace = s.indexOf('#{') >= 0 ? s.indexOf('#{') : s.indexOf('{');
+        if (brace >= 0) s = s.slice(0, brace);
+        return s.replace(/#/g, '\\').replace(/^\\+|\\+$/g, '');
+      };
+      const thisGpuKey = normHostGpuKey(gpu.instanceId || gpu.id);
+      const dedicatedTotalGbEarly = gpu.vramBytes != null ? gpu.vramBytes / 1073741824 : parseGpuVramGb(gpu.vram);
+      const isUmaGpuEarly = isNpu || dedicatedTotalGbEarly < 0.5;
+      let vmVramSum = 0;
+
       assignedList.forEach((vmName, idx) => {
         const v = runningVms.find((x) => x.name === vmName);
         if (!v) return;
         const slotIdx = vmSlotByName.has(vmName) ? vmSlotByName.get(vmName) : idx;
         const tel = v.telemetry || {};
-        const d3 = Math.round((isNpu ? tel.gpuComputePct : tel.gpu3dPct) || 0);
-        const copy = isNpu ? 0 : Math.round(tel.gpuCopyPct || 0);
-        const enc = isNpu ? 0 : Math.round(tel.gpuEncPct || 0);
-        const dec = isNpu ? 0 : Math.round(tel.gpuDecPct || 0);
+        const perAdapter = thisGpuKey && tel.gpuByDevice ? tel.gpuByDevice[thisGpuKey] : null;
+        const vmAssignedGpuCount = Array.isArray(v.gpuAssignments) ? v.gpuAssignments.length : (tel.gpuByDevice ? Object.keys(tel.gpuByDevice).length : 1);
+        const allowAggregateFallback = !tel.gpuByDevice && vmAssignedGpuCount <= 1;
+        const d3 = perAdapter
+          ? Math.round((isNpu ? perAdapter.compute : perAdapter.d3) || 0)
+          : (allowAggregateFallback ? Math.round((isNpu ? tel.gpuComputePct : tel.gpu3dPct) || 0) : 0);
+        const copy = isNpu ? 0 : (perAdapter ? Math.round(perAdapter.copy || 0) : (allowAggregateFallback ? Math.round(tel.gpuCopyPct || 0) : 0));
+        const enc = isNpu ? 0 : (perAdapter ? Math.round(perAdapter.enc || 0) : (allowAggregateFallback ? Math.round(tel.gpuEncPct || 0) : 0));
+        const dec = isNpu ? 0 : (perAdapter ? Math.round(perAdapter.dec || 0) : (allowAggregateFallback ? Math.round(tel.gpuDecPct || 0) : 0));
+        const vmVramGb = perAdapter
+          ? Number(((isUmaGpuEarly ? perAdapter.sharedGb : perAdapter.dedicatedGb) || 0).toFixed(2))
+          : (allowAggregateFallback ? Number(((isUmaGpuEarly ? tel.gpuSharedUsedGb : tel.gpuDedicatedUsedGb) || 0).toFixed(2)) : 0);
         vmD3Sum += d3;
         vmCopySum += copy;
         vmEncSum += enc;
         vmDecSum += dec;
+        vmVramSum += vmVramGb;
         vmConsumers.push({
           key: `vm:${vmName}`,
           name: vmName,
@@ -1907,6 +1928,7 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
           color: getHostVmPaletteColor(slotIdx),
           engines: { d3, copy, enc, dec },
           peakPct: Math.max(d3, copy, enc, dec),
+          vramGb: vmVramGb,
           active: true
         });
       });
@@ -1974,6 +1996,9 @@ function buildHostGpuBreakdown(deviceKind = 'gpu') {
         ? (gpu.sharedVramBytes != null ? gpu.sharedVramBytes / 1073741824 : Number(Math.max(2, (Number(HOST_SYS.memoryGb) || 16) * 0.5).toFixed(1)))
         : dedicatedTotalGb;
       const liveVramUsed = isUmaGpu ? gpu.sharedVramUsedGb : gpu.vramUsedGb;
+      if (liveVramUsed != null) {
+        hostConsumer.vramGb = Number(Math.max(0, Number(liveVramUsed) - vmVramSum).toFixed(2));
+      }
       const vramCard = liveVramUsed != null && vramTotalGb > 0
         ? {
             label: isNpu ? '共享内存' : isUmaGpu ? '共享显存' : '专用显存',

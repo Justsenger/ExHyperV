@@ -154,14 +154,12 @@ public sealed partial class GpuDeploymentSession
             await VerifyTargetAsync();
             SetStep(GpuDeploymentStepStatus.Running, R.Msg_Gpu_LinuxMountingIso, R.Msg_Gpu_LinuxMountingIso);
             await backend.MountLinuxIsoAsync(isoPath, cancellation.Token);
-            Succeed(R.Msg_Gpu_LinuxIsoMounted);
-            index++;
-
             await backend.RecordGuestDriverVersionsAsync();
             guestSetupCommand = LinuxGpuPvBundleService.GuestSetupCommand;
             linuxIsoPath = isoPath;
             linuxDriverVersion = backend.GetPrimaryDriverVersion();
-            Publish(R.Msg_Gpu_LinuxIsoMounted);
+            Succeed(R.Msg_Gpu_LinuxIsoMounted);
+            index++;
         }
         catch (LinuxBundleException ex) when (!cancellation.IsCancellationRequested)
         {

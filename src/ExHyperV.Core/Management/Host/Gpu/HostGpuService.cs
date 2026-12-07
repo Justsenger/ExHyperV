@@ -8,21 +8,8 @@ namespace ExHyperV.Services;
 public static partial class HostGpuService
 {
 
-        /// <summary>规范化 GPU 设备 ID：转为大写、移除设备前缀及接口 GUID，并统一路径分隔符。</summary>
-        /// <param name="deviceId">设备实例 ID 或可分区 GPU 路径；空白值返回空字符串。</param>
-        /// <returns>用于匹配的规范化字符串，不用于直接显示或证明物理卡唯一性。</returns>
-        private static string NormalizeDeviceId(string deviceId)
-        {
-            if (string.IsNullOrWhiteSpace(deviceId)) return string.Empty;
-            var normalizedId = deviceId.ToUpper();
-
-            if (normalizedId.StartsWith(@"\\?\")) normalizedId = normalizedId.Substring(4);
-
-            int suffixIndex = normalizedId.IndexOf("{");
-            if (suffixIndex != -1) normalizedId = normalizedId.Substring(0, suffixIndex);
-
-            return normalizedId.Replace('\\', '#').TrimEnd('#');
-        }
+        /// <summary>规范化 GPU 设备 ID：转为区域无关大写、移除设备前缀及接口 GUID，并统一路径分隔符。</summary>
+        private static string NormalizeDeviceId(string deviceId) => GpuDeviceId.NormalizeHash(deviceId);
 
 
                 /// <summary>读取当前在位的 PCI/ACPI 显示适配器，并关联 Hyper-V 可分区资源。</summary>
@@ -58,24 +45,11 @@ public static partial class HostGpuService
 
             if (!partResp.Success) throw new InvalidOperationException(partResp.Error, partResp.Exception);
 
-            var partitionableByNormalizedId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (partResp.HasData)
-            {
-                foreach (var partitionableGpuPath in partResp.Data)
-                {
-                    if (string.IsNullOrEmpty(partitionableGpuPath)) continue;
-                    string normalized = NormalizeDeviceId(partitionableGpuPath);
-                    if (string.IsNullOrEmpty(normalized)) continue;
-                    // 同一块显卡在部分驱动（如 Intel Iris Xe / Arc）下会同时暴露裸 SR-IOV 接口与 \GPUPARAV 半虚拟化接口；
-                    // 消费级平台未启用硬件 SR-IOV VF 时裸接口开机报 0x80070032，始终优先选用 \GPUPARAV 接口。
-                    if (!partitionableByNormalizedId.TryGetValue(normalized, out string? existingPath) ||
-                        (partitionableGpuPath.EndsWith(@"\GPUPARAV", StringComparison.OrdinalIgnoreCase) &&
-                         !existingPath.EndsWith(@"\GPUPARAV", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        partitionableByNormalizedId[normalized] = partitionableGpuPath;
-                    }
-                }
-            }
+            // 同一块显卡在部分驱动（如 Intel Iris Xe / Arc）下会同时暴露裸 SR-IOV 接口与 \GPUPARAV 半虚拟化接口；
+            // 消费级平台未启用硬件 SR-IOV VF 时裸接口开机报 0x80070032，始终优先选用 \GPUPARAV 接口。
+            var partitionableByNormalizedId = partResp.HasData
+                ? GpuDeviceId.IndexPartitionablePool(partResp.Data)
+                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             var gpuList = new List<HostGpuInfo>();
             foreach (var (instanceId, name, manu, driverVersion, isComputeAccelerator) in adapters)

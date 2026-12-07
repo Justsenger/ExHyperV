@@ -163,12 +163,17 @@ internal static class GpuDriverClosureResolver
 
         selected.Add(package.Name);
         string fullInfPath = Path.GetFullPath(infPath);
-        if (!walkedInfs.Add(fullInfPath)) return true;
+        string wholeInfKey = $"{fullInfPath}|*";
+        if (walkedInfs.Contains(wholeInfKey)) return true;
+        string walkKey = string.IsNullOrWhiteSpace(activeSection)
+            ? wholeInfKey
+            : $"{fullInfPath}|{activeSection.Trim()}|{activeSectionExt?.Trim() ?? string.Empty}";
+        if (!walkedInfs.Add(walkKey)) return true;
 
         try
         {
             using var inf = new DriverInfFile(new FileInfo(fullInfPath));
-            string? sourceDriverVer = ReadNormalizedDriverVersion(inf);
+            string? sourceDriverVer = GpuDriverPackageResolver.ReadNormalizedDriverVersion(inf);
             var localSections = inf.ReadSectionNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
             var references = new List<(string Kind, string Value, bool OptionalIfInbox)>();
             var seenReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -375,11 +380,16 @@ internal static class GpuDriverClosureResolver
         }
     }
 
-    private static string? ReadNormalizedDriverVersion(DriverInfFile inf)
+    private static readonly EnumerationOptions SafeRecursiveInfEnumeration = new()
     {
-        string[]? fields = inf.ReadFields("Version", "DriverVer");
-        return fields == null ? null : string.Join(',', fields).Replace(" ", string.Empty).Replace("\t", string.Empty);
-    }
+        RecurseSubdirectories = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        MatchCasing = MatchCasing.CaseInsensitive,
+        IgnoreInaccessible = true
+    };
+
+    private static string? ReadNormalizedDriverVersion(DriverInfFile inf)
+        => GpuDriverPackageResolver.ReadNormalizedDriverVersion(inf);
 
     private static bool IsSystemInboxInfPresent(string infName)
     {
@@ -391,7 +401,7 @@ internal static class GpuDriverClosureResolver
     private static List<string> FindInfCandidatesInDirectory(string directory, string infName)
     {
         if (IsReparsePoint(directory)) return [];
-        return Directory.EnumerateFiles(directory, infName, SearchOption.AllDirectories)
+        return Directory.EnumerateFiles(directory, infName, SafeRecursiveInfEnumeration)
             .Where(f => !IsReparsePoint(f))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -405,7 +415,7 @@ internal static class GpuDriverClosureResolver
             if (IsReparsePoint(dir)) continue;
             try
             {
-                foreach (string file in Directory.EnumerateFiles(dir, infName, SearchOption.AllDirectories))
+                foreach (string file in Directory.EnumerateFiles(dir, infName, SafeRecursiveInfEnumeration))
                 {
                     if (!IsReparsePoint(file)) results.Add(file);
                 }
@@ -458,16 +468,28 @@ internal static class GpuDriverClosureResolver
         if (infMarker > 0)
         {
             string expectedInfName = packageName[..(infMarker + 4)];
-            string[] exact = Directory.EnumerateFiles(package.FullName, expectedInfName, SearchOption.AllDirectories)
+            string[] exact = Directory.EnumerateFiles(package.FullName, expectedInfName, SafeRecursiveInfEnumeration)
                 .Where(f => !IsReparsePoint(f))
                 .ToArray();
             if (exact.Length == 1) return exact[0];
         }
 
-        string[] all = Directory.EnumerateFiles(package.FullName, "*.inf", SearchOption.AllDirectories)
+        string[] all = Directory.EnumerateFiles(package.FullName, "*.inf", SafeRecursiveInfEnumeration)
             .Where(f => !IsReparsePoint(f))
             .ToArray();
         return all.Length == 1 ? all[0] : string.Empty;
+    }
+
+    private static IEnumerable<string> ExtractPackagesFromRegistryValue(GpuRegistryValueSpec value)
+    {
+        if (value.StringValue != null && TryExtractPackageName(value.StringValue, out string singlePkg))
+            yield return singlePkg;
+        if (value.MultiStringValue != null)
+        {
+            foreach (string entry in value.MultiStringValue)
+                if (!string.IsNullOrWhiteSpace(entry) && TryExtractPackageName(entry, out string multiPkg))
+                    yield return multiPkg;
+        }
     }
 
     private static IEnumerable<string> GetMergedPackageNames(GpuWindowsMergedPlan plan)
@@ -484,17 +506,17 @@ internal static class GpuDriverClosureResolver
         if (plan.NvidiaServiceSpec != null)
         {
             foreach (GpuRegistryValueSpec value in plan.NvidiaServiceSpec.Values)
-                if (value.StringValue != null && TryExtractPackageName(value.StringValue, out string servicePackage))
-                    yield return servicePackage;
+                foreach (string pkg in ExtractPackagesFromRegistryValue(value))
+                    yield return pkg;
             foreach (GpuNvidiaServiceSubkeySpec subkey in plan.NvidiaServiceSpec.Subkeys ?? Array.Empty<GpuNvidiaServiceSubkeySpec>())
                 foreach (GpuRegistryValueSpec value in subkey.Values)
-                    if (value.StringValue != null && TryExtractPackageName(value.StringValue, out string subkeyPackage))
-                        yield return subkeyPackage;
+                    foreach (string pkg in ExtractPackagesFromRegistryValue(value))
+                        yield return pkg;
         }
         foreach (GpuIntelRuntimeSpec runtime in plan.IntelRuntimeSpecs)
             foreach (GpuRegistryValueSpec value in runtime.RuntimeValues)
-                if (value.StringValue != null && TryExtractPackageName(value.StringValue, out string runtimePackage))
-                    yield return runtimePackage;
+                foreach (string pkg in ExtractPackagesFromRegistryValue(value))
+                    yield return pkg;
     }
 
     private static bool TryExtractPackageName(string value, out string package)
@@ -546,7 +568,11 @@ internal static class GpuDriverClosureResolver
     }
 
     private static bool IsInf(string value) => value.Trim().Trim('"').EndsWith(".inf", StringComparison.OrdinalIgnoreCase);
-    private static bool IsReparsePoint(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; }
+    }
     private static bool IsWithin(string root, string path) =>
         Path.GetFullPath(path).StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     private static GpuDriverClosureResult Fallback(string code, string reason, List<string> diagnostics) =>

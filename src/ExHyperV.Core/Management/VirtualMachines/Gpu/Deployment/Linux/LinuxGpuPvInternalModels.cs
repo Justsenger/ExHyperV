@@ -88,32 +88,5 @@ internal sealed class LinuxIsoAdapterEntry
     public string Package { get; set; } = string.Empty;
 }
 
-internal sealed class GitHubReleaseDto
-{
-    [JsonPropertyName("tag_name")]
-    public string TagName { get; set; } = string.Empty;
-
-    [JsonPropertyName("prerelease")]
-    public bool Prerelease { get; set; }
-
-    [JsonPropertyName("assets")]
-    public List<GitHubReleaseAssetDto> Assets { get; set; } = new();
-}
-
-internal sealed class GitHubReleaseAssetDto
-{
-    [JsonPropertyName("name")]
-    public string Name { get; set; } = string.Empty;
-
-    [JsonPropertyName("size")]
-    public long Size { get; set; }
-
-    [JsonPropertyName("browser_download_url")]
-    public string BrowserDownloadUrl { get; set; } = string.Empty;
-
-    [JsonPropertyName("digest")]
-    public string? Digest { get; set; }
-}
-
 internal sealed class LinuxBundleException(string message, Exception? inner = null)
     : InvalidOperationException(message, inner);

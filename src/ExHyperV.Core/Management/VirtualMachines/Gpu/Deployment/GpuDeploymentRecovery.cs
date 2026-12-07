@@ -30,9 +30,9 @@ public sealed record GpuRecoveryOperation(Guid Id, string Stage, string Method, 
     string? JobReference, DateTimeOffset StartedAtUtc, bool IsSettled, ExHyperV.Tools.ApiFailure? Failure);
 
 /// <summary>本次部署需要恢复的一个临时资源，不包含驱动文件回滚。</summary>
-/// <param name="Kind">资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter。</param>
-/// <param name="Resource">原磁盘、映像、挂接或分区的身份说明。</param>
-/// <param name="OriginalValues">原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent。布尔值使用 True/False。</param>
+/// <param name="Kind">资源种类：DiskState、ImageMount、PhysicalAttachment、DriveLetter、OfflineRegistryHive。</param>
+/// <param name="Resource">原磁盘、映像、挂接、分区或离线注册表挂载键的身份说明。</param>
+/// <param name="OriginalValues">原状态与恢复目标。DiskState 含 DiskNumber/IsOffline/IsReadOnly；ImageMount 含 ImagePath/OriginallyMounted；PhysicalAttachment 含 VmId/ControllerId/ControllerType/ControllerNumber/Location；DriveLetter 含 AccessPath/OriginallyPresent；OfflineRegistryHive 含 MountKey/HivePath。布尔值使用 True/False。</param>
 /// <param name="Restored">最近核实是否已经恢复。</param>
 /// <param name="Failure">最近恢复或核实失败的详情。</param>
 public sealed record GpuRecoveryResource(string Kind, string Resource,

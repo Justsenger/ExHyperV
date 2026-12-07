@@ -219,17 +219,23 @@ internal static class VirtualDiskPartitionProbe
     }
 
     [DllImport("virtdisk.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint GetVirtualDiskInformation(SafeFileHandle disk, ref uint size, ref LoadedInfo info, out uint used);
 
     [DllImport("virtdisk.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint OpenVirtualDisk(ref StorageType type, string path, uint access, uint flags, ref OpenParameters parameters, out nint handle);
     [DllImport("virtdisk.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint AttachVirtualDisk(SafeFileHandle disk, nint security, uint flags, uint providerFlags, ref AttachParameters parameters, nint overlapped);
     [DllImport("virtdisk.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint DetachVirtualDisk(SafeFileHandle disk, uint flags, uint providerFlags);
     [DllImport("virtdisk.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint GetVirtualDiskPhysicalPath(SafeFileHandle disk, ref uint bufferBytes, StringBuilder path);
     [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool DeviceIoControl(SafeFileHandle device, uint code, nint input, int inputSize,
         [Out] byte[] output, int outputSize, out int returned, nint overlapped);
 }

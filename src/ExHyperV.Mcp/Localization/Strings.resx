@@ -423,6 +423,9 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Gpu_SelectFromHostGpus" xml:space="preserve">
     <value>Select a GPU InstanceId from the list returned by host_gpus.</value>
   </data>
+  <data name="Gpu_AdapterNotFound" xml:space="preserve">
+    <value>Select an adapterId from the list returned by vm_gpu_assignments.</value>
+  </data>
   <data name="Gpu_VmNameReadFailed" xml:space="preserve">
     <value>Failed to read target VM name, query the VM again.</value>
   </data>
@@ -1596,6 +1599,15 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   <data name="Tool_vm_gpu_assignments_Desc" xml:space="preserve">
     <value>Read current GPU-P partition assignments on the target VM.</value>
   </data>
+  <data name="Tool_vm_gpu_remove_Title" xml:space="preserve">
+    <value>Remove VM GPU Partition</value>
+  </data>
+  <data name="Tool_vm_gpu_remove_Desc" xml:space="preserve">
+    <value>Remove a GPU-P partition assignment from the target VM by adapterId.</value>
+  </data>
+  <data name="Tool_vm_gpu_remove_Param_adapterId" xml:space="preserve">
+    <value>AdapterId from vm_gpu_assignments to remove.</value>
+  </data>
   <data name="Tool_gpu_deployment_create_Title" xml:space="preserve">
     <value>Create GPU Deployment Session</value>
   </data>
@@ -1688,6 +1700,12 @@ Management actions use the Windows token of the server process. Start HTTP mode 
   </data>
   <data name="Tool_gpu_deployment_retry_cleanup_Desc" xml:space="preserve">
     <value>Retry cleanup when AllowedActions includes RetryCleanup.</value>
+  </data>
+  <data name="Tool_gpu_deployment_reconcile_Title" xml:space="preserve">
+    <value>Reconcile GPU Deployment State</value>
+  </data>
+  <data name="Tool_gpu_deployment_reconcile_Desc" xml:space="preserve">
+    <value>Verify live VM GPU state against the deployment journal when AllowedActions includes Reconcile.</value>
   </data>
   <data name="Tool_gpu_deployment_release_Title" xml:space="preserve">
     <value>Release GPU Deployment Session</value>

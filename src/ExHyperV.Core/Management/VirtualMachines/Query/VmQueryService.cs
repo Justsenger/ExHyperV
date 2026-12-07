@@ -1067,16 +1067,7 @@ namespace ExHyperV.Services
             finally { EndCounterSample(); }
         }
 
-        internal static string NormalizeGpuInstanceKey(string? deviceId)
-        {
-            if (string.IsNullOrWhiteSpace(deviceId)) return string.Empty;
-            string s = deviceId.Trim();
-            if (s.StartsWith(@"\\?\", StringComparison.Ordinal)) s = s[4..];
-            int brace = s.IndexOf("#{", StringComparison.Ordinal);
-            if (brace < 0) brace = s.IndexOf('{');
-            if (brace >= 0) s = s[..brace];
-            return s.Replace('#', '\\').Trim('\\').ToUpperInvariant();
-        }
+        internal static string NormalizeGpuInstanceKey(string? deviceId) => GpuDeviceId.NormalizeInstancePath(deviceId);
 
         private async Task<Dictionary<Guid, GpuUsageData>> SampleGpuPerformanceAsync(
             IEnumerable<VmInstance> vms,

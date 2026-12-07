@@ -72,7 +72,9 @@ internal static class GpuIconSource
 
         if (normalizedManu.Contains("QUALCOMM", StringComparison.Ordinal) ||
             normalizedName.Contains("qualcomm", StringComparison.Ordinal) ||
-            normalizedName.Contains("adreno", StringComparison.Ordinal))
+            normalizedName.Contains("adreno", StringComparison.Ordinal) ||
+            normalizedName.Contains("hexagon", StringComparison.Ordinal) ||
+            normalizedName.Contains("snapdragon", StringComparison.Ordinal))
         {
             return "qualcomm";
         }

@@ -12,9 +12,11 @@ internal sealed class GpuRecoveryJournal
     private readonly List<(string Stage, WmiOperationReceipt Receipt)> operations = [];
     private readonly List<GpuRecoveryWork> cleanup = [];
     private readonly Dictionary<string, Func<Task<ApiResponse>>> observations = [];
+    private readonly object observedLock = new();
     private bool untrackedUnknown;
     private Func<Func<Task<ApiResponse>>, Task<ApiResponse>> recoveryScope = action => action();
     internal void SetScope(Func<Func<Task<ApiResponse>>, Task<ApiResponse>> scope) => recoveryScope = scope;
+    internal int OperationCount { get { lock (operations) return operations.Count; } }
     internal Guid Id { get; } = Guid.NewGuid();
     internal DateTimeOffset StartedAtUtc { get; } = DateTimeOffset.UtcNow;
     internal bool HasRecords { get { lock (operations) lock (cleanup) return operations.Count != 0 || cleanup.Count != 0 || untrackedUnknown; } }
@@ -28,7 +30,10 @@ internal sealed class GpuRecoveryJournal
         int started = 0;
         using var capture = new WmiOperationCapture(receipt =>
         { lock (operations) { operations.Add((stage, receipt)); started++; } });
-        if (observe != null) observations[stage] = observe;
+        if (observe != null)
+        {
+            lock (observedLock) observations[stage] = observe;
+        }
         bool inspected = false;
         try
         {
@@ -52,8 +57,18 @@ internal sealed class GpuRecoveryJournal
 
     }
 
-    internal WmiOperationReceipt? LastOperation(string method)
-    { lock (operations) return operations.LastOrDefault(x => x.Receipt.Method == method).Receipt; }
+    internal WmiOperationReceipt? LastOperationSince(string method, int startIndex)
+    {
+        lock (operations)
+        {
+            for (int i = operations.Count - 1; i >= Math.Max(0, startIndex); i--)
+            {
+                if (operations[i].Receipt.Method == method)
+                    return operations[i].Receipt;
+            }
+            return null;
+        }
+    }
 
     internal GpuRecoveryWork Register(string kind, string resource,
         IReadOnlyDictionary<string, string> original, Func<Task<ApiResponse<bool>>> inspect, Func<Task<ApiResponse>> restore)
@@ -69,7 +84,9 @@ internal sealed class GpuRecoveryJournal
         lock (operations) receipts = operations.ToArray();
         foreach (var (_, receipt) in receipts) await receipt.ObserveAsync().ConfigureAwait(false);
         if (HasUnknown) return WmiJobWaiter.Unknown("原任务仍在执行或没有足够的结束证据；保留恢复记录，未执行写入。");
-        foreach (var inspect in observations.Values)
+        Func<Task<ApiResponse>>[] observers;
+        lock (observedLock) observers = observations.Values.ToArray();
+        foreach (var inspect in observers)
         {
             var result = await inspect().ConfigureAwait(false);
             if (!result.Success) return WmiJobWaiter.Unknown("原任务已结束，但读取当前状态失败：" + result.Error, result.Code, result.ErrorSource);
@@ -140,6 +157,15 @@ internal sealed class GpuRecoveryJournal
     internal IReadOnlyList<GpuRecoveryResource> Resources
     {
         get { lock (cleanup) return Array.AsReadOnly(cleanup.Select(x => x.Snapshot()).ToArray()); }
+    }
+    internal IReadOnlyDictionary<string, string> SnapshotObservedValues()
+    {
+        lock (observedLock)
+            return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>(ObservedValues));
+    }
+    internal void SetObservedValue(string key, string value)
+    {
+        lock (observedLock) ObservedValues[key] = value;
     }
     internal Dictionary<string, string> ObservedValues { get; } = [];
 }
