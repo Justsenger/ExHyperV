@@ -1,1328 +1,1080 @@
-﻿{
-    "schema_version":  1,
-    "os_id":  "fydeos",
-    "os_type":  "FydeOS",
-    "checked_on":  "2026-12-07",
-    "upstream_indexes":  [
-                             "https://fydeos.io/download/",
-                             "https://fydeos.io/download/pc/",
-                             "https://fydeos.io/download/vm/",
-                             "https://fydeos.io/download/you/",
-                             "https://fydeos.io/download/sbc/",
-                             "https://release-api.fydeos.io/api/downloads?l=en",
-                             "https://release-api.fydeos.io/api/downloads?l=zh",
-                             "https://community.fydeos.io/t/topic/23786",
-                             "https://community.fydeos.com/t/topic/17572",
-                             "https://community.fydeos.com/t/topic/290",
-                             "https://archive.org/details/fydeos-14.0",
-                             "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
-                             "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io"
-                         ],
-    "scope_summary":  "全量收录 FydeOS for PC、for VMware、for You 专属机型、for SBC 单板机全代际实测存活直链与可靠归档，以及 openFyde r102 至 r144 开源构建。",
-    "records":  {
-                    "fydeos-pc-23-1":  {
-                                           "version_source":  "https://fydeos.io/download/pc/apu/",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-io.bin.zip",
-                                                                     "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-com.bin.zip",
-                                                                     "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-io.bin.zip",
-                                                                     "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-com.bin.zip",
-                                                                     "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-io.bin.zip",
-                                                                     "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-com.bin.zip"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://fydeos.io/download/pc/apu/"
-                                                             ]
-                                       },
-                    "fydeos-pc-23-0":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/v23.0/FydeOS_for_PC_apu_v23.0-io.bin.zip",
-                                                                     "https://download.fydeos.io/v23.0/FydeOS_for_PC_apu_v23.0-com.bin.zip",
-                                                                     "https://download.fydeos.io/v23.0/FydeOS_for_PC_iris_v23.0-io.bin.zip",
-                                                                     "https://download.fydeos.io/v23.0/FydeOS_for_PC_iris_v23.0-com.bin.zip",
-                                                                     "https://download.fydeos.io/v23.0/FydeOS_for_PC_slim_v23.0-io.bin.zip",
-                                                                     "https://download.fydeos.io/v23.0/FydeOS_for_PC_slim_v23.0-com.bin.zip"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-22-1":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/v22.1/FydeOS_for_PC_apu_v22.1-io.bin.zip",
-                                                                     "https://drive.google.com/file/d/1gcUTVZG6VLJGOXP8JXBlsKwT2RtNn5_0/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/Tzcjk9mRALi",
-                                                                     "https://download.fydeos.io/v22.1/FydeOS_for_PC_apu_v22.1-com.bin.zip",
-                                                                     "https://download.fydeos.io/v22.1/FydeOS_for_PC_iris_v22.1-io.bin.zip",
-                                                                     "https://drive.google.com/file/d/1-zH1acDqfe9Kb4mVfogDVqSY4TqBsJcb/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/NGUs8ENtPRb",
-                                                                     "https://download.fydeos.io/v22.1/FydeOS_for_PC_iris_v22.1-com.bin.zip",
-                                                                     "https://download.fydeos.io/v22.1/FydeOS_for_PC_slim_v22.1-io.bin.zip",
-                                                                     "https://drive.google.com/file/d/1C6FtfFqBGbHOwwk7PymxpqYXcjBDN-pz/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/QmWgU8t8K7Y",
-                                                                     "https://download.fydeos.io/v22.1/FydeOS_for_PC_slim_v22.1-com.bin.zip"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-19-0":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/v19.0/FydeOS_for_PC_apu_v19.0-io-stable.img.xz",
-                                                                     "https://drive.google.com/file/d/1CZ90L0xTTQuWKP-W2WVjboXmXzGBroLT/view?usp=drive_link",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/mG5JgJbbGmE?domainId=bj35165",
-                                                                     "https://download.fydeos.io/v19.0/FydeOS_for_PC_apu_v19.0-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/v19.0/FydeOS_for_PC_iris_v19.0-io-stable.img.xz",
-                                                                     "https://drive.google.com/file/d/1CnRaWyy1u7yyu8cBP360sCFtulojyRWA/view?usp=drive_link",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/WTgyKsqaWiJ?domainId=bj35165",
-                                                                     "https://download.fydeos.io/v19.0/FydeOS_for_PC_iris_v19.0-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/v19.0/FydeOS_for_PC_v19.0-io-stable.img.xz",
-                                                                     "https://drive.google.com/file/d/1CvtQXjbijPId9Gzm1gnihpzNVcq9B1Ei/view?usp=drive_link",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/RLikrg9c7aG?domainId=bj35165",
-                                                                     "https://download.fydeos.io/v19.0/FydeOS_for_PC_v19.0-com-stable.img.xz"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-18-1":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/v18.1/FydeOS_for_PC_apu_v18.1-io-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/VYnMAC6RMVn?domainId=bj35165",
-                                                                     "https://download.fydeos.io/v18.1/FydeOS_for_PC_apu_v18.1-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/v18.1/FydeOS_for_PC_iris_v18.1-io-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/9tLyCJyRpsV?domainId=bj35165",
-                                                                     "https://download.fydeos.io/v18.1/FydeOS_for_PC_iris_v18.1-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/v18.1/FydeOS_for_PC_v18.1-io-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/rDFSez6WUyA?domainId=bj35165",
-                                                                     "https://download.fydeos.io/v18.1/FydeOS_for_PC_v18.1-com-stable.img.xz"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-17-1":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_apu_v17.1-io-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/ANeE4g1eZAy?domainId=bj35165",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_apu_v17.1-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_iris_v17.1-io-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/hpETFBXeoUb?domainId=bj35165",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_iris_v17.1-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_v17.1-io-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/pEyFafaXmN6?domainId=bj35165",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_v17.1-com-stable.img.xz"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-17-0":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_apu_v17.0-io-stable.img.xz",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_apu_v17.0-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_iris_v17.0-io-stable.img.xz",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_iris_v17.0-com-stable.img.xz",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_v17.0-io-stable.img.xz",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_v17.0-com-stable.img.xz"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-21-0":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://drive.google.com/file/d/14OK2SoIL_dYxOZ2z0lC-Txe2MEN_S1ls/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/mhQyUnSP1BA?domainId=bj35165",
-                                                                     "https://drive.google.com/file/d/1MnmDJ9JtNsIVxBRRsSHtGmuQKSyg_a85/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/5BDNgWV8Kom?domainId=bj35165",
-                                                                     "https://drive.google.com/file/d/1Q1ugBxv01hn4gmEMg9FxexNfA1QhHu2q/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/w63JCL7vaJM?domainId=bj35165"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-20-0":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://drive.google.com/file/d/1Nit_p0XSHf-k_GO_Y-NZTdPE2VTwZuVn/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/hyhmGwEUXgN?domainId=bj35165",
-                                                                     "https://drive.google.com/file/d/1zwm4eKvkeFqh0d1VsLl-9h1qnkc2y6ip/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/hvQB2hoqp3D?domainId=bj35165",
-                                                                     "https://drive.google.com/file/d/1sT49t4TYJ7mxvYrDL_OqoI8OVwuLYHWN/view?usp=sharing",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/g8vqmqq1QUf?domainId=bj35165"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-18-0-sp1":  {
-                                               "version_source":  "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
-                                               "architectures":  [
-                                                                     "x64"
-                                                                 ],
-                                               "media":  {
-                                                             "x64":  [
-                                                                         "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_apu_v18.0-SP1-io-stable--AMD2011-radeon--integ-graphic--amd--intel--2024-03-28--SHA-256--2a89a15ad754073067bd3fdf796512174bbadbf7ccfb67e0823f7d5284f3c709.img.xz",
-                                                                         "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_iris_v18.0-SP1-io-stable--intelcore8th-13th--intelceleron--pentium--intelhd--xegraphics--2024-03-28--SHA-256--c6483e5948688f027b987cae4ae7beee302482952ccb62ae4d5c2435a8ae61c7.img.xz",
-                                                                         "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_v18.0-SP1-io-stable--intelcore3th-7th--intelceleron--pentium--hdgraphics--2024-03-28--SHA-256--42e71d7d16923f199435ee82f292aa1574393dedf1c916f5d874ed10b72a1678.img.xz"
-                                                                     ]
-                                                         },
-                                               "checksum_urls":  [
-                                                                     "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards"
-                                                                 ]
-                                           },
-                    "fydeos-pc-16-1":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_apu_v16.1-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/rSo3rnXJcCf?domainId=bj35165",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_iris_v16.1-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/QDXKxKUC21L?domainId=bj35165",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_v16.1-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/4A2Ttd6qFyr?domainId=bj35165"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-16-0":  {
-                                           "version_source":  "https://community.fydeos.io/t/topic/23786",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_apu_v16.0-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/TAL4hCU2iRj?domainId=bj35165",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_iris_v16.0-SP1-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/nHHXxq7z1DX?domainId=bj35165",
-                                                                     "https://download.fydeos.io/FydeOS_for_PC_v16.0-stable.img.xz",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/6YULATMMXTV?domainId=bj35165"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.io/t/topic/23786"
-                                                             ]
-                                       },
-                    "fydeos-pc-15-1":  {
-                                           "version_source":  "https://community.fydeos.com/t/topic/17572",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/UWmLtrhMHKt?domainId=bj35165",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/gGEXdhGAAJw?domainId=bj35165",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/faMb6cCmKMc?domainId=bj35165"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.com/t/topic/17572"
-                                                             ]
-                                       },
-                    "fydeos-pc-15":  {
-                                         "version_source":  "https://community.fydeos.com/t/topic/17572",
-                                         "architectures":  [
-                                                               "x64"
-                                                           ],
-                                         "media":  {
-                                                       "x64":  [
-                                                                   "https://bj35165.apps.aliyunfile.com/disk/s/vY1Dy8C7kqq?domainId=bj35165",
-                                                                   "https://bj35165.apps.aliyunfile.com/disk/s/YV4ZSh4KPtW?domainId=bj35165",
-                                                                   "https://bj35165.apps.aliyunfile.com/disk/s/1gCzTRakHVY?domainId=bj35165"
-                                                               ]
-                                                   },
-                                         "checksum_urls":  [
-                                                               "https://community.fydeos.com/t/topic/17572"
-                                                           ]
-                                     },
-                    "fydeos-pc-14-2-sp1":  {
-                                               "version_source":  "https://community.fydeos.com/t/topic/17572",
-                                               "architectures":  [
-                                                                     "x64"
-                                                                 ],
-                                               "media":  {
-                                                             "x64":  [
-                                                                         "https://bj35165.apps.aliyunfile.com/disk/s/BADhgcvW5Pw?domainId=bj35165",
-                                                                         "https://bj35165.apps.aliyunfile.com/disk/s/gxhZiAuDcXo?domainId=bj35165",
-                                                                         "https://bj35165.apps.aliyunfile.com/disk/s/6nNRo9zx12h?domainId=bj35165"
-                                                                     ]
-                                                         },
-                                               "checksum_urls":  [
-                                                                     "https://community.fydeos.com/t/topic/17572"
-                                                                 ]
-                                           },
-                    "fydeos-pc-14-0":  {
-                                           "version_source":  "https://community.fydeos.com/t/topic/17572",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/vGVjdUJUvUV?domainId=bj35165",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/J7QKC2CH37H?domainId=bj35165",
-                                                                     "https://archive.org/download/fydeos-14.0/FydeOS_for_PC_v14.0-stable.img.xz"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.com/t/topic/17572"
-                                                             ]
-                                       },
-                    "fydeos-pc-13-1":  {
-                                           "version_source":  "https://community.fydeos.com/t/topic/17572",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/po3wLKDN7DS?domainId=bj35165",
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/zkgi18SSRdm?domainId=bj35165"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.com/t/topic/17572"
-                                                             ]
-                                       },
-                    "fydeos-pc-12-2":  {
-                                           "version_source":  "https://community.fydeos.com/t/topic/17572",
-                                           "architectures":  [
-                                                                 "x64"
-                                                             ],
-                                           "media":  {
-                                                         "x64":  [
-                                                                     "https://bj35165.apps.aliyunfile.com/disk/s/AKLkHX1WjQS?domainId=bj35165"
-                                                                 ]
-                                                     },
-                                           "checksum_urls":  [
-                                                                 "https://community.fydeos.com/t/topic/17572"
-                                                             ]
-                                       },
-                    "fydeos-pc-12-0-sp2":  {
-                                               "version_source":  "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
-                                               "architectures":  [
-                                                                     "x64"
-                                                                 ],
-                                               "media":  {
-                                                             "x64":  [
-                                                                         "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_v12.0-SP2-stable-intelcore3th-8th--intelceleron--hdgraphics--2021-04-16.img.xz"
-                                                                     ]
-                                                         },
-                                               "checksum_urls":  [
-                                                                     "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards"
-                                                                 ]
-                                           },
-                    "fydeos-pc-4-4-dev":  {
-                                              "version_source":  "https://community.fydeos.com/t/topic/290",
-                                              "architectures":  [
-                                                                    "x64"
-                                                                ],
-                                              "media":  {
-                                                            "x64":  [
-                                                                        "https://pan.baidu.com/s/1DUpx-4YCaJ5kRoQrohiG5Q"
-                                                                    ]
-                                                        },
-                                              "checksum_urls":  [
-                                                                    "https://community.fydeos.com/t/topic/290"
-                                                                ]
-                                          },
-                    "fydeos-pc-4-3-dev":  {
-                                              "version_source":  "https://community.fydeos.com/t/topic/290",
-                                              "architectures":  [
-                                                                    "x64"
-                                                                ],
-                                              "media":  {
-                                                            "x64":  [
-                                                                        "https://pan.baidu.com/s/12xbjby7mH_x3TqlD-MP8pg"
-                                                                    ]
-                                                        },
-                                              "checksum_urls":  [
-                                                                    "https://community.fydeos.com/t/topic/290"
-                                                                ]
-                                          },
-                    "fydeos-pc-4-2-dev":  {
-                                              "version_source":  "https://community.fydeos.com/t/topic/290",
-                                              "architectures":  [
-                                                                    "x64"
-                                                                ],
-                                              "media":  {
-                                                            "x64":  [
-                                                                        "https://pan.baidu.com/s/1rUZSyKub2bArRgcHIJNKow"
-                                                                    ]
-                                                        },
-                                              "checksum_urls":  [
-                                                                    "https://community.fydeos.com/t/topic/290"
-                                                                ]
-                                          },
-                    "fydeos-pc-4-1-dev":  {
-                                              "version_source":  "https://community.fydeos.com/t/topic/290",
-                                              "architectures":  [
-                                                                    "x64"
-                                                                ],
-                                              "media":  {
-                                                            "x64":  [
-                                                                        "https://pan.baidu.com/s/1Ajcuei6-BkbWjPc2znAw1w"
-                                                                    ]
-                                                        },
-                                              "checksum_urls":  [
-                                                                    "https://community.fydeos.com/t/topic/290"
-                                                                ]
-                                          },
-                    "fydeos-pc-3-41-dev":  {
-                                               "version_source":  "https://community.fydeos.com/t/topic/290",
-                                               "architectures":  [
-                                                                     "x64"
-                                                                 ],
-                                               "media":  {
-                                                             "x64":  [
-                                                                         "https://pan.baidu.com/s/1a1Td72n8OMiW7fmIJilZzg"
-                                                                     ]
-                                                         },
-                                               "checksum_urls":  [
-                                                                     "https://community.fydeos.com/t/topic/290"
-                                                                 ]
-                                           },
-                    "fydeos-vm-23-1-preview1":  {
-                                                    "version_source":  "https://fydeos.io/download/vm/x86_64/",
-                                                    "architectures":  [
-                                                                          "x64",
-                                                                          "arm64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "x64":  [
-                                                                              "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-x86_64-io.ova",
-                                                                              "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-x86_64-com.ova"
-                                                                          ],
-                                                                  "arm64":  [
-                                                                                "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-arm64-io.zip",
-                                                                                "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-arm64-com.zip"
-                                                                            ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/vm/x86_64/",
-                                                                          "https://fydeos.io/download/vm/arm64/"
-                                                                      ]
-                                                },
-                    "fydeos-vm-23-0-preview2":  {
-                                                    "version_source":  "https://fydeos.io/download/vm/x86_64/",
-                                                    "architectures":  [
-                                                                          "x64",
-                                                                          "arm64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "x64":  [
-                                                                              "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-x86_64-io.ova",
-                                                                              "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-x86_64-com.ova"
-                                                                          ],
-                                                                  "arm64":  [
-                                                                                "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-arm64-io.zip",
-                                                                                "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-arm64-com.zip"
-                                                                            ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/vm/x86_64/",
-                                                                          "https://fydeos.io/download/vm/arm64/"
-                                                                      ]
-                                                },
-                    "fydeos-vm-22-preview2":  {
-                                                  "version_source":  "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io",
-                                                  "architectures":  [
-                                                                        "x64"
-                                                                    ],
-                                                  "media":  {
-                                                                "x64":  [
-                                                                            "https://archive.org/download/fyde-os-vmware-v-22-preview-2-io/FydeOS-VMWare-v22-Preview2-io.ova"
-                                                                        ]
-                                                            },
-                                                  "checksum_urls":  [
-                                                                        "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io"
-                                                                    ]
-                                              },
-                    "fydeos-vm-14-0-preview1":  {
-                                                    "version_source":  "https://archive.org/details/fydeos-14.0",
-                                                    "architectures":  [
-                                                                          "x64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "x64":  [
-                                                                              "https://archive.org/download/fydeos-14.0/FydeOS-VMware-v14.0-Preview1.ova"
-                                                                          ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://archive.org/details/fydeos-14.0"
-                                                                      ]
-                                                },
-                    "fydeos-you-fydetab-duo":  {
-                                                   "version_source":  "https://fydeos.io/download/you/",
-                                                   "architectures":  [
-                                                                         "arm64"
-                                                                     ],
-                                                   "media":  {
-                                                                 "arm64":  [
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_FydeTab_Duo_v23.1-io.img.zip",
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_FydeTab_Duo_v23.1-com.img.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_FydeTab_Duo_v23.0-io.img.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_FydeTab_Duo_v23.0-com.img.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_FydeTab_Duo_v22.0-io.img.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_FydeTab_Duo_v22.0-com.img.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_FydeTab_Duo_v21.0-io.img.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_FydeTab_Duo_v21.0-com.img.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_FydeTab_Duo_v20.0-io.img.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_FydeTab_Duo_v20.0-com.img.zip",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_FydeTab_Duo_v19.0-SP1-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_FydeTab_Duo_v19.0-SP1-com.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_FydeTab_Duo_v19.0-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_FydeTab_Duo_v19.0-com.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_FydeTab_Duo_v18.1-io.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_FydeTab_Duo_v18.1-com.img.xz"
-                                                                           ]
-                                                             },
-                                                   "checksum_urls":  [
-                                                                         "https://fydeos.io/download/you/"
-                                                                     ]
-                                               },
-                    "fydeos-you-surface-go-4":  {
-                                                    "version_source":  "https://fydeos.io/download/you/",
-                                                    "architectures":  [
-                                                                          "x64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "x64":  [
-                                                                              "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go4_v23.1-io.bin.zip",
-                                                                              "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go4_v23.1-com.bin.zip",
-                                                                              "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go4_v23.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go4_v23.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go4_v22.1-io.bin.zip",
-                                                                              "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go4_v22.1-com.bin.zip",
-                                                                              "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go4_v22.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go4_v22.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go4_v21.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go4_v21.0-com.bin.zip"
-                                                                          ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/you/"
-                                                                      ]
-                                                },
-                    "fydeos-you-surface-go-3":  {
-                                                    "version_source":  "https://fydeos.io/download/you/",
-                                                    "architectures":  [
-                                                                          "x64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "x64":  [
-                                                                              "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go3_v23.1-io.bin.zip",
-                                                                              "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go3_v23.1-com.bin.zip",
-                                                                              "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go3_v23.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go3_v23.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go3_v22.1-io.bin.zip",
-                                                                              "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go3_v22.1-com.bin.zip",
-                                                                              "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go3_v22.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go3_v22.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go3_v21.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go3_v21.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go3_v20.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go3_v20.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go3_v19.0-io.img.xz",
-                                                                              "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go3_v19.0-com.img.xz",
-                                                                              "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go3_v18.1-io.img.xz",
-                                                                              "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go3_v18.1-com.img.xz"
-                                                                          ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/you/"
-                                                                      ]
-                                                },
-                    "fydeos-you-surface-go-2":  {
-                                                    "version_source":  "https://fydeos.io/download/you/",
-                                                    "architectures":  [
-                                                                          "x64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "x64":  [
-                                                                              "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go2_v23.1-io.bin.zip",
-                                                                              "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go2_v23.1-com.bin.zip",
-                                                                              "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go2_v23.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go2_v23.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go2_v22.1-io.bin.zip",
-                                                                              "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go2_v22.1-com.bin.zip",
-                                                                              "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go2_v22.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go2_v22.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go2_v21.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go2_v21.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go2_v20.0-io.bin.zip",
-                                                                              "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go2_v20.0-com.bin.zip",
-                                                                              "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go2_v19.0-io.img.xz",
-                                                                              "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go2_v19.0-com.img.xz",
-                                                                              "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go2_v18.1-io.img.xz",
-                                                                              "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go2_v18.1-com.img.xz"
-                                                                          ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/you/"
-                                                                      ]
-                                                },
-                    "fydeos-you-surface-go":  {
-                                                  "version_source":  "https://fydeos.io/download/you/",
-                                                  "architectures":  [
-                                                                        "x64"
-                                                                    ],
-                                                  "media":  {
-                                                                "x64":  [
-                                                                            "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go_v23.1-io.bin.zip",
-                                                                            "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go_v23.1-com.bin.zip",
-                                                                            "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go_v23.0-io.bin.zip",
-                                                                            "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go_v23.0-com.bin.zip",
-                                                                            "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go_v22.1-io.bin.zip",
-                                                                            "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go_v22.1-com.bin.zip",
-                                                                            "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go_v22.0-io.bin.zip",
-                                                                            "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go_v22.0-com.bin.zip",
-                                                                            "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go_v21.0-io.bin.zip",
-                                                                            "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go_v21.0-com.bin.zip",
-                                                                            "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go_v20.0-io.bin.zip",
-                                                                            "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go_v20.0-com.bin.zip",
-                                                                            "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go_v19.0-io.img.xz",
-                                                                            "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go_v19.0-com.img.xz",
-                                                                            "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go_v18.1-io.img.xz",
-                                                                            "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go_v18.1-com.img.xz"
-                                                                        ]
-                                                            },
-                                                  "checksum_urls":  [
-                                                                        "https://fydeos.io/download/you/"
-                                                                    ]
-                                              },
-                    "fydeos-you-surface-pro-8":  {
-                                                     "version_source":  "https://fydeos.io/download/you/",
-                                                     "architectures":  [
-                                                                           "x64"
-                                                                       ],
-                                                     "media":  {
-                                                                   "x64":  [
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_8_v23.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_8_v23.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_8_v23.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_8_v23.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_8_v22.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_8_v22.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_8_v22.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_8_v22.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_8_v21.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_8_v21.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_8_v20.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_8_v20.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_8_v19.0-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_8_v19.0-com.img.xz"
-                                                                           ]
-                                                               },
-                                                     "checksum_urls":  [
-                                                                           "https://fydeos.io/download/you/"
-                                                                       ]
-                                                 },
-                    "fydeos-you-surface-pro-7-plus":  {
-                                                          "version_source":  "https://fydeos.io/download/you/",
-                                                          "architectures":  [
-                                                                                "x64"
-                                                                            ],
-                                                          "media":  {
-                                                                        "x64":  [
-                                                                                    "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_Plus_v23.1-io.bin.zip",
-                                                                                    "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_Plus_v23.1-com.bin.zip",
-                                                                                    "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_Plus_v23.0-io.bin.zip",
-                                                                                    "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_Plus_v23.0-com.bin.zip",
-                                                                                    "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_Plus_v22.1-io.bin.zip",
-                                                                                    "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_Plus_v22.1-com.bin.zip",
-                                                                                    "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_Plus_v22.0-io.bin.zip",
-                                                                                    "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_Plus_v22.0-com.bin.zip",
-                                                                                    "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_Plus_v21.0-io.bin.zip",
-                                                                                    "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_Plus_v21.0-com.bin.zip",
-                                                                                    "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_Plus_v20.0-io.bin.zip",
-                                                                                    "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_Plus_v20.0-com.bin.zip",
-                                                                                    "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_Plus_v19.0-io.img.xz",
-                                                                                    "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_Plus_v19.0-com.img.xz"
-                                                                                ]
-                                                                    },
-                                                          "checksum_urls":  [
-                                                                                "https://fydeos.io/download/you/"
-                                                                            ]
-                                                      },
-                    "fydeos-you-surface-pro-7":  {
-                                                     "version_source":  "https://fydeos.io/download/you/",
-                                                     "architectures":  [
-                                                                           "x64"
-                                                                       ],
-                                                     "media":  {
-                                                                   "x64":  [
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_v23.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_v23.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_v23.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_v23.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_v22.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_v22.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_v22.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_v22.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_v21.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_v21.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_v20.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_v20.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_v19.0-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_v19.0-com.img.xz"
-                                                                           ]
-                                                               },
-                                                     "checksum_urls":  [
-                                                                           "https://fydeos.io/download/you/"
-                                                                       ]
-                                                 },
-                    "fydeos-you-surface-pro-6":  {
-                                                     "version_source":  "https://fydeos.io/download/you/",
-                                                     "architectures":  [
-                                                                           "x64"
-                                                                       ],
-                                                     "media":  {
-                                                                   "x64":  [
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_6_v23.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_6_v23.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_6_v23.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_6_v23.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_6_v22.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_6_v22.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_6_v22.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_6_v22.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_6_v21.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_6_v21.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_6_v20.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_6_v20.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_6_v19.0-SP1-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_6_v19.0-SP1-com.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_6_v19.0-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_6_v19.0-com.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_6_v18.1-io.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_6_v18.1-com.img.xz"
-                                                                           ]
-                                                               },
-                                                     "checksum_urls":  [
-                                                                           "https://fydeos.io/download/you/"
-                                                                       ]
-                                                 },
-                    "fydeos-you-surface-pro-5":  {
-                                                     "version_source":  "https://fydeos.io/download/you/",
-                                                     "architectures":  [
-                                                                           "x64"
-                                                                       ],
-                                                     "media":  {
-                                                                   "x64":  [
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_5_v23.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_5_v23.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_5_v23.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_5_v23.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_5_v22.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_5_v22.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_5_v22.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_5_v22.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_5_v21.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_5_v21.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_5_v20.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_5_v20.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_5_v19.0-SP1-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_5_v19.0-SP1-com.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_5_v19.0-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_5_v19.0-com.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_5_v18.1-io.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_5_v18.1-com.img.xz"
-                                                                           ]
-                                                               },
-                                                     "checksum_urls":  [
-                                                                           "https://fydeos.io/download/you/"
-                                                                       ]
-                                                 },
-                    "fydeos-you-surface-pro-4":  {
-                                                     "version_source":  "https://fydeos.io/download/you/",
-                                                     "architectures":  [
-                                                                           "x64"
-                                                                       ],
-                                                     "media":  {
-                                                                   "x64":  [
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_4_v23.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_4_v23.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_4_v23.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_4_v23.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_4_v22.1-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_4_v22.1-com.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_4_v22.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_4_v22.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_4_v21.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_4_v21.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_4_v20.0-io.bin.zip",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_4_v20.0-com.bin.zip",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_4_v19.0-SP1-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_4_v19.0-SP1-com.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_4_v19.0-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_4_v19.0-com.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_4_v18.1-io.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_4_v18.1-com.img.xz"
-                                                                           ]
-                                                               },
-                                                     "checksum_urls":  [
-                                                                           "https://fydeos.io/download/you/"
-                                                                       ]
-                                                 },
-                    "fydeos-you-surface-pro-3":  {
-                                                     "version_source":  "https://fydeos.io/download/you/",
-                                                     "architectures":  [
-                                                                           "x64"
-                                                                       ],
-                                                     "media":  {
-                                                                   "x64":  [
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_3_v19.0-SP1-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_3_v19.0-SP1-com.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_3_v19.0-io.img.xz",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_3_v19.0-com.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_3_v18.1-io.img.xz",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_3_v18.1-com.img.xz"
-                                                                           ]
-                                                               },
-                                                     "checksum_urls":  [
-                                                                           "https://fydeos.io/download/you/"
-                                                                       ]
-                                                 },
-                    "fydeos-you-chromebook-pixel-2013":  {
-                                                             "version_source":  "https://fydeos.io/download/you/",
-                                                             "architectures":  [
-                                                                                   "x64"
-                                                                               ],
-                                                             "media":  {
-                                                                           "x64":  [
-                                                                                       "https://bj35165.apps.aliyunfile.com/disk/s/g26AhjtJ3F7",
-                                                                                       "https://www.icloud.com.cn/iclouddrive/0c2zcaZ3ens1oICP3ck4b48QA#FydeOS%5Ffor%5FYou%5FLink%5Fv14.0"
-                                                                                   ]
-                                                                       },
-                                                             "checksum_urls":  [
-                                                                                   "https://fydeos.io/download/you/"
-                                                                               ]
-                                                         },
-                    "fydeos-you-chromebook-pixel-2015":  {
-                                                             "version_source":  "https://fydeos.io/download/you/",
-                                                             "architectures":  [
-                                                                                   "x64"
-                                                                               ],
-                                                             "media":  {
-                                                                           "x64":  [
-                                                                                       "https://drive.google.com/file/d/1BRDkWXlA8ew0zAANmGFbCacFofmYFtGD/view?usp=sharing",
-                                                                                       "https://www.icloud.com/iclouddrive/075BqTEpj1O4Zpl8nFomewXww#FydeOS_for_You_Samus_v18.1-io"
-                                                                                   ]
-                                                                       },
-                                                             "checksum_urls":  [
-                                                                                   "https://fydeos.io/download/you/"
-                                                                               ]
-                                                         },
-                    "fydeos-you-itnt-72-go":  {
-                                                  "version_source":  "https://fydeos.io/download/you/",
-                                                  "architectures":  [
-                                                                        "x64"
-                                                                    ],
-                                                  "media":  {
-                                                                "x64":  [
-                                                                            "https://bj35165.apps.aliyunfile.com/disk/s/57onqbWwci4",
-                                                                            "https://www.icloud.com.cn/iclouddrive/013D8AyMq0sm4qjtFpZW8xu6Q#FydeOS%5Ffor%5FYou%5FitNT%5F72%5FGO%5Fv15.1"
-                                                                        ]
-                                                            },
-                                                  "checksum_urls":  [
-                                                                        "https://fydeos.io/download/you/"
-                                                                    ]
-                                              },
-                    "fydeos-you-itnt-x":  {
-                                              "version_source":  "https://fydeos.io/download/you/",
-                                              "architectures":  [
-                                                                    "x64"
-                                                                ],
-                                              "media":  {
-                                                            "x64":  [
-                                                                        "https://bj35165.apps.aliyunfile.com/disk/s/sYgCujd6dnz",
-                                                                        "https://www.icloud.com.cn/iclouddrive/031fswhB687Jm5LmakLJcV2kQ#FydeOS%5Ffor%5FYou%5FitNT%5FX%5Fv15.1"
-                                                                    ]
-                                                        },
-                                              "checksum_urls":  [
-                                                                    "https://fydeos.io/download/you/"
-                                                                ]
-                                          },
-                    "fydeos-you-itnt-80-go":  {
-                                                  "version_source":  "https://fydeos.io/download/you/",
-                                                  "architectures":  [
-                                                                        "x64"
-                                                                    ],
-                                                  "media":  {
-                                                                "x64":  [
-                                                                            "https://bj35165.apps.aliyunfile.com/disk/s/RmxUPiiekzc",
-                                                                            "https://www.icloud.com.cn/iclouddrive/02bjYtYx9PscCXf8OLQtbXJGA#FydeOS%5Ffor%5FYou%5FitNT%5F80%5FGO%5Fv15.1"
-                                                                        ]
-                                                            },
-                                                  "checksum_urls":  [
-                                                                        "https://fydeos.io/download/you/"
-                                                                    ]
-                                              },
-                    "fydeos-you-gpd-pocket-2":  {
-                                                    "version_source":  "https://fydeos.io/download/you/",
-                                                    "architectures":  [
-                                                                          "x64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "x64":  [
-                                                                              "https://bj35165.apps.aliyunfile.com/disk/s/bgkebj3RD4W",
-                                                                              "https://www.icloud.com.cn/iclouddrive/0ddqU7Zos9OQIX5NMm0NqjgnA#FydeOS%5Ffor%5FYou%5FGPDP2%5Fv15.1-stable"
-                                                                          ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/you/"
-                                                                      ]
-                                                },
-                    "fydeos-you-pinebook-pro":  {
-                                                    "version_source":  "https://fydeos.io/download/you/",
-                                                    "architectures":  [
-                                                                          "arm64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "arm64":  [
-                                                                                "https://bj35165.apps.aliyunfile.com/disk/s/37kpMNtDW1E",
-                                                                                "https://www.icloud.com.cn/iclouddrive/0b8RWPImY-6FcyTB5lrXeexyA#FydeOS%5Ffor%5FYou%5FPinebook%5FPro%5Fv14.2"
-                                                                            ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/you/"
-                                                                      ]
-                                                },
-                    "fydeos-you-honor-magicbook-2019":  {
-                                                            "version_source":  "https://fydeos.io/download/you/",
-                                                            "architectures":  [
-                                                                                  "x64"
-                                                                              ],
-                                                            "media":  {
-                                                                          "x64":  [
-                                                                                      "https://bj35165.apps.aliyunfile.com/disk/s/tcbpx6VYzZH",
-                                                                                      "https://www.icloud.com.cn/iclouddrive/0a1hv1LUoBgmpE_i89CC3JUiw#FydeOS%5Ffor%5FYou%5FMagicbook%5Fv15.1"
-                                                                                  ]
-                                                                      },
-                                                            "checksum_urls":  [
-                                                                                  "https://fydeos.io/download/you/"
-                                                                              ]
-                                                        },
-                    "fydeos-sbc-raspberry-pi-5":  {
-                                                      "version_source":  "https://fydeos.io/download/sbc/",
-                                                      "architectures":  [
-                                                                            "arm64"
-                                                                        ],
-                                                      "media":  {
-                                                                    "arm64":  [
-                                                                                  "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Pi5_v23.1-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Pi5_v23.1-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v23.0/FydeOS_for_SBC_Pi5_v23.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v23.0/FydeOS_for_SBC_Pi5_v23.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Pi5_v22.1-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Pi5_v22.1-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Pi5_v22.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Pi5_v22.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Pi5_v21.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Pi5_v21.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Pi5_v20.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Pi5_v20.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v19.0-SP1/FydeOS_for_SBC_Pi5_v19.0-SP1-io.img.xz",
-                                                                                  "https://download.fydeos.io/v19.0-SP1/FydeOS_for_SBC_Pi5_v19.0-SP1-com.img.xz",
-                                                                                  "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Pi5_v19.0-io.img.xz",
-                                                                                  "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Pi5_v19.0-com.img.xz"
-                                                                              ]
-                                                                },
-                                                      "checksum_urls":  [
-                                                                            "https://fydeos.io/download/sbc/"
-                                                                        ]
-                                                  },
-                    "fydeos-sbc-raspberry-pi-4":  {
-                                                      "version_source":  "https://fydeos.io/download/sbc/",
-                                                      "architectures":  [
-                                                                            "arm64"
-                                                                        ],
-                                                      "media":  {
-                                                                    "arm64":  [
-                                                                                  "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Pi400_v23.1-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Pi400_v23.1-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v23.0/FydeOS_for_SBC_Pi400_v23.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v23.0/FydeOS_for_SBC_Pi400_v23.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Pi400_v22.1-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Pi400_v22.1-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Pi400_v22.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Pi400_v22.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Pi400_v21.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Pi400_v21.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Pi400_v20.0-io.bin.zip",
-                                                                                  "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Pi400_v20.0-com.bin.zip",
-                                                                                  "https://download.fydeos.io/v19.0-SP1/FydeOS_for_SBC_Pi400_v19.0-SP1-io.img.xz",
-                                                                                  "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Pi400_v19.0-io.img.xz",
-                                                                                  "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Pi400_v19.0-com.img.xz",
-                                                                                  "https://download.fydeos.io/v18.1/FydeOS_for_SBC_Pi400_v18.1-io.img.xz",
-                                                                                  "https://download.fydeos.io/v18.1/FydeOS_for_SBC_Pi400_v18.1-com.img.xz"
-                                                                              ]
-                                                                },
-                                                      "checksum_urls":  [
-                                                                            "https://fydeos.io/download/sbc/"
-                                                                        ]
-                                                  },
-                    "fydeos-sbc-orange-pi-5":  {
-                                                   "version_source":  "https://fydeos.io/download/sbc/",
-                                                   "architectures":  [
-                                                                         "arm64"
-                                                                     ],
-                                                   "media":  {
-                                                                 "arm64":  [
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_SBC_OrangePi5family_v23.1-io.run",
-                                                                               "https://download.fydeos.io/v23.1/FydeOS_for_SBC_OrangePi5family_v23.1-com.run",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_SBC_OrangePi5family_v22.1-io.run",
-                                                                               "https://download.fydeos.io/v22.1/FydeOS_for_SBC_OrangePi5family_v22.1-com.run",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_SBC_OrangePi5family_v22.0-io.run",
-                                                                               "https://download.fydeos.io/v22.0/FydeOS_for_SBC_OrangePi5family_v22.0-com.run",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_SBC_OrangePi5family_v21.0-io.run",
-                                                                               "https://download.fydeos.io/v21.0/FydeOS_for_SBC_OrangePi5family_v21.0-com.run",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_SBC_OrangePi5family_v20.0-io.run",
-                                                                               "https://download.fydeos.io/v20.0/FydeOS_for_SBC_OrangePi5family_v20.0-com.run",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_SBC_OrangePi5family_v19.0-io.run",
-                                                                               "https://download.fydeos.io/v19.0/FydeOS_for_SBC_OrangePi5family_v19.0-com.run",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_SBC_OrangePi5family_v18.1-io.run",
-                                                                               "https://download.fydeos.io/v18.1/FydeOS_for_SBC_OrangePi5family_v18.1-com.run"
-                                                                           ]
-                                                             },
-                                                   "checksum_urls":  [
-                                                                         "https://fydeos.io/download/sbc/"
-                                                                     ]
-                                               },
-                    "fydeos-sbc-radxa-rock-5":  {
-                                                    "version_source":  "https://fydeos.io/download/sbc/",
-                                                    "architectures":  [
-                                                                          "arm64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "arm64":  [
-                                                                                "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Rock5B_v23.1-io.run",
-                                                                                "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Rock5B_v23.1-com.run",
-                                                                                "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Rock5B_v22.1-io.run",
-                                                                                "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Rock5B_v22.1-com.run",
-                                                                                "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Rock5B_v22.0-io.run",
-                                                                                "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Rock5B_v22.0-com.run",
-                                                                                "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Rock5B_v21.0-io.bin.zip",
-                                                                                "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Rock5B_v21.0-com.bin.zip",
-                                                                                "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Rock5B_v20.0-io.bin.zip",
-                                                                                "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Rock5B_v20.0-com.bin.zip",
-                                                                                "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Rock5B_v19.0-io.img.xz",
-                                                                                "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Rock5B_v19.0-com.img.xz",
-                                                                                "https://download.fydeos.io/v18.1/FydeOS_for_SBC_Rock5B_v18.1-io.img.xz",
-                                                                                "https://download.fydeos.io/v18.1/FydeOS_for_SBC_Rock5B_v18.1-com.img.xz"
-                                                                            ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/sbc/"
-                                                                      ]
-                                                },
-                    "fydeos-sbc-khadas-edge2":  {
-                                                    "version_source":  "https://fydeos.io/download/sbc/",
-                                                    "architectures":  [
-                                                                          "arm64"
-                                                                      ],
-                                                    "media":  {
-                                                                  "arm64":  [
-                                                                                "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Edge2_v23.1-io.bin.zip",
-                                                                                "https://download.fydeos.io/v23.1/FydeOS_for_SBC_Edge2_v23.1-com.bin.zip",
-                                                                                "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Edge2_v22.1-io.bin.zip",
-                                                                                "https://download.fydeos.io/v22.1/FydeOS_for_SBC_Edge2_v22.1-com.bin.zip",
-                                                                                "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Edge2_v22.0-io.bin.zip",
-                                                                                "https://download.fydeos.io/v22.0/FydeOS_for_SBC_Edge2_v22.0-com.bin.zip",
-                                                                                "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Edge2_v21.0-io.bin.zip",
-                                                                                "https://download.fydeos.io/v21.0/FydeOS_for_SBC_Edge2_v21.0-com.bin.zip",
-                                                                                "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Edge2_v20.0-io.bin.zip",
-                                                                                "https://download.fydeos.io/v20.0/FydeOS_for_SBC_Edge2_v20.0-com.bin.zip",
-                                                                                "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Edge2_v19.0-io.img.xz",
-                                                                                "https://download.fydeos.io/v19.0/FydeOS_for_SBC_Edge2_v19.0-com.img.xz"
-                                                                            ]
-                                                              },
-                                                    "checksum_urls":  [
-                                                                          "https://fydeos.io/download/sbc/"
-                                                                      ]
-                                                },
-                    "fydeos-sbc-xpressreal-t3":  {
-                                                     "version_source":  "https://fydeos.io/download/sbc/",
-                                                     "architectures":  [
-                                                                           "arm64"
-                                                                       ],
-                                                     "media":  {
-                                                                   "arm64":  [
-                                                                                 "https://download.fydeos.io/v23.1/FydeOS_for_SBC_XpressReal_v23.1-io.bin.zip",
-                                                                                 "https://download.fydeos.io/v22.0/FydeOS_for_SBC_XpressReal_v22.0-io.bin.zip"
-                                                                             ]
-                                                               },
-                                                     "checksum_urls":  [
-                                                                           "https://fydeos.io/download/sbc/"
-                                                                       ]
-                                                 },
-                    "fydeos-openfyde-r144":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r144/amd64-openfyde_iris-r144.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r144/amd64-openfyde_apu-r144.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r144/amd64-openfyde_slim-r144.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r144/amd64-openfyde_vmware-r144.ova"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-arm64-openfyde_vmware/releases/download/r144/arm64-openfyde_vmware-r144.ova",
-                                                                             "https://github.com/openFyde/overlay-rpi5-openfyde/releases/download/r144/rpi5-openfyde-r144.bin.xz",
-                                                                             "https://github.com/openFyde/overlay-rpi4-openfyde/releases/download/r144/rpi4-openfyde-r144.bin.xz",
-                                                                             "https://github.com/openFyde/overlay-orangepi5-openfyde/releases/download/r144/orangepi5-openfyde-r144.run",
-                                                                             "https://github.com/openFyde/overlay-rock5b-openfyde/releases/download/r144/rock5b-openfyde-r144.run",
-                                                                             "https://github.com/openFyde/overlay-edge2-openfyde/releases/download/r144/edge2-openfyde-r144.bin.xz",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r144/fydetab_duo-openfyde-r144.img.xz"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144"
-                                                                   ]
-                                             },
-                    "fydeos-openfyde-r138":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r138",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r138/amd64-openfyde_iris-r138.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r138/amd64-openfyde_apu-r138.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r138/amd64-openfyde_slim-r138.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r138/amd64-openfyde_vmware-r138.ova"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-arm64-openfyde_vmware/releases/download/r138/arm64-openfyde_vmware-r138.ova",
-                                                                             "https://github.com/openFyde/overlay-rpi5-openfyde/releases/download/r138/rpi5-openfyde-r138.bin.zip",
-                                                                             "https://github.com/openFyde/overlay-rpi4-openfyde/releases/download/r138/rpi4-openfyde-r138.bin.xz",
-                                                                             "https://github.com/openFyde/overlay-orangepi5-openfyde/releases/download/r138/orangepi5-openfyde-r138.run",
-                                                                             "https://github.com/openFyde/overlay-rock5b-openfyde/releases/download/r138-r1/rock5-openfyde-r138-r1.run",
-                                                                             "https://github.com/openFyde/overlay-edge2-openfyde/releases/download/r138/edge2-openfyde-r138.bin.zip",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r138/fydetab-openfyde-r138.img.zip"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r138"
-                                                                   ]
-                                             },
-                    "fydeos-openfyde-r132":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r132",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r132/amd64-openfyde_iris-r132.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r132/amd64-openfyde_apu-r132.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r132-r1/amd64-openfyde_slim-r132-r1.bin.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r132/amd64-openfyde-r132.bin.xz"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-rpi5-openfyde/releases/download/r132-r1/rpi5-openfyde-r132-r1.bin.zip",
-                                                                             "https://github.com/openFyde/overlay-rpi4-openfyde/releases/download/r132/rpi4-openfyde-r132.bin.xz",
-                                                                             "https://github.com/openFyde/overlay-orangepi5-openfyde/releases/download/r132/orangepi5-openfyde-r132.run",
-                                                                             "https://github.com/openFyde/overlay-rock5b-openfyde/releases/download/r132/rock5b-openfyde-r132.bin.zip",
-                                                                             "https://github.com/openFyde/overlay-edge2-openfyde/releases/download/r132/edge2-openfyde-r132.bin.zip",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r132/fydetab_duo-openfyde-r132.img.zip"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r132"
-                                                                   ]
-                                             },
-                    "fydeos-openfyde-r126":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r126",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r126/amd64-openfyde_iris-r126.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r126/amd64-openfyde_apu-r126.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r126/amd64-openfyde-r126.img.xz"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-rpi5-openfyde/releases/download/r126/rpi5-openfyde-r126.img.xz",
-                                                                             "https://github.com/openFyde/overlay-orangepi5-openfyde/releases/download/r126/orangepi5-openfyde-r126.run",
-                                                                             "https://github.com/openFyde/overlay-rock5b-openfyde/releases/download/r126/rock5b-openfyde-r126.img.xz",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r126/fydetab_duo-openfyde-r126.img.xz"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r126"
-                                                                   ]
-                                             },
-                    "fydeos-openfyde-r120":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r120",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r120/amd64-openfyde_iris-r120.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r120/amd64-openfyde_apu-r120.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r120/amd64-openfyde-r120.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r120/amd64-openfyde_vmware-r120.ova"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-rpi5-openfyde/releases/download/r120/rpi5-openfyde-r120.img.xz",
-                                                                             "https://github.com/openFyde/overlay-rpi4-openfyde/releases/download/r120/rpi4-openfyde-r120.img.xz",
-                                                                             "https://github.com/openFyde/overlay-orangepi5-openfyde/releases/download/r120/orangepi5-openfyde-r120.run",
-                                                                             "https://github.com/openFyde/overlay-rock5b-openfyde/releases/download/r120/rock5b-openfyde-r120.img.xz",
-                                                                             "https://github.com/openFyde/overlay-edge2-openfyde/releases/download/r120/edge2-openfyde-r120.img.xz",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r120/fydetab_duo-openfyde-r120.img.xz"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r120"
-                                                                   ]
-                                             },
-                    "fydeos-openfyde-r114":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r114-r2",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r114-r2/amd64-openfyde_iris-r114-r2.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r114/amd64-openfyde_apu-r114.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r114-r4/amd64-openfyde-r114-r4.img.xz"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-rpi5-openfyde/releases/download/r114-r1/rpi5-openfyde-r114-r1.img.xz",
-                                                                             "https://github.com/openFyde/overlay-rpi4-openfyde/releases/download/r114-r1/rpi4-openfyde-r114-r1.img.xz",
-                                                                             "https://github.com/openFyde/overlay-orangepi5-openfyde/releases/download/r114-r1/orangepi5-openfyde-r114_r1.run",
-                                                                             "https://github.com/openFyde/overlay-rock5b-openfyde/releases/download/r114-r1/rock5b-openfyde-r114_r1.img.xz",
-                                                                             "https://github.com/openFyde/overlay-edge2-openfyde/releases/download/r114-r1/edge2-openfyde-r114_r1.img.xz",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r114-r1/fydetab_duo-openfyde-r114_r1.img.xz"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r114-r2"
-                                                                   ]
-                                             },
-                    "fydeos-openfyde-r108":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r108",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r108/amd64-openfyde_apu-r108.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r108/amd64-openfyde-r108.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r108/amd64-openfyde_vmware-r108.ova"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-rpi4-openfyde/releases/download/r108-r1/rpi4-openfyde-r108-r1.img.xz",
-                                                                             "https://github.com/openFyde/overlay-orangepi5-openfyde/releases/download/r108-r2/orangepi5-openfyde-r108-r2.run",
-                                                                             "https://github.com/openFyde/overlay-rock5b-openfyde/releases/download/r108-r2/rock5b-openfyde-r108-r2.img.xz",
-                                                                             "https://github.com/openFyde/overlay-edge2-openfyde/releases/download/r108/edge2-openfyde-r108.img.xz",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r108/fydetab_duo-openfyde-r108.img.xz"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r108"
-                                                                   ]
-                                             },
-                    "fydeos-openfyde-r102":  {
-                                                 "version_source":  "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r102-r2",
-                                                 "architectures":  [
-                                                                       "x64",
-                                                                       "arm64"
-                                                                   ],
-                                                 "media":  {
-                                                               "x64":  [
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r102-r2/amd64-openfyde_apu_r102-r2.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r102-r2/amd64-openfyde_r102-r2.img.xz",
-                                                                           "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r102/amd64-openfyde_vmware-r102.ova"
-                                                                       ],
-                                                               "arm64":  [
-                                                                             "https://github.com/openFyde/overlay-rpi4-openfyde/releases/download/r102-r1/rpi4-openfyde_r102-r1.img.xz",
-                                                                             "https://github.com/openFyde/overlay-fydetab_duo-openfyde/releases/download/r102/fydetab_duo-openfyde_r102.img.xz"
-                                                                         ]
-                                                           },
-                                                 "checksum_urls":  [
-                                                                       "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r102-r2"
-                                                                   ]
-                                             }
-                },
-    "excluded_items":  [
-                           {
-                               "name":  "FydeOS for PC v4.6 Dev 至 v11.4（原百度企业网盘 / SharePoint）",
-                               "reason":  "原英文论坛 SharePoint 链接均已 403 失效，中文论坛 eyun.baidu.com 链接均强制跳转至企业认证页无法直接预览文件，故不予收录。"
-                           },
-                           {
-                               "name":  "openFyde r150 PC 分卷压缩包",
-                               "reason":  "openFyde/releases 仓库中的 r150 PC 原始镜像仅拆分为 .bin.7z.001 与 .bin.7z.002 多分卷归档，单链接无法独立解压使用。"
-                           }
-                       ]
+{
+  "schema_version": 1,
+  "os_id": "fydeos",
+  "os_type": "FydeOS",
+  "checked_on": "2026-12-07",
+  "upstream_indexes": [
+    "https://fydeos.io/download/",
+    "https://fydeos.io/download/pc/",
+    "https://fydeos.io/download/vm/",
+    "https://fydeos.io/download/you/",
+    "https://fydeos.io/download/sbc/",
+    "https://release-api.fydeos.io/api/downloads?l=en",
+    "https://release-api.fydeos.io/api/downloads?l=zh",
+    "https://community.fydeos.io/t/topic/23786",
+    "https://community.fydeos.com/t/topic/17572",
+    "https://community.fydeos.com/t/topic/290",
+    "https://archive.org/details/fydeos-14.0",
+    "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
+    "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io"
+  ],
+  "scope_summary": "全量收录 FydeOS for PC、for VMware、for You 专属机型、for SBC 单板机全代际实测存活直链与可靠归档，以及 openFyde r102 至 r144 开源构建。",
+  "records": {
+    "fydeos-pc-23-1": {
+      "version_source": "https://fydeos.io/download/pc/apu/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-com.bin.zip"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/pc/apu/"
+      ]
+    },
+    "fydeos-pc-23-0": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.0/FydeOS_for_PC_apu_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_PC_apu_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_PC_iris_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_PC_iris_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_PC_slim_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_PC_slim_v23.0-com.bin.zip"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-22-1": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v22.1/FydeOS_for_PC_apu_v22.1-io.bin.zip",
+          "https://drive.google.com/file/d/1gcUTVZG6VLJGOXP8JXBlsKwT2RtNn5_0/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/Tzcjk9mRALi",
+          "https://download.fydeos.io/v22.1/FydeOS_for_PC_apu_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_PC_iris_v22.1-io.bin.zip",
+          "https://drive.google.com/file/d/1-zH1acDqfe9Kb4mVfogDVqSY4TqBsJcb/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/NGUs8ENtPRb",
+          "https://download.fydeos.io/v22.1/FydeOS_for_PC_iris_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_PC_slim_v22.1-io.bin.zip",
+          "https://drive.google.com/file/d/1C6FtfFqBGbHOwwk7PymxpqYXcjBDN-pz/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/QmWgU8t8K7Y",
+          "https://download.fydeos.io/v22.1/FydeOS_for_PC_slim_v22.1-com.bin.zip"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-19-0": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v19.0/FydeOS_for_PC_apu_v19.0-io-stable.img.xz",
+          "https://drive.google.com/file/d/1CZ90L0xTTQuWKP-W2WVjboXmXzGBroLT/view?usp=drive_link",
+          "https://bj35165.apps.aliyunfile.com/disk/s/mG5JgJbbGmE?domainId=bj35165",
+          "https://download.fydeos.io/v19.0/FydeOS_for_PC_apu_v19.0-com-stable.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_PC_iris_v19.0-io-stable.img.xz",
+          "https://drive.google.com/file/d/1CnRaWyy1u7yyu8cBP360sCFtulojyRWA/view?usp=drive_link",
+          "https://bj35165.apps.aliyunfile.com/disk/s/WTgyKsqaWiJ?domainId=bj35165",
+          "https://download.fydeos.io/v19.0/FydeOS_for_PC_iris_v19.0-com-stable.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_PC_v19.0-io-stable.img.xz",
+          "https://drive.google.com/file/d/1CvtQXjbijPId9Gzm1gnihpzNVcq9B1Ei/view?usp=drive_link",
+          "https://bj35165.apps.aliyunfile.com/disk/s/RLikrg9c7aG?domainId=bj35165",
+          "https://download.fydeos.io/v19.0/FydeOS_for_PC_v19.0-com-stable.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-18-1": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_apu_v18.1-io-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/VYnMAC6RMVn?domainId=bj35165",
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_apu_v18.1-com-stable.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_iris_v18.1-io-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/9tLyCJyRpsV?domainId=bj35165",
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_iris_v18.1-com-stable.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_v18.1-io-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/rDFSez6WUyA?domainId=bj35165",
+          "https://download.fydeos.io/v18.1/FydeOS_for_PC_v18.1-com-stable.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-17-1": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/FydeOS_for_PC_apu_v17.1-io-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/ANeE4g1eZAy?domainId=bj35165",
+          "https://download.fydeos.io/FydeOS_for_PC_apu_v17.1-com-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_iris_v17.1-io-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/hpETFBXeoUb?domainId=bj35165",
+          "https://download.fydeos.io/FydeOS_for_PC_iris_v17.1-com-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_v17.1-io-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/pEyFafaXmN6?domainId=bj35165",
+          "https://download.fydeos.io/FydeOS_for_PC_v17.1-com-stable.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-17-0": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/FydeOS_for_PC_apu_v17.0-io-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_apu_v17.0-com-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_iris_v17.0-io-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_iris_v17.0-com-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_v17.0-io-stable.img.xz",
+          "https://download.fydeos.io/FydeOS_for_PC_v17.0-com-stable.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-21-0": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://drive.google.com/file/d/14OK2SoIL_dYxOZ2z0lC-Txe2MEN_S1ls/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/mhQyUnSP1BA?domainId=bj35165",
+          "https://drive.google.com/file/d/1MnmDJ9JtNsIVxBRRsSHtGmuQKSyg_a85/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/5BDNgWV8Kom?domainId=bj35165",
+          "https://drive.google.com/file/d/1Q1ugBxv01hn4gmEMg9FxexNfA1QhHu2q/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/w63JCL7vaJM?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-20-0": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://drive.google.com/file/d/1Nit_p0XSHf-k_GO_Y-NZTdPE2VTwZuVn/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/hyhmGwEUXgN?domainId=bj35165",
+          "https://drive.google.com/file/d/1zwm4eKvkeFqh0d1VsLl-9h1qnkc2y6ip/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/hvQB2hoqp3D?domainId=bj35165",
+          "https://drive.google.com/file/d/1sT49t4TYJ7mxvYrDL_OqoI8OVwuLYHWN/view?usp=sharing",
+          "https://bj35165.apps.aliyunfile.com/disk/s/g8vqmqq1QUf?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-18-0-sp1": {
+      "version_source": "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_apu_v18.0-SP1-io-stable--AMD2011-radeon--integ-graphic--amd--intel--2024-03-28--SHA-256--2a89a15ad754073067bd3fdf796512174bbadbf7ccfb67e0823f7d5284f3c709.img.xz",
+          "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_iris_v18.0-SP1-io-stable--intelcore8th-13th--intelceleron--pentium--intelhd--xegraphics--2024-03-28--SHA-256--c6483e5948688f027b987cae4ae7beee302482952ccb62ae4d5c2435a8ae61c7.img.xz",
+          "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_v18.0-SP1-io-stable--intelcore3th-7th--intelceleron--pentium--hdgraphics--2024-03-28--SHA-256--42e71d7d16923f199435ee82f292aa1574393dedf1c916f5d874ed10b72a1678.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards"
+      ]
+    },
+    "fydeos-pc-16-1": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/FydeOS_for_PC_apu_v16.1-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/rSo3rnXJcCf?domainId=bj35165",
+          "https://download.fydeos.io/FydeOS_for_PC_iris_v16.1-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/QDXKxKUC21L?domainId=bj35165",
+          "https://download.fydeos.io/FydeOS_for_PC_v16.1-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/4A2Ttd6qFyr?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-16-0": {
+      "version_source": "https://community.fydeos.io/t/topic/23786",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/FydeOS_for_PC_apu_v16.0-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/TAL4hCU2iRj?domainId=bj35165",
+          "https://download.fydeos.io/FydeOS_for_PC_iris_v16.0-SP1-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/nHHXxq7z1DX?domainId=bj35165",
+          "https://download.fydeos.io/FydeOS_for_PC_v16.0-stable.img.xz",
+          "https://bj35165.apps.aliyunfile.com/disk/s/6YULATMMXTV?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.io/t/topic/23786"
+      ]
+    },
+    "fydeos-pc-15-1": {
+      "version_source": "https://community.fydeos.com/t/topic/17572",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/UWmLtrhMHKt?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/gGEXdhGAAJw?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/faMb6cCmKMc?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/17572"
+      ]
+    },
+    "fydeos-pc-15": {
+      "version_source": "https://community.fydeos.com/t/topic/17572",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/vY1Dy8C7kqq?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/YV4ZSh4KPtW?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/1gCzTRakHVY?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/17572"
+      ]
+    },
+    "fydeos-pc-14-2-sp1": {
+      "version_source": "https://community.fydeos.com/t/topic/17572",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/BADhgcvW5Pw?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/gxhZiAuDcXo?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/6nNRo9zx12h?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/17572"
+      ]
+    },
+    "fydeos-pc-14-0": {
+      "version_source": "https://community.fydeos.com/t/topic/17572",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/vGVjdUJUvUV?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/J7QKC2CH37H?domainId=bj35165",
+          "https://archive.org/download/fydeos-14.0/FydeOS_for_PC_v14.0-stable.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/17572"
+      ]
+    },
+    "fydeos-pc-13-1": {
+      "version_source": "https://community.fydeos.com/t/topic/17572",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/po3wLKDN7DS?domainId=bj35165",
+          "https://bj35165.apps.aliyunfile.com/disk/s/zkgi18SSRdm?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/17572"
+      ]
+    },
+    "fydeos-pc-12-2": {
+      "version_source": "https://community.fydeos.com/t/topic/17572",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/AKLkHX1WjQS?domainId=bj35165"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/17572"
+      ]
+    },
+    "fydeos-pc-12-0-sp2": {
+      "version_source": "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/fyde-os-for-pc-rels-integrated-video-cards/FydeOS_for_PC_v12.0-SP2-stable-intelcore3th-8th--intelceleron--hdgraphics--2021-04-16.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.org/details/fyde-os-for-pc-rels-integrated-video-cards"
+      ]
+    },
+    "fydeos-pc-4-4-dev": {
+      "version_source": "https://community.fydeos.com/t/topic/290",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://pan.baidu.com/s/1DUpx-4YCaJ5kRoQrohiG5Q"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/290"
+      ]
+    },
+    "fydeos-pc-4-3-dev": {
+      "version_source": "https://community.fydeos.com/t/topic/290",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://pan.baidu.com/s/12xbjby7mH_x3TqlD-MP8pg"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/290"
+      ]
+    },
+    "fydeos-pc-4-2-dev": {
+      "version_source": "https://community.fydeos.com/t/topic/290",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://pan.baidu.com/s/1rUZSyKub2bArRgcHIJNKow"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/290"
+      ]
+    },
+    "fydeos-pc-4-1-dev": {
+      "version_source": "https://community.fydeos.com/t/topic/290",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://pan.baidu.com/s/1Ajcuei6-BkbWjPc2znAw1w"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/290"
+      ]
+    },
+    "fydeos-pc-3-41-dev": {
+      "version_source": "https://community.fydeos.com/t/topic/290",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://pan.baidu.com/s/1a1Td72n8OMiW7fmIJilZzg"
+        ]
+      },
+      "checksum_urls": [
+        "https://community.fydeos.com/t/topic/290"
+      ]
+    },
+    "fydeos-vm-23-1-preview1": {
+      "version_source": "https://fydeos.io/download/vm/x86_64/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-x86_64-io.ova",
+          "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-x86_64-com.ova"
+        ],
+        "arm64": [
+          "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-arm64-io.zip",
+          "https://download.fydeos.io/v23.1/FydeOS-VMWare-v23.1-Preview1-arm64-com.zip"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/vm/x86_64/",
+        "https://fydeos.io/download/vm/arm64/"
+      ]
+    },
+    "fydeos-vm-23-0-preview2": {
+      "version_source": "https://fydeos.io/download/vm/x86_64/",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-x86_64-io.ova",
+          "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-x86_64-com.ova"
+        ],
+        "arm64": [
+          "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-arm64-io.zip",
+          "https://download.fydeos.io/v23.0/FydeOS-VMWare-v23.0-Preview2-arm64-com.zip"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/vm/x86_64/",
+        "https://fydeos.io/download/vm/arm64/"
+      ]
+    },
+    "fydeos-vm-22-preview2": {
+      "version_source": "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/fyde-os-vmware-v-22-preview-2-io/FydeOS-VMWare-v22-Preview2-io.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.org/details/fyde-os-vmware-v-22-preview-2-io"
+      ]
+    },
+    "fydeos-vm-14-0-preview1": {
+      "version_source": "https://archive.org/details/fydeos-14.0",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://archive.org/download/fydeos-14.0/FydeOS-VMware-v14.0-Preview1.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://archive.org/details/fydeos-14.0"
+      ]
+    },
+    "fydeos-you-surface-go-4": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go4_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go4_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go4_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go4_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go4_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go4_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go4_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go4_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go4_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go4_v21.0-com.bin.zip"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-go-3": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go3_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go3_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go3_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go3_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go3_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go3_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go3_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go3_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go3_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go3_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go3_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go3_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go3_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go3_v19.0-com.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go3_v18.1-io.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go3_v18.1-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-go-2": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go2_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go2_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go2_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go2_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go2_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go2_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go2_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go2_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go2_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go2_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go2_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go2_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go2_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go2_v19.0-com.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go2_v18.1-io.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go2_v18.1-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-go": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Go_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Go_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Go_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Go_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Go_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Go_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Go_v19.0-com.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go_v18.1-io.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Go_v18.1-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-pro-8": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_8_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_8_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_8_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_8_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_8_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_8_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_8_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_8_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_8_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_8_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_8_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_8_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_8_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_8_v19.0-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-pro-7-plus": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_Plus_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_Plus_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_Plus_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_Plus_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_Plus_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_Plus_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_Plus_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_Plus_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_Plus_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_Plus_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_Plus_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_Plus_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_Plus_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_Plus_v19.0-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-pro-7": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_7_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_7_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_7_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_7_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_7_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_7_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_7_v19.0-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-pro-6": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_6_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_6_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_6_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_6_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_6_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_6_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_6_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_6_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_6_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_6_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_6_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_6_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_6_v19.0-SP1-io.img.xz",
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_6_v19.0-SP1-com.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_6_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_6_v19.0-com.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_6_v18.1-io.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_6_v18.1-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-pro-5": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_5_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_5_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_5_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_5_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_5_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_5_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_5_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_5_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_5_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_5_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_5_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_5_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_5_v19.0-SP1-io.img.xz",
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_5_v19.0-SP1-com.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_5_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_5_v19.0-com.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_5_v18.1-io.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_5_v18.1-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-pro-4": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_4_v23.1-io.bin.zip",
+          "https://download.fydeos.io/v23.1/FydeOS_for_You_Surface_Pro_4_v23.1-com.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_4_v23.0-io.bin.zip",
+          "https://download.fydeos.io/v23.0/FydeOS_for_You_Surface_Pro_4_v23.0-com.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_4_v22.1-io.bin.zip",
+          "https://download.fydeos.io/v22.1/FydeOS_for_You_Surface_Pro_4_v22.1-com.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_4_v22.0-io.bin.zip",
+          "https://download.fydeos.io/v22.0/FydeOS_for_You_Surface_Pro_4_v22.0-com.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_4_v21.0-io.bin.zip",
+          "https://download.fydeos.io/v21.0/FydeOS_for_You_Surface_Pro_4_v21.0-com.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_4_v20.0-io.bin.zip",
+          "https://download.fydeos.io/v20.0/FydeOS_for_You_Surface_Pro_4_v20.0-com.bin.zip",
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_4_v19.0-SP1-io.img.xz",
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_4_v19.0-SP1-com.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_4_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_4_v19.0-com.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_4_v18.1-io.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_4_v18.1-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-surface-pro-3": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_3_v19.0-SP1-io.img.xz",
+          "https://download.fydeos.io/v19.0-SP1/FydeOS_for_You_Surface_Pro_3_v19.0-SP1-com.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_3_v19.0-io.img.xz",
+          "https://download.fydeos.io/v19.0/FydeOS_for_You_Surface_Pro_3_v19.0-com.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_3_v18.1-io.img.xz",
+          "https://download.fydeos.io/v18.1/FydeOS_for_You_Surface_Pro_3_v18.1-com.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-chromebook-pixel-2013": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/g26AhjtJ3F7",
+          "https://www.icloud.com.cn/iclouddrive/0c2zcaZ3ens1oICP3ck4b48QA#FydeOS%5Ffor%5FYou%5FLink%5Fv14.0"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-chromebook-pixel-2015": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://drive.google.com/file/d/1BRDkWXlA8ew0zAANmGFbCacFofmYFtGD/view?usp=sharing",
+          "https://www.icloud.com/iclouddrive/075BqTEpj1O4Zpl8nFomewXww#FydeOS_for_You_Samus_v18.1-io"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-itnt-72-go": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/57onqbWwci4",
+          "https://www.icloud.com.cn/iclouddrive/013D8AyMq0sm4qjtFpZW8xu6Q#FydeOS%5Ffor%5FYou%5FitNT%5F72%5FGO%5Fv15.1"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-itnt-x": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/sYgCujd6dnz",
+          "https://www.icloud.com.cn/iclouddrive/031fswhB687Jm5LmakLJcV2kQ#FydeOS%5Ffor%5FYou%5FitNT%5FX%5Fv15.1"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-itnt-80-go": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/RmxUPiiekzc",
+          "https://www.icloud.com.cn/iclouddrive/02bjYtYx9PscCXf8OLQtbXJGA#FydeOS%5Ffor%5FYou%5FitNT%5F80%5FGO%5Fv15.1"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-gpd-pocket-2": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/bgkebj3RD4W",
+          "https://www.icloud.com.cn/iclouddrive/0ddqU7Zos9OQIX5NMm0NqjgnA#FydeOS%5Ffor%5FYou%5FGPDP2%5Fv15.1-stable"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-you-honor-magicbook-2019": {
+      "version_source": "https://fydeos.io/download/you/",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://bj35165.apps.aliyunfile.com/disk/s/tcbpx6VYzZH",
+          "https://www.icloud.com.cn/iclouddrive/0a1hv1LUoBgmpE_i89CC3JUiw#FydeOS%5Ffor%5FYou%5FMagicbook%5Fv15.1"
+        ]
+      },
+      "checksum_urls": [
+        "https://fydeos.io/download/you/"
+      ]
+    },
+    "fydeos-openfyde-r144": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r144/amd64-openfyde_iris-r144.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r144/amd64-openfyde_apu-r144.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r144/amd64-openfyde_slim-r144.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r144/amd64-openfyde_vmware-r144.ova"
+        ],
+        "arm64": [
+          "https://github.com/openFyde/overlay-arm64-openfyde_vmware/releases/download/r144/arm64-openfyde_vmware-r144.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r144"
+      ]
+    },
+    "fydeos-openfyde-r138": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r138",
+      "architectures": [
+        "x64",
+        "arm64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r138/amd64-openfyde_iris-r138.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r138/amd64-openfyde_apu-r138.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r138/amd64-openfyde_slim-r138.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r138/amd64-openfyde_vmware-r138.ova"
+        ],
+        "arm64": [
+          "https://github.com/openFyde/overlay-arm64-openfyde_vmware/releases/download/r138/arm64-openfyde_vmware-r138.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r138"
+      ]
+    },
+    "fydeos-openfyde-r132": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r132",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r132/amd64-openfyde_iris-r132.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r132/amd64-openfyde_apu-r132.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_slim/releases/download/r132-r1/amd64-openfyde_slim-r132-r1.bin.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r132/amd64-openfyde-r132.bin.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r132"
+      ]
+    },
+    "fydeos-openfyde-r126": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r126",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r126/amd64-openfyde_iris-r126.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r126/amd64-openfyde_apu-r126.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r126/amd64-openfyde-r126.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r126"
+      ]
+    },
+    "fydeos-openfyde-r120": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r120",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r120/amd64-openfyde_iris-r120.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r120/amd64-openfyde_apu-r120.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r120/amd64-openfyde-r120.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r120/amd64-openfyde_vmware-r120.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r120"
+      ]
+    },
+    "fydeos-openfyde-r114": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r114-r2",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/download/r114-r2/amd64-openfyde_iris-r114-r2.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r114/amd64-openfyde_apu-r114.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r114-r4/amd64-openfyde-r114-r4.img.xz"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_iris/releases/tag/r114-r2"
+      ]
+    },
+    "fydeos-openfyde-r108": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r108",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r108/amd64-openfyde_apu-r108.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r108/amd64-openfyde-r108.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r108/amd64-openfyde_vmware-r108.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r108"
+      ]
+    },
+    "fydeos-openfyde-r102": {
+      "version_source": "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r102-r2",
+      "architectures": [
+        "x64"
+      ],
+      "media": {
+        "x64": [
+          "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/download/r102-r2/amd64-openfyde_apu_r102-r2.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r102-r2/amd64-openfyde_r102-r2.img.xz",
+          "https://github.com/openFyde/overlay-amd64-openfyde_vmware/releases/download/r102/amd64-openfyde_vmware-r102.ova"
+        ]
+      },
+      "checksum_urls": [
+        "https://github.com/openFyde/overlay-amd64-openfyde_apu/releases/tag/r102-r2"
+      ]
+    }
+  },
+  "excluded_items": [
+    {
+      "name": "FydeOS for PC v4.6 Dev 至 v11.4（原百度企业网盘 / SharePoint）",
+      "reason": "原英文论坛 SharePoint 链接均已 403 失效，中文论坛 eyun.baidu.com 链接均强制跳转至企业认证页无法直接预览文件，故不予收录。"
+    },
+    {
+      "name": "openFyde r150 PC 分卷压缩包",
+      "reason": "openFyde/releases 仓库中的 r150 PC 原始镜像仅拆分为 .bin.7z.001 与 .bin.7z.002 多分卷归档，单链接无法独立解压使用。"
+    },
+    {
+      "name": "fydeos-sbc",
+      "reason": "ARM 单板机固件（Raspberry Pi / Orange Pi / Radxa Rock / Khadas Edge2 / XpressReal T3）绑定物理 SoC U-Boot 与设备树，无法在 Hyper-V 启动，按路线一剔除。"
+    },
+    {
+      "name": "fydeos-arm-soc",
+      "reason": "Fydetab Duo 与 Pinebook Pro 为 Rockchip ARM64 专属固件，无法在 Hyper-V 启动，按路线一剔除。"
+    }
+  ]
 }

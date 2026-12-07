@@ -44,7 +44,10 @@
       "icon": "Debian",
       "thread": "T1",
       "default_groups": [
-        { "key": "standard", "name": "Standard" }
+        {
+          "key": "standard",
+          "name": "Standard"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 12,
@@ -57,8 +60,14 @@
       "icon": "LinuxMint",
       "thread": "T1",
       "default_groups": [
-        { "key": "main", "name": "Main" },
-        { "key": "lmde", "name": "LMDE" }
+        {
+          "key": "main",
+          "name": "Main"
+        },
+        {
+          "key": "lmde",
+          "name": "LMDE"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 12,
@@ -71,8 +80,14 @@
       "icon": "Kali",
       "thread": "T1",
       "default_groups": [
-        { "key": "rolling", "name": "Rolling" },
-        { "key": "archive", "name": "Archive" }
+        {
+          "key": "rolling",
+          "name": "Rolling"
+        },
+        {
+          "key": "archive",
+          "name": "Archive"
+        }
       ],
       "min_versions": 2,
       "max_recommended_versions": 12,
@@ -85,10 +100,22 @@
       "icon": "Fedora",
       "thread": "T2",
       "default_groups": [
-        { "key": "workstation", "name": "Workstation" },
-        { "key": "kde", "name": "KDE Plasma" },
-        { "key": "server", "name": "Server" },
-        { "key": "coreos", "name": "CoreOS" }
+        {
+          "key": "workstation",
+          "name": "Workstation"
+        },
+        {
+          "key": "kde",
+          "name": "KDE Plasma"
+        },
+        {
+          "key": "server",
+          "name": "Server"
+        },
+        {
+          "key": "coreos",
+          "name": "CoreOS"
+        }
       ],
       "min_versions": 6,
       "max_recommended_versions": 34,
@@ -101,8 +128,14 @@
       "icon": "CentOS",
       "thread": "T2",
       "default_groups": [
-        { "key": "stream", "name": "Stream" },
-        { "key": "linux-archive", "name": "Linux Archive" }
+        {
+          "key": "stream",
+          "name": "Stream"
+        },
+        {
+          "key": "linux-archive",
+          "name": "Linux Archive"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 10,
@@ -115,7 +148,10 @@
       "icon": "RHEL",
       "thread": "T3",
       "default_groups": [
-        { "key": "server", "name": "Server" }
+        {
+          "key": "server",
+          "name": "Server"
+        }
       ],
       "min_versions": 3,
       "max_recommended_versions": 8,
@@ -129,7 +165,10 @@
       "icon": "RockyLinux",
       "thread": "T3",
       "default_groups": [
-        { "key": "server", "name": "Server" }
+        {
+          "key": "server",
+          "name": "Server"
+        }
       ],
       "min_versions": 2,
       "max_recommended_versions": 10,
@@ -142,7 +181,10 @@
       "icon": "AlmaLinux",
       "thread": "T3",
       "default_groups": [
-        { "key": "server", "name": "Server" }
+        {
+          "key": "server",
+          "name": "Server"
+        }
       ],
       "min_versions": 2,
       "max_recommended_versions": 10,
@@ -155,7 +197,10 @@
       "icon": "ArchLinux",
       "thread": "T4",
       "default_groups": [
-        { "key": "rolling", "name": "Rolling" }
+        {
+          "key": "rolling",
+          "name": "Rolling"
+        }
       ],
       "min_versions": 1,
       "max_recommended_versions": 4,
@@ -168,7 +213,10 @@
       "icon": "Manjaro",
       "thread": "T4",
       "default_groups": [
-        { "key": "desktop", "name": "Desktop" }
+        {
+          "key": "desktop",
+          "name": "Desktop"
+        }
       ],
       "min_versions": 1,
       "max_recommended_versions": 6,
@@ -181,8 +229,14 @@
       "icon": "NixOS",
       "thread": "T4",
       "default_groups": [
-        { "key": "graphical", "name": "Graphical" },
-        { "key": "minimal", "name": "Minimal" }
+        {
+          "key": "graphical",
+          "name": "Graphical"
+        },
+        {
+          "key": "minimal",
+          "name": "Minimal"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 16,
@@ -195,9 +249,18 @@
       "icon": "openSUSE",
       "thread": "T4",
       "default_groups": [
-        { "key": "leap", "name": "Leap" },
-        { "key": "rolling", "name": "Rolling" },
-        { "key": "micro", "name": "MicroOS & Leap Micro" }
+        {
+          "key": "leap",
+          "name": "Leap"
+        },
+        {
+          "key": "rolling",
+          "name": "Rolling"
+        },
+        {
+          "key": "micro",
+          "name": "MicroOS & Leap Micro"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 18,
@@ -210,8 +273,14 @@
       "icon": "Alpine",
       "thread": "T5",
       "default_groups": [
-        { "key": "virtual", "name": "Virtual" },
-        { "key": "standard", "name": "Standard" }
+        {
+          "key": "virtual",
+          "name": "Virtual"
+        },
+        {
+          "key": "standard",
+          "name": "Standard"
+        }
       ],
       "min_versions": 6,
       "max_recommended_versions": 20,
@@ -224,7 +293,10 @@
       "icon": "FreeBSD",
       "thread": "T5",
       "default_groups": [
-        { "key": "release", "name": "Release" }
+        {
+          "key": "release",
+          "name": "Release"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 14,
@@ -237,7 +309,10 @@
       "icon": "Deepin",
       "thread": "T6",
       "default_groups": [
-        { "key": "desktop", "name": "Desktop" }
+        {
+          "key": "desktop",
+          "name": "Desktop"
+        }
       ],
       "min_versions": 3,
       "max_recommended_versions": 10,
@@ -250,8 +325,14 @@
       "icon": "openEuler",
       "thread": "T6",
       "default_groups": [
-        { "key": "lts", "name": "LTS" },
-        { "key": "innovation", "name": "Innovation" }
+        {
+          "key": "lts",
+          "name": "LTS"
+        },
+        {
+          "key": "innovation",
+          "name": "Innovation"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 12,
@@ -264,9 +345,18 @@
       "icon": "Kylin",
       "thread": "T6",
       "default_groups": [
-        { "key": "openkylin", "name": "openKylin" },
-        { "key": "ubuntu-kylin", "name": "Ubuntu Kylin" },
-        { "key": "kylinos", "name": "KylinOS" }
+        {
+          "key": "openkylin",
+          "name": "openKylin"
+        },
+        {
+          "key": "ubuntu-kylin",
+          "name": "Ubuntu Kylin"
+        },
+        {
+          "key": "kylinos",
+          "name": "KylinOS"
+        }
       ],
       "min_versions": 3,
       "max_recommended_versions": 16,
@@ -279,7 +369,10 @@
       "icon": "OpenWrt",
       "thread": "T7",
       "default_groups": [
-        { "key": "stable", "name": "Stable" }
+        {
+          "key": "stable",
+          "name": "Stable"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 10,
@@ -292,7 +385,10 @@
       "icon": "iStoreOS",
       "thread": "T7",
       "default_groups": [
-        { "key": "stable", "name": "Stable" }
+        {
+          "key": "stable",
+          "name": "Stable"
+        }
       ],
       "min_versions": 1,
       "max_recommended_versions": 6,
@@ -305,7 +401,10 @@
       "icon": "FnOS",
       "thread": "T7",
       "default_groups": [
-        { "key": "release", "name": "Release" }
+        {
+          "key": "release",
+          "name": "Release"
+        }
       ],
       "min_versions": 1,
       "max_recommended_versions": 6,
@@ -318,8 +417,14 @@
       "icon": "TrueNAS",
       "thread": "T7",
       "default_groups": [
-        { "key": "scale", "name": "Community Edition / SCALE" },
-        { "key": "core", "name": "CORE" }
+        {
+          "key": "scale",
+          "name": "Community Edition / SCALE"
+        },
+        {
+          "key": "core",
+          "name": "CORE"
+        }
       ],
       "min_versions": 4,
       "max_recommended_versions": 12,
@@ -332,7 +437,10 @@
       "icon": "Unraid",
       "thread": "T7",
       "default_groups": [
-        { "key": "stable", "name": "Stable" }
+        {
+          "key": "stable",
+          "name": "Stable"
+        }
       ],
       "min_versions": 2,
       "max_recommended_versions": 6,
@@ -345,8 +453,14 @@
       "icon": "Android",
       "thread": "T8",
       "default_groups": [
-        { "key": "bliss-os", "name": "Bliss OS" },
-        { "key": "android-x86", "name": "Android-x86" }
+        {
+          "key": "bliss-os",
+          "name": "Bliss OS"
+        },
+        {
+          "key": "android-x86",
+          "name": "Android-x86"
+        }
       ],
       "min_versions": 3,
       "max_recommended_versions": 10,
@@ -359,13 +473,34 @@
       "icon": "ChromeOS",
       "thread": "T8",
       "default_groups": [
-        { "key": "flex", "name": "Flex" },
-        { "key": "lts", "name": "LTS / LTC" },
-        { "key": "preview", "name": "Beta / Dev" },
-        { "key": "cloudready", "name": "CloudReady" },
-        { "key": "chromebook", "name": "Chromebook (x64)" },
-        { "key": "chromebook-arm64", "name": "Chromebook (ARM64)" },
-        { "key": "chromebook-x86", "name": "Chromebook (x86)" }
+        {
+          "key": "flex",
+          "name": "Flex"
+        },
+        {
+          "key": "lts",
+          "name": "LTS / LTC"
+        },
+        {
+          "key": "preview",
+          "name": "Beta / Dev"
+        },
+        {
+          "key": "cloudready",
+          "name": "CloudReady"
+        },
+        {
+          "key": "chromebook",
+          "name": "Chromebook (x64)"
+        },
+        {
+          "key": "chromebook-arm64",
+          "name": "Chromebook (ARM64)"
+        },
+        {
+          "key": "chromebook-x86",
+          "name": "Chromebook (x86)"
+        }
       ],
       "min_versions": 1,
       "max_recommended_versions": 150,
@@ -379,11 +514,26 @@
       "icon": "FydeOS",
       "thread": "T8",
       "default_groups": [
-        { "key": "pc", "name": "for PC" },
-        { "key": "vm", "name": "for VM" },
-        { "key": "you", "name": "for You" },
-        { "key": "sbc", "name": "for SBC" },
-        { "key": "openfyde", "name": "openFyde" }
+        {
+          "key": "pc",
+          "name": "for PC"
+        },
+        {
+          "key": "vm",
+          "name": "for VM"
+        },
+        {
+          "key": "you",
+          "name": "for You"
+        },
+        {
+          "key": "sbc",
+          "name": "for SBC"
+        },
+        {
+          "key": "openfyde",
+          "name": "openFyde"
+        }
       ],
       "min_versions": 2,
       "max_recommended_versions": 250,
